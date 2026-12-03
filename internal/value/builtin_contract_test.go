@@ -14,9 +14,9 @@ func TestBuiltinValueContracts(t *testing.T) {
 	}
 	resolver := value.Resolver{
 		QName: func(s string) (value.ExpandedName, bool) {
-			return value.ExpandedName{Namespace: "urn:test", Local: "item"}, s == "p:item"
+			return value.ExpandedName{Namespace: "urn:test", Local: "item", NamespaceID: value.NamespaceIDForTest("urn:test")}, s == "p:item"
 		},
-		Notation: func(ns, local string) bool { return ns == "urn:test" && local == "item" },
+		Notation: func(name value.ExpandedName) bool { return name.Namespace == "urn:test" && name.Local == "item" },
 	}
 	for _, tc := range []struct {
 		typ, lexical string
@@ -137,7 +137,7 @@ func TestForwardBaseRetainsFacets(t *testing.T) {
 		t.Fatal(reserveErr)
 	}
 	if err := value.CompleteText(builder, base, value.TypeText{
-		Base: value.BuiltinType(value.PrimitiveDecimal), ListItem: value.NoType,
+		Base: value.BuiltinDecimal, ListItem: value.NoType,
 		Facets: value.FacetText{MinInclusive: value.BoundText{Lexical: "10", Present: true}},
 	}); err != nil {
 		t.Fatal(err)
@@ -197,7 +197,7 @@ func TestValueEqualityUsesValueSpace(t *testing.T) {
 func TestBuiltinEntityUnionFallback(t *testing.T) {
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	entity, _ := value.BuiltinTypeByName("ENTITY")
-	stringID := value.BuiltinType(value.PrimitiveString)
+	stringID := value.BuiltinString
 	id, err := builder.Reserve()
 	if err != nil {
 		t.Fatal(err)

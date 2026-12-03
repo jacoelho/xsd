@@ -23,10 +23,18 @@ import (
 var testOnlyExportAllowlist = map[string]string{
 	"github.com/jacoelho/xsd/internal/corpus.IndexPath":          "tests of the measure tool write an inventory tree and name its index file through the owner",
 	"github.com/jacoelho/xsd/internal/schema.Limits":             "resource_limits_doc_test.go compares docs/RESOURCE_LIMITS.md with the normalized compile limits",
+	"github.com/jacoelho/xsd/internal/timeratio.WithinControls":  "the timing tests of internal/schema, internal/validate and internal/value bound a workload by its controls through one owner",
 	"github.com/jacoelho/xsd/internal/schema.NormalizeOptions":   "resource_limits_doc_test.go compares docs/RESOURCE_LIMITS.md with the normalized compile limits",
 	"github.com/jacoelho/xsd/internal/validate.Limits":           "resource_limits_doc_test.go compares docs/RESOURCE_LIMITS.md with the normalized validation limits",
 	"github.com/jacoelho/xsd/internal/validate.NormalizeOptions": "resource_limits_doc_test.go compares docs/RESOURCE_LIMITS.md with the normalized validation limits",
 	"github.com/jacoelho/xsd/internal/value.ErrFacet":            "internal/valuebench asserts that a benchmarked rejection is a facet failure, not a lexical one",
+}
+
+// constantBlockAllowlist lists the constants whose visibility differs on
+// purpose from the other constants of their type in one declaration, with the
+// reason.
+var constantBlockAllowlist = map[string]string{
+	"github.com/jacoelho/xsd/internal/value.varietyDiscarded": "marks a sealed type SealKeeping did not keep; no TypeSpec can carry it, so no consumer can hold or name it",
 }
 
 // testPackageConsumers names, for an internal package that exists for a test
@@ -47,7 +55,10 @@ var testPackageConsumers = map[string]string{
 // names, in the host build or the js/wasm build, or that a test of the package
 // testPackageConsumers gives for its package names, and every type that the
 // signature or fields of a consumed identifier mention, with the constants of
-// such a type. The types a method's signature mentions are consumed only when
+// such a type that share a declaration with a constant production code of
+// another package names: a consumer that names one member of a set leaves the
+// rest to a default, and a constant no consumer's set holds is its package's
+// own. The types a method's signature mentions are consumed only when
 // production code of another package calls it: a type that nothing else
 // mentions is reported, and its fields are still checked, because another
 // package can hold its values. A file of a command that testCommands lists is
@@ -101,6 +112,24 @@ var testPackageConsumers = map[string]string{
 // increment, a range clause and a conversion to its struct only store to it,
 // so a field that another package sets and nothing reads fails.
 //
+// The constants of one type in one parenthesised declaration, in any package
+// of the module that declares the type, are all exported or all unexported,
+// apart from those constantBlockAllowlist names: a consumer that can name
+// only part of a set handles the rest by elimination or reaches it another
+// way. A set without a type of its own, constants of another package's type
+// and a member moved to its own declaration are not seen.
+//
+// A field that another package declares with an enumeration type of an
+// internal package must be read for itself by production code: compared,
+// switched on, stored elsewhere or used as a receiver. A field whose every
+// read is an argument to a function or method of the type's package carries a
+// value only to hand it back, and that package can answer from what it
+// already holds. An enumeration type has at least two constants and no value
+// that production code converts from a value that is not a constant, which
+// keeps out an ID type with a few well-known IDs: its values are handles, and
+// handing one back is their purpose. A value copied to a variable first is not
+// followed, which can only hide a field.
+//
 // The fields of a struct type written inside another type are not checked. A
 // type that is used as an interface only as a type argument, a map key, a
 // range variable or a comparison operand, an interface asserted by a
@@ -124,8 +153,6 @@ func TestInternalExportsHaveProductionUses(t *testing.T) {
 	uses := newExportUses(testPackageConsumers, commands)
 	fset := token.NewFileSet()
 	imp := importer.ForCompiler(fset, "source", nil)
-	wasm := build.Default
-	wasm.GOOS, wasm.GOARCH = "js", "wasm"
 	var imported []string
 	for _, dir := range moduleGoPackageDirs(t, root) {
 		rel, err := filepath.Rel(root, dir)
@@ -155,12 +182,18 @@ func TestInternalExportsHaveProductionUses(t *testing.T) {
 			uses.checkLenient(t, fset, xtestImp, xtest)
 		}
 		imported = append(imported, host.Imports...)
-		if js, err := wasm.ImportDir(dir, 0); err == nil {
-			// The source importer resolves imports for the host build, so a
-			// js/wasm-only import such as syscall/js does not type-check; the
-			// uses it leaves resolvable still count.
-			uses.checkLenient(t, fset, imp, packageVariant{importPath: importPath, dir: dir, files: js.GoFiles})
-			imported = append(imported, js.Imports...)
+		for _, cross := range crossBuilds {
+			context := build.Default
+			context.GOOS, context.GOARCH = cross.goos, cross.goarch
+			built, err := context.ImportDir(dir, 0)
+			if err != nil || slices.Equal(built.GoFiles, host.GoFiles) {
+				continue
+			}
+			// The source importer resolves imports for the host build, so an
+			// import only another build has, such as syscall/js, does not
+			// type-check; the uses it leaves resolvable still count.
+			uses.checkLenient(t, fset, imp, packageVariant{importPath: importPath, dir: dir, files: built.GoFiles})
+			imported = append(imported, built.Imports...)
 		}
 	}
 	slices.Sort(imported)
@@ -168,6 +201,12 @@ func TestInternalExportsHaveProductionUses(t *testing.T) {
 		uses.checkStandardAssertions(t, fset, imp, importPath)
 	}
 	for _, line := range uses.report(testOnlyExportAllowlist) {
+		t.Error(line)
+	}
+	for _, line := range uses.reportHandedBackFields() {
+		t.Error(line)
+	}
+	for _, line := range uses.reportMixedConstantBlocks(constantBlockAllowlist) {
 		t.Error(line)
 	}
 }
@@ -380,6 +419,55 @@ type napper struct{}
 func (napper) Rest() {}
 
 var _ idler = napper{}
+
+type Mode int
+
+const (
+	ModeA Mode = iota
+	ModeB
+)
+
+func Allowed(Mode) bool { return true }
+
+type Token int
+
+const TokenNone Token = 0
+
+func Accept(Token) {}
+
+type Handle int
+
+const (
+	HandleFirst Handle = iota
+	HandleSecond
+)
+
+func Open(n int) Handle { return Handle(n) }
+
+func Close(Handle) {}
+
+type Shade int
+
+const (
+	ShadeLight Shade = iota
+	shadeDark
+	shadeUnset
+	shades = 3
+)
+
+type Tone int
+
+const (
+	ToneA Tone = iota
+	toneNone
+)
+
+type grain int
+
+const (
+	grainFine grain = iota
+	GrainCoarse
+)
 `
 	const test = `package p
 
@@ -436,6 +524,38 @@ var (
 type feed struct{}
 
 func (feed) Next() int { return 0 }
+
+type holder struct {
+	relayed   p.Mode
+	compared  p.Mode
+	both      p.Mode
+	handle    p.Token
+	elsewhere p.Mode
+	local     int
+}
+
+func relay(h holder, to func(p.Mode)) bool {
+	p.Accept(h.handle)
+	to(h.elsewhere)
+	if p.Allowed(h.both) || h.both == p.ModeA {
+		return h.compared == p.ModeA
+	}
+	return p.Allowed((h.relayed)) && h.local == int(p.TokenNone)
+}
+
+var _ = p.ShadeLight + p.Shade(p.ToneA) + p.Shade(p.GrainCoarse)
+
+type mode = p.Mode
+
+type aliased struct {
+	relayed mode
+	opened  p.Handle
+}
+
+func relayAliased(a aliased) bool {
+	p.Close(a.opened)
+	return p.Allowed(a.relayed) && p.Open(0) == p.HandleFirst
+}
 
 func store(f *p.Fields) {
 	f.Assigned = 1
@@ -521,8 +641,10 @@ func main() { _ = c.CommandOnly() }
 		"p.go:107:7: m/internal/p.GradeA is exported but has no use",
 		"p.go:23:6: m/internal/p.Hidden is exported but used only inside its package",
 		"p.go:103:13: m/internal/p.Kind.Uncalled is exported but has no use",
+		"p.go:21:7: m/internal/p.KindA is exported but has no use",
 		"p.go:12:6: m/internal/p.OwnOnly is exported but used only inside its package",
 		"p.go:131:14: m/internal/p.Plain.Unwrap is exported but has no use",
+		"p.go:113:7: m/internal/p.RankA is exported but has no use",
 		"p.go:115:24: m/internal/p.Reader.Uncalled is exported but has no use",
 		"p.go:64:2: m/internal/p.Received.SetOnly is exported but no production code reads it",
 		"p.go:81:26: m/internal/p.SelfEncoded.Raw is exported but has no use",
@@ -547,6 +669,29 @@ func main() { _ = c.CommandOnly() }
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("report =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	got = uses.reportHandedBackFields()
+	want = []string{
+		"q.go:48:2: m/q.holder.relayed holds a m/internal/p.Mode that production code only passes back to m/internal/p",
+		"q.go:70:2: m/q.aliased.relayed holds a m/internal/p.Mode that production code only passes back to m/internal/p",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("handed-back fields =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	got = uses.reportMixedConstantBlocks(map[string]string{
+		"m/internal/p.shadeUnset": "reason",
+		"m/internal/p.toneNone":   "reason",
+		"m/internal/p.ModeB":      "reason",
+		"m/internal/p.gone":       "reason",
+	})
+	want = []string{
+		"p.go:225:1: the constants of m/internal/p.Shade in one declaration are exported (ShadeLight) and unexported (shadeDark)",
+		"p.go:241:1: the constants of m/internal/p.grain in one declaration are exported (GrainCoarse) and unexported (grainFine)",
+		"allowlist entry m/internal/p.ModeB names no constant whose visibility differs from its block's; remove it",
+		"allowlist entry m/internal/p.gone names no constant whose visibility differs from its block's; remove it",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("mixed constant blocks =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
 
@@ -573,19 +718,27 @@ func (i fixtureImporter) Import(importPath string) (*types.Package, error) {
 // of: the consumed types and those an exported method of a held type mentions.
 // fields maps each checked field to its struct type;
 // its uses are recorded under its declaration position, and read holds the
-// fields production code of any package reads. consumers is
+// fields production code of any package reads. constDecls maps each checked
+// constant to the declaration that holds it. consumers is
 // testPackageConsumers, and commands holds the import paths of testCommands,
 // whose files are test code under any name. satisfies maps a method to the
 // methods of interfaces of its own package that it satisfies where production
 // code converts its receiver to them; boxed holds the types production code
 // converts to an interface, and asserted the interfaces that code asserts
-// interface values to.
+// interface values to. enumConstants holds the constants of each type that
+// its own package declares constants of, and constantBlocks those of one type
+// in one parenthesised declaration; converted holds the types production code
+// converts a value that is not a constant to. foreignFields maps the position of a
+// field whose type another, internal package declares to the field; handedBack
+// and inspected hold the positions of those production code reads as an
+// argument to that package, and in any other way.
 type exportUses struct {
 	consumers  map[string]string
 	commands   []string
 	decls      map[string]string
 	fields     map[string]string
 	constTypes map[string]string
+	constDecls map[string]string
 	prod       map[string]bool
 	own        map[string]bool
 	testUsers  map[string]map[string]bool
@@ -595,6 +748,30 @@ type exportUses struct {
 	satisfies  map[string][]string
 	boxed      map[string]boxedType
 	asserted   map[string]assertedInterface
+
+	enumConstants  map[string]map[string]bool
+	constantBlocks map[string]constantBlock
+	converted      map[string]bool
+	foreignFields  map[string]foreignField
+	handedBack     map[string]bool
+	inspected      map[string]bool
+}
+
+// constantBlock is the constants of one type in one parenthesised
+// declaration: where the declaration stands, the type, and each constant's
+// name.
+type constantBlock struct {
+	pos     string
+	typeKey string
+	names   map[string]bool
+}
+
+// foreignField is a struct field whose type is a named type of an internal
+// package other than the one that declares the field.
+type foreignField struct {
+	name    string
+	typeKey string
+	owner   string
 }
 
 // boxedType is a type that production code converts to an interface: the
@@ -635,6 +812,7 @@ func newExportUses(consumers map[string]string, commands []string) *exportUses {
 		decls:      map[string]string{},
 		fields:     map[string]string{},
 		constTypes: map[string]string{},
+		constDecls: map[string]string{},
 		prod:       map[string]bool{},
 		own:        map[string]bool{},
 		testUsers:  map[string]map[string]bool{},
@@ -644,6 +822,13 @@ func newExportUses(consumers map[string]string, commands []string) *exportUses {
 		satisfies:  map[string][]string{},
 		boxed:      map[string]boxedType{},
 		asserted:   map[string]assertedInterface{},
+
+		enumConstants:  map[string]map[string]bool{},
+		constantBlocks: map[string]constantBlock{},
+		converted:      map[string]bool{},
+		foreignFields:  map[string]foreignField{},
+		handedBack:     map[string]bool{},
+		inspected:      map[string]bool{},
 	}
 }
 
@@ -764,6 +949,9 @@ func (u *exportUses) record(fset *token.FileSet, files []*ast.File, info *types.
 		site := useSite{user: user, test: u.testCode(fset, file.Package, user)}
 		if !site.test {
 			u.declareFields(fset, file, info)
+			u.declareConstants(fset, file, info)
+			u.declareForeignFields(fset, file, info)
+			u.readForeignFields(fset, info, file, stored)
 			u.useAsInterfaces(info, file)
 			u.useAssertions(info, file, user)
 		}
@@ -775,6 +963,7 @@ func (u *exportUses) record(fset *token.FileSet, files []*ast.File, info *types.
 				u.useUnkeyedLiteral(fset, info, n, site)
 			case *ast.CallExpr:
 				u.useStructConversion(fset, info, n, site)
+				u.useValueConversion(info, n, site)
 				calls = append(calls, siteCall{call: n, site: site})
 			case *ast.BinaryExpr:
 				if n.Op == token.EQL || n.Op == token.NEQ {
@@ -1212,6 +1401,216 @@ func (u *exportUses) declareFields(fset *token.FileSet, file *ast.File, info *ty
 	}
 }
 
+// declareConstants records the package-level constants file declares whose
+// type is a named type of their own package, and the block of each one that a
+// parenthesised declaration holds.
+func (u *exportUses) declareConstants(fset *token.FileSet, file *ast.File, info *types.Info) {
+	for _, decl := range file.Decls {
+		gen, ok := decl.(*ast.GenDecl)
+		if !ok || gen.Tok != token.CONST {
+			continue
+		}
+		for _, spec := range gen.Specs {
+			values, ok := spec.(*ast.ValueSpec)
+			if !ok {
+				continue
+			}
+			for _, name := range values.Names {
+				c, ok := info.Defs[name].(*types.Const)
+				if !ok || name.Name == "_" {
+					continue
+				}
+				named, ok := types.Unalias(c.Type()).(*types.Named)
+				if !ok || named.Obj().Pkg() != c.Pkg() {
+					continue
+				}
+				typeKey := c.Pkg().Path() + "." + named.Obj().Name()
+				if u.enumConstants[typeKey] == nil {
+					u.enumConstants[typeKey] = map[string]bool{}
+				}
+				u.enumConstants[typeKey][c.Name()] = true
+				if key, checked := checkedExportKey(c); checked {
+					u.constDecls[key] = fset.Position(gen.Pos()).String()
+				}
+				if !gen.Lparen.IsValid() {
+					continue
+				}
+				pos := fset.Position(gen.Pos()).String()
+				block, ok := u.constantBlocks[pos+" "+typeKey]
+				if !ok {
+					block = constantBlock{pos: pos, typeKey: typeKey, names: map[string]bool{}}
+					u.constantBlocks[pos+" "+typeKey] = block
+				}
+				block.names[c.Name()] = true
+			}
+		}
+	}
+}
+
+// declareForeignFields records the fields of every struct type file declares
+// at package level whose type is a named type of another, internal package.
+func (u *exportUses) declareForeignFields(fset *token.FileSet, file *ast.File, info *types.Info) {
+	for _, decl := range file.Decls {
+		gen, ok := decl.(*ast.GenDecl)
+		if !ok {
+			continue
+		}
+		for _, spec := range gen.Specs {
+			ts, ok := spec.(*ast.TypeSpec)
+			if !ok {
+				continue
+			}
+			obj := info.Defs[ts.Name]
+			if obj == nil {
+				continue
+			}
+			st, ok := obj.Type().Underlying().(*types.Struct)
+			if _, literal := ts.Type.(*ast.StructType); !ok || !literal {
+				continue
+			}
+			for field := range st.Fields() {
+				typeKey, owner, ok := foreignFieldType(field)
+				if !ok {
+					continue
+				}
+				u.foreignFields[fieldUseKey(fset, field)] = foreignField{
+					name:    obj.Pkg().Path() + "." + obj.Name() + "." + field.Name(),
+					typeKey: typeKey,
+					owner:   owner,
+				}
+			}
+		}
+	}
+}
+
+// useValueConversion records the type that production code converts a value
+// that is not a constant to.
+func (u *exportUses) useValueConversion(info *types.Info, call *ast.CallExpr, site useSite) {
+	if site.test || len(call.Args) != 1 || !info.Types[call.Fun].IsType() || info.Types[call.Args[0]].Value != nil {
+		return
+	}
+	if key, ok := internalTypeKey(types.Unalias(info.Types[call.Fun].Type)); ok {
+		u.converted[key] = true
+	}
+}
+
+// foreignFieldType returns the key and the package of the type of field when
+// an internal package other than the field's declares it.
+func foreignFieldType(field *types.Var) (typeKey, owner string, ok bool) {
+	typeKey, ok = internalTypeKey(types.Unalias(field.Type()))
+	if !ok || field.Pkg() == nil {
+		return "", "", false
+	}
+	owner = typeKey[:strings.LastIndexByte(typeKey, '.')]
+	return typeKey, owner, owner != field.Pkg().Path()
+}
+
+// readForeignFields classifies every read file makes of a field whose type
+// another, internal package declares: handed back when the read is an
+// argument of a call to a function or method of that package, inspected
+// otherwise.
+func (u *exportUses) readForeignFields(fset *token.FileSet, info *types.Info, file *ast.File, stored map[*ast.Ident]bool) {
+	ast.PreorderStack(file, nil, func(n ast.Node, stack []ast.Node) bool {
+		sel, ok := n.(*ast.SelectorExpr)
+		if !ok || stored[sel.Sel] {
+			return true
+		}
+		field, ok := info.Uses[sel.Sel].(*types.Var)
+		if !ok || !field.IsField() {
+			return true
+		}
+		_, owner, ok := foreignFieldType(field)
+		if !ok {
+			return true
+		}
+		if argumentTo(info, sel, stack, owner) {
+			u.handedBack[fieldUseKey(fset, field)] = true
+		} else {
+			u.inspected[fieldUseKey(fset, field)] = true
+		}
+		return true
+	})
+}
+
+// argumentTo reports whether expr, whose ancestors are stack, is an argument
+// of a call to a function or method that package pkg declares.
+func argumentTo(info *types.Info, expr ast.Expr, stack []ast.Node, pkg string) bool {
+	for _, parent := range slices.Backward(stack) {
+		switch parent := parent.(type) {
+		case *ast.ParenExpr:
+			expr = parent
+			continue
+		case *ast.CallExpr:
+			fn := calledFunc(info, parent)
+			return slices.Contains(parent.Args, expr) && fn != nil && fn.Pkg() != nil && fn.Pkg().Path() == pkg
+		}
+		return false
+	}
+	return false
+}
+
+// reportHandedBackFields returns one line per field of an enumeration type of
+// another package that production code reads only to pass it back to that
+// package.
+func (u *exportUses) reportHandedBackFields() []string {
+	var lines []string
+	for pos, field := range u.foreignFields {
+		if len(u.enumConstants[field.typeKey]) < 2 || u.converted[field.typeKey] || !u.handedBack[pos] || u.inspected[pos] {
+			continue
+		}
+		lines = append(lines, fmt.Sprintf("%s: %s holds a %s that production code only passes back to %s", pos, field.name, field.typeKey, field.owner))
+	}
+	slices.Sort(lines)
+	return lines
+}
+
+// reportMixedConstantBlocks returns one line per block that holds exported
+// and unexported constants once those allow names are left out, and one per
+// entry of allow that names no constant of a block holding both.
+func (u *exportUses) reportMixedConstantBlocks(allow map[string]string) []string {
+	var lines []string
+	differs := map[string]bool{}
+	for _, block := range u.constantBlocks {
+		pkg := block.typeKey[:strings.LastIndexByte(block.typeKey, '.')]
+		var exported, unexported, allowed []string
+		for name := range block.names {
+			switch _, ok := allow[pkg+"."+name]; {
+			case ok:
+				allowed = append(allowed, pkg+"."+name)
+			case token.IsExported(name):
+				exported = append(exported, name)
+			default:
+				unexported = append(unexported, name)
+			}
+		}
+		for _, key := range allowed {
+			name := key[len(pkg)+1:]
+			if token.IsExported(name) && len(unexported) != 0 || !token.IsExported(name) && len(exported) != 0 {
+				differs[key] = true
+			}
+		}
+		if len(exported) == 0 || len(unexported) == 0 {
+			continue
+		}
+		slices.Sort(exported)
+		slices.Sort(unexported)
+		lines = append(lines, fmt.Sprintf("%s: the constants of %s in one declaration are exported (%s) and unexported (%s)",
+			block.pos, block.typeKey, strings.Join(exported, ", "), strings.Join(unexported, ", ")))
+	}
+	slices.Sort(lines)
+	var stale []string
+	for key := range allow {
+		if !differs[key] {
+			stale = append(stale, key)
+		}
+	}
+	slices.Sort(stale)
+	for _, key := range stale {
+		lines = append(lines, fmt.Sprintf("allowlist entry %s names no constant whose visibility differs from its block's; remove it", key))
+	}
+	return lines
+}
+
 // fieldUseKey is the key the uses of a struct field are recorded under: its
 // declaration position, because a field object does not name its struct and
 // every type-check of a package makes new objects from the same source.
@@ -1569,12 +1968,18 @@ func (u *exportUses) hold(typeKey string, use typeUse) {
 // allowlist cannot go stale.
 func (u *exportUses) report(allow map[string]string) []string {
 	u.consumeSatisfyingMethods()
+	named := map[string]bool{}
+	for key, decl := range u.constDecls {
+		if u.prod[key] {
+			named[decl+" "+u.constTypes[key]] = true
+		}
+	}
 	var keys []string
 	for key := range u.decls {
 		if owner, field := u.fields[key]; field && !u.held[owner] {
 			continue
 		}
-		consumed := u.prod[u.useKey(key)] || u.prod[u.constTypes[key]]
+		consumed := u.prod[u.useKey(key)] || u.prod[u.constTypes[key]] && named[u.constDecls[key]+" "+u.constTypes[key]]
 		if !consumed || u.unread(key) {
 			keys = append(keys, key)
 		}
@@ -1710,7 +2115,7 @@ func methodOfUnexportedType(obj types.Object) bool {
 }
 
 // moduleGoPackageDirs returns every directory of the module holding a Go
-// package, skipping hidden directories, testdata and node_modules.
+// package, outside the directories the go command ignores.
 func moduleGoPackageDirs(t *testing.T, root string) []string {
 	t.Helper()
 	var dirs []string
@@ -1721,7 +2126,7 @@ func moduleGoPackageDirs(t *testing.T, root string) []string {
 		if !entry.IsDir() {
 			return nil
 		}
-		if p != root && (strings.HasPrefix(entry.Name(), ".") || entry.Name() == "testdata" || entry.Name() == "node_modules") {
+		if p != root && goCommandIgnores(entry.Name()) {
 			return filepath.SkipDir
 		}
 		if _, err := build.ImportDir(p, 0); err != nil {

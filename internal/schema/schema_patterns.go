@@ -47,15 +47,15 @@ func (p *schemaPatterns) admit(text string) (*xsdregex.Pattern, error) {
 	if err != nil {
 		return nil, schemaRegexError(err)
 	}
-	if err := p.analysis.spend(int(pattern.AnalysisSteps())); err != nil { //nolint:gosec // AnalysisSteps is at most the fixed xsdregex step bound.
+	if err := p.analysis.spend(int(pattern.AnalysisSteps())); err != nil { //nolint:gosec // AnalysisSteps is at most the two fixed xsdregex step bounds together.
 		return nil, err
 	}
 	n := pattern.RetainedBytes()
 	// The charged total never exceeds the normalized, non-negative limit.
 	remaining := uint64(p.limit - p.retained) //nolint:gosec // Normalization rejects negative limits and charges stay within them.
 	if n > remaining {
-		return nil, xsderrors.Schema(xsderrors.CodeSchemaLimit,
-			fmt.Sprintf("MaxSchemaPatternRetainedBytes=%d exceeded", p.limit),
+		return nil, xsderrors.New(xsderrors.CodeSchemaLimit,
+			fmt.Sprintf(optionMaxSchemaPatternRetainedBytes+"=%d exceeded", p.limit),
 			nil)
 	}
 	p.retained += int64(n) //nolint:gosec // n <= remaining <= MaxInt64.

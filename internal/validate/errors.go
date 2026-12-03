@@ -16,46 +16,34 @@ import (
 // Message construction belongs here; assessment and recovery stay with their
 // state owners. Call diagnostic formatting only after a check has failed.
 const (
-	elementNotNillableMessage         = "xsi:nil is not allowed because the element declaration is not nillable"
-	msgNilledFixed                    = "xsi:nil cannot be true because the element has a fixed value"
-	msgAbstractType                   = "the selected complex type is abstract; use a concrete derived xsi:type"
-	msgNilledContent                  = "an element with xsi:nil=\"true\" must have no text or child elements"
-	msgSimpleTypeChild                = "child elements are not allowed because the element has a simple type"
-	msgSimpleContentChild             = "child elements are not allowed because the element has simple content"
-	msgEmptyText                      = "character data, including whitespace, is not allowed because the content type is empty"
-	msgElementOnlyText                = "non-whitespace character data is not allowed because the content type is element-only"
-	msgAbstractElement                = "the element declaration is abstract; use a concrete substitution-group member"
-	msgSessionInUse                   = "validation session is already in use"
-	msgEngineNotCompiled              = "validation engine was not created by Compile or CompileWithOptions"
-	msgSessionNotCreated              = "validation session was not created by Engine.NewSession"
-	msgReaderNil                      = "instance reader is nil"
-	msgInstanceUTF8                   = "instance documents must be UTF-8"
-	msgExternalEntity                 = "external or undeclared entity resolution is not supported"
-	msgTextOutsideRoot                = "text outside root element"
-	msgCDATAOutsideRoot               = "CDATA section outside root element"
-	msgReferenceOutsideRoot           = "reference outside root element"
-	msgMultipleRoots                  = "multiple root elements"
-	msgNoRoot                         = "instance document has no root element"
-	msgUnclosedElement                = "unclosed element"
-	msgSimpleValueLimit               = "simple value validation limit exceeded"
-	msgInvalidSimpleContent           = "invalid simple content"
-	msgContentExpectationMetadata     = "content expectation metadata is invalid"
-	optionMaxInstanceBytes            = "MaxInstanceBytes"
-	optionMaxInstanceTokenBytes       = "MaxInstanceTokenBytes"
-	optionMaxInstanceAttributes       = "MaxInstanceAttributes"
-	optionMaxInstanceDepth            = "MaxInstanceDepth"
-	optionMaxInstancePatternWork      = "MaxInstancePatternWork"
-	optionMaxInstanceTotalPatternWork = "MaxInstanceTotalPatternWork"
-	optionMaxInstanceValueWork        = "MaxInstanceValueWork"
-	optionMaxInstanceTextBytes        = "MaxInstanceTextBytes"
-	optionMaxIdentityScopes           = "MaxIdentityScopes"
-	optionMaxIdentityEntries          = "MaxIdentityEntries"
-	optionMaxIdentityTupleBytes       = "MaxIdentityTupleBytes"
-	optionMaxErrors                   = "MaxErrors"
+	elementNotNillableMessage     = "xsi:nil is not allowed because the element declaration is not nillable"
+	msgNilledFixed                = "xsi:nil cannot be true because the element has a fixed value"
+	msgAbstractType               = "the selected complex type is abstract; use a concrete derived xsi:type"
+	msgNilledContent              = "an element with xsi:nil=\"true\" must have no text or child elements"
+	msgSimpleTypeChild            = "child elements are not allowed because the element has a simple type"
+	msgSimpleContentChild         = "child elements are not allowed because the element has simple content"
+	msgEmptyText                  = "character data, including whitespace, is not allowed because the content type is empty"
+	msgElementOnlyText            = "non-whitespace character data is not allowed because the content type is element-only"
+	msgAbstractElement            = "the element declaration is abstract; use a concrete substitution-group member"
+	msgSessionInUse               = "validation session is already in use"
+	msgEngineNotCompiled          = "validation engine was not created by Compile or CompileWithOptions"
+	msgSessionNotCreated          = "validation session was not created by Engine.NewSession"
+	msgReaderNil                  = "instance reader is nil"
+	msgInstanceUTF8               = "instance documents must be UTF-8"
+	msgExternalEntity             = "external or undeclared entity resolution is not supported"
+	msgTextOutsideRoot            = "text outside root element"
+	msgCDATAOutsideRoot           = "CDATA section outside root element"
+	msgReferenceOutsideRoot       = "reference outside root element"
+	msgMultipleRoots              = "multiple root elements"
+	msgNoRoot                     = "instance document has no root element"
+	msgUnclosedElement            = "unclosed element"
+	msgSimpleValueLimit           = "simple value validation limit exceeded"
+	msgInvalidSimpleContent       = "invalid simple content"
+	msgContentExpectationMetadata = "content expectation metadata is invalid"
 )
 
 func validation(ctx startContext, code xsderrors.Code, msg string) error {
-	return xsderrors.WithLocation(ctx.PathString(), ctx.Line, ctx.Column, xsderrors.Validation(code, msg, nil))
+	return xsderrors.WithLocation(ctx.PathString(), ctx.Line, ctx.Column, xsderrors.New(code, msg, nil))
 }
 
 // unlocated reports whether err is directly a non-internal diagnostic with
@@ -86,7 +74,9 @@ func (s *session) locatePendingStart(err error, mode elementMode) error {
 	if locationErr != nil {
 		return xsderrors.InternalInvariant("element-start diagnostic requires an admitted XML start", locationErr)
 	}
-	return xsderrors.WithLocation(s.doc.pathStringWithChild(location.Name, expandedInstancePath(mode, s.runtimeName(location.Name))), location.Line, location.Column, err)
+	namespace, local := s.reader.StartSymbols()
+	rn := s.rt.ResolveSymbols(namespace, local, location.Name.Space, location.Name.Local)
+	return xsderrors.WithLocation(s.doc.pathStringWithChild(location.Name, expandedInstancePath(mode, rn)), location.Line, location.Column, err)
 }
 
 // locateCurrent locates an unlocated diagnostic on the current document path
@@ -139,11 +129,11 @@ func nilledContentIssue() validationIssue {
 	return validationIssue{code: xsderrors.CodeValidationNil, message: msgNilledContent}
 }
 
-func contentExpectationMessage(expected schema.ContentExpectations) string {
+func contentExpectationMessage(rt *schema.Schema, expected schema.ContentExpectations) string {
 	alternative := func(index int) string {
 		item, _ := expected.At(index)
 		if item.IsWildcard {
-			return item.WildcardDescription()
+			return rt.WildcardDescription(item)
 		}
 		return diagnostictext.ExpandedName(item.Name.Namespace, item.Name.Local)
 	}
@@ -216,8 +206,8 @@ func simpleTypeAttributeMessage(name schema.RuntimeName) string {
 func unavailableAttributeTypeMessage(name schema.RuntimeName) string {
 	return "attribute " + name.Quoted() + " has a type whose schema declaration was not loaded"
 }
-func requiredAttributeMessage(quotedName string) string {
-	return "missing required attribute " + quotedName
+func requiredAttributeMessage(name schema.ExpandedName) string {
+	return "missing required attribute " + diagnostictext.ExpandedName(name.Namespace, name.Local)
 }
 func undeclaredRootMessage(name xml.Name) string {
 	return "root element " + diagnostictext.ExpandedName(name.Space, name.Local) + " has no global declaration in the compiled schema"
@@ -241,7 +231,7 @@ func (s *session) unexpectedContentIssue(parent *frame, name schema.RuntimeName)
 	if expected.Len() == 0 && !expected.More {
 		return unexpectedChildIssue(name), nil
 	}
-	return validationIssue{code: xsderrors.CodeValidationElement, message: "unexpected child element " + name.Quoted() + "; expected next child " + contentExpectationMessage(expected)}, nil
+	return validationIssue{code: xsderrors.CodeValidationElement, message: "unexpected child element " + name.Quoted() + "; expected next child " + contentExpectationMessage(s.rt, expected)}, nil
 }
 
 func (s *session) incompleteContentError(ctx startContext, parent *frame) error {
@@ -250,7 +240,7 @@ func (s *session) incompleteContentError(ctx startContext, parent *frame) error 
 	if !valid {
 		return xsderrors.InternalInvariant(msgContentExpectationMetadata, nil)
 	}
-	return validation(ctx, xsderrors.CodeValidationContent, "content is incomplete; expected next child "+contentExpectationMessage(expected))
+	return validation(ctx, xsderrors.CodeValidationContent, "content is incomplete; expected next child "+contentExpectationMessage(s.rt, expected))
 }
 
 func attributeValidation(ctx startContext, msg string) error {
@@ -291,7 +281,7 @@ func simpleValueError(ctx startContext, code xsderrors.Code, message string, err
 }
 
 func optionError(msg string) error {
-	return xsderrors.Validation(xsderrors.CodeValidationOption, msg, nil)
+	return xsderrors.New(xsderrors.CodeValidationOption, msg, nil)
 }
 
 func abstractElementMessage(rt *schema.Schema, id schema.ElementID) string {

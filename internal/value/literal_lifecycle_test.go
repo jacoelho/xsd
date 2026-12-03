@@ -44,7 +44,7 @@ func sealed(t *testing.T, builder *value.Builder) *value.Program {
 func TestABoundLiteralCompletesEveryRestrictionOfItsBase(t *testing.T) {
 	t.Parallel()
 	builder := literalBuilder()
-	decimal := value.BuiltinType(value.PrimitiveDecimal)
+	decimal := value.BuiltinDecimal
 	atLeastFive := admitBound(t, builder, decimal, value.FacetMinInclusive, "5")
 	atMostNine := admitBound(t, builder, decimal, value.FacetMaxInclusive, "9")
 
@@ -63,7 +63,7 @@ func TestABoundLiteralCompletesEveryRestrictionOfItsBase(t *testing.T) {
 func TestAnEnumerationLiteralCompletesEveryRestrictionOfItsBase(t *testing.T) {
 	t.Parallel()
 	builder := literalBuilder()
-	text := value.BuiltinType(value.PrimitiveString)
+	text := value.BuiltinString
 	colours := admitEnumerations(t, builder, text, "red", "green")
 
 	every := completeNew(t, builder, restriction(text, value.FacetSpec{Enumeration: colours}))
@@ -85,8 +85,8 @@ func TestLiteralsAdmittedForTwoTypesCompleteInEitherOrder(t *testing.T) {
 		t.Run("numbers first="+strconv.FormatBool(numbersFirst), func(t *testing.T) {
 			t.Parallel()
 			builder := literalBuilder()
-			decimal := value.BuiltinType(value.PrimitiveDecimal)
-			text := value.BuiltinType(value.PrimitiveString)
+			decimal := value.BuiltinDecimal
+			text := value.BuiltinString
 
 			one := admitEnumerations(t, builder, decimal, "1")
 			x := admitEnumerations(t, builder, text, "x")
@@ -137,7 +137,7 @@ func TestAnAdmissionThatIsNeverCompletedChargesNoStorage(t *testing.T) {
 	// 464-byte record plus twice its text.
 	const oneBoundedType = uint64(512 + 464 + 2*len("7"))
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxStorageBytes: oneBoundedType})
-	decimal := value.BuiltinType(value.PrimitiveDecimal)
+	decimal := value.BuiltinDecimal
 	for range 1_000 {
 		if _, err := builder.AdmitBound(decimal, value.FacetMinInclusive, "not a number"); err == nil {
 			t.Fatal("AdmitBound accepted a literal that is not a decimal")
@@ -165,7 +165,7 @@ func TestEnumerationMembershipIsValueEqualityForLiteralsOfEveryLength(t *testing
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			builder := literalBuilder()
-			decimal := value.BuiltinType(value.PrimitiveDecimal)
+			decimal := value.BuiltinDecimal
 			lexicals := make([]string, len(lengths))
 			for i, digits := range lengths {
 				lexicals[i] = sevens(digits)
@@ -199,13 +199,13 @@ func TestBuilderMatchesAPatternThatNeedsMatcherStorage(t *testing.T) {
 	// internal/xsdregex compiles this shape to no table (dfa_test.go), so
 	// matching it reads the matcher storage.
 	builder := literalBuilder()
-	letters := completeNew(t, builder, restriction(value.BuiltinType(value.PrimitiveString), value.FacetSpec{
-		Patterns: [][]*value.Pattern{{compile("(a|b)*a(a|b){12}")}},
+	letters := completeNew(t, builder, restriction(value.BuiltinString, value.FacetSpec{
+		Patterns: []*value.Pattern{compile("(a|b)*a(a|b){12}")},
 	}))
 	list := completeNew(t, builder, value.TypeSpec{Base: value.NoType, ListItem: letters})
 	union := completeNew(t, builder, value.TypeSpec{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{letters}})
-	digits := completeNew(t, builder, restriction(value.BuiltinType(value.PrimitiveDecimal), value.FacetSpec{
-		Patterns: [][]*value.Pattern{{compile("(1|2)*1(1|2){12}")}},
+	digits := completeNew(t, builder, restriction(value.BuiltinDecimal, value.FacetSpec{
+		Patterns: []*value.Pattern{compile("(1|2)*1(1|2){12}")},
 	}))
 
 	matching, other := "a"+strings.Repeat("b", 12), strings.Repeat("b", 13)
@@ -269,7 +269,7 @@ func completionAllocations(t *testing.T, base value.TypeID, bound string, enumer
 }
 
 func TestABoundCostsOneAllocationOnABaseWithoutBounds(t *testing.T) {
-	decimal := value.BuiltinType(value.PrimitiveDecimal)
+	decimal := value.BuiltinDecimal
 	unbounded := completionAllocations(t, decimal, "", nil)
 	bounded := completionAllocations(t, decimal, "42", nil)
 	if bounded != unbounded+1 {
@@ -288,13 +288,13 @@ func TestAnEnumerationTooSmallToIndexAllocatesItsLiteralsWithItsGroup(t *testing
 		reason      string
 	}{
 		{
-			name: "text keys", base: value.BuiltinType(value.PrimitiveString),
+			name: "text keys", base: value.BuiltinString,
 			literals:    []string{"a1", "b2", "c3", "d4", "e5", "f6", "g7"},
 			allocations: 2, reason: "the admitted literals and the group with its literals",
 		},
 		{
 			// Each literal is its own canonical text, so admitting it copies none.
-			name: "value keys", base: value.BuiltinType(value.PrimitiveDecimal),
+			name: "value keys", base: value.BuiltinDecimal,
 			literals:    []string{"11.5", "12.5", "13.5", "14.5", "15.5", "16.5", "17.5"},
 			allocations: 3, reason: "the admitted literals, the group with its literals and one string of keys",
 		},

@@ -1,22 +1,25 @@
 package value
 
+import "sync"
+
 // Aliases expose unexported identifiers to the external value_test package.
 
 const (
-	BuiltinNCName       = builtinNCNameLexical
 	OrderedFacetEqual   = orderedFacetEqual
 	OrderedFacetLess    = orderedFacetLess
-	PrimitiveDate       = primitiveDate
+	PrimitiveAnyURI     = primitiveAnyURI
+	PrimitiveFloat      = primitiveFloat
 	PrimitiveGDay       = primitiveGDay
 	PrimitiveGMonth     = primitiveGMonth
 	PrimitiveGMonthDay  = primitiveGMonthDay
 	PrimitiveGYear      = primitiveGYear
 	PrimitiveGYearMonth = primitiveGYearMonth
-	PrimitiveTime       = primitiveTime
+	PrimitiveString     = primitiveString
 )
 
 type (
 	OrderedFacetRelation = orderedFacetRelation
+	PrimitiveKind        = primitiveKind
 )
 
 var (
@@ -26,6 +29,28 @@ var (
 	ParseDateTimeValue    = parseDateTimeValue
 	ParseTimeValue        = parseTimeValue
 )
+
+var testNamespaceIDs = struct {
+	byName map[string]uint32
+	mu     sync.Mutex
+}{byName: make(map[string]uint32)}
+
+// NamespaceIDForTest returns the ExpandedName.NamespaceID a test resolver
+// gives namespace: one ID for each name, and none for the empty name.
+func NamespaceIDForTest(namespace string) uint32 {
+	if namespace == "" {
+		return 0
+	}
+	testNamespaceIDs.mu.Lock()
+	defer testNamespaceIDs.mu.Unlock()
+	id, ok := testNamespaceIDs.byName[namespace]
+	if !ok {
+		//nolint:gosec // A test process names far fewer than MaxUint32 namespaces.
+		id = uint32(len(testNamespaceIDs.byName)) + 1
+		testNamespaceIDs.byName[namespace] = id
+	}
+	return id
+}
 
 // DateTimeTemporal returns the ordered value of v, which ParseDateTimeValue
 // returned.

@@ -19,9 +19,8 @@ func (c *compiler) compileAttributeByQName(q QName) (result AttributeID, err err
 		}
 		return id, nil
 	}
-	label := c.rt.formatName(q)
 	if !exists {
-		return 0, schemaComponentMissingError(schemaComponentAttribute, label)
+		return 0, schemaComponentMissingError(schemaComponentAttribute, c.rt.formatName(q))
 	}
 	scope, err := c.enterComponent(raw.sourceNode())
 	if err != nil {
@@ -106,51 +105,40 @@ func (c *compiler) validateAttributeValueConstraint(
 	if constraint == nil {
 		return nil, nil //nolint:nilnil // A nil constraint is the absent {value constraint}; see valueConstraint.
 	}
-	return c.validateValueConstraint(typ, constraint, schemaQNameResolver(n), name, "attribute")
+	return c.validateValueConstraint(typ, constraint, n, name, "attribute")
 }
 
-// validateValueConstraint validates constraint, which the component kind
-// names for owner, against id.
-func (c *compiler) validateValueConstraint(id SimpleTypeID, constraint *valueConstraint, resolve value.QNameResolver, owner QName, kind string) (*valueConstraint, error) {
-	lexical := constraint.Lexical
-	validated, resolvedNames, err := c.validateValue(id, lexical, resolve, value.NeedCanonical|value.NeedIdentity)
+// validateValueConstraint validates constraint, which n carries and the
+// component kind names for owner, against id.
+func (c *compiler) validateValueConstraint(id SimpleTypeID, constraint *valueConstraint, n *schemaNode, owner QName, kind string) (*valueConstraint, error) {
+	validated, err := c.rt.valueBuilder.Validate(id, constraint.Lexical, c.literalNames.of(n), value.NeedCanonical|value.NeedIdentity)
+	if failure := c.literalNames.failure(); failure != nil {
+		return nil, failure
+	}
 	if err != nil {
 		return nil, schemaValueError(c.limits, xsderrors.CodeSchemaFacet, "invalid "+kind+" "+constraint.kind().label()+" value for "+c.rt.formatName(owner), err)
 	}
-	canonical := validated.CanonicalText()
 	return &valueConstraint{
-		ResolvedNames: resolvedNames,
-		Lexical:       lexical,
-		Canonical:     canonical,
-		Value:         validated,
-		Fixed:         constraint.Fixed,
+		Lexical: constraint.Lexical,
+		Value:   validated,
+		Fixed:   constraint.Fixed,
 	}, nil
 }
 
-type valueConstraintResolver struct {
-	resolve value.QNameResolver
-	names   []resolvedValueName
-}
-
-func (r *valueConstraintResolver) resolveQName(lexical string) (value.ExpandedName, bool) {
-	name, ok := r.resolve(lexical)
-	if ok {
-		r.names = append(r.names, resolvedValueName{Lexical: lexical, NS: name.Namespace, Local: name.Local})
-	}
-	return name, ok
-}
-
-func schemaQNameResolver(n *schemaNode) value.QNameResolver {
-	return func(lexical string) (value.ExpandedName, bool) {
-		name, ok := n.resolveQName(lexical)
-		return value.ExpandedName{Namespace: name.Space, Local: name.Local}, ok
-	}
-}
-
-func (c *compiler) compileAttributeUses(ctx *schemaSetDocument, parent *schemaNode, inherited []attributeUse, inheritedWildcard WildcardID, mode derivationKind) (attributeUseSetID, error) {
-	if id, ok, err := c.compileDirectAttributeGroupUse(ctx, parent, inherited, inheritedWildcard, mode); ok {
+// compileAttributeUses returns the attribute-use set of parent, which derives
+// from the set base by mode; base is noAttributeUseSet when parent inherits
+// nothing. A derivation that declares no attribute, attribute group or
+// attribute wildcard has the uses of base, and its wildcard too unless a
+// restriction drops it, so it takes the set base itself: it retains no copy
+// and is charged for none.
+func (c *compiler) compileAttributeUses(ctx *schemaSetDocument, parent *schemaNode, base attributeUseSetID, mode derivationKind) (attributeUseSetID, error) {
+	if id, ok, err := c.compileDirectAttributeGroupUse(ctx, parent, base, mode); ok {
 		return id, err
 	}
+	if c.inheritsAttributeUseSet(parent, base, mode) {
+		return base, nil
+	}
+	inherited, inheritedWildcard := c.rt.attributeUsesAndWildcardForCompilation(base)
 	compilation := newAttributeUseCompilation(ctx, c, inherited, inheritedWildcard, mode)
 	if err := compilation.addChildren(parent); err != nil {
 		return noAttributeUseSet, err
@@ -158,8 +146,24 @@ func (c *compiler) compileAttributeUses(ctx *schemaSetDocument, parent *schemaNo
 	return compilation.finish(parent)
 }
 
-func (c *compiler) compileDirectAttributeGroupUse(ctx *schemaSetDocument, parent *schemaNode, inherited []attributeUse, inheritedWildcard WildcardID, mode derivationKind) (attributeUseSetID, bool, error) {
-	if mode != derivationKindNone || len(inherited) != 0 || inheritedWildcard != NoWildcard {
+func (c *compiler) inheritsAttributeUseSet(parent *schemaNode, base attributeUseSetID, mode derivationKind) bool {
+	if base == noAttributeUseSet || (mode != derivationKindExtension && mode != derivationKindRestriction) {
+		return false
+	}
+	if mode == derivationKindRestriction && c.rt.AttributeUseSets[base].Wildcard != NoWildcard {
+		return false
+	}
+	for child := range parent.xsdChildren() {
+		switch child.local {
+		case vocab.XSDElemAttribute, vocab.XSDElemAttributeGroup, vocab.XSDElemAnyAttribute:
+			return false
+		}
+	}
+	return true
+}
+
+func (c *compiler) compileDirectAttributeGroupUse(ctx *schemaSetDocument, parent *schemaNode, base attributeUseSetID, mode derivationKind) (attributeUseSetID, bool, error) {
+	if mode != derivationKindNone || base != noAttributeUseSet {
 		return noAttributeUseSet, false, nil
 	}
 	child, ok := soleAttributeGroupChild(parent)
@@ -321,7 +325,7 @@ func (b *attributeUseCompilation) validateRequiredInheritedUses(set attributeUse
 	}
 	for _, use := range b.inherited {
 		if _, present := set.Index[use.Name]; use.Required && !present {
-			return xsderrors.Schema(xsderrors.CodeSchemaInvalidAttribute, "complex restriction omits required base attribute", nil)
+			return xsderrors.New(xsderrors.CodeSchemaInvalidAttribute, "complex restriction omits required base attribute", nil)
 		}
 	}
 	return nil
@@ -349,7 +353,7 @@ func (b *attributeUseCompilation) mergeUse(use attributeUse) error {
 		if sameAttributeUseComponent(use, b.uses[index]) {
 			return nil
 		}
-		return xsderrors.Schema(xsderrors.CodeSchemaDuplicate, "duplicate attribute use", nil)
+		return xsderrors.New(xsderrors.CodeSchemaDuplicate, "duplicate attribute use", nil)
 	}
 	if err := b.validateInheritedUse(use); err != nil {
 		return err
@@ -384,7 +388,7 @@ func (b *attributeUseCompilation) validateInheritedUse(use attributeUse) error {
 	index, inherited := b.inheritedIndex[use.Name]
 	if b.wildcards.mode != derivationKindRestriction {
 		if inherited && !sameAttributeUseComponent(use, b.inherited[index]) {
-			return xsderrors.Schema(xsderrors.CodeSchemaDuplicate, "duplicate attribute use", nil)
+			return xsderrors.New(xsderrors.CodeSchemaDuplicate, "duplicate attribute use", nil)
 		}
 		return nil
 	}
@@ -394,7 +398,7 @@ func (b *attributeUseCompilation) validateInheritedUse(use attributeUse) error {
 			return err
 		}
 		if !allowed {
-			return xsderrors.Schema(xsderrors.CodeSchemaInvalidAttribute, "new restricted attribute is not allowed by base wildcard", nil)
+			return xsderrors.New(xsderrors.CodeSchemaInvalidAttribute, "new restricted attribute is not allowed by base wildcard", nil)
 		}
 		return nil
 	}
@@ -440,7 +444,7 @@ func (c *compiler) compileAttributeUse(ctx *schemaSetDocument, n *schemaNode, ov
 	if err = c.validateAttributeUseOverrides(n, &use, base, overrides); err != nil {
 		return attributeUse{}, err
 	}
-	if err = validateAttributeUseFixedValueAtNode(n, newValueConstraintIdentity(use.ValueConstraint.fixedConstraint()), newValueConstraintIdentity(base.refFixed)); err != nil {
+	if err = validateAttributeUseFixedValueAtNode(n, use.ValueConstraint.fixedConstraint(), base.refFixed, c.dependencyWork.spend); err != nil {
 		return attributeUse{}, err
 	}
 	use.componentID, err = c.allocateAttributeUseID()
@@ -452,7 +456,7 @@ func (c *compiler) compileAttributeUse(ctx *schemaSetDocument, n *schemaNode, ov
 
 func (c *compiler) allocateAttributeUseID() (uint32, error) {
 	if c.attributeUseCount == ^uint32(0) {
-		return 0, xsderrors.Schema(xsderrors.CodeSchemaLimit, "attribute use identity limit exceeded", nil)
+		return 0, xsderrors.New(xsderrors.CodeSchemaLimit, "attribute use identity limit exceeded", nil)
 	}
 	c.attributeUseCount++
 	return c.attributeUseCount, nil
@@ -644,10 +648,9 @@ type compiledAttributeGroup struct {
 }
 
 func (c *compiler) compileAttributeGroupByQNameID(q QName) (result attributeUseSetID, err error) {
-	label := c.rt.formatName(q)
 	raw, exists := c.attributeGroupComponents[q]
 	if c.compilingAttrGrp[q] {
-		err = schemaComponentRecursionError(schemaComponentAttributeGroup, label)
+		err = schemaComponentRecursionError(schemaComponentAttributeGroup, c.rt.formatName(q))
 		return noAttributeUseSet, withSchemaCompileLocation(raw.sourceNode(), err)
 	}
 	if err = c.spendComponentDependency(raw.sourceNode()); err != nil {
@@ -660,18 +663,24 @@ func (c *compiler) compileAttributeGroupByQNameID(q QName) (result attributeUseS
 		return done.uses, nil
 	}
 	if !exists {
-		return noAttributeUseSet, schemaComponentMissingError(schemaComponentAttributeGroup, label)
+		return noAttributeUseSet, schemaComponentMissingError(schemaComponentAttributeGroup, c.rt.formatName(q))
 	}
 	scope, err := c.enterComponent(raw.sourceNode())
 	if err != nil {
 		return noAttributeUseSet, err
 	}
 	defer scope.leave(&err)
+	if c.compilingAttrGrp == nil {
+		c.compilingAttrGrp = make(map[QName]bool)
+	}
 	c.compilingAttrGrp[q] = true
 	defer delete(c.compilingAttrGrp, q)
-	id, err := c.compileAttributeUses(raw.ctx, raw.sourceNode(), nil, NoWildcard, derivationKindNone)
+	id, err := c.compileAttributeUses(raw.ctx, raw.sourceNode(), noAttributeUseSet, derivationKindNone)
 	if err != nil {
 		return noAttributeUseSet, err
+	}
+	if c.attrGroupDone == nil {
+		c.attrGroupDone = make(map[QName]compiledAttributeGroup)
 	}
 	c.attrGroupDone[q] = compiledAttributeGroup{uses: id, dependencyDepth: scope.dependencyDepth()}
 	return id, nil

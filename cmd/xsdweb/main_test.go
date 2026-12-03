@@ -180,6 +180,7 @@ func TestPublishWritesExactlyTheSite(t *testing.T) {
 		"xsd.wasm":                "module",
 		"js/validation-flow.js":   "flow",
 		"js/validation-worker.js": "client",
+		"js/xml-highlight.js":     "highlighter",
 		"js/xsd-worker.js":        "worker",
 		"js/xsd-runtime.js":       "runtime",
 	}
@@ -399,7 +400,7 @@ func TestValidateAssetsRejectsEscapingParentSymlink(t *testing.T) {
 	dir := t.TempDir()
 	writeRequiredAssets(t, dir)
 	external := t.TempDir()
-	for _, name := range []string{"validation-flow.js", "validation-worker.js", "xsd-worker.js", "xsd-runtime.js"} {
+	for _, name := range []string{"validation-flow.js", "validation-worker.js", "xml-highlight.js", "xsd-worker.js", "xsd-runtime.js"} {
 		if err := os.WriteFile(filepath.Join(external, name), []byte("external"), 0o600); err != nil {
 			t.Fatal(err)
 		}

@@ -32,10 +32,6 @@ func (rt *schemaBuild) formatName(q QName) string {
 	return rt.Names.Format(q)
 }
 
-func (rt *schemaBuild) lookupQName(ns, local string) (QName, bool) {
-	return rt.Names.LookupQName(ns, local)
-}
-
 func (rt *schemaBuild) complexType(id complexTypeID) complexTypeMetadata {
 	return rt.ComplexTypes[id]
 }
@@ -58,40 +54,79 @@ func sortedBuildQNames[T any](rt *schemaBuild, values map[QName]T) []QName {
 	return sortedQNames(values, rt.Names)
 }
 
+// nameInterner returns the interner of the names of the schema's sources,
+// which charges each lookup of a namespace name to the compiler's dependency
+// work.
+func (rt *schemaBuild) nameInterner() nameInterner {
+	return nameInterner{table: &rt.Names, work: rt.typeWork}
+}
+
 func (rt *schemaBuild) internQName(ns, local string) (QName, error) {
-	return newNameInterner(&rt.Names).InternQName(ns, local)
+	return rt.nameInterner().InternQName(ns, local)
 }
 
 func (rt *schemaBuild) simpleTypeFinalMask(id SimpleTypeID) DerivationMask {
 	return rt.SimpleTypes[id].Final
 }
 
-// appendFlattenedUnionMember keeps a nested union with effective facets as one
-// member so evaluation cannot discard its constraints, and returns how many
-// members it appended. See I-010 in docs/spec/INTERPRETATIONS.md.
+// appendFlattenedUnionMember appends to dst the members the member type id
+// gives a union, and returns how many it appended: those scratch.positions
+// does not find in dst. A nested union with effective facets stays one member
+// so evaluation cannot discard its constraints; see I-010 in
+// docs/spec/INTERPRETATIONS.md. A union without facets gives the members of
+// its member list, which the union that flattens reads once however many of
+// its member types share that list: scratch.resolved holds, from index read,
+// the owners of the lists it has read. The positions find a type in both
+// lists because no type is in both: dst holds no union without facets.
 func (rt *schemaBuild) appendFlattenedUnionMember(
 	dst *[]SimpleTypeID,
 	id SimpleTypeID,
-	seen map[SimpleTypeID]struct{},
+	scratch *unionMemberScratch,
+	read int,
 ) (int, error) {
-	derivation, found, err := rt.SimpleTypeDerivation(id)
+	derivation, _, err := rt.SimpleTypeDerivation(id)
 	if err != nil {
 		return 0, err
 	}
-	members := []SimpleTypeID{id}
-	if flattened := unionMembers(derivation); found && len(flattened) != 0 {
-		members = flattened
+	members := unionMembers(derivation)
+	if len(members) == 0 {
+		if scratch.positions.add(dst, 0, id) {
+			return 1, nil
+		}
+		return 0, nil
+	}
+	owner, err := rt.unionMemberListOwner(id, derivation)
+	if err != nil || !scratch.positions.add(&scratch.resolved, read, owner) {
+		return 0, err
 	}
 	added := 0
 	for _, member := range members {
-		if _, ok := seen[member]; ok {
-			continue
+		if scratch.positions.add(dst, 0, member) {
+			added++
 		}
-		seen[member] = struct{}{}
-		*dst = append(*dst, member)
-		added++
 	}
 	return added, nil
+}
+
+// unionMemberListOwner returns the union definition whose member list typ,
+// the derivation of the union without facets id, has: id itself, or the
+// union at the end of the restrictions id restricts (sharesUnionMembersOf).
+// Each of those restrictions costs one step of derivation work.
+func (rt *schemaBuild) unionMemberListOwner(id SimpleTypeID, typ simpleTypeDerivation) (SimpleTypeID, error) {
+	for typ.Base != NoSimpleType {
+		base, _, err := rt.SimpleTypeDerivation(typ.Base)
+		if err != nil {
+			return NoSimpleType, err
+		}
+		if !sharesUnionMembersOf(base) {
+			break
+		}
+		if err = rt.spendTypeDerivationWork(1); err != nil {
+			return NoSimpleType, err
+		}
+		id, typ = typ.Base, base
+	}
+	return id, nil
 }
 
 // derivedSimpleType starts a restriction step of the completed type id: its
@@ -99,22 +134,17 @@ func (rt *schemaBuild) appendFlattenedUnionMember(
 // inherits, which the value builder derives again from the base.
 func (rt *schemaBuild) derivedSimpleType(id SimpleTypeID, name QName) (simpleTypeDraft, error) {
 	view, ok := rt.valueBuilder.TypeView(id)
-	uses, usesOK := rt.valueBuilder.ConstructorUses(id)
-	if !ok || !usesOK || !validSimpleTypeID(id, len(rt.SimpleTypes)) {
+	if !ok || !validSimpleTypeID(id, len(rt.SimpleTypes)) {
 		return simpleTypeDraft{}, xsderrors.InternalInvariant("restriction base has no completed simple type", nil)
 	}
 	decl := rt.SimpleTypes[id]
 	decl.Name = name
 	decl.Final = 0
-	draft := simpleTypeDraft{
+	return simpleTypeDraft{
 		decl:       decl,
 		restricted: view,
 		spec:       value.TypeSpec{Base: id, ListItem: value.NoType},
-	}
-	if view.Variety == value.Union {
-		draft.restrictedUnionMembers = uses.Len()
-	}
-	return draft, nil
+	}, nil
 }
 
 func (rt *schemaBuild) attributeUse(id AttributeID) attributeUse {
@@ -189,33 +219,34 @@ func (c *compiler) registerGlobalSimpleType(q QName, typ simpleType) (SimpleType
 }
 
 // reserveIdentity admits the identity constraint named name and declared at
-// source, whose node locates its compile checks. Its name is interned later,
-// by nameIdentityConstraint.
-func (c *compiler) reserveIdentity(name ExpandedName, source *schemaNode) (IdentityConstraintID, error) {
+// source, whose node locates its compile checks. Its local name is interned
+// later, by nameIdentityConstraint.
+func (c *compiler) reserveIdentity(name declaredIdentityName, source *schemaNode) (IdentityConstraintID, error) {
 	id, err := nextIdentityConstraintID(len(c.rt.Identities))
 	if err != nil {
-		return NoIdentityConstraint, err
+		return noIdentityConstraint, err
 	}
 	c.rt.Identities = append(c.rt.Identities, newDeclaredIdentityConstraint())
 	c.identitySources = append(c.identitySources, source)
 	c.identityDeclarations = append(c.identityDeclarations, name)
 	if c.identityNames == nil {
-		c.identityNames = make(map[ExpandedName]IdentityConstraintID)
+		c.identityNames = make(map[declaredIdentityName]IdentityConstraintID)
 	}
 	c.identityNames[name] = id
 	return id, nil
 }
 
-// nameIdentityConstraint interns the name of the declared constraint id, if
-// it is still unnamed, and registers it as a global identity constraint. It is
-// the only code that interns a constraint's name or registers one in
-// GlobalIdentities, and a constraint is named once its Name is set.
+// nameIdentityConstraint interns the local name of the declared constraint
+// id, if it is still unnamed, and registers it as a global identity
+// constraint. It is the only code that interns a constraint's local name or
+// registers one in GlobalIdentities, and a constraint is named once its Name
+// is set.
 func (c *compiler) nameIdentityConstraint(id IdentityConstraintID) error {
 	if c.rt.Identities[id].Name != noQName() {
 		return nil
 	}
 	name := c.identityDeclarations[id]
-	q, err := c.rt.internQName(name.Namespace, name.Local)
+	q, err := c.rt.nameInterner().InternLocalName(name.namespace, name.local)
 	if err != nil {
 		return withSchemaCompileLocation(c.identitySources[id], err)
 	}
@@ -452,16 +483,16 @@ func (c *compiler) completeModel(id contentModelID, model contentModelNode) {
 	c.rt.Models[id] = model
 }
 
-func (c *compiler) installFinalizedElements(elements []elementDecl, substitutions substitutionTable) {
+func (c *compiler) installFinalizedElements(elements []elementDecl, substitutions compileSubstitutionTable) {
 	c.rt.Elements = elements
 	c.rt.Substitutions = substitutions
 }
 
-func (c *compiler) indexGlobalAttribute(q QName, component schemaComponent, label string) error {
+func (c *compiler) indexGlobalAttribute(q QName, component schemaComponent) error {
 	if err := validateAttributeDeclName(&c.rt.Names, q); err != nil {
 		return invalidAttributeError(err)
 	}
-	return addSchemaComponent(c.attributeComponents, q, component, label)
+	return addSchemaComponent(&c.rt.Names, c.attributeComponents, q, component)
 }
 
 func (c *compiler) registerBuiltinAnyType(q QName, typ complexTypeMetadata) (complexTypeID, error) {

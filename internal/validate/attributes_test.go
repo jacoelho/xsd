@@ -1,6 +1,7 @@
 package validate
 
 import (
+	"math"
 	"strings"
 	"testing"
 
@@ -8,60 +9,24 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-func TestAttributeSeenTracksBitsetAndSliceSlots(t *testing.T) {
+func TestAttributePresenceForgetsEverySlotWhenItsGenerationWraps(t *testing.T) {
 	t.Parallel()
 
-	var scratch []bool
-	bitset := newAttributeSeenWithScratch(2, &scratch)
-	if scratch != nil {
-		t.Fatalf("inline attribute presence allocated scratch: %v", scratch)
+	const uses, slot = 70, 69
+	var presence attributePresence
+	seen := presence.next(uses)
+	seen.mark(slot)
+	if !seen.has(slot) {
+		t.Fatalf("has(%d) = false after mark", slot)
 	}
-	if !bitset.mark(1) {
-		t.Fatal("first bitset mark failed")
+	presence.generation = math.MaxUint32
+	seen = presence.next(uses)
+	if seen.has(slot) {
+		t.Fatalf("has(%d) = true on the element after the generation wrapped", slot)
 	}
-	if bitset.mark(1) {
-		t.Fatal("duplicate bitset mark succeeded")
-	}
-	if !bitset.has(1) || bitset.has(0) {
-		t.Fatalf("bitset has states = slot0:%v slot1:%v", bitset.has(0), bitset.has(1))
-	}
-
-	const slot = 65
-	slice := newAttributeSeenWithScratch(70, &scratch)
-	if !slice.mark(slot) {
-		t.Fatal("first slice mark failed")
-	}
-	if slice.mark(slot) {
-		t.Fatal("duplicate slice mark succeeded")
-	}
-	if !slice.has(slot) || slice.has(1) {
-		t.Fatalf("slice has states = slot1:%v slot%d:%v", slice.has(1), slot, slice.has(slot))
-	}
-}
-
-func TestAttributeSeenScratchIsClearedBeforeReuse(t *testing.T) {
-	var scratch []bool
-	seen := newAttributeSeenWithScratch(70, &scratch)
-	if !seen.mark(69) {
-		t.Fatal("first mark failed")
-	}
-	retained := &scratch[0]
-
-	seen = newAttributeSeenWithScratch(70, &scratch)
-	if &scratch[0] != retained {
-		t.Fatal("attribute presence scratch was not reused")
-	}
-	if !seen.mark(69) {
-		t.Fatal("reused attribute presence scratch retained a mark")
-	}
-
-	retained = &scratch[0]
-	seen = newAttributeSeenWithScratch(maxRetainedSliceCap+1, &scratch)
-	if &scratch[0] != retained {
-		t.Fatal("oversized attribute presence replaced retained scratch")
-	}
-	if !seen.mark(maxRetainedSliceCap) || !seen.has(maxRetainedSliceCap) {
-		t.Fatal("oversized attribute presence did not track final slot")
+	seen.mark(slot)
+	if !seen.has(slot) || seen.has(slot-1) {
+		t.Fatalf("has(%d), has(%d) = %v, %v after mark(%d); want true, false", slot, slot-1, seen.has(slot), seen.has(slot-1), slot)
 	}
 }
 
@@ -90,7 +55,7 @@ func TestMatchAttributeWildcard(t *testing.T) {
 		}
 		return uses.Wildcard()
 	}
-	knownName, ok := rt.LookupQName("urn:test", "known")
+	knownName, ok := rt.ResolveName("urn:test", "known").QName()
 	if !ok {
 		t.Fatal("missing global attribute name")
 	}

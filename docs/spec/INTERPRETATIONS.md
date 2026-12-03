@@ -2010,8 +2010,13 @@ Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13:
   takes entries from a descendant.
 - .NET, xmlschema and libxml2 do not apply clause 4.2.3. xmlschema also accepts
   the key when the selected nillable element is nilled.
+- Xerces-J and xmlschema give an element whose repeated children each bind the
+  referenced constraint the entries of its last child alone: its keyref
+  resolves a row of the last child and misses a row of an earlier one, for a
+  key and for a unique, where clause 1 takes the entries of every child.
 
 Cases: `project/identity/joins-key-tables`, `project/identity/joins-unique-tables`,
+`project/identity/closed-scope-rows/*`,
 `project/identity/key-nillable-field-nilled`,
 `project/identity/selector-self-recursive-local-key-keyref`,
 `project/chameleon-defaults-and-identity`, `project/structures-field-cardinality-keyref`,
@@ -2042,7 +2047,9 @@ alone, missing every descendant row, and counts a node reached through several
 field branches as several matches. libxml2 2.9.13 omits the context element
 from `.//.`. .NET 10.0.14 and xmlschema 4.3.2 follow the XPath meaning.
 Xerces-J also accepts a field `@a|@b` that selects two attributes of one
-element, whether or not either attribute has a fixed value, and a field
+element, whether or not either attribute has a fixed value, a field `@*`
+that selects three, whether the instance writes them or their uses supply
+defaults, and a field
 `@a|c/@a` that selects an attribute of the element and an attribute of its
 child, whether an attribute use or an attribute wildcard admits them, although
 clause 3 asks for exactly one member; the other three reject it. For a field `./a/@x`
@@ -2050,7 +2057,8 @@ Xerces-J reports equal `x` attributes of `a` elements nested below the child
 `a` as duplicates when the child itself has none, where the field selects no
 node.
 
-Cases: `project/identity/attribute-field-of-two-constraints/*`,
+Cases: `project/identity/absent-attribute-value-field/several-values`,
+`project/identity/attribute-field-of-two-constraints/*`,
 `project/identity/fixed-value-field/declared-attribute`,
 `project/identity/fixed-value-field/string-attribute`,
 `project/identity/fixed-value-field/wildcard-attribute`,
@@ -2080,6 +2088,14 @@ enumerations (`form`, `use`, `processContents`, the `whiteSpace` facet value)
 collapse, so ` e ` names the declaration `e`, ` +02 ` is the occurrence 2 and
 ` true ` is true, while a U+00A0 around a name or a number survives and makes
 the value invalid.
+
+An `xml:base` on an element of a schema document is such an attribute. The
+schema for schemas admits it through the lax `##other` attribute wildcard of
+`xs:openAttrs`, and imports the schema of the XML namespace, which declares
+`base` as an `anyURI`. Its value is therefore collapsed before it is read as a
+URI reference: `xml:base="  sub/&#x9;"` is the base `sub/`. Read uncollapsed,
+it would be the valid reference `%20%20sub/%09` after XLink escaping, and
+name another directory.
 
 Clause 2.3 governs the element-only content of schema documents too. The
 [Infoset](https://www.w3.org/TR/2004/REC-xml-infoset-20040204/#infoitem.character)
@@ -2131,6 +2147,12 @@ On schema-document attributes:
   `whiteSpace` values, keeps a padded type name uncollapsed, and accepts the
   padded duplicate declarations, the padded fixed facet and a padded `xmlns`
   attribute name.
+- A padded `xml:base` is not measured. Of the four processors only libxml2
+  applies `xml:base` to a schema document
+  ([I-058](#i-058--uri-composition-is-rfc-2396-section-52-with-a-closed-list-of-repairs)),
+  and no corpus case holds a padded one;
+  `TestSchemaGraphXMLBaseAppliesAnyURIWhitespace` in `internal/schema` holds
+  the collapse.
 
 On schema-document content:
 
@@ -3270,9 +3292,36 @@ acquisitions, as the oracle image has no network. .NET 10.0.14 rejects
 2.9.13 rejects `http://h:abc/x.xsd` as not a valid value of the `anyURI`
 type.
 
+A location beside a local file is such a reference when its path, once its
+dot segments are removed
+([I-058](#i-058--uri-composition-is-rfc-2396-section-52-with-a-closed-list-of-repairs)),
+keeps an escaped `/` or NUL: `a%2Fb.xsd` is one segment and not the path
+`a/b.xsd`. [RFC 2396 §3.3](https://www.rfc-editor.org/rfc/rfc2396#section-3.3)
+says "Within a path segment, the characters "/", ";", "=", and "?" are
+reserved", and [§2.2](https://www.rfc-editor.org/rfc/rfc2396#section-2.2)
+that "a character is reserved if the semantics of the URI changes if the
+character is replaced with its escaped US-ASCII encoding". Xerces-J 2.12.2,
+.NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13 decode the escape and load
+`a/b.xsd`. In `project/composition/include-location-escaped-separator-kept`
+that file declares the element of the including document again, so each of
+them rejects the schema. Loading a document for a hint is latitude the hint
+gives, as leaving it unavailable is, so their result is not a reading of the
+text and the [processor tie-break](#processor-tie-break) is not reached.
+
+An `xml:base` gives a location its path, so the escaped `/` may be the
+base's: under `xml:base="x%2Fy/"` the location `b.xsd` is `x%2Fy/b.xsd`.
+In `project/composition/include-xml-base-escaped-separator-kept` libxml2
+2.9.13, the one of the four that applies an `xml:base` to a schema document,
+decodes the escape, loads `x/y/b.xsd`, which declares the element of the
+including document again, and rejects the schema; the adapters of the other
+three report `b.xsd` blocked.
+
 Cases: `project/composition/import-location-invalid-port`,
-`project/composition/import-location-escaped-host` and
-`project/composition/import-xml-base-invalid-port` (schemas valid).
+`project/composition/import-location-escaped-host`,
+`project/composition/import-xml-base-invalid-port`,
+`project/composition/include-location-escaped-separator-kept` and
+`project/composition/include-xml-base-escaped-separator-kept` (schemas
+valid).
 
 ## I-054 — category escapes use Unicode 17.0.0, and `\d` and `\w` keep the characters the W3C suite pins
 
@@ -3437,7 +3486,8 @@ from the steps of
 five repairs listed here and in nothing else.
 
 `internal/uriref.Resolve` composes each `xml:base` value with the base in
-scope, and each `schemaLocation` with the base that results. Each repair is
+scope, and each `schemaLocation` with the base that results, both after
+white space is collapsed ([I-033](#i-033--whitespace-normalization)). Each repair is
 the rule of [RFC 3986](https://www.rfc-editor.org/rfc/rfc3986), whose
 [Appendix D.2](https://www.rfc-editor.org/rfc/rfc3986#appendix-D.2) says its
 algorithm was rewritten to "fix the following issues" of RFC 2396:
@@ -3529,6 +3579,30 @@ A network-path or absolute-path reference composes by steps 4, 5 and 7, which
 read no base path: `//example.test/a` against `urn:root` is
 `urn://example.test/a`.
 
+**Local files.** Beside a source named by a local path the built-in backend
+composes a reference as it does beside the file URI of that path, so a
+location names one file however the including document was named. Step 6
+reads the reference as it is spelled, in which a segment may be empty or hold
+an escape: step 6e removes every `<segment>/../` whose `<segment>` "is a
+complete path segment not equal to ".."". `a//../b.xsd` is therefore `a/b.xsd`, and `a%2Fb/../b.xsd` and `%00/../b.xsd` are `b.xsd`,
+a path that keeps no escaped `/` or NUL and names a file
+([I-053](#i-053--a-reference-the-built-in-backend-cannot-represent-is-an-unavailable-hint)
+covers a path that keeps one). An escape of `.` spells a dot segment, as
+RFC 2396 §2.3 has it: "Unreserved characters can be escaped without changing
+the semantics of the URI". The dot segments a reference spells are removed
+first, as step 6 reads it, and then the ones its escapes spell, by the same
+steps: `a/%2e%2e/../b.xsd` is `a/b.xsd`, `a//%2e%2e/b.xsd` is
+`a/b.xsd` as `a//../b.xsd` is, and `absent/%2e%2e/b.xsd` is `b.xsd`
+whether or not a directory named `absent` exists. An `xml:base` beside such a source leaves the
+base it leaves beside the file URI, whatever it holds: step 6a copies "all
+but the last segment of the base URI's path component", so a query of the
+base is not copied and the escapes of its path stay for step 6e to read. Under
+`xml:base="d/a//../?q"` the location `b.xsd` is therefore `d/a/b.xsd`,
+and under `xml:base="x%2Fy/"` the location `../b.xsd` is `b.xsd`. An
+empty segment that the base keeps is a segment like any other, which a parent
+segment of the location removes: under `xml:base="d/a//?q"` step 6a copies
+`d/a//`, and the location `../b.xsd` is `d/a/b.xsd`.
+
 **Why these repairs.** Walking the
 [processor tie-break](#processor-tie-break):
 
@@ -3580,6 +3654,58 @@ Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13:
   document. libxml2 applies it, keeps the base path under a query-only
   `xml:base` (with `xml:base="?v=2"` in scope an empty `schemaLocation`
   loads the file named `main.xsd?v=2`), and behaves as repair 5 says.
+
+- **Dot segments of a relative location.** For `a%2Fb/../b.xsd` Xerces-J
+  and .NET load `b.xsd`; libxml2 and xmlschema decode the escape before they
+  remove the dot segments and look for `a/b.xsd`, which their adapters
+  report blocked. For `%00/../b.xsd` Xerces-J, .NET and xmlschema load
+  `b.xsd`; libxml2 rejects the schema with "I/O error : Is a directory". For
+  `a//../b.xsd` Xerces-J and .NET load `a/b.xsd`; libxml2 and xmlschema
+  drop the empty segment first and load the sibling `b.xsd`, so they accept
+  a value only its type admits. Cases:
+  `project/composition/include-location-escaped-separator-removed`,
+  `project/composition/include-location-escaped-nul-removed` and
+  `project/composition/include-location-empty-segment-parent`.
+  `project/composition/include-xml-base-escaped-separator-removed` puts
+  such a location under an `xml:base` that holds an escaped `/` its own
+  parent segment removes; no processor measures it, as only libxml2 applies
+  the `xml:base` and it decodes the escape first.
+- **Escaped dot segments of a relative location.** All four load the sibling
+  `b.xsd` for `sub/%2e%2e/%2E/b.xsd` beside a directory `sub`
+  (`project/composition/include-location-escaped-dot-segments`). For
+  `absent/%2e%2e/b.xsd`, beside no directory `absent`, .NET, libxml2 and
+  xmlschema load `b.xsd`; Xerces-J reports that it could not find the
+  document and rejects the schema
+  (`project/composition/include-location-escaped-parent-segment-of-absent-directory`).
+  For `a/%2e%2e/../b.xsd` Xerces-J and .NET load `a/b.xsd`; libxml2 and
+  xmlschema decode the escape before they remove the dot segments and load
+  the `b.xsd` above the including document
+  (`project/composition/include-location-escaped-parent-segment-after-spelled`).
+  For `a//%2e%2e/b.xsd` only .NET loads `a/b.xsd`; Xerces-J, libxml2 and
+  xmlschema load the sibling `b.xsd`, so they accept a value only its type
+  admits
+  (`project/composition/include-location-escaped-parent-segment-after-empty`).
+  The record does not follow the three there. libxml2 and xmlschema drop the
+  empty segment, as they do for `a//../b.xsd`, where Xerces-J keeps it. The
+  results of Xerces-J are those of a processor that removes the dot segments
+  a location spells and leaves the ones its escapes spell to the file system,
+  where they depend on which directories exist: no rule over the text of a
+  location gives all three of them.
+- **A location under an `xml:base` that is no local file.** The adapters of
+  Xerces-J, .NET and xmlschema report each of these locations blocked, as
+  none of the three applies the `xml:base`. libxml2 applies it and reads no
+  query of the base into the location. For `b.xsd` under
+  `xml:base="d/e/%2e%2e/?q"` it loads `d/b.xsd`
+  (`project/composition/include-xml-base-query-escaped-parent-segment`). For
+  `b.xsd` under `xml:base="d/a//../?q"` it drops the empty segment first
+  and loads `d/b.xsd`, so it accepts a value only that type admits
+  (`project/composition/include-xml-base-query-empty-segment-parent`). For
+  `../b.xsd` under `xml:base="d/a//?q"` it drops the empty segment too and
+  loads `d/b.xsd`, with the same result
+  (`project/composition/include-xml-base-query-empty-segment-kept`). For
+  `../b.xsd` under `xml:base="x%2Fy/"` it decodes the escape first and
+  loads `x/b.xsd`, with the same result
+  (`project/composition/include-xml-base-escaped-separator-left`).
 
 The corpus holds repair 5 where its harness can:
 `project/composition/xml-base-same-document/empty-base` and

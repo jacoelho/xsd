@@ -32,14 +32,19 @@ JS_WASM_PACKAGE := ./cmd/wasmxsd
 
 .PHONY: wasm-test
 wasm-test:
-	GOOS=js GOARCH=wasm go test -exec="$$(go env GOROOT)/lib/wasm/go_js_wasm_exec" $(JS_WASM_PACKAGE)
+	GOOS=js GOARCH=wasm go test -exec="$$(go env GOROOT)/lib/wasm/go_js_wasm_exec" . ./xsderrors $(JS_WASM_PACKAGE)
 
 .PHONY: fuzz-smoke
 fuzz-smoke:
 	go test -run '^$$' -fuzz='^FuzzReader$$' -fuzztime=10s ./internal/xmlstream
+	go test -run '^$$' -fuzz='^FuzzFormatRoundTrip$$' -fuzztime=10s ./internal/format
 	go test -run '^$$' -fuzz='^FuzzSchemaParserLimits$$' -fuzztime=10s ./internal/schema
 	go test -run '^$$' -fuzz='^FuzzValidateNeverPanics$$' -fuzztime=10s ./internal/validate
+	go test -run '^$$' -fuzz='^FuzzResolveFromAdmittedReferences$$' -fuzztime=10s ./internal/source
+	go test -run '^$$' -fuzz='^FuzzACompositionAllocatesInProportionToItsCharge$$' -fuzztime=10s ./internal/source
 	go test -run '^$$' -fuzz='^FuzzReferencePartsRoundTrip$$' -fuzztime=10s ./internal/uriref
+	go test -run '^$$' -fuzz='^FuzzCheckAgreesWithParse$$' -fuzztime=10s ./internal/uriref
+	go test -run '^$$' -fuzz='^FuzzReferenceOperationsReturnParsedReferences$$' -fuzztime=10s ./internal/uriref
 	go test -run '^$$' -fuzz='^FuzzResolveKeepsInheritedComponents$$' -fuzztime=10s ./internal/uriref
 	go test -run '^$$' -fuzz='^FuzzResolveAdmittedFailsOnlyOpaqueBase$$' -fuzztime=10s ./internal/uriref
 	go test -run '^$$' -fuzz='^FuzzXSDRegexSyntax$$' -fuzztime=10s ./internal/xsdregex
@@ -97,10 +102,11 @@ browser-test:
 
 ORACLE_JOBS ?= 6
 ORACLE_CASES ?=
+ORACLE_AGAIN ?=
 
 .PHONY: oracle-measure
 oracle-measure:
-	go run ./tools/oracles/measure -j $(ORACLE_JOBS) $(ORACLE_CASES)
+	go run ./tools/oracles/measure -j $(ORACLE_JOBS) $(if $(ORACLE_AGAIN),-again) $(ORACLE_CASES)
 
 .PHONY: staticcheck
 staticcheck: $(BIN)/staticcheck

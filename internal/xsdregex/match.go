@@ -172,9 +172,11 @@ func resetRetained[T any](values []T, maxCapacity int) []T {
 	return values[:0]
 }
 
+// retainedStateLimit returns the size of the two rows of maxRetainedRunes
+// runes. It saturates, so a bound too large to double keeps every row.
 func retainedStateLimit(maxRetainedRunes int) int {
 	if maxRetainedRunes > (math.MaxInt-2)/2 {
-		return 0
+		return math.MaxInt
 	}
 	return 2 * (maxRetainedRunes + 1)
 }

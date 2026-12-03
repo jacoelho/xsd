@@ -37,10 +37,8 @@ type simpleTypeDraft struct {
 	spec value.TypeSpec
 	decl simpleType
 	// restricted is the value structure of the base a restriction draft
-	// restricts, and restrictedUnionMembers the member count of that base
-	// when it is a union; both are zero for a list or union definition.
-	restricted             value.TypeView
-	restrictedUnionMembers int
+	// restricts; it is zero for a list or union definition.
+	restricted value.TypeView
 }
 
 // simpleTypeByID returns the declaration at id when it is within types.
@@ -67,7 +65,7 @@ func missingSimpleType(name QName) simpleTypeDraft {
 
 func missingValueTypeSpec() value.TypeSpec {
 	return value.TypeSpec{
-		Base: value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
+		Base: value.BuiltinString, ListItem: value.NoType,
 		Facets: value.FacetSpec{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}},
 	}
 }
@@ -100,7 +98,7 @@ func validateSimpleTypeFinalAllows(final, derivation DerivationMask) error {
 	}
 	//nolint:exhaustive // only simple-type derivation kinds are valid here.
 	switch derivation {
-	case DerivationRestriction, derivationList, derivationUnion:
+	case DerivationRestriction, DerivationList, DerivationUnion:
 	default:
 		return newBuildDefect("simple type final derivation is invalid")
 	}
@@ -115,9 +113,9 @@ func simpleTypeFinalDerivationName(derivation DerivationMask) string {
 	switch derivation {
 	case DerivationRestriction:
 		return vocab.XSDElemRestriction
-	case derivationList:
+	case DerivationList:
 		return vocab.XSDElemList
-	case derivationUnion:
+	case DerivationUnion:
 		return vocab.XSDElemUnion
 	default:
 		return "derivation"

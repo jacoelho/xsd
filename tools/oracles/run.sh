@@ -25,6 +25,11 @@ Verdicts:
 
 A "| warning:" suffix, or a sole "warning:" message, is the first provider warning.
 
+The validators of a run share 2 GiB of memory, with no swap, wherever the run
+is: one that needs more reports error instead of a verdict that depends on the
+memory of the host. Each runtime sizes its heap from that limit by its own
+default, the JVM of Xerces-J to a quarter of it.
+
 Validators see only DIR, mounted read-only at its host path, with no network.
 DIR defaults to the deepest directory containing every input file; pass --root
 when the schema closure reaches outside it (for example via ../). DIR may not
@@ -114,7 +119,9 @@ if [ -z "$image" ]; then
     image=$(cd "$(dirname "$0")/../.." && go run ./tools/oracles/measure -build) || die "cannot build the oracle image"
 fi
 
+memory=2g
 exec docker run --rm --network none --read-only --tmpfs /tmp \
+    --memory "$memory" --memory-swap "$memory" \
     --user "$(id -u):$(id -g)" \
     --env XSD_ORACLE_TIMEOUT="${XSD_ORACLE_TIMEOUT:-120}" \
     --env XSD_ORACLE_ROOT="$root" \

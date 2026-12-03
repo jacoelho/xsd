@@ -1,8 +1,6 @@
 package schema
 
 import (
-	"slices"
-
 	"github.com/jacoelho/xsd/internal/diagnostictext"
 	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/vocab"
@@ -34,7 +32,7 @@ func (c *compiler) compileFacetChildren(parent *schemaNode, st *simpleTypeDraft,
 		MaxExclusive: state.stepFacets&value.FacetMaxExclusive != 0,
 	}
 	if err := validateOrderedFacetStep(step); err != nil {
-		return xsderrors.Schema(xsderrors.CodeSchemaFacet, err.Error(), nil)
+		return xsderrors.New(xsderrors.CodeSchemaFacet, err.Error(), nil)
 	}
 	if state.unavailable {
 		state.apply(st)
@@ -59,14 +57,12 @@ func (s *compiledFacetState) apply(st *simpleTypeDraft) {
 		st.spec.Facets.Enumeration = s.valueEnumeration
 	}
 	if len(s.valuePatterns) != 0 {
-		// Patterns declared by one restriction step form one OR group. The
-		// value builder intersects groups inherited through the base chain.
-		st.spec.Facets.Patterns = append(st.spec.Facets.Patterns, slices.Clone(s.valuePatterns))
+		st.spec.Facets.Patterns = s.valuePatterns
 	}
 }
 
 func (c *compiler) compileFacetChild(child *schemaNode, st *simpleTypeDraft, base SimpleTypeID, state *compiledFacetState) error {
-	flag, err := validateFacetChildSource(child, st)
+	flag, err := c.validateFacetChildSource(child, base)
 	if err != nil {
 		return err
 	}
@@ -79,15 +75,14 @@ func (c *compiler) compileFacetChild(child *schemaNode, st *simpleTypeDraft, bas
 }
 
 // validateFacetChildSource returns the facet child declares after checking
-// that the base type admits it. A facet the restriction repeats was rejected
-// at its start tag; see childOrderState.acceptFacet.
-func validateFacetChildSource(child *schemaNode, st *simpleTypeDraft) (value.FacetMask, error) {
+// that base, the type the restriction derives from, admits it. A facet the
+// restriction repeats was rejected at its start tag; see
+// childOrderState.acceptFacet.
+func (c *compiler) validateFacetChildSource(child *schemaNode, base SimpleTypeID) (value.FacetMask, error) {
 	if _, err := requiredSemanticSource[*schemaFacetSource](child); err != nil {
 		return 0, err
 	}
-	mask, err := validateFacetSource(facetSource{
-		Local: child.local, Variety: st.restricted.Variety, Primitive: st.restricted.Primitive,
-	})
+	mask, err := validateFacetSource(c.rt.valueBuilder, base, child.local)
 	if err != nil {
 		return 0, withSchemaCompileLocation(child, err)
 	}
@@ -116,7 +111,7 @@ func (c *compiler) compileFacetValue(child *schemaNode, st *simpleTypeDraft, bas
 }
 
 func (c *compiler) compileEnumerationFacet(child *schemaNode, literalType SimpleTypeID, lexical string, state *compiledFacetState) error {
-	literal, err := c.compileLiteral(literalType, lexical, schemaQNameResolver(child))
+	literal, err := c.compileLiteral(literalType, lexical, child)
 	if err != nil {
 		return withSchemaCompileLocation(child, err)
 	}
@@ -230,8 +225,11 @@ func setValueBoundFacet(f *value.FacetSpec, facet facetInput, bound value.BoundL
 	}
 }
 
-func (c *compiler) compileLiteral(base SimpleTypeID, lexical string, resolve value.QNameResolver) (value.EnumerationLiteral, error) {
-	literal, err := c.rt.valueBuilder.AdmitEnumeration(base, lexical, c.valueResolver(resolve))
+func (c *compiler) compileLiteral(base SimpleTypeID, lexical string, n *schemaNode) (value.EnumerationLiteral, error) {
+	literal, err := c.rt.valueBuilder.AdmitEnumeration(base, lexical, c.literalNames.of(n))
+	if failure := c.literalNames.failure(); failure != nil {
+		return value.EnumerationLiteral{}, failure
+	}
 	if err != nil {
 		return value.EnumerationLiteral{}, c.facetValueError(lexical, err)
 	}
@@ -250,10 +248,10 @@ func schemaRegexError(err error) error {
 		return nil
 	}
 	if xsdregex.IsLimit(err) {
-		return xsderrors.Schema(xsderrors.CodeSchemaLimit, "pattern exceeds fixed compile limit: "+err.Error(), nil)
+		return xsderrors.New(xsderrors.CodeSchemaLimit, "pattern exceeds fixed compile limit: "+err.Error(), nil)
 	}
 	if xsdregex.IsInternal(err) {
 		return xsderrors.InternalInvariant("pattern compilation failed", err)
 	}
-	return xsderrors.Schema(xsderrors.CodeSchemaFacet, "invalid pattern: "+err.Error(), nil)
+	return xsderrors.New(xsderrors.CodeSchemaFacet, "invalid pattern: "+err.Error(), nil)
 }

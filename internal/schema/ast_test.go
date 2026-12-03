@@ -58,7 +58,7 @@ func TestNormalizeSchemaAttributeKeepsOnlyAttributesSchemaAdmissionReads(t *test
 	}
 }
 
-func TestSchemaNodeResolveQNameReturnsXMLName(t *testing.T) {
+func TestSchemaNodeResolvesADeferredQNameInItsRetainedScope(t *testing.T) {
 	t.Parallel()
 
 	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:default" xmlns:p="urn:prefixed"><xs:element name="root" default="item p:item missing:item"/></xs:schema>`
@@ -85,7 +85,7 @@ func TestSchemaNodeResolveQNameReturnsXMLName(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			got, ok := node.resolveQName(tt.lexical)
+			got, ok := resolveValueName(node, tt.lexical)
 			if ok == tt.unbound || got != tt.want {
 				t.Fatalf("resolveQName(%q) = %+v, %t; want %+v, %t", tt.lexical, got, ok, tt.want, !tt.unbound)
 			}
@@ -117,7 +117,7 @@ func TestSchemaParserReuseRetainsEarlierNamespaceContext(t *testing.T) {
 		"first":  {node: firstElement, want: "urn:first"},
 		"second": {node: secondElement, want: "urn:second"},
 	} {
-		got, ok := tc.node.resolveQName(testSemanticSource[*schemaElementSource](t, &tc.node.semantic).Default.Value)
+		got, ok := resolveValueName(tc.node, testSemanticSource[*schemaElementSource](t, &tc.node.semantic).Default.Value)
 		if !ok || got.Space != tc.want || got.Local != "value" {
 			t.Fatalf("resolve %s default = %+v, %t; want {%s}value", name, got, ok, tc.want)
 		}

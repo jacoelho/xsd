@@ -24,9 +24,9 @@ const (
 	maxRetainedMapLen    = 4096
 )
 
-var errSemanticStop = errors.New("semantic validation stopped after reaching MaxErrors")
+var errSemanticStop = errors.New("semantic validation stopped after reaching " + optionMaxErrors)
 
-// Session validates XML instance documents against one compiled runtime.
+// Session validates XML instance documents against one sealed validation schema.
 //
 // Concurrent use of one Session is rejected. Use separate sessions for
 // concurrent validation.
@@ -50,10 +50,10 @@ func initializeSession(s *session, rt *schema.Schema, limits Limits) {
 // reuse.
 func (s *Session) Validate(r io.Reader) error {
 	if s == nil {
-		return xsderrors.Validation(xsderrors.CodeValidationSession, msgSessionNotCreated, nil)
+		return xsderrors.New(xsderrors.CodeValidationSession, msgSessionNotCreated, nil)
 	}
 	if !s.inUse.CompareAndSwap(false, true) {
-		return xsderrors.Validation(xsderrors.CodeValidationSession, msgSessionInUse, nil)
+		return xsderrors.New(xsderrors.CodeValidationSession, msgSessionInUse, nil)
 	}
 	// Defers run in LIFO order: cleanup must finish before copies can enter.
 	defer s.inUse.Store(false)
@@ -61,19 +61,19 @@ func (s *Session) Validate(r io.Reader) error {
 	return s.session.validate(r)
 }
 
-// session holds the state for validating documents against one Engine.
+// session holds the state for validating documents against one sealed validation schema.
 // Per-document state lives in doc; everything else is retained across
 // documents: options, the reader buffer and parser.
 //
-// Validation work buffers (derivation and value scratch) live here, never in the
-// immutable schema, so one sealed schema serves concurrent sessions.
+// Validation work buffers (the value scratch and attribute presence) live
+// here, never in the immutable schema, so one sealed schema serves concurrent
+// sessions.
 type session struct {
 	rt                *schema.Schema
 	valueResolver     value.Resolver
 	doc               documentState
-	derivationScratch schema.TypeDerivationScratch
 	valueScratch      value.Scratch
-	attributeSeen     []bool
+	attributePresence attributePresence
 	reader            xmlstream.Reader
 	limits            Limits
 	// patternTotal is the pattern-work account of the document in progress; it
@@ -206,10 +206,10 @@ func (s *session) finishValidation() error {
 // field is zeroed by the literal itself, so omitting a field can never leak
 // state across documents.
 func (s *session) reset() {
-	s.derivationScratch.Reset(maxRetainedMapLen)
 	// Matcher storage sized by the schema's patterns stays; the bound applies
 	// to storage sized by a value.
 	s.valueScratch.Reset(maxRetainedSliceCap)
+	s.attributePresence.release(maxRetainedSliceCap)
 	// Identity values point into the document-owned retained-path store.
 	// Clear them before resetting that store.
 	identity := s.doc.identity
@@ -310,7 +310,7 @@ func (s *session) discardSemanticState() {
 	s.doc.discardRetainedPaths()
 	s.doc.allBits = nil
 	s.doc.text = nil
-	s.attributeSeen = nil
+	s.attributePresence = attributePresence{}
 }
 
 // start assesses one element start. An error ends the document: the session
@@ -343,7 +343,7 @@ func (s *session) start(line, col int, attrs []xmlstream.Attr) error {
 	}
 	var schemaFrame *frame
 	if expandedInstancePath(start.mode, rn) == xmlPathExpanded {
-		schemaFrame = s.doc.CommitExpandedStart(se)
+		schemaFrame = s.doc.CommitExpandedStart(se, s.reader.StartNamespaceDeclaration())
 	} else {
 		schemaFrame = s.doc.CommitStart(se)
 	}
@@ -410,7 +410,7 @@ func (s *session) assessXSIElementStart(
 		state.nil.value, nilValid = parseXSINil(nilValue)
 		state.nil.specified = true
 		if !nilValid {
-			err := xsderrors.Validation(xsderrors.CodeValidationNil, invalidNilMessage(nilValue), nil)
+			err := xsderrors.New(xsderrors.CodeValidationNil, invalidNilMessage(nilValue), nil)
 			if err = s.recoverElementStartAssessment(start, err); err != nil {
 				return false, err
 			}
@@ -509,7 +509,7 @@ func (s *session) initialElementAssessment(start *schemaStart) error {
 	if !start.selected.Info.Unavailable {
 		if start.declaration.present && start.declaration.abstract {
 			// An abstract declaration still governs: its type assesses the content.
-			err := xsderrors.Validation(xsderrors.CodeValidationElement, abstractElementMessage(s.rt, start.element), nil)
+			err := xsderrors.New(xsderrors.CodeValidationElement, abstractElementMessage(s.rt, start.element), nil)
 			return s.recoverElementStartAssessment(start, err)
 		}
 		return nil
@@ -522,7 +522,7 @@ func (s *session) initialElementAssessment(start *schemaStart) error {
 	// kept so a root xsi:type is not resolved again.
 	message := unavailableElementTypeMessage(s.rt, start.selected.Type)
 	*start = schemaStart{element: schema.NoElement, selected: s.rt.AnyTypeStart(), mode: elementAssessed, typeOrigin: start.typeOrigin}
-	err := xsderrors.Validation(xsderrors.CodeValidationElement, message, nil)
+	err := xsderrors.New(xsderrors.CodeValidationElement, message, nil)
 	return s.recoverElementStartAssessment(start, err)
 }
 
@@ -548,10 +548,10 @@ func (s *session) assessXSIType(start *schemaStart, assessment xsiTypeAssessment
 	}
 	if override.Info.Unavailable {
 		// Like any rejected override, the governing type remains selected.
-		err := xsderrors.Validation(xsderrors.CodeValidationElement, unavailableElementTypeMessage(s.rt, override.Type), nil)
+		err := xsderrors.New(xsderrors.CodeValidationElement, unavailableElementTypeMessage(s.rt, override.Type), nil)
 		return s.recoverXSITypeError(start, assessment.typeInfo, err)
 	}
-	if err := validateXSITypeOverride(s.rt, &s.derivationScratch, xsiTypeOverrideInput{
+	if err := validateXSITypeOverride(s.rt, xsiTypeOverrideInput{
 		declaration:   assessment.declaration,
 		declared:      start.selected.Type,
 		declaredBlock: assessment.typeInfo.Block,

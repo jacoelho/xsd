@@ -305,6 +305,21 @@ func TestResourceLimitsDocStatesTheIdleSessionLimitOnce(t *testing.T) {
 	}
 }
 
+var inheritedAttributeUseClaim = regexp.MustCompile(`an inherited attribute use retains at most (\d+) bytes per step`)
+
+func TestResourceLimitsDocStatesTheAssertedAttributeUseBytesPerStep(t *testing.T) {
+	root := repoRoot(t)
+	retentionTest := filepath.Join(root, "internal", "schema", "attribute_use_retention_external_test.go")
+	asserted := intConstant(t, retentionTest, "publishedAttributeUseBytesPerStep")
+	claims := inheritedAttributeUseClaim.FindAllStringSubmatch(readWords(t, filepath.Join(root, "docs", "RESOURCE_LIMITS.md")), -1)
+	if len(claims) != 1 {
+		t.Fatalf("docs/RESOURCE_LIMITS.md states %q %d times, want once", inheritedAttributeUseClaim, len(claims))
+	}
+	if stated, err := strconv.ParseInt(claims[0][1], 10, 64); err != nil || stated != asserted {
+		t.Errorf("docs/RESOURCE_LIMITS.md bounds an inherited attribute use at %s bytes per step, %s asserts publishedAttributeUseBytesPerStep = %d", claims[0][1], retentionTest, asserted)
+	}
+}
+
 // idleSessionCapacity reads how many sessions the idle field of SessionPool
 // can hold from its declared type: one atomic.Pointer holds one, and an array
 // [N]atomic.Pointer holds N.

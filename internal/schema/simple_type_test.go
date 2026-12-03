@@ -18,7 +18,7 @@ func TestMissingSimpleType(t *testing.T) {
 		t.Fatalf("missingSimpleType().decl = %+v", got.decl)
 	}
 	if got.spec.Facets.Whitespace != (value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}) ||
-		got.spec.Base != value.BuiltinType(value.PrimitiveString) || got.spec.ListItem != value.NoType {
+		got.spec.Base != value.BuiltinString || got.spec.ListItem != value.NoType {
 		t.Fatalf("missingSimpleType().spec = %+v", got.spec)
 	}
 	if missingSimpleTypeLocalName != "missing" {
@@ -106,11 +106,11 @@ func TestValidateSimpleTypeFinalAllows(t *testing.T) {
 		},
 		{
 			name:       "list allowed",
-			derivation: derivationList,
+			derivation: DerivationList,
 		},
 		{
 			name:       "union allowed",
-			derivation: derivationUnion,
+			derivation: DerivationUnion,
 		},
 		{
 			name:       "restriction blocked",
@@ -120,14 +120,14 @@ func TestValidateSimpleTypeFinalAllows(t *testing.T) {
 		},
 		{
 			name:       "list blocked",
-			final:      derivationList | derivationUnion,
-			derivation: derivationList,
+			final:      DerivationList | DerivationUnion,
+			derivation: DerivationList,
 			wantErr:    "simple type final blocks list",
 		},
 		{
 			name:       "union blocked",
-			final:      derivationUnion,
-			derivation: derivationUnion,
+			final:      DerivationUnion,
+			derivation: DerivationUnion,
 			wantErr:    "simple type final blocks union",
 		},
 		{

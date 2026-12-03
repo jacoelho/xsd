@@ -168,10 +168,10 @@ func ObservationPath(caseID string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if strings.HasPrefix(name, SourceW3C+"/") {
+	if strings.HasPrefix(name, SourceW3C.prefix()) {
 		return w3cObservationPath, nil
 	}
-	area, ok := strings.CutPrefix(name, SourceProject+"/")
+	area, ok := strings.CutPrefix(name, SourceProject.prefix())
 	if !ok {
 		return "", fmt.Errorf("case %q is neither a project nor a W3C case", caseID)
 	}
@@ -184,10 +184,10 @@ func (inv *Inventory) ObservationPaths() []string {
 	var paths []string
 	w3c := false
 	for _, name := range inv.shards {
-		if area, ok := strings.CutPrefix(name, SourceProject+"/"); ok {
+		if area, ok := strings.CutPrefix(name, SourceProject.prefix()); ok {
 			paths = append(paths, areaObservationPath(area))
 		}
-		w3c = w3c || strings.HasPrefix(name, SourceW3C+"/")
+		w3c = w3c || strings.HasPrefix(name, SourceW3C.prefix())
 	}
 	if w3c {
 		paths = append(paths, w3cObservationPath)
@@ -195,7 +195,7 @@ func (inv *Inventory) ObservationPaths() []string {
 	return paths
 }
 
-const w3cObservationPath = "oracles/" + SourceW3C + ".tsv"
+const w3cObservationPath = "oracles/" + string(SourceW3C) + ".tsv"
 
 func areaObservationPath(area string) string {
 	return "oracles/" + area + ".tsv"

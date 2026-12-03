@@ -11,13 +11,16 @@ type ValidateOptions struct {
 	// MaxErrors caps reported recoverable validation errors. Zero uses the default.
 	// See docs/RESOURCE_LIMITS.md#validation.
 	MaxErrors int
-	// MaxIdentityScopes caps active identity-constraint scopes. Zero uses the default.
+	// MaxIdentityScopes caps active identity-constraint scopes: the open elements whose
+	// declaration has identity constraints, at most MaxInstanceDepth at a time. Zero uses the default.
 	// See docs/RESOURCE_LIMITS.md#validation.
 	MaxIdentityScopes int
-	// MaxIdentityEntries caps stored identity entries and pending identity matches. Zero uses the default.
+	// MaxIdentityEntries caps stored identity entries and pending identity matches. Zero uses the default,
+	// and a value above 2,147,483,647 means 2,147,483,647.
 	// See docs/RESOURCE_LIMITS.md#validation.
 	MaxIdentityEntries int
-	// MaxIdentityTupleBytes caps the canonical text bytes of one identity entry. Zero uses the default.
+	// MaxIdentityTupleBytes caps the bytes of the values of one identity entry, as canonical text with
+	// each QName or NOTATION in a namespace counted as {namespace}local. Zero uses the default.
 	// See docs/RESOURCE_LIMITS.md#validation.
 	MaxIdentityTupleBytes int64
 	// MaxInstanceDepth caps nested XML elements. Zero uses the default.

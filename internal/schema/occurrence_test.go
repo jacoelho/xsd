@@ -94,7 +94,7 @@ func TestOccurrenceAdmissionOfParticle(t *testing.T) {
 			attrs:    occurrenceTag{MaxOccurs: "11", HasMaxOccurs: true},
 			limits:   Limits{MaxFiniteOccurs: 10},
 			wantCode: xsderrors.CodeSchemaLimit,
-			wantText: "maxOccurs exceeds configured limit",
+			wantText: "maxOccurs exceeds MaxFiniteOccurs=10",
 		},
 		{
 			name:   "max equals configured limit",
@@ -228,7 +228,7 @@ func TestOccurrenceOfModelGroupReferenceIsDecidedWithTheReferencedCompositor(t *
 		{name: "all range before relation", kind: modelAll, attrs: occurrenceTag{MinOccurs: "2", MaxOccurs: "1", HasMinOccurs: true, HasMaxOccurs: true}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: groupText},
 		{name: "sequence repeats", kind: modelSequence, attrs: occurrenceTag{MinOccurs: "2", MaxOccurs: "unbounded", HasMinOccurs: true, HasMaxOccurs: true}, want: occurrence{Min: 2, Unbounded: true}},
 		{name: "sequence maxOccurs above uint32", kind: modelSequence, attrs: occurrenceTag{MaxOccurs: "4294967296", HasMaxOccurs: true}, wantCode: xsderrors.CodeSchemaLimit, wantText: "maxOccurs exceeds uint32 limit"},
-		{name: "choice maxOccurs above configured limit", kind: modelChoice, attrs: occurrenceTag{MaxOccurs: "3", HasMaxOccurs: true}, limits: Limits{MaxFiniteOccurs: 2}, wantCode: xsderrors.CodeSchemaLimit, wantText: "maxOccurs exceeds configured limit"},
+		{name: "choice maxOccurs above configured limit", kind: modelChoice, attrs: occurrenceTag{MaxOccurs: "3", HasMaxOccurs: true}, limits: Limits{MaxFiniteOccurs: 2}, wantCode: xsderrors.CodeSchemaLimit, wantText: "maxOccurs exceeds MaxFiniteOccurs=2"},
 		{name: "sequence relation before cap", kind: modelSequence, attrs: occurrenceTag{MinOccurs: "4294967296", HasMinOccurs: true}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: relationText},
 	}
 	for _, tt := range tests {

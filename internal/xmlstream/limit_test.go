@@ -1,7 +1,6 @@
 package xmlstream
 
 import (
-	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
@@ -107,9 +106,18 @@ func TestReaderBoundsAttributeRecordsByTokenBytes(t *testing.T) {
 }
 
 func TestAttrRecordBytesCoversTheRecordsOfOneAttribute(t *testing.T) {
-	held := unsafe.Sizeof(Attr{}) + unsafe.Sizeof(xml.Name{})
+	held := unsafe.Sizeof(Attr{}) + unsafe.Sizeof(wideAttribute{})
 	if attrRecordBytes < held {
 		t.Fatalf("attrRecordBytes = %d, below the %d bytes of records one attribute holds", attrRecordBytes, held)
+	}
+}
+
+func TestAttrRecordHoldsBothSymbolsInEightWords(t *testing.T) {
+	if unsafe.Sizeof(uintptr(0)) != 8 {
+		t.Skip("the record is ten words on a 32-bit build")
+	}
+	if got := unsafe.Sizeof(Attr{}); got > 64 {
+		t.Fatalf("an attribute record is %d bytes, want at most 64: every reader holds one for each attribute of its widest start tag", got)
 	}
 }
 

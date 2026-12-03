@@ -3,8 +3,10 @@
 Defaults bound schema compilation and document validation: per-value limits
 cap one value, and aggregate pattern-work limits cap a whole document or
 compilation. Set only the limits
-you need to change. Zero selects the default except where stated below;
-negative signed limits are errors.
+you need to change. Zero selects the default except where stated below. A
+negative signed limit is an error of the option, reported as `schema.option`
+by compilation and `validation.option` by validation before anything is read;
+`schema.limit` and `validation.limit` mean a limit was reached.
 
 ## Compilation
 
@@ -24,29 +26,139 @@ func compileWithLimits(schema []byte) (*xsd.Engine, error) {
 | --- | ---: | --- |
 | `MaxSchemaDepth` | `256` | Max nested schema XML elements. |
 | `MaxSchemaAttributes` | `256` | Max attributes on one schema XML element. |
-| `MaxSchemaTokenBytes` | `4 MiB` | Max bytes the schema XML reader holds for one token (names, attribute values, PI and text payload, construction scratch), measured lexically. It also bounds the attribute records of one start tag, at 176 bytes each: an element with more than 16 attributes and more than `MaxSchemaTokenBytes`/176 exceeds this limit, so a value below 45,056 bytes admits fewer attributes than the default `MaxSchemaAttributes`. It also scales literal evaluation work. |
+| `MaxSchemaTokenBytes` | `4 MiB` | Max bytes the schema XML reader holds for one token (names, attribute values, text payload, construction scratch), measured lexically. The reader holds no comment text and, of a processing instruction, only its target name, so their length counts against `MaxSchemaSourceBytes` and not against this limit. It also bounds the attribute records of one start tag, at 176 bytes each: an element with more than 16 attributes and more than `MaxSchemaTokenBytes`/176 exceeds this limit, so a value below 45,056 bytes admits fewer attributes than the default `MaxSchemaAttributes`. It also scales literal evaluation work. |
 | `MaxSchemaSourceBytes` | `64 MiB` | Max bytes read from each schema source. |
 | `MaxSchemaSources` | `1024` | Max explicit source descriptors, and, separately, max distinct schema documents loaded (explicit and resolver-loaded together). An unavailable include/import target loads nothing and is not counted; the document that exceeds the count is opened and closed without being read. |
-| `MaxSchemaTotalBytes` | `256 MiB` | Max aggregate bytes read from schema sources. Each document is charged when first loaded; an opener source reached again is reopened and charged again; a file source is read once; an in-memory source is compared by digest without charge. |
-| `MaxSchemaReferences` | `16_384` | Max include/import references processed across the schema set. |
-| `MaxSchemaDependencySteps` | `1_000_000` | Max aggregate schema-graph expansion, target-context propagation, and component-dependency resolution work. Each particle appended to a content model, each attribute use and wildcard namespace admitted to a compiled set, each model record, each row, edge, `xs:all` term and name-index entry of a compiled content-model table, and each namespace that an attribute-wildcard intersection, union or restriction check looks up or merges costs one step; a compiled content model's record costs two. The walk that detaches the components no instance element reaches costs nothing: it reads each content model, attribute-use set and simple type at most once, and compilation already charged their particles under `MaxContentModelAnalysisSteps`, their uses under this limit and their base, list item and union members, so a group or attribute group that many types share is read once. The compiled tables are bounded per step below. A derived type's content model holds its base particle as one particle rather than a copy of the base particles, but its attribute-use set is its own copy and is charged for every use it inherits: a base type with 300 attributes extended by 4,000 types needs about 1.2 million steps and exceeds the default. An extension whose effective content is not empty (Structures §3.4.2) compiles its own content model under `MaxContentModelAnalysisSteps`, so a base type with 300 optional elements extended by 2,000 types that each add one element exceeds that limit instead, as do 2,000 that each add an empty `xs:choice`. An extension whose effective content is empty, such as one with no model group or an empty `xs:sequence` and not effectively mixed, reuses its base's content model, and 2,000 of them compile at the defaults. |
+| `MaxSchemaTotalBytes` | `256 MiB` | Max aggregate bytes of schema sources presented to compilation. Each document is charged when first loaded. A source that presents a loaded document again is charged again unless it is proven to be the content already charged: a file source is read once, and an in-memory source is not charged again when it is the `SchemaSource` value already loaded for the document, or a copy of that value. An opener source is reopened and charged on every reach, and so is an in-memory source built by a separate `xsd.Bytes` call, which a resolver that builds its result per call makes once per reference. |
+| `MaxSchemaReferences` | `16_384` | Max include/import references processed across the schema set. It also scales the reference text budget described below. |
+| `MaxSchemaDependencySteps` | `1_000_000` | Max aggregate schema-graph expansion, target-context propagation, and component-dependency resolution work. Each particle appended to a content model, each attribute use and wildcard namespace admitted to a compiled set, each model record, each row, edge, `xs:all` term and name-index entry of a compiled content-model table, and each namespace that an attribute-wildcard intersection, union or restriction check looks up or merges costs one step; a compiled content model's record costs two. Comparing the fixed values of two attribute uses, where a restriction restates a use of its base or a use references a fixed declaration, costs one step for each 4 KiB of the shorter value's identity text, the measure of `MaxIdentityTupleBytes`, so a value under 4 KiB costs nothing; a use that restates the declaration its base references compares that value with itself and costs nothing whatever its length. Each time the compiler looks a namespace name up, to intern the name of a declaration, of a reference, of an identity XPath name test, of a wildcard namespace or of a namespace that a default, fixed or enumeration value names, or to check that the namespace of a reference is imported, costs one step for each 4 KiB of the namespace name, so a name under 4 KiB costs nothing: 20,000 references into a namespace with a 1 MiB name exceed the default. The walk that detaches the components no instance element reaches costs nothing: it reads each content model, attribute-use set and simple type at most once, and compilation already charged their particles under `MaxContentModelAnalysisSteps`, their uses under this limit and their base, list item and union members, so a group or attribute group that many types share is read once. The compiled tables are bounded per step below. A derived type's content model holds its base particle as one particle rather than a copy of the base particles. A derived type that declares no attribute, attribute group or attribute wildcard takes its base's attribute-use set and is charged nothing for it; a restriction of a base type with an attribute wildcard is the exception, because it does not inherit the wildcard. Any other derived type holds its own copy of the set and is charged for every use it inherits: a base type with 300 attributes extended by 4,000 types that each declare one attribute needs about 1.2 million steps and exceeds the default, and 4,000 extensions that declare none compile. An inherited use shares the value constraint of the use it copies, and nothing reads the text of a default or fixed value again for the copy, so the step is the whole cost of an inherited use whatever the length of its value or of its namespace name. An extension whose effective content is not empty (Structures §3.4.2) compiles its own content model under `MaxContentModelAnalysisSteps`, so a base type with 300 optional elements extended by 2,000 types that each add one element exceeds that limit instead, as do 2,000 that each add an empty `xs:choice`. An extension whose effective content is empty, such as one with no model group or an empty `xs:sequence` and not effectively mixed, reuses its base's content model, and 2,000 of them compile at the defaults. A union whose member type is a restriction of a union, with no facet on the way, takes the members of that union and costs one step for each restriction between the two. |
 | `MaxSchemaTargetContexts` | `4_096` | Max distinct source/effective-target-namespace contexts, including primary and chameleon-derived contexts. |
 | `MaxSchemaInstantiatedNodes` | `1_000_000` | Max aggregate schema node occurrences across effective target contexts. Every anonymous type definition is at least one node occurrence, so this limit also bounds the number of anonymous types. |
-| `MaxSchemaNames` | `0` | Max interned schema names, including built-ins. An anonymous type interns no name and is not counted. `0` means no explicit limit. |
+| `MaxSchemaNames` | `0` | Max interned schema names, including built-ins and each distinct namespace name of the QName and NOTATION values among the default, fixed and enumeration values. An anonymous type interns no name and is not counted. `0` means no explicit limit. |
 | `MaxFiniteOccurs` | `0` | Max accepted finite `maxOccurs`. `0` uses the runtime `uint32` cap. |
 | `MaxContentModelStates` | `16_384` | Max DFA states per compiled content model. The content model of each complex type is compiled with its nested groups; a named model group that no complex type's content model reaches is not compiled and is not subject to this limit. |
-| `MaxContentModelAnalysisSteps` | `16_777_216` | Max content-model traversal, determinization, and ambiguity-analysis work. Comparing two wildcard namespace lists, for ambiguity or for a wildcard restriction, costs one step per namespace looked up. |
+| `MaxContentModelAnalysisSteps` | `16_777_216` | Max content-model traversal, determinization, and ambiguity-analysis work. Comparing two wildcard namespace lists, for ambiguity or for a wildcard restriction, costs one step per namespace looked up. Comparing the fixed values of two element declarations, where a restriction replaces an element of its base, costs one step for each 4 KiB of the shorter value's identity text, the measure of `MaxIdentityTupleBytes`. |
 | `MaxSubstitutionClosureEntries` | `1_000_000` | Max aggregate transitive substitution-group relationships. |
-| `MaxSimpleUnionMemberEntries` | `1_000_000` | Max aggregate flattened simple-union members. |
+| `MaxSimpleUnionMemberEntries` | `1_000_000` | Max aggregate flattened members of simple union definitions. A restriction of a union shares the union's members and counts none, and a union that names several such restrictions as member types reads those members once. A schema holds a union's members in declared order for values, four bytes each, and the members of each distinct member set once more, ordered for the derivation check of an `xsi:type`, which then costs the logarithm of a union's members. To find the unions of one member set, compilation holds four more bytes for each member of each distinct set until it has placed the ordered lists. |
 | `MaxSchemaPatternWork` | `536_870_912` | Max regular-expression matching work for one schema literal (enumeration, bound, fixed or default value), across all pattern facets, list items and union members. Same unit as `MaxInstancePatternWork`. Unsigned. |
 | `MaxSchemaTotalPatternWork` | `8_589_934_592` | Max regular-expression matching work summed over every schema-literal evaluation of one compilation. Each facet literal and each fixed or default value is evaluated and charged once. Same unit. |
 | `MaxSchemaPatternRetainedBytes` | `64 MiB` | Max estimated memory retained by compiled regular expressions, summed over the distinct pattern facets of one compilation. Identical pattern text is compiled and charged once. |
-| `MaxSchemaPatternAnalysisSteps` | `268_435_456` | Max automaton-construction work spent compiling regular expressions, summed over the distinct pattern facets of one compilation. Identical pattern text is compiled and charged once. |
+| `MaxSchemaPatternAnalysisSteps` | `268_435_456` | Max character-set and automaton-construction work spent compiling regular expressions, summed over the distinct pattern facets of one compilation. Identical pattern text is compiled and charged once. |
 
 These limits apply to explicit sources and resolver-loaded includes/imports.
 Finite `minOccurs` and `maxOccurs` values cannot exceed `4294967295`.
 `MaxFiniteOccurs` can lower the finite `maxOccurs` cap;
 `maxOccurs="unbounded"` is unaffected.
+
+Composing references is charged to a reference text budget of
+`MaxSchemaTotalBytes` plus 4,096 bytes for each reference
+`MaxSchemaReferences` allows, 320 MiB at the defaults; exceeding it reports
+`schema.limit` naming both options, located at the element whose `xml:base`
+or `schemaLocation` was being composed. The loader composes the `xml:base` of
+a `schema` element with the name of the source once for each resolver context
+that reads the document, the `xml:base` of an include or import with that
+result, and the `schemaLocation` with the base then in scope. Before each
+composition it charges the bytes of the value and the bytes of the base the
+value is applied to. Each counts in both of its spellings: the one a custom
+resolver receives, and the one the built-in backends compose, in which XLink
+escaping writes three bytes for each byte it encodes. The built-in spelling of
+a base counts when the built-in backends compose the value with that base.
+They compose a value that has a scheme with no base, and compose nothing with
+a base they cannot represent, so neither counts it. A base beside a local
+path that an `xml:base` gave a query, or an escaped `/` or NUL its normal
+form keeps, is a base they represent, though it is the document of no value,
+so it counts. A reference without a `schemaLocation`
+composes and charges nothing, and neither does the `xml:base` of a document
+that holds no reference with one. The first term of the budget covers the
+values, which are source text; the second covers source names, which are not.
+A name that a custom resolver returns is the caller's and is not charged.
+
+A composition does work linear in its charge, however its text divides into
+path segments, and allocates at most five bytes for each byte charged and 256
+bytes more, the base or identity it returns included: it writes each of the
+two spellings at most four times, and the Go allocator rounds each of those
+requests up by at most a quarter. Resolving a `schemaLocation` hands a custom
+resolver its spelling as it is and composes only the built-in one, so it
+allocates at most five bytes for each byte charged for the built-in spelling,
+however short the resolver spelling of the base is. Each way a composition is
+resolved writes a spelling at most this often:
+
+| Composition | Resolver spelling | Built-in spelling |
+| --- | ---: | ---: |
+| `xml:base` beside a local path | 4 | 3, and 4 where it leaves no local file |
+| `xml:base` beside a URI | 2 | 4 |
+| `xml:base` with a scheme | 0 | 2 |
+| `schemaLocation` beside a local path | 0 | 3 |
+| `schemaLocation` beside a URI | 0 | 4 |
+| `schemaLocation` with a scheme | 0 | 2 |
+| Empty `schemaLocation`, which names the base | 0 | 3 |
+
+The local path a custom resolver receives is joined to its directory, written
+in the buffer the path cleaner removes its dot segments in, copied from that
+buffer, and copied once more with what follows the cleaned path: the
+separator of a directory, the `./` of a relative path that would read as a
+URI, or a query. The cleaner copies a path only to change it, so a value in
+its normal form under a clean directory is written by the join alone.
+The value the built-in backends compose beside a local path is put in normal
+form in a buffer that is allocated only above 4 KiB of escaped text, and
+written once behind its directory, with that `./`. The path cleaner reads
+the directory alone, which it copies twice when the directory is not clean,
+as only the directory of a source name can be: a composed path is clean, and
+its `./` is not given to the cleaner, which would copy the path to remove
+it. A parent segment of the value climbs the cleaned directory without a
+write. A base that is no local file is written once with its rest, after the
+parent segments that remain above a relative directory were joined to that
+directory. A URI is composed in a buffer and copied, then canonicalized in a
+buffer and copied, and a value with a scheme is only canonicalized. A
+composed path is its own key, so resolving a `schemaLocation` writes nothing
+after the path, and an empty one writes only the key of a source name that
+is not canonical: the cleaner copies it twice, and the `./` is written with
+the third.
+`TestACompositionWritesEachSpellingAsOftenAsPublished` in `internal/source`
+holds the counts of the table, and the smaller counts of the cheaper
+compositions beside it, for a text of 1 MiB. A row of it asserts the bytes
+that its two counts weigh together, so a count is held by itself where one
+spelling alone is long. The two spellings of a base differ in length where
+the path cleaner and the URI normal form remove different segments: of
+`a/%2e%2e/` the cleaner keeps all and the normal form nothing, and of
+`x//../` the cleaner keeps nothing and the normal form `x/`. The test
+holds by itself the resolver count of every row of the table: under a base
+of which the built-in backends keep nothing, and for a value with a scheme
+beside a long source name, which they do not compose it with. Under a base
+of which the resolver keeps nothing it holds by itself the built-in count
+beside a composed directory, one write, and beside the rest of a base, two.
+No base is long for the built-in backends alone where they write most: a
+local source name that is not clean is one text in both spellings, and
+their spelling of a URI is longer than the resolver's only by its escapes.
+So the three and four built-in writes beside such a name, and the four
+beside a URI, are held as what the bytes of a row leave above a resolver
+count that another row holds by itself.
+`TestAnEnumeratedCompositionAllocatesInProportionToItsCharge` holds the bound
+of five bytes, for both spellings of an `xml:base` and for the built-in
+spelling of a `schemaLocation`, for source names and values built from the
+parts that reach each of those writes, as local, file URI and other URI
+names, for in-memory and file sources. The source name, the `xml:base` and
+the value composed under it are each filled to between 1,100 bytes and
+256 KiB, alone and together.
+`FuzzACompositionAllocatesInProportionToItsCharge` holds the same bound for
+the compositions `make fuzz-smoke` makes from a sample of those.
+A composed base is transient,
+except the one of each document and resolver context, which the document's
+queued references share. The loader keeps the identity a reference resolved
+to until compilation ends when no document was supplied for it, so those
+identities are bounded by the budget too. A 310 KB document whose `schema`
+element has an `xml:base` of 256 KiB and which holds 1,200 includes stops at
+its 639th include under the defaults, having composed 320 MiB: with a local
+path as the base it allocated about 170 MiB, nearly all of it identities still
+held, and with an `http` URL about 330 MiB, with at most about 220 MiB of heap
+in use, whether the 256 KiB are one path segment or 262,144 empty ones.
+With a base of `http://h/` followed by 256 KiB of `^/`, which XLink escaping
+doubles, it stopped at its 426th include after allocating about 440 MiB, with
+at most about 280 MiB of heap in use. These are one-off measurements with
+Go 1.27.4 on darwin/arm64; no test pins them.
+`TestRootXMLBaseIsComposedOncePerDocument` and
+`TestComposedReferenceTextIsCharged` in `internal/schema` hold the sharing
+and the charge.
 
 One bound on schema structure is fixed and is not an option: a chain of
 component dependencies holds at most 1,024 components. A simple type depends
@@ -68,12 +180,37 @@ model to its automaton uses, because each step admits a bounded amount of
 automaton state. A model group referenced many times is not copied: each
 position followed by the first positions of a referenced group shares that
 group's set, each distinct follow set is built when a state first reaches it,
-and a state waiting for its row keeps only a compact key. A sequence compiled
+and a state waiting for its row keeps only a compact key. A sequence or choice
+joins the counters of its members once, charging each member the counters it
+adds. A sequence compiled
 directly to a table shares one run of edges among the rows that take them.
 Overlap analysis compares each group's start particles once per group, and a
 group that holds no element, wildcard or choice without branches gets no
 position however many paths reach it; a choice without branches gets one
 position per path, so shared groups nested around one grow with the paths.
+
+The limit also bounds the heap of the Element Declarations Consistent check,
+which collects the element declarations of each content model once, as a list
+in particle order and a name index. Every list entry and index entry follows
+the step that pays for it: a model's particles, and one merge of each distinct
+nested list collected before the model, are charged before its list and a new
+index are sized from them; the merge of any other nested list is charged the
+length of that list before the model's list grows for it; and a substitution
+member is charged before it is added. A model that references one group many
+times is charged every merge and holds the group's declarations once. A list
+entry is 12 bytes; a list has room for at most two entries per step charged
+to its model and the Go allocator rounds a list up by at most about 1.25, so
+a list takes at most 30 bytes per step. An index entry is a map entry with an 8-byte key and a
+4-byte value. These figures are derived from the code, not measured. The
+lists are kept until the check ends, and one index per nesting depth of the
+models. A 188 KB schema in which one type references a group of 4,200 elements
+once and another references it 4,200 times stops at
+`MaxContentModelAnalysisSteps` having allocated about 8 MiB in all, as it does
+without the first type; `TestCompileAllocationFollowsAnalysisStepsAndSourceBytes`
+in `internal/schema` holds a schema's allocation to its steps and source
+bytes, and `TestCompileHoldsACollectedDeclarationListOncePerReferencingModel`
+holds a model that references two collected groups in turn to its source
+bytes.
 
 In the shapes measured, the dominant term of that heap is the edges of the
 determinized automaton's rows. An edge is 32 bytes on every supported platform,
@@ -139,7 +276,20 @@ its terms a third, and the Go allocator rounds each up by at most about 1.25
 (32,848 bytes round to 40,960), so the row bounds every unit: the tables take
 at most 80 × 1.25 = 100 bytes per step, under 96 MiB when they exhaust the
 default budget of 1,000,000 steps. Steps the schema spends on other records
-lower the figure. A schema whose content models all share one group of 16,000
+lower the figure. An attribute use is such a record. On 64-bit platforms each
+use of a compiled set holds a 24-byte record in a slice that the allocator
+rounds up by at most 1.25, an entry of the set's index, a map entry of at most
+(12 + 1) × 16/7, about 30 bytes, and at most two 4-byte slots: one in the
+list of required uses, or one in each of the two lists of uses whose default
+or fixed value validation can observe, so
+an inherited attribute use retains at most 70 bytes per step. The 96-byte
+record of a default or fixed value is not part of that: a use, the declaration
+it references and every copy a derived type inherits share one, so source
+nodes bound those records and steps do not. A set's own 72-byte record and
+the first eight slots of its index belong to the complex type that holds the
+set. `TestInheritedAttributeUseRetention` in `internal/schema` holds 1,000
+restrictions of a base type with 449 attributes to the figure; they retain 55
+to 65 bytes for each inherited use. A schema whose content models all share one group of 16,000
 required wildcards, each of its own namespace, compiles at the defaults with
 29 complex types and retains about 44 MiB, about 46 bytes per step; 30 types
 exceed the limit. 800 complex types that each hold a sequence of 40 optional
@@ -172,13 +322,25 @@ every later one:
 | A choice of 256 elements doubled by 10 to 12 nested group references, a sequence of two references each | about 4 MiB | about 11 MiB |
 | A choice of 2,048 elements with `maxOccurs="unbounded"` | about 2 MiB | about 4 MiB |
 | A choice of 120 elements with `maxOccurs="16000"` | about 65 MiB | about 66 MiB |
-| A sequence of 1,060 optional elements with `maxOccurs="2"` | about 16 MiB | about 17 MiB |
+| A sequence of 1,060 optional elements with `maxOccurs="2"` | about 15 MiB | about 17 MiB |
 | A sequence of 2,400 optional elements, compiled directly to a table | about 4 MiB | about 5 MiB |
-| A sequence of one required and 1,720 optional elements with `maxOccurs="unbounded"` | about 30 MiB | about 32 MiB |
-| A sequence of one required element and 1,900 optional wildcards, each of its own namespace, with `maxOccurs="unbounded"` | about 35 MiB | about 92 MiB |
+| A sequence of one required and 1,720 optional elements with `maxOccurs="unbounded"` | about 29 MiB | about 31 MiB |
+| A sequence of one required element and 1,900 optional wildcards, each of its own namespace, with `maxOccurs="unbounded"` | about 26 MiB | about 28 MiB |
 
 Each shape stops with `schema.limit` at its content model. Raising
 `MaxContentModelAnalysisSteps` raises the bound with it.
+
+A row of the automaton built for a sequence or choice holds one edge for each
+position its state can take next, 88 bytes on 64-bit platforms. The first edge
+that reaches a follow set admits the set as a state and is charged the whole
+set; a later edge to the same set is charged the set up to 32 steps. The rows
+of a sequence of optional particles, whose every position is followed by every
+later one, therefore cost steps in proportion to their edges, 2.75 bytes of
+row per step for an edge charged 32, and the sequence's least limit grows with
+the square of its width. The widest sequence of one required and optional elements with
+`maxOccurs="unbounded"` that compiles at the defaults has 800 optional
+elements and 900 stop; it takes about 56 MiB of peak heap and 57 MiB in all,
+about 3.5 bytes per step.
 
 A compiled schema also retains a fixed record for each published component
 and the text of its names and value constraints. `MaxSchemaInstantiatedNodes`
@@ -197,7 +359,11 @@ value constraint and a distinct name therefore retains at most about
 node each at the default node limit, with names of up to seven bytes, are
 bounded at about 250 MiB and measured at about 246 MiB. Text is retained
 about once, at about 1.02 bytes per name or value byte, and a name that many
-components use is interned once; an anonymous type has no name. The figures below and in the next paragraph
+components use is interned once; an anonymous type has no name. A default or
+fixed value of QName or NOTATION items holds the namespace names of its
+schema document's declarations and no copy of them, so 100 such values in one
+60 KB namespace retain that name once
+(`TestValueConstraintsOfNamesShareTheirNamespaceName` in `internal/schema`). The figures below and in the next paragraph
 are measured approximations, taken with Go 1.27.3 on darwin/arm64 under the
 default options; no test pins them:
 
@@ -211,7 +377,7 @@ default options; no test pins them:
 | Key with its selector and field | 3 | about 470 bytes |
 | Enumeration of a restriction of `xs:string` with 100,000 seven-byte values | 1 | about 42 bytes |
 | Enumeration of a restriction of `xs:int` with 100,000 seven-digit values | 1 | about 58 bytes |
-| Enumeration of a restriction of `xs:QName` with 100,000 eight-byte values in a five-byte namespace | 1 | about 65 bytes |
+| Enumeration of a restriction of `xs:QName` with 100,000 eight-byte values in a five-byte namespace | 1 | about 60 bytes |
 | Element with `minOccurs="0"` and `maxOccurs="0"` and a simple type | 1 | none |
 | The same element with an anonymous simple type restricting `xs:string` by `xs:maxLength` | 4 | none |
 | The same element with an anonymous simple type restricting `xs:string` by a pattern and two enumerations | 6 | none |
@@ -253,28 +419,52 @@ storage, type-count and work limits as a reached type's do.
 Simple-type facets are charged to a value storage budget of twice
 `MaxSchemaTotalBytes` plus 1,024 bytes for each node
 `MaxSchemaInstantiatedNodes` allows; exceeding it reports `schema.limit`
-naming both options. A type slot is charged 512 bytes. An enumeration literal
+naming both options. A type slot is charged 512 bytes. A union is charged 4
+bytes for each member; a restriction of a union shares the union's members and
+is charged for none. An enumeration literal
 is charged 96 bytes, the longer of its lexical and canonical text, and its
 equality key; the key of a string, anyURI or base64Binary literal is its
 canonical text, charged once more, and any other key is an encoding of the
-value of about the size of its canonical text. A bound is charged its
-compiled record, 464 bytes on 64-bit platforms, and twice its text. A
+value of about the size of its canonical text. The text and the key of a
+literal name the namespace of a QName or NOTATION by a number, so a schema
+holds each distinct namespace name of its enumeration literals once. That name
+is charged 64 bytes and its length, once. A bound is charged its
+compiled record, 464 bytes on 64-bit platforms, and twice its text. A pattern
+facet is charged what the type that declares it holds, 32 bytes for its group
+of alternatives and 8 bytes for each pattern on 64-bit platforms; the compiled
+pattern's own bytes are charged to `MaxSchemaPatternRetainedBytes`, once for
+each distinct pattern text. A
 compiled schema keeps the key and the canonical text of an enumeration
-literal and an index entry when its type declares eight or more.
+literal and an index entry when its type declares eight or more. While a list
+literal is admitted it allocates its canonical text, a canonical string for
+each item and its key, at most about 40 bytes for each byte of its text. A
+literal that holds QName or NOTATION values allocates a namespace name only
+when no earlier literal had it.
+`TestListEnumerationValueAllocatesInProportionToItsText` in `internal/value`
+holds a list literal and a list value under an enumeration to these figures,
+and `TestEnumerationHoldsEachNamespaceNameOnce` holds 100 literals in one
+60 KB namespace, QNames and lists of them, to one charge and one copy of the
+name.
 
-A restriction that declares a bound or pattern retains a copy of its base's
-entries on that side, and the copy is charged to the same budget. A
-restriction that adds nothing on a side shares its base's entries. A
+A restriction that declares a pattern retains only the group it declares, the
+alternatives of that step. Each group names the group before it, so every type
+derived from a base shares the base's groups, and the patterns of a
+restriction chain cost storage linear in its depth. A value is still matched against every group of its type, a
+base's before those a restriction adds. A
 restriction that declares an enumeration retains only its own literals, each
-of which is a value of its base. A long
-restriction chain in which each step adds a bound therefore retains memory
-quadratic in its depth; exceeding the budget reports `schema.limit` naming
-both options.
+of which is a value of its base. A restriction that declares a bound retains
+only that bound: a type holds the nearest declared bound of each kind,
+inclusive and exclusive, on each side of its range, so the bounds of a
+restriction chain cost storage linear in its depth. Completing a restriction
+compares each bound it declares with at most five others, and a restriction
+that declares no bound compares none. A value is ordered against one bound a
+side, whatever the depth of its type.
 
 Each pattern is compiled under fixed structural bounds that are not options:
 source 1 MiB, 100,000 AST nodes, 100,000 NFA states (a counted repeat is
 charged as if its body were written out once per iteration, even when it
-compiles to a counter), 1,000,000 retained character ranges, and nesting depth
+compiles to a counter), 1,000,000 retained character ranges, 4,194,304
+set-construction steps, and nesting depth
 1,024. The state bound applies only to a pattern that compiles to an NFA: a
 run-length matcher keeps one atom per repeat, whatever its count.
 Exceeding one reports `schema.limit`. These bound one compiled machine, not the
@@ -291,26 +481,53 @@ more than 256 classes of characters or divide the non-ASCII characters into
 more than 65,536 runs of one class, and one whose construction meets two
 automaton states with the same 64-bit hash.
 
-The steps an attempt spends, whether the table is kept or abandoned, are
-charged to `MaxSchemaPatternAnalysisSteps`, and a compilation whose distinct
-patterns spend more reports `schema.limit`. A literal and a pattern over the
-unrolled-state bound attempt no table and spend none. The fixed bound limits
-one pattern to 131,072 steps, but the number of distinct patterns is limited
-only by the schema's size, so without the aggregate a schema of short patterns
-that each defeat the table would compile in time proportional to their count.
+Building the character sets of a pattern is counted in set-construction steps.
+A multi-character escape such as `\d`, `\W` or `\p{L}` is built once for the
+pattern, and a character class unites its terms, keeps the XML characters of
+the result, and complements or subtracts as the class says. An intersection, a
+subtraction and a complement spend one step per character range of their two
+operands. A union of K terms spends each range of those terms once per level
+of its merge, which is one more than the number of bits of K. A class spends
+one step per term, and an escape it names again is not merged again: it spends
+one step per distinct escape the class already names. `[a-z]` spends 7 steps,
+`\d` 26, `[\s\S]` 39, `\p{L}` 689, `[\p{L}\p{N} ]` 4,121 and `[\w\W]` 5,900.
+A pattern over the bound cannot fall back to another matcher, so it reports
+`schema.limit`. Sets the compiled pattern keeps do not reach the bound: about
+850 classes `[\p{L}\p{N} ]` or `[^\p{L}]` in one pattern exceed the retained
+character-range bound first. The step bound stops a pattern that builds sets
+only to merge or subtract them away, such as more than about 830 classes
+`[\w\W]` or one class of more than about 210,000 single characters.
 
-Measured on one machine, a step takes 1 to 13 ns. An abandoned attempt costs at
-most about 0.75 ms and allocates about 1.6 MB, released when it ends; compiling
-an NFA at the 100,000-state bound costs about 6 ms and 30 MB. The default
-admits 2,048 patterns that each spend the per-pattern bound, such as
+The steps a pattern's sets and its table attempt spend, whether the table is
+kept or abandoned, are charged to `MaxSchemaPatternAnalysisSteps`, and a
+compilation whose distinct patterns spend more reports `schema.limit`. A
+pattern without a multi-character escape or a character class builds no set,
+and a literal and a pattern over the unrolled-state bound attempt no table;
+`abc` spends nothing. The fixed bounds limit one pattern to 4,194,304 steps
+for its sets and 131,072 for its table, but the number of distinct patterns is
+limited only by the schema's size, so without the aggregate a schema of short
+patterns that each defeat the table would compile in time proportional to
+their count. The steps are charged after a pattern compiles, so a compilation
+overruns the option by at most the steps of one pattern.
+
+Measured on one machine, a table step takes 1 to 13 ns. An abandoned attempt
+costs at most about 0.75 ms and allocates about 1.6 MB, released when it ends;
+compiling an NFA at the 100,000-state bound, `(a|b)*a(a|b){33000}`, costs
+about 6 ms and 28 MB. The depth of a pattern's groups does not multiply these
+costs: an alternation of 2,400 branches inside 1,000 nested optional groups
+allocates 2.1 MB to compile, against 1.8 MB inside 10. The
+default admits 2,048 patterns that each spend the table bound, such as
 `(a?){1,2000}`; they compile in about 1.4 s. The costliest shape measured per
-step, `[a-c]{8190}`, spends 32,904 steps in 0.4 ms, so about 8,150 of them fit
-and compile in about 3.5 s. Lower the option to tighten that bound for schemas
+table step, `[a-c]{8190}`, spends 32,911 steps in 0.4 ms, so about 8,150 of
+them fit and compile in about 3.5 s. The default admits 62 patterns that each
+spend both fixed bounds. Lower the option to tighten that bound for schemas
 from untrusted sources. Ordinary patterns spend far less: the median pattern
-of the W3C and project corpora spends about 550 steps, the largest total of
-one compilation there is 131,072 (one abandoned pattern), and 3,000
+of the W3C and project corpora spends about 370 steps, the median for sets
+alone is about 20, and none spends more than 6,833 on its sets; the largest total of one
+compilation there is 131,095 (one abandoned pattern), and 3,000
 Unicode-category patterns `[\p{L}\p{N} ]{1,n}` with n from 1 to 3,000 spend
-about 133.5 million, half the default.
+about 145.9 million, 12.4 million of them on sets and just over half the
+default.
 
 The retained-bytes estimate of one pattern is 256 bytes of fixed overhead plus
 the source length. A table pattern adds 224 bytes, 2 bytes per table entry and
@@ -343,8 +560,8 @@ per-pattern NFA caps (about 13 MB each), about 3,900 tables at the entry
 bound, and about 6,000 Unicode-category patterns of the `[\p{L}\p{N} ]` class
 (about 10.7 KB each). `MaxSchemaPatternAnalysisSteps` does not bind before it
 for these: a table at the entry bound spends about 57,000 steps and
-`[\p{L}\p{N} ]{1,70}` about 24,500, so its default admits about 4,600 and
-10,900 of them. The largest aggregate observed across the W3C and project
+`[\p{L}\p{N} ]{1,70}` about 28,600, so its default admits about 4,600 and
+9,400 of them. The largest aggregate observed across the W3C and project
 corpora under default options is about 42 KB, so the default leaves large
 headroom.
 
@@ -365,9 +582,9 @@ func validateWithLimits(engine *xsd.Engine, doc io.Reader) error {
 | Option | Default | Meaning |
 | --- | ---: | --- |
 | `MaxErrors` | `100` | Max collected recoverable validation errors. Once reached, validation stops semantic assessment but continues reading XML until a fatal error or the document end; a later fatal error takes precedence. |
-| `MaxIdentityScopes` | `10_000` | Max active identity-constraint scopes. |
-| `MaxIdentityEntries` | `100_000` | Independent max for stored ID, IDREF, key, unique, and keyref entries, pending identity-selector matches, and pending identity-field values. |
-| `MaxIdentityTupleBytes` | `4 KiB` | Max canonical text bytes of one ID or IDREF value or one key/unique/keyref tuple: the sum of each field's canonical value length plus one byte between fields. This measures values, not stored bytes; stored keys add per-field framing. |
+| `MaxIdentityScopes` | `10_000` | Max active identity-constraint scopes. A scope is one open element whose declaration has identity constraints, so at most `MaxInstanceDepth` are active at a time: this limit binds only when it is lower than the depth a document reaches, and the default binds only when `MaxInstanceDepth` is raised above 10,000. |
+| `MaxIdentityEntries` | `100_000` | Independent max for stored ID, IDREF, key, unique, and keyref entries, pending identity-selector matches, and pending identity-field values. A value above 2,147,483,647 means 2,147,483,647. |
+| `MaxIdentityTupleBytes` | `4 KiB` | Max identity text bytes of one ID or IDREF value or one key/unique/keyref tuple: the sum of each field's identity text length plus one byte between fields. The identity text of a value is its canonical text, except that a QName or NOTATION in a namespace counts as `{namespace}local` and a list of them counts each distinct namespace name once. This measures values, not stored bytes; stored keys add per-field framing. |
 | `MaxInstanceDepth` | `256` | Max nested XML elements. |
 | `MaxInstanceAttributes` | `4_096` | Max attributes on one XML element. `MaxInstanceTokenBytes` bounds them too, at 23,831 with its default, so a higher value here needs a higher token limit. |
 | `MaxInstanceTextBytes` | `4 MiB` | Max retained character data bytes. |
@@ -380,6 +597,71 @@ func validateWithLimits(engine *xsd.Engine, doc io.Reader) error {
 Each diagnostic path is at most 4096 bytes and each name in it at most 128
 bytes before escaping, so retained diagnostic text is bounded by `MaxErrors`.
 
+An element start reads the attributes the element carries, the required uses
+of its type, and those default and fixed attribute values of its type that
+something can observe. A value that carries an ID or IDREF is always read. Any
+other value is read only when some field path of the schema can select the
+attribute's name, and only on an element that an attribute field path can
+reach from an element that an identity constraint selected and that awaits
+its fields: the selected element itself for a path such as `@a`, its
+children for `c/@a`, every element below it for `.//@a`. Reach is by depth
+and joins the attribute field paths of every constraint, whichever
+constraint selected the waiting element. A field path that ends in `@*` or
+`@p:*` reads two values of an element and no more: a field that selects a
+second attribute is in error, so a third changes nothing, and a type with
+5,000 defaults costs an element two of them. An element so reached costs
+the defaults of its type that a field path names, and two more for `*` and
+for each namespace a `p:*` test names; no limit charges that product. A
+default or fixed value nothing can observe costs an element nothing, however
+many its type declares.
+
+That product is inherent in identity constraints. Every field of a
+constraint is evaluated for each element the constraint selects: the element
+holds a slot for each field until it ends, and each field takes the node
+its path selects, which for an attribute is there whether the document
+writes it or the type supplies its default or fixed value. Identity work is
+therefore the number of
+selected elements times the number of fields of their constraints, and no
+option charges it. Each factor has its own bound. A field is an `xs:field`
+of the schema, so `MaxSchemaSourceBytes` and `MaxSchemaTotalBytes` bound
+the fields, and the slots of one selected element count against
+`MaxIdentityEntries`, which a constraint with more fields than the limit
+exceeds at the first element it selects. A selected element is an element of
+the document, so `MaxInstanceBytes` bounds the elements. A unique
+constraint with 4,000 fields `@d0` to `@d3999`, a 326 KB schema whose type
+gives each of those attributes a default, takes 160 million values from the
+40,000 elements it selects in a 589 KB document, which is tens of seconds;
+over a type that declares none of the attributes the same constraint costs
+the slots alone, well under a second.
+
+Identity constraints add work to the nodes they concern, and no node costs a
+pass over the pending selector matches. An element start costs the selector
+branches that end in its name, each matched once against the element path,
+and one pending match for each open scope whose selector selects the element:
+at most `MaxInstanceDepth` scopes for each constraint. An attribute or an
+element value costs the field paths that end in its name, each matched once
+against the element path, or, when few pending matches can take the value,
+the paths of their constraints instead: at most eight path matches for each
+path that ends in the name, however many of those paths one constraint
+lists. Then it costs the pending matches that capture it. An element end
+finishes the matches that selected that element. A value that many pending
+matches capture costs each of them once for each form of name test (a name,
+`p:*`, `*` or `.`) by which a field selects it, however many paths the
+field lists under one form: at most `MaxIdentityEntries` for each; a second
+node captured into one field of one match is an identity diagnostic. A schema whose field paths start with `.//` below
+a selector that starts with `.//` on an element that nests in itself is the
+case that reaches that product, and `MaxIdentityEntries` is its bound.
+
+`MaxIdentityEntries` counts the identity entries stored at one time. IDs and
+IDREFs stay to the end of the document. The rows of a key, unique or keyref
+stay while the element that declares the constraint is open. When that element
+ends, its keyref rows are released, and its key and unique rows are released
+unless an open ancestor declares a keyref that refers to their constraint and
+can still resolve against them; those rows stay until that ancestor ends. A
+document that repeats a scoped constraint under many elements is therefore
+bounded by its largest scope, not by its length, unless a keyref of an
+ancestor reads the constraint.
+
 Each value-evaluation visit charges its lexical byte length plus one. List items,
 union attempts, and a raw-byte attempt followed by typed fallback share the
 containing value's budget. Each new value starts a fresh budget. URI items in
@@ -389,7 +671,107 @@ validated defaults keep their existing path. Zero selects the default; positive
 values set a finite work ceiling. Pattern matching is charged to its own budget,
 described below, not to this one.
 
-Enumeration membership is not charged against this budget.
+Enumeration membership is not charged against this budget. A list value keeps
+no record of its items. When its type, or a union that selects it, declares an
+enumeration, and the value has no more items than the longest list literal of
+that enumeration, the value holds one equality key while it is evaluated: a
+buffer of the length of its text plus eight bytes an item, at most about five
+times the text. The equality key of a QName or NOTATION, in a list or alone,
+holds the number the schema's enumeration literals give its namespace and not
+the name, so membership copies no namespace name.
+
+A QName or NOTATION value copies no namespace name. It holds the name its
+namespace declaration gave, and a list holds each distinct name of its items
+once and writes the items by number. Validating such a value, with or without
+an enumeration, and comparing it with a fixed value therefore allocate in
+proportion to its text, at most about 16 bytes a byte, whatever the length of
+its namespace names; `TestValueOfNamesCopiesNoNamespaceName` in
+`internal/value` holds a QName and lists of 1,000 items in one and in two
+64 KiB namespaces to that figure. A list with a namespace for each item
+allocates for each of them, and admitting a list as an enumeration literal
+copies each distinct name once
+(`TestListOfNamesAllocatesEachNamespaceOnce`). An identity constraint key
+holds each distinct namespace name of its value once, and
+`MaxIdentityTupleBytes` counts it once: a list counts an item whose
+namespace an earlier item has by its local name alone. A diagnostic that
+quotes a value writes every name as `{namespace}local` and builds about
+1 KB of it at most, however long the value and its namespace names
+(`TestFixedValueDiagnosticReadsABoundedPartOfAListOfNames` in
+`internal/validate`).
+
+The time to validate a QName or NOTATION value does not grow with the length
+of its namespace names either. A namespace is found among the enumeration
+literals, the notations, the types an `xsi:type` can name and the earlier
+items of a list by a number, not by its name. The reader reads a namespace
+name when it is declared, once more when a value first names a namespace the
+schema does not, and once when that declaration goes out of scope.
+`TestNameValueWorkDoesNotGrowWithNamespaceLength` in `internal/validate`
+holds 200,000 such values in 512 KiB namespaces to one and a half times the
+time they take in 256-byte ones plus the time of one of them in the 512 KiB
+ones. A session allocates about 400 bytes the first time a value
+names a namespace the schema does not, and an entry for each such namespace
+in scope. It allocates the same the first time a start tag has two
+attributes of one local name under different prefixes, or more than 16
+attributes of which one has a prefix, and an entry for each namespace such
+attributes name. Comparing a value with a default or fixed value of names still
+reads the namespace names of that constraint, which the schema sets.
+
+The time to resolve the name of an element or of an attribute does not grow
+with the length of its namespace name either. The reader finds the schema's
+number for a namespace when it is declared, and every name under that
+declaration carries the number; the `xml` namespace, which nothing declares,
+is looked up by name. A field path that ends in `p:*` finds its candidates
+by that number, and a wildcard admits or refuses a name by it.
+`TestAttributeNameWorkDoesNotGrowWithNamespaceLength` and
+`TestWildcardWorkDoesNotGrowWithNamespaceLength` in `internal/validate`
+hold 100,000 elements, and 100,000 with two attributes, in 512 KiB
+namespaces to one and a half times the time they take in 256-byte ones plus
+the time of one of them in the 512 KiB ones. A local name of more than
+256 bytes, which the reader keeps no number for, is looked up by its own
+text and its namespace still by number
+(`TestWorkForANameTheReaderDoesNotCacheDoesNotGrowWithNamespaceLength`). Finding two attributes with one
+expanded name compares local names and tells their namespaces apart by the
+declarations that bind their prefixes, reading a namespace name once for a
+declaration and not for each attribute; the same test holds start tags of
+two attributes of one local name in two namespaces and of 17 attributes.
+A diagnostic that lists the children an element admits orders them by the
+rank of their namespaces, which the schema holds, and reads a namespace name
+only to write it
+(`TestExpectedContentWorkDoesNotGrowWithNamespaceLength`).
+Keeping the path of an ID, an IDREF or an identity tuple for a later
+diagnostic reads no namespace name either: a path segment written with its
+namespace finds it by the number of its declaration
+(`TestRetainedPathWorkDoesNotGrowWithNamespaceLength`). A session's reader
+holds eight bytes for each namespace declaration in scope below the root
+element once such an element, one the schema does not know in a namespace,
+is in a namespace declared there, and the session holds 16 bytes for each
+open element down to the deepest such one.
+
+The time to compile a default, fixed or enumeration value of QName or
+NOTATION items does not grow with the length of its namespace names for each
+item. The schema parser reads a namespace name when it is declared, and the
+compiler once more, to intern it, when a value first names that declaration;
+every item then names its namespace by the interned number. A declaration
+that a nested declaration of its prefix shadows, or that `xmlns=""`
+undeclares, is read no more for coming back into scope.
+`TestCompilingNameLiteralsDoesNotReadTheirNamespaceNameForEachLiteral` in
+`internal/schema` holds the compile time of 80,000 enumeration literals and
+of a default value that lists 80,000 names, in a 2 MiB namespace, to at most
+one and a half times the time of compiling them in a 16-byte one plus one of
+them in the 2 MiB one: in one namespace, under a prefix or a default namespace that
+every second literal declares again or undeclares, and under declarations
+below the root element. While it is
+parsed, a schema
+document holds eight bytes for each namespace binding in scope below its root
+element once a default, fixed or enumeration value names one, and nothing for
+the declarations of the root element.
+
+Planning a schema set reads a namespace name once for each document that
+spells it as its targetNamespace and once for each import that names it:
+the target namespaces a targetless document is included in, the check of
+each include and import in each of them, and every lookup of a node of such
+a document compare numbers
+(`TestCompilingAChameleonDocumentDoesNotReadTheNamespacesItIsIncludedIn`).
 
 ### Session retention
 

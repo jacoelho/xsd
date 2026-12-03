@@ -42,6 +42,56 @@ func TestExpandedName(t *testing.T) {
 	}
 }
 
+func TestQuoteParts(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		parts []string
+		want  string
+	}{
+		{"no parts", nil, `""`},
+		{"escaped across parts", []string{"p", ":", "a\"b\n"}, `"p:a\"b\n"`},
+		{
+			"exactly the bound",
+			[]string{strings.Repeat("a", 100), ":", strings.Repeat("b", 27)},
+			`"` + strings.Repeat("a", 100) + ":" + strings.Repeat("b", 27) + `"`,
+		},
+		{
+			"one byte over the bound",
+			[]string{strings.Repeat("a", 100), ":", strings.Repeat("b", 28)},
+			`"` + strings.Repeat("a", 100) + ":" + strings.Repeat("b", 27) + `"...`,
+		},
+		{
+			"one part over the bound",
+			[]string{strings.Repeat("a", 129)},
+			`"` + strings.Repeat("a", 128) + `"...`,
+		},
+		{
+			"bound reached before the last part",
+			[]string{strings.Repeat("a", 128), "b", "c"},
+			`"` + strings.Repeat("a", 128) + `"...`,
+		},
+		{
+			"multi-byte character ends at the bound",
+			[]string{strings.Repeat("a", 126), "é"},
+			`"` + strings.Repeat("a", 126) + `é"`,
+		},
+		{
+			"multi-byte character straddles the cut",
+			[]string{strings.Repeat("a", 127), "éx"},
+			`"` + strings.Repeat("a", 127) + `"...`,
+		},
+		{
+			"multi-byte character straddles two parts at the cut",
+			[]string{strings.Repeat("a", 127) + "\xc3", "\xa9"},
+			`"` + strings.Repeat("a", 127) + `"...`,
+		},
+	} {
+		if got := diagnostictext.QuoteParts(test.parts...); got != test.want {
+			t.Errorf("%s: QuoteParts() = %s, want %s", test.name, got, test.want)
+		}
+	}
+}
+
 func TestQuoteList(t *testing.T) {
 	nine := []string{"a", "b", "c", "d", "e", "f", "g", "h", "i"}
 	for _, test := range []struct {

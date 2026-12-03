@@ -1,13 +1,15 @@
 package source
 
 import (
+	"cmp"
 	"crypto/sha256"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
-	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -41,7 +43,18 @@ func TestKeyCanonicalizesLoadedSourceNames(t *testing.T) {
 		{name: "empty authority path", in: "foo:///schema.xsd", want: "foo:///schema.xsd"},
 		{name: "hierarchical uri", in: "https://example.test/schemas/../types.xsd", want: "https://example.test/types.xsd"},
 		{name: "URL case and unreserved escape", in: "HTTPS://EXAMPLE.test/%74ypes.xsd", want: "https://example.test/types.xsd"},
-		{name: "IPv6 address case preserves zone", in: "HTTP://[FE80::ABCD%25Eth0]:8080/types.xsd", want: "http://[fe80::abcd%25Eth0]:8080/types.xsd"},
+		{name: "IPv6 address case", in: "HTTP://[FE80::ABCD]:8080/types.xsd", want: "http://[fe80::abcd]:8080/types.xsd"},
+		{name: "name that is no URI reference", in: "HTTP://[FE80::ABCD%25Eth0]:8080/types.xsd", want: "HTTP://[FE80::ABCD%25Eth0]:8080/types.xsd"},
+		{name: "user information keeps its case and reserved characters", in: "http://U%7e!%3a@EXAMPLE.test/types.xsd", want: "http://U~!%3A@example.test/types.xsd"},
+		{name: "host outside ASCII keeps its case", in: "http://É%c3%a9.TEST/types.xsd", want: "http://%C3%89%C3%A9.test/types.xsd"},
+		{name: "empty port", in: "http://EXAMPLE.test:/types.xsd", want: "http://example.test:/types.xsd"},
+		{name: "path that would read as an authority", in: "foo:/a/..//b.xsd", want: "foo:/.//b.xsd"},
+		{name: "opaque path keeps dot segments", in: "urn:a/../b/./c", want: "urn:a/../b/./c"},
+		{name: "port that is not a number", in: "HTTP://h:abc/types.xsd", want: "HTTP://h:abc/types.xsd"},
+		{name: "escaped ASCII in host", in: "HTTP://a%41b/types.xsd", want: "HTTP://a%41b/types.xsd"},
+		{name: "escaped percent sign in host", in: "HTTP://a%25b/types.xsd", want: "HTTP://a%25b/types.xsd"},
+		{name: "character XLink escaping encodes in host", in: "HTTP://a b/types.xsd", want: "HTTP://a b/types.xsd"},
+		{name: "colon in host", in: "FOO://a:b:80/types.xsd", want: "FOO://a:b:80/types.xsd"},
 		{name: "URL query unreserved escape", in: "https://example.test/types.xsd?q=%7e", want: "https://example.test/types.xsd?q=~"},
 		{name: "opaque unreserved escape", in: "urn:item%7e", want: "urn:item~"},
 		{name: "fragment unreserved escape", in: "https://example.test/types.xsd#%7e", want: "https://example.test/types.xsd#~"},
@@ -60,6 +73,53 @@ func TestKeyCanonicalizesLoadedSourceNames(t *testing.T) {
 				t.Fatalf("Key(%q) = %q, want %q", tt.in, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestCompositionBytesCountBothSpellingsOfTheBaseAndTheReference(t *testing.T) {
+	t.Parallel()
+
+	const name = "schemas/root.xsd"
+	base := Bytes(name, nil).ReferenceBase()
+	composed, err := base.WithXMLBase(mustURIReference(t, "//cdn.example/schemas/"))
+	if err != nil {
+		t.Fatalf("WithXMLBase() error = %v", err)
+	}
+	uncomposable, err := Bytes("urn:root", nil).ReferenceBase().WithXMLBase(mustURIReference(t, "sub/"))
+	if err != nil {
+		t.Fatalf("WithXMLBase() error = %v", err)
+	}
+	queried, err := base.WithXMLBase(mustURIReference(t, "?q"))
+	if err != nil {
+		t.Fatalf("WithXMLBase() error = %v", err)
+	}
+	for _, tt := range []struct {
+		name      string
+		base      ReferenceBase
+		reference string
+		spellings []string
+	}{
+		{name: "source name", base: base, reference: "a.xsd", spellings: []string{name, "a.xsd", name, "a.xsd"}},
+		{name: "reference XLink escaping lengthens", base: base, reference: "é^.xsd", spellings: []string{name, "é^.xsd", name, "%C3%A9%5E.xsd"}},
+		{
+			name: "source name XLink escaping lengthens", base: Bytes("http://h/é/root.xsd", nil).ReferenceBase(), reference: "a.xsd",
+			spellings: []string{"http://h/é/root.xsd", "a.xsd", "http://h/%C3%A9/root.xsd", "a.xsd"},
+		},
+		{name: "source name that is no URI reference", base: Bytes("x:%zz", nil).ReferenceBase(), reference: "a.xsd", spellings: []string{"x:%zz", "a.xsd", "x:%zz", "a.xsd"}},
+		{name: "base only a resolver can use", base: composed, reference: "", spellings: []string{"//cdn.example/schemas/"}},
+		{name: "uncomposable base", base: uncomposable, reference: "a.xsd", spellings: []string{"a.xsd", "a.xsd"}},
+		{name: "source name under a reference with a scheme", base: base, reference: "urn:a", spellings: []string{name, "urn:a", "urn:a"}},
+		{name: "local base with a query", base: queried, reference: "a.xsd", spellings: []string{name + "?q", "a.xsd", name + "?", "a.xsd"}},
+		{name: "local base with a query under a reference without a path", base: queried, reference: "?r", spellings: []string{name + "?q", "?r", name + "?", "?r"}},
+		{name: "local base with a query itself", base: queried, reference: "", spellings: []string{name + "?q", name + "?"}},
+	} {
+		var want uint64
+		for _, spelling := range tt.spellings {
+			want += uint64(len(spelling))
+		}
+		if got := tt.base.CompositionBytes(mustURIReference(t, tt.reference)); got != want {
+			t.Errorf("CompositionBytes(%q) of a %s = %d, want %d, the bytes of %q", tt.reference, tt.name, got, want, tt.spellings)
+		}
 	}
 }
 
@@ -91,8 +151,8 @@ func TestReferenceBaseWithXMLBaseStripsFragment(t *testing.T) {
 			if err != nil {
 				t.Fatalf("WithXMLBase() error = %v", err)
 			}
-			if resolver := resolverBaseOf(t, got); resolver != test.want || got.fallback != test.want {
-				t.Fatalf("WithXMLBase() = resolver %q fallback %q, want %q", resolver, got.fallback, test.want)
+			if resolver, target := resolverBaseOf(t, got), builtinTargetOf(t, got); resolver != test.want || target != Key(test.want) {
+				t.Fatalf("WithXMLBase() = resolver %q built-in target %q, want %q and its key %q", resolver, target, test.want, Key(test.want))
 			}
 		})
 	}
@@ -106,11 +166,11 @@ func TestQueryOnlyXMLBaseKeepsThePathOfItsBase(t *testing.T) {
 
 	local := filepath.Join("schemas", "root.xsd")
 	for _, tc := range []struct {
-		name, source, resolver, fallback string
+		name, source, resolver, target string
 	}{
-		{name: "URI base", source: "http://a/b/c/d;p?q", resolver: "http://a/b/c/d;p?y", fallback: "http://a/b/c/d;p?y"},
-		{name: "URI base without a path", source: "http://a", resolver: "http://a?y", fallback: "http://a?y"},
-		{name: "opaque base", source: "urn:root?q", resolver: "urn:root?y", fallback: "urn:root?y"},
+		{name: "URI base", source: "http://a/b/c/d;p?q", resolver: "http://a/b/c/d;p?y", target: "http://a/b/c/d;p?y"},
+		{name: "URI base without a path", source: "http://a", resolver: "http://a?y", target: "http://a?y"},
+		{name: "opaque base", source: "urn:root?q", resolver: "urn:root?y", target: "urn:root?y"},
 		{name: "local base", source: local, resolver: local + "?y"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -119,8 +179,8 @@ func TestQueryOnlyXMLBaseKeepsThePathOfItsBase(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if resolver := resolverBaseOf(t, base); resolver != tc.resolver || base.fallback != tc.fallback {
-				t.Fatalf("WithXMLBase(?y) = resolver %q fallback %q, want %q and %q", resolver, base.fallback, tc.resolver, tc.fallback)
+			if resolver, target := resolverBaseOf(t, base), builtinTargetOf(t, base); resolver != tc.resolver || target != tc.target {
+				t.Fatalf("WithXMLBase(?y) = resolver %q built-in target %q, want %q and %q", resolver, target, tc.resolver, tc.target)
 			}
 		})
 	}
@@ -148,8 +208,8 @@ func TestEmptyAuthorityIsAURIBase(t *testing.T) {
 			if err != nil {
 				t.Fatalf("WithXMLBase(a.xsd) error = %v", err)
 			}
-			if resolver := resolverBaseOf(t, child); resolver != tc.want || child.fallback != tc.want {
-				t.Fatalf("resolving a.xsd = resolver %q fallback %q, want %q", resolver, child.fallback, tc.want)
+			if resolver, target := resolverBaseOf(t, child), builtinTargetOf(t, child); resolver != tc.want || target != tc.want {
+				t.Fatalf("resolving a.xsd = resolver %q built-in target %q, want %q", resolver, target, tc.want)
 			}
 			resolution, err := Bytes(tc.base, nil).ResolveFrom(base, mustURIReference(t, "a.xsd"))
 			if err != nil || resolution.Target() != tc.want {
@@ -169,8 +229,8 @@ func TestReferenceBasePreservesFallbackBackendSemantics(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if resolver := resolverBaseOf(t, base); resolver != "" || base.fallback != "" {
-			t.Fatalf("WithXMLBase() = resolver %q fallback %q, want both empty", resolver, base.fallback)
+		if resolver, target := resolverBaseOf(t, base), builtinTargetOf(t, base); resolver != "" || target != "" {
+			t.Fatalf("WithXMLBase() = resolver %q built-in target %q, want both empty", resolver, target)
 		}
 	})
 
@@ -182,16 +242,16 @@ func TestReferenceBasePreservesFallbackBackendSemantics(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if base.fallback != "" {
-			t.Fatalf("query-bearing local fallback = %q/true, want unavailable", base.fallback)
+		if target := builtinTargetOf(t, base); target != "" {
+			t.Fatalf("query-bearing local built-in target = %q, want unavailable", target)
 		}
 		base, err = base.WithXMLBase(mustURIReference(t, "child.xsd"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		want := filepath.Join("schemas", "child.xsd")
-		if resolver := resolverBaseOf(t, base); resolver != want || base.fallback != want {
-			t.Fatalf("path replacement = resolver %q fallback %q, want %q", resolver, base.fallback, want)
+		if resolver, target := resolverBaseOf(t, base), builtinTargetOf(t, base); resolver != want || target != want {
+			t.Fatalf("path replacement = resolver %q built-in target %q, want %q", resolver, target, want)
 		}
 	})
 
@@ -207,8 +267,8 @@ func TestReferenceBasePreservesFallbackBackendSemantics(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if resolver := resolverBaseOf(t, base); resolver != "//cdn.example/tmp/child.xsd" || base.fallback != "" {
-			t.Fatalf("network path = resolver %q fallback %q", resolver, base.fallback)
+		if resolver, target := resolverBaseOf(t, base), builtinTargetOf(t, base); resolver != "//cdn.example/tmp/child.xsd" || target != "" {
+			t.Fatalf("network path = resolver %q built-in target %q, want no built-in target", resolver, target)
 		}
 	})
 }
@@ -293,6 +353,21 @@ func resolverBaseOf(t *testing.T, base ReferenceBase) string {
 		t.Fatalf("resolver calls = %d, want 1", len(bases))
 	}
 	return bases[0]
+}
+
+// builtinTargetOf returns the identity the built-in backends give base itself,
+// the target of an empty reference, which is empty when they cannot represent
+// base.
+func builtinTargetOf(t *testing.T, base ReferenceBase) string {
+	t.Helper()
+	resolution, err := Bytes("root.xsd", nil).ResolveFrom(base, mustURIReference(t, ""))
+	if err != nil {
+		t.Fatalf("ResolveFrom() error = %v", err)
+	}
+	if _, supplied := resolution.Source(); supplied {
+		t.Fatal("ResolveFrom() without a resolver or a file backend supplied a source")
+	}
+	return resolution.Target()
 }
 
 func mustURIReference(tb testing.TB, raw string) uriref.Reference {
@@ -383,6 +458,34 @@ func TestBytesCopiesInput(t *testing.T) {
 	}
 	if result.Bytes != 6 || result.Digest != sha256.Sum256([]byte("schema")) {
 		t.Fatalf("source result = %+v, want immutable six-byte digest", result)
+	}
+}
+
+func TestSharesContentHoldsOnlyForCopiesOfOneInMemorySource(t *testing.T) {
+	t.Parallel()
+
+	data := []byte("<schema/>")
+	built := Bytes("schema.xsd", data)
+	miss := Resolver(func(_, _ string) (Source, error) { return Source{}, xsderrors.ErrSchemaNotFound })
+	opener := Opener("schema.xsd", func() (io.ReadCloser, error) { return io.NopCloser(strings.NewReader(string(data))), nil })
+	for _, test := range []struct {
+		name  string
+		other Source
+		want  bool
+	}{
+		{"the same value", built, true},
+		{"a copy with a resolver", built.WithResolver(miss), true},
+		{"a separate Bytes call over equal data", Bytes("schema.xsd", data), false},
+		{"an opener over equal data", opener, false},
+		{"a file", File("schema.xsd"), false},
+		{"the zero source", Source{}, false},
+	} {
+		if got := built.SharesContent(test.other); got != test.want {
+			t.Errorf("%s: SharesContent = %v, want %v", test.name, got, test.want)
+		}
+		if got := test.other.SharesContent(built); got != test.want {
+			t.Errorf("%s, reversed: SharesContent = %v, want %v", test.name, got, test.want)
+		}
 	}
 }
 
@@ -1180,34 +1283,36 @@ func (r *countingReadCloser) Close() error {
 func TestReferenceResolutionBackendProjection(t *testing.T) {
 	t.Parallel()
 	type resolutionCase struct {
-		name         string
-		base         string
-		location     string
-		wantFallback string
-		wantTarget   string
+		name       string
+		base       string
+		location   string
+		wantTarget string
 	}
 	tests := []resolutionCase{
-		{name: "URL base", base: "https://example.test/a/main.xsd", location: "../types.xsd", wantFallback: "https://example.test/types.xsd", wantTarget: "https://example.test/types.xsd"},
-		{name: "URL rooted reference", base: "https://example.test/a/main.xsd", location: "/types.xsd", wantFallback: "https://example.test/types.xsd", wantTarget: "https://example.test/types.xsd"},
-		{name: "URL authority reference", base: "https://example.test/a/main.xsd", location: "//cdn.example.test/types.xsd", wantFallback: "https://cdn.example.test/types.xsd", wantTarget: "https://cdn.example.test/types.xsd"},
-		{name: "URL empty authority query reference", base: "https://example.test/a/main.xsd?old", location: "//?q", wantFallback: "https://?q", wantTarget: "https://?q"},
-		{name: "URL empty authority path reference", base: "https://example.test/a/main.xsd?old", location: "///child", wantFallback: "https:///child", wantTarget: "https:///child"},
-		{name: "file base", base: "schemas/main.xsd", location: "types.xsd", wantFallback: filepath.Clean("schemas/types.xsd"), wantTarget: filepath.Clean("schemas/types.xsd")},
-		{name: "explicit local resembling opaque URI", base: "root.xsd", location: "./urn:types", wantFallback: "." + string(filepath.Separator) + "urn:types", wantTarget: "." + string(filepath.Separator) + "urn:types"},
-		{name: "percent decoded file", base: "schemas/main.xsd", location: "child%20name.xsd", wantFallback: filepath.Clean("schemas/child name.xsd"), wantTarget: filepath.Clean("schemas/child name.xsd")},
-		{name: "directory base", base: "schemas/main.xsd", location: "sub/", wantFallback: filepath.Clean("schemas/sub") + string(filepath.Separator), wantTarget: filepath.Clean("schemas/sub")},
-		{name: "empty reference", base: filepath.Join("schemas", "main.xsd"), location: "", wantFallback: filepath.Join("schemas", "main.xsd"), wantTarget: filepath.Join("schemas", "main.xsd")},
-		{name: "empty reference preserves directory base", base: filepath.Join("schemas", "sub") + string(filepath.Separator), location: "", wantFallback: filepath.Clean("schemas/sub") + string(filepath.Separator), wantTarget: filepath.Clean("schemas/sub")},
-		{name: "terminal dot is directory", base: "schemas/main.xsd", location: "sub/.", wantFallback: filepath.Clean("schemas/sub") + string(filepath.Separator), wantTarget: filepath.Clean("schemas/sub")},
-		{name: "terminal parent is directory", base: "schemas/main.xsd", location: "sub/..", wantFallback: filepath.Clean("schemas") + string(filepath.Separator), wantTarget: filepath.Clean("schemas")},
-		{name: "explicit local base permits literal percent", base: "./schemas%zz/main.xsd", location: "child.xsd", wantFallback: filepath.Clean("schemas%zz/child.xsd"), wantTarget: filepath.Clean("schemas%zz/child.xsd")},
-		{name: "absolute local", base: "schemas/main.xsd", location: "/tmp/types.xsd", wantFallback: filepath.Clean("/tmp/types.xsd"), wantTarget: filepath.Clean("/tmp/types.xsd")},
-		{name: "URL unreserved escape", base: "https://example.test/a/main.xsd", location: "%74ypes.xsd", wantFallback: "https://example.test/a/types.xsd", wantTarget: "https://example.test/a/types.xsd"},
-		{name: "absolute URL ignores opaque base", base: "urn:root", location: "HTTPS://EXAMPLE.test/%74ypes.xsd", wantFallback: "https://example.test/types.xsd", wantTarget: "https://example.test/types.xsd"},
-		{name: "file URI query preserved", base: "schemas/main.xsd", location: "file:///tmp/types.xsd?v=1", wantFallback: "file:///tmp/types.xsd?v=1", wantTarget: "file:///tmp/types.xsd?v=1"},
-		{name: "file URI empty query preserved", base: "schemas/main.xsd", location: "file:///tmp/types.xsd?", wantFallback: "file:///tmp/types.xsd?", wantTarget: "file:///tmp/types.xsd?"},
-		{name: "URL encoded separator preserved", base: "https://example.test/a/main.xsd", location: "a%2fb.xsd", wantFallback: "https://example.test/a/a%2Fb.xsd", wantTarget: "https://example.test/a/a%2Fb.xsd"},
-		{name: "URL empty segment preserved", base: "https://example.test/a/main.xsd", location: "x//y.xsd", wantFallback: "https://example.test/a/x//y.xsd", wantTarget: "https://example.test/a/x//y.xsd"},
+		{name: "URL base", base: "https://example.test/a/main.xsd", location: "../types.xsd", wantTarget: "https://example.test/types.xsd"},
+		{name: "URL rooted reference", base: "https://example.test/a/main.xsd", location: "/types.xsd", wantTarget: "https://example.test/types.xsd"},
+		{name: "URL authority reference", base: "https://example.test/a/main.xsd", location: "//cdn.example.test/types.xsd", wantTarget: "https://cdn.example.test/types.xsd"},
+		{name: "URL empty authority query reference", base: "https://example.test/a/main.xsd?old", location: "//?q", wantTarget: "https://?q"},
+		{name: "URL empty authority path reference", base: "https://example.test/a/main.xsd?old", location: "///child", wantTarget: "https:///child"},
+		{name: "file base", base: "schemas/main.xsd", location: "types.xsd", wantTarget: filepath.Clean("schemas/types.xsd")},
+		{name: "explicit local resembling opaque URI", base: "root.xsd", location: "./urn:types", wantTarget: "." + string(filepath.Separator) + "urn:types"},
+		{name: "percent decoded file", base: "schemas/main.xsd", location: "child%20name.xsd", wantTarget: filepath.Clean("schemas/child name.xsd")},
+		{name: "directory base", base: "schemas/main.xsd", location: "sub/", wantTarget: filepath.Clean("schemas/sub")},
+		{name: "empty reference", base: filepath.Join("schemas", "main.xsd"), location: "", wantTarget: filepath.Join("schemas", "main.xsd")},
+		{name: "empty reference preserves directory base", base: filepath.Join("schemas", "sub") + string(filepath.Separator), location: "", wantTarget: filepath.Clean("schemas/sub")},
+		{name: "terminal dot is directory", base: "schemas/main.xsd", location: "sub/.", wantTarget: filepath.Clean("schemas/sub")},
+		{name: "terminal parent is directory", base: "schemas/main.xsd", location: "sub/..", wantTarget: filepath.Clean("schemas")},
+		{name: "explicit local base permits literal percent", base: "./schemas%zz/main.xsd", location: "child.xsd", wantTarget: filepath.Clean("schemas%zz/child.xsd")},
+		{name: "absolute local", base: "schemas/main.xsd", location: "/tmp/types.xsd", wantTarget: filepath.Clean("/tmp/types.xsd")},
+		{name: "URL unreserved escape", base: "https://example.test/a/main.xsd", location: "%74ypes.xsd", wantTarget: "https://example.test/a/types.xsd"},
+		{name: "absolute URL ignores opaque base", base: "urn:root", location: "HTTPS://EXAMPLE.test/%74ypes.xsd", wantTarget: "https://example.test/types.xsd"},
+		{name: "file URI query preserved", base: "schemas/main.xsd", location: "file:///tmp/types.xsd?v=1", wantTarget: "file:///tmp/types.xsd?v=1"},
+		{name: "file URI empty query preserved", base: "schemas/main.xsd", location: "file:///tmp/types.xsd?", wantTarget: "file:///tmp/types.xsd?"},
+		{name: "URL encoded separator preserved", base: "https://example.test/a/main.xsd", location: "a%2fb.xsd", wantTarget: "https://example.test/a/a%2Fb.xsd"},
+		{name: "URL empty segment preserved", base: "https://example.test/a/main.xsd", location: "x//y.xsd", wantTarget: "https://example.test/a/x//y.xsd"},
+		{name: "URL user information", base: "https://U%7e!@EXAMPLE.test/a/main.xsd", location: "types.xsd", wantTarget: "https://U~!@example.test/a/types.xsd"},
+		{name: "URL host outside ASCII", base: "https://É.test/a/main.xsd", location: "types.xsd", wantTarget: "https://%C3%89.test/a/types.xsd"},
+		{name: "base path that would read as an authority", base: "foo:/a/..//b/main.xsd", location: "types.xsd", wantTarget: "foo:/.//b/types.xsd"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1215,8 +1320,11 @@ func TestReferenceResolutionBackendProjection(t *testing.T) {
 			location := mustURIReference(t, tt.location)
 			base := Bytes(tt.base, nil).ReferenceBase()
 			projected, err := base.WithXMLBase(location)
-			if err != nil || projected.fallback != tt.wantFallback {
-				t.Fatalf("WithXMLBase() fallback = %q, %v; want %q", projected.fallback, err, tt.wantFallback)
+			if err != nil {
+				t.Fatalf("WithXMLBase() error = %v", err)
+			}
+			if target := builtinTargetOf(t, projected); target != tt.wantTarget {
+				t.Fatalf("WithXMLBase() built-in target = %q, want %q", target, tt.wantTarget)
 			}
 			resolved, err := Bytes(tt.base, nil).ResolveFrom(base, location)
 			if _, supplied := resolved.Source(); err != nil || supplied || resolved.Target() != tt.wantTarget {
@@ -1231,9 +1339,16 @@ func TestReferenceResolutionBackendProjection(t *testing.T) {
 	unavailable := []unavailableCase{
 		{base: "schemas/main.xsd", location: "child%2fname.xsd"},
 		{base: "schemas/main.xsd", location: "child%00name.xsd"},
+		{base: "schemas/main.xsd", location: "child\x00name.xsd"},
 		{base: "schemas/main.xsd", location: "child.xsd?"},
 		{base: "urn:root", location: "child.xsd"},
 		{base: "https://example.test/%zz/root.xsd", location: "child.xsd"},
+		{base: "schemas/main.xsd", location: "http://h:abc/child.xsd"},
+		{base: "schemas/main.xsd", location: "http://a%41b/child.xsd"},
+		{base: "schemas/main.xsd", location: "http://a%25b/child.xsd"},
+		{base: "schemas/main.xsd", location: "http://a b/child.xsd"},
+		{base: "schemas/main.xsd", location: "foo://a:b:80/child.xsd"},
+		{base: "http://h:abc/main.xsd", location: "child.xsd"},
 	}
 	for _, tt := range unavailable {
 		resolved, err := Bytes(tt.base, nil).ResolveFrom(Bytes(tt.base, nil).ReferenceBase(), mustURIReference(t, tt.location))
@@ -1251,8 +1366,8 @@ func TestReferenceResolutionBackendProjection(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if resolver := resolverBaseOf(t, base); resolver != "" || base.fallback != "" {
-			t.Fatalf("uncomposable base %q = resolver %q fallback %q, want both empty", name, resolver, base.fallback)
+		if resolver, target := resolverBaseOf(t, base), builtinTargetOf(t, base); resolver != "" || target != "" {
+			t.Fatalf("uncomposable base %q = resolver %q built-in target %q, want both empty", name, resolver, target)
 		}
 		resolved, err := Bytes(name, nil).ResolveFrom(base, mustURIReference(t, "https://example.test/types.xsd"))
 		if _, supplied := resolved.Source(); err != nil || supplied || resolved.Target() != "https://example.test/types.xsd" {
@@ -1273,6 +1388,480 @@ func TestReferenceResolutionBackendProjection(t *testing.T) {
 	}
 }
 
+func TestALocalReferenceNamesItsNormalFormUnderTheDirectoryOfItsBase(t *testing.T) {
+	t.Parallel()
+	segments := []string{"a", "b", ".", "..", ""}
+	paths := slices.Clone(segments)
+	for longest := segments; len(paths) < 5+25+125; {
+		var longer []string
+		for _, path := range longest {
+			for _, segment := range segments {
+				longer = append(longer, path+"/"+segment)
+			}
+		}
+		paths = append(paths, longer...)
+		longest = longer
+	}
+	for _, base := range paths {
+		if base == "" {
+			continue
+		}
+		source := Bytes(base, nil)
+		for _, reference := range paths {
+			if reference == "" || strings.HasPrefix(reference, "//") {
+				continue
+			}
+			normal, above := segmentListURLDotSegmentRemoval("/" + strings.TrimPrefix(reference, "/"))
+			want := filepath.Clean(normal)
+			if !filepath.IsAbs(reference) {
+				want = filepath.Join(filepath.Dir(base), strings.Repeat("../", above)+normal)
+			}
+			resolution, err := source.ResolveFrom(source.ReferenceBase(), mustURIReference(t, reference))
+			if err != nil || resolution.Target() != want {
+				t.Fatalf("ResolveFrom(%q) under %q = target %q, %v; want %q", reference, base, resolution.Target(), err, want)
+			}
+		}
+	}
+}
+
+func TestDirectoryAboveIsTheCleanPathOfADirectoryUnderItsParentSegments(t *testing.T) {
+	t.Parallel()
+	separator := string(filepath.Separator)
+	for _, path := range absoluteSegmentPaths([]string{"a", "b", ".", "..", ""}, 4) {
+		for _, dir := range []string{filepath.FromSlash(path + "/"), filepath.FromSlash(path[len("/"):] + "/")} {
+			for above := range 6 {
+				want := filepath.Clean(dir + strings.Repeat(".."+separator, above))
+				kept, parents := directoryAbove(dir, above)
+				got := kept + separatorAfter(kept) + strings.Repeat(".."+separator, parents)
+				if got == "" {
+					got = "."
+				}
+				if got != want && got != want+separator {
+					t.Fatalf("directoryAbove(%q, %d) = %q and %d parent segments, want the text of %q", dir, above, kept, parents, want)
+				}
+			}
+		}
+	}
+}
+
+// allocatedBytes returns the bytes f allocates. Its caller must not run in
+// parallel with other tests, whose allocations it would count.
+func allocatedBytes(f func()) uint64 {
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	f()
+	runtime.ReadMemStats(&after)
+	return after.TotalAlloc - before.TotalAlloc
+}
+
+// allocatedBytesWithin returns the bytes f allocates, measured up to three
+// times while over limit: the runtime allocates on its own account at times,
+// and a run it charges with more than f allocated is not the measure of f.
+func allocatedBytesWithin(limit uint64, f func()) uint64 {
+	allocated := allocatedBytes(f)
+	for range 2 {
+		if allocated <= limit {
+			break
+		}
+		allocated = min(allocated, allocatedBytes(f))
+	}
+	return allocated
+}
+
+// repeatedText returns the text template spells: its head, its unit as often
+// as fits textBytes and at least once, and its tail, which "|" separates. A
+// template without a "|" is its own text.
+func repeatedText(template string, textBytes int) string {
+	head, rest, repeats := strings.Cut(template, "|")
+	if !repeats {
+		return template
+	}
+	unit, tail, _ := strings.Cut(rest, "|")
+	if unit == "" {
+		return head + tail
+	}
+	return head + strings.Repeat(unit, max(textBytes/len(unit), 1)) + tail
+}
+
+const (
+	compositionKindFile = 1 << iota
+	compositionKindResolver
+)
+
+const (
+	compositionLongName = 1 << iota
+	compositionLongFirst
+	compositionLongSecond
+)
+
+// The parts the compositions under test are built from. A value is a head, a
+// repeated unit and a tail; a way of resolving a composition is reached by a
+// part in these lists and not by a row for one shape.
+var (
+	compositionNames = []string{
+		"/d/r.xsd", "s/r.xsd", "r.xsd", "./r.xsd", "/./d/r.xsd", "../r.xsd", "s/", "./a:b/r.xsd", "/d/x/y/r.xsd",
+		"/|d/|r.xsd", "|d/|r.xsd", "/|d/./|r.xsd", "./a:b/|d/|r.xsd", "/|é|/r.xsd",
+		"http://h/a/r.xsd", "http://h/|a/../|r.xsd", "http://|é|/r.xsd", "http://|^|/r.xsd", "http://|u^|@h/r.xsd", "http://h/r.xsd?|^",
+		"file:///d/r.xsd", "file:///|%41/./|r.xsd", "file:///d/r.xsd?q", "file://localhost/|é/|r.xsd?q",
+		"urn:x:r", "x:%zz|^", "",
+	}
+	compositionHeads   = []string{"", "./", "../", "/", "//localhost/", "//h/", "//^/", "http://h/", "HTTP://H/", "file:///", "a//", "%41/", "./a:b/", "?"}
+	compositionUnits   = []string{"/", "a/", "ab/", "./", "../", "a/../", "x//../", "^/", "%5e/../", "%7e/", "é", "%2e%2e/", "x%2Fy/", "%41/./", "%41/%2e/", "%00/", "q"}
+	compositionTails   = []string{"", "a.xsd", "../a.xsd", "..", "?q", "x%2Fy/", "sub/?q", "#f"}
+	compositionSeconds = []string{"b.xsd", "../a.xsd", "sub/", "./sub/?q", "?q", "../../", "x%2Fy/", "/abs/a.xsd", "|../|?q", "|d/|", "a//|%2e%2e/|../b.xsd"}
+	compositionSizes   = slices.Concat(
+		slices.Repeat([]uint32{1100}, 12), slices.Repeat([]uint32{4 << 10}, 18), slices.Repeat([]uint32{32 << 10}, 30),
+		slices.Repeat([]uint32{64 << 10}, 3), []uint32{256 << 10},
+	)
+	compositionKinds = []uint8{0, compositionKindFile, compositionKindResolver, compositionKindFile | compositionKindResolver}
+)
+
+// A compositionCase is one composition the allocation bound is held for: the
+// kind of its source, the templates of its source name and of the two values
+// composed under it (repeatedText), the size a long text is filled to, and
+// which of the three texts are long.
+type compositionCase struct {
+	kind                uint8
+	name, first, second string
+	textBytes           uint32
+	long                uint8
+}
+
+// enumeratedCompositions calls add with every composition the allocation
+// bound is held for. Every value built from a head, a repeated unit and a
+// tail is composed under one source name, before one second value, as one
+// source kind and at one size, and once for every set of those three texts
+// that can be long. The text of a value chooses its name, second value, kind
+// and size, so a part added to a list changes those of no other value. The
+// compositions that exceeded the bound at an earlier revision follow.
+func enumeratedCompositions(add func(compositionCase)) {
+	enumeratedValues(func(first string) { addLongTextSets(add, valueComposition(first)) })
+	addExceededCompositions(add)
+}
+
+func enumeratedValues(yield func(first string)) {
+	for _, head := range compositionHeads {
+		for _, unit := range compositionUnits {
+			for _, tail := range compositionTails {
+				yield(head + "|" + unit + "|" + tail)
+			}
+		}
+	}
+}
+
+// sampledCompositions calls add with the compositions the fuzz target
+// mutates from: of enumeratedCompositions, the value each head, unit and tail
+// ranks highest, the compositions that exceeded the bound, and the first
+// value that chooses each source name, second value, kind and size none of
+// those has. Every part is in one, and beside the compositions that exceeded
+// the bound there is at most one value for each part
+// (TestEveryCompositionPartIsInASampledComposition), not one for each
+// product of parts: the fuzzer runs every seed before it mutates one, within
+// the time make fuzz-smoke gives the target.
+func sampledCompositions(add func(compositionCase)) {
+	names, seconds := make(map[string]bool), make(map[string]bool)
+	sizes, kinds := make(map[uint32]bool), make(map[uint8]bool)
+	sample := func(c compositionCase) {
+		names[c.name], seconds[c.second], sizes[c.textBytes], kinds[c.kind] = true, true, true, true
+		add(c)
+	}
+	for _, head := range compositionHeads {
+		addLongTextSets(sample, valueComposition(head+"|"+preferredText(head, compositionUnits)+"|"+preferredText(head, compositionTails)))
+	}
+	for _, unit := range compositionUnits {
+		addLongTextSets(sample, valueComposition(preferredText(unit, compositionHeads)+"|"+unit+"|"+preferredText(unit, compositionTails)))
+	}
+	for _, tail := range compositionTails {
+		addLongTextSets(sample, valueComposition(preferredText(tail, compositionHeads)+"|"+preferredText(tail, compositionUnits)+"|"+tail))
+	}
+	addExceededCompositions(sample)
+	enumeratedValues(func(first string) {
+		if c := valueComposition(first); !names[c.name] || !seconds[c.second] || !sizes[c.textBytes] || !kinds[c.kind] {
+			addLongTextSets(sample, c)
+		}
+	})
+}
+
+// valueComposition returns the composition of the value first without a long
+// text: under the source name, before the second value, as the source kind
+// and at the size that its text chooses.
+func valueComposition(first string) compositionCase {
+	return compositionCase{
+		kind:      compositionKinds[textRank(first, "kind")%uint64(len(compositionKinds))],
+		name:      preferredText(first, compositionNames),
+		first:     first,
+		second:    preferredText(first, compositionSeconds),
+		textBytes: compositionSizes[textRank(first, "size")%uint64(len(compositionSizes))],
+	}
+}
+
+func addExceededCompositions(add func(compositionCase)) {
+	for _, exceeded := range []struct{ name, first, second string }{
+		{name: "r.xsd", first: "./a:b/|x//../|", second: "b.xsd"},
+		{name: "./a:b/r.xsd", first: "./a:b/a/?q", second: "|d/|"},
+	} {
+		for _, textBytes := range slices.Compact(slices.Clone(compositionSizes)) {
+			addLongTextSets(add, compositionCase{name: exceeded.name, first: exceeded.first, second: exceeded.second, textBytes: textBytes})
+		}
+	}
+}
+
+// addLongTextSets calls add with c once for every set of its three texts that
+// can be long, the empty set included.
+func addLongTextSets(add func(compositionCase), c compositionCase) {
+	for long := range uint8(compositionLongSecond << 1) {
+		if long&compositionLongName != 0 && !strings.Contains(c.name, "|") ||
+			long&compositionLongFirst != 0 && !strings.Contains(c.first, "|") ||
+			long&compositionLongSecond != 0 && !strings.Contains(c.second, "|") {
+			continue
+		}
+		c.long = long
+		add(c)
+	}
+}
+
+// textRank returns the rank that text gives choice: a number that depends on
+// nothing but the two.
+func textRank(text, choice string) uint64 {
+	sum := sha256.Sum256([]byte(text + "\x00" + choice))
+	return binary.BigEndian.Uint64(sum[:])
+}
+
+// preferredText returns the item of list that text ranks highest, so an item
+// added to list changes the choice of the texts that rank it highest and of
+// no other.
+func preferredText(text string, list []string) string {
+	return slices.MaxFunc(list, func(a, b string) int {
+		return cmp.Compare(textRank(text, a), textRank(text, b))
+	})
+}
+
+// resolverSpellingBytes returns the part of the charge of composing value
+// with base that is the spelling a custom resolver receives.
+func resolverSpellingBytes(base ReferenceBase, value uriref.Reference) uint64 {
+	return uint64(len(base.resolver.value)) + uint64(len(value.Raw()))
+}
+
+func TestACompositionWritesEachSpellingAsOftenAsPublished(t *testing.T) {
+	const textBytes = 1 << 20
+	for _, tt := range []struct {
+		composition                   string
+		name, xmlBase, value          string
+		resolves                      bool
+		resolverWrites, builtinWrites uint64
+	}{
+		{composition: "location in normal form beside a name without a directory", name: "r.xsd", value: "|d/|b.xsd", resolves: true, builtinWrites: 1},
+		{composition: "location beside a local name", name: "/d/r.xsd", value: "|d/|b.xsd", resolves: true, builtinWrites: 2},
+		{composition: "location under a composed directory that reads as a URI", name: "r.xsd", xmlBase: "./a:b/|x//../|", value: "b.xsd", resolves: true, builtinWrites: 1},
+		{composition: "location beside a local name the path cleaner rewrites", name: "/d//|d/|r.xsd", value: "b.xsd", resolves: true, builtinWrites: 3},
+		{composition: "location with a query beside a local name", name: "/|d/|r.xsd", value: "b.xsd?q", resolves: true},
+		{composition: "location under a URI", name: "http://H/|a/|r.xsd", value: "../b.xsd", resolves: true, builtinWrites: 4},
+		{composition: "location with a scheme", name: "r.xsd", value: "HTTP://H/|a/|b.xsd", resolves: true, builtinWrites: 2},
+		{composition: "no location beside a local name the path cleaner rewrites", name: "./a:b//|d/|r.xsd", resolves: true, builtinWrites: 3},
+		{composition: "no location under a composed directory that reads as a URI", name: "r.xsd", xmlBase: "./a:b/|x//../|", resolves: true},
+		{composition: "no location beside a URI", name: "HTTP://H/|a/|r.xsd", resolves: true, builtinWrites: 2},
+		{composition: "location under a local base that is long for the resolver alone", name: "/d/r.xsd", xmlBase: "|a/%2e%2e/|", value: "b.xsd", resolves: true, builtinWrites: 1},
+		{composition: "location under a URI that is long for the resolver alone", name: "http://h/r.xsd", xmlBase: "|a/%2e%2e/|", value: "../b.xsd", resolves: true, builtinWrites: 4},
+		{composition: "location with a scheme beside a long local name", name: "/|d/|r.xsd", value: "HTTP://H/a/b.xsd", resolves: true, builtinWrites: 2},
+		{composition: "no location under a local base that is long for the resolver alone", name: "/d/r.xsd", xmlBase: "|a/%2e%2e/|", resolves: true},
+		{composition: "xml:base in normal form", name: "/d/r.xsd", value: "|d/|", resolverWrites: 1, builtinWrites: 2},
+		{composition: "xml:base with a dot segment", name: "/d/r.xsd", value: "x/../|d/|", resolverWrites: 4, builtinWrites: 2},
+		{composition: "xml:base under a composed directory that reads as a URI", name: "r.xsd", xmlBase: "./a:b/", value: "|d/|", resolverWrites: 1, builtinWrites: 2},
+		{composition: "xml:base beside a local name the path cleaner rewrites", name: "/d//|d/|r.xsd", value: "sub/", resolverWrites: 4, builtinWrites: 3},
+		{composition: "xml:base with a query that climbs a local name", name: "/d/|d/|r.xsd", value: "../?q", resolverWrites: 2, builtinWrites: 1},
+		{composition: "xml:base with a query that climbs a local name the path cleaner rewrites", name: "/d//|d/|r.xsd", value: "../?q", resolverWrites: 4, builtinWrites: 3},
+		{composition: "xml:base with a query that climbs above a relative name the path cleaner rewrites", name: "..//|../|r.xsd", value: "../?q", resolverWrites: 4, builtinWrites: 4},
+		{composition: "xml:base under the rest of a base", name: "./a:b/r.xsd", xmlBase: "./a:b/a/?q", value: "|d/|", resolverWrites: 1, builtinWrites: 2},
+		{composition: "xml:base with a query under the rest of a base", name: "/d/r.xsd", xmlBase: "|d/|?q", value: "x.xsd?r", resolverWrites: 2, builtinWrites: 2},
+		{composition: "xml:base that is only a query", name: "/|d/|r.xsd", value: "?q", resolverWrites: 1, builtinWrites: 1},
+		{composition: "xml:base on another host", name: "/d/r.xsd", value: "//h/|a/|", builtinWrites: 1},
+		{composition: "xml:base with a scheme", name: "r.xsd", value: "HTTP://H/|a/|", builtinWrites: 2},
+		{composition: "xml:base under a URI", name: "http://H/|a/|r.xsd", value: "../b/", resolverWrites: 2, builtinWrites: 4},
+		{composition: "xml:base with a dot segment under a local base that is long for the resolver alone", name: "/d/r.xsd", xmlBase: "|a/%2e%2e/|", value: "x/../d/", resolverWrites: 4, builtinWrites: 1},
+		{composition: "xml:base with a dot segment under a local base that is long for the built-in backends alone", name: "/d/r.xsd", xmlBase: "|x//../|", value: "x/../d/", resolverWrites: 4, builtinWrites: 1},
+		{composition: "xml:base under the rest of a base that is long for the built-in backends alone", name: "/d/r.xsd", xmlBase: "|x//../|?q", value: "d/", resolverWrites: 1, builtinWrites: 2},
+		{composition: "xml:base under a URI that is long for the resolver alone", name: "http://h/r.xsd", xmlBase: "|a/%2e%2e/|", value: "../b/", resolverWrites: 2, builtinWrites: 4},
+		{composition: "xml:base with a scheme beside a long local name", name: "/|d/|r.xsd", value: "HTTP://H/a/", builtinWrites: 2},
+	} {
+		source := Bytes(repeatedText(tt.name, textBytes), nil)
+		base := source.ReferenceBase()
+		if tt.xmlBase != "" {
+			var err error
+			if base, err = base.WithXMLBase(mustURIReference(t, repeatedText(tt.xmlBase, textBytes))); err != nil {
+				t.Fatalf("%s: WithXMLBase(%q) error = %v", tt.composition, tt.xmlBase, err)
+			}
+		}
+		value := mustURIReference(t, repeatedText(tt.value, textBytes))
+		resolverBytes := resolverSpellingBytes(base, value)
+		builtinBytes := base.CompositionBytes(value) - resolverBytes
+		want := tt.resolverWrites*resolverBytes + tt.builtinWrites*builtinBytes
+		slack := want/16 + 256
+		allocated := allocatedBytesWithin(want+slack, func() {
+			var err error
+			if tt.resolves {
+				_, err = source.ResolveFrom(base, value)
+			} else {
+				_, err = base.WithXMLBase(value)
+			}
+			if err != nil {
+				t.Fatalf("%s: error = %v", tt.composition, err)
+			}
+		})
+		if allocated > want+slack || allocated+slack < want {
+			t.Errorf("%s allocated %d bytes, want %d: %d writes of the %d bytes of the resolver spelling and %d of the %d bytes of the built-in spelling",
+				tt.composition, allocated, want, tt.resolverWrites, resolverBytes, tt.builtinWrites, builtinBytes)
+		}
+	}
+}
+
+func TestAnEnumeratedCompositionAllocatesInProportionToItsCharge(t *testing.T) {
+	enumeratedCompositions(func(c compositionCase) {
+		t.Run(fmt.Sprintf("%d,%q,%q,%q,%d,%d", c.kind, c.name, c.first, c.second, c.textBytes, c.long), c.checkAllocation)
+	})
+}
+
+func FuzzACompositionAllocatesInProportionToItsCharge(f *testing.F) {
+	sampledCompositions(func(c compositionCase) {
+		f.Add(c.kind, c.name, c.first, c.second, c.textBytes, c.long)
+	})
+	f.Fuzz(func(t *testing.T, kind uint8, name, first, second string, textBytes uint32, long uint8) {
+		compositionCase{kind: kind, name: name, first: first, second: second, textBytes: textBytes, long: long}.checkAllocation(t)
+	})
+}
+
+func TestEveryCompositionPartIsInASampledComposition(t *testing.T) {
+	type part struct{ list, text string }
+	sampled := make(map[part]bool)
+	values := make(map[string]bool)
+	sampledCompositions(func(c compositionCase) {
+		values[c.first] = true
+		if head, rest, enumerated := strings.Cut(c.first, "|"); enumerated {
+			unit, tail, _ := strings.Cut(rest, "|")
+			sampled[part{"head", head}], sampled[part{"unit", unit}], sampled[part{"tail", tail}] = true, true, true
+		}
+		sampled[part{"source name", c.name}], sampled[part{"second value", c.second}] = true, true
+		sampled[part{"size", fmt.Sprint(c.textBytes)}] = true
+		sampled[part{"kind", fmt.Sprint(c.kind)}] = true
+	})
+	var sizes, kinds []string
+	for _, size := range compositionSizes {
+		sizes = append(sizes, fmt.Sprint(size))
+	}
+	for _, kind := range compositionKinds {
+		kinds = append(kinds, fmt.Sprint(kind))
+	}
+	parts := make(map[part]bool)
+	for _, list := range []struct {
+		name  string
+		texts []string
+	}{
+		{"head", compositionHeads}, {"unit", compositionUnits}, {"tail", compositionTails},
+		{"source name", compositionNames}, {"second value", compositionSeconds}, {"size", sizes}, {"kind", kinds},
+	} {
+		for _, text := range list.texts {
+			parts[part{list.name, text}] = true
+			if !sampled[part{list.name, text}] {
+				t.Errorf("no sampled composition has the %s %q", list.name, text)
+			}
+		}
+	}
+	if exceeded := 2; len(values) > len(parts)+exceeded {
+		t.Errorf("the sample has %d values for %d parts, want at most one for each part and the %d that exceeded the bound", len(values), len(parts), exceeded)
+	}
+}
+
+// checkAllocation fails t when a composition of c allocates more than
+// docs/RESOURCE_LIMITS.md publishes for its charge. It composes the first
+// value under the source name and the second under the base that leaves, then
+// the empty location and both values under those bases.
+func (c compositionCase) checkAllocation(t *testing.T) {
+	t.Helper()
+	const (
+		bytesPerChargedByte = 5
+		fixedBytes          = 256
+		maxTextBytes        = 256 << 10
+	)
+	notFound := func(string, string) (Source, error) { return Source{}, xsderrors.ErrSchemaNotFound }
+	textBytesOf := func(text uint8) int {
+		if c.long&text == 0 {
+			return 1
+		}
+		return int(c.textBytes % (maxTextBytes + 1))
+	}
+	name := repeatedText(c.name, textBytesOf(compositionLongName))
+	values := make([]uriref.Reference, 0, 2)
+	for i, template := range []string{c.first, c.second} {
+		value, err := uriref.Parse(repeatedText(template, textBytesOf(compositionLongFirst<<i)))
+		if err != nil {
+			return
+		}
+		values = append(values, value)
+	}
+	source := Bytes(name, nil)
+	if c.kind&compositionKindFile != 0 {
+		source = File(name)
+	}
+	if c.kind&compositionKindResolver != 0 {
+		source = source.WithResolver(notFound)
+	}
+	compose := func(base ReferenceBase, value uriref.Reference) ReferenceBase {
+		var composed ReferenceBase
+		charge := base.CompositionBytes(value)
+		for _, composition := range []struct {
+			name    string
+			spelled string
+			charge  uint64
+			compose func() error
+		}{
+			{
+				name: "WithXMLBase", spelled: "both spellings", charge: charge,
+				compose: func() (err error) { composed, err = base.WithXMLBase(value); return err },
+			},
+			{
+				name: "ResolveFrom", spelled: "the built-in spelling", charge: charge - resolverSpellingBytes(base, value),
+				compose: func() error { _, err := source.ResolveFrom(base, value); return err },
+			},
+		} {
+			limit := bytesPerChargedByte*composition.charge + fixedBytes
+			allocated := allocatedBytesWithin(limit, func() {
+				if err := composition.compose(); err != nil {
+					t.Fatalf("%s() error = %v", composition.name, err)
+				}
+			})
+			if allocated > limit {
+				t.Errorf("%s(%.40q, %d bytes) under %.40q allocated %d bytes for a charge of %d for %s, want at most %d, %d for each byte charged and %d",
+					composition.name, value.Raw(), len(value.Raw()), resolverBaseOf(t, base), allocated, composition.charge, composition.spelled, limit, bytesPerChargedByte, fixedBytes)
+			}
+		}
+		return composed
+	}
+	base := compose(source.ReferenceBase(), values[0])
+	compose(base, uriref.Reference{})
+	nested := compose(base, values[1])
+	compose(nested, uriref.Reference{})
+	compose(nested, values[0])
+	compose(nested, values[1])
+}
+
+func TestACanonicalReferenceIsItsOwnIdentityWithoutACopy(t *testing.T) {
+	source := Bytes("root.xsd", nil)
+	base := source.ReferenceBase()
+	reference := mustURIReference(t, "http://example.test/"+strings.Repeat("a/", 2<<10)+"types.xsd")
+	var resolution Resolution
+	allocations := testing.AllocsPerRun(10, func() {
+		var err error
+		if resolution, err = source.ResolveFrom(base, reference); err != nil {
+			t.Fatalf("ResolveFrom() error = %v", err)
+		}
+	})
+	if resolution.Target() != reference.Raw() {
+		t.Fatalf("ResolveFrom() = target %q, want the reference itself", resolution.Target())
+	}
+	if allocations > 1 {
+		t.Fatalf("ResolveFrom() made %v allocations, want at most the one it canonicalizes in", allocations)
+	}
+}
+
 func TestRemoveURLDotSegmentsPreservesEmptySegments(t *testing.T) {
 	t.Parallel()
 	for in, want := range map[string]string{
@@ -1283,8 +1872,62 @@ func TestRemoveURLDotSegmentsPreservesEmptySegments(t *testing.T) {
 		"/a//b/..": "/a//",
 		"///..":    "//",
 	} {
-		if got := removeURLDotSegments(in); got != want {
-			t.Errorf("removeURLDotSegments(%q) = %q, want %q", in, got, want)
+		if got, above := removeURLDotSegments([]byte(in)); string(got) != want || above != 0 {
+			t.Errorf("removeURLDotSegments(%q) = %q above %d parent segments, want %q above none", in, got, above, want)
+		}
+	}
+}
+
+// segmentListURLDotSegmentRemoval is the rule removeURLDotSegments implements,
+// stated over the list of segments.
+func segmentListURLDotSegmentRemoval(escaped string) (path string, above int) {
+	segments := strings.Split(escaped, "/")
+	var kept []string
+	for _, segment := range segments {
+		switch segment {
+		case ".":
+		case "..":
+			if len(kept) > 1 || len(kept) == 1 && kept[0] != "" {
+				kept = kept[:len(kept)-1]
+			} else {
+				above++
+			}
+		default:
+			kept = append(kept, segment)
+		}
+	}
+	if last := segments[len(segments)-1]; last == "." || last == ".." {
+		kept = append(kept, "")
+	}
+	return strings.Join(kept, "/"), above
+}
+
+// absoluteSegmentPaths returns every absolute path of one to maxSegments
+// segments drawn from alphabet.
+func absoluteSegmentPaths(alphabet []string, maxSegments int) []string {
+	var paths []string
+	longest := []string{""}
+	for range maxSegments {
+		var extended []string
+		for _, path := range longest {
+			for _, segment := range alphabet {
+				extended = append(extended, path+"/"+segment)
+			}
+		}
+		paths = append(paths, extended...)
+		longest = extended
+	}
+	return paths
+}
+
+func TestRemoveURLDotSegmentsAgreesWithTheSegmentListRule(t *testing.T) {
+	t.Parallel()
+	for _, absolute := range absoluteSegmentPaths([]string{"", ".", "..", "a", "..."}, 7) {
+		for _, path := range []string{absolute, absolute[1:]} {
+			got, above := removeURLDotSegments([]byte(path))
+			if want, wantAbove := segmentListURLDotSegmentRemoval(path); string(got) != want || above != wantAbove {
+				t.Fatalf("removeURLDotSegments(%q) = %q above %d parent segments, want %q above %d", path, got, above, want, wantAbove)
+			}
 		}
 	}
 }
@@ -1301,6 +1944,13 @@ func TestReferenceBasePreservesChainedLocalDirectoryBase(t *testing.T) {
 		{
 			name:      "empty reference",
 			base:      filepath.Join("schemas", "sub") + string(filepath.Separator),
+			wantBase:  filepath.Clean("schemas/sub") + string(filepath.Separator),
+			wantChild: filepath.Clean("schemas/sub/child.xsd"),
+		},
+		{
+			name:      "trailing separator",
+			base:      "schemas/root.xsd",
+			reference: "sub/",
 			wantBase:  filepath.Clean("schemas/sub") + string(filepath.Separator),
 			wantChild: filepath.Clean("schemas/sub/child.xsd"),
 		},
@@ -1325,8 +1975,8 @@ func TestReferenceBasePreservesChainedLocalDirectoryBase(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := resolverBaseOf(t, base); got != tt.wantBase || base.fallback != tt.wantBase {
-				t.Fatalf("WithXMLBase() = resolver %q, fallback %q; want %q", got, base.fallback, tt.wantBase)
+			if got := resolverBaseOf(t, base); got != tt.wantBase {
+				t.Fatalf("WithXMLBase() = resolver %q, want %q", got, tt.wantBase)
 			}
 			child, err := Bytes(tt.base, nil).ResolveFrom(base, mustURIReference(t, "child.xsd"))
 			if _, supplied := child.Source(); err != nil || supplied || child.Target() != tt.wantChild {
@@ -1336,32 +1986,52 @@ func TestReferenceBasePreservesChainedLocalDirectoryBase(t *testing.T) {
 	}
 }
 
-func TestLocalFileURIPath(t *testing.T) {
+func TestANestedXMLBaseComposesWithTheLocalPathOfItsResolverBase(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name     string
+		xmlBases []string
+		want     string
+	}{
+		{name: "schemas/root.xsd", xmlBases: []string{"./sub/", "x/"}, want: filepath.FromSlash("schemas/sub/x/")},
+		{name: "schemas/root.xsd", xmlBases: []string{"./sub/?q", "x/"}, want: filepath.FromSlash("schemas/sub/x/")},
+		{name: "schemas/root.xsd", xmlBases: []string{"./sub/.?q", "x.xsd?r"}, want: filepath.FromSlash("schemas/sub/x.xsd") + "?r"},
+		{name: "./a:b/root.xsd", xmlBases: []string{"sub/?q", "x/"}, want: filepath.FromSlash("./a:b/sub/x/")},
+		{name: "root.xsd", xmlBases: []string{"./a:b/..?q", "x/"}, want: filepath.FromSlash("x/")},
+	} {
+		base := Bytes(tt.name, nil).ReferenceBase()
+		for _, xmlBase := range tt.xmlBases {
+			var err error
+			if base, err = base.WithXMLBase(mustURIReference(t, xmlBase)); err != nil {
+				t.Fatalf("WithXMLBase(%q) beside %q error = %v", xmlBase, tt.name, err)
+			}
+		}
+		if got := resolverBaseOf(t, base); got != tt.want {
+			t.Errorf("xml:base values %q beside %q = resolver base %q, want %q", tt.xmlBases, tt.name, got, tt.want)
+		}
+	}
+}
+
+func TestOnlyAFileURIOfThisHostWithoutQueryOrFragmentNamesALocalFile(t *testing.T) {
 	t.Parallel()
 	for _, raw := range []string{
 		"file://remotehost/tmp/schema.xsd",
 		"file://user@localhost/tmp/schema.xsd",
+		"file://localhost:80/tmp/schema.xsd",
 		"file:///tmp/schema.xsd?",
 		"file:///tmp/schema.xsd?v=1",
 		"file:///tmp/schema.xsd#",
 		"file:///tmp/schema.xsd#fragment",
+		"file:tmp/schema.xsd",
+		"file://localhost",
 		"https://example.test/schema.xsd",
 	} {
-		u, err := url.Parse(raw)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, ok := localFileURIPath(u, uriReferenceSyntaxFor(raw, u)); ok {
-			t.Fatalf("localFileURIPath(%q) succeeded", raw)
+		if got := Key(raw); got != raw {
+			t.Errorf("Key(%q) = %q, want the URI itself", raw, got)
 		}
 	}
-	u, err := url.Parse("file:///tmp/a%2520schema.xsd")
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := filepath.Clean(filepath.FromSlash("/tmp/a%20schema.xsd"))
-	if got, ok := localFileURIPath(u, uriReferenceSyntax{}); !ok || got != want {
-		t.Fatalf("localFileURIPath(literal percent) = %q/%v, want %q/true", got, ok, want)
+	if got, want := Key("file:///tmp/a%2520schema.xsd"), filepath.FromSlash("/tmp/a%20schema.xsd"); got != want {
+		t.Errorf("Key(literal percent) = %q, want %q", got, want)
 	}
 }
 
@@ -1563,9 +2233,19 @@ func TestResolveFromFileBaseProjectsAdmittedReferences(t *testing.T) {
 }
 
 func FuzzResolveFromAdmittedReferences(f *testing.F) {
-	for _, reference := range []string{"http://h:abc/x.xsd", "http://a%41b/x.xsd", "http://h:abc/", "b.xsd", "../c.xsd", "?q", "file:///x.xsd"} {
+	for _, reference := range []string{
+		"http://h:abc/x.xsd", "http://a%41b/x.xsd", "http://h:abc/", "b.xsd", "../c.xsd", "?q", "file:///x.xsd",
+		"file:///tmp/a%2Fb/../c.xsd", "file://localhost/tmp/%00/../c.xsd", "%2E%2E/c.xsd", "a%2Fb/../c.xsd", "a//../c.xsd",
+		"a/%2e%2e/../c.xsd", "//localhost/abs/c.xsd", "/abs/a%2Fb/../c.xsd",
+	} {
 		f.Add("a/b.xsd", reference)
 		f.Add("http://h/a/b.xsd", reference)
+		f.Add("file:///tmp/x%2Fy/root.xsd", reference)
+		f.Add("a//../?q", reference)
+		f.Add("%2e%2e/?q", reference)
+		f.Add("x%2Fy/", reference)
+		f.Add("/abs/x%2Fy/?q", reference)
+		f.Add("a//.?", reference)
 	}
 	f.Fuzz(func(t *testing.T, rawBase, rawReference string) {
 		reference, err := uriref.Parse(rawReference)
@@ -1580,8 +2260,20 @@ func FuzzResolveFromAdmittedReferences(f *testing.F) {
 		if err != nil {
 			t.Fatalf("WithXMLBase(%q) error = %v", rawBase, err)
 		}
-		if _, err := Bytes("a.xsd", nil).ResolveFrom(base, reference); err != nil {
+		resolution, err := Bytes("a.xsd", nil).ResolveFrom(base, reference)
+		if err != nil {
 			t.Fatalf("ResolveFrom(%q, %q) error = %v", rawBase, rawReference, err)
+		}
+		if target := resolution.Target(); target != "" && Key(target) != target {
+			t.Fatalf("ResolveFrom(%q, %q) = target %q, whose key is %q", rawBase, rawReference, target, Key(target))
+		}
+		if err := localAndFileURITargetsDiffer(reference, baseReference); err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range []string{rawBase, rawReference} {
+			if key := Key(name); Key(key) != key {
+				t.Fatalf("Key(%q) = %q, whose key is %q", name, key, Key(key))
+			}
 		}
 	})
 }

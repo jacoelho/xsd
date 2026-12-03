@@ -8,6 +8,9 @@ import (
 )
 
 // ContentState is the mutable validation state for one compiled content model.
+// A DFA model reads state as its row and count as the occurrences of that
+// row's counted particle. An xs:all model reads state as the number of its
+// terms that have accepted a child and count as the required ones among them.
 type ContentState struct {
 	model   contentModelID
 	state   uint32
@@ -114,8 +117,10 @@ type compiledModelRead struct {
 	All       []compiledAllTermRead
 	Start     uint32
 	AllBitLen uint32
-	Kind      compiledModelKind
-	Empty     bool
+	// AllRequired is the number of required terms in All.
+	AllRequired uint32
+	Kind        compiledModelKind
+	Empty       bool
 	// tablesDropped marks a root validation cannot enter whose rows or
 	// xs:all terms compilation dropped (withoutTables); publication rejects
 	// entering it.
@@ -405,17 +410,18 @@ func newCompiledModelRead(model compiledModel, work contentModelWork, elements p
 	if err != nil {
 		return compiledModelRead{}, nil, err
 	}
-	all, err := readAll(model.All, elements)
+	all, allRequired, err := readAll(model.All, elements)
 	if err != nil {
 		return compiledModelRead{}, nil, err
 	}
 	return compiledModelRead{
-		Rows:      rows,
-		All:       all,
-		Start:     model.Start,
-		AllBitLen: model.AllBitLen,
-		Kind:      model.Kind,
-		Empty:     model.Empty,
+		Rows:        rows,
+		All:         all,
+		Start:       model.Start,
+		AllBitLen:   model.AllBitLen,
+		AllRequired: allRequired,
+		Kind:        model.Kind,
+		Empty:       model.Empty,
 	}, run, nil
 }
 
@@ -527,19 +533,24 @@ func readEdgesInto(dst []compiledModelEdgeRead, source []compiledModelEdge, elem
 	return nil
 }
 
-func readAll(source []compiledAllTerm, elements publishedElements) ([]compiledAllTermRead, error) {
+// readAll returns the published terms of source and how many are required.
+func readAll(source []compiledAllTerm, elements publishedElements) ([]compiledAllTermRead, uint32, error) {
 	if len(source) == 0 {
-		return nil, nil
+		return nil, 0, nil
 	}
 	all := make([]compiledAllTermRead, len(source))
+	var required uint32
 	for i, term := range source {
 		particle, err := newCompiledParticleRead(term.Particle, elements)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		all[i] = compiledAllTermRead{Particle: particle, Required: term.Required}
+		if term.Required {
+			required++
+		}
 	}
-	return all, nil
+	return all, required, nil
 }
 
 // chargeCompiledModelProjectionWork charges one unit per model, row, xs:all
@@ -600,7 +611,7 @@ func (rt *Schema) NextContent(st *ContentState, in ContentInput, scratch *Conten
 	case compiledModelAny:
 		match = rt.matchPublishedLax(in)
 	case compiledModelAll:
-		match = rt.nextPublishedAllContent(model, in, scratch)
+		match = rt.nextPublishedAllContent(st, model, in, scratch)
 	case compiledModelDFA:
 		var next ContentState
 		next, match = rt.nextPublishedDFAContent(*st, model, in)
@@ -616,8 +627,8 @@ func (rt *Schema) NextContent(st *ContentState, in ContentInput, scratch *Conten
 }
 
 // CompleteContent reports whether a content state of the published schema may
-// end.
-func (rt *Schema) CompleteContent(st ContentState, scratch *ContentScratch) ContentCompletionStatus {
+// end. Its work does not depend on the content model.
+func (rt *Schema) CompleteContent(st ContentState) ContentCompletionStatus {
 	if !st.hasModel() {
 		return ContentCompletionInvalid
 	}
@@ -629,7 +640,7 @@ func (rt *Schema) CompleteContent(st ContentState, scratch *ContentScratch) Cont
 	case compiledModelEmpty, compiledModelAny:
 		return ContentCompletionComplete
 	case compiledModelAll:
-		return completePublishedAllContent(model, scratch)
+		return completePublishedAllContent(st, model)
 	case compiledModelDFA:
 		return completePublishedDFAContent(st, model)
 	default:
@@ -637,11 +648,11 @@ func (rt *Schema) CompleteContent(st ContentState, scratch *ContentScratch) Cont
 	}
 }
 
-func (rt *Schema) nextPublishedAllContent(model *compiledModelRead, in ContentInput, scratch *ContentScratch) contentMatch {
+func (rt *Schema) nextPublishedAllContent(st *ContentState, model *compiledModelRead, in ContentInput, scratch *ContentScratch) contentMatch {
 	if model.allNames != nil {
-		return rt.nextIndexedAllContent(model, in, scratch)
+		return rt.nextIndexedAllContent(st, model, in, scratch)
 	}
-	for i, term := range model.All {
+	for i := range model.All {
 		word, bit, valid := scratch.allBit(i)
 		if !valid {
 			return invalidContentMatch()
@@ -649,19 +660,30 @@ func (rt *Schema) nextPublishedAllContent(model *compiledModelRead, in ContentIn
 		if scratch.bits[word]&bit != 0 {
 			continue
 		}
+		term := &model.All[i]
 		match := rt.matchPublishedDirectParticle(term.Particle, in)
 		if match.kind == ContentMatchNone {
 			continue
 		}
 		if match.accepted() {
-			scratch.bits[word] |= bit
+			acceptAllTerm(st, scratch, term, word, bit)
 		}
 		return match
 	}
 	return noContentMatch()
 }
 
-func (rt *Schema) nextIndexedAllContent(model *compiledModelRead, in ContentInput, scratch *ContentScratch) contentMatch {
+// acceptAllTerm marks term, whose mark is bit of word, and counts it in st, so
+// the counts of a state are those of the marks set for it.
+func acceptAllTerm(st *ContentState, scratch *ContentScratch, term *compiledAllTermRead, word int, bit uint64) {
+	scratch.bits[word] |= bit
+	st.state++
+	if term.Required {
+		st.count++
+	}
+}
+
+func (rt *Schema) nextIndexedAllContent(st *ContentState, model *compiledModelRead, in ContentInput, scratch *ContentScratch) contentMatch {
 	if _, valid := scratch.allSeen(0); !valid {
 		return invalidContentMatch()
 	}
@@ -682,44 +704,23 @@ func (rt *Schema) nextIndexedAllContent(model *compiledModelRead, in ContentInpu
 	if scratch.bits[word]&bit != 0 {
 		return noContentMatch()
 	}
-	match := rt.matchPublishedDirectParticle(model.All[i].Particle, in)
+	term := &model.All[i]
+	match := rt.matchPublishedDirectParticle(term.Particle, in)
 	if match.accepted() {
-		scratch.bits[word] |= bit
+		acceptAllTerm(st, scratch, term, word, bit)
 	}
 	return match
 }
 
-func completePublishedAllContent(model *compiledModelRead, scratch *ContentScratch) ContentCompletionStatus {
-	empty, missingRequired, valid := inspectPublishedAllContent(model, scratch)
-	if !valid {
-		return ContentCompletionInvalid
+func completePublishedAllContent(st ContentState, model *compiledModelRead) ContentCompletionStatus {
+	complete := model.Empty
+	if st.state != 0 {
+		complete = st.count == model.AllRequired
 	}
-	if empty && model.Empty {
+	if complete {
 		return ContentCompletionComplete
 	}
-	if empty || missingRequired {
-		return ContentCompletionIncomplete
-	}
-	return ContentCompletionComplete
-}
-
-func inspectPublishedAllContent(model *compiledModelRead, scratch *ContentScratch) (empty, missingRequired, valid bool) {
-	empty = true
-	missingRequired = false
-	for i, term := range model.All {
-		seen, valid := scratch.allSeen(i)
-		if !valid {
-			return false, false, false
-		}
-		if seen {
-			empty = false
-			continue
-		}
-		if term.Required {
-			missingRequired = true
-		}
-	}
-	return empty, missingRequired, true
+	return ContentCompletionIncomplete
 }
 
 func (rt *Schema) nextPublishedDFAContent(st ContentState, model *compiledModelRead, in ContentInput) (ContentState, contentMatch) {
@@ -929,11 +930,11 @@ func (rt *Schema) matchPublishedElementParticle(element ElementID, in ContentInp
 }
 
 func (rt *Schema) matchPublishedWildcardParticle(w WildcardView, in ContentInput) contentMatch {
-	if !w.AllowsURI(in.Name.ns) {
+	if !w.Allows(in.Name) {
 		return noContentMatch()
 	}
 	switch w.Process() {
-	case processStrict:
+	case ProcessStrict:
 		return rt.matchPublishedStrictWildcard(in)
 	case ProcessSkip:
 		return skipContentMatch()

@@ -26,7 +26,7 @@ func TestBuildSubstitutionTableBuildsSortedRawAndEffectiveEntries(t *testing.T) 
 	}
 	elements := []elementDecl{
 		{Name: qnames["head"], Type: complexRef(0), SubstitutionGroupAffiliation: NoElement},
-		{Name: qnames["member"], Type: complexRef(1), SubstitutionGroupAffiliation: 0, Abstract: true, Block: derivationSubstitution},
+		{Name: qnames["member"], Type: complexRef(1), SubstitutionGroupAffiliation: 0, Abstract: true, Block: DerivationSubstitution},
 		{Name: qnames["child"], Type: complexRef(2), SubstitutionGroupAffiliation: 1},
 	}
 	table, err := buildSubstitutionTable(rt.build(), &names, elements, substitutionGlobals(elements), 3, unboundedTypeDerivationWork)
@@ -68,7 +68,7 @@ func TestBuildSubstitutionTableBuildsSortedRawAndEffectiveEntries(t *testing.T) 
 			1: {Kind: compiledModelDFA, Rows: []compiledModelRow{{Edges: []compiledModelEdge{{Particle: elementParticle(1, occurrence{Min: 1, Max: 1}), To: 1}}}, {Accept: true}}},
 		},
 	})
-	published.program.Substitutions = table
+	published.program.Substitutions = table.substitutionTable
 	for _, excluded := range []struct {
 		model contentModelID
 		name  QName
@@ -246,7 +246,7 @@ func TestBuildSubstitutionTableClosureLimitIsExactAndTyped(t *testing.T) {
 		},
 	}
 	elements := []elementDecl{
-		{Name: qnames["head"], Type: complexRef(0), SubstitutionGroupAffiliation: NoElement, Block: derivationSubstitution},
+		{Name: qnames["head"], Type: complexRef(0), SubstitutionGroupAffiliation: NoElement, Block: DerivationSubstitution},
 		{Name: qnames["member"], Type: complexRef(1), SubstitutionGroupAffiliation: 0, Abstract: true},
 		{Name: qnames["child"], Type: complexRef(2), SubstitutionGroupAffiliation: 1, Abstract: true},
 	}
@@ -315,7 +315,7 @@ func TestBuildSubstitutionTableRejectsInvalidDirectEdgeBeforeEffectiveFiltering(
 		},
 	}
 	elements := []elementDecl{
-		{Name: qnames["head"], Type: complexRef(0), SubstitutionGroupAffiliation: NoElement, Block: derivationSubstitution},
+		{Name: qnames["head"], Type: complexRef(0), SubstitutionGroupAffiliation: NoElement, Block: DerivationSubstitution},
 		{Name: qnames["member"], Type: complexRef(1), SubstitutionGroupAffiliation: 0, Abstract: true},
 	}
 	_, err := buildSubstitutionTable(rt.build(), &names, elements, substitutionGlobals(elements), 1, unboundedTypeDerivationWork)
@@ -411,6 +411,7 @@ func TestPublishedSubstitutionTableNamesPublishedMembersAndLeavesTheBuildTable(t
 	table := newSubstitutionTable(
 		[]substitutionSpan{{}, {start: 0, effective: 1, count: 1}, {start: 1}},
 		[]substitutionEntry{{name: QName{local: 1}, member: 2}},
+		make([]elementDecl, 3),
 		compareQName,
 	)
 	build := schemaBuild{
@@ -445,6 +446,7 @@ func TestSubstitutionTableSkipsValidatedEmptySpan(t *testing.T) {
 	table := newSubstitutionTable(
 		[]substitutionSpan{{start: 0, count: 0}},
 		[]substitutionEntry{{member: 1}},
+		make([]elementDecl, 1),
 		compareQName,
 	)
 	called := false
@@ -559,7 +561,7 @@ func substitutionNameFixture(t *testing.T) (nameTable, map[string]QName) {
 	return names, qnames
 }
 
-func fixtureSubstitutions(names []elementDecl, raw map[ElementID][]ElementID, effective map[ElementID]map[QName]ElementID) substitutionTable {
+func fixtureSubstitutions(names []elementDecl, raw map[ElementID][]ElementID, effective map[ElementID]map[QName]ElementID) compileSubstitutionTable {
 	count := len(names)
 	for id := range raw {
 		count = max(count, int(id)+1)
@@ -597,7 +599,7 @@ func fixtureSubstitutions(names []elementDecl, raw map[ElementID][]ElementID, ef
 		spans[head] = span
 		start += span.count
 	}
-	return newSubstitutionTable(spans, all, compareQName)
+	return newSubstitutionTable(spans, all, make([]elementDecl, len(spans)), compareQName)
 }
 
 func TestSchemaPublicationRejectsASubstitutionNameOrderThatIsNotAPermutationOfEachSpan(t *testing.T) {
@@ -621,7 +623,7 @@ func TestSchemaPublicationRejectsASubstitutionNameOrderThatIsNotAPermutationOfEa
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			build := schemaBuild{Substitutions: substitutionTable{spans: tt.spans, entries: entries, byName: slices.Clone(tt.byName)}}
+			build := schemaBuild{Substitutions: compileSubstitutionTable{spans: tt.spans, entries: entries, byName: slices.Clone(tt.byName)}}
 			expectDiagnostic(t, validateSchemaBuildIDDomain(&build), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 			if !slices.Equal(build.Substitutions.byName, tt.byName) {
 				t.Fatalf("name order after the audit = %v, want it unchanged, %v", build.Substitutions.byName, tt.byName)
@@ -632,7 +634,7 @@ func TestSchemaPublicationRejectsASubstitutionNameOrderThatIsNotAPermutationOfEa
 
 func TestSchemaPublicationAcceptsAndKeepsASubstitutionNameOrderThatPermutesEachSpan(t *testing.T) {
 	byName := []uint32{2, 0, 1, 4, 3}
-	build := schemaBuild{Substitutions: substitutionTable{
+	build := schemaBuild{Substitutions: compileSubstitutionTable{
 		spans:   []substitutionSpan{{start: 0, count: 3}, {start: 3, count: 2}, {start: 5}},
 		entries: make([]substitutionEntry, 5),
 		byName:  slices.Clone(byName),
@@ -757,4 +759,26 @@ func TestValidateSubstitutionEdgeOmitsUnionMembershipFromBlockingMethodsButNotFr
 			}
 		}
 	})
+}
+
+func TestSubstitutionTablePlacesAHeadAmongItsMembersByName(t *testing.T) {
+	t.Parallel()
+
+	const head, both ElementID = 0, 2
+	names := []QName{head: {local: 25}, 1: {local: 10}, both: {local: 30}, 3: {local: 20}, 4: {local: 40}}
+	elements := make([]elementDecl, len(names))
+	for id, name := range names {
+		elements[id].Name = name
+	}
+	table := newSubstitutionTable(
+		[]substitutionSpan{head: {start: 0, effective: 3, count: 3}, both: {start: 3, effective: 1, count: 1}, 4: {}},
+		[]substitutionEntry{{name: names[1], member: 1}, {name: names[both], member: both}, {name: names[3], member: 3}, {name: names[4], member: 4}},
+		elements,
+		compareQName,
+	)
+	for _, pair := range [][2]ElementID{{head, 1}, {head, both}, {head, 3}, {both, 4}} {
+		if got, want := table.namedBefore(pair[0], pair[1]), compareQName(names[pair[0]], names[pair[1]]) < 0; got != want {
+			t.Errorf("namedBefore(%d, %d) = %v, want %v, the order of their names", pair[0], pair[1], got, want)
+		}
+	}
 }

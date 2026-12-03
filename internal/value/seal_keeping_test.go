@@ -20,7 +20,7 @@ func newKeepingFixture(t *testing.T) keepingFixture {
 		t.Fatal(err)
 	}
 	b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	str := BuiltinType(PrimitiveString)
+	str := BuiltinString
 	add := func(spec TypeText) TypeID {
 		t.Helper()
 		id, err := b.Reserve()
@@ -34,7 +34,7 @@ func newKeepingFixture(t *testing.T) keepingFixture {
 	}
 	f := keepingFixture{builder: b}
 	f.pattern = add(TypeText{Base: str, ListItem: NoType, Facets: FacetText{
-		Patterns:    [][]*Pattern{{pattern}},
+		Patterns:    []*Pattern{pattern},
 		Enumeration: []LiteralText{{Lexical: "ab"}, {Lexical: "cd"}},
 	}})
 	f.base = add(TypeText{Base: str, ListItem: NoType, Facets: FacetText{
@@ -43,9 +43,9 @@ func newKeepingFixture(t *testing.T) keepingFixture {
 	f.derived = add(TypeText{Base: f.base, ListItem: NoType, Facets: FacetText{
 		MinLength: CardinalityFacet{Value: 2, Present: true},
 	}})
-	f.item = add(TypeText{Base: BuiltinType(PrimitiveDecimal), ListItem: NoType})
+	f.item = add(TypeText{Base: BuiltinDecimal, ListItem: NoType})
 	f.list = add(TypeText{ListItem: f.item, Base: NoType})
-	f.member = add(TypeText{Base: BuiltinType(PrimitiveDecimal), ListItem: NoType})
+	f.member = add(TypeText{Base: BuiltinDecimal, ListItem: NoType})
 	f.union = add(TypeText{Union: []TypeID{f.member, str}, Base: NoType, ListItem: NoType})
 	return f
 }
@@ -98,7 +98,7 @@ func TestSealKeepingDropsTheDefinitionOfAnUnkeptType(t *testing.T) {
 		{id: f.list, lexical: "1 2"},
 		{id: f.member, lexical: "1"},
 		{id: f.union, lexical: "1"},
-		{id: BuiltinType(PrimitiveString), lexical: "ab"},
+		{id: BuiltinString, lexical: "ab"},
 	} {
 		if discarded(t, p, kept.id, kept.lexical) {
 			t.Fatalf("kept type %d is discarded", kept.id)

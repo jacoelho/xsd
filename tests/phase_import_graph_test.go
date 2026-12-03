@@ -2,12 +2,14 @@ package tests_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"go/ast"
 	"go/importer"
 	"go/parser"
 	"go/token"
 	"go/types"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -19,11 +21,16 @@ import (
 type listedPackage struct {
 	ImportPath   string   `json:"ImportPath"`   //nolint:tagliatelle // go list -json uses exported field names.
 	Name         string   `json:"Name"`         //nolint:tagliatelle // go list -json uses exported field names.
+	Dir          string   `json:"Dir"`          //nolint:tagliatelle // go list -json uses exported field names.
 	GoFiles      []string `json:"GoFiles"`      //nolint:tagliatelle // go list -json uses exported field names.
+	CgoFiles     []string `json:"CgoFiles"`     //nolint:tagliatelle // go list -json uses exported field names.
 	Imports      []string `json:"Imports"`      //nolint:tagliatelle // go list -json uses exported field names.
 	TestImports  []string `json:"TestImports"`  //nolint:tagliatelle // go list -json uses exported field names.
 	XTestImports []string `json:"XTestImports"` //nolint:tagliatelle // go list -json uses exported field names.
 	Deps         []string `json:"Deps"`         //nolint:tagliatelle // go list -json uses exported field names.
+	// ImportMap maps an import path a file spells to the package it names,
+	// where the two differ: a package the standard library vendors.
+	ImportMap map[string]string `json:"ImportMap"` //nolint:tagliatelle // go list -json uses exported field names.
 }
 
 const module = "github.com/jacoelho/xsd"
@@ -55,28 +62,30 @@ func TestModuleImportAllowlist(t *testing.T) {
 		module + "/internal/schema": allowProjectImports(
 			"internal/diagnostictext", "internal/lex", "internal/source", "internal/uriref", "internal/vocab",
 			"internal/value", "internal/xmlstream", "internal/xsdregex", "xsderrors").
-			withTestImports("internal/validate"),
+			withTestImports("internal/timeratio", "internal/validate"),
 		module + "/internal/schema/internal/compilework": allowProjectImports(
 			"internal/schema", "internal/source", "xsderrors"),
 		module + "/internal/format": allowProjectImports(
 			"internal/lex", "internal/vocab", "internal/xmlstream"),
-		module + "/internal/lex":        {},
-		module + "/internal/source":     allowProjectImports("internal/uriref", "xsderrors"),
-		module + "/internal/value":      allowProjectImports("internal/diagnostictext", "internal/lex", "internal/uriref", "internal/xsdregex", "xsderrors"),
+		module + "/internal/lex":       {},
+		module + "/internal/source":    allowProjectImports("internal/uriref", "xsderrors"),
+		module + "/internal/timeratio": {},
+		module + "/internal/value": allowProjectImports("internal/diagnostictext", "internal/lex", "internal/uriref", "internal/xsdregex", "xsderrors").
+			withTestImports("internal/timeratio"),
 		module + "/internal/valuebench": testOnlyImports("internal/value", "internal/xsdregex"),
 		module + "/internal/uriref":     {},
 		module + "/internal/validate": allowProjectImports(
 			"internal/diagnostictext", "internal/lex", "internal/schema",
 			"internal/value", "internal/vocab", "internal/xmlstream", "xsderrors").
-			withTestImports("internal/source"),
+			withTestImports("internal/source", "internal/timeratio"),
 		module + "/internal/vocab":     {},
 		module + "/internal/xmlstream": allowProjectImports("internal/diagnostictext", "internal/lex", "internal/vocab"),
 		module + "/internal/xsdregex":  allowProjectImports("internal/lex"),
 	}
 
 	var builds []listedPackage
-	for _, env := range [][]string{nil, {"GOOS=js", "GOARCH=wasm"}} {
-		for _, pkg := range listPackagesEnv(t, env, "./...") {
+	for _, build := range moduleBuilds() {
+		for _, pkg := range listPackagesEnv(t, build.environment(), "./...") {
 			builds = append(builds, pkg)
 		}
 	}
@@ -267,7 +276,7 @@ func TestCheckImportAllowlist(t *testing.T) {
 
 func TestLibraryPackagesAreContextFree(t *testing.T) {
 	fset := token.NewFileSet()
-	for _, path := range productionLibraryGoFiles(t) {
+	for _, path := range productionLibraryGoFiles(t, repoRoot(t)) {
 		parsed, err := parser.ParseFile(fset, path, nil, parser.ImportsOnly)
 		if err != nil {
 			t.Fatalf("parse %s: %v", path, err)
@@ -280,7 +289,7 @@ func TestLibraryPackagesAreContextFree(t *testing.T) {
 
 func TestLibraryPackagesAreReflectionFree(t *testing.T) {
 	fset := token.NewFileSet()
-	for _, path := range productionLibraryGoFiles(t) {
+	for _, path := range productionLibraryGoFiles(t, repoRoot(t)) {
 		parsed, err := parser.ParseFile(fset, path, nil, parser.ImportsOnly)
 		if err != nil {
 			t.Fatalf("parse %s: %v", path, err)
@@ -293,18 +302,16 @@ func TestLibraryPackagesAreReflectionFree(t *testing.T) {
 
 func TestSchemaSourceIOOwnership(t *testing.T) {
 	t.Parallel()
-	const sourceImport = "github.com/jacoelho/xsd/internal/source"
 	root := repoRoot(t)
-	sourceDir := filepath.Join(root, "internal", "source") + string(filepath.Separator)
-	schemaDir := filepath.Join(root, "internal", "schema") + string(filepath.Separator)
+	sourceDir := filepath.Join(root, "internal", "source")
 	fset := token.NewFileSet()
-	goImporter := importer.ForCompiler(fset, "source", nil)
-	for _, path := range productionLibraryGoFiles(t) {
-		parsed, err := parser.ParseFile(fset, path, nil, 0)
+	var consumers []string
+	for _, path := range productionLibraryGoFiles(t, root) {
+		parsed, err := parser.ParseFile(fset, path, nil, parser.ImportsOnly)
 		if err != nil {
 			t.Fatalf("parse %s: %v", path, err)
 		}
-		importsSource := false
+		dir := filepath.Dir(path)
 		for _, imp := range parsed.Imports {
 			imported, ok := goImportPath(imp)
 			if !ok {
@@ -312,95 +319,217 @@ func TestSchemaSourceIOOwnership(t *testing.T) {
 			}
 			switch {
 			case isSchemaFileIOImport(imported):
-				if !strings.HasPrefix(path, sourceDir) {
+				if dir != sourceDir {
 					t.Fatalf("library file %s imports source I/O package %s outside internal/source", path, imported)
 				}
 			case isNetworkTransportImport(imported):
 				t.Fatalf("library file %s imports network-capable package %s", path, imported)
 			}
-			importsSource = importsSource || imported == sourceImport
 		}
-		if !importsSource {
-			continue
+		if dir != sourceDir && !slices.Contains(consumers, dir) {
+			consumers = append(consumers, dir)
 		}
-		info := &types.Info{
-			Defs:       make(map[*ast.Ident]types.Object),
-			Uses:       make(map[*ast.Ident]types.Object),
-			Selections: make(map[*ast.SelectorExpr]*types.Selection),
+	}
+
+	sources := loadModuleBuilds(t, fset, "./...")
+	checked := make(map[string]bool, len(consumers))
+	for _, dir := range consumers {
+		importPath := moduleImportPath(t, root, dir)
+		checked[importPath] = true
+		problems, err := sourceUseProblems(fset, importPath, parsePackageBuilds(t, fset, sources, importPath, dir), sourceUses[importPath])
+		if err != nil {
+			t.Fatal(err)
 		}
-		conf := types.Config{
-			Importer: goImporter,
-			Error:    func(error) {},
+		for _, problem := range problems {
+			t.Errorf("%s: %s", importPath, problem)
 		}
-		packagePath := "github.com/jacoelho/xsd"
-		if dir, err := filepath.Rel(root, filepath.Dir(path)); err == nil && dir != "." {
-			packagePath += "/" + filepath.ToSlash(dir)
+		for _, name := range unbuiltFiles(t, sources, importPath, dir) {
+			t.Errorf("%s: no build of the module compiles %s, so the names it uses are not read", importPath, name)
 		}
-		_, _ = conf.Check(packagePath, fset, []*ast.File{parsed}, info) //nolint:errcheck // Expected cross-file-name errors do not prevent imported object resolution.
-		for _, obj := range info.Uses {
-			fn, ok := sourcePackageFunction(obj)
-			if !ok || sourceFunctionAllowed(path, root, schemaDir, fn.Name()) {
-				continue
+	}
+	for importPath := range sourceUses {
+		if !checked[importPath] {
+			t.Errorf("sourceUses has a row for %s, which is not a library package that consumes internal/source", importPath)
+		}
+	}
+}
+
+func TestSourceOwnershipSeesAReceiverDeclaredInAnotherFile(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name    string
+		allowed []string
+		want    []string
+	}{
+		{
+			name:    "method outside the row",
+			allowed: []string{"Source.Name"},
+			want:    []string{"use.go:6:16: names internal/source Source.WithResolver, which its row of sourceUses does not list"},
+		},
+		{
+			name:    "every method in the row",
+			allowed: []string{"Source.Name", "Source.WithResolver"},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := sourceUseFixtureProblems(t, tt.allowed, map[string]string{
+				"declare.go": `package fixture
+
+import "github.com/jacoelho/xsd/internal/source"
+
+type request struct{ src source.Source }
+`,
+				"use.go": `package fixture
+
+func name(r request) string { return r.src.Name() }
+
+func rebind(r request) request {
+	r.src = r.src.WithResolver(nil)
+	return r
+}
+`,
+			})
+			if err != nil {
+				t.Fatal(err)
 			}
-			t.Fatalf("library file %s references internal/source.%s outside its owner", path, fn.Name())
+			if !slices.Equal(got, tt.want) {
+				t.Fatalf("sourceUseProblems() =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(tt.want, "\n"))
+			}
+		})
+	}
+}
+
+func TestSourceOwnershipReadsAFileOnlyOneBuildCompiles(t *testing.T) {
+	t.Parallel()
+	root := repoRoot(t)
+	dir := filepath.Join(root, "tests", "testdata", "sourcebuilds")
+	fset := token.NewFileSet()
+	importPath := moduleImportPath(t, root, dir)
+	sources := loadModuleBuilds(t, fset, "./tests/testdata/sourcebuilds")
+	got, err := sourceUseProblems(fset, importPath, parsePackageBuilds(t, fset, sources, importPath, dir), []string{"File", "Key"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		filepath.Join(dir, "bytes_386.go") + ":5:20: names internal/source Bytes, which its row of sourceUses does not list",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("sourceUseProblems() =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if got, want := unbuiltFiles(t, sources, importPath, dir), []string{"opener_plan9.go"}; !slices.Equal(got, want) {
+		t.Fatalf("unbuiltFiles() = %q, want %q", got, want)
+	}
+}
+
+func TestSourceUseProblemsReportsEachMismatch(t *testing.T) {
+	t.Parallel()
+	got, err := sourceUseFixtureProblems(t, []string{"File", "Source.OpenInput"}, map[string]string{
+		"fixture.go": `package fixture
+
+import "github.com/jacoelho/xsd/internal/source"
+
+var (
+	file  = source.File
+	bytes = source.Bytes
+)
+`,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"fixture.go:7:17: names internal/source Bytes, which its row of sourceUses does not list",
+		"its row of sourceUses lists Source.OpenInput, which the package does not name",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("sourceUseProblems() =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+func TestSourceUseProblemsRejectsAPackageThatDoesNotTypeCheck(t *testing.T) {
+	t.Parallel()
+	got, err := sourceUseFixtureProblems(t, nil, map[string]string{
+		"fixture.go": `package fixture
+
+func rebind(r request) request {
+	r.src = r.src.WithResolver(nil)
+	return r
+}
+`,
+	})
+	if err == nil {
+		t.Fatalf("sourceUseProblems() = %q for a package with an undeclared type, want an error", got)
+	}
+}
+
+func sourceUseFixtureProblems(t *testing.T, allowed []string, sources map[string]string) ([]string, error) {
+	t.Helper()
+	fset := token.NewFileSet()
+	var files []*ast.File
+	for _, name := range slices.Sorted(maps.Keys(sources)) {
+		file, err := parser.ParseFile(fset, name, sources[name], 0)
+		if err != nil {
+			t.Fatal(err)
 		}
-		for _, selection := range info.Selections {
-			obj := selection.Obj()
+		files = append(files, file)
+	}
+	host := packageBuild{name: "host", config: types.Config{Importer: importer.ForCompiler(fset, "source", nil)}, files: files}
+	return sourceUseProblems(fset, "fixture", []packageBuild{host}, allowed)
+}
+
+const sourceImport = module + "/internal/source"
+
+// sourceUses lists, for each library package that may name them, the
+// functions and methods of internal/source its production code names. A
+// library package without a row names none.
+var sourceUses = map[string][]string{
+	module: {"Bytes", "File", "Opener", "Source.WithResolver"},
+	module + "/internal/schema": {
+		"Key", "ResolverFailure",
+		"Input.Discard", "Input.Finish",
+		"ReferenceBase.CompositionBytes", "ReferenceBase.WithXMLBase",
+		"Resolution.Source", "Resolution.Target",
+		"Source.ContentFixedByName", "Source.Name", "Source.OpenInput", "Source.ReferenceBase",
+		"Source.ResolveFrom", "Source.SameResolutionContext", "Source.SharesContent",
+	},
+}
+
+// sourceUseProblems type-checks each build of the one package importPath and
+// returns each function or method of internal/source a build names that
+// allowed does not list, and each name allowed lists that no build names. A
+// type error fails the check: an expression without a type would hide the
+// methods called on it.
+func sourceUseProblems(fset *token.FileSet, importPath string, builds []packageBuild, allowed []string) ([]string, error) {
+	var problems []string
+	named := make(map[string]bool)
+	for _, b := range builds {
+		info := &types.Info{Uses: make(map[*ast.Ident]types.Object)}
+		if _, err := b.config.Check(importPath, fset, b.files, info); err != nil {
+			return nil, fmt.Errorf("type-check %s for %s: %w", importPath, b.name, err)
+		}
+		for ident, obj := range info.Uses {
 			fn, ok := obj.(*types.Func)
 			if !ok || fn.Pkg() == nil || fn.Pkg().Path() != sourceImport {
 				continue
 			}
-			if !sourceMethodAllowed(path, root, schemaDir, fn) {
-				t.Fatalf("library file %s references unapproved internal/source method %s.%s", path, methodReceiverName(fn), fn.Name())
+			name := fn.Name()
+			if receiver := methodReceiverName(fn); receiver != "" {
+				name = receiver + "." + name
+			}
+			named[name] = true
+			if !slices.Contains(allowed, name) {
+				problems = append(problems, fmt.Sprintf("%s: names internal/source %s, which its row of sourceUses does not list", fset.Position(ident.Pos()), name))
 			}
 		}
 	}
-}
-
-func sourcePackageFunction(obj types.Object) (*types.Func, bool) {
-	fn, ok := obj.(*types.Func)
-	if !ok || fn.Pkg() == nil || fn.Pkg().Path() != "github.com/jacoelho/xsd/internal/source" {
-		return nil, false
-	}
-	signature, ok := fn.Type().(*types.Signature)
-	return fn, ok && signature.Recv() == nil
-}
-
-func sourceFunctionAllowed(path, root, schemaDir, name string) bool {
-	if filepath.Dir(path) == root {
-		return name == "Bytes" || name == "File" || name == "Opener"
-	}
-	if !strings.HasPrefix(path, schemaDir) {
-		return false
-	}
-	return name == "Key" || name == "ResolverFailure"
-}
-
-func sourceMethodAllowed(path, root, schemaDir string, fn *types.Func) bool {
-	receiver := methodReceiverName(fn)
-	if filepath.Dir(path) == root {
-		return receiver == "Source" && fn.Name() == "WithResolver"
-	}
-	if !strings.HasPrefix(path, schemaDir) {
-		return false
-	}
-	switch receiver {
-	case "Input":
-		return fn.Name() == "Finish" || fn.Name() == "Discard"
-	case "ReferenceBase":
-		return fn.Name() == "WithXMLBase"
-	case "Resolution":
-		return fn.Name() == "Source" || fn.Name() == "Target"
-	case "Source":
-		switch fn.Name() {
-		case "OpenInput", "Name", "ReferenceBase", "ResolveFrom", "SameResolutionContext", "StaticContent", "ContentFixedByName":
-			return true
-		default:
-			return false
+	for _, name := range allowed {
+		if !named[name] {
+			problems = append(problems, fmt.Sprintf("its row of sourceUses lists %s, which the package does not name", name))
 		}
-	default:
-		return false
 	}
+	slices.Sort(problems)
+	return slices.Compact(problems), nil
 }
 
 func methodReceiverName(fn *types.Func) string {
@@ -437,10 +566,10 @@ func isNetworkTransportImport(path string) bool {
 var testCommands = []string{"internal/schema/internal/compilework"}
 
 // productionLibraryGoFiles returns the non-test Go files of the facade,
-// xsderrors and the internal packages, the test commands excluded.
-func productionLibraryGoFiles(t *testing.T) []string {
+// xsderrors and the internal packages of the module at root, the test
+// commands excluded.
+func productionLibraryGoFiles(t *testing.T, root string) []string {
 	t.Helper()
-	root := repoRoot(t)
 	files := productionRootFiles(t, root)
 	skipped := make(map[string]bool, len(testCommands))
 	for _, dir := range []string{"internal", "xsderrors"} {
@@ -449,6 +578,9 @@ func productionLibraryGoFiles(t *testing.T) []string {
 				return err
 			}
 			if entry.IsDir() {
+				if goCommandIgnores(entry.Name()) {
+					return filepath.SkipDir
+				}
 				rel, relErr := filepath.Rel(root, path)
 				if relErr != nil {
 					return relErr
@@ -587,9 +719,11 @@ func listPackages(t *testing.T, patterns ...string) map[string]listedPackage {
 	return listPackagesEnv(t, nil, patterns...)
 }
 
-func listPackagesEnv(t *testing.T, env []string, patterns ...string) map[string]listedPackage {
+// listPackagesEnv runs go list with env added to the environment and returns
+// the packages it reports by import path; args are its flags and patterns.
+func listPackagesEnv(t *testing.T, env []string, args ...string) map[string]listedPackage {
 	t.Helper()
-	args := append([]string{"list", "-json"}, patterns...)
+	args = append([]string{"list", "-json"}, args...)
 	//nolint:gosec // test-controlled go list patterns only.
 	cmd := exec.CommandContext(t.Context(), "go", args...)
 	cmd.Dir = repoRoot(t)

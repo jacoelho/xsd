@@ -10,7 +10,7 @@ import (
 // 65536 bytes: the full chunk, then an empty final chunk at the terminator.
 var cdataBoundaryChunks = []int{65536, 0}
 
-var cdataReaderCases = []readerCase{wholeInput, oneByteInput, halfInput, dataErrInput, chunkedInput(4096)}
+var cdataReaderCases = []readerCase{wholeInput, oneByteInput, halfInput, dataErrInput, chunkedInput(4096), scratchInput}
 
 // CDATA sections are emitted in chunks so one token never retains an unbounded
 // section. The chunk lengths are a deliberate characterization of the 64 KiB
@@ -104,7 +104,7 @@ func TestCDATAChunkTokenLimit(t *testing.T) {
 func cdataTokens(tokens []recordedToken) []recordedToken {
 	var cdata []recordedToken
 	for _, tok := range tokens {
-		if tok.kind == KindCharData && tok.textKind == CharacterDataCDATA {
+		if tok.kind == KindCharData && tok.textKind == characterDataCDATA {
 			cdata = append(cdata, tok)
 		}
 	}

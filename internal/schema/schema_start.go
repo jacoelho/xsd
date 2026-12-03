@@ -106,11 +106,6 @@ func (rt *Schema) GlobalType(name QName) (TypeID, bool) {
 	return globalTypeByName(rt.program.GlobalTypes, rt.program.TypeDerivations, name)
 }
 
-// LookupQName returns the runtime QName for a namespace URI and local name.
-func (rt *Schema) LookupQName(ns, local string) (QName, bool) {
-	return rt.program.Names.LookupQName(ns, local)
-}
-
 // SimpleTypeUnavailable reports whether id contains an intentionally absent
 // schema subcomponent. ok is false only for invalid published metadata.
 func (rt *Schema) SimpleTypeUnavailable(id SimpleTypeID) (unavailable, ok bool) {
@@ -120,10 +115,9 @@ func (rt *Schema) SimpleTypeUnavailable(id SimpleTypeID) (unavailable, ok bool) 
 	return rt.program.SimpleTypeUnavailable[id], true
 }
 
-// TypeDerivation reports how derived derives from base while reusing
-// document-local union traversal storage.
-func (rt *Schema) TypeDerivation(derived, base TypeID, scratch *TypeDerivationScratch) (DerivationMask, bool) {
-	return rt.program.TypeDerivations.derivation(derived, base, scratch)
+// TypeDerivation reports how derived derives from base.
+func (rt *Schema) TypeDerivation(derived, base TypeID) (DerivationMask, bool) {
+	return rt.program.TypeDerivations.derivation(derived, base)
 }
 
 // GlobalAttribute returns the global attribute declaration for name.

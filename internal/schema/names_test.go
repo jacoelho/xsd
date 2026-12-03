@@ -3,7 +3,6 @@ package schema
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -69,10 +68,9 @@ func TestNameTableOwnsEmptyNamespaceIdentity(t *testing.T) {
 		if name.namespace != emptyNamespaceID {
 			t.Fatalf("empty namespace ID = %d, want %d", name.namespace, emptyNamespaceID)
 		}
-		view := newNameReadView(&names)
-		published, ok := view.LookupQName("", "item")
-		if !ok || view.Namespace(published.namespace) != "" {
-			t.Fatal("published name view changed the unqualified name's namespace")
+		published := &Schema{program: schemaProgram{Names: newNameReadView(&names)}}
+		if resolved, known := published.ResolveName("", "item").QName(); !known || resolved != name {
+			t.Fatalf("the published name view resolves the unqualified name to %+v, known %v, want %+v", resolved, known, name)
 		}
 		if err := names.Validate(namespaces, []ExpandedName{{Local: "item"}}); err != nil {
 			t.Fatal(err)
@@ -271,16 +269,6 @@ func TestNameArenaStoresAnyNameUpToAQuarterChunkWithAtMostOneAllocation(t *testi
 	}
 }
 
-func TestNamespaceURISortFollowsTheExpandedNameNamespaceOrder(t *testing.T) {
-	t.Parallel()
-
-	uris := []string{"urn:b", "", "urn:a", "http://example.com/", "urn:a:b", "URN:A"}
-	sortNamespaceURIs(uris)
-	if !slices.IsSortedFunc(uris, compareNamespaceURI) {
-		t.Fatalf("sortNamespaceURIs() = %q, not in compareNamespaceURI order", uris)
-	}
-}
-
 func TestTheRuntimeNameSeedFitsTheFirstArenaChunk(t *testing.T) {
 	t.Parallel()
 
@@ -306,4 +294,30 @@ func TestTheRuntimeNameSeedFitsTheFirstArenaChunk(t *testing.T) {
 // independently of the seed order.
 func newNameTable(maxNames int, requiredNamespaces []string, requiredNames []ExpandedName) (nameTable, error) {
 	return newBoundedNameTable(maxNames, requiredNamespaces, requiredNames, len(requiredNamespaces), len(requiredNames))
+}
+
+func TestPublishedNamespacesKeepTheirIDsAndRankInTextOrder(t *testing.T) {
+	seeds := []string{"urn:m", "urn:z", "urn:a", "urn:mm", "http://b", "urn:c", "urn:y", "urn:b"}
+	names, err := newNameTable(0, seeds, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	view := newNameReadView(&names)
+	ids := make([]namespaceID, 0, len(names.namespaces))
+	for id, name := range names.namespaces {
+		if got := view.Namespace(namespaceID(id)); got != name {
+			t.Fatalf("published namespace %d = %q, want %q", id, got, name)
+		}
+		ids = append(ids, namespaceID(id))
+	}
+	if len(ids) != len(seeds)+1 {
+		t.Fatalf("the table holds %d namespaces, want the %d seeds and no namespace", len(ids), len(seeds))
+	}
+	for _, a := range ids {
+		for _, b := range ids {
+			if got, want := view.compareNamespaces(a, b), strings.Compare(names.Namespace(a), names.Namespace(b)); got != want {
+				t.Fatalf("compareNamespaces(%q, %q) = %d, want %d, the order of their text", names.Namespace(a), names.Namespace(b), got, want)
+			}
+		}
+	}
 }

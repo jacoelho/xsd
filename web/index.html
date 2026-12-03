@@ -291,6 +291,7 @@
 
     .line-mark {
       position: absolute;
+      top: calc(var(--pad) + var(--line-index) * var(--line));
       left: 0;
       right: 0;
       height: var(--line);
@@ -512,6 +513,7 @@
       ValidationSupersededError,
       ValidationWorkerClient,
     } from "./js/validation-worker.js";
+    import { highlightXML } from "./js/xml-highlight.js";
 
     const maxRenderedLines = 10_000;
     const decoder = new TextDecoder("utf-8", { fatal: true });
@@ -840,7 +842,7 @@
       for (const [line, errs] of byLine) {
         const mark = document.createElement("div");
         mark.className = "line-mark";
-        mark.style.top = `${(line - 1) * 22 + 12}px`;
+        mark.style.setProperty("--line-index", line - 1);
         mark.title = errs.map(errorSummary).join("\n");
         markFrag.append(mark);
       }
@@ -944,63 +946,6 @@
       const td = document.createElement("td");
       td.textContent = value;
       return td;
-    }
-
-    function highlightXML(xml) {
-      if (!xml) return "";
-      const parts = xml.split(/(<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<\?[\s\S]*?\?>|<\/?[^<>]+?>)/g);
-      return parts.map((part) => {
-        if (!part) return "";
-        if (part.startsWith("<!--")) {
-          return `<span class="tok-comment">${escapeHTML(part)}</span>`;
-        }
-        if (part.startsWith("<![CDATA[")) {
-          return `<span class="tok-decl">${escapeHTML(part)}</span>`;
-        }
-        if (part.startsWith("<")) {
-          return highlightTag(part);
-        }
-        return escapeHTML(part);
-      }).join("");
-    }
-
-    function highlightTag(tag) {
-      const match = tag.match(/^<(\/?)([^\s/>?]+)([\s\S]*?)(\/?\??)>$/);
-      if (!match) {
-        return `<span class="tok-punc">${escapeHTML(tag)}</span>`;
-      }
-
-      const [, slash, name, rest, close] = match;
-      let out = `<span class="tok-punc">&lt;${slash}</span><span class="tok-tag">${escapeHTML(name)}</span>`;
-      out += highlightAttrs(rest);
-      out += `<span class="tok-punc">${escapeHTML(close)}&gt;</span>`;
-      return out;
-    }
-
-    function highlightAttrs(text) {
-      let out = "";
-      let offset = 0;
-      const attrRe = /([A-Za-z_:][A-Za-z0-9_:.-]*)(\s*=\s*)("[^"]*"|'[^']*')/g;
-      for (const match of text.matchAll(attrRe)) {
-        out += highlightPunc(text.slice(offset, match.index));
-        out += `<span class="tok-attr">${escapeHTML(match[1])}</span>`;
-        out += `<span class="tok-punc">${escapeHTML(match[2])}</span>`;
-        out += `<span class="tok-string">${escapeHTML(match[3])}</span>`;
-        offset = match.index + match[0].length;
-      }
-      out += highlightPunc(text.slice(offset));
-      return out;
-    }
-
-    function highlightPunc(text) {
-      return escapeHTML(text).replace(/([/?=])/g, '<span class="tok-punc">$1</span>');
-    }
-
-    function escapeHTML(text) {
-      return text
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;");
     }
 
     async function copyText(text) {

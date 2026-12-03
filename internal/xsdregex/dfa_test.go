@@ -336,12 +336,13 @@ func TestDFAStepBudgetOnlyDecidesWhetherATableIsBuilt(t *testing.T) {
 func TestAnalysisStepsAreTheSmallestStepBoundThatBuildsTheTable(t *testing.T) {
 	t.Parallel()
 	for _, source := range []string{`[a-c]{3}`, `(a|ab)*c`, `[\p{L}-[a-z]]{1,3}`, `[a-z]{1,2048}`} {
-		steps := mustCompileDFA(t, source).AnalysisSteps()
+		total := mustCompileDFA(t, source).AnalysisSteps()
 		for range 8 {
-			if again := mustCompile(t, source).AnalysisSteps(); again != steps {
-				t.Fatalf("%q: AnalysisSteps() = %d, then %d", source, steps, again)
+			if again := mustCompile(t, source).AnalysisSteps(); again != total {
+				t.Fatalf("%q: AnalysisSteps() = %d, then %d", source, total, again)
 			}
 		}
+		steps := total - setSteps(t, source)
 		limits := fixedCompileLimits
 		limits.dfaSteps = steps
 		exact, err := compileWithLimits(source, limits)
@@ -353,21 +354,28 @@ func TestAnalysisStepsAreTheSmallestStepBoundThatBuildsTheTable(t *testing.T) {
 		if err != nil || short.mode == modeDFA {
 			t.Fatalf("%q under %d steps: runner %s, %v; want no table", source, steps-1, modeName(short), err)
 		}
-		if got := short.AnalysisSteps(); got >= steps {
-			t.Errorf("%q abandoned under %d steps: AnalysisSteps() = %d, want fewer than %d", source, steps-1, got, steps)
+		if got := short.AnalysisSteps(); got >= total {
+			t.Errorf("%q abandoned under %d steps: AnalysisSteps() = %d, want fewer than %d", source, steps-1, got, total)
 		}
 	}
 }
 
+// setSteps returns the steps source spends building its character sets: all
+// it spends when no table is attempted.
+func setSteps(tb testing.TB, source string) uint64 {
+	tb.Helper()
+	return mustCompileWithoutDFA(tb, source).AnalysisSteps()
+}
+
 func TestAnalysisStepsCountAbandonedAttemptsAndNoneWithoutAnAttempt(t *testing.T) {
 	t.Parallel()
-	for _, source := range []string{`abc`, ``, `[a-z]{60000}[a-z]{60000}`, `(a|b){9000}`} {
+	for _, source := range []string{`abc`, ``, `a{60000}b{60000}`, `(a|b){9000}`} {
 		pattern := mustCompile(t, source)
 		if pattern.mode == modeDFA {
 			t.Fatalf("%q compiled to a table", source)
 		}
 		if got := pattern.AnalysisSteps(); got != 0 {
-			t.Errorf("%q: AnalysisSteps() = %d, want 0 for a pattern Compile attempts no table for", source, got)
+			t.Errorf("%q: AnalysisSteps() = %d, want 0 for a pattern that builds no set and attempts no table", source, got)
 		}
 	}
 	for _, source := range []string{`(a|b)*a(a|b){12}`, `(a?){1,2000}`, `[a-c]{8190}`} {
@@ -375,8 +383,8 @@ func TestAnalysisStepsCountAbandonedAttemptsAndNoneWithoutAnAttempt(t *testing.T
 		if pattern.mode == modeDFA {
 			t.Fatalf("%q compiled to a table", source)
 		}
-		if got := pattern.AnalysisSteps(); got == 0 || got > fixedCompileLimits.dfaSteps {
-			t.Errorf("%q: AnalysisSteps() = %d, want between 1 and %d for an abandoned attempt", source, got, fixedCompileLimits.dfaSteps)
+		if got := pattern.AnalysisSteps() - setSteps(t, source); got == 0 || got > fixedCompileLimits.dfaSteps {
+			t.Errorf("%q: the attempt spent %d steps, want between 1 and %d for an abandoned attempt", source, got, fixedCompileLimits.dfaSteps)
 		}
 	}
 }

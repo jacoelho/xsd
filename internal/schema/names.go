@@ -1,6 +1,7 @@
 package schema
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 
@@ -11,11 +12,11 @@ import (
 
 var (
 	// errNameLimit reports that the configured total name limit was exceeded.
-	errNameLimit = xsderrors.Schema(xsderrors.CodeSchemaLimit, "schema name limit exceeded", nil)
+	errNameLimit = xsderrors.New(xsderrors.CodeSchemaLimit, "schema names exceed "+optionMaxSchemaNames, nil)
 	// errNamespaceLimit reports that no namespace ID below nameIDLimit is left.
-	errNamespaceLimit = xsderrors.Schema(xsderrors.CodeSchemaLimit, "schema namespace limit exceeded", nil)
+	errNamespaceLimit = xsderrors.New(xsderrors.CodeSchemaLimit, "schema namespace limit exceeded", nil)
 	// errLocalNameLimit reports that no local-name ID below nameIDLimit is left.
-	errLocalNameLimit = xsderrors.Schema(xsderrors.CodeSchemaLimit, "schema local-name limit exceeded", nil)
+	errLocalNameLimit = xsderrors.New(xsderrors.CodeSchemaLimit, "schema local-name limit exceeded", nil)
 )
 
 // ExpandedName is a namespace URI and local-name pair.
@@ -85,31 +86,52 @@ func (a *nameArena) store(name string) string {
 type nameReadView struct {
 	nsIndex    map[string]namespaceID
 	localIndex map[string]localNameID
-	namespaces []string
+	namespaces []publishedNamespace
+}
+
+// publishedNamespace is a namespace name of a published schema and its rank,
+// the position of the name among the names of the schema in the order of
+// compareNamespaceURI. A diagnostic orders namespaces by rank and so reads
+// no name.
+type publishedNamespace struct {
+	name string
+	rank uint32
+	// id is the ID of the namespace, the index of its entry.
+	// newNameReadView finds the entry by it after ordering the entries by
+	// name.
+	id namespaceID
 }
 
 // newNameReadView returns the read view of names. It shares the indexes of
 // names, which must not intern another name afterwards, and copies the
 // namespace list to drop the capacity interning grew it with.
 func newNameReadView(names *nameTable) nameReadView {
+	namespaces := make([]publishedNamespace, len(names.namespaces))
+	for id, name := range names.namespaces {
+		namespaces[id] = publishedNamespace{name: name, id: namespaceID(id)}
+	}
+	slices.SortFunc(namespaces, func(a, b publishedNamespace) int {
+		return compareNamespaceURI(a.name, b.name)
+	})
+	for rank := range namespaces {
+		namespaces[rank].rank = uint32(rank)
+	}
+	for at := range namespaces {
+		for id := namespaces[at].id; int(id) != at; id = namespaces[at].id {
+			namespaces[at], namespaces[id] = namespaces[id], namespaces[at]
+		}
+	}
 	return nameReadView{
 		nsIndex:    names.nsIndex,
 		localIndex: names.localIndex,
-		namespaces: slices.Clone(names.namespaces),
+		namespaces: namespaces,
 	}
 }
 
-// LookupQName returns the interned QName for ns and local.
-func (v nameReadView) LookupQName(ns, local string) (QName, bool) {
-	localID, ok := v.localIndex[local]
-	if !ok {
-		return QName{}, false
-	}
-	nsID, ok := v.namespaceID(ns)
-	if !ok {
-		return QName{}, false
-	}
-	return QName{namespace: nsID, local: localID}, true
+// compareNamespaces orders namespaces a and b as compareNamespaceURI orders
+// their names, by rank.
+func (v nameReadView) compareNamespaces(a, b namespaceID) int {
+	return cmp.Compare(v.namespaces[a].rank, v.namespaces[b].rank)
 }
 
 // namespaceID returns the ID of a namespace name; the empty string names no
@@ -127,7 +149,7 @@ func (v nameReadView) Namespace(id namespaceID) string {
 	if !validRuntimeID(uint32(id), len(v.namespaces)) {
 		return ""
 	}
-	return v.namespaces[id]
+	return v.namespaces[id].name
 }
 
 var requiredRuntimeNamespaces = []string{
@@ -335,13 +357,34 @@ func (n *nameTable) Format(q QName) string {
 // substrings of attribute values and XPath expressions, and the table outlives
 // them, so storing the substring would retain the whole source string for the
 // life of the engine. A name the table already holds is found without copying.
+//
+// Finding a namespace reads its name. A schema can name one long namespace
+// any number of times, and only a charge bounds that work, so an interner
+// with a work budget first charges it one step for each
+// namespaceNameBytesPerStep bytes of the namespace name. An interner without
+// one interns a fixed set of names.
 type nameInterner struct {
 	table *nameTable
+	work  *workBudget
 }
 
-// newNameInterner returns an interner that writes to table.
+// namespaceNameBytesPerStep is how much of a namespace name one step of the
+// compiler's dependency work pays for each time the compiler looks the name
+// up.
+const namespaceNameBytesPerStep = 4 << 10
+
+// newNameInterner returns an interner that writes to table and charges
+// nothing.
 func newNameInterner(table *nameTable) nameInterner {
 	return nameInterner{table: table}
+}
+
+// chargeNamespaceLookup charges one lookup of the namespace name uri.
+func (n nameInterner) chargeNamespaceLookup(uri string) error {
+	if n.work == nil {
+		return nil
+	}
+	return n.work.spend(len(uri) / namespaceNameBytesPerStep)
 }
 
 // own returns the string the table stores for a name it does not hold yet.
@@ -354,6 +397,9 @@ func (n nameInterner) own(name string) string {
 
 // InternNamespace interns uri and returns its namespace ID.
 func (n nameInterner) InternNamespace(uri string) (namespaceID, error) {
+	if err := n.chargeNamespaceLookup(uri); err != nil {
+		return 0, err
+	}
 	table := n.table
 	if id, ok := table.nsIndex[uri]; ok {
 		return id, nil
@@ -373,6 +419,9 @@ func (n nameInterner) InternNamespace(uri string) (namespaceID, error) {
 
 // InternQName interns ns and local and returns the corresponding QName.
 func (n nameInterner) InternQName(ns, local string) (QName, error) {
+	if err := n.chargeNamespaceLookup(ns); err != nil {
+		return QName{}, err
+	}
 	table := n.table
 	nsID, nsOK := table.nsIndex[ns]
 	localID, localOK := table.localIndex[local]
@@ -397,16 +446,45 @@ func (n nameInterner) InternQName(ns, local string) (QName, error) {
 		table.nsIndex[ns] = nsID
 	}
 	if !localOK {
-		next, err := nextLocalNameID(len(table.locals))
+		next, err := n.addLocal(local)
 		if err != nil {
 			return QName{}, err
 		}
 		localID = next
-		local = n.own(local)
-		table.locals = append(table.locals, local)
-		table.localIndex[local] = localID
 	}
 	return QName{namespace: nsID, local: localID}, nil
+}
+
+// InternLocalName interns local and returns the QName it has in namespace,
+// which the table interns. It reads no namespace name and so charges nothing.
+func (n nameInterner) InternLocalName(namespace namespaceID, local string) (QName, error) {
+	table := n.table
+	id, ok := table.localIndex[local]
+	if !ok {
+		if err := table.checkLimit(1); err != nil {
+			return QName{}, err
+		}
+		next, err := n.addLocal(local)
+		if err != nil {
+			return QName{}, err
+		}
+		id = next
+	}
+	return QName{namespace: namespace, local: id}, nil
+}
+
+// addLocal stores a local name the table does not hold, after checkLimit
+// admitted it.
+func (n nameInterner) addLocal(local string) (localNameID, error) {
+	table := n.table
+	id, err := nextLocalNameID(len(table.locals))
+	if err != nil {
+		return 0, err
+	}
+	local = n.own(local)
+	table.locals = append(table.locals, local)
+	table.localIndex[local] = id
+	return id, nil
 }
 
 func (n *nameTable) checkLimit(need int) error {

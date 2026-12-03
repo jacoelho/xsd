@@ -49,7 +49,7 @@ func BenchmarkNamespaceAdmissionAfterWideStart(b *testing.B) {
 			var namespaceStack stack
 			var values cache
 			if tc.width > 0 {
-				wide := StartElement{Name: xml.Name{Local: "wide"}}
+				wide := StartElement{name: xml.Name{Local: "wide"}}
 				for i := range tc.width {
 					wide.Attr = append(wide.Attr, Attr{Name: xml.Name{Local: "a" + strconv.Itoa(i)}, value: "wide"})
 				}
@@ -61,7 +61,7 @@ func BenchmarkNamespaceAdmissionAfterWideStart(b *testing.B) {
 					b.Fatal(err)
 				}
 			}
-			narrow := StartElement{Name: xml.Name{Local: "e"}, Attr: []Attr{
+			narrow := StartElement{name: xml.Name{Local: "e"}, Attr: []Attr{
 				{Name: xml.Name{Local: "a"}, value: "1"},
 				{Name: xml.Name{Local: "b"}, value: "2"},
 			}}
@@ -142,7 +142,7 @@ func (m namespaceBenchmarkDeclarationMode) String() string {
 func namespaceBenchmarkStarts(depth int, declarations namespaceBenchmarkDeclarationMode) []StartElement {
 	starts := make([]StartElement, depth)
 	for i := range starts {
-		starts[i].Name.Local = "e"
+		starts[i].name.Local = "e"
 		if declarations == namespaceBenchmarkDeclarations {
 			starts[i].Attr = []Attr{{
 				Name:  xml.Name{Space: "xmlns", Local: "p" + strconv.Itoa(i)},
@@ -156,7 +156,7 @@ func namespaceBenchmarkStarts(depth int, declarations namespaceBenchmarkDeclarat
 func namespaceBenchmarkDefaultStarts(depth int, shadow namespaceBenchmarkShadowMode) []StartElement {
 	starts := make([]StartElement, depth)
 	for i := range starts {
-		starts[i].Name.Local = "item"
+		starts[i].name.Local = "item"
 		if i == 0 || shadow == namespaceBenchmarkShadowed {
 			starts[i].Attr = []Attr{{
 				Name:  xml.Name{Local: "xmlns"},
@@ -237,7 +237,7 @@ func BenchmarkNamespaceScratchLifecycle(b *testing.B) {
 func newScratchOppFixture(b *testing.B, widths []int) *scratchOppFixture {
 	b.Helper()
 	fixture := &scratchOppFixture{}
-	root := StartElement{Name: xml.Name{Local: "root"}, Attr: []Attr{
+	root := StartElement{name: xml.Name{Local: "root"}, Attr: []Attr{
 		{Name: xml.Name{Space: "xmlns", Local: "p"}, value: scratchOppParentURI},
 		{Name: xml.Name{Space: "xmlns", Local: "q"}, value: scratchOppParentURI},
 	}}
@@ -273,7 +273,7 @@ func (fixture *scratchOppFixture) run(b *testing.B, verify bool) {
 	for i := range fixture.events {
 		event := &fixture.events[i]
 		copy(event.attrs, event.lexical)
-		start := StartElement{Name: xml.Name{Local: "child"}, Attr: event.attrs}
+		start := StartElement{name: xml.Name{Local: "child"}, Attr: event.attrs}
 		admitted, name, err := fixture.namespaces.StartStream(&start, &fixture.values, nil)
 		if err != nil {
 			b.Fatal(err)

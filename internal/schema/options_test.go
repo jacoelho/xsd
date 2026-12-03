@@ -39,8 +39,8 @@ func TestNormalizeOptionsRejectsNegativeLimits(t *testing.T) {
 			if !ok {
 				t.Fatalf("error type = %T, want *xsderrors.Error", err)
 			}
-			if xerr.Code() != xsderrors.CodeSchemaLimit {
-				t.Fatalf("code = %s, want %s", xerr.Code(), xsderrors.CodeSchemaLimit)
+			if xerr.Code() != xsderrors.CodeSchemaOption {
+				t.Fatalf("code = %s, want %s", xerr.Code(), xsderrors.CodeSchemaOption)
 			}
 		})
 	}

@@ -2,13 +2,17 @@ package validate
 
 import (
 	"errors"
+	"io"
+	"maps"
 	"strconv"
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/schema"
 )
 
-func TestIdentityRootTableReuseAdmissionAndCleanup(t *testing.T) {
+func noOpenKeyref(schema.IdentityConstraintID) bool { return false }
+
+func TestIdentityTableReuseAdmissionAndCleanup(t *testing.T) {
 	t.Parallel()
 	const id schema.IdentityConstraintID = 1
 	for _, size := range []int{4096, 4097} {
@@ -16,17 +20,25 @@ func TestIdentityRootTableReuseAdmissionAndCleanup(t *testing.T) {
 		for i := range size {
 			table[strconv.Itoa(i)] = identityTableEntry{path: explicitRetainedPath("/old"), originDepth: 1}
 		}
-		var state identityState
-		state.scopes = []identityScope{{depth: 1, tables: map[schema.IdentityConstraintID]map[string]identityTableEntry{id: table}}}
-		state.propagateClosedIdentityScope()
-		if size > 4096 {
-			if state.idleTable != nil {
-				t.Fatal("oversized root table retained")
+		for _, depth := range []int{1, 2} {
+			state := identityState{entries: size}
+			state.scopes = []identityScope{{depth: depth, tables: map[schema.IdentityConstraintID]map[string]identityTableEntry{id: maps.Clone(table)}}}
+			state.closeScope(noOpenKeyref)
+			if len(state.scopes) != 0 || state.entries != 0 {
+				t.Fatalf("closing a scope at depth %d that no keyref reads left %d scopes and %d entries", depth, len(state.scopes), state.entries)
 			}
+			if retained := state.idleTable != nil; retained != (size <= 4096) {
+				t.Fatalf("table of %d rows retained = %t", size, retained)
+			}
+		}
+		if size > 4096 {
 			continue
 		}
+		state := identityState{entries: size}
+		state.scopes = []identityScope{{depth: 1, tables: map[schema.IdentityConstraintID]map[string]identityTableEntry{id: table}}}
+		state.closeScope(noOpenKeyref)
 		if state.idleTable == nil || len(table) != 0 {
-			t.Fatal("consumed root table did not clear and retain storage")
+			t.Fatal("released table did not clear and retain storage")
 		}
 		state.entries = 1
 		var scope identityScope
@@ -51,9 +63,10 @@ func TestIdentityRootTableReuseAdmissionAndCleanup(t *testing.T) {
 	}
 }
 
-func TestIdentityRootTableReuseRejectsMergedPrunedStorage(t *testing.T) {
+func TestIdentityTableReuseRejectsMergedPrunedStorage(t *testing.T) {
 	t.Parallel()
 	const id schema.IdentityConstraintID = 1
+	var state identityState
 	root := identityScope{depth: 1}
 	for node := uint64(2); node < 4; node++ {
 		table := make(map[string]identityTableEntry, 4097)
@@ -61,21 +74,26 @@ func TestIdentityRootTableReuseRejectsMergedPrunedStorage(t *testing.T) {
 			table[strconv.Itoa(i)] = identityTableEntry{node: node, originDepth: 2}
 		}
 		child := identityScope{depth: 2, tables: map[schema.IdentityConstraintID]map[string]identityTableEntry{id: table}}
-		mergeIdentityTables(&root, &child)
+		state.entries += len(table)
+		state.mergeIdentityTables(&root, &child)
 	}
 	root.tables[id]["kept"] = identityTableEntry{node: 1, originDepth: 1}
-	root.completeTables()
-	if len(root.tables[id]) != 1 {
-		t.Fatalf("completed root cardinality = %d, want 1", len(root.tables[id]))
+	state.entries++
+	state.completeTables(&root)
+	if len(root.tables[id]) != 1 || state.entries != 1 {
+		t.Fatalf("completed root cardinality = %d with %d entries, want 1 and 1", len(root.tables[id]), state.entries)
 	}
-	state := identityState{scopes: []identityScope{root}}
-	state.propagateClosedIdentityScope()
+	state.scopes = []identityScope{root}
+	state.closeScope(noOpenKeyref)
+	if state.entries != 0 {
+		t.Fatalf("entries after the root closed = %d, want 0", state.entries)
+	}
 	if state.idleTable != nil {
 		t.Fatal("merged table was retained after conflict pruning hid its growth")
 	}
 }
 
-func TestIdentityRootTableReuseResetBoundsAndOwnership(t *testing.T) {
+func TestIdentityTableReuseResetBoundsAndOwnership(t *testing.T) {
 	t.Parallel()
 	const id schema.IdentityConstraintID = 1
 	rootTable := map[string]identityTableEntry{"root": {path: explicitRetainedPath("/root")}}
@@ -86,7 +104,7 @@ func TestIdentityRootTableReuseResetBoundsAndOwnership(t *testing.T) {
 	}}
 	state = state.recycled()
 	if state.idleTable == nil || len(rootTable) != 0 || len(childTable) != 1 {
-		t.Fatal("reset reclaimed outside the eligible root owner")
+		t.Fatal("reset did not reclaim exactly one table")
 	}
 	state.idleTable = rootTable
 	evaluation := identityEvaluation{rt: emptySchemaForTest(), identityState: state}
@@ -96,19 +114,44 @@ func TestIdentityRootTableReuseResetBoundsAndOwnership(t *testing.T) {
 	}
 }
 
-func TestIdentityRootTableReuseSkipsMultiplePopulatedTables(t *testing.T) {
+func TestIdentityTableReuseSkipsMultiplePopulatedTables(t *testing.T) {
 	t.Parallel()
 	one := map[string]identityTableEntry{"one": {}}
 	three := map[string]identityTableEntry{"a": {}, "b": {}, "c": {}}
-	scope := identityScope{depth: 1, tables: map[schema.IdentityConstraintID]map[string]identityTableEntry{1: one, 2: three}}
-	var state identityState
-	state.retainRootTable(&scope)
-	if state.idleTable != nil || len(three) != 3 || len(one) != 1 {
+	state := identityState{entries: 4}
+	state.scopes = []identityScope{{depth: 1, tables: map[schema.IdentityConstraintID]map[string]identityTableEntry{1: one, 2: three}}}
+	state.closeScope(noOpenKeyref)
+	if state.idleTable != nil || len(three) != 3 || len(one) != 1 || state.entries != 0 {
 		t.Fatal("multiple populated tables were reclaimed by the single-table retention path")
 	}
 }
 
-func TestIdentityRootTableFailedClosePreservesActiveOwnership(t *testing.T) {
+func TestIdentityClosedScopeHandsUpOnlyTablesAnOpenKeyrefReads(t *testing.T) {
+	t.Parallel()
+	read := map[string]identityTableEntry{"a": {node: 1, originDepth: 3}, "b": {node: 2, originDepth: 3}}
+	unread := map[string]identityTableEntry{"a": {node: 1, originDepth: 3}}
+	state := identityState{entries: 5}
+	state.scopes = []identityScope{
+		{depth: 1},
+		{depth: 3, refs: []identityTupleRef{{key: "a"}, {key: "b"}}, tables: map[schema.IdentityConstraintID]map[string]identityTableEntry{1: read, 2: unread}},
+	}
+	state.closeScope(func(id schema.IdentityConstraintID) bool { return id == 1 })
+	if len(state.scopes) != 2 || state.scopes[1].depth != 2 {
+		t.Fatalf("scopes after close = %+v, want the root and an inherited frame at depth 2", state.scopes)
+	}
+	if tables := state.scopes[1].tables; len(tables) != 1 || len(tables[1]) != 2 {
+		t.Fatalf("inherited tables = %v, want the two rows of the constraint a keyref reads", tables)
+	}
+	if state.entries != 2 {
+		t.Fatalf("entries = %d, want 2: the rows handed up", state.entries)
+	}
+	state.closeScope(noOpenKeyref)
+	if len(state.scopes) != 1 || state.entries != 0 {
+		t.Fatalf("after the reader closed: %d scopes and %d entries, want the root and 0", len(state.scopes), state.entries)
+	}
+}
+
+func TestIdentityTableFailedClosePreservesActiveOwnership(t *testing.T) {
 	t.Parallel()
 	evaluation := startedIdentityEvaluationForTest(t).evaluation
 	id := evaluation.selections[0].constraint
@@ -127,5 +170,98 @@ func TestIdentityRootTableFailedClosePreservesActiveOwnership(t *testing.T) {
 	}
 	if len(evaluation.scopes) != 0 || evaluation.idleTable == nil || len(table) != 0 {
 		t.Fatal("consumed root table was not reclaimed after accepted reporting")
+	}
+}
+
+// storedFactsReader hands a document over one byte at a time. Before each
+// byte it compares the identity entry count of the session reading it with
+// the IDs, IDREFs, table rows and keyref rows the session holds.
+type storedFactsReader struct {
+	t        *testing.T
+	identity *identityEvaluation
+	document string
+	offset   int
+	most     int
+}
+
+func (r *storedFactsReader) Read(p []byte) (int, error) {
+	stored := len(r.identity.ids) + len(r.identity.idrefs)
+	for _, scope := range r.identity.scopes {
+		stored += len(scope.refs)
+		for _, table := range scope.tables {
+			stored += len(table)
+		}
+	}
+	if r.identity.entries != stored {
+		r.t.Fatalf("after %q: %d identity entries counted, %d stored", r.document[:r.offset], r.identity.entries, stored)
+	}
+	r.most = max(r.most, stored)
+	if r.offset == len(r.document) {
+		return 0, io.EOF
+	}
+	p[0] = r.document[r.offset]
+	r.offset++
+	return 1, nil
+}
+
+func TestIdentityEntriesCountTheFactsStoredAtOneTime(t *testing.T) {
+	t.Parallel()
+	const tree = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:complexType name="Tree"><xs:choice minOccurs="0" maxOccurs="unbounded">
+    <xs:element ref="root"/><xs:element name="wrap" type="Tree"/>
+    <xs:element name="row"><xs:complexType><xs:attribute name="v" type="xs:integer" use="required"/><xs:attribute name="id" type="xs:ID"/></xs:complexType></xs:element>
+    <xs:element name="ref"><xs:complexType><xs:attribute name="v" type="xs:integer" use="required"/><xs:attribute name="to" type="xs:IDREF"/></xs:complexType></xs:element>
+  </xs:choice></xs:complexType>
+  <xs:element name="root" type="Tree">
+    <xs:key name="K"><xs:selector xpath="row"/><xs:field xpath="@v"/></xs:key>
+    <xs:keyref name="R" refer="K"><xs:selector xpath="ref"/><xs:field xpath="@v"/></xs:keyref>
+  </xs:element>
+</xs:schema>`
+	const groups = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="root"><xs:complexType><xs:sequence>
+    <xs:element name="g" maxOccurs="unbounded">
+      <xs:complexType><xs:sequence>
+        <xs:element name="row" maxOccurs="unbounded"><xs:complexType><xs:attribute name="v" type="xs:integer" use="required"/></xs:complexType></xs:element>
+        <xs:element name="ref" minOccurs="0" maxOccurs="unbounded"><xs:complexType><xs:attribute name="v" type="xs:integer" use="required"/></xs:complexType></xs:element>
+      </xs:sequence></xs:complexType>
+      <xs:key name="K"><xs:selector xpath="row"/><xs:field xpath="@v"/></xs:key>
+      <xs:unique name="U"><xs:selector xpath="row"/><xs:field xpath="@v"/></xs:unique>
+      <xs:keyref name="R" refer="K"><xs:selector xpath="ref"/><xs:field xpath="@v"/></xs:keyref>
+    </xs:element>
+  </xs:sequence></xs:complexType></xs:element>
+</xs:schema>`
+	tests := []struct {
+		name     string
+		schema   string
+		document string
+		most     int
+		invalid  bool
+	}{
+		{name: "sibling scopes no keyref reads from above", schema: groups, most: 7,
+			document: `<root><g><row v="1"/><row v="2"/><row v="3"/><ref v="1"/></g><g><row v="1"/><row v="2"/></g><g><row v="1"/><ref v="1"/></g></root>`},
+		{name: "rows handed up to the keyref of an ancestor", schema: tree, most: 6,
+			document: `<root><wrap><root><row v="1" id="a"/></root><root><row v="2"/></root></wrap><ref v="1" to="a"/><ref v="2"/></root>`},
+		{name: "rows of two scopes with one key become one row", schema: tree, most: 2, invalid: true,
+			document: `<root><wrap><root><row v="1"/></root><root><row v="+001"/></root></wrap><ref v="1"/></root>`},
+		{name: "local row replaces the inherited one", schema: tree, most: 3,
+			document: `<root><root><row v="1"/><row v="2"/></root><row v="1"/><ref v="1"/></root>`},
+		{name: "conflicting rows excluded where the middle scope completes", schema: tree, most: 4,
+			document: `<root><root><root><row v="1"/></root><root><row v="1"/></root><row v="2"/></root><row v="1"/><ref v="2"/><ref v="1"/></root>`},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			session, err := newSessionForTest(compileRuntimeForTest(t, test.schema), Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			reader := &storedFactsReader{t: t, identity: &session.session.doc.identity, document: test.document}
+			if err := session.Validate(reader); (err != nil) != test.invalid {
+				t.Fatalf("Validate() error = %v, want invalid = %t", err, test.invalid)
+			}
+			if reader.most != test.most {
+				t.Fatalf("most identity facts stored at one time = %d, want %d", reader.most, test.most)
+			}
+		})
 	}
 }

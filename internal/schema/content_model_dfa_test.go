@@ -337,8 +337,8 @@ func TestValidateContentRestrictionRejectsFixedValueMismatch(t *testing.T) {
 			2: name,
 		},
 		elementRestrictions: map[ElementID]particleRestrictionElement{
-			1: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Fixed: valueConstraintIdentity(t, "string", "base")},
-			2: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Fixed: valueConstraintIdentity(t, "string", "derived")},
+			1: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Fixed: fixedConstraintForTest(t, "string", "base")},
+			2: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Fixed: fixedConstraintForTest(t, "string", "derived")},
 		},
 	}
 	err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, newContentModelAnalysis(rt.build(), unlimitedCompileContentModelWork))
@@ -362,8 +362,8 @@ func TestValidateContentRestrictionAllowsFixedCanonicalMatch(t *testing.T) {
 			2: name,
 		},
 		elementRestrictions: map[ElementID]particleRestrictionElement{
-			1: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Fixed: valueConstraintIdentity(t, "token", "1 2 3")},
-			2: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Fixed: valueConstraintIdentity(t, "token", "1   2   3")},
+			1: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Fixed: fixedConstraintForTest(t, "token", "1 2 3")},
+			2: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Fixed: fixedConstraintForTest(t, "token", "1   2   3")},
 		},
 	}
 	if err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, newContentModelAnalysis(rt.build(), unlimitedCompileContentModelWork)); err != nil {
@@ -386,8 +386,8 @@ func TestValidateContentRestrictionAllowsFixedValueIdentityMatch(t *testing.T) {
 			2: name,
 		},
 		elementRestrictions: map[ElementID]particleRestrictionElement{
-			1: {Type: simpleRef(fixtureRoot), Scope: declarationScopeNonGlobal, Fixed: valueConstraintIdentity(t, "decimal", "5.0")},
-			2: {Type: simpleRef(fixtureRestriction), Scope: declarationScopeNonGlobal, Fixed: valueConstraintIdentity(t, "integer", "5")},
+			1: {Type: simpleRef(fixtureRoot), Scope: declarationScopeNonGlobal, Fixed: fixedConstraintForTest(t, "decimal", "5.0")},
+			2: {Type: simpleRef(fixtureRestriction), Scope: declarationScopeNonGlobal, Fixed: fixedConstraintForTest(t, "integer", "5")},
 		},
 		simpleDerivations: restrictionFixtureTypes(),
 	}
@@ -564,14 +564,41 @@ func TestFollowStateChargesEachEntryWithItsGuardsAndActions(t *testing.T) {
 		}
 		work := newWorkBudget(contentModelWorkBudget, tc.budget)
 		b := &dfaBuilder{c: &contentModelCompiler{work: &work, retained: testDependencyWork()}, follow: follow, states: make(map[string]uint32), limit: 1}
-		_, err = b.followStateID(0)
+		err = b.admitFollowState(0)
 		if tc.fits {
 			if err != nil {
-				t.Fatalf("followStateID() with budget %d error = %v, want nil", tc.budget, err)
+				t.Fatalf("admitFollowState() with budget %d error = %v, want nil", tc.budget, err)
 			}
 			continue
 		}
 		expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
+	}
+}
+
+func TestSourceRowsAreNotBuiltWhenAStateIsRefusedDuringAdmission(t *testing.T) {
+	t.Parallel()
+
+	work := newWorkBudget(contentModelWorkBudget, 1_000_000)
+	one := occurrence{Min: 1, Max: 1}
+	b := &dfaBuilder{
+		c:         &contentModelCompiler{work: &work, retained: testDependencyWork()},
+		follow:    followTableOf(map[int][]int{0: {1}, 1: {2}, 2: {0}}),
+		states:    make(map[string]uint32),
+		positions: []contentParticle{elementParticle(1, one), elementParticle(2, one), elementParticle(3, one)},
+		limit:     2,
+	}
+	if err := b.normalizeFollows(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.stateID([]dfaStateEntry{{Pos: 0}}); err != nil {
+		t.Fatal(err)
+	}
+	err := b.compileSourceRows()
+	if !errors.Is(err, errContentModelStateLimit) {
+		t.Fatalf("compileSourceRows() error = %v, want the state limit at the third state", err)
+	}
+	if b.rows != nil {
+		t.Fatalf("rows = %d of capacity %d after the refusal, want none allocated", len(b.rows), cap(b.rows))
 	}
 }
 

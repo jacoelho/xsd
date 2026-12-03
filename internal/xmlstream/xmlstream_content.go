@@ -2,7 +2,7 @@ package xmlstream
 
 import "github.com/jacoelho/xsd/internal/lex"
 
-// referenceContent locates, for the current CharacterDataReference token, the
+// referenceContent locates, for the current characterDataReference token, the
 // first character that is not XML whitespace after decoding. Only references
 // update it, so text without references pays nothing; the bytes between two
 // references are literal and are walked when the next reference arrives or
@@ -19,9 +19,9 @@ type referenceContent struct {
 
 // readCharDataReference decodes one reference into the token buffer for the
 // character-data token that starts at line:column and so far has kind; the
-// token is a CharacterDataReference token from then on.
-func (p *parser) readCharDataReference(kind CharacterDataKind, line, column int) error {
-	if kind != CharacterDataReference {
+// token is a characterDataReference token from then on.
+func (p *parser) readCharDataReference(kind characterDataKind, line, column int) error {
+	if kind != characterDataReference {
 		p.reference = referenceContent{firstReference: len(p.textBuf), line: line, column: column}
 	}
 	content := &p.reference
@@ -73,18 +73,18 @@ func (p *parser) contentPos(t *Token) (line, column int) {
 		return t.Line, t.Column
 	}
 	data, line, column := t.Data, t.Line, t.Column
-	switch t.TextKind {
-	case CharacterDataText:
-	case CharacterDataReference:
+	switch t.textKind {
+	case characterDataText:
+	case characterDataReference:
 		if p.reference.found {
 			return p.reference.line, p.reference.column
 		}
 		data, line, column = data[p.reference.scanned:], p.reference.line, p.reference.column
-	case CharacterDataCDATA:
+	case characterDataCDATA:
 		if t.StartOffset == p.cdataOffset {
 			column += len("<![CDATA[")
 		}
-	case CharacterDataInvalid:
+	case characterDataInvalid:
 		return t.Line, t.Column
 	}
 	n, line, column := skipWhitespace(data, line, column)
@@ -99,18 +99,18 @@ func (p *parser) contentPos(t *Token) (line, column int) {
 // is forbidden there even when it decodes to whitespace. It returns nil for
 // literal whitespace.
 func (p *parser) outsideRootFailure(t *Token) (line, column int, cause error) {
-	switch t.TextKind {
-	case CharacterDataCDATA:
+	switch t.textKind {
+	case characterDataCDATA:
 		return t.Line, t.Column, errCDATAOutsideRoot
-	case CharacterDataInvalid:
+	case characterDataInvalid:
 		return t.Line, t.Column, errTextOutsideRoot
-	case CharacterDataText:
+	case characterDataText:
 		n, line, column := skipWhitespace(t.Data, t.Line, t.Column)
 		if n == len(t.Data) {
 			return 0, 0, nil
 		}
 		return line, column, errTextOutsideRoot
-	case CharacterDataReference:
+	case characterDataReference:
 		literal := t.Data[:p.reference.firstReference]
 		n, line, column := skipWhitespace(literal, t.Line, t.Column)
 		if n == len(literal) {

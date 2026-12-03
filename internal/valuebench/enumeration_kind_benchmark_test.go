@@ -18,8 +18,9 @@ type enumerationKind struct {
 	spec func(literals []literalText) typeText
 	// collapse reports whether a value padded with spaces still matches.
 	collapse bool
-	// covered lists sizes BenchmarkAuditStringEnumerationValidation measures.
-	covered []int
+	// audited reports that BenchmarkAuditStringEnumerationValidation measures
+	// this shape at each of auditStringEnumerationSizes.
+	audited bool
 }
 
 func enumerationKinds(tb testing.TB) []enumerationKind {
@@ -38,11 +39,11 @@ func enumerationKinds(tb testing.TB) []enumerationKind {
 			name: "string_preserve",
 			spec: func(literals []literalText) typeText {
 				return typeText{
-					Base: value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
+					Base: value.BuiltinString, ListItem: value.NoType,
 					Facets: facetText{Enumeration: literals},
 				}
 			},
-			covered: []int{8, 32, 1024},
+			audited: true,
 		},
 		{
 			// Typed path: collapse whitespace.
@@ -60,7 +61,7 @@ func enumerationKinds(tb testing.TB) []enumerationKind {
 			name: "string_maxlen",
 			spec: func(literals []literalText) typeText {
 				return typeText{
-					Base: value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
+					Base: value.BuiltinString, ListItem: value.NoType,
 					Facets: facetText{
 						Enumeration: literals,
 						MaxLength:   value.CardinalityFacet{Value: 64, Present: true},
@@ -90,7 +91,7 @@ func BenchmarkEnumerationKindValidation(b *testing.B) {
 		for _, size := range enumerationKindSizes {
 			program, id, values := enumerationKindProgram(b, kind, size)
 			requireEnumerationKind(b, kind, program, id, values)
-			if slices.Contains(kind.covered, size) {
+			if kind.audited && slices.Contains(auditStringEnumerationSizes, size) {
 				continue
 			}
 			for _, position := range []string{"first", "last", "miss"} {

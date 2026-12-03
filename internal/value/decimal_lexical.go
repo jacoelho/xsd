@@ -32,29 +32,17 @@ const (
 // decimal one.
 func rawBoundFacets(f *facetProgram, kind rawEvaluationKind) FacetMask {
 	var supported FacetMask
-	if rawNumericBoundAllowed(effectiveDecimalBound(f.lower), kind) {
+	if rawNumericBoundAllowed(f.lower.effective, kind) {
 		supported |= lowerBoundFacets
 	}
-	if rawNumericBoundAllowed(effectiveDecimalBound(f.upper), kind) {
+	if rawNumericBoundAllowed(f.upper.effective, kind) {
 		supported |= upperBoundFacets
 	}
 	return supported
 }
 
-// effectiveDecimalBound returns the bound that decides a side of a decimal
-// type, or nil for an unbounded side. A side lists the bounds of its
-// ancestors before its own, and validateDeclaredOrderedRestriction admits a
-// bound only when it restricts every inherited one, so under the total order
-// of decimals a value within the last bound is within them all.
-func effectiveDecimalBound(bounds []boundValue) *boundValue {
-	if len(bounds) == 0 {
-		return nil
-	}
-	return &bounds[len(bounds)-1]
-}
-
 func rawNumericBoundAllowed(bound *boundValue, kind rawEvaluationKind) bool {
-	if bound == nil || bound.exclusive || bound.value.kind != PrimitiveDecimal {
+	if bound == nil || bound.exclusive || bound.value.kind != primitiveDecimal {
 		return false
 	}
 	decimal := &bound.value.decimal
@@ -66,12 +54,11 @@ func rawNumericBoundAllowed(bound *boundValue, kind rawEvaluationKind) bool {
 
 // admittedRawNumericBound returns the bound rawBoundFacets admitted on a
 // side, or nil for an unbounded side.
-func admittedRawNumericBound(bounds []boundValue) *decimalValue {
-	bound := effectiveDecimalBound(bounds)
-	if bound == nil {
+func admittedRawNumericBound(side sideBounds) *decimalValue {
+	if side.effective == nil {
 		return nil
 	}
-	return &bound.value.decimal
+	return &side.effective.value.decimal
 }
 
 type integerSign bool

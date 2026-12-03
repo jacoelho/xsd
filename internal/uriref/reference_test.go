@@ -3,6 +3,7 @@ package uriref
 import (
 	"errors"
 	"fmt"
+	"runtime"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -109,8 +110,9 @@ func TestParseAndEscape(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Parse(%q) error = %v", tt.raw, err)
 			}
-			if ref.Raw() != tt.raw || ref.Escaped() != tt.escaped {
-				t.Fatalf("Parse(%q) = raw %q escaped %q, want %q/%q", tt.raw, ref.Raw(), ref.Escaped(), tt.raw, tt.escaped)
+			escaped := string(AppendEscaped(nil, ref.Raw()))
+			if ref.Raw() != tt.raw || escaped != tt.escaped || ref.EscapedLen() != len(tt.escaped) {
+				t.Fatalf("Parse(%q) = raw %q escaped %q of %d bytes, want %q/%q", tt.raw, ref.Raw(), escaped, ref.EscapedLen(), tt.raw, tt.escaped)
 			}
 		})
 	}
@@ -174,8 +176,8 @@ func TestEscapedEncodesTheCharactersXLinkExcludes(t *testing.T) {
 		if b <= 0x20 || b == 0x7f || strings.IndexByte(excluded, b) >= 0 {
 			want = fmt.Sprintf("a%%%02X", b)
 		}
-		if ref.Escaped() != want {
-			t.Errorf("Parse(%q).Escaped() = %q, want %q", raw, ref.Escaped(), want)
+		if got := string(AppendEscaped(nil, ref.Raw())); got != want {
+			t.Errorf("AppendEscaped(%q) = %q, want %q", raw, got, want)
 		}
 	}
 }
@@ -240,6 +242,23 @@ func TestReferenceFragments(t *testing.T) {
 	}
 	if ref.HasFragment() || ref.WithoutFragment() != ref {
 		t.Fatal("encoded hash was treated as a fragment")
+	}
+}
+
+func TestResolveKeepsAnEmptySegmentBeforeAFinalDotSegment(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ ref, want string }{
+		{ref: "g//.", want: "http://a/b/c/g//"},
+		{ref: "g///.", want: "http://a/b/c/g///"},
+		{ref: ".//.", want: "http://a/b/c//"},
+		{ref: "g//./", want: "http://a/b/c/g//"},
+		{ref: "g//..", want: "http://a/b/c/g/"},
+		{ref: "g/.", want: "http://a/b/c/g/"},
+	} {
+		got, err := Resolve(mustParse(t, "http://a/b/c/d;p?q"), mustParse(t, tc.ref))
+		if err != nil || got.Raw() != tc.want {
+			t.Errorf("Resolve(\"http://a/b/c/d;p?q\", %q) = %q, %v; want %q", tc.ref, got.Raw(), err, tc.want)
+		}
 	}
 }
 
@@ -343,13 +362,13 @@ func FuzzResolveKeepsInheritedComponents(f *testing.F) {
 		if g.HasAuthority && g.Path != "" && g.Path[0] != '/' {
 			t.Fatalf("Resolve(%q, %q) = %q: authority followed by a relative path", rawBase, rawRef, got.Raw())
 		}
-		if g.hasFragment != r.hasFragment || g.fragment != r.fragment {
+		if g.HasFragment != r.HasFragment || g.Fragment != r.Fragment {
 			t.Fatalf("Resolve(%q, %q) = %q: fragment differs from the reference's", rawBase, rawRef, got.Raw())
 		}
-		if !r.HasScheme && (g.HasScheme != b.HasScheme || g.scheme != b.scheme) {
+		if !r.HasScheme && (g.HasScheme != b.HasScheme || g.Scheme != b.Scheme) {
 			t.Fatalf("Resolve(%q, %q) = %q: scheme differs from the base's", rawBase, rawRef, got.Raw())
 		}
-		if !r.HasScheme && !r.HasAuthority && (g.HasAuthority != b.HasAuthority || g.authority != b.authority) {
+		if !r.HasScheme && !r.HasAuthority && (g.HasAuthority != b.HasAuthority || g.Authority != b.Authority) {
 			t.Fatalf("Resolve(%q, %q) = %q: authority differs from the base's", rawBase, rawRef, got.Raw())
 		}
 		relative := func(p Parts) bool { return !p.HasScheme && !p.HasAuthority && !strings.HasPrefix(p.Path, "/") }
@@ -529,6 +548,9 @@ func TestHasSchemeReadsTheRFC2396SchemeGrammar(t *testing.T) {
 		if got := HasScheme(tc.text); got != tc.want {
 			t.Errorf("HasScheme(%q) = %v, want %v", tc.text, got, tc.want)
 		}
+		if got := HasScheme([]byte(tc.text)); got != tc.want {
+			t.Errorf("HasScheme([]byte(%q)) = %v, want %v", tc.text, got, tc.want)
+		}
 	}
 }
 
@@ -563,6 +585,132 @@ func TestHasSchemeDoesNotAllocate(t *testing.T) {
 	for _, text := range []string{"https://example.com/schema.xsd", "schemas/root.xsd", "urn:x"} {
 		if allocs := testing.AllocsPerRun(100, func() { _ = HasScheme(text) }); allocs != 0 {
 			t.Errorf("HasScheme(%q) allocates %v times, want 0", text, allocs)
+		}
+	}
+}
+
+// segmentListDotSegmentRemoval is the rule appendMergedPath implements for
+// the path its directory and reference spell together, stated over the list
+// of segments.
+func segmentListDotSegmentRemoval(path string) string {
+	absolute := strings.HasPrefix(path, "/")
+	segments := strings.Split(path, "/")
+	last := segments[len(segments)-1]
+	if absolute {
+		segments = segments[1:]
+	}
+	var kept []string
+	for _, segment := range segments {
+		switch {
+		case segment == ".":
+		case segment == ".." && len(kept) > 0 && kept[len(kept)-1] != "..":
+			kept = kept[:len(kept)-1]
+		default:
+			kept = append(kept, segment)
+		}
+	}
+	result := strings.Join(kept, "/")
+	if (last == "." || last == "..") && len(kept) > 0 {
+		result += "/"
+	}
+	if absolute {
+		result = "/" + result
+	} else if first, _, _ := strings.Cut(result, "/"); strings.HasPrefix(result, "/") || strings.Contains(first, ":") {
+		result = "./" + result
+	}
+	return result
+}
+
+// absoluteSegmentPaths returns every absolute path of one to maxSegments
+// segments drawn from alphabet.
+func absoluteSegmentPaths(alphabet []string, maxSegments int) []string {
+	var paths []string
+	longest := []string{""}
+	for range maxSegments {
+		var extended []string
+		for _, path := range longest {
+			for _, segment := range alphabet {
+				extended = append(extended, path+"/"+segment)
+			}
+		}
+		paths = append(paths, extended...)
+		longest = extended
+	}
+	return paths
+}
+
+// mergeSplits returns each directory and reference that spell path together:
+// the directory ends at a "/" of path, or is empty when path is relative.
+func mergeSplits(path string) [][2]string {
+	var splits [][2]string
+	if !strings.HasPrefix(path, "/") {
+		splits = append(splits, [2]string{"", path})
+	}
+	for i := range len(path) {
+		if path[i] == '/' {
+			splits = append(splits, [2]string{path[:i+1], path[i+1:]})
+		}
+	}
+	return splits
+}
+
+func TestAppendMergedPathAgreesWithTheSegmentListRule(t *testing.T) {
+	t.Parallel()
+	for _, absolute := range absoluteSegmentPaths([]string{"", ".", "..", "a", "...", "b:"}, 6) {
+		for _, path := range []string{absolute, absolute[1:]} {
+			for _, hasAuthority := range []bool{true, false} {
+				want := segmentListDotSegmentRemoval(path)
+				if !hasAuthority && strings.HasPrefix(want, "//") {
+					want = "/." + want
+				}
+				for _, split := range mergeSplits(path) {
+					dir, ref := split[0], split[1]
+					if got := string(appendMergedPath(nil, dir, ref, hasAuthority)); got != want {
+						t.Fatalf("appendMergedPath(%q, %q, authority %t) = %q, want %q", dir, ref, hasAuthority, got, want)
+					}
+					if mergesAsSpelled(dir, ref, hasAuthority) && path != want {
+						t.Fatalf("mergesAsSpelled(%q, %q, authority %t) = true, want false: the merged path is %q", dir, ref, hasAuthority, want)
+					}
+				}
+			}
+		}
+	}
+}
+
+// allocatedBytes returns the bytes f allocates. Its caller must not run in
+// parallel with other tests, whose allocations it would count.
+func allocatedBytes(f func()) uint64 {
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	f()
+	runtime.ReadMemStats(&after)
+	return after.TotalAlloc - before.TotalAlloc
+}
+
+func TestResolveAllocatesInProportionToItsText(t *testing.T) {
+	const (
+		textBytes = 256 << 10
+		// Resolve writes the reference it returns into one buffer when it
+		// removes dot segments, and copies that buffer to return it.
+		bytesPerTextByte = 2
+		// The Go allocator rounds each of the two up to a page of 8 KiB.
+		roundingBytes = 2 * 8 << 10
+	)
+	for _, segment := range []string{"/", "a/", "./", "../", "a/../", "..a/", "^/"} {
+		text := strings.Repeat(segment, textBytes/len(segment))
+		for _, tt := range []struct{ name, base, ref string }{
+			{name: "base", base: "http://h/" + text + "r", ref: "a"},
+			{name: "reference", base: "http://h/a", ref: text + "a"},
+		} {
+			base, ref := mustParse(t, tt.base), mustParse(t, tt.ref)
+			allocated := allocatedBytes(func() {
+				if _, err := Resolve(base, ref); err != nil {
+					t.Fatalf("Resolve() error = %v", err)
+				}
+			})
+			if limit := bytesPerTextByte*uint64(len(tt.base)+len(tt.ref)) + roundingBytes; allocated > limit {
+				t.Errorf("Resolve with a %s of %q segments allocated %d bytes, want at most %d, %d for each byte of text and %d of rounding", tt.name, segment, allocated, limit, bytesPerTextByte, roundingBytes)
+			}
 		}
 	}
 }
@@ -603,18 +751,13 @@ func BenchmarkReference(b *testing.B) {
 			}
 		})
 	}
-	b.Run("Escaped/ASCII", func(b *testing.B) {
-		ref := mustParse(b, "schema.xsd")
-		b.ReportAllocs()
-		for b.Loop() {
-			_ = ref.Escaped()
-		}
-	})
-	b.Run("Escaped/extended", func(b *testing.B) {
-		ref := mustParse(b, "a^b")
-		b.ReportAllocs()
-		for b.Loop() {
-			_ = ref.Escaped()
-		}
-	})
+	for _, value := range []string{"schema.xsd", "a^b"} {
+		b.Run("AppendEscaped/"+value, func(b *testing.B) {
+			var escaped []byte
+			b.ReportAllocs()
+			for b.Loop() {
+				escaped = AppendEscaped(escaped[:0], value)
+			}
+		})
+	}
 }

@@ -53,8 +53,9 @@ The package graph follows capability ownership:
 | `internal/format` | Repository-internal formatting and its input/output limits |
 | `internal/lex`, `internal/vocab`, `internal/uriref`, `xsderrors` | Shared lexical facts, vocabulary, URI-reference semantics, and structured errors |
 | `internal/valuebench` | Value-program benchmarks over the `internal/value` and `internal/xsdregex` interfaces, in a package of their own so that they compile only against the interface other packages consume; test files only |
+| `internal/timeratio` | The verdict of a timing test: `WithinControls` holds the time of a workload to one and a half times the time its control workloads take together, and takes neither a duration nor a ratio; imported only by the tests of other packages |
 | `internal/corpus` | Conformance corpus file layout and grammar for tests and tools: inventory shards, observation rows and profile; read through `fs.FS` by `LoadInventory` and `LoadObservations` and formatted by `FormatRows` and `FormatProfile`; imported by no library package |
-| `internal/schema/internal/compilework` | Test-only command that compiles one schema with `schema.Compile` and reports the least analysis and dependency limits under which compilation ends other than at that limit, and whether it compiles or is rejected; built with coverage counters by `internal/schema/content_model_compile_work_external_test.go`, `internal/schema/attribute_derivation_work_external_test.go` and `internal/schema/shared_attribute_group_work_external_test.go`. No package imports it, and the module-wide guards read it as test code: it is no library file, and its use of an internal export is a test use |
+| `internal/schema/internal/compilework` | Test-only command that compiles one schema with `schema.Compile` and reports the least analysis and dependency limits under which compilation ends other than at that limit, and whether it compiles or is rejected; built with coverage counters by `internal/schema/content_model_compile_work_external_test.go`, `internal/schema/attribute_derivation_work_external_test.go`, `internal/schema/shared_attribute_group_work_external_test.go`, `internal/schema/inherited_value_constraint_work_external_test.go`, `internal/schema/union_restriction_work_external_test.go` and `internal/schema/union_member_set_work_external_test.go`. No package imports it, and the module-wide guards read it as test code: it is no library file, and its use of an internal export is a test use |
 | Root `xsd` | Sources, options, engines, and sessions delegated to their owners |
 | CLI, WASM, browser, and local web adapters | Wire translation, product composition, and process lifecycle |
 
@@ -92,7 +93,7 @@ The principal state machines are deliberately linear or owner-local:
 | Engine session pool | normalize -> checkout or allocate -> validate -> reset -> retain or drop | At most the idle sessions `SessionPool` holds, each within the session retention policy; concurrent calls never wait; a panic drops the checked-out session, because resetting and publishing it would put a defer on every pooled call, and the next call allocates a session instead; a zero or nil `Engine` fails with `validation.session` after normalization |
 | Validation session | idle -> guarded document -> semantic or syntax-only processing -> reset -> idle | Overlap, and a zero or nil `Session`, fail with `validation.session` before input; every exit, a panic of the caller's reader included, resets the session before releasing the guard. The reset rebuilds document state from literals, so the session validates the next document whatever ended the last one |
 | Element start | reader frame admitted -> parent content advanced, start assessed -> on the XML stack -> identity and attributes assessed | A failure ends the document and nothing is restored: the session is reset before it validates again. Semantic stop keeps the element on the XML stack to finish parsing |
-| Schema source input | reading -> ended or failed -> finished (Finish or Discard) | One phase field; the frozen result is the only post-finish read; close failures join the read failure |
+| Schema source input | reading -> ended or failed -> finished (Finish or Discard) | One phase field; the frozen result is the only post-finish read; close failures join the read failure. The schema loader opens a source only in `acquireSource`, which ends the input on every exit, a panic of the source's reader or closer included, so an opened source is closed exactly once |
 | XML stream | reset -> borrowed token -> advance/invalidate -> EOF/error -> detach | Borrowed bytes never survive advance; only token-boundary EOF is success. A document error from `Reader.Next`, `Reader.Start` or `Reader.MatchEnd` ends the input through one transition: the failed reader answers `Reader.ErrorPos` and `Reader.DiagnosticPos`, holds no token and no namespace binding, and rejects every further token transition as misuse until `Reader.Reset` or `Reader.Detach` |
 | Namespace frame | admitted by `Reader.Start` -> matched end -> popped | The opaque top-frame capability is the sole pop authority; a consumer that rejects an element ends the document instead of removing its frame |
 | Schema publication | mutable build -> validate -> consume/seal | Validation preserves build data; work stays charged; successful consumption is the only commit |
@@ -131,13 +132,14 @@ only the detailed module and flow sections reached by that route.
 | Public compile, validation, source, option, or session behavior | root `compile.go`, `session.go`, `source.go` | root `xsd` interface; delegated policy remains internal | Public examples/tests, `xsderrors`, option normalization, affected capability |
 | Diagnostic category, code, aggregation, location, or presentation | `xsderrors/errors.go` | `xsderrors` | Every constructor caller and public diagnostic tests |
 | Source opening, closing, resolution, identity, URI composition, or byte accounting | `internal/source`, `internal/uriref` | `internal/source` for acquisition; `internal/uriref` for valid references | Compiler graph loading, source tests, import-graph enforcement |
-| XML syntax, positions, buffering, borrowed data, or declaration policy | `internal/xmlstream`, `internal/lex` | `internal/xmlstream` | Compile, validate, format consumers; stream boundary tests; parser fuzz/benchmarks |
+| XML syntax, positions, buffering, borrowed data, or declaration policy | `internal/xmlstream` | `internal/xmlstream` | Compile, validate, format consumers; stream boundary tests; parser fuzz/benchmarks |
+| XML name, character, or whitespace classes; whitespace normalization, list fields, or QName splitting | `internal/lex` | `internal/lex` | Stream name scanning (`internal/xmlstream`), value lexical admission (`internal/value`), regex name escapes and character admission (`internal/xsdregex`), schema, validate, and format callers; name-class and datatype corpus; `internal/lex` benchmarks |
 | Namespace admission or lookup | `internal/xmlstream` | `internal/xmlstream` | Stream lifetimes, compile/validate/format callers, namespace churn benchmarks |
 | Schema syntax, graph planning, component semantics, or compilation budgets | `internal/schema` | `internal/schema` | `schemaBuild`, conformance corpus, publication, focused compile benchmarks |
 | Published components, complex derivation, wildcards, substitution, or content algorithms | `internal/schema` | `internal/schema` | Both compile and validate callers, publication corruption/alias tests, schema/validation benchmarks |
 | Simple-type derivation, lexical admission, facets, or value equality | `internal/value` | `internal/value` | Schema literal admission, instance validation, datatype corpus, value and `internal/validate` benchmarks |
 | Element/attribute/content/XSI/identity behavior, recovery, or reusable-session state | `internal/validate` | `internal/validate` | Schema reads, public validation tests, corpus, race tests, affected allocation benchmarks |
-| Formatting | `internal/format` | `internal/format` | Shared stream/namespace contracts, WASM adapter, writer failure tests |
+| Formatting | `internal/format` | `internal/format` | Shared stream/namespace contracts, WASM adapter, writer failure tests, round-trip fuzz target |
 | WASM, worker, page, or local-server lifecycle | `cmd/wasmxsd`, `web/js`, `cmd/xsdweb` | The narrowest listed adapter | Tagged response tests, worker generation/timeout tests, browser integration |
 | A finite limit or retained allocation | Declaring option/constant, then allocating symbol | The module that first admits or retains the work | Below/at/above-limit tests, rollback/reset, opposing-shape allocation and retention evidence |
 
@@ -166,16 +168,19 @@ remain below schema and validation packages.
 ### `internal/source`
 
 `internal/source` owns schema source primitives (bytes, opener, file), bounded
-acquisition, resolver adaptation, built-in local/generic fallback, resolution
-context, and source identity (`Key`). It owns no XSD vocabulary or graph policy.
+acquisition, consulting the custom resolver and its miss rule, built-in
+local/generic fallback, resolution context, and source identity (`Key`). It
+owns no XSD vocabulary or graph policy.
 
 - `Source.OpenInput` is the only opening path and `Source.ResolveFrom` the only
   reference-resolution path. `internal/schema` has one source-loading path that
   must not bypass or duplicate either.
 - Content identity is `ReadResult` byte count plus SHA-256, compared by
   `internal/schema` across reopenings: a collision-resistance assumption, not
-  exact equality. `Source.StaticContent` exposes the same identity of an
-  in-memory source without opening it; it applies no byte limit.
+  exact equality. `Source.SharesContent` is the one proof of equal content
+  that reads nothing: two in-memory sources over the same bytes, which a
+  source and a copy of it are and non-empty sources built by separate
+  `Bytes` calls never are.
 - Resolver spelling and built-in fallback capability are tracked separately
   (`ReferenceBase`); a valid reference a backend cannot represent is an
   unavailable optional hint, not an error. A custom resolver is consulted for
@@ -183,9 +188,62 @@ context, and source identity (`Key`). It owns no XSD vocabulary or graph policy.
   base in scope, its base spelling is empty and the call is still made
   (`TestResolverIsConsultedWhenXMLBaseCannotBeComposed`). The built-in
   fallback has two outcomes for an admitted reference, an identity or
-  unavailable (the empty string); `net/url` is a projection that narrows what
-  the fallback represents and never rejects. `ReferenceBase.WithXMLBase` fails
+  unavailable (the empty string), and never rejects; `uriIdentity` states
+  which authorities it represents. `ReferenceBase.WithXMLBase` fails
   only when `uriref` breaks its `Resolve` contract, an `internal.invariant`.
+- A composition costs time and memory linear in the bytes of the base and the
+  reference, whatever path segments those bytes spell, so this module composes
+  only on request and keeps no base, and neither it nor `uriref` lists the
+  segments of a path: each writes its result once, into the buffer it removes
+  the dot segments in (`removeURLDotSegments`, `appendMergedPath`). A
+  reference beside a local file is put in normal form in such a buffer, which
+  is on the stack up to 4 KiB of escaped text, and written once behind its
+  directory (`normalLocalReference`, `localReferenceAbove`). The path
+  cleaner of the standard library cleans that directory alone, and
+  `directoryAbove` climbs the cleaned directory by its separators, so a
+  parent segment costs no write; a reference spelled in its normal form
+  beside a file without a directory is read as spelled and copies nothing.
+  The local path a custom resolver receives is joined as one string that the
+  cleaner copies only when it changes it (`localReferenceUnder`). What
+  follows a cleaned path, the separator of a directory, a query or the rest
+  of a base, is written with it in one write (`localPathText`). A canonical
+  local path is canonicalized again without a write
+  (`canonicalLocalName`): the cleaner is given a path without the `./`
+  that keeps it a local name, which it would copy the path to remove, and
+  the result is the text of the argument wherever the argument spells it.
+  So the key of a composed target is that target, the directory of a
+  composed base is read as it is (`directoryAbove`), and a join writes the
+  `./` its path needs in its own write (`joinedLocalPath`).
+  `ReferenceBase.CompositionBytes` is the size of a base and a reference in
+  the resolver spelling and again in the built-in one, as XLink escaping
+  lengthens it, which the schema loader charges to its reference text budget
+  before it calls `WithXMLBase` or `ResolveFrom`. Which base the built-in
+  backends compose a reference with is one decision (`builtinBase`) that the
+  composition and its charge both read, so a base is never read uncharged
+  (`TestCompositionBytesCountBothSpellingsOfTheBaseAndTheReference`). The
+  bytes a composition may allocate for each byte charged are published in
+  [Compilation](docs/RESOURCE_LIMITS.md#compilation), with the writes of
+  each spelling that each way of resolving a composition makes
+  (`TestACompositionWritesEachSpellingAsOftenAsPublished` holds each
+  resolver count by itself, in a row whose text is long in that spelling
+  alone, and a built-in count by itself only beside a composed directory and
+  beside the rest of a base: the others are what the bytes of a row leave
+  above its resolver count, as the row of the test in
+  [Tests And Enforcement](#tests-and-enforcement) says;
+  `TestAnEnumeratedCompositionAllocatesInProportionToItsCharge` holds the
+  bound for the compositions generated from the parts of a source name and a
+  value that reach each way a composition is resolved, and
+  `FuzzACompositionAllocatesInProportionToItsCharge` for the compositions
+  the fuzzer makes from a sample of them). `ResolveFrom` hands
+  the custom resolver the base and the location as they are and composes only
+  the built-in spelling of the location, which is the key of the document it
+  names and is not canonicalized again (`TestABuiltinTargetIsItsOwnKey`;
+  `FuzzResolveFromAdmittedReferences` holds it, and that a key is its own
+  key, for the names and references it generates). What it allocates is
+  therefore bounded by the built-in part of the charge alone, which is how
+  both measure it: the resolver spelling of a base can be a few
+  bytes beside a built-in spelling of any length, where the path cleaner
+  and the URI normal form remove different segments.
 - `Source.ResolveFrom` marks a failure of the custom resolver by its origin
   (`ResolverFailure`): the error the resolver returned, or its answer of a
   source without a name. The schema loader reports a marked failure as
@@ -200,13 +258,58 @@ context, and source identity (`Key`). It owns no XSD vocabulary or graph policy.
   derives the bound from `MaxSchemaSourceBytes` and the remaining
   `MaxSchemaTotalBytes`, names and locates the limit and joins the source's
   errors to it.
-- `Key` and the built-in fallback canonicalize one spelling of a URI, the
-  XLink-escaped one, so a source named `urn:doc:é` is the document a
+- `Key` and the built-in fallback give a URI one identity spelling
+  (`uriIdentity`): its XLink-escaped spelling in the normal form of RFC 3986
+  section 6.2.2, which this module writes from the components `uriref`
+  parsed. A source named `urn:doc:é` is therefore the document a
   `schemaLocation="urn:doc:é"` resolves to
-  (`TestAReferenceSpelledAsASourceNameResolvesToItsKey`). Source names that
-  differ only by that escaping, such as `urn:a b` and `urn:a%20b`, are
-  therefore one identity, and different content under them is a
-  `schema.reference` error.
+  (`TestAReferenceSpelledAsASourceNameResolvesToItsKey`), and source names
+  that differ only by that escaping, such as `urn:a b` and `urn:a%20b`, are
+  one identity, under which different content is a `schema.reference` error.
+  Only the ASCII letters of a host change case, user information is
+  normalized like a path, and a source name that is not a URI reference is
+  its own key. The built-in backends represent no authority whose port is not
+  decimal digits, or whose host holds a colon outside an IP literal or an
+  escaped ASCII character
+  ([I-053](docs/spec/INTERPRETATIONS.md#i-053--a-reference-the-built-in-backend-cannot-represent-is-an-unavailable-hint)).
+- A file URI names a local file when its normal form has no host or the host
+  `localhost`, no query or fragment, and no escaped `/` or NUL in its path.
+  Its identity is then that file's path, which `uriIdentity` decodes from the
+  normal form. The normal form decides it and the spelling never does, so
+  `file:///d/x%2Fy/../b.xsd` is `/d/b.xsd`, the file an include of it opens
+  (`TestAFileURINamesALocalFileByItsNormalForm`,
+  `TestIncludeOpensTheLocalFileItsNormalFormNames`).
+- A reference without a scheme beside a local file is a file URI reference
+  and names what it names beside the file URI of that file
+  (`normalLocalReference`): with an authority or an absolute path it is
+  the file URI it spells, and a relative path is the path `uriref` composes
+  in the normal form `uriIdentity` gives it, so the dot segments it spells
+  are removed before the ones its escapes spell, and a parent segment removes
+  an empty segment or one that holds an escaped `/`. Only the directory of
+  the file stays a local path, which a parent segment that leaves the
+  reference climbs as the path cleaner of the standard library does.
+  `decodedLocalPath` is the one place that refuses a path for an escaped
+  `/` or NUL, and it reads only a normal form
+  (`TestAReferenceBesideALocalFileNamesAFileByItsNormalForm`;
+  `FuzzResolveFromAdmittedReferences` compares each reference it generates
+  beside a path and beside the file URI of that path).
+- An `xml:base` beside a local file leaves the base it leaves beside the
+  file URI of that file: one normal form (`normalLocalReference`) gives a
+  location its document (`resolveLocalDocument`) and an `xml:base` its
+  base (`resolveLocalBase`). A base that is a local file is its path. A
+  base that holds a query, or whose normal form keeps an escaped `/` or NUL,
+  is no local file and stays what the URI is (`fallbackBase`): the local
+  directory its path reaches and the path under it, escaped and in normal
+  form with its empty segments. It is the document of no reference, and a
+  reference with a path composes with it through the same normal form, so
+  `b.xsd` under `a//../?q` is `a/b.xsd`, `../b.xsd` under `a//?q` is
+  `a/b.xsd` and `../b.xsd` under `x%2Fy/` is `b.xsd`. The spelling a custom resolver receives (`resolverBase`)
+  decides no built-in target. An `xml:base` whose authority names another
+  host, or has no path, leaves the built-in backends no base beside a local
+  file (`TestAReferenceBesideALocalFileNamesWhatItNamesBesideTheFileURI`
+  and `FuzzResolveFromAdmittedReferences` compare each reference under
+  `xml:base` values beside a path and beside the file URI of that path;
+  `TestIncludeUnderAnXMLBaseThatIsNoLocalFileOpensTheFileItNamesBesideTheFileURI`).
 
 ### `internal/uriref`
 
@@ -217,13 +320,15 @@ RFC 2396 section 5.2 with the five repairs of
 one changes an RFC 2396 Appendix C result, a reference with an empty path
 keeping the base path. `Reference.Raw` is the
 datatype value (`internal/value`) and custom-resolver spelling;
-`Reference.Escaped` is the spelling `internal/source` canonicalizes for source
+`AppendEscaped` writes the spelling `internal/source` canonicalizes for source
 identity (`Key`) and for the built-in fallback, so the characters XLink
 escaping encodes decide which source names are one identity
 (`TestKeyOfANameEqualsKeyOfItsPercentEncodedSpelling`). Local source names and
 Unix paths never enter `Reference`; a scheme-bearing source name is parsed as
 a URI base and for its key. `HasScheme` is the one reading of the scheme
 grammar: `internal/source` classifies a source name as local or URI with it.
+`IndexDotSegment` is the one reading of a dot segment, which composition and
+identity each remove by their own rule.
 
 `Check`, which admits anyURI literals for `internal/value` and
 `internal/schema`, accepts exactly the references `Parse` accepts, including
@@ -246,11 +351,16 @@ schema owns facet admission, final constraints and schema-use policy.
 `MaxSchemaDependencySteps` bounds loading, planning, registration and
 resolution, and the records compiled components retain: content-model
 particles and models, compiled content-model tables, attribute-use sets and
-wildcard namespaces. `MaxContentModelAnalysisSteps` bounds the content-model
-work of the whole compilation, and through the work spent on one model the
+wildcard namespaces. It also bounds how often the compiler reads a long
+namespace name: `nameInterner` charges each lookup of a namespace name,
+for the name of a declaration, a reference, an identity XPath name test, a
+wildcard namespace or a namespace a literal names, one step for each 4 KiB
+of the name, and `compiler.referenceQName` charges its import check the
+same. `MaxContentModelAnalysisSteps` bounds the content-model work of the
+whole compilation, and through the work spent on one model the
 heap its automaton construction uses. `MaxSchemaPatternAnalysisSteps` bounds
-the steps `internal/xsdregex` spends building tables for the distinct pattern
-texts of the whole compilation. [RESOURCE_LIMITS.md](docs/RESOURCE_LIMITS.md)
+the steps `internal/xsdregex` spends building character sets and tables for
+the distinct pattern texts of the whole compilation. [RESOURCE_LIMITS.md](docs/RESOURCE_LIMITS.md)
 gives the bound per step. The admission comment above `appendWildcard`,
 `appendModelParticles` and `contentModelCompiler` state what is charged when a
 record is retained. Spent work is never refunded, and the builtin components
@@ -276,7 +386,13 @@ name) and `Schema.ResolveSymbols` (from the same name and the symbols the
 reader read with it, returning what `ResolveName` would without the lookups),
 and it renders every
 attribute and element diagnostic name through `Quoted`, as one expanded
-name. The zero value is the absent name.
+name. The zero value is the absent name. A `RuntimeName` holds the ID of its
+namespace whenever the name table interns that namespace, whether or not the
+schema knows the local name, so an identity name test and a wildcard
+(`WildcardView.Allows`) find and compare a namespace by ID and read no
+namespace name. A namespace the schema does not intern has an ID no
+namespace takes: it is in no wildcard's list and is not the one `##other`
+excludes.
 
 Content-model checks follow
 [I-026](docs/spec/INTERPRETATIONS.md#i-026--element-declarations-consistent-counts-declarations),
@@ -318,8 +434,9 @@ Rejected Alternatives). A `schema.limit` failure raised after loading and
 outside every component is set-wide: target-context planning locates it at
 the document being added or whose references it is walking, and the rest at
 the first explicit root document by name. Loading locates its dependency
-charge at the reference being resolved and a `MaxSchemaReferences` failure at
-the document whose references exceed it. The loader's two requests own load
+charge at the reference being resolved, its reference text charge at the
+element whose `xml:base` or `schemaLocation` it composes, and a
+`MaxSchemaReferences` failure at the document whose references exceed it. The loader's two requests own load
 locations: `schemaReferenceRequest.locate` places a failure to resolve a
 reference at that reference, and `schemaSourceRequest.locate` places a
 failure to obtain or admit a source (open, read, close, `MaxSchemaSources`,
@@ -432,7 +549,10 @@ Compilation reads as admitted resolved QNames, occurrences, `use` modes, a
 facet's size, whiteSpace mode, compiled pattern and fixed flag, booleans,
 forms, block and final sets, the schema defaults, a wildcard's namespace
 syntax and processContents mode, and the `schemaLocation` and `xml:base`
-references. No attribute value is parsed a second time. `##targetNamespace`
+references. No attribute value is parsed a second time, and white space is
+collapsed once, where the schema reader builds the attribute
+(`normalizeSchemaAttribute`), so `uriref` receives `xml:base` and every
+anyURI attribute collapsed. `##targetNamespace`
 stays symbolic in an admitted wildcard, because a chameleon document compiles
 once per target namespace it adopts. A compiled wildcard holds its namespace
 constraint in one of three forms (Structures §3.10.1): any, the negation of
@@ -453,6 +573,11 @@ or field, after every syntax diagnostic. A `default`, `fixed` or enumeration
 compiles and the tag's namespace scope is gone; the tag copies the default
 namespace and the binding of each prefix those values spell
 (`valueNamespaces`), and compilation resolves the values from that copy.
+The copy holds, with each binding, the number the document's reader gives the
+namespace declaration (`valueBinding`, `Reader.NamespaceDeclaration`), so
+the parser tells declarations apart without reading a namespace name,
+whatever the number of tags and values under one and however often a nested
+declaration shadows it.
 
 `internal/schema`, `internal/value` and `internal/validate` export only
 identifiers consumed outside their package: for schema the published read
@@ -484,20 +609,61 @@ Contracts `internal/validate` relies on:
   the failed start as an internal invariant. A simple-type start carries none.
 - `TypeStart.EmptyAttributesComplete` owns the rule that an element with no
   attributes needs no attribute validation: its type requires no attribute
-  and supplies no default or fixed value.
+  and supplies no default or fixed value validation can observe.
+- `AttributeUseSetRead.AbsentValueSlots` owns which default and fixed values
+  an element start reads for the attributes the element omits: those
+  validation can observe. The ID and IDREF tables observe a value that carries
+  document identity. An identity-constraint field observes any other value,
+  when a field path of the schema can select the attribute's name and a
+  selected node awaits its fields at a base depth from which an attribute
+  field path of the schema reaches the element; the session passes that last
+  fact as the argument, from `identityEvaluation.awaitsAttributeFields`,
+  which reads the base-depth window of attribute field dispatch. A field
+  path that names the attribute observes its value. A path that ends in `*`
+  or `p:*` observes two values of an element and no more, because a field
+  that selects a second node is in error whatever it selects after it
+  (cvc-identity-constraint clause 3): `attributeFieldObservers` counts the
+  uses that give every element of the type a value, written or absent, and
+  lists a use that only such tests select while fewer than two of the uses
+  before it are selected by every one of those tests. It reads the dispatch
+  index, which holds a `p:*` test under the ID of its namespace, and no
+  name, so a use costs the same whatever the length of its namespace name.
+  Publication lists a slot only for an observer, so an element start visits
+  neither a required use nor a value nothing reads.
+- `Schema.TypeDerivation` answers the derivation check of an `xsi:type` from
+  the published index and takes no caller state, so a session holds none. A
+  complex or restriction step is an interval comparison. A union base is one
+  binary search over the members a derivation can pass through from it, which
+  publication orders by pre-order number and prunes to disjoint intervals
+  (`unionMemberLists`); no query reads a member list. The lists are a second
+  copy of the members, since the value program keeps them in the order a
+  value is tried against them; unions of one member set share one list, and
+  a restriction without facets has the list of the union it restricts. A
+  member that is itself a union without facets is a build defect: the
+  compiler replaces it by its members (`appendFlattenedUnionMember`).
 - `Schema.NextContent` is the whole child step: it selects the child's
   assessment and, when a particle accepts the child, advances the parent's
   `ContentState` and marks its `xs:all` term in the caller's `ContentScratch`
   in the same call. A child no particle accepts leaves both as they were,
   which `ExpectedContent` and the lax recovery of that child read.
-- `AttributeUseSetRead`: ordered required and value-constraint slots and
-  `HasIDUse`; XSI value constraints are omitted ([I-007](docs/spec/INTERPRETATIONS.md#i-007--xsi-attribute-uses-and-psvi-contributions)).
+- `Schema.CompleteContent` decides an element end from the `ContentState`
+  alone, in work that does not depend on the content model: a DFA state is
+  its row and occurrence count, and an `xs:all` state counts the terms that
+  accepted a child and the required ones among them, which the step adds as
+  it marks a term. The term marks are read by the step, which refuses a term
+  twice, and by `ExpectedContent` on the failure path.
+- `AttributeUseSetRead`: ordered required slots, the absent-value slots of
+  the bullet above, and `HasIDUse`; XSI value constraints are omitted ([I-007](docs/spec/INTERPRETATIONS.md#i-007--xsi-attribute-uses-and-psvi-contributions)).
   `DeclaredUse` answers a name with the slot of its use and a
   `DeclaredAttributeUse`: the type, whether it is unavailable, its
   `value.InputRequirements`, and whether the use fixes a value. Publication
   packs those type facts into the padding of the use record, so an attribute
   occurrence looks up no type and the schema retains nothing more. The fixed
-  value and the rest of a use are read by slot (`FixedValue`, `UseAt`).
+  value and the rest of a use are read by slot (`FixedValue`, `UseAt`). A
+  derived type holds a record for every use it inherits, so the record holds
+  what an occurrence reads and a pointer to the value constraint, of which
+  the schema keeps one read for all the uses that share it; a use's name is
+  formatted on failure from the diagnostic names (`DiagnosticAttributeName`).
 - Value constraints carry an owner-typed cache, application text and a
   namespace projection; under a changed `xsi:type`, validate revalidates the
   text locally.
@@ -560,21 +726,64 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   while reading the facet, so the diagnostic names the literal; the
   valid-restriction clauses against inherited bounds and the
   lower-versus-upper and fixed-facet checks belong to `Builder.Complete`'s
-  restriction derivation, located at the simple type.
-  `Builder` charges every retained allocation of a completed type, including
-  the facet entries inherited from its base, against `MaxStorageBytes`
-  (`ErrStorageLimit`); `internal/schema` derives that budget from
-  `MaxSchemaTotalBytes` and `MaxSchemaInstantiatedNodes`. A restriction that
-  adds nothing on a side shares its base's entries. A type checks only the
+  restriction derivation, located at the simple type. The lower-versus-upper
+  check covers the pairs that hold a bound the step declares, because the base
+  proved the others when it completed; a step that declares no bound compares
+  none.
+  `Builder` charges every retained allocation of a completed type against
+  `MaxStorageBytes` (`ErrStorageLimit`); `internal/schema` derives that budget
+  from `MaxSchemaTotalBytes` and `MaxSchemaInstantiatedNodes`. A type holds
+  the last pattern group a value must match, and each group names the group
+  before it (`patternGroup`). A restriction declares at most one group
+  (`FacetSpec.Patterns`) and retains only that one, every type derived from a
+  base shares the base's groups, and
+  the patterns of a restriction chain cost storage linear in its depth. A
+  value is matched against every group, a base's before those a restriction
+  adds, so the group that first fails or exhausts the pattern budget does not
+  depend on how the groups are stored. A restriction of a union shares the
+  union's member IDs, which no type writes once it is committed, and reads
+  its base in place of them: the identity it carries and its need of a QName
+  resolver are the base's, and `Truncate`, `SealKeeping` and the compiler's
+  reachability walk reach the members through the union that declares them
+  (`typeDef.declaredMembers`). The compiler's derivation record names the
+  same member IDs (`ConstructorUses.Members`), so a restriction of a union
+  costs no work and no allocation that grows with the union, and
+  `MaxSimpleUnionMemberEntries` counts the members of union definitions
+  alone. A union that names such restrictions as member types reads the list
+  they share once (`appendFlattenedUnionMember`): for each member type that
+  is a union without facets it finds the union that declares the list
+  (`unionMemberListOwner`), one step of `MaxSchemaDependencySteps` for each
+  restriction between the two, and reads the list for the first member type
+  that leads to that union only. A type keeps
+  on each side of its
+  range the nearest declared bound of each kind, inclusive and exclusive
+  (`sideBounds`), each the record of the step that declared it, so the bounds
+  of a restriction chain cost storage linear in its depth. A value is ordered
+  against one bound a side, the nearest declared. `Builder.AdmitBound` admits
+  a bound literal as a value of its base, or as a restatement of the base's
+  exclusive bound of its facet, and the order is transitive, so a value within
+  the nearest bound is within every bound declared before it. That holds for
+  `xs:time` too, whose literals are admitted by value although its
+  same-side restriction clause orders them by un-wrapped time. The earlier
+  bound of the other kind is kept for restriction derivation, where a fixed
+  facet and a restated exclusive bound name a bound by its kind. A type
+  checks only the
   enumeration of the nearest step that declares one, and its diagnostic lists
   that step's literals: every literal of a step is a value of its base, so a
   value equal to one satisfies each enumeration the base inherits. A sealed
   program keeps of an enumeration literal its equality key and its canonical
   text, not the
   evaluation record: membership compares keys, by lookup in a group of eight
-  or more literals, and diagnostics list the text. The charge for a literal is
+  or more literals, and diagnostics list the text. A list value builds its
+  key as its items are accepted and keeps no record of them, and only while an
+  enumeration can accept it: a list of more items than every list literal of
+  the enumerations that apply builds none
+  ([RESOURCE_LIMITS.md](docs/RESOURCE_LIMITS.md), Validation). The charge for a literal is
   96 bytes, its text and its key; the charge for a bound is its compiled
-  record and twice its text.
+  record and twice its text; the charge for a pattern facet is the references
+  the type holds, a group header and a pointer for each pattern, and never the
+  pattern's own bytes, which `internal/schema` charges to
+  `MaxSchemaPatternRetainedBytes`.
   One order and one equality relate two values of a primitive wherever they
   are related: an instance value against a bound, enumeration, fixed values
   and identity constraints, and a literal in restriction derivation. The order
@@ -586,9 +795,11 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   I-047 in `docs/spec/INTERPRETATIONS.md`), except that the same-side
   restriction clause orders `xs:time` bounds by un-wrapped time
   (`compareDerivationBounds`). Restriction derivation returns the effective facet
-  program, and the compiler does not reconstruct that merge. `FacetAllowed`
-  is the only facet-applicability rule for schema admission, value
-  construction, and diagnostics.
+  program, and the compiler does not reconstruct that merge.
+  `allowedFacetMask` is the only facet-applicability rule for schema
+  admission, value construction, and diagnostics; `Builder.FacetAllowed`
+  answers it for a completed base type, so the schema compiler carries
+  neither the variety nor the primitive of a restriction base to ask.
 - **Inputs.** Every entry (`Program.Validate`, `Program.ValidateBytes`,
   `Builder.Validate`, `Builder.AdmitEnumeration`, `Builder.AdmitBound`) takes
   UTF-8 XML 1.0 character data that `internal/xmlstream` read: instance values
@@ -657,9 +868,9 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   type that declares a pattern, sized by the largest pattern matched and
   discarded with the builder, so a literal allocates none of its own. A
   facet literal and a value constraint are each evaluated and charged once.
-  Publication audits element and attribute value
-  constraints structurally (shape, QName context, resolved-name proof
-  membership) and never re-evaluates them. The
+  Publication audits the shape of element and attribute value constraints
+  (owner type, untyped mixed text) and never re-evaluates
+  them or reads their text once per use. The
   account is passed by pointer from its owner at each call and never
   snapshotted, so the XSI identity path receives `EvaluationLimits` built from
   the live session, not from `identityEvaluation.limits`. Each match runs with
@@ -692,15 +903,70 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   Each validated `Value` carries its own ID/IDREF projections, recorded even
   when no identity constraint asked for a value. Static metadata cannot
   replace them.
-- **QName resolution.** `ExpandedName` is both the `QNameResolver` result and
-  the QName/NOTATION payload. Compilation and document
+- **QName resolution.** `ExpandedName` is the `QNameResolver` result. A
+  QName or NOTATION atom keeps its two names (`atomName`) and, beside them,
+  the namespace ID its resolver returned (`atomicValue.namespaceID`), which
+  enumeration lookup and the list builder compare; a published `Value` keeps
+  no ID. Compilation and document
   assessment supply resolvers under that one contract. Value revalidates the
-  result and owns the NOTATION declaration check.
+  local name and owns the NOTATION declaration check. The namespace name is
+  the resolver's: every one a resolver returns was decoded by an
+  `xmlstream.Reader`, which rejects a namespace declaration that is not UTF-8,
+  so value does not validate it. A `Value` holds the namespace names its
+  resolver returned and copies none: a QName or NOTATION atom keeps its
+  namespace and local name apart, and a list writes each such item by the
+  number of its namespace among the distinct ones it links
+  (`valueNamespace`, `listNamespaces`). Only `Value.DiagnosticText` and
+  `Value.IdentityKey` write a namespace name, when called. A value that
+  holds a namespace name has no canonical text: `Value.CanonicalText` is
+  empty for it, since no text free of a namespace context stands for the
+  value, and nothing compares or applies such a value as text. A diagnostic
+  reads `DiagnosticText`, which writes every name `{namespace}local` and
+  builds no more than `diagnostictext.Quote` shows.
+  A resolver may identify the namespace it returns
+  (`ExpandedName.NamespaceID`): equal non-zero IDs name one namespace and
+  different ones different namespaces. Enumeration lookup, the numbering of a
+  list and the NOTATION and `xsi:type` lookups then compare IDs, so the work
+  for a value does not grow with the length of its namespace names. A
+  session's resolver (`session.lookupNamespace`) returns the symbol the
+  reader keeps on the binding when the name table interns the namespace, and
+  otherwise `Schema.ScopedNamespaceID` of the number the reader gives the
+  name among those in scope (`Reader.ScopedNamespace`). The compiler's
+  resolver (`literalNames`) returns the symbol too: it interns the namespace
+  the first time a default, fixed or enumeration value names a namespace
+  declaration of its document, once for each declaration, and the name counts
+  toward `MaxSchemaNames`. The reader of the document says which declaration
+  binds a prefix (`Reader.NamespaceDeclaration`), so a declaration that a
+  nested one shadows is interned once, however often it comes back into scope. Compiling a value of names therefore reads no
+  namespace name for an item, and the IDs of a schema's literals are those a
+  session returns. A resolver identifies no namespace for the `xml` prefix in
+  an instance, which no reader binding supplies; value then finds that
+  namespace by its name, in `listNamespaces.rest` and
+  `namespaceTable.numbers`.
 - **Equality.** Equality uses the value space (`Value.Equal`, `IdentityKey`).
   Text projections never define equality, and duration has no canonical form.
   Fixed-value checks (validate-owned) and schema value-constraint identity checks
   compare typed constraints with `Value.Equal` only; canonical text is compared only when a
   constraint has no value type.
+  A list numbers the distinct namespace names of its QName and NOTATION items
+  in order of first occurrence. Equal lists number alike, so equal identity
+  text and equal names in order agree with item-by-item equality, and an
+  identity key holds each distinct name once.
+- **Enumeration namespaces.** A program numbers the distinct namespace names
+  of the QName and NOTATION values among its enumeration literals
+  (`namespaceTable`). `Builder.AdmitEnumeration` is the only writer and
+  charges each name to the storage budget once, when it interns it. An
+  enumeration key and the text a literal retains for diagnostics name a
+  namespace by that number, so the program holds each name once and a value
+  under an enumeration copies none: a value whose namespace has no number
+  equals no literal. The numbers never reach `Value`; identity and canonical
+  text are independent of the program.
+  `Builder.AdmitEnumeration` requires the resolver to identify every
+  namespace of a literal and fails with `ErrMetadata` otherwise, so every
+  name in the table has an ID, the table finds a name it holds by that ID
+  when it interns a literal, and a value whose resolver identified its
+  namespace is found among the literals by ID. The compiler's IDs are name
+  table symbols, so the names count toward `MaxSchemaNames`.
   A retained `Value` stays valid after its scratch is reused or reset.
 - **Patterns.** Pattern syntax, the fixed compile bounds and the match work
   unit belong to `internal/xsdregex`; the match work unit is defined on
@@ -727,6 +993,17 @@ compile-bound failure as `schema.limit`. The state bound charges a counted
 repeat as if unrolled, whether or not it compiles to a counter; the
 `compileLimits` doc comment owns how that bounds every match-time state set.
 It never limits input length.
+Set algebra is metered where it runs: the union, intersection, subtraction and
+complement of `ranges.go` each take a step budget and spend the ranges they
+read before reading them, so a parse cannot call one uncharged. The
+constructors that take no budget, and the unlimited budget, build only the
+package's fixed sets, and only the charged union and subtraction name the
+kernels that do their work (`mergeRangeSets`, `subtractRange`), which take
+none; `TestSetWorkAlwaysHasABudget` fails a function
+that uses one or creates a budget without being listed there. A character
+class holds each escape set it names once, however often the class names it. A pattern over the fixed set-step
+bound is a limit failure, because its sets, unlike a table, cannot be left
+unbuilt.
 A pattern has one matcher, chosen at compile time from the pattern text alone.
 For a pattern other than a literal, Compile first builds the deterministic
 automaton as a table under three further fixed bounds (unrolled states, table
@@ -736,8 +1013,9 @@ error and compiles to the run-length matcher or an NFA, which accept the same
 language. A table match reads each character once, needs no scratch, and costs
 at most twice the input bytes in work.
 Per-pattern bounds do not bound a compilation, whose distinct pattern texts
-only the schema's size limits. `Pattern.AnalysisSteps` reports the steps the
-table attempt spent, kept or abandoned, and `internal/schema` sums them over
+only the schema's size limits. `Pattern.AnalysisSteps` reports the steps spent
+building the pattern's sets and on its table attempt, kept or abandoned, and
+`internal/schema` sums them over
 distinct pattern texts against `MaxSchemaPatternAnalysisSteps`.
 Per-pattern bounds do not bound aggregate memory either. `Pattern.RetainedBytes` is
 the admitted measure: an estimate covering the table and its alphabet, or
@@ -785,12 +1063,40 @@ Cross-module contracts:
 
 - It reads only the sealed `*schema.Schema`; immutable schema tables never hold
   validation work buffers, so one schema serves concurrent sessions.
-- `internal/schema` publishes identity selector/field programs, a dispatch index
-  without self branches, `SelectsSelf`, and `AttributeFieldBaseDepths` for
+- `internal/schema` publishes identity constraint programs, a dispatch index
+  of selector branches (without self branches) and of field paths under the
+  name test each ends in, element or attribute, a `prefix:*` test under the
+  ID of its namespace, `SelectsSelf`, and
+  `AttributeFieldBaseDepths` for
   every constraint a reachable element declaration owns; a detached constraint keeps
   its ID for keyref `refer` and diagnostics but has no program or branch;
   validate owns all matching state, scopes, and tables, and enables identity
   evaluation only when some reachable element declaration owns a constraint.
+  `IdentityPathProgramRead.BaseDepths` is the one reading of the depth rule
+  of selector and field paths: validate hands it a path and the element path
+  and receives the base depths the path matches from. A selector branch, and
+  a field path that field dispatch follows, is matched once for a node; the
+  join by selection matches a field path once for each pending selection of
+  its constraint, within the bound the next bullet gives.
+- No node pays for every pending selection. Field dispatch
+  (`appendFieldMatches`) joins the field paths a node's name selects, the
+  candidates of a name test, with the pending selections inside the
+  base-depth window from the side that reads fewer candidates. It joins by
+  selection while reading the candidates of each selection's constraint
+  stays within `selectionProbeFactor` candidates for each path:
+  `joinsFieldsBySelection` prices that side as the selections times
+  `IdentityFieldDispatchReads.WidestConstraintRun`, the most candidates one
+  constraint has under the name test, which `internal/schema` publishes.
+  Otherwise it joins by path, through the chain that
+  `identityConstraintActivity` keeps of each constraint's pending
+  selections, which reaches the matching ones in the steps of the path plus
+  the matches. `internal/schema` publishes the candidates of one field in the
+  order of their steps, so each matches from base depths at or below those of
+  the one before, and `unwalkedFieldDepths` walks a selection that several
+  paths of a field match from once. A selector branch reads the open scopes
+  of its constraint the same way. Selections finish from the end of the list, so field slots are
+  released from the last selection. `docs/RESOURCE_LIMITS.md` publishes the
+  resulting cost of an element start, a value and an element end.
 - `identityEvaluation.assessValue` owns taking an assessed attribute or element
   value into identity state, for every admission path; its doc comment owns the
   step order and which diagnostic a fixed-value violation leaves.
@@ -824,14 +1130,20 @@ Cross-module contracts:
   string cache, but resolve against the current namespace frame each time.
 - A session attaches its schema to its reader as the reader's `NameSymbols`
   once, when it is created (`initializeSession`), and resolves the name of
-  each element start, and of each attribute it matches against a complex
-  type's attribute uses and wildcard, through `Schema.ResolveSymbols` with
-  the symbols the reader returns (`session.start`,
-  `session.validateAttribute`). A session validates against one schema for
-  life, so the reader's symbols never outlive it. Every other name (an
-  attribute of a simple-type element, XSI attributes, the QName value of
-  `xsi:type`, diagnostics) is looked up in the name table
-  (`Schema.ResolveName`, `Schema.LookupQName`).
+  each element start and of each attribute of one through
+  `Schema.ResolveSymbols` with the symbols the reader returns
+  (`session.start`, `session.validateAttribute`,
+  `session.validateSimpleTypeAttributes`), so resolving a name reads neither
+  its namespace name nor its local name. `ResolveSymbols` looks up only the
+  part the reader holds no symbol for: the local name of a spelling longer
+  than the reader caches, and the `xml` namespace. It keeps the namespace
+  symbol of a name whose local name has none, so no name under a namespace
+  declaration costs a read of the namespace name. A session validates
+  against one schema for life, so the reader's symbols never outlive it. The
+  XSI attribute an identity field reads is looked up in the name table
+  (`Schema.ResolveName`), by a namespace name that is a constant. The QName value of
+  `xsi:type` and a NOTATION value are looked up by the namespace ID their
+  resolver returned (`Schema.LookupValueName`).
 - Session validation and `CheckXMLWellFormed` start the reader through one
   limit projection (`Limits.readerConfig`, `resetInstanceReader`), so both
   enforce and report the same instance syntax limits. `session.setLimits` is
@@ -839,7 +1151,9 @@ Cross-module contracts:
   sessions alike. `NormalizeOptions` is the only producer of `Limits`: the
   helper that defaults a signed option also rejects a negative one, so every
   limit is positive and no consumer reads zero or a negative value as
-  unlimited.
+  unlimited. A rejected option is `validation.option`, as a rejected compile
+  option is `schema.option` from `schema.NormalizeOptions`; `validation.limit`
+  and `schema.limit` report only a limit that was reached.
 - Instance diagnostics are located by their owner. A site attaches a location
   only when it holds one the session cannot derive: stored identity
   locations, reader-positioned stream errors, and parent-content diagnostics
@@ -866,10 +1180,29 @@ Cross-module contracts:
   a seed instead of reaching a caller.
   A nil reader and option errors have no document position by design.
   `MaxIdentityEntries` bounds stored entries, pending selector matches, and
-  pending field slots independently, as `ValidateOptions` documents.
+  pending field slots independently, as `ValidateOptions` documents. The
+  stored entries are the facts held at one time: the IDs and IDREFs of the
+  document and the key, unique and keyref rows of its frames. Only a keyref
+  of a scope that is still open resolves against the keys of a closed one, so
+  `identityState.closeScope` hands the table of a constraint to the frame of
+  the parent element only while an open scope declares a keyref that refers
+  to it, a count `registerIdentityScope` keeps for each constraint, and
+  returns every other row, and the scope's keyref rows, to the entry count.
+  `identityState` alone writes that count, and `reserveEntry` is the one
+  admission against the limit: an ID or IDREF value reserves its entry when
+  it is staged, and a list that fails releases what it staged.
+  No option charges the work of field evaluation, which is the selected
+  elements times the fields of their constraints: `startSelection` reserves
+  a slot for every field of the constraint, and each field takes its value
+  from the attribute or element its path selects, a default or fixed value
+  included. `docs/RESOURCE_LIMITS.md` states the product and the option that
+  bounds each factor.
   `MaxIdentityTupleBytes` is checked once, by `checkIdentityTextBytes`, on
-  the canonical text length each field takes from `Value.IdentityTextBytes`;
-  the stored key encoding does not enter the measure.
+  the identity text length each field takes from `Value.IdentityTextBytes`:
+  the length of the canonical text, or, for a value that holds a namespace
+  name and so has none, of its names written `{namespace}local`, a list
+  counting each distinct namespace name once. The stored key encoding does
+  not enter the measure.
 
 ### `internal/format`
 
@@ -889,7 +1222,9 @@ instance validation, and formatting share one `Reader` contract:
 - `Reader.Next` returns one reader-owned, borrowed, read-only token; start and
   end admission consume that current token, never caller copies. Borrowed bytes
   are invalid after the next advance, `Reset`, or `Detach`; retained values must
-  be materialized through the reader's caches.
+  be materialized through the reader's caches. A consumer reads an element's
+  expanded name from `Reader.Start`, or from `Reader.StartLocation` when it
+  locates a failure; the lexical name in the start token is unexported.
 - The reader owns rejection of DTDs and forbidden outside-root data and reports
   neutral failure classes through predicates (`LimitOf`,
   `UnsupportedFeatureOf`, `DocumentFailureOf`, `IsInputFailure`,
@@ -918,7 +1253,7 @@ instance validation, and formatting share one `Reader` contract:
   tag past it reports the limit that set it, `LimitAttrs` for the
   consumer's count and `LimitTokenBytes` otherwise, so a consumer that
   sets no attribute limit, as `internal/format` does, still holds bounded
-  records. Negative limits and an unknown comment mode are configuration
+  records. Negative limits are configuration
   misuse (`IsMisuse`), checked once when the reader is reset, not
   exceeded limits or document syntax. Schema, instance, and format consumers map every `Limit` to
   their own option name in one exhaustive switch (`schemaReaderLimitError`,
@@ -992,38 +1327,78 @@ instance validation, and formatting share one `Reader` contract:
   and `source.Input` for an in-memory schema source
   (`TestBytesInputStatesItsUnreadLength`). A file or opener schema source
   states a negative length.
-- `CharacterDataKind` preserves lexical origin (literal text, references,
-  CDATA). Format uses it to keep CDATA whitespace; compile and validate treat
-  all kinds as character data.
+- A character-data token keeps its lexical origin (literal text, references,
+  CDATA) inside `internal/xmlstream`, which publishes one fact of it:
+  `Token.IsCDATA`. Format uses it to keep CDATA whitespace; compile and
+  validate treat every origin as character data.
 - Attribute values are read only through `Reader.AttrValue`, which returns an
   owned string while the attribute's token is current. A value skipped by
-  `Config.SkipOrdinaryAttrValues` fails instead of
-  reading as empty.
+  `Config.SkipOrdinaryAttrValues` fails as misuse (`IsMisuse`) instead of
+  reading as empty, so each consumer reports it through its one reader-error
+  mapping.
   `Reader.AttrRawValue` is a borrowed, current-token-only view guarded by
   `tests/stream_boundary_test.go`. An `Attr` holds its raw value as two
   32-bit offsets into the tokenizer's value buffer, so the decoded attribute
   values of one start tag are bounded at 4 GiB whatever the token limit.
-- One mode, `CommentPIMode`, decides what a reader does with comments and
-  processing instructions, chosen per consumer: validation uses
-  `CommentPISkip`, schema parsing `CommentPICharge`, formatting
-  `CommentPIEmit`. A comment or processing instruction token carries its
-  kind, position and source span and no payload; the formatter renders it
-  from the span.
+- Every reader checks the syntax and characters of comments and processing
+  instructions and holds none of their text, so the token limit counts only
+  what the reader holds of them: the target of a processing instruction.
+  `MaxInputBytes`, or the source limits of a schema, bound their length.
+  One switch, `Config.EmitCommentPI`, decides whether the reader returns a
+  token for each: formatting sets it, validation and schema parsing do not.
+  The token carries its kind, position and source span and no payload; the
+  formatter renders it from the span.
+- `Reader.ScopedNamespace` numbers, on request, the namespace names of the
+  bindings in scope: bindings with equal names share a number, which holds
+  while one of them is in scope and is then free for another name. The reader
+  reads a binding's name when the binding is first asked for and when it is
+  popped, so numbering costs in proportion to the declarations of a document
+  and not to the values that use them. The numbers live in one record the
+  stack allocates on the first request (`scopedNamespaces`), bounded by the
+  bindings in scope; a reader nobody asks, as when a schema is parsed, holds
+  none unless admission needs one. Admission tells the namespaces of the
+  attributes of one start tag apart by their bindings and, for two bindings,
+  by these numbers (`stack.sameNamespace`): it compares local names and no
+  namespace name, pairwise up to 16 attributes and through a set keyed by
+  local name and number for a wider tag (`wideAttribute`). It asks for a
+  number only when two attributes of one local name have different prefixes,
+  or a tag wider than 16 has a prefixed attribute.
+- `Reader.NamespaceDeclaration` numbers, on request, the namespace
+  declarations of a document: a declaration keeps one number while it is in
+  scope and no other declaration of the document gets it. The `xml` prefix
+  has number 1 and no namespace has number 0. The declarations of the root
+  element count up from 2 in document order and hold nothing: none goes out
+  of scope, so its position is its number. Those below the root element
+  follow in the order they are first asked for. Numbering reads no namespace
+  name. The numbers of the declarations below the root element live in one
+  record the stack allocates on the first request for one
+  (`declarationNumbers`), eight bytes for each such binding in scope; a
+  reader nobody asks holds none. A schema's reader is asked for the
+  declarations its deferred values name, and a session's for the declaration
+  of each element whose path segment is written with its namespace
+  (`Reader.StartNamespaceDeclaration`). The
+  numbers of a closed element are dropped at the next request and not at its
+  end tag, which therefore does no work for them.
 - A consumer can attach `NameSymbols` to a reader (`Reader.SetNameSymbols`).
   The reader then asks for a symbol once for each name spelling its cache
   owns and once for each namespace binding, keeps it beside the spelling or
   the binding, and returns the symbols of the admitted element
   (`Reader.StartSymbols`) and of each of its attributes
-  (`Reader.AttrSymbols`), so the consumer resolves a repeated name without
+  (`Attr.Symbols`), so the consumer resolves a repeated name without
   looking it up. Symbols are opaque to the reader, which knows no schema. A
   zero symbol means the reader holds none: nothing is attached, its cache
-  does not own the local spelling, the element is in the xml namespace, the
-  attribute is in a namespace, or no start is admitted
-  (`Reader.StartSymbols` answers while `Reader.StartLocation` does). An
-  attribute carries its local symbol from the read of its name, and an
-  admitted attribute with an empty namespace name is in no namespace
-  whatever is in scope, so `Reader.AttrSymbols` looks nothing up and is
-  meaningful only for an attribute of the admitted element. The
+  does not own the local spelling, the element or attribute is in the xml
+  namespace, the attribute is a namespace declaration, or no start is
+  admitted (`Reader.StartSymbols` answers while `Reader.StartLocation`
+  does). An attribute carries its local symbol from the read of its name and
+  its namespace symbol from admission, which resolves its prefix: the symbol
+  of the binding, or that of no namespace for an unprefixed name, whatever
+  default namespace is in scope. So `Attr.Symbols` looks nothing up
+  and is meaningful only for an attribute of the admitted element, and the
+  consumer resolves an attribute in a namespace without reading the
+  namespace name. The attribute record stays 64 bytes with both symbols: a
+  value the tokenizer skipped is marked by its bounds in the value buffer
+  (`skippedAttrValue`) and not by a flag. The
   consumer resolves a name without symbols itself. Attaching stops an
   active input and drops the cached spellings, so no cached spelling or
   live binding predates the symbols. Only validation sessions attach
@@ -1066,20 +1441,37 @@ Compilation flow:
    the loader's loaded-document table is the only document-count ledger: a
    document counts once, when it is parsed and registered, so an explicit file
    that is also imported counts once and an unavailable target never counts (the
-   document that exceeds the count is opened, closed unread and rejected). It applies inherited
-   `xml:base` per resolver context, accounts every source byte and read or close
+   document that exceeds the count is opened, closed unread and rejected). It composes
+   the base of a document, the source name with the `xml:base` of its `schema`
+   element, once for each resolver context that reads the document, and the
+   document's queued references share it; the `xml:base` and `schemaLocation`
+   of a reference are composed when that reference is resolved. Each
+   composition is charged, before it runs, to the reference text budget of
+   [Compilation](docs/RESOURCE_LIMITS.md#compilation), so no composed text
+   exists that the budget has not admitted. The loader accounts every source byte and read or close
    failure through `internal/source`, and parses through `internal/xmlstream`
-   under XML namespace and resource limits. An opener source reached
-   again is reopened and charged again; a File source whose file was already
-   read for the document is not reread (`Source.ContentFixedByName`); an
-   in-memory source is compared by its static digest (`Source.StaticContent`)
-   without charge. Differing content is
+   under XML namespace and resource limits. Content presented under a loaded
+   identity is acquired through the same path as a first load, so it is
+   charged to `MaxSchemaTotalBytes` and compared, unless it is proven to be
+   the content already charged. There are two proofs: a File source whose
+   file was already read for the document (`Source.ContentFixedByName`), and
+   an in-memory source that shares its bytes with a source of the document
+   (`Source.SharesContent`). An opener source is therefore reopened and
+   charged on every reach, and so is an in-memory source that a resolver
+   builds per call. Differing content is
    an error. Every explicit source is read before a reference is followed.
 
    Planning is the one decision point for src-include and src-import: each
    edge is checked once per target-context view against its effective target
    namespace
    ([I-021](docs/spec/INTERPRETATIONS.md#i-021--chameleon-reference-checks-use-the-effective-target-namespace)).
+   Planning identifies a namespace name by the first document, in plan
+   order, that declares it as its targetNamespace (`sourceNamespace`), reads
+   each targetNamespace and each import's namespace once to find that
+   document (`numberSourceNamespaces`), and compares the results: the target
+   contexts of a document, the check of each edge in each view and the key
+   of a node in a view (`schemaNodeKey`, by the number of the view) read no
+   namespace name.
    Schema document identity is the resolved source key (I-019): one key
    reached through several edges is one document, while distinct keys are
    distinct documents even with identical bytes, so callers that want copies
@@ -1118,10 +1510,11 @@ Formatting flow:
 3. Rendering replays those spans from the caller's immutable string and never
    reports malformed input. Output failures are owned by `maxBytesWriter`: it
    returns the writer's error, `io.ErrShortWrite` (joined with that error when
-   there is one) for an incomplete or invalid count, or the output limit. Tape
-   spans rendering cannot read are owned by `invalidSpan`. Writer failures may
-   leave partial output; the WASM adapter discards its output builder on any
-   error and copies the failure text into its format response.
+   there is one) for an incomplete or invalid count, or the output limit, which
+   it words with the option and the value it enforces. Tape spans rendering
+   cannot read are owned by `invalidSpan`. Writer failures may leave partial
+   output; the WASM adapter discards its output builder on any error and
+   copies the failure text into its format response.
 4. Formatting does not belong in the root public `xsd` package.
 
 Diagnostics flow:
@@ -1136,14 +1529,26 @@ Diagnostics flow:
    unelided rendered prefix of the open-element path, at most 4096 bytes, so
    diagnostics under one ancestor chain share a rendering; elided paths are
    rendered per diagnostic. Retained diagnostic text stays bounded by
-   `MaxErrors`.
+   `MaxErrors`. The path an ID, an IDREF or an identity tuple keeps for a
+   later diagnostic is stored once for each open element
+   (`documentPathStore`). For an open element whose segment is written
+   with its namespace, that of an assessed element the schema does not know,
+   the store holds the number of the namespace's declaration
+   (`Reader.StartNamespaceDeclaration`) and that of the child whose segment
+   was stored last (`expandedSegment`), 16 bytes for each element down to
+   the deepest such one. It finds a namespace of a path and compares one
+   with a sibling's by those numbers, so keeping a path reads no namespace
+   name, and a stored path holds names only.
 2. Public callers inspect `xsderrors.Error`, `xsderrors.Errors`,
    `xsderrors.Category`, and `xsderrors.Code`. A diagnostic and an aggregate
    are both returned as pointers, so both compare and hash by identity. One
    exhaustive code switch owns each code's category and validity disposition.
-   Every constructor takes a message and a cause and keeps both, also when it
-   turns an invalid category/code pair into an internal invariant, so an
-   internal failure passes its error as the cause rather than its text.
+   A diagnostic is built from its code alone (`xsderrors.New`): no caller
+   states a category, so a code cannot be paired with a category it does not
+   belong to, and `Code.Category` reads the category. Both constructors take a
+   message and a cause and keep both, also when `New` turns a code the
+   catalog does not list into an internal invariant, so an internal failure
+   passes its error as the cause rather than its text.
    Aggregate construction owns its input, accessors do not expose mutable
    storage, and `xsderrors.Flatten` is the sole top-level presentation
    projection.
@@ -1170,9 +1575,14 @@ Diagnostics flow:
 
    Name order is computed once by its owner and never by interned name ID.
    Expanded-name order, namespace URI then local name by text, has one
-   definition (`compareExpandedName` and its namespace key
-   `compareNamespaceURI`): the substitution table keeps each head's members in
-   that order beside its name-ID lookup order, and a published wildcard keeps
+   definition (`compareExpandedName`, which takes the order of the two
+   namespaces: its namespace key `compareNamespaceURI`, or their ranks under
+   that key where no name may be read): the substitution table keeps each head's members in
+   that order beside its name-ID lookup order, with the rank of every head
+   and member in it while the schema compiles, so placing a head among its
+   members compares ranks (`substitutionTable.namedBefore`); it orders the
+   members by the rank of their namespaces (`nameTable.namespaceRanks`) and
+   reads no namespace name for a member. A published wildcard keeps
    its namespaces in the namespace-key order. A check that stops
    at its first failure visits substitution-group members in that order
    (Element Declarations Consistent, the generated choice of a restriction,
@@ -1187,7 +1597,12 @@ Diagnostics flow:
    expanded-name order, each listed once however many particles render it. Wildcards take at most four of the eight
    while element names remain to show, and at least four while wildcards
    remain, so neither kind hides the other. A wildcard shows its first eight
-   namespaces. The text therefore never
+   namespaces. A published schema holds the rank of each namespace name in
+   the namespace-key order (`publishedNamespace`), computed once when the
+   names are published, and the projection and a published wildcard order
+   namespaces by rank: an alternative holds its namespaces by ID, so
+   ordering the alternatives of a diagnostic reads no namespace name, and
+   `Schema.WildcardDescription` reads the names it writes. The text therefore never
    depends on interning order, and it does not depend on the order of
    declarations unless the 256-alternative limit cuts across the edges of one
    state, whose compiled order follows element declaration IDs.
@@ -1258,10 +1673,12 @@ Browser flow:
    input. The page ignores results whose input epoch is no longer current. The page owns editor/file
    generations so an older asynchronous file read cannot replace newer text,
    and applies UTF-8 byte and rendered-line bounds before syntax highlighting or
-   gutter construction.
+   gutter construction. `web/js/xml-highlight.js` owns highlighting: one
+   forward scan in time linear in the text, so the byte bound also bounds the
+   time the page's thread spends in it.
 4. `cmd/xsdweb` owns the site: its catalog names the built files that are the
    page, `index.html`, the Go runtime support file, the WASM module and the
-   four runtime modules of `web/js`. It serves exactly that catalog from the
+   five runtime modules of `web/js`. It serves exactly that catalog from the
    asset directory (`web/` by default), confined to that directory, on
    loopback by default and under `/xsd/`, the path of the hosted page. The
    browser suite therefore loads the page as it is hosted, and a page module
@@ -1348,13 +1765,17 @@ change-detector tests that mirror the implementation or assert their own setup.
 
 | Enforcement owner | Contract enforced |
 | --- | --- |
-| `tests/phase_import_graph_test.go` | One import allowlist with a row for every package of the module (the facade, `xsderrors`, and the internal, command, tool and test packages), compared with the host and js/wasm builds. A row holds the project packages the package's non-test files import, which its tests may import too, and apart from them the ones only its tests import (`internal/schema` tests validate through `internal/validate`, and `internal/validate` tests read schemas through `internal/source`): a project import of a non-test file outside its package's row, a project import of a test file, internal or external, outside the row and its test imports, a row entry no build imports, a package without a row, a row without a package, and a non-test file in a package whose row marks it test-only (`internal/valuebench`, `tests`) each fail. Also transitive dependency direction, context-free and reflection-free library code, source I/O ownership, and the public package surface. A command under `internal` that only tests build and run, which the test lists (`internal/schema/internal/compilework`), is not library code |
+| `tests/phase_import_graph_test.go` | One import allowlist with a row for every package of the module (the facade, `xsderrors`, and the internal, command, tool and test packages), compared with every build the module supports: the host's, js/wasm and linux/386, one list in `tests/module_builds_test.go`. A row holds the project packages the package's non-test files import, which its tests may import too, and apart from them the ones only its tests import (`internal/schema` tests validate through `internal/validate`, and `internal/validate` tests read schemas through `internal/source`): a project import of a non-test file outside its package's row, a project import of a test file, internal or external, outside the row and its test imports, a row entry no build imports, a package without a row, a row without a package, and a non-test file in a package whose row marks it test-only (`internal/valuebench`, `tests`) each fail. Also transitive dependency direction, context-free and reflection-free library code, and the public package surface. Source I/O ownership: no library file imports a network package, none outside `internal/source` imports a file I/O package, and every function and method of `internal/source` that the production code of another library package names in any of those builds is in that package's row of a second list (the facade and `internal/schema` have rows), whose entries that no build names fail too. Each build of a package is type-checked as a whole, from the files the go command lists for it, and failed by a type error; a library file that none of the builds compiles fails, since no check would read the names it uses. A command under `internal` that only tests build and run, which the test lists (`internal/schema/internal/compilework`), is not library code |
 | `tests/phase_boundary_test.go` | The facade names one callable of `internal/schema`, `schema.Compile`, and calls it once; `Engine.ValidateWithOptions` and `Engine.NewSession` reach validation through `validate.SessionPool`, and a session has no two-phase initializer; of the facade's files only `compile.go` imports `internal/schema`; the facade exports exactly the names and methods, promoted methods included, of its documented API, an allowlist the test owns, and no exported declaration reaches an `xsderrors` or internal type through its signature, exported or promoted fields, alias target or declared type, with fixture declarations such as `type Diagnostic = xsderrors.Error` and a method promoted from an embedded unexported type proving the rule fails |
-| `tests/facade_diagnostic_names_test.go` | The `validation.session` diagnostics of a zero or nil `Engine` and of a zero or nil `Session` mention no exported Go name outside the documented root API, read from the allowlist of `tests/phase_boundary_test.go`, so a renamed facade export cannot leave stale advice in them |
-| `internal/schema/schema_diagnostic_text_external_test.go` | Schema diagnostics quote schema text through `internal/diagnostictext`: an allowlist lint over `internal/schema` message operands (known gaps are listed in its doc comment); the hostile-value table in `internal/schema/schema_diagnostic_bound_external_test.go` is the contract proof |
+| `tests/facade_diagnostic_names_test.go` | The `validation.session` diagnostics of a zero or nil `Engine` and of a zero or nil `Session` mention no exported Go name outside the documented root API, read from the allowlist of `tests/phase_boundary_test.go`, so a renamed facade export cannot leave stale advice in them. An option name has one spelling behind the facade: in the root package and every project package it depends on, a string literal that spells a `Max...` name fails unless it is the whole value of the constant `option` + name, the name is a field of the public option struct its package normalizes (`internal/schema` for `CompileOptions`, `internal/validate` for `ValidateOptions`), and every field of both structs has the `Max` prefix the rule reads. A renamed option is forced through both structs by the conversion and then fails here until its constant follows, so no diagnostic names an option that does not exist |
+| `internal/schema/schema_diagnostic_text_external_test.go` | Schema diagnostics quote schema text through `internal/diagnostictext`: an allowlist lint over the message operands of the `xsderrors.New` calls of `internal/schema`, except a call whose code is a constant the catalog files under another category; a code parameter is read at the function's callers (known gaps are listed in its doc comment); the hostile-value table in `internal/schema/schema_diagnostic_bound_external_test.go` is the contract proof |
 | `internal/value/borrowed_contract_test.go` | `ValidateBytes` and `Validate` decide a value alike and report one diagnostic, for every builtin restricted by each of its facets, each pair of them, a bound derived within an inherited one, and an enumeration derived within an inherited one, over a grid of lexical forms and their whitespace-padded variants. `ValidateBytes` copies a value only for a reason the test names (a lexical space without a text scanner, a facet compared in the value space, whitespace that normalization changes inside the value), and charges a value it does not copy once; a named reason that no longer causes a copy fails as stale. The union of each builtin with `xs:string` copies a value only for the builtin's reason or for whitespace in the value, and a lexical form a union member rejects costs neither entry an allocation. `InputRequirements.BorrowedText` is false exactly for a type every value of which has such a reason |
 | `internal/validate/wildcard_declared_attribute_test.go` | A global attribute admitted by an attribute wildcard is assessed like the same attribute referenced by an attribute use: equal allocations for a valid value, equal diagnostics for a fixed value and an unavailable type, and, as a field of two identity constraints, the same identity diagnostics for distinct, equal, invalid and fixed-violating values and for a field that selects two nodes. A declared attribute of a type without a text scanner allocates like an `xs:string` one |
+| `internal/validate/attribute_presence_external_test.go` and `internal/validate/attributes_test.go` | Recording which attributes an element carries costs nothing that grows with the type's width. Through `SessionPool.Validate`, `TestAttributePresenceAllocatesNothingPerElement` requires a document of 2,000 elements of a type with 5,000 attribute uses to allocate as often as one of 1,000, with one required use and with none; `TestRequiredAttributePresenceIsReadForEachElement` requires a missing required attribute to be reported at 64, 65 and 5,000 uses whatever the element or the document before carried. `TestAttributePresenceForgetsEverySlotWhenItsGenerationWraps` covers the wrap of `attributePresence`, which no document reaches |
 | `internal/validate/fuzz_test.go` | `FuzzValidateNeverPanics`: over a schema with key, unique and keyref constraints (self, descendant, attribute, wildcard-attribute and `xsi:type` fields), substitution, `xsi:type`, `xsi:nil`, default and fixed values, an all group, the three wildcard modes, ID and IDREFS, every result of a reused session and of the pool, at the default error limit and at each limit from 1 to 7, is made only of diagnostics, none internal, each validation or unsupported one located, and the two routes agree |
+| `internal/format/fuzz_test.go` | `FuzzFormatRoundTrip`, through `XMLWithOptions`, for a document placed anywhere across the reader's input window: the formatter fails exactly when a reader fails, with the reader's text and no output; its output reads to the same element names, attribute names and values, comments, processing instructions and character data as the input, apart from whitespace outside the root and whitespace with a line break that is outside every CDATA section and every element that says `xml:space="preserve"`; and formatting the output returns it unchanged. It is the proof that rendering reads every source span analysis accepted |
+| `internal/validate/identity_field_join_work_test.go`, `internal/validate/identity_dispatch_test.go` and `internal/schema/identity_field_order_external_test.go` | Field dispatch counted in candidates, not time: with up to 435 selections of each constraint pending below a chain of up to 30 elements, `joinsFieldsBySelection` chooses a join by selection only where it reads at most eight candidates for each field path under the name of the node, for one constraint of 100 paths, three of 30, forty of one, and one of 60 beside twenty of one, and where every selection reads the widest run it chooses that join whenever it is within that bound; both joins return the same matches at every depth of a chain of 40 elements that declare five constraints, one with four overlapping paths in a field; and the candidates of a name test are published by constraint, field and steps with the widest run of one constraint |
+| `internal/validate/identity_work_external_test.go` and `internal/validate/identity_pending_scan_test.go` | Elements and attributes that no selection captures, below 250 open elements that hold up to 93,375 selections pending, validate within the controls (`timeratio.WithinControls`) of the chain alone and the same leaves below two elements, and so do elements named by a hundred field paths of one constraint below 40 open elements, where 780 pending selections are fewer than eight for each path; one value that 31,125 pending selections capture through a field of 10,000 paths validates within the control of the same document under a field of one path, so a selection that several paths of a field match from is walked once; no function of `internal/validate` outside the listed ones ranges over the pending selections or field slots, or loops to their length; and only methods of `identityState` write the stored-entry count |
 | `internal/validate/session_retention_test.go` | A session that has validated documents growing every structure the reset policy caps past its cap and up to it retains at most the per-session bytes `docs/RESOURCE_LIMITS.md` publishes |
 | `internal/validate/session_pool_test.go` | The engine session pool retains a session after overlapping validations of any width; a validation without overlap reuses it and allocates nothing, and an overlap of two allocates; a sequential call after a burst allocates nothing; a panicking validation leaves the pool without its session; a session from `NewSession` whose reader panics is reset and released, and then accepts a document that repeats the ID and key of the interrupted one; a session from `NewSession` never becomes idle in the pool; a document from a `*strings.Reader` or `*bytes.Reader` larger than the first input window of a reader that states no length arrives in one read |
 | `internal/schema/declared_attribute_use_external_test.go` | The type facts a declared attribute use publishes equal what the value program and `Schema.SimpleTypeUnavailable` report for its type, and `HasFixedValue` agrees with `FixedValue` by slot |
@@ -1362,18 +1783,38 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `internal/value/value_laws_contract_test.go` | For every primitive, one order and one equality: equality decides identity keys and enumeration membership, the bound facets agree on one order that never separates equal values and separates unequal ones outside the declared duration exception, and canonical text denotes its value; checked on declared pairs and on a generated grid of lexical forms |
 | `internal/schema/schema_diagnostic_order_external_test.go` with the catalogue in `internal/schema/schema_diagnostic_catalogue_external_test.go` | The schema-document diagnostics order of `internal/schema`: a catalogue of single violations, each declaring its tier and stage from the contract and never from compiler output, and every ordered pair of them (as consecutive components, inside one component, on one start tag in both attribute orders, and across two documents) reports the violation that tier, decision point, stage and attribute order select. A rule decided later than the contract says is listed by name in `knownSchemaDiagnosticOrderGaps`, and a listed gap that holds fails as stale |
 | `tests/harness_test.go` (`checkDiagnosticLocations`) | Every compile diagnostic of a corpus case, and every validation or unsupported diagnostic of an instance run, carries a path and a line; a compile pass that reports outside a component scope fails the corpus |
-| `tests/oracle_observations_test.go` with `tests/oracle-backlog.txt` | Every measured corpus case, a project case or a W3C case whose effective expectation overrides the W3C one (`corpus.Case.Measured`), has an observation row for every provider and phase, as the `tests/README.md` Corpus Contract defines measured, and no other rows. Every row whose validity differs from the project expectation has a `differences` entry citing an interpretation record or anchored row that lists the case and names the provider; only cases listed in the backlog are exempt, and a listed case that is unknown or has every difference owned fails as stale |
-| `tests/test_only_exports_test.go` | Every exported package-level identifier of an internal package, and every exported field of a struct type of one that the consumed surface mentions, belongs to the surface another package consumes: production code of another package names it, in the host or js/wasm build, or it is a type that the signature or exported fields of a consumed identifier mention, or the signature of an exported method that production code of another package calls, or a constant of such a type. A type that only an exported method no other package calls mentions fails, and its fields are still checked, since another package can hold its values. An identifier or field only tests use, or only its own package uses, fails, so tests reach a module only through its real surface and no export exists that no consumer asked for. The one test package that consumes is `tests`, for `internal/corpus` alone: that package exists for the corpus harness, so the harness's uses of it count as production uses of another package, and its uses of every other package stay test uses. A command that only tests build and run, as `tests/phase_import_graph_test.go` lists them, is test code under any file name, so an export only it and tests use fails. An exported method of an exported type is consumed when production code of another package names it, or when it satisfies an interface its receiver is used as, decided from types: production code converts the receiver type to an interface declared outside the method's package that has the method (or to an interface of its own package whose method is consumed), or converts it to any interface that code outside its package, of the module or of a standard-library package the module imports, asserts to an interface having the method, as `fmt` reaches `String` and `errors` reaches `Unwrap`. Any other use inside its own package consumes nothing, so a method only its own package calls fails. An exported method of an unexported type or interface, whose receiver no other package can name, is consumed when production code of any package, its own included, names it, or by the same interface rules, so one only tests name fails. A field is named by a selector, by a promoted selector that passes through it, by a composite literal of its struct, keyed or not, and by a conversion between its struct and another struct type; production code of any package that hands a struct to `encoding/json` or `encoding/xml` consumes its exported fields not tagged `-`, and a struct tag alone consumes nothing. A consumed field must also be read by production code of some package, its own included: by a selector that is not only stored to, a conversion from its struct, a comparison of its struct with `==` or `!=`, or an encoder; a field another package sets and nothing reads fails. The allowlist names intended exceptions with a reason, and an entry that matches nothing fails as stale. A field of an unexported struct type is checked when the consumed surface mentions the type, as a result, a field, an alias or a method, since another package then holds its values; a field of a struct type the surface does not mention is not reported on its own. A receiver used as an interface only as a type argument, a map key, a range variable or a comparison operand, an interface asserted only by reflection, by the method's own package or by a standard-library package the module does not import, and an asserted interface whose signatures hold function types with different parameter names are not recognised, each of which can only report a method; a struct that reaches an encoder through an interface-typed variable, field or result, a type parameter or a function of another package is not followed, and a read by a map keyed on the struct or by other reflection is not seen, each of which can only report a field; and an external test package whose other imports see the plain package variant is type-checked leniently, which can only hide a finding; the `tests` package, whose uses of `internal/corpus` are production uses, is type-checked strictly, since an unresolved use there would report one |
+| `tests/oracle_observations_test.go` with `tests/oracle-backlog.txt` | Every measured corpus case, a project case or a W3C case whose effective expectation overrides the W3C one (`corpus.Case.Measured`), has exactly the observation rows `corpus.Case.CheckCoverage` requires, the measured-row rule of the `tests/README.md` Corpus Contract, and no row names another case. Every row whose validity differs from the project expectation has a `differences` entry citing an interpretation record or anchored row that lists the case and names the provider; only cases listed in the backlog are exempt, and a listed case that is unknown or has every difference owned fails as stale |
+| `tools/oracles/measure/main_test.go` (`TestProfileNamesTheImageInputsOfThisTree`) | The image digest in `tests/oracles/profile.json` is the digest of the files git tracks under `tools/oracles` outside the measurement command, so the checked-in rows were measured with the image the tree builds, and an edit to an image input fails until every case is measured again |
+| `internal/value/list_retention_test.go` | A list value under an enumeration and a list literal being admitted allocate at most the bytes for each byte of their text that `docs/RESOURCE_LIMITS.md` publishes, for a list of integers and for the item with the longest key for its text; a list value equals a list literal exactly when their items are equal in order, and a list of more items than every literal is still validated item by item |
+| `internal/xmlstream/namespace_name_test.go`, `internal/value/qualified_value_test.go` | The reader rejects a namespace declaration whose value is not UTF-8 and reports the names it accepts as UTF-8; value accepts the namespace name its resolver returns without validating it |
+| `internal/value/enumeration_namespaces_test.go` | 100 enumeration literals in one 60 KB namespace, QNames and lists of them, compile under a storage limit that charges the namespace name once and allocate about one copy of it; a name in a namespace no literal has is rejected; the diagnostic lists each literal's diagnostic text |
+| `internal/value/list_names_test.go` | A list of QName items allocates at most the bytes for each byte of its text and of its distinct namespace names that `docs/RESOURCE_LIMITS.md` publishes, when admitted as a literal and when validated under an enumeration, with canonical text and with an identity, in one long namespace and in a namespace for each item; its diagnostic text writes every name in full and its identity text bytes count a namespace once; over every list of up to three names drawn from four namespaces, two lists are equal, share an identity key, share diagnostic text and satisfy each other's enumeration exactly when their items are equal in order, whichever prefix spells a namespace |
+| `internal/value/value_names_test.go`, `internal/schema/value_constraint_names_test.go` | A QName, a list in one 64 KiB namespace and a list in two allocate in proportion to their text alone with canonical text and an identity, and compare equal without allocating; values that differ in a namespace name, in the order of two, or in being a list differ in identity key and are unequal; a QName in a namespace and a list with one have no canonical text and show every name `{namespace}local` in diagnostic text; each of 100 default or fixed values of names in 60 KB namespaces, on attributes, elements and lists, adds at most 8 KiB to what compiling the schema allocates |
+| `internal/validate/name_namespace_work_external_test.go` | Validating 200,000 enumerated QNames, in the first and in a second namespace of the enumeration, NOTATION values, `xsi:type` names, or items of one list of QNames in two namespaces the schema does not name with 512 KiB namespace names is held within two control validations (`timeratio.WithinControls`), which together do the work the validation is allowed: one value under the 512 KiB names, which reads their declarations, and the 200,000 under 256-byte names, which a diagnostic quotes as much of; so does validating 100,000 elements with two attributes in the namespace, declared or admitted by a wildcard of any namespace, with and without a selected element awaiting a field of nine `p:*` tests on other namespaces, and 100,000 elements or attributes that a wildcard of the target namespace, of other namespaces or of two namespaces admits, where the two names differ in their last byte. `TestWorkForANameTheReaderDoesNotCacheDoesNotGrowWithNamespaceLength` holds the same for 50,000 elements and 50,000 attributes whose local name is 257 bytes, longer than the reader keeps a symbol for, declared and admitted by a lax wildcard. `TestAttributeNameWorkDoesNotGrowWithNamespaceLength` also holds rows whose two attributes have one local name in two namespaces, or under two prefixes of one namespace, and 10,000 rows of 17 attributes, which the reader does not compare pairwise, in one namespace and alternating between two. `internal/xmlstream/attribute_duplicate_test.go` holds which attributes of one start tag have one expanded name, with 16 or fewer attributes and with more. `TestRetainedPathWorkDoesNotGrowWithNamespaceLength` holds 50,000 IDs on elements the schema does not know, as siblings that alternate between two namespaces or between two prefixes of one, and inside an element of another namespace. `TestExpectedContentWorkDoesNotGrowWithNamespaceLength` holds 400 diagnostics that each list what a choice of 255 elements in two 1 MiB namespaces admits |
+| `internal/schema/literal_namespace_names_external_test.go`, `internal/schema/value_namespace_identity_test.go`, `internal/schema/value_declaration_scope_test.go` | A QName enumeration, default or fixed value in a namespace the schema names nowhere else needs one more name under `MaxSchemaNames` and fails with `schema.limit` at the line of the value without it; in an enumeration of 2,000 QNames alternating two 4 KiB namespaces, one in a single namespace, a default list in two and an enumeration literal list in three, the compiler's resolver identifies the namespace of every name by its name-table symbol, leaving value no namespace name to read; under a prefix or a default namespace that every second of 400 values declares again or undeclares, on the value's tag or an ancestor, the resolver gives each value the namespace its own tag has in scope |
+| `internal/validate/name_namespace_external_test.go`, `internal/value/namespace_id_test.go`, `internal/xmlstream/namespace_scoped_test.go` | Enumerated QNames, NOTATION values, `xsi:type` names, fixed lists and unique lists of QNames are accepted, rejected and found equal by namespace name, whichever prefix spells them, in namespaces the schema names, in ones it does not, in the xml namespace and under prefixes declared again; a resolver that identifies namespaces yields the values, diagnostic text and identity keys of one that does not, and admitting an enumeration literal fails when its resolver leaves a namespace unidentified; the reader gives bindings in scope one number exactly when their namespace names are equal and none to a prefix no binding supplies |
+| `internal/validate/fixed_names_diagnostic_external_test.go` | A fixed-value mismatch on a QName or a list of QNames, element or attribute, quotes every name as `{namespace}local`; one on a list of 2,000 items in a 60 KB namespace allocates at most eight times the document |
+| `internal/value/benchmark_placement_test.go` | Every benchmark `internal/value` declares calls an unexported function or method that a non-test file of the package declares, matched by name; a benchmark that calls only the exported interface, reaches unexported code only through a test helper, or is declared by the external test package fails, and belongs in `internal/valuebench` |
+| `tests/test_only_exports_test.go` | Every exported package-level identifier of an internal package, and every exported field of a struct type of one that the consumed surface mentions, belongs to the surface another package consumes: production code of another package names it, in any build the module supports, or it is a type that the signature or exported fields of a consumed identifier mention, or the signature of an exported method that production code of another package calls, or a constant of such a type that shares a declaration with a constant production code of another package names: a consumer that names one member of a set leaves the others to a default, and a constant alone in its declaration that no consumer names is its package's own. A type that only an exported method no other package calls mentions fails, and its fields are still checked, since another package can hold its values. An identifier or field only tests use, or only its own package uses, fails, so tests reach a module only through its real surface and no export exists that no consumer asked for. The one test package that consumes is `tests`, for `internal/corpus` alone: that package exists for the corpus harness, so the harness's uses of it count as production uses of another package, and its uses of every other package stay test uses. A command that only tests build and run, as `tests/phase_import_graph_test.go` lists them, is test code under any file name, so an export only it and tests use fails. An exported method of an exported type is consumed when production code of another package names it, or when it satisfies an interface its receiver is used as, decided from types: production code converts the receiver type to an interface declared outside the method's package that has the method (or to an interface of its own package whose method is consumed), or converts it to any interface that code outside its package, of the module or of a standard-library package the module imports, asserts to an interface having the method, as `fmt` reaches `String` and `errors` reaches `Unwrap`. Any other use inside its own package consumes nothing, so a method only its own package calls fails. An exported method of an unexported type or interface, whose receiver no other package can name, is consumed when production code of any package, its own included, names it, or by the same interface rules, so one only tests name fails. A field is named by a selector, by a promoted selector that passes through it, by a composite literal of its struct, keyed or not, and by a conversion between its struct and another struct type; production code of any package that hands a struct to `encoding/json` or `encoding/xml` consumes its exported fields not tagged `-`, and a struct tag alone consumes nothing. A consumed field must also be read by production code of some package, its own included: by a selector that is not only stored to, a conversion from its struct, a comparison of its struct with `==` or `!=`, or an encoder; a field another package sets and nothing reads fails. A field another package declares with an enumeration type of an internal package fails when every production read of it is an argument to a function or method of the type's package: the field carries a value only to hand it back, and the owner can answer from what it holds. An enumeration type has at least two constants and no value that production code converts from a value that is not a constant, which keeps out an ID type with a few well-known IDs, whose values are handles; a value copied to a variable first is not followed, which can only hide a field. The constants of one type in one parenthesised declaration, in any package of the module that declares the type, are all exported or all unexported, so a consumer can name every member of a set it handles or none; a second allowlist names the members that differ on purpose, such as a sentinel no consumer can hold, and a set without a type of its own or a member moved to its own declaration is not seen. The allowlist names intended exceptions with a reason, and an entry that matches nothing fails as stale. A field of an unexported struct type is checked when the consumed surface mentions the type, as a result, a field, an alias or a method, since another package then holds its values; a field of a struct type the surface does not mention is not reported on its own. A receiver used as an interface only as a type argument, a map key, a range variable or a comparison operand, an interface asserted only by reflection, by the method's own package or by a standard-library package the module does not import, and an asserted interface whose signatures hold function types with different parameter names are not recognised, each of which can only report a method; a struct that reaches an encoder through an interface-typed variable, field or result, a type parameter or a function of another package is not followed, and a read by a map keyed on the struct or by other reflection is not seen, each of which can only report a field; and an external test package whose other imports see the plain package variant is type-checked leniently, which can only hide a finding; the `tests` package, whose uses of `internal/corpus` are production uses, is type-checked strictly, since an unresolved use there would report one |
+| `tests/namespace_text_readers_test.go`, `tests/namespace_text_fixtures_test.go` | Every declaration that reads namespace text is named in `namespaceTextReaders` with the reads it makes and what pays for them. The test follows the text by the types of the code (`namespaceTextFlow`) from the places a namespace name enters (`namespaceTextSeeds`: the value of a namespace declaration the reader binds, and the targetNamespace, import namespace and wildcard namespace attributes of a schema document) through `internal/xmlstream`, `internal/schema`, `internal/validate`, `internal/format` and every package of the module that imports one: by assignment, composite literal, argument, result, field, element, substring, conversion, closure, function value, interface method and callback, with a field identified by its declaration. Every use that does not copy the string is a read: a comparison with anything but a constant, an ordering, a switch, a map lookup by the text or in a map keyed by it, a concatenation, a read of its bytes, a conversion to a type that holds no text, a channel send, a hand-off to a function outside those packages, and any form of expression the analysis does not know. An entry counts the lines of the declaration that make each kind of read outside the construction of an error, and names one payment, which the code is checked against: a charging function the declaration calls; the exact declarations that use it, which its stated bound is then about; or its callers, each call of it being a read by the declaration that makes the call. A read builds an error when what it yields is, within one expression, an argument of a call of a function `namespaceTextConstructors` names, or part of one through concatenations and calls of the functions `namespaceTextFormatters` names; a call is matched by the declaration of its callee. A constructor returns a diagnostic whenever it is called, so its arguments are evaluated once for each diagnostic; a function that can return nil or the error it was given is not one. The diagnostic must then be the result of a return or the value of an assignment, directly or as an argument of calls of constructors and of the functions `namespaceTextCarriers` names, which return an error whenever they are handed one: any other call it is an argument of can drop it, so the reads that built it are counted. A read in an argument of any other call is counted, whatever the call returns, as is one whose result a variable carries to the constructor, and a read through an interface method is decided at the call that makes it. A declaration that reads only to build an error is named without a payment. A reader that is not named, another read in a named one, another user of a reader bounded by its users, a charge the declaration does not call, an entry that matches nothing, a constructor or formatter that no read builds an error with, a carrier that is handed no error built from such a read, a listed constructor of those packages one of whose returns is not a call or a literal and a listed carrier of those packages that returns nil fail. A namespace name has no length limit below the token limit and any number of names share it, so a reader of one for each item is work no limit charges. The fixtures hold each kind of read and of move and each rule of an entry. Not seen: text after it is copied to bytes or concatenated, text an error value holds, a diagnostic that a variable holds and its declaration then drops, the keys of a map whose values hold text too, what a package outside the analysis does with the text handed to it (the hand-off is the read, as where `internal/value` gets a name beside the ID of its namespace), a second read of one kind on one line, a generic type as the receiver of an interface method, and files the host build does not compile. The stated bound of an entry is prose: the test checks which declarations use a reader, not how often they do. A constructor outside those packages is trusted to return a diagnostic from every call, and one inside them for what the calls it returns build; a carrier is trusted to return an error from every call that hands it one, as a copy and a mover are trusted by name. The name field of the standard library's XML name holds a prefix before the name is resolved and a namespace name after, so the declarations that read a prefix are named as well |
 | `make lint` | The linter policy of `.golangci.yml` holds for every Go file of the module: it runs on the host build of every package and on the js/wasm build of `cmd/wasmxsd`, source and tests, whose bridge files no host build compiles |
+| `internal/timeratio` with the `forbidigo` rule of `.golangci.yml` on a test file that reads the clock | A timing test is a Go test whose failure means the work took too long, whatever the margin between the work it forbids and the work it allows. No timing test bounds a time by a duration or by a ratio of its own. `timeratio.WithinControls` is the one verdict of a timing test: it runs the workload and each control in every round, takes each time as the shortest of its rounds, passes at the first round from the third in which the workload takes at most one and a half times as long as the controls together, and fails when the twelfth is over that; `internal/timeratio/timeratio_test.go` holds those three: the round counts through the clock, and the shortest round and the ratio, at one and a half times and one nanosecond over, from times the test states in place of the clock. A Go test file that reads the clock fails `make lint`, so a timing test has no measurement of its own to compare with a duration; the large-benchmark harness, which reports the elapsed time of a command and bounds nothing by it, is excused where it reads the clock. A watchdog is another class and keeps its duration: a test whose expiry means no answer came, which stops waiting, after a fixed time, for a goroutine, a server or a page that has not answered (two seconds for a goroutine to reach a blocked reader or a server to stop, one second for an HTTP request to `xsdweb`, thirty seconds for the browser page to load its WASM worker). Its duration is hundreds of times or more what the answer takes, so the speed and load of the machine do not reach it. The ten seconds of `web/js/xml-highlight.test.js` are the one work bound that keeps a duration, as its row says. Not seen by the lint rule: a timer, a deadline or a time.Until difference in place of a clock read, `testing.Benchmark(...).NsPerOp()` and `b.Elapsed()`, and a JavaScript test, so nothing but this row holds that a wait in a test is a watchdog. A control does the work its test allows, so the one ratio holds whatever the speed of the machine and whatever load comes and goes, since each time is the shortest of its rounds. It does not hold while other work keeps every CPU busy, because the scheduler then pauses a longer workload more often than its controls: in CI, with `make lint` and `make staticcheck` beside `make test-32bit` on four CPUs, a workload that does the work of its controls measured 1.58 and 2.11 times their time at the twelfth round, where an emulated 32-bit run alone measured 1.00 to 1.03. So a step of `.github/workflows/test.yml` that runs Go tests with timing rows runs alone. Over 20 runs of each test, a workload that does the work of its controls measured between 0.77 and 1.08 times their time at the third round under the race detector on a loaded machine, and between 0.81 and 1.37 without the detector, where workloads take from 1 ms and one collection shows; every run passed at the third round. Each test fails the work it forbids at 2.5 times or more without the race detector and at 1.68 or more under it, which slows the controls and not the comparison of two names |
 | `make lint-test-only-code` (part of `make lint`) | Unexported production code that only tests reach: `unused` runs with tests excluded, on the host build and on the js/wasm build, which owns `cmd/wasmxsd`. It covers what `tests/test_only_exports_test.go` leaves out, unexported functions and unexported methods, and follows interface satisfaction. It counts an exported method of a used type as used whoever calls it, so exported methods of unexported types are `tests/test_only_exports_test.go`'s to check |
+| `make wasm-test` | The tests of the facade, `xsderrors` and `cmd/wasmxsd` pass on js/wasm. `external_api_smoke_test.go` is not built there, since its test starts the go tool. No other package runs on js/wasm: `tests` and the work tests of `internal/schema` start the go tool too |
 | `tests/architecture_names_test.go` | Every code span of this file shaped like a Go name (a mixed-case identifier or a selector ending in one) is declared at package level by some Go file of the module (a function, method, type, constant, variable, or field or method of a declared type), unless the test lists it as a name the module does not declare, and a listed name that is declared or no longer named fails as stale. It checks only that a name exists, in any package and under any build constraint, not that the sentence about it is true or that it is the declaration meant. In every other Markdown file of the module it checks only the code spans that can be nothing but a Go name, so that no list of exceptions is needed there: a test, benchmark, fuzz target or example name, and a selector of an exported identifier on a package of the module, each element of which must be declared. An unqualified name in those files is not checked |
+| `tests/architecture_names_test.go` (the directories a guard reads) | A guard of `tests/` that walks the Go source of the module reads every directory the go command builds: it skips a directory whose name starts with `.` or `_` and one named `testdata`, as the go command does, and no other, so a package in a directory named `bin` or `node_modules` at any depth is guarded like every other. The Markdown guard skips in addition `web/js/node_modules`, by its path from the repository root, where npm installs documents the module does not own. A fixture tree holds each walker to both lists |
 | `tests/resource_limits_doc_test.go` | `docs/RESOURCE_LIMITS.md` option tables list every public option with its code-owned default; its session retention section states the idle-session count once, equal to the number of sessions the `idle` field of `SessionPool` can hold by its declared type, and bounds one engine's idle sessions at that count times the per-session figure, which equals `publishedSessionRetentionBytes`, the bound `internal/validate/session_retention_test.go` asserts |
 | `tests/root_public_shape_test.go` and the root `external_api_smoke_test.go` | External callers use only the supported public packages and interface. Root tests use `package xsd_test` and import no internal package, and a root test file that declares a test, example, fuzz target or benchmark is one of the listed facade files |
 | `tests/root_public_shape_test.go` (the file list of `tests/`) | Every file of `tests/` that declares a test, example, fuzz target or benchmark is listed with its class: corpus harness, module-wide guard or large-document benchmark. An unlisted file, a listed file that is missing or declares none, and a benchmark in a file not listed as a large-document benchmark each fail, so a test of one package added to `tests/` fails until a reviewer lists it. The guard checks the list and the benchmark rule; that a file fits its class is the reviewer's judgement |
+| `tests/fuzz_smoke_inventory_test.go` | Every fuzz target a test file of the module declares, under any build constraint, is run by exactly one line of the `fuzz-smoke` recipe of the `Makefile`, anchored to that one name in the target's package. A target with no line, a line for a target its package does not declare, which `go test` would pass while fuzzing nothing, a repeated line and a line of another shape each fail. It reads the recipe as text and does not run it |
+| `internal/source/source_test.go` (`TestACompositionWritesEachSpellingAsOftenAsPublished`) | Each way of resolving a composition writes the resolver spelling and the built-in spelling exactly as often as its row states, for a text of 1 MiB: the counts [Compilation](docs/RESOURCE_LIMITS.md#compilation) publishes and the smaller ones of cheaper compositions. A write added to a path fails its row, and so does one removed, until the row and the published count follow. A row asserts the bytes its two counts weigh together, which holds each count only where the spellings differ in length, so beside the rows whose text is as long in both, each published way has a row whose text is long in one spelling alone. A base of `a/%2e%2e/` repeated, of which the built-in backends keep nothing, and a long source name beside a value with a scheme, which they do not compose it with, hold the resolver count by itself; a base of `x//../` repeated, of which the resolver keeps nothing, holds the built-in count beside a composed directory and beside the rest of a base. The built-in counts beside a local source name that is not clean and beside a URI have no such row: the name is one text in both spellings, and the built-in spelling of a URI is longer than the resolver's only by its escapes. They are what the bytes of their row leave above a resolver count that another row holds by itself. With the two counts exchanged in the assertion a row of every `xml:base` way fails |
+| `internal/source/source_test.go` (`TestAnEnumeratedCompositionAllocatesInProportionToItsCharge`, `FuzzACompositionAllocatesInProportionToItsCharge`, `TestEveryCompositionPartIsInASampledComposition`) | `WithXMLBase` allocates at most the bytes that [Compilation](docs/RESOURCE_LIMITS.md#compilation) publishes for the charge `CompositionBytes` returns, and `ResolveFrom` at most those bytes for the built-in part of that charge (`compositionCase.checkAllocation`). The test holds it for every generated composition (`enumeratedCompositions`): every value made of a head, a repeated unit and a tail from its lists, and for each value every set of its source name, the value and its second value that can be long, the empty set included, so each text is long alone and with each other. The text of a value chooses its source name, second value, source kind and size, so a part added to a list changes those of no other value. A way of resolving a composition is reached by a part in those lists and not by a row for one shape; the two compositions that exceeded the bound at an earlier revision are enumerated as well, at every size. The fuzz target holds it for what the fuzzer makes of a sample of them (`sampledCompositions`): the value each head, unit and tail ranks highest, the two that exceeded the bound, and the first enumerated value that chooses each source name, second value, source kind and size those leave out. Every part of every list is in a seed, and beside the two that exceeded the bound the sample has at most one value for each part, which `TestEveryCompositionPartIsInASampledComposition` holds. The fuzzer runs every seed before it mutates one, inside the time `make fuzz-smoke` gives the target, so the seeds grow with the number of parts and not with its product, and a part added to a list takes at most one value's seeds, one to eight, from the search |
+| `tests/ci_workflow_test.go` | `.github/workflows/test.yml` has no `if` key and no `paths` or `paths-ignore` filter, so a change to any file, a Markdown file included, runs every check of the workflow. It reads the keys as text and does not evaluate the workflow |
 | `tests/stream_boundary_test.go` | Structural borrowed-type restrictions and intraprocedural retention checks, including raw byte fields and aliases erased to interfaces |
 | `internal/schema/schema_private_state_external_test.go` | `schema.Schema` has no exported field, so code outside `internal/schema` reads a published schema only through that package's functions and cannot alter it |
 | `tests/diagnostic_code_producers_test.go` | Every `xsderrors.Code` constant is named by production code of a package the root facade depends on, other than `xsderrors`, type-checked for the host platform, so the public catalog holds no code that is dead or that belongs to a package the facade does not reach. It checks that a code is named, not that the naming site builds a diagnostic: a code that is only compared passes |
-| `tests/internal_invariant_cause_test.go` | In every package that imports `xsderrors`, type-checked for the host platform, no operand of an error type reaches an `xsderrors.InternalInvariant` message, directly, through a call such as `err.Error()` or `fmt.Sprintf`, through concatenation, or through a variable assigned in the same package; parameters are not followed into callers, so the error is passed as the cause |
+| `xsderrors/code_names_test.go` | Every `xsderrors.Code` constant is named after its wire code: `Code` followed by the code with its `.` and `_` separators removed, compared without case, so two codes that differ on the wire differ by the same words in Go. An exception is listed with its reason, and one that has come to spell its code fails as stale |
+| `tests/internal_invariant_cause_test.go` | In every package that imports `xsderrors`, type-checked for the host platform, no operand of an error type reaches an `xsderrors.InternalInvariant` message, directly, through a call such as `err.Error()` or `fmt.Sprintf`, through concatenation, or through a variable assigned in the same package; parameters are not followed into callers, so the error is passed as the cause. No call outside `xsderrors` passes the constant `CodeInternalInvariant`, so `xsderrors.InternalInvariant` is the one spelling of an internal invariant and the guards that find invariants by that name miss none |
 | `internal/schema/schema_audit_classifier_external_test.go`, `internal/schema/content_model_table_audit_external_test.go`, `internal/schema/build_defect_test.go` and `internal/schema/content_model_test.go` | The publication audit (`schema_validate.go`, `schema_publish.go`, the content-model table audit and published simple-type reachability) builds no internal invariant with a cause and returns a callee's failure as it is only when the callee is another audit function or returns only diagnostics, so every other callee failure goes through `auditError`; no audit function calls a rule decider on the guard's list (content-model analysis, Element Declarations Consistent, Particle Valid (Restriction), Unique Particle Attribution, type derivation, attribute-use restriction, wildcard union, intersection and subset, NOTATION use, the keyref reference, the xs:ID rules of a value constraint and of an attribute-use set, and the reserved attribute namespace), which does not see a decider that is not listed, and a name on any of the guard's lists that `internal/schema` no longer declares where the list expects it fails as stale; only audit functions call the checks that prove the content-model table (`validateContentModelTable`, `validateContentModelKindShape`, `validateParticleShape`, `validateParticleRuntimeReference`), so no rule decider proves the table again; outside the audit, a lookup of a content model or wildcard by ID (`contentModelByID`, `wildcardByID`, the analysis's `contentModel`) answers a missing record with a build defect or an internal invariant, except in the functions the guard lists with the reason their answer is no rule verdict, and it does not see a lookup through another function or an unknown kind falling out of a switch; corrupt build state (particle, model or identity kind, an `xs:all` group nested in or holding a model group, a wildcard, element or content model outside its table met by overlap analysis, particle restriction, continuation analysis, the equivalent-wildcard pass or the choice-without-branches test, out-of-range base or substitution head, a derivation cycle, short availability table, DFA counter slots, final masks outside their domain, NOTATION use of an unknown type) is reported as `internal.invariant` at publication or by the compile rule check, carrying the build defect where a defect-returning check sees it first; a plain error reaching the publication entry is `internal.invariant` |
 | `internal/schema/published_element_id_conversion_external_test.go` | In the non-test files of `internal/schema`, only `newCompiledParticleRead` and the `noPublishedElement` constant produce a `publishedElementID` by conversion, constant expression, arithmetic, increment, decrement, arithmetic assignment or generic instantiation with that type, each function and each constant or variable specification checked separately. It does not see the zero value (a variable declared without a value, or a composite literal omitting the field), a conversion inside a generic function's body, or reflection and unsafe, so it bounds rather than proves which IDs a table holds. Tests convert freely to build corrupt tables. It does not check that the translation itself is correct; `internal/schema/unreached_element_declarations_external_test.go` compares validation against the schema without unreached declarations |
 | `internal/schema/schema_nil_dependency_external_test.go` | In the non-test files of `internal/schema`, a function compares with nil a parameter or receiver whose type is a pointer to a struct type of the package only when the test lists the function and the parameter with the reason a caller passes nil; a listed one that no function compares fails as stale. It does not see a nil comparison of a field, a local variable, a result, a parameter the function assigns or a parameter of a function literal |
@@ -1381,17 +1822,39 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `internal/schema/wildcard_work_external_test.go` with `internal/schema/wildcard_test.go` | The external test compiles interleaved namespace lists of 511 to 1,024 namespaces and requires at least 256 more steps of the owning budget when the lists are compared than when they are held apart, for UPA overlap, an element-wildcard restriction, an attribute-wildcard intersection and an attribute-wildcard restriction. `internal/schema/wildcard_test.go` requires each set operation to charge at least its visit count on lists of unequal length: overlap and intersection the shorter in-range run, subset the subset list, union both lists, intersection with `##other` the finite list, equality the list. Neither covers a consumer that passes a budget that does not charge, attribute-wildcard union through compilation, or sequence wildcard equivalence |
 | `internal/schema/content_table_budget_external_test.go`, `internal/schema/content_compile_budget_test.go` and `internal/schema/content_run_index_test.go` | A compiled model needs exactly two steps for its record plus one per row, edge and `xs:all` term; pairs of one-type schemas that differ only in one compiled table (optional against required sequence, with and without repeated names, repeated against single choice, `xs:all` against sequence) differ in their least `MaxSchemaDependencySteps` by exactly the rows, edges, `xs:all` terms and name-index entries of the two tables, so a direct sequence's index grows with its names, not its rows. For one schema per index kind (map, dense, run, dense run), every row of that kind returns the match and next state a linear scan of its edges returns, at every state with counts 0 to 3, for unknown names, the schema's element names and known names in its wildcard namespaces. `content_compile_budget_test.go` also requires a sequence or choice holding a group that direct compilation cannot splice to need exactly the records of its automaton table, direct compilation to decline it within three analysis steps per particle and no `MaxSchemaDependencySteps`, and a direct build to fail with an internal invariant when its walk or rows exceed what admission counted |
 | `internal/schema/content_model_language_external_test.go` | Content-model execution accepts exactly the language of the particle tree. Generated schemas of sequences, choices, `xs:all`, unqualified and qualified local elements, substitution-group references, wildcards with every namespace-constraint form, occurrence ranges including 0 and unbounded, named groups and complex extension are compiled with `schema.Compile` and validated through `validate.SessionPool`, and every word, up to some length, whose proper prefixes some word of instance items continues to a valid sequence, and random walks along such prefixes, validates exactly when an independent matcher built on partial derivatives of the particle tree accepts it; an invalid instance must fail with a validation diagnostic. A search that visits every configuration of that matcher once decides Unique Particle Attribution: a model the compiler rejects with a UPA violation must have a word whose last item two particles can consume, and an accepted model must have none. The matcher gives each choice without branches a leaf that consumes an item of its own, which no instance holds, so the search treats it as an element declaration no instance item matches, as [I-052](docs/spec/INTERPRETATIONS.md#i-052--unique-particle-attribution-compares-particles-a-required-empty-choice-cuts-off) requires. A named group may be referenced more than once, and each reference has leaves and empty-choice items of its own, as [I-028](docs/spec/INTERPRETATIONS.md#i-028--content-model-checks) requires |
+| `internal/schema/content_completion_work_external_test.go` | An element end costs the same for every content model. `TestContentCompletionWorkIsConstant` follows each call from `Schema.CompleteContent` that statically names a function of `internal/schema` and fails on a `for` or `range` statement, on a call back into a function it is following, and on any call other than a conversion or `len`, whose work it does not see. It does not cover the child step (`Schema.NextContent`), or what `internal/validate` does at an element start or end around the two calls |
+| `internal/schema/type_derivation_work_external_test.go` | An `xsi:type` derivation check reads no list whose length a schema sets. `TestTypeDerivationWorkDoesNotReadAMemberList` applies the walk of `TestContentCompletionWorkIsConstant` to `Schema.TypeDerivation` and allows the standard library's binary search and comparison, so a union base costs the logarithm of its members. `internal/schema/type_derivation_union_test.go` holds the answers for a union and a restriction of it to Type Derivation OK (Simple): a member, a restriction of one, a member of a nested union without facets, and none through a union with facets; and `TestTypeDerivationFromUnionsOfSharedMembers` holds that unions of one member set share one ordered list. `TestSimpleUnionMemberEntryLimitCountsAMemberOnceAcrossUnionsCompiledInsideAUnion` in `internal/schema/schema_compile_external_test.go` holds that a union keeps a member once when it compiles other unions between the names that repeat it, and `TestUnionResolvesEveryMemberBeforeItCountsOne` that a union resolves every member before it counts one against `MaxSimpleUnionMemberEntries` |
+| `internal/validate/identity_default_reach_test.go`, `TestElementStartWorkDoesNotGrowWithDefaultsNoFieldCanReach` in `internal/validate/identity_work_external_test.go` and the corpus cases `project/identity/absent-attribute-value-field/child-step` and `descendant` | `identityEvaluation.awaitsAttributeFields` answers yes only at a depth from which an attribute field path of the schema reaches the element from a pending selection: at the selected element for `@*`, at its child for `item/@*`, below it for `.//item/@*`, across the hull of the step counts for `@d0 \| item/leaf/@*`, and nowhere below a selected element when the only attribute field belongs to another selector; the type of those elements declares fifty defaults, two of which a `*` test selects. The start of an element reads no default where the answer is no: 3,000 items below a selected element, of a type with 2,000 defaults that a field of another selector names one by one, validate within the control of the same items of a type with two. A default that a child-step or descendant field selects is its field value, duplicates and two nodes for one field included |
+| `internal/schema/absent_value_slots_test.go` | An element start reads the default and fixed values of absent attributes only where validation can observe them. `TestAbsentValueSlotsAreTheOnesValidationObserves` compiles schemas and reads `AttributeUseSetRead.AbsentValueSlots` and `TypeStart.EmptyAttributesComplete`: a value nothing observes is in neither list; a value that carries an IDREF is listed whether or not fields are pending; a value a field path can select by name or by `@*`, and by namespace in `TestAbsentValueSlotsFollowANamespaceWildcardField`, only while they are; a required use never; and both observers together keep slot order. `TestAbsentValueSlotsHoldTwoValuesForEachWildcardFieldTest` reads the slots of types with up to fifty defaults: a `*` or `p:*` test lists the first two uses it selects that give every element a value, a use a path names or whose value carries an IDREF counting among them and a required use or one without a value not; a use a path names is listed wherever it stands; and a `p:*` test counts only the uses of its namespace |
+| `internal/schema/namespace_name_compile_work_external_test.go` | Compile time does not grow with the length of a namespace name for each item that names it. Each test holds `schema.Compile` within control compilations (`timeratio.WithinControls`) that together do the work the schema is allowed. Unless its sentence names others, the controls are one item in the 1 MiB namespace, which reads the declarations of the name and looks it up as often as the schema does whatever its items, and all the items in a 16-byte namespace. `TestPublishingAttributeUsesDoesNotReadTheirNamespaceNameForAFieldNameTest`: 250 attribute uses with defaults in the namespace, inherited by 1,000 types, the items, under a field of nine `p:*` tests on other namespaces, with and without `@*`. `TestCompilingNameLiteralsDoesNotReadTheirNamespaceNameForEachLiteral`, with a 2 MiB name: 80,000 QName enumeration literals in one namespace, under a prefix or a default namespace that every second literal declares again or undeclares, and under declarations below the root element, and a default value that lists 80,000 names; it fails when the compiler interns the name for each literal and when a declaration gets a second number. `TestDeclaringIdentityConstraintsChargesTheirNamespaceNameBeforeReadingIt`: 50,000 unique constraints, and 50,000 keyrefs, of one element in the namespace are refused with `schema.limit` within the controls of compiling them in a 16-byte namespace and compiling 3,000 of the unique constraints, or 1,000 of the keyrefs, in the 1 MiB one, which make the lookups the limit admits; so declaring a constraint reads its namespace name only under the charge. `TestCompilingAChameleonDocumentDoesNotReadTheNamespacesItIsIncludedIn`: 1,500 local elements of a targetless document that two namespaces include, and 6,000 includes of one document below a document that thirty 256 KiB namespaces include. `TestRestrictingASubstitutionHeadDoesNotReadTheNamespacesOfItsMembers`: 300 restrictions that name a head whose 150 members are in another namespace, against three controls: the members under one restriction and the restrictions over one member, which between them make the charged lookups of the 1 MiB names, and the schema in 16-byte namespaces, where every restriction holds every member. `TestRankingSubstitutionMembersDoesNotReadTheirNamespaceNamesForEachHead`: 3,600 heads of one 256 KiB namespace, each with one member in another, held within one control: the same declarations, with every head named from one content model instead of by a substitution group, make the same charged lookups and the same sort of the declarations, and an order by name takes 1.8 times the control under the race detector and 2.5 times without it |
+| `internal/validate/identity_wildcard_default_external_test.go` and the corpus case `project/identity/absent-attribute-value-field/several-values` | A schema whose field ends in `*` or `p:*` reports the same diagnostics, in the same order, as that schema with a second constraint that selects no element and names every attribute in a field, so that every default is read: over every choice of writing each of six attributes, validly or not, or leaving it out, with and without an attribute no use declares, on a selected element or its child, for eight field shapes, unique and key, and eight choices of which uses have a default or fixed value. A field `@*` over three defaults selects three nodes whether the instance writes none, some or all of them |
 | `internal/schema/content_model_cost_external_test.go` | A choice without branches costs no more than its element twin. Content models from the oracle's generator, which then also makes content that is a choice without branches, several of them in one choice beside many distinct elements, and counts up to 20,000 on them with and without repeated groups around them, compile within the least `MaxContentModelStates`, `MaxContentModelAnalysisSteps` and `MaxSchemaDependencySteps` at which the same model compiles with one fresh element declaration added to each such choice; the least values are bisected. A twin that does not compile within 2^22 of each limit, or that Unique Particle Attribution rejects, is skipped |
-| `internal/schema/content_model_analysis_growth_external_test.go` | The analysis steps a model compiled without an automaton needs grow no faster than the pairs Unique Particle Attribution compares. When a choice or an `xs:all` group of distinctly named elements doubles from 200 to 400 members, or a sequence of optional particles does (distinctly named elements, those elements followed by a wildcard or by a substitution head, and wildcards of distinct namespaces), its least `MaxContentModelAnalysisSteps` may grow at most fivefold, and that of a sequence of required elements, whose members compete with none, at most 2.5-fold; each limit lies between the growth the rule allows and the growth one degree above it. It bounds charged work, which the compile-work row below does not see. It does not cover a sequence that repeats: each edge of each row of its automaton is charged the follow set of its position (`followStateID`), so its steps grow with the cube of its width with or without the pair check |
+| `internal/schema/content_model_analysis_growth_external_test.go` | The analysis steps a model needs grow no faster than the pairs Unique Particle Attribution compares, whether it is compiled without an automaton or to one. When a choice or an `xs:all` group of distinctly named elements doubles from 200 to 400 members, or a sequence of optional particles does (distinctly named elements, those elements followed by a wildcard or by a substitution head, and wildcards of distinct namespaces), its least `MaxContentModelAnalysisSteps` may grow at most fivefold, and that of a sequence of required elements, whose members compete with none, at most 2.5-fold; each limit lies between the growth the rule allows and the growth one degree above it. The same fivefold limit holds two sequences of optional elements that are compiled to an automaton, one with `maxOccurs="unbounded"` after a required element and one ending in an optional choice: a row of the automaton holds one edge per pair, and an edge whose follow set already has a state is charged at most `dfaSourceEdgeSteps` (`admitFollowState`). It bounds charged work, which the compile-work row below does not see. It does not cover a sequence with a finite `maxOccurs` above one, whose least limit grows 6.8-fold from 50 to 100 optional members through the pairs of edges its rows compare |
+| `internal/schema/bound_chain_compile_time_external_test.go` | Completing a type does not prove again the bound pairs its base proved: a chain of 500 restrictions of `xs:decimal`, or of `xs:time`, that each declare both bounds, followed by 50 restrictions of its end that declare no facet, compiles within the control (`timeratio.WithinControls`) of five such chains of 100 restrictions with 10 restrictions of each end, which declare as many types and bounds; proving every pair of a type's ancestry again takes over twenty times the control |
+| `internal/schema/namespace_scope_compile_time_external_test.go` | Resolving a QName costs nothing for the namespace declarations in scope: 20,000 `memberTypes` names, and 20,000 QName enumeration literals, below 60,000 declarations compile within the controls (`timeratio.WithinControls`) of one name below the declarations and the names below none; walking the declarations for each name takes over thirty times the controls |
+| `internal/value/facet_storage_test.go` | The storage a builder charges covers the facet entries its types retain, and the bounds and the pattern groups of a restriction chain cost storage linear in its depth: 200 steps that each declare a bound or a pattern group, over a builtin or over a union of 1,000 members, complete under 1,500 bytes a step |
+| `internal/value/union_restriction_work_test.go` | Completing and sealing a restriction of a union reads none of the union's members: 20,000 restrictions of a union of 200,000 members complete and seal within the controls (`timeratio.WithinControls`) of that union under one restriction and the restrictions of a union of two members, where reading the members takes hundreds of times as long |
+| `internal/schema/union_restriction_work_external_test.go` with `internal/schema/internal/compilework` | A restriction of a union executes no statement of `internal/schema` for the union's members: the statements two added restrictions execute, with a facet and without one, may grow by at most 1.5 when the union grows from 64 to 4096 members. `TestAUnionReadsTheMembersItsMembersShareOnce` holds the same bound where one other union names every restriction, each without a facet and restricting the union or the restriction before it: that union reads the shared members once. Both have the measurement limits of the content-model row above |
+| `internal/schema/union_member_set_work_external_test.go` with `internal/schema/internal/compilework` | Publication finds the member set of a union without reading the sets of the other unions: the statements 8,000 added unions of distinct four-member sets execute are at most 2.3 times those of 4,000 added unions, where a search that compares every pair of sets gives 3.4. It has the measurement limits of the content-model row above |
+| `internal/schema/union_restriction_external_test.go`, `internal/schema/value_storage_limit_external_test.go` and `internal/schema/schema_compile_external_test.go` | A restriction of a union costs no storage, allocation or member entry that grows with the union: a chain of 1,000 restrictions of a union of 20,000 members compiles under a value storage budget of 53 MB, where a copy of the members for each step takes 80 MB; 512 restrictions of a union of 12,000 members allocate at most 16 KiB each, where a copy takes 47 KiB more; `MaxSimpleUnionMemberEntries` admits a union of two members and two restrictions of it at 2 and refuses it at 1; a union that names restrictions of a union, the union itself and an anonymous restriction of it holds and counts the shared members once (`TestUnionHoldsTheMembersOfARestrictedUnionOnce`); and a union spends one step of `MaxSchemaDependencySteps` for each restriction between a member type without facets and the union whose members it shares, and none for a restriction with a facet (`TestUnionSpendsADependencyStepForEachRestrictionBetweenAMemberAndItsUnion`) |
+| `internal/value/restriction_chain_contract_test.go` | A type that keeps only the nearest bounds of its restriction chain decides as the whole chain does: on generated chains of every ordered builtin, with inclusive, exclusive and fixed bounds, a step is accepted exactly when it restricts the builtin and, alone, each bound an earlier step declared, and a value is accepted exactly when each declared bound alone accepts it |
 | `internal/schema/derivation_reference_test.go` | On generated simple and complex type graphs (restriction and list chains, unions with and without facets, complex extension and restriction, simple-content extension, block masks), the compile-time walk `deriveTypeMask`, the published derivation index and `substitutionTypeBlocks` agree for every pair with a reference walk of Type Derivation OK and Substitution Group OK (Transitive) clause 2.3; cyclic graphs are outside it |
 | `internal/schema/content_model_particle_reads_external_test.go` | A content model's particle list is read through `chargedParticles`, except by the functions it lists, each with the owner that charges the particles it reads. The list is followed to a fixpoint from the `Particles` field into every holder: a parameter of a static in-package call, including a variadic parameter it is spread into with an ellipsis; a variable, struct field or function result it is assigned, stored in a composite literal, or returned as; and an array, slice or map that holds it as an element, by an indexed assignment, an append or a literal (the continuation sets and their cache). A subslice, a container's element or range value, and a copy made by `copy` or by an append hold it too; the result of `chargedParticles` holds none. Copying a list's particles is a read at the source: the source of `copy`, and the operand or spread source of an append; the destination of `copy` and of an append is a write. A new function that reads a holder fails it, whether directly, through a package-level variable initializer, or through a list another function stored or returned, and so does a listed function that no longer exists or reads no particle list. A list passed to an interface method, a function value, or a variadic parameter without an ellipsis is read by the caller, and a list returned by a function that is exported, referenced other than as a callee, or a method named like an interface method is read by that function. Storing a container of lists in another container is a read. A slice that a particle a range loop takes from a list is appended to, or stored in by index or a literal, holds a list, so a list rebuilt that way (a merged continuation set, a model's wildcards) is followed. It does not catch an uncharged loop added inside a listed function, or a list rebuilt from particles taken by index or passed through a parameter or field and read past the function that rebuilds it |
-| `internal/schema/content_model_compile_work_external_test.go` with `internal/schema/internal/compilework` | For each content-model work family (restrictions of all, choice, sequence and wildcard bases, extension, wildcards in a sequence, group references, spliced groups, an emptiable base restricted to empty content, substitution groups in a choice, blocked substitution members under indexed rows, a repeated sequence group, and two rejected shapes: a choice ending in a wildcard restricting an all group, and a sequence of references to one repeated choice group), the statements of `internal/schema` per charged step of the added components may grow by at most the family's limit when the components grow sixteenfold; each limit lies between the family's measured growth and its growth under an uncharged loop one degree above its charged steps. A compiling family adds two components to one; a rejecting family has one rejected component, because compilation stops at its first rejection, and compares it at its least size with it grown to the family's size, each ending with the rejection the family declares (code and message substring) and measured up to that rejection. Every function the particle-list guard allows must execute more often with the added components of some family. It catches only uncharged work that grows faster than the charged steps of its component, so a quadratic loop in a family whose charged steps are quadratic passes, and so does a loop that matches charged growth. It does not see work in a for-clause condition or post statement, inside a library or builtin call, or in another package |
-| `internal/schema/attribute_derivation_work_external_test.go` with `internal/schema/internal/compilework` | Pins the compilation of a derived attribute-use set to index lookups: the statements of `internal/schema` per charged step of an added extension, or of an added restriction redeclaring every base attribute, may grow by at most 1.4 when the base grows from 128 to 2048 attributes. It has the measurement limits of the row above |
+| `internal/schema/content_model_charged_allocation_external_test.go` | The bytes one compilation allocates are at most a constant per analysis step it may spend plus a constant per source byte, at a `MaxContentModelAnalysisSteps` of 100,000 and at the default, however the compilation ends, for every content-model work family of the row below at its large size, for a type that references one collected group of 4,200 elements 4,200 times and for a sequence of 40,000 elements that each occur exactly twice. A second test holds a type that references two collected groups in turn 2,000 times to the constant per source byte alone, which room for every merge would exceed. It sees what the statement count of the row below cannot: an allocation sized before the step that pays for it, and work inside a library or builtin call that allocates. The constants are measured margins, so it catches an allocation that grows faster than the steps and the source, not a constant-factor regression, and it does not see uncharged work that allocates nothing |
+| `internal/schema/content_model_compile_work_external_test.go` with `internal/schema/internal/compilework` | For each content-model work family (restrictions of all, choice, sequence and wildcard bases, extension, wildcards in a sequence, group references, spliced groups, an emptiable base restricted to empty content, substitution groups in a choice, blocked substitution members under indexed rows, a repeated sequence group, a sequence of counted particles, references to one group holding a substitution head, and two rejected shapes: a choice ending in a wildcard restricting an all group, and a sequence of references to one repeated choice group), the statements of `internal/schema` per charged step of the added components may grow by at most the family's limit when the components grow sixteenfold; each limit lies between the family's measured growth and its growth under an uncharged loop one degree above its charged steps. A compiling family adds two components to one; a rejecting family has one rejected component, because compilation stops at its first rejection, and compares it at its least size with it grown to the family's size, each ending with the rejection the family declares (code and message substring) and measured up to that rejection. Every function the particle-list guard allows must execute more often with the added components of some family. It catches only uncharged work that grows faster than the charged steps of its component, so a quadratic loop in a family whose charged steps are quadratic passes, and so does a loop that matches charged growth. It does not see work in a for-clause condition or post statement, inside a library or builtin call, or in another package; the row above bounds such work where it allocates |
+| `internal/schema/attribute_derivation_work_external_test.go` with `internal/schema/internal/compilework` | Pins the compilation of a derived attribute-use set to index lookups: the statements of `internal/schema` per charged step of an added extension declaring one attribute, or of an added restriction redeclaring every base attribute, may grow by at most 1.4 when the base grows from 128 to 2048 attributes. It has the measurement limits of the row above |
 | `internal/schema/shared_attribute_group_work_external_test.go` with `internal/schema/internal/compilework` | Types that share one attribute-use set read it once: the statements of `internal/schema` per charged step of two added types referencing one attribute group may grow by at most 1.4 when the group grows from 64 to 2048 attributes, so the reachability walk does not reread the shared uses for each type. It has the measurement limits of the content-model row above |
+| `internal/schema/diagnostic_label_external_test.go` | In the non-test files of `internal/schema`, no assignment or variable declaration binds the result of `schemaBuild.formatName` or `nameTable.Format`, so a name is formatted where its diagnostic is built and a reference or declaration that reports nothing allocates no label. It does not see a label formatted as the argument of a call that reports only on some path |
+| `internal/schema/namespace_name_charge_external_test.go` | Each lookup of a namespace name is charged to `MaxSchemaDependencySteps` before the name is read. For 2,000 type references, attribute references, member types of one union, declarations in the target namespace, unique constraints of one element, keyrefs naming one key and steps of one selector, the least limit that compiles is the same with a 4,095-byte namespace name as with a 16-byte one and at least 2,000 steps higher with a 4,096-byte one; 20,000 of each naming a 1 MiB namespace fail with `schema.limit` at the defaults |
+| `internal/schema/fixed_value_comparison_external_test.go` with `internal/schema/value_constraint_test.go` | Comparing two fixed values is charged before it reads them: 64 restrictions that restate an attribute whose base use holds its own equal value of 64 KiB need exactly 16 more `MaxSchemaDependencySteps` steps each than with a 1-byte value, one for each 4 KiB; the same shape for element declarations needs 16 more `MaxContentModelAnalysisSteps` steps each; a value under 4 KiB, and a use restating the declaration its base references, cost nothing; and a limit one comparison exceeds is reported at the restating attribute. The unit test requires the charge to be the shorter canonical text and a spent budget to stop the comparison. No compile-work family covers this shape: the work is a string comparison in the runtime, which statement counts of `internal/schema` do not see |
+| `internal/schema/attribute_use_sharing_external_test.go` | A derived type that declares no attribute, attribute group or attribute wildcard takes its base's attribute-use set and is charged for no inherited use: 4,000 extensions, and 4,000 restrictions, of a base type with 300 attributes compile at the default `MaxSchemaDependencySteps`, which one step for each inherited use would exceed. A restriction of a base type with an attribute wildcard holds a set of its own without the wildcard, and an extension keeps the wildcard |
+| `internal/schema/attribute_use_retention_external_test.go`, `internal/schema/attribute_test.go` and `tests/resource_limits_doc_test.go` | An attribute use that a derived type inherits retains at most the bytes per `MaxSchemaDependencySteps` step that `docs/RESOURCE_LIMITS.md` derives: the live heap of 1,000 restrictions of a base type with 449 attributes, over that of one restriction, is at most that figure for each inherited use, whether the uses are optional, defaulted, or required and fixed; the use record is at most the 24 bytes the derivation starts from; and the document states the figure the test asserts. The heap test sees one shape, so a field that fits under the figure passes it and fails the size test |
+| `internal/schema/inherited_value_constraint_work_external_test.go` with `internal/schema/internal/compilework`, and `internal/schema/inherited_value_constraint_external_test.go` | A type that inherits an attribute use does no work that grows with the use's value constraint: the statements of `internal/schema` per charged step of two added extensions may grow by at most 1.4 when the inherited `xs:NMTOKENS` default grows from 64 to 4096 tokens, and 64 extensions of a base whose default holds 4096 tokens allocate at most 16 KiB each. The first has the measurement limits of the content-model row above and sees only this package; the second sees allocation in any package and no work that allocates nothing |
 | `cmd/wasmxsd/api_test.go`, `cmd/wasmxsd/main_js_test.go`, `cmd/wasmxsd/build_test.go`, and `cmd/xsdweb/main_test.go` | Go adapter response/build contracts, input bounds, the site catalog as served and as published, and server shutdown lifecycle |
 | `web/js/validation-worker.test.js` | Worker queue, cancellation, timeout, generation, and state ownership |
 | `web/js/xsd-runtime.test.js` | Go runtime readiness and single-fatal reporting on runtime exit or startup failure |
-| `web/js/browser/validator.spec.js` | Built WASM behavior, response branches, stale-input protection, and main-thread bounds |
+| `web/js/xml-highlight.test.js` | Token markup of each XML construct, and highlighting in time linear in the text: four texts of 2 MiB whose openers, names or literals never end each finish within ten seconds, in a worker the test terminates, where a linear scan takes a fraction of a second and a scan that rereads text needs minutes. The ten seconds are the one work bound with a duration, against the `internal/timeratio` row: the worker of a scan that needs minutes has to be terminated, which takes a time, and a JavaScript test has no `timeratio`; the margin, a fraction of a second against minutes, is what keeps machine speed from reaching it. It sees only those shapes |
+| `web/js/browser/validator.spec.js` | Built WASM behavior, response branches, stale-input protection, main-thread bounds, highlighting of a document at the byte limit, and error marks placed from the editor's line height and padding |
 
 The files own their exact test inventory. This contract records why each
 enforcement family exists; it does not cache function names.
@@ -1415,9 +1878,14 @@ compilation, `internal/validate` for instance validation.
 A test file in `tests/` belongs to one of three classes. The corpus harness
 runs the corpus and checks its manifest, allowlist and observations. A
 module-wide guard reads the source, import graph or documents of more than one
-package, so no package owns it; a guard that reads one package lives in that
-package, as the source guards of `internal/schema` do. The check of facade
-diagnostic names against `internal/validate` message text is such a guard. A
+package, or a file of the repository that no package owns, such as the CI
+workflow or the `Makefile`, so no package owns it; a guard that reads one
+package lives in that package, as the source guards of `internal/schema` do.
+The check of facade diagnostic names against `internal/validate` message text
+is such a guard. A
+guard of the facade's own files, or of its seam with the internal packages, is
+module-wide as well: the root package holds only tests of the facade's
+behavior, so a guard there would have to list itself as one. A
 test of the facade, including the external-module smoke test, lives in the
 root package. The third class is the large-document benchmarks of the next
 paragraph.
@@ -1446,11 +1914,13 @@ import `internal` packages. Implementation fuzz tests MUST live with the package
 that owns the implementation being fuzzed.
 
 Fuzz targets live with their implementation owner: stream parsing in
-`internal/xmlstream`, schema parsing in `internal/schema`, regex syntax in
+`internal/xmlstream`, formatting in `internal/format`, schema parsing in
+`internal/schema`, regex syntax in
 `internal/xsdregex`, document validation in `internal/validate`, URI-reference
 parsing and resolution in `internal/uriref`, and reference resolution against
 source names in `internal/source`. The `Makefile` owns the executable smoke
-inventory.
+inventory, and `tests/fuzz_smoke_inventory_test.go` fails a fuzz target that
+`make fuzz-smoke` does not run.
 
 A benchmark must be correct at any `b.N`, including one or two iterations split
 across workers: the benchmark smoke target runs every benchmark briefly, so an
@@ -1470,7 +1940,8 @@ graph preserves these ownership rules:
 - The 32-bit target runs the library tests as linux/386 on linux hosts, the
   only hosts that execute them, and vets the linux/386 build elsewhere.
 - WASM build/test targets own the Go/JavaScript bridge and matching Go runtime
-  support file.
+  support file. The WASM test target also runs the tests of the two public
+  packages, the facade and `xsderrors`, on js/wasm, a supported platform.
 - Deterministic worker tests remain separate from the browser-level built-WASM
   integration target.
 - The web target builds assets before starting the bounded loopback server;
@@ -1489,12 +1960,17 @@ graph preserves these ownership rules:
   stays outside the verification contract.
 - The oracle measurement target builds the pinned cross-validator image and
   rewrites `tests/oracles` from it. It needs Docker and stays outside the
-  verification contract. No Make target builds the image alone:
+  verification contract, which reads the rows it wrote and checks that their
+  profile names the image inputs of the tree. No Make target builds the image
+  alone:
   `go run ./tools/oracles/measure -build` owns its recipe and tag, and
   `tools/oracles/run.sh` and the measurement command run that build before
   they run the image.
 
-`.github/workflows/test.yml` owns CI ordering and grouping.
+`.github/workflows/test.yml` owns CI ordering and grouping. Documents are test
+input: the document guards of `tests/` and `internal/xsdregex` read Markdown
+files. The workflow therefore runs every step for every change, with no
+condition on a job or step and no path filter on a trigger.
 
 ## Rejected Alternatives
 
@@ -1618,11 +2094,23 @@ graph preserves these ownership rules:
 
 - Skipping the reopen for a repeated opener identity was rejected: the reopen
   is the only detection of an opener or resolver serving different content
-  under one identity. In-memory sources (digest known) and built-in File
-  sources (same key, which `source.File` makes the name of a File source; a
-  reread only detects an on-disk change, which the first read is not protected
-  against) skip it. Rereading File sources per edge was
-  rejected: it made `MaxSchemaTotalBytes` scale with edges times size.
+  under one identity. Built-in File sources (same key, which `source.File`
+  makes the name of a File source; a reread only detects an on-disk change,
+  which the first read is not protected against) and in-memory sources that
+  share the bytes of a source of the document skip it. Rereading File sources
+  per edge was rejected: it made `MaxSchemaTotalBytes` scale with edges times
+  size.
+- Comparing every repeated in-memory source by its digest without charge was
+  rejected. The digest is known only because `source.Bytes` copied and hashed
+  the data when the source was built, and a resolver that builds its source
+  per call does that once per reference: work of `MaxSchemaReferences` times
+  `MaxSchemaSourceBytes` that no limit charged. Hashing lazily was rejected
+  because a separately built copy must still be hashed to be compared, so the
+  work only moves. Memoising a resolver's answer by base and location was
+  rejected because the resolver is documented as consulted for every
+  reference, and distinct referrers would still each build a copy. What stays
+  uncharged is the copy and digest `Bytes` makes before the loader sees the
+  source: at most the budget plus one source.
 - Deduplicating schema documents by content fingerprint, and ignoring later
   documents for an already-loaded namespace (the XSD 1.0 note on `<import>`
   hints), were rejected (I-019): both hide real sch-props-correct.2 conflicts
@@ -1641,14 +2129,151 @@ graph preserves these ownership rules:
   alone could have answered. Reporting the uncomposable `xml:base` as a
   schema error was rejected because a location is a hint
   ([I-053](docs/spec/INTERPRETATIONS.md#i-053--a-reference-the-built-in-backend-cannot-represent-is-an-unavailable-hint)).
+- Composing a base for every reference when its document is registered was
+  rejected: each queued reference held its own copy of the root `xml:base`, so
+  live memory grew with `MaxSchemaReferences` times `MaxSchemaTokenBytes`.
+  A new public option for the reference text budget was rejected: the values
+  composed are source text, which `MaxSchemaTotalBytes` already bounds, and
+  only source names need the per-reference term. A budget that grows with the
+  bytes read so far was rejected because the verdict would depend on load
+  order. Charging a composed string after it is built was rejected: a
+  composition the built-in backends cannot represent returns nothing to
+  charge after reading the whole base. Charging the built-in spelling of a
+  base to a reference with a scheme was rejected: the built-in backends
+  compose such a reference with no base (`builtinBase`).
+- Publishing three allocated bytes for each byte the reference text budget
+  charges was rejected: a URI composition writes the built-in spelling four
+  times, and a local one each spelling four times, which the allocator then
+  rounds up. Charging the built-in spelling twice to keep the constant was
+  rejected: the budget would admit a third fewer compositions to describe
+  two passes of this module. Cleaning local paths in a buffer this module
+  owns, two writes instead of four, was rejected: the URI composition would
+  still set the constant at four and a half, for a second cleaner that must
+  agree with the one of the standard library.
+- Joining a reference in normal form to its directory for the path cleaner
+  was rejected: with the buffer of the normal form the built-in spelling was
+  written five times beside the four of the resolver spelling, and the rest
+  of a base that is no local file up to six, so a composition allocated up
+  to 6.5 bytes for each byte charged, for a value as plain as `../` before
+  a long directory. Publishing seven bytes was rejected: a normal form holds
+  no dot segment, so only the directory needs the cleaner. Climbing with the
+  cleaner, the directory followed by the parent segments, was rejected: above
+  a relative directory the parent segments stay, written four times with the
+  buffer. `directoryAbove` therefore removes a parent segment itself, from a
+  directory the cleaner has cleaned and from nothing else, and
+  `TestDirectoryAboveIsTheCleanPathOfADirectoryUnderItsParentSegments`
+  compares it with the cleaner. A table of hand-picked shapes for the
+  allocation bound was rejected: the bound was exceeded twice by a
+  composition that no row reached. Drawing which texts of a seed are long
+  from one fixed sequence, with its source name, second value, kind and
+  size, was rejected: no seed had a long second value under a short first
+  value, so an undersized buffer for the rest of a base allocated 5.12 bytes
+  for each byte charged and passed every seed, and a part added to a list
+  moved the draws of every later value. Seeding the fuzz target with every
+  enumerated composition was rejected: the fuzzer runs every seed before it
+  mutates one, and on four workers 7,272 seeds outlasted the ten seconds
+  `make fuzz-smoke` gives the target, which passed without a mutated input.
+  A longer time for that line was rejected: the enumeration and the search
+  would still share one budget, which each part added to a list spends by
+  the product of the lists. Failing the line when its output reports no
+  mutation was rejected: whether a run ends in its seeds depends on the load
+  of the host, so the check would fail a change that altered nothing.
+- Giving a canonical local path to the path cleaner as it is was rejected:
+  the cleaner removes the `./` that keeps a relative path a local name, so
+  it copied every such path twice and the `./` was written back with a
+  third copy. Under a base like `./a:b/` followed by `x//../`, of which the
+  cleaner keeps six bytes for the resolver and the URI normal form a third
+  of the text for the built-in backends, `ResolveFrom` wrote the built-in
+  spelling seven times and allocated up to 8.4 bytes for each byte charged.
+  Publishing nine bytes was rejected: the writes repeated what was already
+  canonical. Taking the key in `builtinTarget` from the path its
+  composition returned was rejected as the whole fix: the key of the base
+  itself, the directory of a composed base and the join for the resolver
+  would still have paid for the `./`, each reader for itself. Measuring
+  `ResolveFrom` against the whole charge was rejected: it composes one
+  spelling, and the length of the other hid seven writes wherever the two
+  were alike in length. A row of the write counts whose text is as long in
+  both spellings holds the sum of its two counts for the same reason, so
+  each published way has a row whose base is long in one spelling alone.
+  Measuring the spellings apart, by calling `resolveResolverBase` and
+  `resolveFallbackBase` from the test, was rejected: `WithXMLBase` and
+  `ResolveFrom` reach a base that is long in one spelling, and a test of
+  the two functions fails a change that moves no write. Stating in the
+  documents that the test holds the writes of a row in total was rejected:
+  the published counts are for each spelling, and a write moved from one
+  to the other would pass where their lengths differ.
+- Listing the segments of a path to remove its dot segments was rejected: a
+  list holds a string header for each segment, 16 bytes for a segment of one
+  byte, and composing built two lists three times over, so a base of 256 KiB
+  of `/` allocated 52 bytes for each byte the reference text budget charged
+  and a 310 KB document 16.3 GiB before the budget stopped it. One remover for
+  `uriref` and `internal/source` was rejected: composition keeps a `..`
+  segment that has no segment before it, as RFC 2396 does
+  ([I-058](docs/spec/INTERPRETATIONS.md#i-058--uri-composition-is-rfc-2396-section-52-with-a-closed-list-of-repairs)),
+  and identity removes it, as RFC 3986 section 5.2.4 does, so the two are
+  different rules that share only how they hold their segments.
+- Deciding from the spelling of a file URI whether it names a local file,
+  and canonicalizing only what stays a URI, was rejected: removing a dot
+  segment can remove the escaped separator that kept the URI from naming a
+  file, so a reference resolved to a target that was not its own key, no
+  loaded document matched it and the file was not opened. Reading an empty
+  segment before a parent segment as a local path does, where
+  `file:///a//../b` is `/b`, was rejected for the same reason: it projects a
+  file URI before its normal form, in which the empty segment is the segment
+  removed and the file is `/a/b`.
+- A rule of its own for a reference beside a local file, which refused an
+  escaped `/` or NUL in the spelling of the reference and left the dot
+  segments to the path cleaner, was rejected: `a%2Fb/../b.xsd` and
+  `a//../b.xsd` named one file beside `file:///d/r.xsd` and another, or
+  none, beside `/d/r.xsd`, and a base that became a local path moved every
+  reference under it from one rule to the other. Composing with `uriref`
+  against the file URI of the local name was rejected: a relative name has
+  none, and every local include would allocate the composed reference.
+  Skipping the normal form for a spelling without an escape or an empty
+  segment was rejected: it is a second place that decides from the spelling,
+  for the 4 KiB of stack the normal form is written in.
+- Composing a reference with the path an `xml:base` spelled, where the base
+  holds a query or an escaped `/` its normal form keeps, was rejected: the
+  resolver spelling was a second producer of the base the built-in backends
+  read, which the path cleaner had normalized, so `b.xsd` under
+  `a//../?q` named `b.xsd` beside `/d/r.xsd` and `a/b.xsd` beside
+  `file:///d/r.xsd`, and under `x%2Fy/` it opened a directory named
+  `x%2Fy`. Leaving such an `xml:base` no base was rejected: beside the
+  file URI a parent segment of the reference removes the escaped `/`, and
+  `../b.xsd` names a file. Decoding the path of a base that holds a query
+  was rejected: the URI keeps its empty segments, which a parent segment of
+  the reference removes one at a time. A second string for the rest of such
+  a base was rejected: every queued reference holds a `ReferenceBase`, and
+  the offset keeps it the size it was.
+- Canonicalizing identities through `net/url` was rejected: it escapes and
+  unescapes a URL on each of its passes, so a composition allocated up to 72
+  bytes for each byte the reference text budget charged, 5.4 GiB for a 310 KB
+  document, and the hosts it accepts change with the Go release and its
+  compatibility settings, which would change document identity with them.
+  Reproducing its output in this module was rejected for the second reason.
+  It decodes and re-encodes user information, folds the case of a host by
+  Unicode, and rewrites a path that would read as an authority with `%2F`,
+  none of which RFC 3986 section 6.2.2 asks for, and the last gave
+  `foo:/.//x` the identity of the opaque `foo:%2F/x`. Keeping it for source
+  names `uriref` rejects was rejected: no reference resolves to such a name,
+  so canonicalizing it joins no document to it, and identity would have two
+  owners. Charging a reference three times its bytes instead of its escaped
+  length was rejected: it triples the charge of the text XLink escaping
+  leaves as it is.
 - Keeping source buffers for exact byte equality was rejected: it retains
   complete inputs, and reopening cannot recover prior bytes. Raw byte length
   plus SHA-256 identifies content.
 - Returning on the first parse failure was rejected for streamed acquisition
   because it hides later read, close, and limit failures that take precedence;
   `Input.Finish` drains and cleans up. `Input.Discard` closes without
-  draining only where a limit has already ended the load and neither content
-  nor read failures matter (the document over `MaxSchemaSources`).
+  draining only where neither content nor read failures matter: a limit has
+  already ended the load (the document over `MaxSchemaSources`), or a panic
+  of the source's reader is unwinding the loader.
+- Leaving a source whose reader panics unclosed was rejected: compilation
+  owns a reader it opened, and a caller that recovers the panic would keep
+  the reader's file or lock until a finalizer runs, if it has one. The price
+  is that a closer which panics during that unwinding replaces the reader's
+  panic value.
 - Interleaving resolution, graph validation, and component compilation was
   rejected because partially known namespaces made ownership and failure state
   ambiguous. The loaded-graph-to-plan boundary is the only route into indexing.
@@ -1698,9 +2323,12 @@ graph preserves these ownership rules:
   naming the shared first set and its interned guard and action prefix
   (`followTable`), sibling entry sets are unioned by appending, and each
   distinct follow set is materialized once, into reused storage, when a state
-  first reaches it. A queued state keeps only its key, a varint pair of
-  position and prefix per entry, which its row decodes, so composed entries
-  exist only while one row is built. Keeping each materialized set until its
+  first reaches it. An admitted state keeps only its key, a varint pair of
+  position and prefix per entry. Its row is decoded from the key twice: once
+  to charge the row and admit the states it leads to, and once, after every
+  state is admitted, to build its edges. Composed entries therefore exist only
+  while one row is read, and a model that stops at a limit while its states
+  are admitted has allocated no row. Keeping each materialized set until its
   state's row was built was rejected: the start row of a sequence of optional
   elements reaches every position, so every follow set, at 56 bytes per entry,
   was live at once, 143 MiB for 1,700 positions. Direct compilation of a
@@ -1746,6 +2374,64 @@ graph preserves these ownership rules:
   does. Publication's per-row dense conversion skips run rows, which would
   need a dense table per row again; a run whose names allow it gets one dense
   table of run positions instead (`publishedDFARunDense`).
+- Reading a namespace name for each reference and each declaration without
+  a charge was replaced by a charge on every lookup of the name
+  (`nameInterner`): the import check compared the name and looked it up in
+  the imports, and interning hashed it, so 20,000 references into a 1 MiB
+  namespace compiled in 1.1 s against 0.1 s with a 16-byte name, and no
+  limit bounded the product of items and name length. One step pays for
+  4 KiB, as for the comparison of fixed values, so no namespace name under
+  4 KiB costs anything. Rejected: carrying the number of the namespace
+  declaration on every QName attribute of the schema source and resolving a
+  reference through a table of declarations for each target-namespace view,
+  as deferred values do. It reads no name for a reference, but it adds eight
+  bytes to each QName attribute of the source model and a table for each
+  view, where compilation may not allocate more, and it leaves the
+  declarations, XPath steps and wildcards that name the target namespace to
+  a second mechanism.
+- Indexing the declared identity constraints by expanded name was replaced
+  by the ID of the namespace and the local name (`declaredIdentityName`):
+  the map hashed the whole namespace name for the duplicate check, for the
+  insert and for every key it moved when it grew, before the first charge, so
+  100,000 constraints under a 4 MiB target namespace took 21 s to reach the
+  refusal. `declareIdentityConstraint` now interns the namespace, which is
+  the one charged lookup of a constraint, and `nameIdentityConstraint`
+  interns the local name alone (`nameInterner.InternLocalName`). Rejected:
+  charging the two lookups of the name-keyed map, which leaves a second
+  reader of a namespace name beside `nameInterner`.
+- Placing a substitution head among its members by comparing its name with
+  each of theirs was replaced by the rank the substitution table gives every
+  head and member when it sorts the members once: a restriction that names
+  the head compared two namespace names for each member, one charged step
+  whatever their length, so 300 restrictions of a head in one 1 MiB
+  namespace with 150 members in another compiled in 2.9 s against 0.12 s in
+  16-byte ones. Rejected: charging the comparison by the length of the
+  names, which keeps a reader of namespace names for each use where the
+  table already orders the members.
+- Ordering the members of the substitution table by comparing their
+  expanded names was replaced by the rank of each namespace, which the name
+  table computes once for the table (`nameTable.namespaceRanks`), and then
+  the local name: the sort of the members and the search that places each
+  head among them compared two namespace names at every step, so 900 heads
+  in one 1 MiB namespace, each with one member in another, compiled in
+  0.47 s against 0.21 s. The overlap analysis places a head among its
+  members by the ranks of the table (`substitutionTable.namedBefore`),
+  where it searched the members by name. Rejected: charging each comparison
+  by the length of the names, which bounds the work and keeps the reads.
+- Telling the views of a document apart by its key joined with the target
+  namespace of the view, and comparing target namespaces by name during
+  planning, was replaced by the number of the view and by the document
+  that first declares the name (`sourceNamespace`): every map of the
+  compiler keyed by a node in a
+  view hashed or compared the whole target namespace, and planning compared
+  it for each context that reached a document and for each edge of each
+  view, so 1,500 local elements of a document included in two 1 MiB
+  namespaces compiled in 0.57 s against 14 ms in 16-byte ones. Rejected:
+  interning the names through `nameInterner`, which charges
+  `MaxSchemaDependencySteps` and belongs to the build that planning runs
+  before; a table of the names, which every compilation would allocate,
+  where the documents hold them already; and a map for every set, where up
+  to eight target namespaces are found by comparison and allocate nothing.
 - Giving each {content type} particle its own root record was rejected. It
   would stop copying a group's record when a type's whole content is a
   repeated reference to that group. A full implementation kept verdicts,
@@ -1894,6 +2580,13 @@ graph preserves these ownership rules:
   instead of the list or union. Replaying a deterministic check on unchanged
   input detects nothing, however cheap the check, and no production path
   mutates a build between compilation and publication.
+- Recording the QNames a value constraint resolved and auditing that record
+  at publication was rejected. Only the audit read the record, and it split
+  the constraint's text into fields once for every attribute use that shared
+  the constraint, inherited copies included, so compile time was uses times
+  literal bytes under no budget. Auditing each distinct constraint once, or
+  only constraints that recorded a name, was rejected too: either keeps a
+  record no published read or schema rule consumes.
 - Proving the content-model table again inside a rule decider was rejected.
   Particle Valid (Restriction) walked the whole graph of both operands before
   each comparison, checking record shapes, particle kinds, element scopes and
@@ -1913,6 +2606,20 @@ graph preserves these ownership rules:
   analysis facts the checks read (emptiability, count ranges, continuation
   sets, start sets, and whether a model holds any term) are shared: each is
   computed once per model, charged to the root that first reads it.
+- Charging every edge of a source row the whole follow set of its position was
+  rejected. An edge whose follow set already has a state reads the state from
+  the follow class and keeps one 88-byte edge, so the whole-set charge made
+  the least limit of a repeating sequence of optional particles grow with the
+  cube of its width and stopped one of 450 members at the defaults for rows of
+  about 100,000 edges. Such an edge is charged the set up to
+  `dfaSourceEdgeSteps`, 32. One step per such edge was rejected because the
+  edge is memory the step must pay for: a sequence of one required and 1,720
+  optional elements with `maxOccurs="unbounded"` then allocates 155 MiB
+  before it stops, against 31 MiB at 32 steps and the 48 MiB its test allows.
+  Holding a row as the entries of its state, with no stored edge, would let
+  such an edge cost one step; it was not taken because determinization reads
+  every edge of a row once per counter configuration and its time is not
+  measured.
 - Materializing the continuation particles of each sequence member as a fresh
   list was rejected: a list per referring particle copies the lists of its
   nested groups, so shared emptiable groups nested N deep produce 2^N entries
@@ -1992,7 +2699,8 @@ graph preserves these ownership rules:
   pattern-account helper is not a copy: the benchmarks share one account so
   that a timed call allocates none, where a test of `internal/value` gets a
   fresh one. The benchmarks of unexported parsers stay in `package value`,
-  which they need.
+  which they need, and `internal/value/benchmark_placement_test.go` fails
+  any other benchmark declared there.
 - Canonical-text comparison for typed fixed values was rejected: equivalent
   duration and timezone-normalized g* values have different lexical
   projections, and canonical spelling can select a different union member.
@@ -2019,7 +2727,7 @@ graph preserves these ownership rules:
   from one still awaiting its `Complete`, so a failed or abandoned
   restriction would hold the storage until `Truncate`, and `Complete` would
   still copy every bound out of it. A literal is a value instead: `Complete`
-  takes an admitted bound as the type's own entry, and the short keys of an
+  takes an admitted bound as the record the type keeps, and the short keys of an
   enumeration travel in their literals until the group copies them into one
   string.
 - Checking every enumeration of a restriction chain was rejected: the literals
@@ -2027,6 +2735,65 @@ graph preserves these ownership rules:
   can reject only a value the nearest one also rejects, while each inherited
   group would cost a comparison or lookup for every value and each
   restriction a copy of its base's groups.
+- Keeping every ancestor's bound on a side of a type was rejected: each
+  restriction that declared a bound copied its base's bounds, so the storage
+  of a chain was quadratic in its depth, and every value was compared with
+  every ancestor's bound, a factor of the depth that no budget charged. A
+  bound literal is a value of its base, as an enumeration literal is, so the
+  nearest bound decides alone.
+- Keeping the whole ancestry for `xs:time` alone was rejected. A derived
+  `xs:time` bound can restrict a base bound by un-wrapped time and accept a
+  value the base bound rejects: an upper bound `00:00:00` under
+  `12:00:00-13:00` accepts `00:00:00`. No chain holds that pair, because
+  `Builder.AdmitBound` refuses the literal, which is not a value of the base.
+  On generated chains of every ordered primitive the nearest bounds decided
+  each step and each value as the whole ancestry did.
+- Copying a base's pattern groups into each restriction that declares one was
+  rejected: the storage of a chain in which each step declares a pattern was
+  quadratic in its depth. So was a slice of references to shared groups in
+  each type, which still holds one entry for each inherited group. Appending
+  a restriction's groups into spare capacity after its base's was rejected
+  too: the second type derived from one base must copy, so a base with many
+  derived types stays quadratic.
+- Matching the nearest pattern group first, in a loop over the groups a type
+  names, was rejected in favour of one nested call a group. The nearest-first
+  order changes which group spends the pattern budget first, so a value that
+  fails one group and exhausts the budget on another would report the other
+  error. The nesting is bounded: a type declares at most one group, so it is
+  at most the value dependency depth.
+- A `FacetSpec` that holds several pattern groups for one type was rejected:
+  a restriction step of a schema declares one group, and a spec with more
+  made the match nesting depend on its caller, not on the dependency depth.
+- Reading a union's members for each restriction of it, and charging a limit
+  for the reads, was rejected: every fact a restriction took from the members
+  is one its base already holds, so the reads bought nothing.
+- Reading the member list of every member type a union names was rejected:
+  the restrictions of a union without facets share its list, so a union that
+  named R of them read R times the members of that union and was charged
+  for them once: no limit but the size of the sources bounded the reads.
+  Rejected in its place: a
+  word for each simple type that names the union whose list it shares,
+  because every compilation would allocate it for a walk few schemas take; a
+  table of those unions filled as a walk finds them, because a type dropped
+  with its ID (`dropSimpleTypesFrom`) would leave an entry for the type that
+  takes the ID next; and walking the base chain without a charge, because a
+  chain holds up to `maxComponentDependencyDepth` restrictions and every
+  union that names its last one walks all of it.
+- Counting a restriction of a union as its base's members in
+  `MaxSimpleUnionMemberEntries` was rejected: the restriction holds and
+  reads none of them, so the count refused schemas for a cost they do not
+  have. A union of 20,000 members and 50 restrictions of it exceeded the
+  default limit.
+- Holding a union's members in the compiler's derivation record as a
+  `ConstructorUses` view, which has no way to write them, was rejected in
+  favour of the member slice itself. The derivation walks index the members
+  and hand them on as a slice, and the view would add a call for each member
+  read on that path. `ConstructorUses.Members` returns the slice without
+  spare capacity, so an append to it copies; that no reader writes an element
+  is a convention the type does not enforce.
+- Keeping only the nearest bound of a side, of either kind, was rejected: a
+  fixed `minInclusive` that a later `minExclusive` supersedes still forbids
+  a later `minInclusive` of another value, so the bound of each kind stays.
 - Folding bound-literal admission into `Builder.Complete` was rejected:
   bound and enumeration literal errors are located at their facet element,
   while Complete's errors name no facet and are located at the simple type, so
@@ -2062,10 +2829,115 @@ graph preserves these ownership rules:
   history. Capturing only names resolved by the declared type is insufficient
   when a string-first union or anyType later selects QName.
 - Adding normalized spelling to every parsed value was rejected because it
-  enlarges every retained list item; evaluation returns it instead.
-- Lazy or capped list growth was rejected because storage still scales with
-  input, and rejecting a list that exceeds an enclosing enumeration's item
+  enlarges the record every list item is parsed into; evaluation returns it
+  instead.
+- Retaining a list's items for enumeration membership was rejected: an
+  item's evaluation record is 568 bytes, so a 2 MB value of 1,000,000 items
+  allocated 580 MB, and growing that store lazily or capping it still scaled
+  with input. Rejecting a list that exceeds an enclosing enumeration's item
   bound was rejected because it can change union member selection.
+- Building a list's enumeration key in the caller's `value.Scratch` was
+  rejected: it saves the one allocation a list under an enumeration makes,
+  but `value.Scratch` is the matcher storage of `internal/xsdregex`, so the
+  buffer needs a scratch type of its own, a builder that always holds one and
+  a session release rule.
+- Validating in value the namespace name a resolver returns was rejected: the
+  check read the whole name for every QName or NOTATION value, so a list of
+  1,000 items in one 64 KiB namespace, a 66 KB document, read 64 MB, and a
+  namespace name can be as long as a token. Remembering the names an
+  evaluation has validated was rejected because the reader has validated
+  every one already.
+- Writing the namespace name of every QName or NOTATION item in a list's
+  enumeration key, canonical text and identity was rejected: a 2 KB value of
+  1,000 items in one 64 KiB namespace allocated 338 MB under an enumeration
+  and 412 MB with canonical text or an identity. Publishing that growth as an
+  exception, or rejecting such a value at a new byte limit, was rejected
+  because numbering the namespaces removes the growth and refuses no value.
+  Writing each distinct name once into the value's own text was rejected too:
+  every value and every default or fixed value then copied its namespace
+  names, so 100 fixed QName attributes in one 60 KB namespace retained 6.6 MB
+  and each instance value compared with one allocated the name again. Showing
+  the numbered form in diagnostics was rejected: a reader cannot resolve
+  `#1:b`, so text is expanded where it is shown and bounded there. Keeping a
+  schema-side copy of a constraint's canonical text beside its `Value` was
+  rejected: a value of names has none, and for any other it is the string
+  the value already holds. Expanding every name of a value in
+  `Value.CanonicalText` was rejected: nothing but tests read it, the text
+  of a list held a namespace name for every item, and finding each name
+  walked the list's distinct ones from the first, which took 861 ms for a
+  349 KB list of 40,000 names that validates in 46 ms. Indexing the names
+  for each call, to make the expansion linear, was rejected because it keeps
+  a projection without a reader; a value under about 1 KB shows the same
+  text in `DiagnosticText`. A linked name for an atom was
+  rejected for the 24-byte allocation it adds to each value; a namespace
+  string field in `Value` was rejected because it grows every value by 16
+  bytes and the record of every default or fixed value past its size class.
+  Numbering by item prefix, so that a repeated prefix skips the resolver, was
+  rejected: two prefixes can bind one namespace, and the compiler's resolver
+  records every name it resolves for a value constraint. Finding a namespace
+  by scanning the list's distinct ones was rejected because a value can name
+  as many in-scope namespaces as it has items, which makes the scan quadratic;
+  namespaces after the first are found by map.
+- Finding the namespace of a QName or NOTATION value by its name was
+  rejected: an enumeration lookup, a NOTATION or `xsi:type` lookup and each
+  list item outside the first namespace of its list compared or hashed the
+  whole name, so validating 200,000 such values in 512 KiB namespaces took
+  1.2 s to 6.6 s instead of about 0.1 s. Identifying a namespace by its schema
+  symbol alone was rejected because a document can name namespaces the schema
+  does not, and a list of names in them is numbered item by item; the reader
+  numbers those. Numbering by binding, without comparing names, was rejected:
+  two prefixes can bind one namespace, and equal names must share an ID.
+  Identifying the enumeration namespaces only where the name table already
+  held them was rejected: one foreign namespace among the literals would send
+  every lookup back to names. Identifying them at publication, from names the
+  compiler's resolvers had not identified, was rejected: every literal, and
+  every item of a default or fixed list outside the first namespace of its
+  list, then compared or hashed its whole namespace name while the schema
+  compiled, work of items times name length that no limit charged, and the
+  table kept a state in which it was not identified. A numbering of the
+  compiler's own, kept apart from the name table so that the namespace of a
+  default or fixed value does not count toward `MaxSchemaNames`, was rejected
+  because the program would hold IDs a session does not return and need them
+  renumbered at publication. Requiring an ID of every resolver, which would
+  delete the lookups by name, was rejected: a session has no binding to
+  number for the `xml` prefix. Interning a namespace when its scope is
+  copied was rejected because the parser has no name table and the namespace
+  of a value that holds no QName would count toward `MaxSchemaNames`.
+  Telling declarations apart while the schema compiles, by the name last
+  resolved for a prefix, was rejected: compilation follows references, so
+  literals under two declarations of one prefix can alternate and each
+  change reads the name. Telling them apart while the schema is parsed, by
+  comparing the name the reader returns for a prefix with the name last
+  copied for it, was rejected: a declaration that a nested one shadows, or
+  that `xmlns=""` undeclares, got a number each time it came back into scope
+  and the compiler read its whole name for every number, so 100,000 shadowing
+  literals under a 4 MiB name compiled in 11 s to 20 s instead of 0.2 s; the
+  reader owns which declaration binds a prefix and numbers it. Dropping a
+  declaration's number when its element is popped, as the scoped numbers
+  are, was rejected for the branch it adds to every end tag of a validated
+  document, whose reader holds no such number. Numbering the declarations of
+  the root element in the order asked, as those below it are, was rejected
+  for the two allocations it adds to every document with a default namespace
+  and a deferred value. Holding the declared names in a table of the
+  document, with scopes that hold numbers alone, was rejected for the
+  allocation it adds to every document with a default namespace and a
+  deferred value. Holding the reader's numbers in the stack by
+  value was rejected because it grew every reader past its size class, by
+  128 bytes for each schema document parsed and 256 for each session. Storing
+  the ID in the atom's `ExpandedName` was rejected because it grew the
+  compiled record of a bound by 8 bytes; the atom keeps it apart, in padding.
+  Keeping `Schema.LookupQName` beside `Schema.LookupValueName` was rejected:
+  no production caller was left.
+- Writing the namespace name of a QName or NOTATION in every enumeration key
+  and in the canonical text of every literal was rejected: 100 literals in one
+  60 KB namespace were charged 12 MB of the storage budget and allocated
+  20 MB, and each value under the enumeration copied the name into its key.
+  Numbering the namespaces of one enumeration was rejected for a table the
+  program shares, because a list builds one key that the enumeration of its
+  own type and that of a union selecting it both read. Charging a name when a
+  type is completed was rejected because the name is held from admission.
+  Retaining a literal's canonical text in full and sharing only the key was
+  rejected because the text holds the name as often as the key does.
 - Unindexed or string-only enumeration membership was rejected because it made
   compilation quadratic in repeated literals; charging membership to value
   work was rejected because it slowed raw validation, and capping literals
@@ -2073,10 +2945,23 @@ graph preserves these ownership rules:
 
 ### Regular Expressions
 
-- Flattening repeated character-class ranges before merging was rejected
-  because temporary storage would scale with repeated inputs; a global
+- Merging every mention of an escape in a character class was rejected,
+  whether by flattening the ranges, whose temporary storage scales with the
+  mentions, or by merging their heads, whose work does:
+  `[\w\w…]` with 64,000 mentions read 53 million ranges to build the 839
+  of `\w`. A class keeps one set per escape it names. A global
   named-category cache was rejected because parser-local caching already has
   the needed bounded lifetime.
+- Leaving set construction unmetered was rejected: 99,000 classes `[a-[\w]]`,
+  792 KB of pattern, allocated about 2 GB that no option counted. Drawing its steps
+  from the table attempt's step bound was rejected: exhausting that bound
+  selects another matcher, so how a pattern writes its sets would decide which
+  matcher it gets, while sets that cannot be built must fail the pattern.
+  Charging a union one step per range whatever its size was rejected: a class
+  of a million single characters merges them through a heap twenty levels
+  deep, so one of its steps would cost several steps of a two-term class. Bounding sets
+  by the aggregate option alone was rejected because the option is charged
+  after a pattern compiles; the fixed bound is what limits the overrun.
 - Reading general categories from the `unicode` package was rejected: a Go
   release that updates its tables would change which documents are valid with
   no change in this repository.
@@ -2161,6 +3046,17 @@ graph preserves these ownership rules:
   the interface. A slice of binding symbols parallel to the binding chain
   was rejected for a field on the binding: pop and reset each
   truncate the chain, and the wider binding left compile bytes unchanged.
+- Holding a namespace symbol only for an attribute in no namespace was
+  replaced by a symbol on every attribute record. The session looked the
+  name of each prefixed attribute up in the schema's name table, which
+  hashes and compares the namespace name: 100,000 elements with two
+  attributes in a 512 KiB namespace validated in 2.4 s against 45 ms in a
+  16-byte one, and no limit charged that product. Rejected: a ninth word on
+  the record, because 72 bytes widen the attribute storage of every reader,
+  schema parsing included, where the bounds of a skipped value free the
+  flag's word; and a slice of symbols parallel to the attributes of the
+  start tag, because reading a symbol would need the position of the
+  attribute and every start tag would write a second slice.
 - Two ways of reading an element's symbols were rejected for the calls they
   add to every element start. Looking the namespace symbol up by prefix
   when `Reader.StartSymbols` is called, instead of returning it from prefix
@@ -2200,12 +3096,56 @@ graph preserves these ownership rules:
   admitted: up to 16 names are compared pairwise, a wider tag uses the map
   and leaves it empty, and `BenchmarkNamespaceAdmissionAfterWideStart`
   compares a narrow start on a fresh stack and after a wide one.
+- Ordering the alternatives of an expected-child diagnostic by the text of
+  their namespace names was replaced by the rank of each namespace, which
+  publication computes once: each of up to 256 inspected alternatives was
+  compared with up to eight kept ones, and two names of one length were read
+  whole each time, so 400 diagnostics under a choice of 255 elements in two
+  1 MiB namespaces took 3.1 s against 10 ms in 16-byte ones. Rejected:
+  ordering by namespace ID, which makes the text depend on interning order;
+  and a rank table beside the names, which is one more allocation for each
+  compiled schema, where the rank shares the entry of the name.
+- Finding the namespace of a kept path segment by its name was replaced by
+  the number of its namespace declaration: encoding a path compared the name
+  with the others of the path, and reusing a sibling's stored segment
+  compared it with the sibling's, so 50,000 IDs on sibling elements that
+  alternate between two 512 KiB namespaces validated in 0.67 s against 37 ms
+  in 16-byte ones. Two declarations of one name now store the name's string
+  header twice in a path and do not share a sibling's segment. Rejected: the
+  scoped number of the binding, which another name takes once the binding is
+  popped, where a stored segment outlives its element; the namespace
+  symbol, which every namespace the schema lacks shares; and the number
+  beside each stored name, which grows a stored namespace from 16 to 24
+  bytes, 36% more bytes for 32,000 kept paths in distinct namespaces, where
+  only the open elements need the numbers.
+- Finding duplicate attributes by comparing and hashing expanded names was
+  replaced by local names and the bindings that supply the namespaces
+  (`attributeNamespace`): two attributes of one local name in two
+  namespaces whose names have one length compared the names to their last
+  byte, and the set of a wide tag hashed the namespace name of every
+  attribute, so 100,000 elements with 17 attributes in a 512 KiB namespace
+  validated in 27 s against 0.27 s in a 16-byte one. Rejected: a namespace
+  symbol comparison, because the reader does not know which symbol stands for
+  a namespace the schema lacks, and a reader without symbols has none.
 - Parser-mode-specific line counters were rejected because CR/CRLF positions
   would diverge; the byte stream owns positions and token modes own payload
   normalization.
 - Rejecting relative namespace names, and keeping lexical `xmlns` sentinels
   after expansion, were rejected; expanded declarations use the reserved XMLNS
   URI, which ordinary bindings cannot claim.
+- Storing the expanded element name in the start token at admission, so that
+  `Reader.StartLocation` reads it instead of resolving the lexical name
+  again, was rejected: `Reader.StartLocation`, which locates a failure, would
+  be its only reader, and every element start would pay the store. The timed
+  loops of the namespace admission benchmarks, which admit the same start
+  element again, would also have to restore its name.
+- Charging the text of a comment or a processing instruction to the token
+  limit was rejected: the reader holds none of it, so a limit defined by held
+  bytes refused a schema or a formatter input for a long comment, while
+  validation, which never charged, accepted the same markup. Keeping the
+  charge behind a consumer mode and defining the limit to cover scanned
+  length as well was rejected with it: the input limits already bound the
+  scan, and compilation and validation would still disagree.
 
 ### Validation, Sessions And Identity
 
@@ -2263,6 +3203,16 @@ graph preserves these ownership rules:
   copied into its own made `BenchmarkLargePaymentsValidation` 1.5% slower than
   the three separate reads it replaced, where filling the session's record in
   place makes it 3.7% faster.
+- Deciding the end of an `xs:all` element from its term marks was rejected:
+  completion read one mark per term, so a document cost its elements times
+  the terms of their group, a product no instance limit bounds. Fields of
+  their own for the two counts were rejected because they would add eight
+  bytes to the frame of every element, whatever its model; an `xs:all` state
+  uses the row and count fields, which only a DFA model reads otherwise.
+  Passing the `ContentScratch` to `Schema.CompleteContent` was rejected:
+  without it completion cannot read a mark. A test timing two group widths
+  was rejected as the guard, because its outcome would depend on the load of
+  the machine; `TestContentCompletionWorkIsConstant` reads the code instead.
 - An inlinable test in front of `identityEvaluation.assessValue` was rejected.
   The test for a value no identity state reads has four terms (no fixed-value
   mismatch, an unmatched target, no active target, no ID or IDREF in the
@@ -2283,22 +3233,97 @@ graph preserves these ownership rules:
   where its scope opened.
 - Scanning every active selection's field paths instead of terminal-filtered
   dispatch was rejected after unrelated field names regressed.
-- Per-constraint attribute-field depth windows were rejected because they need
-  a second, constraint-ordered membership index. Publishing raw step bounds was
-  rejected because validation would duplicate the matcher's depth rule.
-- A schema-wide attribute-name prefilter (a local-name bitset plus wildcard
-  flag checked before the base-depth window) was not adopted: in serialized
-  n=10 runs it cut 5.5% from rows with one `@id` field among 16 attributes but
-  cost 1.7% when an `@*` field disabled it and 0.7% on
-  `BenchmarkIdentityCPUDisparateFieldNames`; a name map or sorted slice would only add
-  lookup cost, and per-name windows need a second name-keyed index. Reopen for
-  a workload where unmatched attribute names dominate identity cost.
+- Publishing raw step bounds of field paths was rejected because validation
+  would duplicate the matcher's depth rule; `BaseDepths` returns the range
+  the rule gives instead.
+- Joining field paths and pending selections from one side only was rejected.
+  From the selections alone (the schema-wide attribute window with a field map
+  for each constraint, and for elements a scan or a copy of the selections
+  sorted by constraint for each value), a node cost every pending selection,
+  up to `MaxIdentityEntries`, whatever it matched: a 9.7 KB valid document of
+  2,000 empty elements below 250 open scopes took 24 s under default options.
+  From the paths alone, a node costs one read of the constraint map for each
+  constraint that names it in a field, which a schema with hundreds of
+  constraints on `@id` would pay at every `id` attribute although one
+  selection waits for it. The attribute index by name replaced the field maps
+  of each constraint, so the schema holds each field path once.
+- Choosing the side of the field join by the number of pending selections
+  alone was replaced. A selection reads every candidate of its constraint
+  under the name test, so a field of P alternatives that end in one name
+  cost a node up to 8 × P × P path matches where following the paths costs
+  P, and no limit charges that product. Rejected: a header for each name
+  test that holds its widest run, because it widens every entry of the index
+  maps and a schema with identity constraints would allocate more to
+  compile, where the candidate record has the padding; one widest run for
+  the schema, because one wide field would move every name test to the join
+  by path; counting candidates while joining by selection and following the
+  paths once the count is spent, because such a node pays eight times its
+  paths before it follows them; and matching each candidate once for a node
+  inside the join by selection, because it needs scratch keyed by path.
+- Walking the chain once for each path of a field that matches was replaced:
+  P paths of one field that match one value each visited every selection
+  that captures it, P × `MaxIdentityEntries` for one node. Rejected: removing
+  equal paths of a field at compilation, because different paths
+  (`.//v | .//*/v`) match from the same base depths; and a set of walked
+  depths for each field, because the step order makes one bound enough.
+- Slices of pending selections for each constraint, searched by depth, were
+  rejected for the chain through the selections: a session would retain one
+  slice for each constraint, where the chain adds three 32-bit indexes to a
+  selection. A selection stays 64 bytes because its field slots are indexed in
+  32 bits as well, which is why `MaxIdentityEntries` admits at most
+  2,147,483,647; wider links made the documents that hold thousands of
+  selections pending allocate up to 28% more.
+- Dropping `AttributeFieldBaseDepths` for the attribute index was rejected:
+  it is the constant-time test by which an attribute of an element that no
+  selection waits on reads no map, the common case in a document with
+  constraints.
+- A source guard alone for the per-node bound was rejected:
+  `TestIdentityCodeDoesNotScanPendingSelections` reads names, so a loop over
+  an alias passes it. `TestIdentityWorkPerNodeDoesNotGrowWithPendingSelections`
+  times documents although a timing guard was rejected for `xs:all`
+  completion: its bound is a control measured in the same rounds
+  (`timeratio.WithinControls`), where a pass over the pending selections for
+  each leaf costs from nine to hundreds of times the control.
+- A duration in the bound of a timing test was rejected, as a limit (five
+  seconds for a compilation) and as an allowance beside a ratio (three times
+  the time under a 16-byte namespace name plus 300 ms). Either holds at one
+  speed of the machine: under the race detector a compilation whose 30
+  declarations of a 256 KiB name the allowance was meant to cover took 724 ms
+  against 129 ms and failed. A ratio that each test chooses was rejected with
+  it: a test could then widen its bound without naming the work it allows,
+  and the tests it replaced allowed from seven fifths to twenty times. A
+  ratio to the same
+  workload under short names alone was rejected too, because reading the
+  declarations of a long name, and the lookups of it that the compiler
+  charges, are work the workload is allowed; the controls of a test do that
+  work, and the test fails only on work they do not do. Counting the reads
+  instead of timing them was rejected: nothing a caller of `schema.Compile`
+  or `SessionPool.Validate` observes counts a comparison of names, and a
+  counter in the comparators would be production code only a test reads.
+  The decision covers timing tests and not watchdogs, which
+  **Tests And Enforcement** tells apart. Forbidding timers and deadlines in
+  test files beside clock reads was rejected: each one a Go test waits on is
+  a watchdog, the interruption its test is about or a sampling interval, so
+  each would carry an excuse, and the rule cannot tell a watchdog from a
+  bound on work, which is the judgement that remains. Holding the scans of
+  `web/js/xml-highlight.test.js` to a control of plain text was rejected:
+  the test would still need a duration to terminate the worker of a scan that
+  needs minutes, and JavaScript has no shared verdict to own a ratio.
 - Replacing published selector-path records with a scalar registration
   invariant is deferred: allocation-byte comparisons did not establish
   nonexpansion, and smaller records with matching allocation counts do not
   prove it.
 - Clearing every match word per value was rejected because sparse matches then
   cost work proportional to all field slots.
+- Handing the tables of every closed scope to its parent, up to the root, and
+  never returning an entry was replaced. Nothing but keyref resolution reads an
+  inherited row, so a valid document whose constraints are scoped to a
+  repeated element was refused once its closed scopes summed to
+  `MaxIdentityEntries` rows, and a caller who raised the limit bought heap
+  proportional to the document. Counting a row twice when a local row replaces
+  an inherited one, and keeping the count of rows a merge or a completion
+  removes, went with it: the count is the rows stored, so a released table
+  returns exactly what it took.
 - Propagating conflict markers to the nearest declared ancestor was rejected,
   because every intervening element completes its own inherited tables. Eager
   empty frames on every element were rejected in favour of sparse inherited
@@ -2357,6 +3382,111 @@ graph preserves these ownership rules:
   `value.Value.CarriesDocumentIdentity` reports an ID or IDREF fact. It gave
   2.5% on `BenchmarkLargeStreamingValidation/memory` and 1.8% on
   `BenchmarkLargeIdentityValidation`.
+- Reading every default and fixed attribute of the type at each element start
+  was replaced by the per-slot lists of `AttributeUseSetRead.AbsentValueSlots`:
+  the read cost each element the constrained uses of its type, and no limit
+  charges that product. The schema-wide switch above is unsound because
+  `xsi:type` gives an element value a type the schema did not declare for it.
+  A declared attribute use keeps the type and the value its schema gave it
+  whichever type `xsi:type` selects, so publication knows whether its absent
+  value carries document identity and whether a field path can name it.
+  Rejected: one list that validation filters, because the filter reads every
+  constrained slot; two lists read one after the other, because an element
+  with an IDREF default and a field-selected default would then report their
+  diagnostics out of slot order; and a set of field attribute names for each
+  constraint or scope, because the session would have to choose a list for
+  each element, where the schema-wide set and the base-depth window of
+  attribute field dispatch already limit the read to defaults a field can
+  name on elements a field path reaches.
+- Reading the field-selectable defaults of every element while any selection
+  was pending was replaced by the base-depth window that attribute field
+  dispatch already reads for each attribute: with no selection inside it, the
+  dispatch of every default returned no match, so an element below a selected
+  one paid its defaults for an `@*` field that reaches only the selected
+  element. The window joins every attribute field path of the schema, so an
+  element at a depth the path of one constraint reaches, below a selection of
+  another, still reads its defaults, and a schema with a `.//` attribute
+  field path reads them below every selection. Rejected: the reach of each
+  pending selection's own constraint (a count of pending selections whose
+  constraint has an attribute field, or counters of reached depths), because
+  every start and finish of a selection would maintain it, and it removes
+  only the elements another constraint's path reaches; and testing the first
+  few selections of the window for an attribute field, because the cost of an
+  element would then change at a count of pending selections.
+- Reading every default that a wildcard name test of a field path selects
+  was replaced by the first two: below a selected element, a field `e/@*`
+  cost each `e` of a type with 5,000 defaults 5,000 dispatches that changed
+  nothing after the second, 18 to 26 s for a 160 KB document of 40,000
+  elements. Publication decides it, because a use that is not required and
+  has a default or fixed value gives every element its attribute, so how
+  many attributes a wildcard test has selected before a use is a fact of the
+  type. Rejected: ending the read in the session once every field the
+  base-depth window reaches is invalid, because that takes a count of live
+  field slots for each window, which every capture and every start and
+  finish of a selection would maintain. The defaults a field path names are
+  still read on every element a path reaches, and no limit charges that
+  product: a key with a field for each of N names takes N values from each
+  selected element, absent attributes included, so the read is the tuple
+  the constraint asks for. A field that lists N names in its own paths
+  (`@a | @b | …`) reads them all although it is in error at the second;
+  dropping those reads would bound nothing, since the N fields of the key
+  above cost the same.
+- Holding the `prefix:*` tests of the identity dispatch index under their
+  namespace names was replaced by the namespace IDs the compiled tests
+  already hold. A map with more than eight string keys hashes the whole key
+  for each lookup, so every reader paid the length of a namespace name:
+  publication for each valued attribute use it listed, twice, which made a
+  2.5 MB schema of 250 uses in a 1 MiB namespace, inherited by 3,000 types,
+  compile in 24 s instead of 0.14 s, and validation for each element and
+  attribute it dispatched. A `RuntimeName` now carries the ID of an interned
+  namespace when the schema does not know its local name, which is what the
+  session needed the name-keyed lookup for. Rejected: a set of tested
+  namespace IDs for the observers beside the name-keyed map, because one
+  fact would have two representations and the session would still hash the
+  name.
+- Matching a wildcard by the namespace name of the instance name was
+  replaced by the namespace ID the `RuntimeName` holds. `WildcardView` held
+  the names of its namespaces and compared or binary-searched them for each
+  element and attribute a wildcard met, so 100,000 elements in a 512 KiB
+  namespace under a wildcard of two namespaces validated in 4.2 s, and
+  200,000 attributes in 8.4 s, against 17 and 43 ms with 16-byte names, and
+  no limit charged that product.
+- A document-local memo of type-derivation pairs, with a scratch the session
+  owned, handed to `Schema.TypeDerivation` and reset, was replaced by ordered
+  member lists in the published index. The memo stored the first 256 pairs
+  of a document and never evicted one, so each later `xsi:type` on a
+  union-typed element searched every member of the union, and validation
+  held a schema type only to hand it back. Rejected: a larger or evicting
+  memo, because the work behind a miss stays proportional to the union's
+  width. Rejected: ordering the member list of the value program, because a
+  value is tried against the members in declared order. Rejected: one
+  ordered slice for each union, because it adds an allocation for each union;
+  the index holds the bounds of every type and every ordered member in one
+  allocation, in place of its table of member slices, and holds one list
+  for the unions of one member set. The lists still cost four bytes for each
+  member of each distinct set, which a compilation pays for by allocating no
+  set for each union to find a member it names again: a union resolves every
+  member before it flattens one, so the unions of a compiler share one table
+  of positions (`unionMemberPositions`). Rejected: lending each compiling
+  union a set from a free list, because a chain of unions that each name the
+  next holds every set at once and reuses none.
+- Publication finds the unions of one member set in a map keyed by the
+  set's member IDs in ascending order (`shareEqualUnionMemberSets`), so no
+  code of the schema compares two sets and the work for a union does not
+  depend on the sets of the others. The map and one key for each distinct
+  set live until the lists are placed; a schema with one union allocates
+  neither. Rejected: sorting the unions by a hash of their members and
+  comparing those of one hash, because the hash was a sum without a key: a
+  schema author chooses type IDs by naming types, a generalized-birthday
+  search gave 66,890 sets of 16 members with one hash, and K such unions
+  cost K(K-1)/2 comparisons that no limit charged. Rejected: keying that
+  hash with a random seed, because the comparison of every pair stays and
+  publication would draw randomness. Rejected: ordering every union's list
+  and sorting the lists, because the lists of equal sets would all exist at
+  once, four bytes for each member of every union, where 200 unions that
+  name one union of 1,000 members need one list. Rejected: a trie of member
+  IDs, because its edges need a map entry for each member of each distinct
+  set, which is more than one key for each set.
 - A session-held check that reuses the previous name's namespace lookup was
   rejected: the namespace lookup is about 2% of streaming CPU, the check gave
   no significant change on `BenchmarkLargeStreamingValidation/memory`
@@ -2384,6 +3514,13 @@ graph preserves these ownership rules:
   validator's reader accepted under tighter limits, so the one failure a user
   can cause there is the output limit, which has no position. A format action
   on text that was not validated first would need the position.
+- Resuming indentation at `xml:space="default"` inside a preserved element
+  was rejected: it needs a third layout state (inline by preservation, which a
+  descendant could reset, beside inline by content, which none can) for an
+  attribute value no consumer has asked the formatter to honour, and writing a
+  subtree as it was read is always correct. Analysis reads only whether a
+  start tag itself says `xml:space="preserve"`; the renderer alone passes
+  inline layout down to descendants.
 
 ### Public API, Browser And Tooling
 
@@ -2405,6 +3542,19 @@ graph preserves these ownership rules:
 - A universal low cognitive-complexity limit was rejected because it fragments
   cohesive parsers, state machines, and invariant audits; the configured
   `gocognit` limit flags exceptional review targets only.
+- Linter import rules for one package were rejected because
+  `tests/phase_import_graph_test.go` holds a row for every package and fails on
+  a package without one. A lint rule beside a row would restate the row or an
+  import cycle the compiler rejects, and would have to repeat the row's
+  test-only imports as file exclusions. The linter keeps the two import rules
+  stated over every file or every internal package: no dependency outside the
+  module, and no internal import of the facade.
+- Skipping CI steps for a change to Markdown files alone was rejected: the
+  document guards take Markdown as their checked input, so a skipped job
+  reported a wrong published default or a renamed identifier as a passing
+  required check. Running only the Go tests for such a change was rejected
+  too: it keeps a classification of changed files that every later guard has
+  to fall on the right side of.
 - Main-thread WASM execution was rejected because synchronous validation blocks
   rendering and cannot be interrupted. Worker termination is the cancellation
   boundary.

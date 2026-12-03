@@ -25,15 +25,15 @@ func appendTextEnumerationKey(b []byte, v *lexicalValue) []byte {
 
 // parseTextValue parses normalized as an XML Schema string or anyURI primitive
 // value.
-func parseTextValue(kind PrimitiveKind, normalized string, needs primitiveValueNeed) (textValue, error) {
+func parseTextValue(kind primitiveKind, normalized string, needs primitiveValueNeed) (textValue, error) {
 	switch kind {
-	case PrimitiveString:
-	case PrimitiveAnyURI:
+	case primitiveString:
+	case primitiveAnyURI:
 		return parseAnyURITextValue(normalized, needs)
-	case PrimitiveBoolean, PrimitiveDecimal, PrimitiveFloat, PrimitiveDouble, PrimitiveDuration,
-		PrimitiveDateTime, primitiveTime, primitiveDate,
+	case primitiveBoolean, primitiveDecimal, primitiveFloat, primitiveDouble, primitiveDuration,
+		primitiveDateTime, primitiveTime, primitiveDate,
 		primitiveGYearMonth, primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth,
-		PrimitiveHexBinary, PrimitiveBase64Binary, PrimitiveQName, PrimitiveNotation:
+		primitiveHexBinary, primitiveBase64Binary, primitiveQName, primitiveNotation:
 		return textValue{}, ErrMetadata
 	default:
 		err := ErrMetadata

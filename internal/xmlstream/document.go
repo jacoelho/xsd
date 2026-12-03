@@ -7,8 +7,9 @@ import (
 )
 
 // IsMisuse reports whether err is a reader lifecycle or configuration misuse:
-// a call out of sequence, on an inactive Reader, or with an invalid
-// configuration. It is a defect of the calling code, never of the document.
+// a call out of sequence, on an inactive Reader, with an invalid
+// configuration, or for an attribute value the configuration skips. It is a
+// defect of the calling code, never of the document.
 // An error returned by the caller's reader is never classified, whatever its
 // chain contains.
 func IsMisuse(err error) bool {
@@ -166,16 +167,6 @@ func (r *Reader) StartSymbols() (namespace, local uint32) {
 	return r.ns.elementNamespace, r.parser.startSymbol
 }
 
-// AttrSymbols returns the namespace and local symbols of an attribute of the
-// admitted element, zero where the reader holds no symbol. It holds a
-// namespace symbol only for an attribute in no namespace.
-func (r *Reader) AttrSymbols(attr *Attr) (namespace, local uint32) {
-	if attr.Name.Space == "" {
-		namespace = r.ns.noNamespace
-	}
-	return namespace, attr.localSymbol
-}
-
 // Detach stops the current input and invalidates all borrowed tokens and
 // frames while retaining bounded parser and namespace storage.
 func (r *Reader) Detach() {
@@ -217,9 +208,6 @@ func validateConfig(config Config) error {
 	limits := config.Limits
 	if limits.MaxInputBytes < 0 || limits.MaxTokenBytes < 0 || limits.MaxAttrs < 0 || limits.MaxDepth < 0 {
 		return &boundaryError{misuse: true, cause: errXMLNegativeLimit}
-	}
-	if config.CommentPI > CommentPIEmit {
-		return &boundaryError{misuse: true, cause: errXMLCommentPIMode}
 	}
 	return nil
 }
@@ -350,7 +338,7 @@ func (r *Reader) StartLocation() (StartLocation, error) {
 	if r.lastStartSerial == 0 || r.token.Kind != KindStart {
 		return StartLocation{}, &boundaryError{misuse: true, line: r.lastLine, column: r.lastColumn, cause: errPendingStart}
 	}
-	element, err := r.ns.resolveElement(lexicalOf(r.token.Start.Name))
+	element, err := r.ns.resolveElement(lexicalOf(r.token.Start.name))
 	if err != nil {
 		return StartLocation{}, &boundaryError{line: r.lastLine, column: r.lastColumn, cause: err}
 	}
@@ -418,19 +406,12 @@ func (r *Reader) ContentPos() (line, column int) {
 	return r.parser.contentPos(&r.token)
 }
 
-func (r *Reader) position() (line, column int) {
-	if r.phase == readerDetached {
-		return r.lastLine, r.lastColumn
-	}
-	return r.parser.pos()
-}
-
 // DiagnosticPos reports the tokenizer's current line and byte column for a
 // diagnostic. The tokenizer is at column 0 before the first byte of a line and
 // line 0 before Reset succeeds, while a diagnostic reads 0 as unknown, so both
 // start at 1.
 func (r *Reader) DiagnosticPos() (line, column int) {
-	line, column = r.position()
+	line, column = r.parser.pos()
 	return max(line, 1), max(column, 1)
 }
 
@@ -447,13 +428,66 @@ func (r *Reader) ErrorPos(err error) (line, column int) {
 // detached or failed reader resolves no prefix that a document declared.
 func (r *Reader) Lookup(prefix string) (string, bool) { return r.ns.Lookup(prefix) }
 
+// LookupNamespace resolves a namespace prefix as Lookup does and returns the
+// symbol of its namespace too, zero when the reader holds none: no symbols
+// are attached (SetNameSymbols), or the prefix is xml, which no binding
+// supplies.
+func (r *Reader) LookupNamespace(prefix string) (uri string, symbol uint32, ok bool) {
+	uri, binding, ok := r.ns.resolvePrefix(prefix)
+	return uri, binding.symbol, ok
+}
+
+// ScopedNamespace returns a number that tells the namespace bound to prefix
+// from the namespaces of the other bindings in scope: two prefixes have one
+// number exactly when their namespace names are equal, and a number holds
+// only while its binding is in scope. It is zero for a prefix no binding in
+// scope supplies. The first call for a binding reads its namespace name, and
+// later calls do not.
+func (r *Reader) ScopedNamespace(prefix string) uint32 { return r.ns.scopedNamespace(prefix) }
+
+// NamespaceDeclaration resolves a namespace prefix as Lookup does and returns
+// the number of the namespace declaration that binds it. A declaration has
+// one number for as long as it is in scope and no other declaration of the
+// document has it, so equal numbers name one namespace; two declarations of
+// one name have two. The xml prefix, which no declaration binds, has number
+// 1, and no namespace has number 0. The declarations of the root element
+// count up from 2 in document order, and those below it follow in the order
+// they are first asked for, so no number exceeds one plus the declarations of
+// the root element and the others asked for. No call reads a namespace name.
+func (r *Reader) NamespaceDeclaration(prefix string) (uri string, declaration uint64, ok bool) {
+	return r.ns.declaration(prefix)
+}
+
+// StartNamespaceDeclaration returns the number NamespaceDeclaration gives the
+// declaration that binds the namespace of the admitted element, while
+// StartLocation is available, and zero at any other time and for an element
+// in no namespace.
+func (r *Reader) StartNamespaceDeclaration() uint64 {
+	if r.lastStartSerial == 0 {
+		return 0
+	}
+	// The binding of the element is known from its admission, so a session,
+	// which asks at every start whose path segment is written with its
+	// namespace, looks no prefix up. No binding supplies the xml prefix or
+	// the absence of a namespace.
+	if head := r.ns.elementBinding; head != 0 {
+		_, declaration := r.ns.bindingDeclaration(head)
+		return declaration
+	}
+	_, declaration, bound := r.ns.declaration(r.ns.currentLexical().Prefix)
+	if !bound {
+		return 0
+	}
+	return declaration
+}
+
 // Complete validates document topology after Next has returned io.EOF. A call
 // at any other time is misuse.
 func (r *Reader) Complete() error {
 	if r.phase != readerEnded {
 		return &boundaryError{misuse: true, line: r.lastLine, column: r.lastColumn, cause: errNotEnded}
 	}
-	line, column := r.position()
+	line, column := r.parser.pos()
 	switch r.root {
 	case rootNotSeen:
 		return &boundaryError{line: line, column: column, cause: errNoRoot}
@@ -466,7 +500,7 @@ func (r *Reader) Complete() error {
 }
 
 // AttrValue returns the decoded, owned value of attr. It must be called while
-// attr's token is current. It fails for an ordinary attribute when
+// attr's token is current. It fails as misuse for an ordinary attribute when
 // Config.SkipOrdinaryAttrValues is set. attr must be non-nil.
 func (r *Reader) AttrValue(attr *Attr) (string, error) {
 	return attr.attrValue(&r.values, r.parser.attrValueBuf)
@@ -479,7 +513,7 @@ func (r *Reader) AttrValue(attr *Attr) (string, error) {
 // (TestXMLStreamBorrowedValuesStayEphemeral) guards that boundary. Callers
 // that need the value beyond the token use AttrValue. attr must be non-nil.
 func (r *Reader) AttrRawValue(attr *Attr) ([]byte, bool) {
-	if attr.rawStart == attr.rawEnd {
+	if attr.rawStart >= attr.rawEnd {
 		return nil, false
 	}
 	return r.parser.attrValueBuf[attr.rawStart:attr.rawEnd], true

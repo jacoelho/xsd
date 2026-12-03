@@ -1,11 +1,9 @@
 package value
 
-import "slices"
-
 // validateFacetSource checks the facet families declared by one type before
 // typed facet literals are compiled.  Type shape is the source of truth for
-// facet applicability; the effective program is checked separately after
-// inherited facet values are available.
+// facet applicability; restriction derivation checks the declared facets
+// against the inherited ones (deriveFacetProgram).
 func validateFacetSource(spec typeDef, facets FacetSpec, declared FacetMask, own facetProgram) error {
 	if err := validateFacetShape(spec, own); err != nil {
 		return err
@@ -19,12 +17,18 @@ func validateFacetSource(spec typeDef, facets FacetSpec, declared FacetMask, own
 	return nil
 }
 
-// FacetAllowed reports whether one facet is permitted for a simple-type variety and primitive.
-func FacetAllowed(variety Variety, primitive PrimitiveKind, bit FacetMask) bool {
-	return bit != 0 && bit&(bit-1) == 0 && bit&allowedFacetMask(variety, primitive) != 0
+// FacetAllowed reports whether a restriction of the completed type base may
+// declare facet, which is allowed only when it is exactly one facet. ok is
+// false when base is not a completed type.
+func (b *Builder) FacetAllowed(base TypeID, facet FacetMask) (allowed, ok bool) {
+	t, ok := b.completedTypeDef(base)
+	if !ok {
+		return false, false
+	}
+	return facet != 0 && facet&(facet-1) == 0 && facet&allowedFacetMask(t.variety, t.primitive) != 0, true
 }
 
-func allowedFacetMask(variety Variety, primitive PrimitiveKind) FacetMask {
+func allowedFacetMask(variety Variety, primitive primitiveKind) FacetMask {
 	const common = FacetPattern | FacetEnumeration
 	switch variety { //nolint:exhaustive // default rejects varietyDiscarded.
 	case List:
@@ -34,15 +38,15 @@ func allowedFacetMask(variety Variety, primitive PrimitiveKind) FacetMask {
 	case Atomic:
 		mask := common | FacetWhiteSpace
 		switch primitive {
-		case PrimitiveBoolean:
+		case primitiveBoolean:
 			return FacetPattern | FacetWhiteSpace
-		case PrimitiveString, PrimitiveAnyURI, PrimitiveHexBinary, PrimitiveBase64Binary,
-			PrimitiveQName, PrimitiveNotation:
+		case primitiveString, primitiveAnyURI, primitiveHexBinary, primitiveBase64Binary,
+			primitiveQName, primitiveNotation:
 			return mask | lengthFacetMask
-		case PrimitiveDecimal:
+		case primitiveDecimal:
 			return mask | orderedFacetMask | FacetTotalDigits | FacetFractionDigits
-		case PrimitiveFloat, PrimitiveDouble, PrimitiveDuration,
-			PrimitiveDateTime, primitiveTime, primitiveDate, primitiveGYearMonth,
+		case primitiveFloat, primitiveDouble, primitiveDuration,
+			primitiveDateTime, primitiveTime, primitiveDate, primitiveGYearMonth,
 			primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth:
 			return mask | orderedFacetMask
 		default:
@@ -77,6 +81,9 @@ func deriveFacetProgram(derived, base typeDef, own facetProgram) (facetProgram, 
 		return facetProgram{}, err
 	}
 	if err := validateFixedFacetDerivation(derived, own, candidate, base); err != nil {
+		return facetProgram{}, err
+	}
+	if err := validateDeclaredBoundPairs(own, base.facets); err != nil {
 		return facetProgram{}, err
 	}
 	return candidate, nil
@@ -141,49 +148,62 @@ func sameCardinality(a, b CardinalityFacet) bool {
 	return a.Present == b.Present && (!a.Present || a.Value == b.Value)
 }
 
-func validateDeclaredOrderedRestriction(derived, base facetProgram) error {
-	if err := validateLowerBoundRestrictions(derived.lower, base.lower); err != nil {
-		return err
+func validateDeclaredOrderedRestriction(own, base facetProgram) error {
+	if !restrictsEach(own.lower.effective, base.lower, orderedFacetLowerRestricts) {
+		return errLowerBoundLoosensBase
 	}
-	return validateUpperBoundRestrictions(derived.upper, base.upper)
+	if !restrictsEach(own.upper.effective, base.upper, orderedFacetUpperRestricts) {
+		return errUpperBoundLoosensBase
+	}
+	return nil
 }
 
-func validateLowerBoundRestrictions(derived, base []boundValue) error {
-	for _, bound := range derived {
-		for _, inherited := range base {
-			if !orderedLowerRestricts(bound, inherited) {
-				return errLowerBoundLoosensBase
-			}
+// restrictsEach reports whether own, the bound a step declares on a side, is
+// absent or restricts each bound its base holds on that side, as restricts
+// decides from the order of the two.
+func restrictsEach(own *boundValue, base sideBounds, restricts func(ownExclusive, baseExclusive bool, relation orderedFacetRelation) bool) bool {
+	if own == nil {
+		return true
+	}
+	for _, inherited := range base.declared() {
+		if inherited == nil {
+			continue
+		}
+		relation, ok := compareDerivationBounds(own, inherited)
+		if !ok || !restricts(own.exclusive, inherited.exclusive, relation) {
+			return false
+		}
+	}
+	return true
+}
+
+// validateDeclaredBoundPairs checks every pair of a lower and an upper bound
+// that holds a bound the restriction step declares. The pairs among the
+// bounds of base were checked when the steps declaring them completed, so a
+// step that declares no bound checks none.
+func validateDeclaredBoundPairs(own, base facetProgram) error {
+	lower, upper := own.lower.effective, own.upper.effective
+	inheritedLower, inheritedUpper := base.lower.declared(), base.upper.declared()
+	for _, pair := range [...]struct{ lower, upper *boundValue }{
+		{lower, upper},
+		{lower, inheritedUpper[0]},
+		{lower, inheritedUpper[1]},
+		{inheritedLower[0], upper},
+		{inheritedLower[1], upper},
+	} {
+		if pair.lower != nil && pair.upper != nil && !validBoundPair(pair.lower, pair.upper) {
+			return errInvalidOrderedBounds
 		}
 	}
 	return nil
 }
 
-func validateUpperBoundRestrictions(derived, base []boundValue) error {
-	for _, bound := range derived {
-		for _, inherited := range base {
-			if !orderedUpperRestricts(bound, inherited) {
-				return errUpperBoundLoosensBase
-			}
-		}
-	}
-	return nil
-}
-
-func orderedLowerRestricts(derived, base boundValue) bool {
-	relation, ok := compareDerivationBounds(derived, base)
-	if !ok {
-		return false
-	}
-	return orderedFacetLowerRestricts(derived.exclusive, base.exclusive, relation)
-}
-
-func orderedUpperRestricts(derived, base boundValue) bool {
-	relation, ok := compareDerivationBounds(derived, base)
-	if !ok {
-		return false
-	}
-	return orderedFacetUpperRestricts(derived.exclusive, base.exclusive, relation)
+func validBoundPair(lower, upper *boundValue) bool {
+	relation, ok := compareAtomic(&lower.value, &upper.value)
+	// The pair constraints require the order to relate the endpoints, so
+	// incomparable endpoints are inconsistent, the reading for unordered
+	// values that docs/spec/INTERPRETATIONS.md records.
+	return ok && (relation == orderedFacetLess || relation == orderedFacetEqual && lower.exclusive == upper.exclusive)
 }
 
 // compareDerivationBounds orders a derived bound against the base bound of
@@ -193,14 +213,14 @@ func orderedUpperRestricts(derived, base boundValue) bool {
 // time_maxInclusive007_119). Every other relation between bounds and values
 // uses compareAtomic, which knows no day (the time value reading in
 // docs/spec/INTERPRETATIONS.md).
-func compareDerivationBounds(derived, base boundValue) (orderedFacetRelation, bool) {
+func compareDerivationBounds(derived, base *boundValue) (orderedFacetRelation, bool) {
 	if derived.value.kind != primitiveTime || base.value.kind != primitiveTime {
 		return compareAtomic(&derived.value, &base.value)
 	}
 	return compareTimePartial(unwrappedTime(derived), unwrappedTime(base)), true
 }
 
-func unwrappedTime(bound boundValue) timeValue {
+func unwrappedTime(bound *boundValue) timeValue {
 	time := bound.value.time
 	time.second += int(bound.timeDayOffset) * daySeconds
 	return time
@@ -241,8 +261,8 @@ func validateFixedCardinality(fixed FacetMask, candidate, base facetProgram) err
 
 func validateFixedBounds(fixed FacetMask, own, base facetProgram) error {
 	for _, entry := range []struct {
-		own  []boundValue
-		base []boundValue
+		own  sideBounds
+		base sideBounds
 		flag FacetMask
 	}{
 		{own: own.lower, base: base.lower, flag: FacetMinInclusive},
@@ -257,34 +277,19 @@ func validateFixedBounds(fixed FacetMask, own, base facetProgram) error {
 	return nil
 }
 
-func validateFixedBound(fixed FacetMask, flag FacetMask, own, base []boundValue) error {
+func validateFixedBound(fixed FacetMask, flag FacetMask, own, base sideBounds) error {
 	if fixed&flag == 0 {
 		return nil
 	}
 	exclusive := flag == FacetMinExclusive || flag == FacetMaxExclusive
-	baseBound, ok := findBound(base, exclusive)
-	if !ok {
+	baseBound := base.ofKind(exclusive)
+	if baseBound == nil {
 		return ErrMetadata
 	}
-	declared, hasDeclared := findBound(own, exclusive)
-	if hasDeclared && !equalAtomic(&declared.value, &baseBound.value) {
+	if declared := own.ofKind(exclusive); declared != nil && !equalAtomic(&declared.value, &baseBound.value) {
 		return errFixedOrderedChanges
 	}
 	return nil
-}
-
-//nolint:revive // Exclusivity is the admitted bound fact sought by this lookup.
-func findBound(bounds []boundValue, exclusive bool) (boundValue, bool) {
-	// The effective program retains every inherited bound so partial-order
-	// restrictions can be checked against the complete ancestry. A fixed facet
-	// names the effective value from the nearest declaration, which is the last
-	// bound of that kind in declaration order.
-	for _, bound := range slices.Backward(bounds) {
-		if bound.exclusive == exclusive {
-			return bound, true
-		}
-	}
-	return boundValue{}, false
 }
 
 const fixedFacetMask = FacetLength |

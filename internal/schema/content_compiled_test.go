@@ -230,14 +230,14 @@ func TestNextContentAllAcceptsEachTermOnce(t *testing.T) {
 	scratch := NewContentScratch(bits, 0, 1)
 	st := ContentState{model: model, present: true}
 	input := ContentInput{Name: RuntimeName{known: true, name: name, local: "e"}}
-	if status := rt.CompleteContent(st, &scratch); status != ContentCompletionIncomplete {
+	if status := rt.CompleteContent(st); status != ContentCompletionIncomplete {
 		t.Fatalf("CompleteContent(all) before its required term = %v, want incomplete", status)
 	}
 	kind, element := rt.NextContent(&st, input, &scratch)
 	if kind != ContentMatchDeclared || element != elem {
 		t.Fatalf("NextContent(all) = %v/%v, want declared element", kind, element)
 	}
-	if status := rt.CompleteContent(st, &scratch); status != ContentCompletionComplete {
+	if status := rt.CompleteContent(st); status != ContentCompletionComplete {
 		t.Fatalf("CompleteContent(all) = %v, want complete", status)
 	}
 	wantState, wantBits := st, slices.Clone(bits)
@@ -247,6 +247,62 @@ func TestNextContentAllAcceptsEachTermOnce(t *testing.T) {
 	}
 	if st != wantState || !slices.Equal(bits, wantBits) {
 		t.Fatalf("rejected term changed state %+v and scratch %v, want %+v and %v", st, bits, wantState, wantBits)
+	}
+}
+
+func TestCompleteContentAllNeedsEveryRequiredTermUnlessEmptiableAndEmpty(t *testing.T) {
+	t.Parallel()
+
+	const firstRequired, secondRequired, optional ElementID = 0, 1, 2
+	tests := []struct {
+		name      string
+		children  []ElementID
+		emptiable bool
+		want      ContentCompletionStatus
+	}{
+		{name: "no child of an emptiable group", emptiable: true, want: ContentCompletionComplete},
+		{name: "no child of a required group", want: ContentCompletionIncomplete},
+		{name: "an optional term alone in an emptiable group", children: []ElementID{optional}, emptiable: true, want: ContentCompletionIncomplete},
+		{name: "one of two required terms", children: []ElementID{firstRequired}, emptiable: true, want: ContentCompletionIncomplete},
+		{name: "one required term offered twice", children: []ElementID{firstRequired, firstRequired}, want: ContentCompletionIncomplete},
+		{name: "one required term and an optional one", children: []ElementID{optional, secondRequired}, want: ContentCompletionIncomplete},
+		{name: "every required term", children: []ElementID{secondRequired, firstRequired}, want: ContentCompletionComplete},
+		{name: "every required term of an emptiable group", children: []ElementID{firstRequired, secondRequired}, emptiable: true, want: ContentCompletionComplete},
+		{name: "every required term and an optional one", children: []ElementID{optional, firstRequired, secondRequired}, want: ContentCompletionComplete},
+	}
+	for _, width := range []uint32{3, compiledDFARowIndexMinEdges} {
+		for _, tt := range tests {
+			t.Run(strconv.FormatUint(uint64(width), 10)+" terms/"+tt.name, func(t *testing.T) {
+				t.Parallel()
+				names := make(map[ElementID]QName, width)
+				all := make([]compiledAllTerm, width)
+				for i := range width {
+					element := ElementID(i)
+					names[element] = QName{local: localNameID(i + 1)}
+					required := element == firstRequired || element == secondRequired
+					minimum := uint32(0)
+					if required {
+						minimum = 1
+					}
+					all[i] = compiledAllTerm{Particle: elementParticle(element, occurrence{Min: minimum, Max: 1}), Required: required}
+				}
+				rt := publishedContentSchema(contentSchemaFixture{
+					models:       map[contentModelID]compiledModel{0: {Kind: compiledModelAll, AllBitLen: 1, All: all, Empty: tt.emptiable}},
+					elementNames: names,
+				})
+				if indexed := rt.program.CompiledModels[0].allNames != nil; indexed != (width >= compiledDFARowIndexMinEdges) {
+					t.Fatalf("group of %d terms steps through its name index: %v", width, indexed)
+				}
+				scratch := NewContentScratch(make([]uint64, 1), 0, 1)
+				st := ContentState{model: 0, present: true}
+				for _, child := range tt.children {
+					rt.NextContent(&st, ContentInput{Name: RuntimeName{known: true, name: names[child]}}, &scratch)
+				}
+				if got := rt.CompleteContent(st); got != tt.want {
+					t.Fatalf("CompleteContent(all) after terms %v = %v, want %v", tt.children, got, tt.want)
+				}
+			})
+		}
 	}
 }
 
@@ -272,9 +328,6 @@ func TestNextContentAllReportsScratchSmallerThanItsTermsAsInvalid(t *testing.T) 
 			short := NewContentScratch(make([]uint64, words-1), 0, int(words-1))
 			if kind, _ := rt.NextContent(&st, last, &short); kind != ContentMatchInvalid {
 				t.Fatalf("NextContent(all) with a short scratch = %v, want invalid", kind)
-			}
-			if status := rt.CompleteContent(st, &short); status != ContentCompletionInvalid {
-				t.Fatalf("CompleteContent(all) with a short scratch = %v, want invalid", status)
 			}
 		})
 	}
@@ -380,13 +433,13 @@ func TestNextContentWildcardProcessContents(t *testing.T) {
 	}{
 		{
 			name:        "strict missing",
-			process:     processStrict,
+			process:     ProcessStrict,
 			wantKind:    ContentMatchStrictMissing,
 			wantElement: NoElement,
 		},
 		{
 			name:        "strict missing with xsi type",
-			process:     processStrict,
+			process:     ProcessStrict,
 			xsiType:     true,
 			wantKind:    ContentMatchAssessUndeclared,
 			wantElement: NoElement,
@@ -519,7 +572,7 @@ func TestCompleteContentInvalidDFAStateIsInvalid(t *testing.T) {
 			},
 		},
 	})
-	status := rt.CompleteContent(ContentState{model: model, state: 1, present: true}, &ContentScratch{})
+	status := rt.CompleteContent(ContentState{model: model, state: 1, present: true})
 	if status != ContentCompletionInvalid {
 		t.Fatalf("CompleteContent() = %v, want invalid", status)
 	}
@@ -561,7 +614,7 @@ func TestNextContentCountSaturatesAtUint32Max(t *testing.T) {
 	if st.count != math.MaxUint32 {
 		t.Fatalf("Count = %d, want saturation at %d", st.count, uint32(math.MaxUint32))
 	}
-	if status := rt.CompleteContent(st, &ContentScratch{}); status != ContentCompletionComplete {
+	if status := rt.CompleteContent(st); status != ContentCompletionComplete {
 		t.Fatalf("CompleteContent() after saturated count = %v, want complete", status)
 	}
 }
@@ -655,7 +708,7 @@ func publishedContentSchema(s contentSchemaFixture) *Schema {
 
 	return &Schema{program: schemaProgram{
 		GlobalElements: s.globalElements,
-		Substitutions:  fixtureSubstitutions(elements, nil, s.substitutionLookup),
+		Substitutions:  fixtureSubstitutions(elements, nil, s.substitutionLookup).substitutionTable,
 		ComplexTypes:   complexTypes,
 		CompiledModels: testCompiledModelReads(models),
 		Elements:       newElementReadTable(elements, allReachable(len(elements))),

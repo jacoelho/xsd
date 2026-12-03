@@ -69,8 +69,8 @@ func TestDetachedComplexTypesPublishNoContentModelOrAttributeUses(t *testing.T) 
 	if got, want := len(withTypes.program.AttributeUseSets), len(withoutTypes.program.AttributeUseSets); got != want {
 		t.Fatalf("published attribute-use sets = %d, want %d as without the detached types", got, want)
 	}
-	nameB, okB := withTypes.LookupQName("", "B")
-	nameAttr, okAttr := withTypes.LookupQName("", "b")
+	nameB, okB := withTypes.ResolveName("", "B").QName()
+	nameAttr, okAttr := withTypes.ResolveName("", "b").QName()
 	typeB, okType := withTypes.GlobalType(nameB)
 	if !okB || !okAttr || !okType {
 		t.Fatalf("lookup of type B and attribute b = %v %v %v, want all found", okB, okAttr, okType)

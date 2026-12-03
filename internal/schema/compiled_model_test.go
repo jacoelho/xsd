@@ -24,7 +24,7 @@ func TestCompleteContentModelKinds(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			rt := publishedContentSchema(contentSchemaFixture{models: map[contentModelID]compiledModel{0: tt.model}})
-			got := rt.CompleteContent(ContentState{model: 0, present: true}, &ContentScratch{})
+			got := rt.CompleteContent(ContentState{model: 0, present: true})
 			if got != tt.want {
 				t.Fatalf("CompleteContent(%s) = %v, want %v", tt.name, got, tt.want)
 			}

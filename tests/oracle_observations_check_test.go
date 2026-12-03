@@ -15,7 +15,7 @@ func row(caseID, phase string, p corpus.Provider, v corpus.Verdict) corpus.Row {
 // instance phase needs rows from exactly those two providers.
 func coverageCase(id string) (corpus.Case, []corpus.Row) {
 	c := corpus.Case{
-		ID: id, ExpectedSource: "project",
+		ID: id, ExpectedSource: corpus.SourceProject,
 		Schema:    &corpus.Schema{Expected: corpus.ExpectedValid},
 		Instances: []corpus.Instance{{TestName: "i1", Expected: corpus.ExpectedValid}},
 	}
@@ -32,14 +32,14 @@ func coverageCase(id string) (corpus.Case, []corpus.Row) {
 
 func TestCheckObservationCoverage(t *testing.T) {
 	measured, base := coverageCase("project/measured")
-	w3c := corpus.Case{ID: "w3c/a/b/c", ExpectedSource: "w3c", Schema: &corpus.Schema{Expected: corpus.ExpectedValid}}
+	w3c := corpus.Case{ID: "w3c/a/b/c", ExpectedSource: corpus.SourceW3C, Schema: &corpus.Schema{Expected: corpus.ExpectedValid}}
 	inv := corpus.Inventory{Cases: []corpus.Case{measured, w3c}}
 	if err := checkObservationCoverage(&inv, base); err != nil {
 		t.Fatalf("checkObservationCoverage() error = %v, want nil", err)
 	}
-	override := corpus.Case{ID: "w3c/a/b/override", ExpectedSource: "w3c", Schema: &corpus.Schema{
+	override := corpus.Case{ID: "w3c/a/b/override", ExpectedSource: corpus.SourceW3C, Schema: &corpus.Schema{
 		Expected: corpus.ExpectedInvalid,
-		Oracle:   map[string]corpus.Provenance{"w3c": {Expected: corpus.ExpectedValid, Reason: "r"}},
+		Oracle:   map[corpus.Source]corpus.Provenance{corpus.SourceW3C: {Expected: corpus.ExpectedValid, Reason: "r"}},
 	}}
 	overridden := corpus.Inventory{Cases: []corpus.Case{measured, w3c, override}}
 	if err := checkObservationCoverage(&overridden, base); err == nil || !strings.Contains(err.Error(), `measured case "w3c/a/b/override" has no row for phase "schema" provider xerces`) {
@@ -69,7 +69,7 @@ func TestCheckDifferences(t *testing.T) {
 	records := parseRecords("## I-001 — first\n\nXerces-J rejects; .NET too.\n\nCases: `project/diff*`.\n## I-002 — second\n\nCases: `project/other`.\n\n## Qualifications\n\n" +
 		"| <a id=\"row-q\"></a>Row | libxml2 accepts `project/diff`. |\n| <a id=\"row-r\"></a>Other | libxml2 accepts `project/other`. |\n")
 	schemaDiff := func(d map[corpus.Provider]corpus.Difference) corpus.Case {
-		return corpus.Case{ID: "project/diff", ExpectedSource: "project", Schema: &corpus.Schema{Expected: corpus.ExpectedValid, Differences: d}}
+		return corpus.Case{ID: "project/diff", ExpectedSource: corpus.SourceProject, Schema: &corpus.Schema{Expected: corpus.ExpectedValid, Differences: d}}
 	}
 	differing := []corpus.Row{row("project/diff", "schema", corpus.Xerces, corpus.SchemaInvalid)}
 	for _, tt := range []struct {
@@ -88,9 +88,9 @@ func TestCheckDifferences(t *testing.T) {
 		{name: "backlog lists an unknown case", c: schemaDiff(nil), rows: differing, backlog: []string{"project/diff", "project/zz"}, want: `oracle backlog lists "project/zz", which is not a measured case`},
 		{
 			name: "W3C override case with an undiagnosed row",
-			c: corpus.Case{ID: "w3c/a/b/override", ExpectedSource: "w3c", Schema: &corpus.Schema{
+			c: corpus.Case{ID: "w3c/a/b/override", ExpectedSource: corpus.SourceW3C, Schema: &corpus.Schema{
 				Expected: corpus.ExpectedInvalid,
-				Oracle:   map[string]corpus.Provenance{"w3c": {Expected: corpus.ExpectedValid, Reason: "r"}},
+				Oracle:   map[corpus.Source]corpus.Provenance{corpus.SourceW3C: {Expected: corpus.ExpectedValid, Reason: "r"}},
 			}},
 			rows: []corpus.Row{row("w3c/a/b/override", "schema", corpus.DotNet, corpus.SchemaValid)},
 			want: "1 rows differ from the project expectation without a differences entry:\nw3c/a/b/override\tschema\tdotnet\tschema-valid (expected invalid)",
@@ -106,13 +106,13 @@ func TestCheckDifferences(t *testing.T) {
 		{name: "difference for a blocked row", c: schemaDiff(map[corpus.Provider]corpus.Difference{corpus.Xerces: {Record: "I-001"}}), rows: []corpus.Row{row("project/diff", "schema", corpus.Xerces, corpus.Blocked)}, want: "has a difference but no row whose validity differs"},
 		{
 			name: "instances of an invalid schema have no expectation to differ from",
-			c: corpus.Case{ID: "project/diff", ExpectedSource: "project", Schema: &corpus.Schema{Expected: corpus.ExpectedInvalid, Differences: map[corpus.Provider]corpus.Difference{corpus.Xerces: {Record: "I-001"}}},
+			c: corpus.Case{ID: "project/diff", ExpectedSource: corpus.SourceProject, Schema: &corpus.Schema{Expected: corpus.ExpectedInvalid, Differences: map[corpus.Provider]corpus.Difference{corpus.Xerces: {Record: "I-001"}}},
 				Instances: []corpus.Instance{{TestName: "i", Expected: corpus.ExpectedInvalid}}},
 			rows: []corpus.Row{row("project/diff", "schema", corpus.Xerces, corpus.SchemaValid), row("project/diff", "i", corpus.Xerces, corpus.Valid)},
 		},
 		{
 			name: "difference on an instance of an invalid schema",
-			c: corpus.Case{ID: "project/diff", ExpectedSource: "project", Schema: &corpus.Schema{Expected: corpus.ExpectedInvalid, Differences: map[corpus.Provider]corpus.Difference{corpus.Xerces: {Record: "I-001"}}},
+			c: corpus.Case{ID: "project/diff", ExpectedSource: corpus.SourceProject, Schema: &corpus.Schema{Expected: corpus.ExpectedInvalid, Differences: map[corpus.Provider]corpus.Difference{corpus.Xerces: {Record: "I-001"}}},
 				Instances: []corpus.Instance{{TestName: "i", Expected: corpus.ExpectedInvalid, Differences: map[corpus.Provider]corpus.Difference{corpus.Xerces: {Record: "I-001"}}}}},
 			rows: []corpus.Row{row("project/diff", "schema", corpus.Xerces, corpus.SchemaValid), row("project/diff", "i", corpus.Xerces, corpus.Valid)},
 			want: `case "project/diff" instance "i" has differences, but its schema is expected invalid`,

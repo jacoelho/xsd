@@ -73,7 +73,7 @@ func (p *SessionPool) NewSession(opts Options) (*Session, error) {
 // NewSessionPool is only ever given a compiled schema.
 func (p *SessionPool) unusable() error {
 	if p == nil {
-		return xsderrors.Validation(xsderrors.CodeValidationSession, msgEngineNotCompiled, nil)
+		return xsderrors.New(xsderrors.CodeValidationSession, msgEngineNotCompiled, nil)
 	}
 	return xsderrors.InternalInvariant("validation session pool has no schema", nil)
 }

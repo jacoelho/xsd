@@ -352,64 +352,6 @@ func TestIdentityStateUsesXMLWhitespaceFields(t *testing.T) {
 	expectXSDMessage(t, got, `IDREF "a\u00a0b" does not match any xs:ID value in the document`)
 }
 
-func TestValueIdentityKey(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name      string
-		typeName  string
-		lexical   string
-		needs     value.Needs
-		want      string
-		wantValid bool
-	}{
-		{
-			name:      "string identity projection",
-			typeName:  "string",
-			lexical:   "precomputed",
-			needs:     value.NeedIdentity,
-			want:      primitiveKeyForTest(value.PrimitiveString, "precomputed"),
-			wantValid: true,
-		},
-		{
-			name:      "boolean identity projection",
-			typeName:  "boolean",
-			lexical:   "1",
-			needs:     value.NeedIdentity,
-			want:      primitiveKeyForTest(value.PrimitiveBoolean, "true"),
-			wantValid: true,
-		},
-		{
-			name:      "identity omitted",
-			typeName:  "string",
-			lexical:   "text",
-			needs:     0,
-			wantValid: false,
-		},
-		{
-			name:      "zero value",
-			wantValid: false,
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			var candidate value.Value
-			if tt.typeName != "" {
-				candidate = identityValueForTest(t, tt.typeName, tt.lexical, tt.needs)
-			}
-			got, ok := simpleValueIdentityKey(candidate)
-			if ok != tt.wantValid {
-				t.Fatalf("simpleValueIdentityKey() ok = %v, want %v", ok, tt.wantValid)
-			}
-			if got != tt.want {
-				t.Fatalf("simpleValueIdentityKey() = %q, want %q", got, tt.want)
-			}
-		})
-	}
-}
-
 func TestIdentityStateLimitFailuresDoNotAppendOrInsert(t *testing.T) {
 	t.Parallel()
 
@@ -603,7 +545,7 @@ func TestIdentityStateCaptureFieldsRejectsInvalidAndDuplicateMatches(t *testing.
 	}
 	if err := state.finishSelectionWithConstraint(identityTestContext("/row", 10, 11), emptySchemaForTest(),
 		schema.IdentityUnique,
-		schema.NoIdentityConstraint,
+		unreadReferForTest,
 		state.selections[0],
 		testIdentityLimits,
 	); err != nil {
@@ -611,6 +553,31 @@ func TestIdentityStateCaptureFieldsRejectsInvalidAndDuplicateMatches(t *testing.
 	}
 	if state.scopes[0].tables != nil {
 		t.Fatal("invalid duplicate field published an identity tuple")
+	}
+}
+
+// unreadReferForTest is the refer of a key or unique constraint, which
+// finishSelectionWithConstraint reads for a keyref only.
+const unreadReferForTest schema.IdentityConstraintID = 0
+
+func TestIdentityStateCompleteRowOfUnknownKindIsAnInternalInvariant(t *testing.T) {
+	t.Parallel()
+
+	var state identityState
+	const id schema.IdentityConstraintID = 1
+	startIdentityScope(t, &state, []schema.IdentityConstraintID{id}, 1, "/root")
+	state.startSelectionForTest(identityTestContext("/root/item", 4, 5), 0, 2, id, 1)
+	captureIdentityField(t, &state, 0, "a")
+
+	err := state.finishSelectionWithConstraint(identityTestContext("/root/item", 6, 7), emptySchemaForTest(),
+		schema.IdentityKeyRef+1,
+		unreadReferForTest,
+		state.selections[0],
+		testIdentityLimits,
+	)
+	expectXSDCode(t, err, xsderrors.CodeInternalInvariant)
+	if state.entries != 0 || state.scopes[0].tables != nil || state.scopes[0].refs != nil {
+		t.Fatalf("row of unknown kind stored: entries=%d tables=%v refs=%v", state.entries, state.scopes[0].tables, state.scopes[0].refs)
 	}
 }
 
@@ -636,7 +603,7 @@ func TestIdentityStateRejectFieldsWithoutSimpleValueInvalidatesField(t *testing.
 	}
 	if err := state.finishSelectionWithConstraint(identityTestContext("/root/item", 8, 9), emptySchemaForTest(),
 		schema.IdentityKey,
-		schema.NoIdentityConstraint,
+		unreadReferForTest,
 		state.selections[0],
 		testIdentityLimits,
 	); err != nil {
@@ -927,8 +894,8 @@ func TestIdentityTableLocalEntryWinsPropagatedChildInEitherCompletionOrder(t *te
 		if got.originDepth != parentDepth || got.node != 1 || got.conflict {
 			t.Fatalf("published local entry = %+v, want parent origin depth/node and no conflict", got)
 		}
-		if state.entries != 2 {
-			t.Fatalf("entries = %d, want child and local tuples counted separately", state.entries)
+		if state.entries != 1 {
+			t.Fatalf("entries = %d, want 1: the local row replaces the inherited one", state.entries)
 		}
 	})
 }
@@ -1075,8 +1042,19 @@ func finishSelectionsForTest(
 	return nil
 }
 
+// closeIdentityScopesForTest closes the scopes at depth as if the root
+// declared a keyref to every constraint, so a scope below the root hands its
+// tables to its parent.
 func closeIdentityScopesForTest(s *identityState, depth int, report func(error) error) (bool, error) {
 	evaluation := identityEvaluation{rt: emptySchemaForTest(), identityState: *s}
+	evaluation.reserveActivities(0)
+	if depth > 1 {
+		for _, scope := range evaluation.scopes {
+			for id := range scope.tables {
+				evaluation.activities[evaluation.constraintActivity(id)].referringScopes = 1
+			}
+		}
+	}
 	invalid, err := evaluation.closeScopes(depth, identityTestPaths, report)
 	*s = evaluation.identityState
 	return invalid, err

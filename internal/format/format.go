@@ -23,10 +23,6 @@ const (
 	xmlEscapeLF                 = "&#xA;"
 )
 
-var (
-	errFormatOutputLimit = errors.New("XML formatted output byte limit exceeded")
-)
-
 // Options controls XML formatting resource limits.
 type Options struct {
 	// maxDepth limits nested XML elements. Zero uses the default formatter limit.
@@ -50,10 +46,12 @@ type Options struct {
 // layout frames. The tape retains offsets and layout directives, while payloads
 // remain in the caller-owned input string; no generic XML tree or decoded
 // document representation is retained. Malformed input therefore writes
-// nothing. A nil result means the complete document was written; on a writer
-// failure or output limit, w may hold partial output. A writer failure is
-// returned as the writer returned it, or as [io.ErrShortWrite] for an
-// incomplete write. The text of any other failure is the whole report: it
+// nothing. An element whose start tag says xml:space="preserve" is written
+// with no whitespace added to or removed from its content, whatever xml:space
+// its descendants say. A nil result means the complete document was written;
+// on a writer failure or output limit, w may hold partial output. A writer
+// failure is returned as the writer returned it, or as [io.ErrShortWrite] for
+// an incomplete write. The text of any other failure is the whole report: it
 // has no classification and no input position.
 func XMLWithOptions(w io.Writer, input string, opts Options) error {
 	limits, err := normalizeFormatOptions(opts)
@@ -65,42 +63,11 @@ func XMLWithOptions(w io.Writer, input string, opts Options) error {
 		return err
 	}
 	f := xmlFormatter{
-		w:     newMaxBytesWriter(w, limits.MaxOutputBytes, errFormatOutputLimit),
+		w:     newMaxBytesWriter(w, limits.MaxOutputBytes),
 		input: input,
 		tape:  tape,
 	}
-	if err = f.format(); errors.Is(err, errFormatOutputLimit) {
-		return fmt.Errorf("MaxOutputBytes=%d exceeded: %w", limits.MaxOutputBytes, err)
-	}
-	return err
-}
-
-func newReader(input string, limits Options) (*xmlstream.Reader, error) {
-	reader := new(xmlstream.Reader)
-	if err := resetReader(reader, input, limits); err != nil {
-		reader.Detach()
-		return nil, err
-	}
-	return reader, nil
-}
-
-func resetReader(reader *xmlstream.Reader, input string, limits Options) error {
-	err := reader.Reset(strings.NewReader(input), xmlstream.Config{
-		Limits: xmlstream.Limits{
-			MaxInputBytes: limits.maxInputBytes,
-			MaxTokenBytes: limits.maxTokenBytes,
-			MaxDepth:      limits.maxDepth,
-		},
-		CommentPI: xmlstream.CommentPIEmit,
-		// Ordinary attribute values are decoded from their source spans only
-		// during rendering. Namespace declarations and xml:space remain retained
-		// for namespace admission and layout decisions.
-		SkipOrdinaryAttrValues: true,
-	})
-	if err != nil {
-		return readerError(err, limits)
-	}
-	return nil
+	return f.format()
 }
 
 // readerError is the one mapping of xmlstream reader failures, on both the
@@ -137,18 +104,18 @@ func normalizeFormatOptions(opts Options) (Options, error) {
 	return opts, nil
 }
 
-// maxBytesWriter is the single owner of output accounting. It reports every
-// incomplete delegated write as an error, including one whose writer returned
-// a nil error, so formatter success implies complete output.
+// maxBytesWriter is the single owner of output accounting and of the output
+// limit failure. It reports every incomplete delegated write as an error,
+// including one whose writer returned a nil error, so formatter success
+// implies complete output.
 type maxBytesWriter struct {
 	w   io.Writer
-	err error
 	max int64
 	n   int64
 }
 
-func newMaxBytesWriter(w io.Writer, maxBytes int64, err error) *maxBytesWriter {
-	return &maxBytesWriter{w: w, max: maxBytes, err: err}
+func newMaxBytesWriter(w io.Writer, maxBytes int64) *maxBytesWriter {
+	return &maxBytesWriter{w: w, max: maxBytes}
 }
 
 func (w *maxBytesWriter) WriteByte(value byte) error {
@@ -181,7 +148,7 @@ func (w *maxBytesWriter) admit(want int) (int, error) {
 	if int64(want) <= remaining {
 		return want, nil
 	}
-	return int(remaining), w.err
+	return int(remaining), fmt.Errorf("MaxOutputBytes=%d exceeded: XML formatted output byte limit exceeded", w.max)
 }
 
 // record accounts the n bytes a delegated write of want bytes reported. The
@@ -214,10 +181,10 @@ type formatAnalysis struct {
 }
 
 type formatEvent struct {
-	start    int
-	end      int
-	kind     xmlstream.TokenKind
-	textKind xmlstream.CharacterDataKind
+	start int
+	end   int
+	kind  xmlstream.TokenKind
+	cdata bool
 	// layout marks character data that only lays out its block parent.
 	layout bool
 	// inline is meaningful on start events only, and is final only after the
@@ -248,16 +215,27 @@ type formatFrame struct {
 }
 
 func analyze(input string, limits Options) ([]formatEvent, error) {
-	reader, err := newReader(input, limits)
+	reader := new(xmlstream.Reader)
+	defer reader.Detach()
+	err := reader.Reset(strings.NewReader(input), xmlstream.Config{
+		Limits: xmlstream.Limits{
+			MaxInputBytes: limits.maxInputBytes,
+			MaxTokenBytes: limits.maxTokenBytes,
+			MaxDepth:      limits.maxDepth,
+		},
+		EmitCommentPI: true,
+		// Ordinary attribute values are decoded from their source spans only
+		// during rendering. Namespace declarations and xml:space remain retained
+		// for namespace admission and layout decisions.
+		SkipOrdinaryAttrValues: true,
+	})
 	if err != nil {
-		return nil, err
+		return nil, readerError(err, limits)
 	}
 	a := formatAnalysis{reader: reader, limits: limits}
 	if err := a.format(); err != nil {
-		reader.Detach()
 		return nil, err
 	}
-	reader.Detach()
 	return a.tape, nil
 }
 
@@ -307,21 +285,17 @@ func (a *formatAnalysis) collectToken(tok *xmlstream.Token) error {
 		return errors.New("unknown XML token")
 	}
 	a.tape = append(a.tape, formatEvent{
-		start:    tok.StartOffset,
-		end:      tok.EndOffset,
-		kind:     tok.Kind,
-		textKind: tok.TextKind,
-		layout:   layout,
+		start:  tok.StartOffset,
+		end:    tok.EndOffset,
+		kind:   tok.Kind,
+		cdata:  tok.IsCDATA(),
+		layout: layout,
 	})
 	return nil
 }
 
 func (a *formatAnalysis) collectStart(tok *xmlstream.Token) error {
-	inherited := xmlSpaceDefault
-	if len(a.stack) != 0 {
-		inherited = a.stack[len(a.stack)-1].preserve
-	}
-	preserve, err := a.xmlSpacePreserve(tok.Start.Attr, inherited)
+	preserve, err := a.xmlSpacePreserve(tok.Start.Attr)
 	if err != nil {
 		return err
 	}
@@ -486,7 +460,7 @@ func (f *xmlFormatter) prepareItem() error {
 }
 
 func tokenIsInlineContent(tok *xmlstream.Token) bool {
-	return tok.TextKind == xmlstream.CharacterDataCDATA || !lex.IsXMLWhitespaceBytes(tok.Data) || !hasXMLLineBreak(tok.Data)
+	return tok.IsCDATA() || !lex.IsXMLWhitespaceBytes(tok.Data) || !hasXMLLineBreak(tok.Data)
 }
 
 func (a *formatAnalysis) readerError(err error) error {
@@ -500,9 +474,10 @@ func (f analysisFrame) inline() bool {
 	return !f.hasElement && f.hasNonElementLayout
 }
 
-const xmlSpaceDefault = false
-
-func (a *formatAnalysis) xmlSpacePreserve(attrs []xmlstream.Attr, inherited bool) (bool, error) {
+// xmlSpacePreserve reports whether the start tag itself says
+// xml:space="preserve". Descendants inherit the layout through renderStart,
+// which alone decides what a parent passes down.
+func (a *formatAnalysis) xmlSpacePreserve(attrs []xmlstream.Attr) (bool, error) {
 	for i := range attrs {
 		attr := &attrs[i]
 		if !xmlstream.IsLexicalXMLSpaceName(attr.Name) {
@@ -510,16 +485,11 @@ func (a *formatAnalysis) xmlSpacePreserve(attrs []xmlstream.Attr, inherited bool
 		}
 		value, err := a.reader.AttrValue(attr)
 		if err != nil {
-			return false, fmt.Errorf("format reader skipped xml:space value: %w", err)
+			return false, a.readerError(err)
 		}
-		switch value {
-		case vocab.XMLValuePreserve:
-			return true, nil
-		case vocab.XMLValueDefault:
-			return false, nil
-		}
+		return value == vocab.XMLValuePreserve, nil
 	}
-	return inherited, nil
+	return false, nil
 }
 
 func hasXMLLineBreak(data []byte) bool {

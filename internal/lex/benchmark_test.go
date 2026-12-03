@@ -38,3 +38,37 @@ func BenchmarkXMLWhitespaceNormalizeReplaceUnicode(b *testing.B) {
 		xmlWhitespaceSink = ReplaceXMLWhitespace(in)
 	}
 }
+
+var nameBytesSink bool
+
+func BenchmarkNameBytes(b *testing.B) {
+	for _, bench := range []struct {
+		name  string
+		input string
+		valid func([]byte) bool
+	}{
+		{name: "NCNameASCII", input: "purchaseOrder-2026.07", valid: IsNCNameBytes},
+		{name: "NCNameShortASCII", input: "id", valid: IsNCNameBytes},
+		{name: "XMLNameASCIIColon", input: "po:purchaseOrder-2026", valid: IsXMLNameBytes},
+		{name: "NCNameNonASCII", input: "commande-été-2026", valid: IsNCNameBytes},
+	} {
+		b.Run(bench.name, func(b *testing.B) {
+			input := []byte(bench.input)
+			for b.Loop() {
+				nameBytesSink = bench.valid(input)
+			}
+		})
+	}
+}
+
+var qnameSink QName
+
+func BenchmarkSplitQName(b *testing.B) {
+	for _, input := range []string{"purchaseOrder", "po:purchaseOrder"} {
+		b.Run(input, func(b *testing.B) {
+			for b.Loop() {
+				qnameSink, nameBytesSink = SplitQName(input)
+			}
+		})
+	}
+}

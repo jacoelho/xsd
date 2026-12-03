@@ -1,9 +1,6 @@
 package uriref
 
-import (
-	"math"
-	"strings"
-)
+import "math"
 
 type byteText interface {
 	~string | ~[]byte
@@ -137,19 +134,19 @@ func (l layout) parts(raw string) Parts {
 		HasScheme:    l.hasScheme,
 		HasAuthority: l.hasAuthority,
 		HasQuery:     l.hasQuery,
-		hasFragment:  l.hasFragment,
+		HasFragment:  l.hasFragment,
 	}
 	if l.hasScheme {
-		c.scheme = raw[:l.schemeEnd]
+		c.Scheme = raw[:l.schemeEnd]
 	}
 	if l.hasAuthority {
-		c.authority = raw[l.authorityStart:l.pathStart]
+		c.Authority = raw[l.authorityStart:l.pathStart]
 	}
 	if l.hasQuery {
 		c.Query = raw[l.pathEnd+1 : l.fragmentStart]
 	}
 	if l.hasFragment {
-		c.fragment = raw[l.fragmentStart+1:]
+		c.Fragment = raw[l.fragmentStart+1:]
 	}
 	return c
 }
@@ -198,8 +195,8 @@ func validOpaque[T byteText](text T, start, end int) bool {
 // HasScheme reports whether text starts with an RFC 2396 scheme and its ":"
 // separator. It reads nothing after the separator, so it also classifies text
 // that Parse rejects.
-func HasScheme(text string) bool {
-	separator := strings.IndexByte(text, ':')
+func HasScheme[T byteText](text T) bool {
+	separator := schemeSeparator(text, len(text))
 	return separator > 0 && validScheme(text, 0, separator)
 }
 
@@ -475,11 +472,4 @@ func lastIndexByteRange[T byteText](text T, want byte, start, end int) int {
 		}
 	}
 	return -1
-}
-
-func writeEscape(out *strings.Builder, b byte) {
-	const hex = "0123456789ABCDEF"
-	out.WriteByte('%')
-	out.WriteByte(hex[b>>4])
-	out.WriteByte(hex[b&0x0f])
 }

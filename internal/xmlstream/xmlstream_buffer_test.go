@@ -309,18 +309,18 @@ func TestReaderSkippedProcessingInstructionErrors(t *testing.T) {
 			if err := reader.Reset(strings.NewReader("<ok/>"), Config{}); err != nil {
 				t.Fatal(err)
 			}
-			if token := mustNextToken(t, &reader); token.Kind != KindStart || token.Start.Name.Local != "ok" {
+			if token := mustNextToken(t, &reader); token.Kind != KindStart || token.Start.name.Local != "ok" {
 				t.Fatalf("reset token = %+v, want ok", token)
 			}
 		})
 	}
 }
 
-func TestReaderSkippedProcessingInstructionLimits(t *testing.T) {
+func TestReaderProcessingInstructionLimits(t *testing.T) {
 	input := "<r><?p " + strings.Repeat("?xé", 20000) + "?></r>"
-	for _, mode := range []CommentPIMode{CommentPISkip, CommentPICharge, CommentPIEmit} {
+	for _, emit := range []bool{false, true} {
 		var reader Reader
-		if err := reader.Reset(strings.NewReader(input), Config{CommentPI: mode, Limits: Limits{MaxTokenBytes: 2}}); err != nil {
+		if err := reader.Reset(strings.NewReader(input), Config{EmitCommentPI: emit, Limits: Limits{MaxTokenBytes: 2}}); err != nil {
 			t.Fatal(err)
 		}
 		_ = mustNextToken(t, &reader)
@@ -329,14 +329,14 @@ func TestReaderSkippedProcessingInstructionLimits(t *testing.T) {
 			t.Fatal(err)
 		}
 		token, err := reader.Next()
-		if mode != CommentPISkip {
-			if token != nil || !isLimit(err, LimitTokenBytes) {
-				t.Fatalf("charged PI = %v, %v, want token limit", token, err)
+		if emit {
+			if err != nil || token.Kind != KindPI {
+				t.Fatalf("emitted PI = %v, %v, want a processing instruction token", token, err)
 			}
-			continue
+			token, err = reader.Next()
 		}
 		if err != nil || token.Kind != KindEnd || token.end.name.Local != "r" {
-			t.Fatalf("skipped PI = %v, %v, want root end", token, err)
+			t.Fatalf("token after the PI (emit=%t) = %v, %v, want root end", emit, token, err)
 		}
 		if err := reader.endForTest(frame); err != nil {
 			t.Fatal(err)
@@ -468,7 +468,7 @@ func TestTextRunIsOneTokenAtAnyBufferBoundary(t *testing.T) {
 func textTokenLengths(tokens []recordedToken) []int {
 	var lengths []int
 	for _, tok := range tokens {
-		if tok.kind == KindCharData && tok.textKind == CharacterDataText {
+		if tok.kind == KindCharData && tok.textKind == characterDataText {
 			lengths = append(lengths, len(tok.data))
 		}
 	}
@@ -534,5 +534,37 @@ func TestByteStreamReadsStatedLengthInputIntoOneWindow(t *testing.T) {
 	})
 	if allocs != 1 {
 		t.Fatalf("allocations reading a %d-byte strings.Reader = %v, want 1 window", len(input), allocs)
+	}
+}
+
+func TestTextAtEndOfInputIsNotReadFromALentWindow(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		input   string
+		fill    byte
+		text    string
+		failure DocumentFailure
+	}{
+		{name: "space, zero scratch", input: "<ab/> ", fill: 0x00, text: " "},
+		{name: "space, text scratch", input: "<ab/> ", fill: 'x', text: " "},
+		{name: "tab, zero scratch", input: "<ab/>\t", fill: 0x00, text: "\t"},
+		{name: "text, space scratch", input: "<ab/>x", fill: ' ', failure: DocumentTextOutsideRoot},
+		{name: "text, line feed scratch", input: "<ab/>x", fill: '\n', failure: DocumentTextOutsideRoot},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			tokens, err := recordReader(&scratchReader{src: strings.NewReader(test.input), fill: test.fill}, Config{}, 0)
+			if test.failure != 0 {
+				if failure, ok := DocumentFailureOf(err); !ok || failure != test.failure {
+					t.Fatalf("lifecycle error = %v, want document failure %d", err, test.failure)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("lifecycle error = %v, want nil", err)
+			}
+			if len(tokens) != 3 || tokens[2].kind != KindCharData || tokens[2].data != test.text {
+				t.Fatalf("tokens = %+v, want start, end and character data %q", tokens, test.text)
+			}
+		})
 	}
 }

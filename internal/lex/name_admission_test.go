@@ -1,6 +1,9 @@
 package lex
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestNameAdmissionAcrossEncodingBoundaries(t *testing.T) {
 	t.Parallel()
@@ -34,5 +37,39 @@ func TestNameAdmissionAcrossEncodingBoundaries(t *testing.T) {
 				t.Errorf("IsNCNameBytes(%q) = %v, want %v", test.input, got, test.ncname)
 			}
 		})
+	}
+}
+
+func TestASCIINameAdmissionAtEachPosition(t *testing.T) {
+	t.Parallel()
+	const ncNameStart = "_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+	const ncNameChar = ncNameStart + "-.0123456789"
+	for i := range 256 {
+		b := byte(i)
+		starts := strings.IndexByte(ncNameStart, b) >= 0
+		continues := strings.IndexByte(ncNameChar, b) >= 0
+		for _, test := range []struct {
+			input  []byte
+			ncname bool
+		}{
+			{input: []byte{b}, ncname: starts},
+			{input: []byte{b, 'a'}, ncname: starts},
+			{input: []byte{'a', b}, ncname: continues},
+			{input: []byte{'a', b, 'z'}, ncname: continues},
+		} {
+			xml := test.ncname || b == ':'
+			if got := IsXMLNameBytes(test.input); got != xml {
+				t.Errorf("IsXMLNameBytes(%q) = %v, want %v", test.input, got, xml)
+			}
+			if got := IsXMLName(string(test.input)); got != xml {
+				t.Errorf("IsXMLName(%q) = %v, want %v", test.input, got, xml)
+			}
+			if got := IsNCNameBytes(test.input); got != test.ncname {
+				t.Errorf("IsNCNameBytes(%q) = %v, want %v", test.input, got, test.ncname)
+			}
+			if got := IsNCName(string(test.input)); got != test.ncname {
+				t.Errorf("IsNCName(%q) = %v, want %v", test.input, got, test.ncname)
+			}
+		}
 	}
 }

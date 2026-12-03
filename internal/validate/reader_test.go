@@ -86,8 +86,8 @@ func TestStreamErrorClassifiesParserErrors(t *testing.T) {
 		{name: "non utf8", in: `<?xml version="1.0" encoding="ISO-8859-1"?><root/>`, code: xsderrors.CodeUnsupportedNonUTF8},
 		{name: "xml 11", in: `<?xml version="1.1"?><root/>`, code: xsderrors.CodeUnsupportedXMLVersion},
 		{name: "dtd", in: `<!DOCTYPE root><root/>`, code: xsderrors.CodeUnsupportedDTD},
-		{name: "entity", in: `<root>&missing;</root>`, code: xsderrors.CodeUnsupportedExternal},
-		{name: "attribute entity", in: `<root a="&missing;"/>`, code: xsderrors.CodeUnsupportedExternal},
+		{name: "entity", in: `<root>&missing;</root>`, code: xsderrors.CodeUnsupportedExternalEntity},
+		{name: "attribute entity", in: `<root a="&missing;"/>`, code: xsderrors.CodeUnsupportedExternalEntity},
 		{name: "colon entity name", in: `<root>&a:b;</root>`, code: xsderrors.CodeValidationXML},
 		{name: "colon PI target", in: `<root><?a:b?></root>`, code: xsderrors.CodeValidationXML},
 	}

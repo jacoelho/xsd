@@ -1084,9 +1084,9 @@ func runMeasuredCommandOnce(t *testing.T, command benchmarkCommand) commandMetri
 	var output bytes.Buffer
 	cmd.Stdout = &output
 	cmd.Stderr = &output
-	start := time.Now()
+	start := time.Now() //nolint:forbidigo // The benchmark reports the elapsed time of a validator command and bounds nothing by it.
 	err := cmd.Run()
-	elapsed := time.Since(start)
+	elapsed := time.Since(start) //nolint:forbidigo // As above.
 	if err != nil {
 		t.Fatalf("%s %s error = %v\n%s", command.path, strings.Join(command.args, " "), err, output.String())
 	}

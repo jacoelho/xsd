@@ -19,7 +19,7 @@ func BenchmarkParserReferences(b *testing.B) {
 			decoded := strings.Repeat(test.decoded, repeats)
 			digest := parserBenchmarkDigest{hash: parserBenchmarkDigestOffset}
 			for _, token := range []Token{
-				{Kind: KindStart, Start: StartElement{Name: xml.Name{Local: "r"}}},
+				{Kind: KindStart, Start: StartElement{name: xml.Name{Local: "r"}}},
 				{Kind: KindCharData, Data: []byte(decoded)},
 				{Kind: KindEnd, end: endElement{name: xml.Name{Local: "r"}}},
 			} {
@@ -60,11 +60,11 @@ func BenchmarkParserCharacterData(b *testing.B) {
 }
 
 // BenchmarkParserSkippedMarkup reads a comment and a processing instruction
-// in CommentPISkip mode, the mode of instance validation.
+// without returning a token for either, as instance validation reads them.
 func BenchmarkParserSkippedMarkup(b *testing.B) {
 	content := strings.Repeat("abcdefgh", 8<<10)
 	digest := parserBenchmarkDigest{hash: parserBenchmarkDigestOffset}
-	digest.addToken(Token{Kind: KindStart, Start: StartElement{Name: xml.Name{Local: "r"}}}, nil, parserBenchmarkRawAttributes)
+	digest.addToken(Token{Kind: KindStart, Start: StartElement{name: xml.Name{Local: "r"}}}, nil, parserBenchmarkRawAttributes)
 	digest.addToken(Token{Kind: KindEnd, end: endElement{name: xml.Name{Local: "r"}}}, nil, parserBenchmarkRawAttributes)
 	for _, test := range []struct{ name, markup string }{
 		{name: "comment", markup: "<!--" + content + "-->"},
@@ -105,9 +105,9 @@ func BenchmarkParserMixedSmallTokens(b *testing.B) {
 
 func BenchmarkParserTinySelfClosing(b *testing.B) {
 	digest := parserBenchmarkDigest{hash: parserBenchmarkDigestOffset}
-	digest.addToken(Token{Kind: KindStart, Start: StartElement{Name: xml.Name{Local: "r"}}}, nil, parserBenchmarkRawAttributes)
+	digest.addToken(Token{Kind: KindStart, Start: StartElement{name: xml.Name{Local: "r"}}}, nil, parserBenchmarkRawAttributes)
 	for range 4_000 {
-		digest.addToken(Token{Kind: KindStart, Start: StartElement{Name: xml.Name{Local: "e"}}}, nil, parserBenchmarkRawAttributes)
+		digest.addToken(Token{Kind: KindStart, Start: StartElement{name: xml.Name{Local: "e"}}}, nil, parserBenchmarkRawAttributes)
 		digest.addToken(Token{Kind: KindEnd, end: endElement{name: xml.Name{Local: "e"}}}, nil, parserBenchmarkRawAttributes)
 	}
 	digest.addToken(Token{Kind: KindEnd, end: endElement{name: xml.Name{Local: "r"}}}, nil, parserBenchmarkRawAttributes)
@@ -121,7 +121,7 @@ func BenchmarkParserNameVocabulary(b *testing.B) {
 			var doc strings.Builder
 			digest := parserBenchmarkDigest{hash: parserBenchmarkDigestOffset}
 			doc.WriteString("<r>")
-			digest.addToken(Token{Kind: KindStart, Start: StartElement{Name: xml.Name{Local: "r"}}}, nil, parserBenchmarkRawAttributes)
+			digest.addToken(Token{Kind: KindStart, Start: StartElement{name: xml.Name{Local: "r"}}}, nil, parserBenchmarkRawAttributes)
 			payload := 1
 			for i := range 4096 {
 				name := xml.Name{Local: fmt.Sprintf("n%d", i%32)}
@@ -145,7 +145,7 @@ func BenchmarkParserNameVocabulary(b *testing.B) {
 				}
 				doc.WriteString(name.Local)
 				doc.WriteString("/>")
-				digest.addToken(Token{Kind: KindStart, Start: StartElement{Name: name}}, nil, parserBenchmarkRawAttributes)
+				digest.addToken(Token{Kind: KindStart, Start: StartElement{name: name}}, nil, parserBenchmarkRawAttributes)
 				digest.addToken(Token{Kind: KindEnd, end: endElement{name: name}}, nil, parserBenchmarkRawAttributes)
 				payload += len(name.Space) + len(name.Local)
 			}
@@ -173,7 +173,7 @@ func BenchmarkParserEndTagNames(b *testing.B) {
 			var doc strings.Builder
 			digest := parserBenchmarkDigest{hash: parserBenchmarkDigestOffset}
 			doc.WriteString("<r>")
-			digest.addToken(Token{Kind: KindStart, Start: StartElement{Name: xml.Name{Local: "r"}}}, nil, parserBenchmarkRawAttributes)
+			digest.addToken(Token{Kind: KindStart, Start: StartElement{name: xml.Name{Local: "r"}}}, nil, parserBenchmarkRawAttributes)
 			payload := 1
 			for i := range elements {
 				name := soapNames[i%len(soapNames)]
@@ -194,7 +194,7 @@ func BenchmarkParserEndTagNames(b *testing.B) {
 					qname = name.Space + ":" + name.Local
 				}
 				fmt.Fprintf(&doc, "<%s>%s</%s>", qname, text, qname)
-				digest.addToken(Token{Kind: KindStart, Start: StartElement{Name: name}}, nil, parserBenchmarkRawAttributes)
+				digest.addToken(Token{Kind: KindStart, Start: StartElement{name: name}}, nil, parserBenchmarkRawAttributes)
 				digest.addToken(Token{Kind: KindCharData, Data: []byte(text)}, nil, parserBenchmarkRawAttributes)
 				digest.addToken(Token{Kind: KindEnd, end: endElement{name: name}}, nil, parserBenchmarkRawAttributes)
 				payload += len(name.Space) + len(name.Local) + len(text)
@@ -266,8 +266,8 @@ func newParserBenchmarkOracle(tokens, payload int, hash uint64) parserBenchmarkO
 func (d *parserBenchmarkDigest) addToken(token Token, reader *Reader, attributeMode parserBenchmarkAttributeMode) {
 	d.tokens++
 	d.addUint64(uint64(token.Kind))
-	d.addBool(token.TextKind == CharacterDataCDATA)
-	d.addName(token.Start.Name)
+	d.addBool(token.textKind == characterDataCDATA)
+	d.addName(token.Start.name)
 	d.addUint64(uint64(len(token.Start.Attr)))
 	for i := range token.Start.Attr {
 		attr := &token.Start.Attr[i]
@@ -284,7 +284,7 @@ func (d *parserBenchmarkDigest) addToken(token Token, reader *Reader, attributeM
 
 func (s *parserBenchmarkSample) addToken(token Token, reader *Reader, attributeMode parserBenchmarkAttributeMode) {
 	s.tokens++
-	s.payload += len(token.Data) + len(token.Start.Name.Space) + len(token.Start.Name.Local)
+	s.payload += len(token.Data) + len(token.Start.name.Space) + len(token.Start.name.Local)
 	for i := range token.Start.Attr {
 		if raw, ok := reader.AttrRawValue(&token.Start.Attr[i]); ok && attributeMode == parserBenchmarkRawAttributes {
 			s.payload += len(raw)
@@ -418,14 +418,14 @@ func BenchmarkParserSaturatedNameMisses(b *testing.B) {
 	var document strings.Builder
 	document.WriteString("<coldroot>")
 	want := parserBenchmarkDigest{hash: parserBenchmarkDigestOffset}
-	want.addToken(Token{Kind: KindStart, Start: StartElement{Name: xml.Name{Local: "coldroot"}}}, nil, parserBenchmarkRawAttributes)
+	want.addToken(Token{Kind: KindStart, Start: StartElement{name: xml.Name{Local: "coldroot"}}}, nil, parserBenchmarkRawAttributes)
 	payload := len("coldroot")
 	for i := range 4096 {
 		name := "cold" + strconv.Itoa(i%1024)
 		document.WriteByte('<')
 		document.WriteString(name)
 		document.WriteString("/>")
-		want.addToken(Token{Kind: KindStart, Start: StartElement{Name: xml.Name{Local: name}}}, nil, parserBenchmarkRawAttributes)
+		want.addToken(Token{Kind: KindStart, Start: StartElement{name: xml.Name{Local: name}}}, nil, parserBenchmarkRawAttributes)
 		want.addToken(Token{Kind: KindEnd, end: endElement{name: xml.Name{Local: name}}}, nil, parserBenchmarkRawAttributes)
 		payload += len(name)
 	}

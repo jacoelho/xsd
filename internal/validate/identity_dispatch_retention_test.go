@@ -12,15 +12,16 @@ import (
 func TestIdentityDispatchResetBoundsRetainedState(t *testing.T) {
 	t.Run("active slice at bound reset", func(t *testing.T) {
 		var evaluation identityEvaluation
-		evaluation.activeByConstraint = map[schema.IdentityConstraintID][]identityActiveScope{
-			1: make([]identityActiveScope, 1, maxRetainedSliceCap),
+		evaluation.activityByConstraint = map[schema.IdentityConstraintID]identityActivityIndex{1: 0}
+		evaluation.activities = []identityConstraintActivity{
+			{scopes: make([]identityActiveScope, 1, maxRetainedSliceCap), lastSelection: 3},
 		}
 
 		evaluation.reset()
 
-		active, retained := evaluation.activeByConstraint[1]
-		if !retained || len(active) != 0 || cap(active) != maxRetainedSliceCap {
-			t.Fatalf("reset active slice: retained=%t len=%d cap=%d, want retained with len=0 cap=%d", retained, len(active), cap(active), maxRetainedSliceCap)
+		active := evaluation.activeConstraint(1)
+		if active == nil || len(active.scopes) != 0 || cap(active.scopes) != maxRetainedSliceCap || active.lastSelection != noIdentitySelection {
+			t.Fatalf("reset activity = %+v, want no scope within capacity %d and no pending selection", active, maxRetainedSliceCap)
 		}
 	})
 
@@ -199,13 +200,13 @@ type identityDispatchRetentionState struct {
 
 func identityDispatchRetentionStateForTest(e *identityEvaluation) identityDispatchRetentionState {
 	state := identityDispatchRetentionState{
-		mapNil:      e.activeByConstraint == nil,
-		mapLen:      len(e.activeByConstraint),
+		mapNil:      e.activityByConstraint == nil && e.activities == nil,
+		mapLen:      len(e.activityByConstraint),
 		selectorCap: cap(e.selectorHits),
 	}
-	for _, active := range e.activeByConstraint {
-		if cap(active) > state.activeCap {
-			state.activeCap = cap(active)
+	for _, active := range e.activities {
+		if cap(active.scopes) > state.activeCap {
+			state.activeCap = cap(active.scopes)
 		}
 	}
 	return state

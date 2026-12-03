@@ -59,11 +59,11 @@ type timeValue struct {
 // temporal parts with optional output destinations, because matched baseline
 // measurements still showed raw and typed regressions. This does not reject
 // shared parsers in general.
-func validateTemporalLexical[T byteText](kind PrimitiveKind, raw T) error {
+func validateTemporalLexical[T byteText](kind primitiveKind, raw T) error {
 	switch kind {
 	case primitiveDate:
 		return validateDateLexical(raw)
-	case PrimitiveDateTime:
+	case primitiveDateTime:
 		return validateDateTimeLexical(raw)
 	case primitiveTime:
 		return validateTimeLexical(raw)
@@ -77,8 +77,8 @@ func validateTemporalLexical[T byteText](kind PrimitiveKind, raw T) error {
 		return validateGDayLexical(raw)
 	case primitiveGMonth:
 		return validateGMonthLexical(raw)
-	case PrimitiveString, PrimitiveBoolean, PrimitiveDecimal, PrimitiveFloat, PrimitiveDouble, PrimitiveDuration,
-		PrimitiveHexBinary, PrimitiveBase64Binary, PrimitiveAnyURI, PrimitiveQName, PrimitiveNotation:
+	case primitiveString, primitiveBoolean, primitiveDecimal, primitiveFloat, primitiveDouble, primitiveDuration,
+		primitiveHexBinary, primitiveBase64Binary, primitiveAnyURI, primitiveQName, primitiveNotation:
 		return errInvalidTemporalPrimitive
 	default:
 	}

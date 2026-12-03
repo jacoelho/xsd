@@ -3,6 +3,7 @@ package schema_test
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/schema"
@@ -37,6 +38,7 @@ func TestPatternAnalysisStepsAreAdditiveInEitherOrder(t *testing.T) {
 		{"two kept tables", `[A-Z]{2}[0-9]{2}[a-zA-Z0-9]{1,30}`, `[\p{L}\p{N} ]{1,70}`},
 		{"two abandoned tables", `(a|b)*a(a|b){12}`, `(a?){1,2000}`},
 		{"a kept and an abandoned table", `[a-c]{2}`, `[a-c]{8190}`},
+		{"two patterns that build sets and attempt no table", `[\w\W]{9000}`, `[\p{L}-[\d\D]]{9000}`},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
@@ -66,13 +68,19 @@ func TestPatternAnalysisStepsChargeIdenticalTextOnce(t *testing.T) {
 	requireAnalysisLimit(t, compileAnalysis(s1-1, same), s1-1)
 }
 
-func TestPatternsWithoutATableAttemptSpendNoAnalysisSteps(t *testing.T) {
+func TestPatternsWithoutASetOrATableAttemptSpendNoAnalysisSteps(t *testing.T) {
 	t.Parallel()
-	for _, pattern := range []string{`abc`, ``, `[a-z]{60000}[a-z]{60000}`, `(a|b){9000}`} {
+	for _, pattern := range []string{`abc`, ``, `a{60000}b{60000}`, `(a|b){9000}`} {
 		if err := compileAnalysis(1, patternsSource(pattern, pattern+"x")); err != nil {
 			t.Errorf("%q under MaxSchemaPatternAnalysisSteps=1, the smallest limit: %v", pattern, err)
 		}
 	}
+}
+
+func TestPatternOverTheSetStepBoundIsAFixedLimitUnderTheDefaultOption(t *testing.T) {
+	t.Parallel()
+	err := compileAnalysis(defaultPatternAnalysisSteps, patternsSource(strings.Repeat(`[\w\W]`, 99_000)))
+	requireSchemaLimit(t, err, "pattern exceeds fixed compile limit")
 }
 
 func TestPatternAnalysisBreachIsReportedAtTheFacetStartTag(t *testing.T) {
@@ -105,10 +113,4 @@ func TestPatternAnalysisStepsDefaultStopsTableDefeatingSchemas(t *testing.T) {
 	}
 	_, err := schema.Compile(schema.Options{}, []source.Source{patternsSource(patterns...)})
 	requireAnalysisLimit(t, err, defaultPatternAnalysisSteps)
-}
-
-func TestNegativePatternAnalysisStepsIsRejected(t *testing.T) {
-	t.Parallel()
-	err := compileAnalysis(-1, patternsSource("a"))
-	requireSchemaLimit(t, err, "MaxSchemaPatternAnalysisSteps")
 }

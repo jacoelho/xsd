@@ -135,12 +135,11 @@ func (n *restrictionNormalizer) insertConcreteHead(members []contentParticle, he
 }
 
 func (n *restrictionNormalizer) headInsertionIndex(members []contentParticle, head ElementID) (int, error) {
-	elements := n.validator.rt.Elements
 	for i, member := range members {
 		if err := n.validator.charge(); err != nil {
 			return 0, err
 		}
-		if compareQNameText(&n.validator.rt.Names, elements[head].Name, elements[member.Element].Name) < 0 {
+		if n.validator.rt.Substitutions.namedBefore(head, member.Element) {
 			return i, nil
 		}
 	}

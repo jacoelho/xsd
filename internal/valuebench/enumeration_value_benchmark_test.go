@@ -136,7 +136,7 @@ func BenchmarkEnumerationValueKeyLongQName(b *testing.B) {
 		if !ok || prefix != "a" {
 			return value.ExpandedName{}, false
 		}
-		return value.ExpandedName{Namespace: namespace, Local: local}, true
+		return value.ExpandedName{Namespace: namespace, Local: local, NamespaceID: 1}, true
 	}}
 	builtin, ok := builtinTypeID("QName")
 	if !ok {

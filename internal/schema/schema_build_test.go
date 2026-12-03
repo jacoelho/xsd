@@ -197,8 +197,8 @@ func TestSchemaBuildOwnsNameInterning(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, ok := rt.lookupQName("urn:test", "value"); !ok || got != q {
-		t.Fatalf("lookupQName() = %v/%v, want %v/true", got, ok, q)
+	if got, ok := rt.Names.LookupQName("urn:test", "value"); !ok || got != q {
+		t.Fatalf("LookupQName() = %v/%v, want %v/true", got, ok, q)
 	}
 }
 

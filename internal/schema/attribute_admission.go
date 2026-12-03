@@ -34,8 +34,8 @@ type attributeUseValueConstraintAdmission struct {
 // attributeUseFixedValueAdmission is the compile-time projection needed to
 // validate fixed-value preservation against a referenced declaration.
 type attributeUseFixedValueAdmission struct {
-	Fixed               constraintIdentity
-	ReferencedDeclFixed constraintIdentity
+	Fixed               *valueConstraint
+	ReferencedDeclFixed *valueConstraint
 }
 
 // parseAttributeUseMode parses an xs:attribute use value.
@@ -77,11 +77,17 @@ func validateAttributeUseValueConstraintAdmission(admission attributeUseValueCon
 }
 
 // validateAttributeUseFixedValueAdmission validates fixed-value preservation
-// for an attribute use that references a fixed declaration.
-func validateAttributeUseFixedValueAdmission(admission attributeUseFixedValueAdmission) error {
-	if admission.ReferencedDeclFixed.Present &&
-		admission.Fixed.Present &&
-		!fixedValueConstraintEqual(admission.ReferencedDeclFixed, admission.Fixed) {
+// for an attribute use that references a fixed declaration, charging the
+// comparison of two values to spend.
+func validateAttributeUseFixedValueAdmission(admission attributeUseFixedValueAdmission, spend func(steps int) error) error {
+	if admission.ReferencedDeclFixed == nil || admission.Fixed == nil {
+		return nil
+	}
+	preserved, err := fixedValueConstraintEqual(admission.ReferencedDeclFixed, admission.Fixed, spend)
+	if err != nil {
+		return err
+	}
+	if !preserved {
 		return errors.New("attribute use fixed value conflicts with fixed attribute declaration")
 	}
 	return nil

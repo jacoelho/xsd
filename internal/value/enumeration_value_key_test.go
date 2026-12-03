@@ -29,13 +29,13 @@ var valueSpaceResolver = Resolver{
 		}
 		switch prefix {
 		case "a", "b":
-			return ExpandedName{Namespace: "urn:x", Local: local}, true
+			return ExpandedName{Namespace: "urn:x", Local: local, NamespaceID: NamespaceIDForTest("urn:x")}, true
 		case "c":
-			return ExpandedName{Namespace: "urn:y", Local: local}, true
+			return ExpandedName{Namespace: "urn:y", Local: local, NamespaceID: NamespaceIDForTest("urn:y")}, true
 		}
 		return ExpandedName{}, false
 	},
-	Notation: func(string, string) bool { return true },
+	Notation: func(ExpandedName) bool { return true },
 }
 
 // builtinRestriction is a restriction of a builtin.
@@ -169,7 +169,7 @@ func valueSpaceKinds(t *testing.T) []valueSpaceKind {
 		}},
 		{name: "union", specs: func(*testing.T) []TypeText {
 			return []TypeText{{
-				Union: []TypeID{dateTime, decimal, builtinString},
+				Union: []TypeID{dateTime, decimal, BuiltinString},
 				Base:  NoType, ListItem: NoType,
 			}}
 		}, filler: func(i int) string { return fmt.Sprintf("s%d", i) }, pairs: []valueSpacePair{
@@ -300,7 +300,7 @@ func TestEnumerationValueKeyLookupAllocatesNothingForLongKeys(t *testing.T) {
 		if !ok || prefix != "a" {
 			return ExpandedName{}, false
 		}
-		return ExpandedName{Namespace: namespace, Local: local}, true
+		return ExpandedName{Namespace: namespace, Local: local, NamespaceID: NamespaceIDForTest(namespace)}, true
 	}}
 	specs := builtinRestriction("QName")(t)
 	literals := make([]LiteralText, enumerationIndexMinLiterals+1)

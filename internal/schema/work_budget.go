@@ -21,7 +21,11 @@ type workBudget struct {
 // sealing. Dependency work also covers
 // records appended to or retained by compiled components: content-model
 // particles and models, compiled content-model tables, attribute-use sets and
-// wildcard namespaces. Pattern-analysis work is the steps xsdregex spends
+// wildcard namespaces, and each lookup of a namespace name (nameInterner).
+// fixedValueConstraintEqual charges the comparison of two
+// fixed values to the budget of the rule that compares them: dependency work
+// for attribute uses, content-model work for element declarations.
+// Pattern-analysis work is the steps xsdregex spends
 // determinising each distinct pattern text. Spent work is never refunded,
 // including when publication fails.
 type workBudgetKind uint8
@@ -58,15 +62,15 @@ func (b *workBudget) spendProduct(left, right int) error {
 }
 
 func (b *workBudget) exceeded() error {
-	option := "MaxSchemaDependencySteps"
+	option := optionMaxSchemaDependencySteps
 	switch b.kind {
 	case contentModelWorkBudget:
-		option = "MaxContentModelAnalysisSteps"
+		option = optionMaxContentModelAnalysisSteps
 	case patternAnalysisWorkBudget:
-		option = "MaxSchemaPatternAnalysisSteps"
+		option = optionMaxSchemaPatternAnalysisSteps
 	case dependencyWorkBudget:
 	}
-	return xsderrors.Schema(
+	return xsderrors.New(
 		xsderrors.CodeSchemaLimit,
 		"compiler work exceeds "+option+" (limit "+strconv.Itoa(b.limit)+")",
 		nil,

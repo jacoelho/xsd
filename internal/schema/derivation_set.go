@@ -41,10 +41,10 @@ func (p *derivationSetParser) add(token string) error {
 	}
 	bit, ok := compileDerivationToken(token)
 	if !ok {
-		return xsderrors.Schema(xsderrors.CodeSchemaInvalidAttribute, "invalid "+p.label+" value "+diagnostictext.Quote(token), nil)
+		return xsderrors.New(xsderrors.CodeSchemaInvalidAttribute, "invalid "+p.label+" value "+diagnostictext.Quote(token), nil)
 	}
 	if p.allowed&bit == 0 {
-		return xsderrors.Schema(xsderrors.CodeSchemaInvalidAttribute, p.label+" cannot contain "+diagnostictext.Quote(token), nil)
+		return xsderrors.New(xsderrors.CodeSchemaInvalidAttribute, p.label+" cannot contain "+diagnostictext.Quote(token), nil)
 	}
 	p.mask |= bit
 	return nil
@@ -59,7 +59,7 @@ func (p *derivationSetParser) addAll() error {
 }
 
 func (p *derivationSetParser) combinationError() error {
-	return xsderrors.Schema(xsderrors.CodeSchemaInvalidAttribute, p.label+" cannot combine #all with other values", nil)
+	return xsderrors.New(xsderrors.CodeSchemaInvalidAttribute, p.label+" cannot combine #all with other values", nil)
 }
 
 func compileDerivationToken(token string) (DerivationMask, bool) {
@@ -69,11 +69,11 @@ func compileDerivationToken(token string) (DerivationMask, bool) {
 	case vocab.XSDElemRestriction:
 		return DerivationRestriction, true
 	case "substitution":
-		return derivationSubstitution, true
+		return DerivationSubstitution, true
 	case vocab.XSDElemList:
-		return derivationList, true
+		return DerivationList, true
 	case vocab.XSDElemUnion:
-		return derivationUnion, true
+		return DerivationUnion, true
 	default:
 		return 0, false
 	}

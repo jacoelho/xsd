@@ -18,7 +18,7 @@ import (
 
 func TestMeasuredPhasesHaveObservations(t *testing.T) {
 	t.Parallel()
-	dir := testDir(t)
+	dir := harnessDir(t)
 	inv := loadInventory(t, dir)
 	obs := loadObservations(t, dir, &inv)
 	if err := checkObservationCoverage(&inv, obs.Rows); err != nil {
@@ -28,10 +28,10 @@ func TestMeasuredPhasesHaveObservations(t *testing.T) {
 
 func TestObservedDifferencesAreDiagnosed(t *testing.T) {
 	t.Parallel()
-	dir := testDir(t)
+	dir := harnessDir(t)
 	inv := loadInventory(t, dir)
 	obs := loadObservations(t, dir, &inv)
-	records := parseRecords(readTestFile(t, filepath.Dir(dir), "docs/spec/INTERPRETATIONS.md"))
+	records := parseRecords(readTestFile(t, repoRoot(t), "docs/spec/INTERPRETATIONS.md"))
 	backlog, err := parseOracleBacklog(readTestFile(t, dir, "oracle-backlog.txt"))
 	if err != nil {
 		t.Fatalf("oracle backlog: %v", err)
@@ -43,7 +43,7 @@ func TestObservedDifferencesAreDiagnosed(t *testing.T) {
 
 func TestCorpusDirectoriesHoldOnlyListedFiles(t *testing.T) {
 	t.Parallel()
-	dir := testDir(t)
+	dir := harnessDir(t)
 	inv := loadInventory(t, dir)
 	want := append(inv.ShardPaths(), inv.ObservationPaths()...)
 	want = append(want, corpus.ProfilePath)

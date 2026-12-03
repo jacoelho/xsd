@@ -268,12 +268,12 @@ func lawResolver() value.Resolver {
 			for i := range len(lexical) {
 				if lexical[i] == ':' {
 					namespace, ok := lawNamespaces[lexical[:i]]
-					return value.ExpandedName{Namespace: namespace, Local: lexical[i+1:]}, ok
+					return value.ExpandedName{Namespace: namespace, Local: lexical[i+1:], NamespaceID: value.NamespaceIDForTest(namespace)}, ok
 				}
 			}
 			return value.ExpandedName{Local: lexical}, true
 		},
-		Notation: func(string, string) bool { return true },
+		Notation: func(value.ExpandedName) bool { return true },
 	}
 }
 
@@ -291,16 +291,25 @@ func TestValueLawTablesCoverEveryPrimitive(t *testing.T) {
 		}
 		covered[id] = true
 	}
+	const primitiveCount = 19
+	builder := value.NewBuilder(value.BuilderOptions{})
 	primitives := 0
-	for kind := value.PrimitiveKind(0); value.BuiltinType(kind) != value.NoType; kind++ {
+	for id := value.BuiltinString; id < value.BuiltinTypeCount; id++ {
+		view, ok := builder.TypeView(id)
+		if !ok {
+			t.Fatalf("builtin %d has no type view", id)
+		}
+		if view.Variety != value.Atomic || view.Base != value.AnySimpleTypeID {
+			continue
+		}
 		primitives++
-		if id := value.BuiltinType(kind); !covered[id] {
+		if !covered[id] {
 			name, _ := value.BuiltinTypeName(id)
 			t.Errorf("primitive %s has no law table", name)
 		}
 	}
-	if primitives != int(value.PrimitiveNotation)+1 {
-		t.Fatalf("visited %d primitives, want %d", primitives, int(value.PrimitiveNotation)+1)
+	if primitives != primitiveCount {
+		t.Fatalf("visited %d primitives, want %d", primitives, primitiveCount)
 	}
 }
 

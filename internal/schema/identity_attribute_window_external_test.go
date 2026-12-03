@@ -8,7 +8,7 @@ import (
 	"github.com/jacoelho/xsd/internal/schema"
 )
 
-// The oracle is IdentityPathProgramRead.Matches over every element path of the
+// The oracle is IdentityPathProgramRead.BaseDepths over every element path of the
 // given depth built from the names the field paths use plus one unused name,
 // so every base depth some path can match is reached. The window must contain
 // every matching base depth and end just past the highest; its start must be
@@ -57,7 +57,7 @@ func TestIdentityAttributeFieldBaseDepthsAreSound(t *testing.T) {
 				forEachIdentityNamePath(alphabet, depth, func(namePath []schema.RuntimeName) {
 					for base := range depth + 2 {
 						for index := range paths {
-							if !paths[index].Matches(rt, namePath, base, depth) {
+							if from, to := paths[index].BaseDepths(namePath, depth); base < from || base >= to {
 								continue
 							}
 							if lowest < 0 || base < lowest {
@@ -102,8 +102,8 @@ func TestIdentityAttributeFieldBaseDepthsWithoutAttributeFieldsAreEmpty(t *testi
 	}
 }
 
-// Deep windows are worked out by hand because an exhaustive Matches oracle
-// cannot reach this depth.
+// Deep windows are worked out by hand because an exhaustive oracle cannot
+// reach this depth.
 func TestIdentityAttributeFieldBaseDepthsWhenDeep(t *testing.T) {
 	t.Parallel()
 
@@ -157,36 +157,28 @@ func publishedIdentityAttributeWindowSchema(t *testing.T, fields []string) *sche
 func publishedAttributeFieldPaths(t *testing.T, rt *schema.Schema) []schema.IdentityPathProgramRead {
 	t.Helper()
 	dispatch := rt.IdentityDispatch()
-	attributes := []schema.QName{mustQName(t, rt, "x"), mustQName(t, rt, "y")}
+	attributes := make([]schema.QName, 0, 2)
+	for _, local := range []string{"x", "y"} {
+		name, known := rt.ResolveName("", local).QName()
+		if !known {
+			t.Fatalf("the schema does not name %q", local)
+		}
+		attributes = append(attributes, name)
+	}
 	var paths []schema.IdentityPathProgramRead
-	appendFields := func(fields schema.IdentityCompiledFieldProgramReads) {
-		for fieldIndex := range fields.Len() {
-			field, ok := fields.At(fieldIndex)
+	appendFields := func(fields schema.IdentityFieldDispatchReads) {
+		for index := range fields.Len() {
+			field, ok := fields.At(index)
 			if !ok {
-				t.Fatalf("field %d is missing", fieldIndex)
+				t.Fatalf("field %d is missing", index)
 			}
-			for pathIndex := range field.PathCount() {
-				path, ok := field.Path(pathIndex)
-				if !ok {
-					t.Fatalf("field %d path %d is missing", fieldIndex, pathIndex)
-				}
-				paths = append(paths, path)
-			}
+			paths = append(paths, field.Path())
 		}
 	}
-	for id := schema.IdentityConstraintID(0); ; id++ {
-		if _, declared := rt.DiagnosticIdentityName(id); !declared {
-			break
-		}
-		program, ok := dispatch.Program(id)
-		if !ok {
-			t.Fatalf("identity constraint %d is missing", id)
-		}
-		for _, attribute := range attributes {
-			appendFields(program.AttributeFields(attribute))
-		}
-		appendFields(program.AttributeWildcardFields())
+	for _, attribute := range attributes {
+		appendFields(dispatch.AttributeExact(attribute))
 	}
+	appendFields(dispatch.AttributeAny())
 	return paths
 }
 

@@ -36,7 +36,7 @@ func benchmarkListProgram(b *testing.B, facets facetText) (*value.Program, value
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	spec := typeText{
 		Base:     value.NoType,
-		ListItem: value.BuiltinType(value.PrimitiveString),
+		ListItem: value.BuiltinString,
 		Facets:   facets,
 	}
 	id, err := builder.Reserve()
@@ -63,7 +63,7 @@ func benchmarkNestedListEnumerationProgram(b *testing.B) (*value.Program, value.
 	}
 	err = completeText(builder, listID, typeText{
 		Base:     value.NoType,
-		ListItem: value.BuiltinType(value.PrimitiveString),
+		ListItem: value.BuiltinString,
 	})
 	if err != nil {
 		b.Fatal(err)
@@ -75,7 +75,7 @@ func benchmarkNestedListEnumerationProgram(b *testing.B) (*value.Program, value.
 	err = completeText(builder, innerID, typeText{
 		Base:     value.NoType,
 		ListItem: value.NoType,
-		Union:    []value.TypeID{listID, value.BuiltinType(value.PrimitiveString)},
+		Union:    []value.TypeID{listID, value.BuiltinString},
 	})
 	if err != nil {
 		b.Fatal(err)

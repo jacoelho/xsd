@@ -2,9 +2,12 @@ package value
 
 import (
 	"errors"
+	"fmt"
 	"strconv"
 	"testing"
 	"unsafe"
+
+	"github.com/jacoelho/xsd/internal/xsdregex"
 )
 
 func decimalRestriction(base TypeID, facets FacetText) TypeText {
@@ -28,25 +31,44 @@ func completeNext(t *testing.T, b *Builder, spec TypeText) (TypeID, error) {
 	return id, CompleteText(b, id, spec)
 }
 
-func retainedFacetCapacity(b *Builder) (total uint64, shape error) {
+func unionOf(members int) TypeText {
+	union := make([]TypeID, members)
+	for i := range union {
+		union[i] = []TypeID{BuiltinDecimal, BuiltinString}[i%2]
+	}
+	return TypeText{Base: NoType, ListItem: NoType, Union: union}
+}
+
+func retainedCapacity(b *Builder) (total uint64, shape error) {
 	seen := map[unsafe.Pointer]bool{}
 	for i := range b.program.types {
+		if members := b.program.types[i].union; len(members) != 0 {
+			key := unsafe.Pointer(unsafe.SliceData(members)) //nolint:gosec // the test compares backing-array identity to count shared members once
+			if !seen[key] {
+				seen[key] = true
+				total += uint64(cap(members)) * uint64(unsafe.Sizeof(members[0]))
+			}
+		}
 		f := &b.program.types[i].facets
-		for _, side := range []retainedSide{
-			sideOf(f.lower),
-			sideOf(f.upper),
-			sideOf(f.patterns),
-		} {
-			if side.length == 0 {
-				continue
+		for _, side := range []sideBounds{f.lower, f.upper} {
+			for _, bound := range side.declared() {
+				key := unsafe.Pointer(bound) //nolint:gosec // the test compares record identity to count a shared bound once
+				if bound != nil && !seen[key] {
+					seen[key] = true
+					total += uint64(unsafe.Sizeof(*bound))
+				}
 			}
-			if side.length != side.capacity {
-				shape = errors.New("retained facet side has capacity beyond its length")
+		}
+		for group := f.patterns; group != nil; group = group.inherited {
+			key := unsafe.Pointer(group) //nolint:gosec // the test compares record identity to count a shared group once
+			if seen[key] {
+				break
 			}
-			if !seen[side.first] {
-				seen[side.first] = true
-				total += side.bytes
+			seen[key] = true
+			if len(group.alternatives) != cap(group.alternatives) {
+				shape = errors.New("a retained pattern group has capacity beyond its length")
 			}
+			total += uint64(unsafe.Sizeof(*group)) + uint64(cap(group.alternatives))*uint64(unsafe.Sizeof(group.alternatives[0]))
 		}
 		if f.enumeration != nil {
 			total += retainedEnumerationLiterals(f.enumeration, seen)
@@ -76,22 +98,6 @@ func retainedEnumerationLiterals(group *enumerationGroup, seen map[unsafe.Pointe
 	return total
 }
 
-type retainedSide struct {
-	first            unsafe.Pointer
-	length, capacity int
-	bytes            uint64
-}
-
-func sideOf[T any](s []T) retainedSide {
-	var zero T
-	return retainedSide{
-		first:    unsafe.Pointer(unsafe.SliceData(s)), //nolint:gosec // the test compares backing-array identity to count shared storage once
-		length:   len(s),
-		capacity: cap(s),
-		bytes:    uint64(cap(s)) * uint64(unsafe.Sizeof(zero)),
-	}
-}
-
 func TestBuilderChargesRetainedFacetEntries(t *testing.T) {
 	t.Parallel()
 
@@ -101,7 +107,7 @@ func TestBuilderChargesRetainedFacetEntries(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		retained, shape := retainedFacetCapacity(b)
+		retained, shape := retainedCapacity(b)
 		if shape != nil {
 			t.Fatal(shape)
 		}
@@ -110,7 +116,7 @@ func TestBuilderChargesRetainedFacetEntries(t *testing.T) {
 		}
 		return id
 	}
-	base := check(completeNext(t, b, decimalRestriction(BuiltinType(PrimitiveDecimal), FacetText{})))
+	base := check(completeNext(t, b, decimalRestriction(BuiltinDecimal, FacetText{})))
 	for i := range 200 {
 		base = check(completeNext(t, b, decimalRestriction(base, FacetText{MinInclusive: decimalBound(strconv.Itoa(i))})))
 	}
@@ -121,10 +127,27 @@ func TestBuilderChargesRetainedFacetEntries(t *testing.T) {
 	}
 	endLower := b.program.types[end-BuiltinTypeCount].facets.lower
 	for _, tip := range tips {
-		lower := b.program.types[tip-BuiltinTypeCount].facets.lower
-		if len(lower) != len(endLower) || &lower[0] != &endLower[0] {
+		if lower := b.program.types[tip-BuiltinTypeCount].facets.lower; lower != endLower {
 			t.Fatalf("tip %d does not share its base's lower bounds", tip)
 		}
+	}
+	pattern, err := xsdregex.Compile("[0-9]+")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 200 {
+		base = check(completeNext(t, b, decimalRestriction(base, FacetText{Patterns: []*Pattern{pattern, pattern}})))
+	}
+	end = base
+	for range tips {
+		tip := check(completeNext(t, b, decimalRestriction(end, FacetText{Patterns: []*Pattern{pattern}})))
+		if b.program.types[tip-BuiltinTypeCount].facets.patterns.inherited != b.program.types[end-BuiltinTypeCount].facets.patterns {
+			t.Fatalf("tip %d does not share its base's pattern groups", tip)
+		}
+	}
+	base = check(completeNext(t, b, unionOf(1000)))
+	for range 200 {
+		base = check(completeNext(t, b, decimalRestriction(base, FacetText{Patterns: []*Pattern{pattern}})))
 	}
 }
 
@@ -138,7 +161,7 @@ func TestBuilderChargesRetainedBoundsAndEnumerationLiterals(t *testing.T) {
 		}
 		return out
 	}
-	decimal, text := BuiltinType(PrimitiveDecimal), BuiltinType(PrimitiveString)
+	decimal, text := BuiltinDecimal, BuiltinString
 	tests := []struct {
 		name string
 		spec TypeText
@@ -165,7 +188,7 @@ func TestBuilderChargesRetainedBoundsAndEnumerationLiterals(t *testing.T) {
 			if _, err := completeNext(t, b, test.spec); err != nil {
 				t.Fatal(err)
 			}
-			retained, shape := retainedFacetCapacity(b)
+			retained, shape := retainedCapacity(b)
 			if shape != nil {
 				t.Fatal(shape)
 			}
@@ -176,18 +199,22 @@ func TestBuilderChargesRetainedBoundsAndEnumerationLiterals(t *testing.T) {
 	}
 }
 
-func TestBuilderRejectsInheritedFacetsOverStorageBudget(t *testing.T) {
+func TestBuilderLeavesASlotOverStorageBudgetUnchargedAndReusable(t *testing.T) {
 	t.Parallel()
 
+	pattern, err := xsdregex.Compile("[0-9]+")
+	if err != nil {
+		t.Fatal(err)
+	}
+	group := FacetText{Patterns: []*Pattern{pattern}}
 	b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxStorageBytes: 1 << 30})
-	base := BuiltinType(PrimitiveDecimal)
-	for i := range 40 {
-		var err error
-		if base, err = completeNext(t, b, decimalRestriction(base, FacetText{MinInclusive: decimalBound(strconv.Itoa(i))})); err != nil {
+	base := BuiltinDecimal
+	for range 40 {
+		if base, err = completeNext(t, b, decimalRestriction(base, group)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	next := decimalRestriction(base, FacetText{MinInclusive: decimalBound("40")})
+	next := decimalRestriction(base, group)
 	id, err := b.Reserve()
 	if err != nil {
 		t.Fatal(err)
@@ -196,8 +223,8 @@ func TestBuilderRejectsInheritedFacetsOverStorageBudget(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	own, _ := typeSpecStorage(admitted, len(admitted.Union))
-	b.maxStorage = b.storageUsed + (own - typeStorageBase) + 40*boundValueBytes - 1
+	own, _ := typeSpecStorage(admitted)
+	b.maxStorage = b.storageUsed + (own - typeStorageBase) - 1
 	before := b.storageUsed
 	err = b.Complete(id, admitted)
 	if !errors.Is(err, ErrStorageLimit) || !errors.Is(err, ErrLimit) {
@@ -206,8 +233,59 @@ func TestBuilderRejectsInheritedFacetsOverStorageBudget(t *testing.T) {
 	if b.storageUsed != before {
 		t.Fatalf("storageUsed = %d after failed Complete, want %d", b.storageUsed, before)
 	}
-	small := decimalRestriction(BuiltinType(PrimitiveDecimal), FacetText{})
+	small := decimalRestriction(BuiltinDecimal, FacetText{})
 	if err := CompleteText(b, id, small); err != nil {
 		t.Fatalf("small type after rejection = %v", err)
+	}
+}
+
+func TestRestrictionChainStorageIsLinearInDepth(t *testing.T) {
+	t.Parallel()
+
+	const depth, bytesPerStep = 200, 1500
+	pattern, err := xsdregex.Compile("[a-z]*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	builtin := func(id TypeID) func(*testing.T, *Builder) TypeID {
+		return func(*testing.T, *Builder) TypeID { return id }
+	}
+	wideUnion := func(t *testing.T, b *Builder) TypeID {
+		t.Helper()
+		id, err := completeNext(t, b, unionOf(1000))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	for _, test := range []struct {
+		name   string
+		base   func(*testing.T, *Builder) TypeID
+		facets func(step int) FacetText
+	}{
+		{"decimal minInclusive", builtin(BuiltinDecimal), func(step int) FacetText {
+			return FacetText{MinInclusive: decimalBound(strconv.Itoa(step))}
+		}},
+		{"time minInclusive", builtin(BuiltinTime), func(step int) FacetText {
+			return FacetText{MinInclusive: decimalBound(fmt.Sprintf("00:%02d:%02dZ", step/60, step%60))}
+		}},
+		{"string pattern", builtin(BuiltinString), func(int) FacetText {
+			return FacetText{Patterns: []*Pattern{pattern}}
+		}},
+		{"pattern over a union of 1000 members", wideUnion, func(int) FacetText {
+			return FacetText{Patterns: []*Pattern{pattern}}
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxStorageBytes: depth * bytesPerStep})
+			base := test.base(t, b)
+			for step := range depth {
+				var err error
+				if base, err = completeNext(t, b, decimalRestriction(base, test.facets(step))); err != nil {
+					t.Fatalf("step %d of %d under %d bytes a step: %v", step, depth, bytesPerStep, err)
+				}
+			}
+		})
 	}
 }

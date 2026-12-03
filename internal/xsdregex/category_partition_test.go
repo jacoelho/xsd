@@ -19,26 +19,27 @@ var generalCategoryClasses = map[string][]string{
 func TestGeneralCategoriesPartitionTheXMLCharacters(t *testing.T) {
 	t.Parallel()
 	var all []rangeSet
+	budget := unboundedSets()
 	for class, members := range generalCategoryClasses {
 		sets := make([]rangeSet, len(members))
 		for i, member := range members {
-			sets[i] = intersectSets(mustCategory(member), xmlCharacters)
+			sets[i] = mustSet(intersectSets(mustCategory(member), xmlCharacters, budget))
 			for j := range i {
-				if shared := intersectSets(sets[i], sets[j]); len(shared.ranges) != 0 {
+				if shared := mustSet(intersectSets(sets[i], sets[j], budget)); len(shared.ranges) != 0 {
 					t.Errorf("\\p{%s} and \\p{%s} share %d ranges, the first at U+%04X", members[j], member, len(shared.ranges), shared.ranges[0].lo)
 				}
 			}
 		}
 		all = append(all, sets...)
-		union := unionMany(sets...)
-		if got := intersectSets(mustCategory(class), xmlCharacters); !slices.Equal(got.ranges, union.ranges) {
-			outside := subtractSets(got, union)
-			missing := subtractSets(union, got)
+		union := mustSet(unionMany(sets, budget))
+		if got := mustSet(intersectSets(mustCategory(class), xmlCharacters, budget)); !slices.Equal(got.ranges, union.ranges) {
+			outside := mustSet(subtractSets(got, union, budget))
+			missing := mustSet(subtractSets(union, got, budget))
 			t.Errorf("\\p{%s} is not the union of its categories: %d ranges only in the class (first %s), %d only in the categories (first %s)",
 				class, len(outside.ranges), first(outside), len(missing.ranges), first(missing))
 		}
 	}
-	if got := unionMany(all...); !slices.Equal(got.ranges, xmlCharacters.ranges) {
+	if got := mustSet(unionMany(all, budget)); !slices.Equal(got.ranges, xmlCharacters.ranges) {
 		t.Errorf("the categories cover %d ranges, want every XML character", len(got.ranges))
 	}
 }

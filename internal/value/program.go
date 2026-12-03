@@ -2,6 +2,7 @@ package value
 
 import (
 	"fmt"
+	"iter"
 	"slices"
 	"unsafe"
 
@@ -18,10 +19,12 @@ type Pattern = xsdregex.Pattern
 // restriction of that base, on that builder, accepts it, in any number of
 // restrictions. The zero value was admitted against nothing.
 type EnumerationLiteral struct {
-	// canonical is the literal's canonical text. It is also the equality key
-	// of a text literal: a non-list string, anyURI or base64Binary value.
+	// canonical is the literal's canonical text, except that it names the
+	// namespace of a QName or NOTATION by reference (writeNameReference). It
+	// is also the equality key of a text literal: a non-list string, anyURI
+	// or base64Binary value.
 	canonical string
-	// longKey is appendEnumerationKey's encoding of any other literal when it
+	// longKey is enumerationKey's encoding of any other literal when it
 	// does not fit shortKey.
 	longKey      string
 	admission    literalAdmission
@@ -32,7 +35,7 @@ type EnumerationLiteral struct {
 	// newEnumerationGroup copies the short keys of a group into one string.
 	shortKey       [enumerationInlineKeyBytes]byte
 	shortKeyBytes  uint8
-	textKind       PrimitiveKind
+	textKind       primitiveKind
 	text           bool
 	containsBase64 bool
 }
@@ -54,10 +57,10 @@ func (l *EnumerationLiteral) valueKeyBytes() int {
 // number of restrictions and only in the field of that facet. The zero value
 // is an absent bound.
 type BoundLiteral struct {
-	// bound is the compiled bound in the storage a completed type keeps as
-	// its own entry of that side (compileBounds). Nothing writes it after
-	// admission, so every type completed with the literal shares it.
-	bound        *[1]boundValue
+	// bound is the compiled bound, the record a completed type keeps as the
+	// effective bound of that side (compileBounds). Nothing writes it after
+	// admission, so every type that holds it shares it.
+	bound        *boundValue
 	admission    literalAdmission
 	lexicalBytes int
 	facet        FacetMask
@@ -72,12 +75,14 @@ type literalAdmission struct {
 	truncations uint32
 }
 
-// FacetSpec is the temporary source form of a type's facets. Patterns in one
-// group are ORed; groups inherited from a base type are ANDed. Bounds and
-// enumeration values are literals the builder admitted against the
-// restriction base, so only a restriction can hold them.
+// FacetSpec is the temporary source form of a type's facets. Patterns are the
+// alternatives of the one pattern group a type declares: a value must match
+// one of them, and one of each group its base chain declares. Complete does
+// not retain the slice. Bounds and enumeration values are literals the
+// builder admitted against the restriction base, so only a restriction can
+// hold them.
 type FacetSpec struct {
-	Patterns       [][]*Pattern
+	Patterns       []*Pattern
 	Enumeration    []EnumerationLiteral
 	MinInclusive   BoundLiteral
 	MaxExclusive   BoundLiteral
@@ -294,14 +299,14 @@ func (b *Builder) removable(first int, next TypeID) bool {
 	return true
 }
 
-// referencesOnlyBelow reports whether t's base, list item and union members
-// are all builtins, NoType or user types below next.
+// referencesOnlyBelow reports whether t's base, list item and declared union
+// members are all builtins, NoType or user types below next.
 func (t *typeDef) referencesOnlyBelow(next TypeID) bool {
 	below := func(id TypeID) bool { return id == NoType || id < next }
 	if !below(t.base) || !below(t.listItem) {
 		return false
 	}
-	for _, member := range t.union {
+	for _, member := range t.declaredMembers() {
 		if !below(member) {
 			return false
 		}
@@ -366,23 +371,29 @@ func (b *Builder) Complete(id TypeID, spec TypeSpec) error {
 		return ErrMetadata
 	}
 	d.dependencyDepth = depth
-	inherited, err := b.program.compileFacets(&d, spec.Facets)
-	if err != nil {
+	if err := b.program.compileFacets(&d, spec.Facets); err != nil {
 		return err
 	}
-	if inherited > b.maxStorage-b.storageUsed-charge {
-		return ErrStorageLimit
-	}
-	d.needsQName = b.program.typeNeedsQName(&d)
 	d.inputs = inputRequirements(&d, b.program.readsBorrowedText(&d))
 	if len(spec.Facets.Patterns) != 0 && b.scratch == nil {
 		b.scratch = new(Scratch)
 	}
 	b.program.types[i] = d
 	b.program.complete[i] = completionCommitted
-	b.storageUsed += charge + inherited
+	b.storageUsed += charge
 	b.recordForwardReferences(id, &b.program.types[i])
 	return nil
+}
+
+// declaredMembers returns the union members t names itself, those of a union
+// definition. A restriction of a union shares the members of its base and
+// depends on them through it: where the base and each type's declared
+// members are below an ID, or kept, so are the restriction's members.
+func (t *typeDef) declaredMembers() []TypeID {
+	if t.base != AnySimpleTypeID {
+		return nil
+	}
+	return t.union
 }
 
 func (b *Builder) recordForwardReferences(id TypeID, t *typeDef) {
@@ -394,7 +405,7 @@ func (b *Builder) recordForwardReferences(id TypeID, t *typeDef) {
 	}
 	record(t.base)
 	record(t.listItem)
-	for _, member := range t.union {
+	for _, member := range t.declaredMembers() {
 		record(member)
 	}
 }
@@ -527,11 +538,7 @@ func (b *Builder) coreReferenceDepth(ref TypeID) (uint16, error) {
 }
 
 func (b *Builder) completeStorage(spec TypeSpec) (uint64, error) {
-	members := len(spec.Union)
-	if base, ok := b.program.typeDef(spec.Base); ok {
-		members = len(base.union)
-	}
-	storage, ok := typeSpecStorage(spec, members)
+	storage, ok := typeSpecStorage(spec)
 	if !ok || storage > b.maxStorage {
 		return 0, ErrStorageLimit
 	}
@@ -586,8 +593,8 @@ func (p *Program) verifyKeptDependencies(keep []bool) error {
 	return nil
 }
 
-// keepsDependencies reports whether keep keeps the base, list item and union
-// members of t. Builtins and NoType are always kept.
+// keepsDependencies reports whether keep keeps the base, list item and
+// declared union members of t. Builtins and NoType are always kept.
 func keepsDependencies(t *typeDef, keep []bool) bool {
 	kept := func(id TypeID) bool {
 		index, user := userTypeIndex(id, len(keep))
@@ -596,7 +603,7 @@ func keepsDependencies(t *typeDef, keep []bool) bool {
 	if !kept(t.base) || !kept(t.listItem) {
 		return false
 	}
-	for _, member := range t.union {
+	for _, member := range t.declaredMembers() {
 		if !kept(member) {
 			return false
 		}
@@ -636,9 +643,12 @@ const (
 // Program is immutable after construction. It stores normalized user records;
 // builtin records are returned by pure builtinTypeDef lookups.
 type Program struct {
-	types    []typeDef
-	complete []completionState
-	sealed   bool
+	// namespaces is nil until an enumeration literal is admitted against a
+	// type that can hold a QName or NOTATION.
+	namespaces *namespaceTable
+	types      []typeDef
+	complete   []completionState
+	sealed     bool
 }
 
 // userTypeID returns the ID of the user type at index. Reserve admits index
@@ -659,16 +669,16 @@ func userTypeIndex(id TypeID, n int) (int, bool) {
 	return int(i), i < uint64(n)
 }
 
-// typeSpecStorage estimates the storage of a type with the given number of
-// union members, its own or those a restriction copies from its base.
-func typeSpecStorage(spec TypeSpec, members int) (uint64, bool) {
+// typeSpecStorage estimates the storage of the type spec defines: its slot
+// and what it declares. What it inherits it shares with its base, the union
+// members of a restricted union included.
+func typeSpecStorage(spec TypeSpec) (uint64, bool) {
 	// This is a conservative admission estimate for copied source metadata and
-	// the immutable facet records produced by SealKeeping. It charges pattern
-	// and bound text twice because both source and sealed records may retain
-	// them during construction.
+	// the immutable facet records produced by SealKeeping. It charges bound
+	// text twice because both source and sealed records may retain it during
+	// construction.
 	estimate := storageEstimate{total: typeStorageBase}
-	//nolint:gosec // members is a slice length and never negative
-	if !estimate.addCount(uint64(members), 4) {
+	if !estimate.addCount(uint64(len(spec.Union)), 4) {
 		return 0, false
 	}
 	if !estimate.addLiterals(spec.Facets.Enumeration) {
@@ -744,25 +754,12 @@ func (e *storageEstimate) addLiterals(literals []EnumerationLiteral) bool {
 	return true
 }
 
-func (e *storageEstimate) addPatterns(groups [][]*Pattern) bool {
-	for _, group := range groups {
-		if !e.addPatternGroup(group) {
-			return false
-		}
-	}
-	return true
-}
-
-func (e *storageEstimate) addPatternGroup(group []*Pattern) bool {
-	if !e.add(16) || !e.addCount(uint64(len(group)), 8) {
-		return false
-	}
-	for _, pattern := range group {
-		if !e.add(32) || !e.addCount(uint64(len(pattern.Source())), 2) {
-			return false
-		}
-	}
-	return true
+// addPatterns charges what a type keeps of the pattern group it declares: one
+// patternGroup and one reference a pattern (patternGroup.restrictedBy). A
+// compiled pattern's own bytes belong to whoever compiled it and are not
+// charged here.
+func (e *storageEstimate) addPatterns(alternatives []*Pattern) bool {
+	return len(alternatives) == 0 || e.add(patternGroupBytes) && e.addCount(uint64(len(alternatives)), patternReferenceBytes)
 }
 
 type typeDef struct {
@@ -771,7 +768,7 @@ type typeDef struct {
 	base            TypeID
 	listItem        TypeID
 	variety         Variety
-	primitive       PrimitiveKind
+	primitive       primitiveKind
 	whitespace      WhitespaceMode
 	builtin         builtinKind
 	carriers        identityCarriers
@@ -787,10 +784,11 @@ type facetProgram struct {
 	// enumeration, or nil; enumItemLimit and enumBase64 describe its literals.
 	// Rejected: holding the group by value, which saves its allocation but
 	// makes every type of a program 32 bytes larger, the builtins included.
-	enumeration    *enumerationGroup
-	lower          []boundValue
-	patterns       [][]*Pattern
-	upper          []boundValue
+	enumeration *enumerationGroup
+	// patterns is the last pattern group a value must match, or nil.
+	patterns       *patternGroup
+	lower          sideBounds
+	upper          sideBounds
 	raw            rawEvaluationKind
 	minLength      CardinalityFacet
 	fractionDigits CardinalityFacet
@@ -811,6 +809,59 @@ type boundValue struct {
 	value         atomicValue
 	exclusive     bool
 	timeDayOffset int8
+}
+
+// sideBounds holds the bounds a type has on one side of its range, lower or
+// upper: of each kind, inclusive and exclusive, the bound declared nearest
+// the type along its restriction chain. Each is the record of the step that
+// declared it, shared by every type that inherits it.
+type sideBounds struct {
+	// effective is the bound declared nearest the type, and the only bound a
+	// value is ordered against. Builder.AdmitBound admits a bound literal as
+	// a value of the base it restricts, or as a restatement of the base's
+	// exclusive bound of its facet, so the order being transitive puts every
+	// value within effective within each bound declared before it. That holds
+	// for xs:time too: its restriction clause orders bounds by un-wrapped
+	// time (compareDerivationBounds), but admission orders the literal as a
+	// value.
+	effective *boundValue
+	// superseded is the nearest bound of the other kind when a step before
+	// the one declaring effective declared it. Restriction derivation reads
+	// it, because a fixed facet and a restated exclusive bound name the
+	// bound of one kind (ofKind).
+	superseded *boundValue
+}
+
+// ofKind returns the inclusive or the exclusive bound of the side, or nil.
+//
+//nolint:revive // Exclusivity is the kind of bound this lookup seeks.
+func (s sideBounds) ofKind(exclusive bool) *boundValue {
+	for _, bound := range s.declared() {
+		if bound != nil && bound.exclusive == exclusive {
+			return bound
+		}
+	}
+	return nil
+}
+
+// declared returns the bounds of the side, nearest first; either may be nil.
+func (s sideBounds) declared() [2]*boundValue {
+	return [2]*boundValue{s.effective, s.superseded}
+}
+
+// restrictedBy returns the side of a type that restricts a type with side s
+// and declares own, which may be nil. The bound of own's kind that s holds is
+// dropped. own restricts it (validateDeclaredOrderedRestriction) and
+// restriction is transitive, so a later step restricts it by restricting own,
+// and a lookup by kind finds own, the nearer of the two.
+func (s sideBounds) restrictedBy(own *boundValue) sideBounds {
+	if own == nil {
+		return s
+	}
+	if s.effective != nil && s.effective.exclusive != own.exclusive {
+		return sideBounds{effective: own, superseded: s.effective}
+	}
+	return sideBounds{effective: own, superseded: s.superseded}
 }
 
 // newBoundValue returns the bound of an atomic value parsed from normalized.
@@ -840,17 +891,21 @@ func (p *Program) typeDef(id TypeID) (*typeDef, bool) {
 
 // normalize returns the definition spec describes. A list or union is a
 // restriction of anySimpleType that chooses its variety; any other
-// restriction keeps the value structure of its base.
+// restriction keeps the value structure of its base and shares its base's
+// union members, which no type writes once it is committed. A restriction
+// reads its base alone, never the members it shares.
 func (p *Program) normalize(spec TypeSpec) (typeDef, bool) {
 	var d typeDef
 	switch {
 	case spec.ListItem != NoType:
-		d = typeDef{variety: List, primitive: PrimitiveString, whitespace: WhitespaceCollapse, base: AnySimpleTypeID, listItem: spec.ListItem}
+		d = typeDef{variety: List, primitive: primitiveString, whitespace: WhitespaceCollapse, base: AnySimpleTypeID, listItem: spec.ListItem}
+		d.carriers, d.needsQName = p.constituentFacts(spec.ListItem)
 	case len(spec.Union) != 0:
 		d = typeDef{
-			variety: Union, primitive: PrimitiveString, whitespace: WhitespaceCollapse,
+			variety: Union, primitive: primitiveString, whitespace: WhitespaceCollapse,
 			base: AnySimpleTypeID, listItem: NoType, union: slices.Clone(spec.Union),
 		}
+		d.carriers, d.needsQName = p.constituentFacts(spec.Union...)
 	default:
 		base, ok := p.typeDef(spec.Base)
 		if !ok {
@@ -858,13 +913,13 @@ func (p *Program) normalize(spec TypeSpec) (typeDef, bool) {
 		}
 		d = typeDef{
 			variety: base.variety, primitive: base.primitive, whitespace: base.whitespace, builtin: base.builtin,
-			base: spec.Base, listItem: base.listItem, union: slices.Clone(base.union),
+			base: spec.Base, listItem: base.listItem, union: base.union,
+			carriers: base.carriers, needsQName: base.needsQName,
 		}
 	}
 	if spec.Facets.Whitespace.Present {
 		d.whitespace = spec.Facets.Whitespace.Mode
 	}
-	d.carriers = p.inheritedCarriers(&d)
 	return d, true
 }
 
@@ -879,64 +934,44 @@ const (
 	carriesIDREF
 )
 
-// inheritedCarriers reads only direct dependencies: admission completes base,
-// item, and member types before their dependents, so each already holds its
-// own transitive result.
-func (p *Program) inheritedCarriers(d *typeDef) identityCarriers {
-	var c identityCarriers
-	if base, ok := p.typeDef(d.base); ok {
-		c |= base.carriers
-	}
-	if item, ok := p.typeDef(d.listItem); ok {
-		c |= item.carriers
-	}
-	for _, member := range d.union {
-		if m, ok := p.typeDef(member); ok {
-			c |= m.carriers
+// constituentFacts returns what a list or union takes from the item or member
+// types it is built from: the identity it carries, and whether evaluating it
+// needs a QName resolver. It reads only these direct dependencies: admission
+// completes item and member types before their dependents, so each already
+// holds its own transitive result.
+func (p *Program) constituentFacts(constituents ...TypeID) (carriers identityCarriers, needsQName bool) {
+	for _, id := range constituents {
+		if t, ok := p.typeDef(id); ok {
+			carriers |= t.carriers
+			needsQName = needsQName || t.needsQName
 		}
 	}
-	return c
+	return carriers, needsQName
 }
 
 // compileFacets installs the effective facet program of t, the type being
-// completed, and returns the storage retained for entries inherited from its
-// base.
-func (p *Program) compileFacets(t *typeDef, source FacetSpec) (uint64, error) {
+// completed. A type shares with its base every facet entry it inherits, so
+// its spec charge (typeSpecStorage) covers what it retains.
+func (p *Program) compileFacets(t *typeDef, source FacetSpec) error {
 	declared := declaredFacets(source)
 	own := newFacetProgram(source, declared)
 	if sourceErr := validateFacetSource(*t, source, declared, own); sourceErr != nil {
-		return 0, sourceErr
+		return sourceErr
 	}
 	compileBounds(source, &own)
-	compileEnumeration(source, &own)
-	facets, inherited, err := p.inheritFacets(t, own)
-	if err != nil {
-		return 0, err
-	}
-	t.facets = facets
-	if err := validateEffectiveFacetShape(t.facets); err != nil {
-		return 0, err
-	}
-	prepareRawValuePlans(p, t)
-	return inherited, nil
-}
-
-// inheritFacets returns the effective facet program of t and the storage
-// retained for entries inherited from its base.
-func (p *Program) inheritFacets(t *typeDef, own facetProgram) (facetProgram, uint64, error) {
+	compileEnumeration(source, &own, p.namespaces)
 	base, ok := p.typeDef(t.base)
 	if !ok {
-		return facetProgram{}, 0, ErrMetadata
+		return ErrMetadata
 	}
 	facets, err := deriveFacetProgram(*t, *base, own)
 	if err != nil {
-		return facetProgram{}, 0, err
+		return err
 	}
-	inherited, fits := inheritedFacetStorage(base.facets, own)
-	if !fits {
-		return facetProgram{}, 0, ErrStorageLimit
-	}
-	return facets, inherited, nil
+	facets.patterns = base.facets.patterns.restrictedBy(source.Patterns)
+	t.facets = facets
+	prepareRawValuePlans(p, t)
+	return nil
 }
 
 // newFacetProgram starts the facet program of the declared facets. The
@@ -952,28 +987,27 @@ func newFacetProgram(source FacetSpec, declared FacetMask) facetProgram {
 		maxLength:      source.MaxLength,
 		totalDigits:    source.TotalDigits,
 		fractionDigits: source.FractionDigits,
-		patterns:       clonePatterns(source.Patterns),
 	}
 }
 
-// compileBounds takes the bounds of source as the own entries of a type. A
+// compileBounds takes the bounds of source as the bounds a type declares. A
 // restriction step declares at most one bound of each side
-// (invalidBoundKinds), so a side's entries are the storage of its literal.
+// (invalidBoundKinds).
 func compileBounds(source FacetSpec, own *facetProgram) {
 	for _, entry := range source.bounds() {
 		if entry.literal.bound == nil {
 			continue
 		}
 		if entry.facet&(FacetMinInclusive|FacetMinExclusive) != 0 {
-			own.lower = entry.literal.bound[:]
+			own.lower.effective = entry.literal.bound
 		} else {
-			own.upper = entry.literal.bound[:]
+			own.upper.effective = entry.literal.bound
 		}
 	}
 }
 
 // compileEnumeration retains the admitted literals of source as one group.
-func compileEnumeration(source FacetSpec, own *facetProgram) {
+func compileEnumeration(source FacetSpec, own *facetProgram, namespaces *namespaceTable) {
 	if len(source.Enumeration) == 0 {
 		return
 	}
@@ -982,7 +1016,7 @@ func compileEnumeration(source FacetSpec, own *facetProgram) {
 		own.enumItemLimit = max(own.enumItemLimit, literal.listItems)
 		own.enumBase64 = own.enumBase64 || literal.containsBase64
 	}
-	own.enumeration = newEnumerationGroup(source.Enumeration)
+	own.enumeration = newEnumerationGroup(source.Enumeration, namespaces)
 }
 
 func mergeFacetPrograms(base, own facetProgram) facetProgram {
@@ -997,59 +1031,52 @@ func mergeFacetPrograms(base, own facetProgram) facetProgram {
 	out.fractionDigits = overrideCardinality(base.fractionDigits, own.fractionDigits)
 	out.present |= own.present
 	out.fixed |= own.fixed
-	out.lower = concatExact(base.lower, own.lower)
-	out.upper = concatExact(base.upper, own.upper)
+	out.lower = base.lower.restrictedBy(own.lower.effective)
+	out.upper = base.upper.restrictedBy(own.upper.effective)
 	if own.enumeration != nil {
 		out.enumeration, out.enumItemLimit, out.enumBase64 = own.enumeration, own.enumItemLimit, own.enumBase64
 	}
-	out.patterns = concatExact(base.patterns, own.patterns)
-	return out
-}
-
-// concatExact returns the entries of base followed by those of own, the
-// entries a type adds, which the caller holds in a slice without spare
-// capacity. It allocates only when both have entries: a restriction that adds
-// nothing on a side shares its base's entries, and one whose base has none
-// keeps its own. The result has no spare capacity either, so the capacity
-// that inheritedFacetStorage charges is the capacity retained. Entries are
-// never appended into base, whose backing array other types share.
-func concatExact[T any](base, own []T) []T {
-	if len(own) == 0 {
-		return base
-	}
-	if len(base) == 0 {
-		return own
-	}
-	out := make([]T, len(base)+len(own))
-	copy(out, base)
-	copy(out[len(base):], own)
 	return out
 }
 
 const (
-	boundValueBytes         = uint64(unsafe.Sizeof(boundValue{}))
-	patternGroupHeaderBytes = uint64(unsafe.Sizeof([]*Pattern(nil)))
+	boundValueBytes       = uint64(unsafe.Sizeof(boundValue{}))
+	patternGroupBytes     = uint64(unsafe.Sizeof(patternGroup{}))
+	patternReferenceBytes = uint64(unsafe.Sizeof((*Pattern)(nil)))
 )
 
-// inheritedFacetStorage returns the storage that mergeFacetPrograms retains
-// for entries copied from base: base's entries on every side where own adds
-// some. Own entries are covered by the type's spec charge.
-func inheritedFacetStorage(base, own facetProgram) (uint64, bool) {
-	var estimate storageEstimate
-	for _, side := range []struct {
-		inherited, added int
-		weight           uint64
-	}{
-		{len(base.lower), len(own.lower), boundValueBytes},
-		{len(base.upper), len(own.upper), boundValueBytes},
-		{len(base.patterns), len(own.patterns), patternGroupHeaderBytes},
-	} {
-		//nolint:gosec // side.inherited is a slice length and never negative
-		if side.added != 0 && !estimate.addCount(uint64(side.inherited), side.weight) {
-			return 0, false
-		}
+// patternGroup is one group of alternative patterns that a value must match
+// and the group before it: a restriction adds its group to its base's by
+// naming them, so every type derived from a base shares the base's groups. A
+// type declares at most one group (FacetSpec.Patterns), so a type's groups
+// number at most the user types on its base chain. A group is not written
+// once a type holds it.
+type patternGroup struct {
+	inherited    *patternGroup
+	alternatives []*Pattern
+}
+
+// restrictedBy returns the groups ending at g followed by the group of
+// alternatives a restriction declares, or g when it declares none. The group
+// holds a copy of alternatives without spare capacity.
+func (g *patternGroup) restrictedBy(alternatives []*Pattern) *patternGroup {
+	if len(alternatives) == 0 {
+		return g
 	}
-	return estimate.total, true
+	group := &patternGroup{inherited: g, alternatives: make([]*Pattern, len(alternatives))}
+	copy(group.alternatives, alternatives)
+	return group
+}
+
+// baseFirst yields the alternatives of each group ending at g in the order a
+// value is matched against them: a base's groups before those a restriction
+// adds.
+func (g *patternGroup) baseFirst() iter.Seq[[]*Pattern] {
+	return func(yield func([]*Pattern) bool) { g.yieldBaseFirst(yield) }
+}
+
+func (g *patternGroup) yieldBaseFirst(yield func([]*Pattern) bool) bool {
+	return g == nil || g.inherited.yieldBaseFirst(yield) && yield(g.alternatives)
 }
 
 func overrideCardinality(base, own CardinalityFacet) CardinalityFacet {
@@ -1087,21 +1114,7 @@ func declaredFacets(f FacetSpec) FacetMask {
 }
 
 func validFacetSpec(f FacetSpec) bool {
-	return f.Fixed&^declaredFacets(f) == 0 && validPatternGroups(f.Patterns) && (!f.Whitespace.Present || f.Whitespace.Mode.valid())
-}
-
-func validPatternGroups(groups [][]*Pattern) bool {
-	for _, group := range groups {
-		if len(group) == 0 {
-			return false
-		}
-		for _, pattern := range group {
-			if pattern == nil {
-				return false
-			}
-		}
-	}
-	return true
+	return f.Fixed&^declaredFacets(f) == 0 && !slices.Contains(f.Patterns, nil) && (!f.Whitespace.Present || f.Whitespace.Mode.valid())
 }
 
 func validateFacetShape(spec typeDef, f facetProgram) error {
@@ -1141,25 +1154,6 @@ func facetVarietyError(spec typeDef, f facetProgram) error {
 	return nil
 }
 
-func validateEffectiveFacetShape(f facetProgram) error {
-	for _, lower := range f.lower {
-		for _, upper := range f.upper {
-			if !validBoundPair(lower, upper) {
-				return errInvalidOrderedBounds
-			}
-		}
-	}
-	return nil
-}
-
-func validBoundPair(lower, upper boundValue) bool {
-	relation, ok := compareAtomic(&lower.value, &upper.value)
-	// The pair constraints require the order to relate the endpoints, so
-	// incomparable endpoints are inconsistent, the reading for unordered
-	// values that docs/spec/INTERPRETATIONS.md records.
-	return ok && (relation == orderedFacetLess || relation == orderedFacetEqual && lower.exclusive == upper.exclusive)
-}
-
 // validTypeSpecForm reports whether spec has exactly one of its three forms.
 func validTypeSpecForm(spec TypeSpec) bool {
 	forms := 0
@@ -1173,15 +1167,4 @@ func validTypeSpecForm(spec TypeSpec) bool {
 		forms++
 	}
 	return forms == 1
-}
-
-// clonePatterns returns a copy of in that shares no slice with it and has no
-// spare capacity.
-func clonePatterns(in [][]*Pattern) [][]*Pattern {
-	out := make([][]*Pattern, len(in))
-	for i := range in {
-		out[i] = make([]*Pattern, len(in[i]))
-		copy(out[i], in[i])
-	}
-	return out
 }

@@ -13,24 +13,24 @@ type TypeID uint32
 // NoType is the absent simple-type sentinel.
 const NoType TypeID = ^TypeID(0)
 
-// PrimitiveKind identifies one of the XSD 1.0 primitive datatype families.
-type PrimitiveKind uint8
+// primitiveKind identifies one of the XSD 1.0 primitive datatype families.
+type primitiveKind uint8
 
 const (
-	// PrimitiveString is the xs:string primitive value space.
-	PrimitiveString PrimitiveKind = iota
-	// PrimitiveBoolean is the xs:boolean primitive value space.
-	PrimitiveBoolean
-	// PrimitiveDecimal is the xs:decimal primitive value space.
-	PrimitiveDecimal
-	// PrimitiveFloat is the xs:float primitive value space.
-	PrimitiveFloat
-	// PrimitiveDouble is the xs:double primitive value space.
-	PrimitiveDouble
-	// PrimitiveDuration is the xs:duration primitive value space.
-	PrimitiveDuration
-	// PrimitiveDateTime is the xs:dateTime primitive value space.
-	PrimitiveDateTime
+	// primitiveString is the xs:string primitive value space.
+	primitiveString primitiveKind = iota
+	// primitiveBoolean is the xs:boolean primitive value space.
+	primitiveBoolean
+	// primitiveDecimal is the xs:decimal primitive value space.
+	primitiveDecimal
+	// primitiveFloat is the xs:float primitive value space.
+	primitiveFloat
+	// primitiveDouble is the xs:double primitive value space.
+	primitiveDouble
+	// primitiveDuration is the xs:duration primitive value space.
+	primitiveDuration
+	// primitiveDateTime is the xs:dateTime primitive value space.
+	primitiveDateTime
 	// primitiveTime is the xs:time primitive value space.
 	primitiveTime
 	// primitiveDate is the xs:date primitive value space.
@@ -45,16 +45,16 @@ const (
 	primitiveGDay
 	// primitiveGMonth is the xs:gMonth primitive value space.
 	primitiveGMonth
-	// PrimitiveHexBinary is the xs:hexBinary primitive value space.
-	PrimitiveHexBinary
-	// PrimitiveBase64Binary is the xs:base64Binary primitive value space.
-	PrimitiveBase64Binary
-	// PrimitiveAnyURI is the xs:anyURI primitive value space.
-	PrimitiveAnyURI
-	// PrimitiveQName is the xs:QName primitive value space.
-	PrimitiveQName
-	// PrimitiveNotation is the xs:NOTATION primitive value space.
-	PrimitiveNotation
+	// primitiveHexBinary is the xs:hexBinary primitive value space.
+	primitiveHexBinary
+	// primitiveBase64Binary is the xs:base64Binary primitive value space.
+	primitiveBase64Binary
+	// primitiveAnyURI is the xs:anyURI primitive value space.
+	primitiveAnyURI
+	// primitiveQName is the xs:QName primitive value space.
+	primitiveQName
+	// primitiveNotation is the xs:NOTATION primitive value space.
+	primitiveNotation
 )
 
 // Variety identifies the shape of a simple type.
@@ -170,35 +170,41 @@ const (
 func (n primitiveValueNeed) has(want primitiveValueNeed) bool { return n&want != 0 }
 
 // ExpandedName is the namespace URI and local-name pair returned by QName
-// resolution. It is also the value-space payload retained for QName and
-// NOTATION atoms.
+// resolution. A QName or NOTATION value keeps the two names and not
+// NamespaceID.
 type ExpandedName struct {
 	Namespace string
 	Local     string
+	// NamespaceID identifies Namespace among the names the resolvers of one
+	// program return, or is zero when the resolver identifies none. Names
+	// with equal non-zero IDs are in one namespace and names with different
+	// non-zero IDs are in different ones, so value compares the IDs and
+	// reads neither name. A resolver gives one namespace the same ID, or
+	// none, throughout a value. Builder.AdmitEnumeration requires the ID of
+	// every namespace of a literal, so a program finds an identified
+	// namespace among its literals by ID.
+	NamespaceID uint32
 }
 
 // equalExpandedNames reports whether two QName or NOTATION values are the
 // same name.
-func equalExpandedNames(a, b ExpandedName) bool {
+func equalExpandedNames(a, b atomName) bool {
 	return a == b
-}
-
-// appendExpandedNameEnumerationKey appends both parts of n.
-func appendExpandedNameEnumerationKey(b []byte, n ExpandedName) []byte {
-	b = appendKeyText(b, n.Namespace)
-	return appendKeyText(b, n.Local)
 }
 
 // QNameResolver resolves one lexical QName into an expanded name. The boolean
 // reports whether the lexical value was resolved in the active namespace
-// context.
+// context. The namespace name is the resolver's to vouch for: it is one an XML
+// reader decoded, and value does not validate it. A Value holds the string
+// returned, not a copy, so a resolver that returns one string for a namespace
+// lets every value in it share the name.
 type QNameResolver func(string) (ExpandedName, bool)
 
 // Resolver supplies the context-sensitive QName and NOTATION decisions that
 // value validation cannot own. A nil function means no namespace context.
 type Resolver struct {
 	QName    QNameResolver
-	Notation func(namespace, local string) bool
+	Notation func(name ExpandedName) bool
 }
 
 // Scratch is caller-owned reusable matcher state. It may be reused

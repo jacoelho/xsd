@@ -1,6 +1,6 @@
 # Test And Conformance Harness
 
-Standalone XSD 1.0 validation corpus plus a Go test runner. This directory contains data, expected results, and `harness_test.go`.
+Standalone XSD 1.0 validation corpus with the Go harness that runs it. This directory also holds the module-wide guards and the large-document benchmarks.
 
 Use the smallest evidence surface that proves the changed contract:
 
@@ -14,32 +14,15 @@ Use the smallest evidence surface that proves the changed contract:
 | Large streaming time or peak memory | Focused package benchmark first, then the whole-document benchmarks of `large_benchmark_test.go` and `payments_benchmark_test.go` ([commit comparisons](../docs/BENCHMARKS.md#commit-comparisons)) | Opt-in `TestLargeXMLLintBenchmark` with frozen inputs ([reproduction](../docs/BENCHMARKS.md)) |
 | WASM, worker, page, or local-server lifecycle | Owning `cmd/wasmxsd`, `web/js`, or `cmd/xsdweb` tests | Browser integration for browser routes |
 
-Behavior tests belong at the owning module's interface. A test in the root
-package targets the facade itself; every other test is a corpus case when the
-harness can express it, or lives in the package whose behavior it tests.
-A benchmark follows the same rule: it stays at root only when it measures the
-facade, and otherwise lives in the package it measures.
-`TestRootTestFilesTargetTheFacade` rejects a test, example, fuzz target or
-benchmark in a root file that is not a listed facade file.
-
-This directory holds the three classes of test file that ARCHITECTURE.md
-(Tests And Enforcement) defines. It is the third home of a benchmark,
-for the large-document workloads of the cross-validator comparison and the
-commit comparisons, in `large_benchmark_test.go` and
-`payments_benchmark_test.go` only. A guard or test of one package lives in
-that package: the source guards and compile-work tests of `internal/schema`
-are `*_external_test.go` files there. `TestTestsFilesHaveAListedClass` fails
-a file here that declares a test, example, fuzz target or benchmark until
-`root_public_shape_test.go` lists it with its class, and fails a benchmark
-outside the two benchmark files. Add a white-box test
-only when a private corruption or lifetime state cannot be exercised through
-that interface. A regression fixture should isolate one semantic rule and name
+[ARCHITECTURE.md](../ARCHITECTURE.md#tests-and-enforcement) owns where a test or
+benchmark lives and the three classes of test file this directory holds.
+A regression fixture should isolate one semantic rule and name
 the violated contract, not preserve incidental control flow.
 
 ## Files
 
 - `manifest/`: the hand-written inventory, the source of truth for cases, expected results and paths. `manifest/index.json` holds the header and the explicit, ordered shard list; `internal/corpus` concatenates the shards in that order and rejects a case filed in a shard other than the one its upstream test set or project area assigns.
-- `oracles/`: the measured cross-validator observations, written only by `make oracle-measure` and never edited by hand. Each project shard has one observation file of sorted rows, the measured W3C cases share `oracles/w3c.tsv`, and `oracles/profile.json` records the provider versions, the digest of the oracle image inputs under `tools/oracles` and the date of the measurement. A partial measurement keeps the profile and must match it.
+- `oracles/`: the measured cross-validator observations, written only by `make oracle-measure` and never edited by hand. Each project shard has one observation file of sorted rows, the measured W3C cases share `oracles/w3c.tsv`, and `oracles/profile.json` records the provider versions, the digest of the oracle image inputs under `tools/oracles` and the date of the measurement. A partial measurement keeps the profile and must match it. `TestProfileNamesTheImageInputsOfThisTree` in `tools/oracles/measure` fails `make test` while that digest differs from the tracked files, so an edit to an image input, a comment included, arrives with a measurement of every case.
 - `unsupported.txt`: sorted allowlist of unsupported-feature skips.
 - `harness_test.go`: Go test runner for this corpus.
 - `harness_manifest_test.go`: verifies the manifest closure: every referenced file exists and every corpus file is referenced.
@@ -125,7 +108,8 @@ independent Python xmlschema result.
    run). Pass every `schema.documents` root in manifest order and a `--root`
    covering the dependency closure, then record the provider versions it
    reports with the results. The image runs without network on a read-only
-   mount of the root. The Xerces-J, .NET and xmlschema adapters report
+   mount of the root, within the memory limit `--help` states; a provider
+   that exceeds it reports `error`. The Xerces-J, .NET and xmlschema adapters report
    non-file references and documents outside the root as `blocked`; libxml2
    blocks network references but can read image files outside the root, and
    accepts one root, reporting `blocked` for more. Record an unavailable implementation and its
@@ -158,7 +142,10 @@ independent Python xmlschema result.
    the deepest directory containing every file the case declares: its
    `schema.documents`, its instance files and its `files` entries. The
    measurement cache key covers every file under that directory, not only the
-   declared files.
+   declared files. A phase whose run is cached is not run again, an `error`
+   verdict included: when load from outside the measurement caused one, add
+   `ORACLE_AGAIN=1` to run every phase of the selected cases and replace
+   their cached runs.
 
 Historical releases and modified provider copies are separate diagnostic
 profiles. Record their selection reason, versions, source changes and hashes;
@@ -173,8 +160,11 @@ or a stated unresolved boundary. Report remaining coverage limits to the user.
 
 ## Corpus Contract
 
-- Every manifest path is relative to this directory.
-- Every referenced schema, instance, and auxiliary file resolves under `corpus/`.
+- Every manifest path is relative to this directory and slash-separated.
+- Every schema document, instance and `files` entry names its file by a path
+  under `corpus/` with no empty, `.` or `..` element, so one spelling names
+  one file. `internal/corpus` rejects any other path when it loads the
+  inventory, before a runner or the measurement command reads a file.
 - `source.w3cSuitePath` and `source.xercesJPath` are provenance only. Consumers MUST NOT need those paths to run the corpus.
 - A phase is the schema phase, named `schema`, or an instance phase, named by
   its `testName`, which is unique in its case. A phase's optional `rule` names
@@ -185,6 +175,9 @@ or a stated unresolved boundary. Report remaining coverage limits to the user.
   row is `case-id<TAB>phase<TAB>provider<TAB>verdict<TAB>message`, using the
   provider keys above: exactly the verdict and first diagnostic that
   `tools/oracles/run.sh` printed, with paths relative to the mounted root.
+  A row depends only on the image inputs and the files under the mounted root,
+  so measuring a case again with the same image yields the same rows; the
+  message of an `error` verdict is its first line, without a stack trace.
   `schema-valid`, `schema-invalid`, `valid` and `invalid` are validities;
   `unassessed` means the provider ran but produced no validity outcome, such
   as .NET assessing an undeclared root laxly; `blocked` is an execution
@@ -286,7 +279,7 @@ source, an option error or session misuse is not evidence of the invalidity the
 phase expects. For validation codes the Go runner reads the set from the
 `xsderrors` catalog, and malformed XML stays evidence of invalidity. The catalog
 gives schema codes no disposition, so the runner lists the schema refusals:
-`schema.limit`, `schema.read` and `schema.no_sources`. A W3C phase whose upstream expectation stands declares
+`schema.limit`, `schema.option`, `schema.read` and `schema.no_sources`. A W3C phase whose upstream expectation stands declares
 no inconclusive `errorCode`, since the refusal would stand in for a rejection
 the upstream case already owns; a refusal that replaces the upstream result is
 an `oracle.w3c` correction.
@@ -312,8 +305,8 @@ exceeds a size limit), about the source set, a nil reader and option errors
 have no document position and do not occur in the harness.
 
 Every entry in `schema.documents` is a compilation root, in manifest order. A
-present `schema` has at least one document, and every document and instance
-names a file.
+present `schema` has at least one document, and every document, instance and
+`files` entry names a file as the [Corpus Contract](#corpus-contract) requires.
 Entries listed only in `files` with role `dependency` are copied dependencies
 used through relative schema locations and are never promoted to roots.
 Instance file paths are independent validation inputs.
@@ -336,8 +329,8 @@ subtest; it does not invent roots from instance hints.
 `unsupported.txt` is part of the test oracle. Each line is tab-separated:
 
 ```text
-schema<TAB>source<TAB>caseID<TAB>code
-instance<TAB>source<TAB>caseID<TAB>instanceName<TAB>code
+schema<TAB>caseID<TAB>code
+instance<TAB>caseID<TAB>instanceName<TAB>code
 ```
 
 The file MUST stay sorted and unique. New unsupported skips fail until added deliberately; stale entries fail after the full harness passes.

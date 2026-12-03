@@ -1,12 +1,13 @@
 package validate
 
 import (
+	"encoding/binary"
+	"math/bits"
 	"slices"
 	"sort"
 	"strings"
 
 	"github.com/jacoelho/xsd/internal/schema"
-	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -40,16 +41,6 @@ func endIdentityCapture(in identityElementEnd) endIdentityCaptureAction {
 		return endIdentityCaptureNilledElement
 	}
 	return endIdentityCaptureNone
-}
-
-// simpleValueIdentityKey returns the comparable identity field key for a
-// validated simple value.
-func simpleValueIdentityKey(v value.Value) (string, bool) {
-	key := v.IdentityKey()
-	if key == "" {
-		return "", false
-	}
-	return key, true
 }
 
 // identityState stores the evaluator's document-wide ID/IDREF and
@@ -131,14 +122,27 @@ type identityTupleRef struct {
 // identitySelection retains its selected depth, not a path; immediate
 // diagnostics project the depth from the live document path.
 type identitySelection struct {
-	node       uint64
-	scope      int
-	depth      int
-	fieldStart int
-	fieldLen   int
-	line       int
-	col        int
+	node  uint64
+	scope int
+	depth int
+	line  int
+	col   int
+	// fieldStart and fieldLen index fieldValues, and the links below index
+	// selections; maxIdentityEntries bounds both lists.
+	fieldStart int32
+	fieldLen   int32
 	constraint schema.IdentityConstraintID
+	// activity, prevSame and prevShallower belong to the evaluator's dispatch
+	// projection: prevSame is the previous pending selection of the same
+	// constraint and prevShallower the previous one at a smaller depth, each
+	// noIdentitySelection at the end of its chain.
+	activity      identityActivityIndex
+	prevSame      int32
+	prevShallower int32
+}
+
+func (s identitySelection) fieldSlot(field int) int {
+	return int(s.fieldStart) + field
 }
 
 func (s identitySelection) pathString(ctx startContext) string {
@@ -165,8 +169,9 @@ const (
 
 type identityFieldValue struct {
 	value string
-	// textBytes is the canonical text length of the value, the measure of
-	// MaxIdentityTupleBytes; value is its identity key, not that text.
+	// textBytes is the identity text length of the value
+	// (value.Value.IdentityTextBytes), the measure of MaxIdentityTupleBytes;
+	// value is its identity key, not that text.
 	textBytes int
 	state     identityFieldState
 	nillable  bool
@@ -184,7 +189,11 @@ type identityFieldMatch struct {
 func (s *identityState) recycled() identityState {
 	for _, scope := range s.scopes {
 		s.retainScopeRefs(scope.refs)
-		s.retainRootTable(&scope)
+		if scope.holdsOneUnmergedTable() {
+			for _, table := range scope.tables {
+				s.retainTable(table)
+			}
+		}
 	}
 	s.fieldStaging.reset()
 	ids := s.ids
@@ -213,6 +222,11 @@ func (s *identityState) reserveEntry(ctx startContext, limits identityLimits) er
 	}
 	s.entries++
 	return nil
+}
+
+// releaseEntries returns count reserved entries that are not stored.
+func (s *identityState) releaseEntries(count int) {
+	s.entries -= count
 }
 
 // checkIDRefs reports unresolved IDREFs through report.
@@ -278,8 +292,8 @@ func (s *identityState) startSelection(ctx startContext, scope, depth int, const
 		scope:      scope,
 		constraint: constraint,
 		depth:      depth,
-		fieldStart: fieldStart,
-		fieldLen:   fieldCount,
+		fieldStart: int32(fieldStart), //nolint:gosec // The check above keeps it below maxEntries, at most maxIdentityEntries.
+		fieldLen:   int32(fieldCount), //nolint:gosec // The check above keeps it within maxEntries, at most maxIdentityEntries.
 		node:       s.nextNodeID,
 		line:       ctx.Line,
 		col:        ctx.Column,
@@ -288,10 +302,29 @@ func (s *identityState) startSelection(ctx startContext, scope, depth int, const
 }
 
 func (s *identityState) selectionStartAtDepth(depth int) (int, bool) {
-	start := sort.Search(len(s.selections), func(i int) bool {
+	start := s.selectionsBelowDepth(len(s.selections), depth)
+	return start, start < len(s.selections) && s.selections[start].depth == depth
+}
+
+// selectionsBelowDepth returns how many of the first count selections have a
+// depth less than depth.
+func (s *identityState) selectionsBelowDepth(count, depth int) int {
+	return sort.Search(count, func(i int) bool {
 		return s.selections[i].depth >= depth
 	})
-	return start, start < len(s.selections) && s.selections[start].depth == depth
+}
+
+// selectionWindow returns the run [start, end) of selections with a depth in
+// [from, to).
+func (s *identityState) selectionWindow(from, to int) (start, end int) {
+	if from >= to {
+		return 0, 0
+	}
+	end = len(s.selections)
+	if end != 0 && s.selections[end-1].depth >= to {
+		end = s.selectionsBelowDepth(end, to)
+	}
+	return s.selectionsBelowDepth(end, from), end
 }
 
 // captureFields records one selected node in all matched fields. Nilled nodes
@@ -306,7 +339,7 @@ func (s *identityState) captureFields(ctx startContext, rt *schema.Schema, match
 	var duplicateField int
 	for _, match := range matches {
 		sel := &s.selections[match.Selection]
-		fieldIndex := sel.fieldStart + match.Field
+		fieldIndex := sel.fieldSlot(match.Field)
 		multiple, err := s.captureField(fieldIndex, captured)
 		if err != nil {
 			return err
@@ -407,7 +440,7 @@ func (s *identityState) invalidateFields(matches []identityFieldMatch) error {
 	}
 	for _, match := range matches {
 		sel := &s.selections[match.Selection]
-		fieldIndex := sel.fieldStart + match.Field
+		fieldIndex := sel.fieldSlot(match.Field)
 		field := &s.fieldValues[fieldIndex]
 		field.value = ""
 		field.textBytes = 0
@@ -426,7 +459,7 @@ func (s *identityState) validateFieldMatches(matches []identityFieldMatch) error
 		if sel.scope < 0 || sel.scope >= len(s.scopes) {
 			return xsderrors.InternalInvariant("identity selection references invalid scope", nil)
 		}
-		if match.Field < 0 || match.Field >= sel.fieldLen {
+		if match.Field < 0 || match.Field >= int(sel.fieldLen) {
 			return xsderrors.InternalInvariant("identity field match references invalid field", nil)
 		}
 	}
@@ -486,13 +519,14 @@ func (s *identityState) finishSelectionWithConstraint(
 	if err != nil {
 		return err
 	}
-	return s.publishIdentityTuple(ctx, rt, identityTuplePublication{
-		scope:     scope,
-		selection: sel,
-		key:       key,
-		kind:      kind,
-		refer:     refer,
-	}, limits)
+	switch kind {
+	case schema.IdentityUnique, schema.IdentityKey:
+		return s.publishIdentityKey(ctx, rt, scope, sel, key, limits)
+	case schema.IdentityKeyRef:
+		return s.appendIdentityKeyRef(ctx, scope, identityTupleRef{refer: refer, key: key}, sel, limits)
+	default:
+		return xsderrors.InternalInvariant("identity constraint kind is invalid", nil)
+	}
 }
 
 type identityFieldsDisposition uint8
@@ -573,48 +607,36 @@ func (s *identityState) selectionScope(sel identitySelection) (*identityScope, e
 	return &s.scopes[sel.scope], nil
 }
 
-type identityTuplePublication struct {
-	scope     *identityScope
-	key       string
-	selection identitySelection
-	kind      schema.IdentityKind
-	refer     schema.IdentityConstraintID
-}
-
-func (s *identityState) publishIdentityTuple(ctx startContext, rt *schema.Schema, publication identityTuplePublication, limits identityLimits) error {
-	switch publication.kind {
-	case schema.IdentityUnique, schema.IdentityKey:
-		return s.publishIdentityKey(ctx, rt, publication.scope, publication.selection, publication.key, limits)
-	case schema.IdentityKeyRef:
-		return s.appendIdentityKeyRef(ctx, publication.scope, identityTupleRef{refer: publication.refer, key: publication.key}, publication.selection, limits)
-	default:
-		return nil
-	}
-}
-
 func (s *identityState) publishIdentityKey(ctx startContext, rt *schema.Schema, scope *identityScope, sel identitySelection, key string, limits identityLimits) error {
 	table := scope.tables[sel.constraint]
-	if prev, exists := table[key]; exists && prev.originDepth == scope.depth {
+	prev, stored := table[key]
+	if stored && prev.originDepth == scope.depth {
 		return validation(startContext{Path: sel.pathString(ctx), Line: ctx.Line, Column: ctx.Column}, xsderrors.CodeValidationIdentity, identityDuplicateMessage(rt, sel.constraint, ctx.retainedPathString(prev.path)))
 	}
-	// Replacing a descendant slot publishes a distinct local identity fact.
-	if err := s.reserveEntry(ctx, limits); err != nil {
-		return err
+	// A local row that replaces an inherited one stores no further entry.
+	if !stored {
+		if err := s.reserveEntry(ctx, limits); err != nil {
+			return err
+		}
 	}
 	if table == nil {
-		if s.idleTable == nil {
-			table = make(map[string]identityTableEntry)
-		} else {
-			table = s.idleTable
-			s.idleTable = nil
-		}
-		if scope.tables == nil {
-			scope.tables = make(map[schema.IdentityConstraintID]map[string]identityTableEntry)
-		}
-		scope.tables[sel.constraint] = table
+		table = s.openTable(scope, sel.constraint)
 	}
 	table[key] = identityTableEntry{path: sel.retainedPath(ctx), node: sel.node, originDepth: scope.depth}
 	return nil
+}
+
+func (s *identityState) openTable(scope *identityScope, constraint schema.IdentityConstraintID) map[string]identityTableEntry {
+	table := s.idleTable
+	s.idleTable = nil
+	if table == nil {
+		table = make(map[string]identityTableEntry)
+	}
+	if scope.tables == nil {
+		scope.tables = make(map[schema.IdentityConstraintID]map[string]identityTableEntry)
+	}
+	scope.tables[constraint] = table
+	return table
 }
 
 // appendIdentityKeyRef retains ref, located at sel, for resolution when its
@@ -643,40 +665,43 @@ func (s *identityState) retainScopeRefs(refs []identityTupleRef) {
 	s.idleRefs = refs[:0]
 }
 
-// Unmerged root tables have never deleted entries. Their current cardinality
-// admits reuse; merged tables may have pruned a much larger conflict set.
-// This bounds cardinality, not Go map backing bytes. The idle table is handed
-// to a scope only after entry admission succeeds.
-func (s *identityState) retainRootTable(scope *identityScope) {
-	if scope.depth != 1 || scope.tablesMerged || len(scope.tables) != 1 {
+// holdsOneUnmergedTable reports whether the scope's tables are one table that
+// took no merge. Such a table has never deleted entries, so its cardinality
+// bounds its storage; a merged one may have pruned a much larger conflict set.
+func (scope *identityScope) holdsOneUnmergedTable() bool {
+	return len(scope.tables) == 1 && !scope.tablesMerged
+}
+
+// retainTable keeps the storage of a table no scope holds for one later
+// scope. It bounds cardinality, not Go map backing bytes. The idle table is
+// handed to a scope only after entry admission succeeds.
+func (s *identityState) retainTable(table map[string]identityTableEntry) {
+	if s.idleTable != nil || len(table) == 0 || len(table) > maxRetainedMapLen {
 		return
 	}
-	for _, table := range scope.tables {
-		if len(table) > 0 && len(table) <= maxRetainedMapLen {
-			clear(table)
-			s.idleTable = table
-		}
-	}
+	clear(table)
+	s.idleTable = table
 }
 
 func (s *identityState) selectionFields(sel identitySelection) []identityFieldValue {
 	return s.fieldValues[sel.fieldStart : sel.fieldStart+sel.fieldLen]
 }
 
+// truncateFieldValues releases the slots past the last selection. Slots are
+// reserved in selection order and removal keeps that order, so the last
+// selection ends the used range.
 func (s *identityState) truncateFieldValues() {
 	n := 0
-	for _, sel := range s.selections {
-		end := sel.fieldStart + sel.fieldLen
-		if end > n {
-			n = end
-		}
+	if last := len(s.selections) - 1; last >= 0 {
+		n = s.selections[last].fieldSlot(int(s.selections[last].fieldLen))
 	}
 	clear(s.fieldValues[n:])
 	s.fieldValues = s.fieldValues[:n]
 }
 
 // checkIdentityTextBytes enforces MaxIdentityTupleBytes, the one rule that
-// measures an identity entry by the canonical text of its values.
+// measures an identity entry by the identity text of its values
+// (value.Value.IdentityTextBytes).
 func checkIdentityTextBytes(ctx startContext, textBytes int64, limits identityLimits) error {
 	if textBytes > limits.TupleBytes {
 		return validation(ctx, xsderrors.CodeValidationLimit, limitMessage("identity tuple byte", optionMaxIdentityTupleBytes, textBytes, limits.TupleBytes))
@@ -684,16 +709,23 @@ func checkIdentityTextBytes(ctx startContext, textBytes int64, limits identityLi
 	return nil
 }
 
+// identityTupleKey returns the key of a row from the keys of its fields. Every
+// field key but the last is framed with its length. The rows of a table, and
+// the keyref rows resolved against it, have one field count, so two of them
+// share a key only when each field key is equal, whatever bytes it holds.
 func identityTupleKey(ctx startContext, fields []identityFieldValue, limits identityLimits) (string, error) {
 	textBytes := int64(0)
-	encodedBytes := int64(0)
+	encodedBytes := 0
+	last := len(fields) - 1
 	for i, field := range fields {
 		if i > 0 {
 			textBytes++
-			encodedBytes++
+		}
+		if i < last {
+			encodedBytes += uvarintLen(len(field.value))
 		}
 		textBytes += int64(field.textBytes)
-		encodedBytes += int64(len(field.value))
+		encodedBytes += len(field.value)
 	}
 	if err := checkIdentityTextBytes(ctx, textBytes, limits); err != nil {
 		return "", err
@@ -702,14 +734,20 @@ func identityTupleKey(ctx startContext, fields []identityFieldValue, limits iden
 		return fields[0].value, nil
 	}
 	var b strings.Builder
-	b.Grow(int(encodedBytes))
+	b.Grow(encodedBytes)
+	var frame [binary.MaxVarintLen64]byte
 	for i, field := range fields {
-		if i > 0 {
-			b.WriteByte('\x1f')
+		if i < last {
+			b.Write(frame[:binary.PutUvarint(frame[:], uint64(len(field.value)))])
 		}
 		b.WriteString(field.value)
 	}
 	return b.String(), nil
+}
+
+// uvarintLen returns the bytes binary.PutUvarint writes for n.
+func uvarintLen(n int) int {
+	return (bits.Len(uint(n)|1) + 6) / 7
 }
 
 func validateIdentityScopeRefs(rt *schema.Schema, scope *identityScope, paths pathSource, report func(error) error) error {
@@ -735,11 +773,11 @@ func (s *identityState) declaredScopeCount() int {
 	return s.scopes[len(s.scopes)-1].declaredScopes
 }
 
-// completeTables excludes conflicting descendant tuples. mayHaveConflicts is a
-// conservative hint that lets clean tables skip the scan; once set it stays set
-// until completion, so dirty completion work is bounded by admitted entries
-// times instance depth.
-func (scope *identityScope) completeTables() {
+// completeTables excludes conflicting descendant tuples and returns their
+// entries to the count. mayHaveConflicts is a conservative hint that lets
+// clean tables skip the scan; once set it stays set until completion, so
+// dirty completion work is bounded by admitted entries times instance depth.
+func (s *identityState) completeTables(scope *identityScope) {
 	if !scope.mayHaveConflicts {
 		return
 	}
@@ -747,36 +785,52 @@ func (scope *identityScope) completeTables() {
 		for key, entry := range table {
 			if entry.conflict {
 				delete(table, key)
+				s.entries--
 			}
 		}
 	}
 	scope.mayHaveConflicts = false
 }
 
-// propagateClosedIdentityScope consumes an unregistered, completed frame.
-// Its immediate XML parent may be eligible only through these child bindings.
-// A parent without a frame gets a sparse inherited one, so their count is
-// bounded by instance depth. Propagation transfers or merges bindings without
-// charging or refunding admitted entries.
-func (s *identityState) propagateClosedIdentityScope() {
+// closeScope pops the last frame, which is completed and unregistered, and
+// returns its keyref rows to the entry count. Only a keyref of a scope that is
+// still open resolves against the keys of a closed one, so a table moves to
+// the frame of the parent element only while read reports such a keyref for
+// its constraint; any other table is released and its entries return to the
+// count. A parent without a frame gets a sparse inherited one, so their count
+// is bounded by instance depth.
+func (s *identityState) closeScope(read func(schema.IdentityConstraintID) bool) {
 	index := len(s.scopes) - 1
 	closed := s.scopes[index]
 	s.scopes[index] = identityScope{}
 	s.scopes = s.scopes[:index]
+	s.entries -= len(closed.refs)
 	s.retainScopeRefs(closed.refs)
-	s.retainRootTable(&closed)
-	parentDepth := closed.depth - 1
-	if parentDepth == 0 || len(closed.tables) == 0 {
+	reusable := closed.holdsOneUnmergedTable()
+	for id, table := range closed.tables {
+		if read(id) {
+			continue
+		}
+		s.entries -= len(table)
+		delete(closed.tables, id)
+		if reusable {
+			s.retainTable(table)
+		}
+	}
+	if len(closed.tables) == 0 {
 		return
 	}
+	parentDepth := closed.depth - 1
 	if len(s.scopes) == 0 || s.scopes[len(s.scopes)-1].depth < parentDepth {
 		parent := identityScope{depth: parentDepth, declaredScopes: s.declaredScopeCount()}
 		s.scopes = append(s.scopes, parent)
 	}
-	mergeIdentityTables(&s.scopes[len(s.scopes)-1], &closed)
+	s.mergeIdentityTables(&s.scopes[len(s.scopes)-1], &closed)
 }
 
-func mergeIdentityTables(dst, src *identityScope) {
+// mergeIdentityTables moves the tables of src into dst. Two rows with one key
+// become one, which returns an entry to the count.
+func (s *identityState) mergeIdentityTables(dst, src *identityScope) {
 	if len(src.tables) == 0 {
 		return
 	}
@@ -799,7 +853,9 @@ func mergeIdentityTables(dst, src *identityScope) {
 		if !parentIsLarger {
 			parent, child = child, parent
 		}
+		rows := len(parent) + len(child)
 		merged, conflict := mergeIdentityTable(parent, child, dst.depth)
+		s.entries -= rows - len(merged)
 		larger[id] = merged
 		dst.mayHaveConflicts = dst.mayHaveConflicts || conflict
 	}

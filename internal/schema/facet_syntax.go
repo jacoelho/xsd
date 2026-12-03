@@ -10,30 +10,26 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-// facetSource is the source information needed to admit a facet element on a
-// simple type.
-type facetSource struct {
-	Local     string
-	Variety   value.Variety
-	Primitive value.PrimitiveKind
-}
-
 // isFacetLocal reports whether local is one of the XSD facet element names.
 func isFacetLocal(local string) bool {
 	_, ok := facetMaskForLocal(local)
 	return ok
 }
 
-// validateFacetSource returns the facet that source, a facet element,
-// declares on its simple type, or an error when the type does not admit that
-// facet.
-func validateFacetSource(source facetSource) (value.FacetMask, error) {
-	mask, ok := facetMaskForLocal(source.Local)
+// validateFacetSource returns the facet that the facet element named local
+// declares on a restriction of base, a type builder completed, or an error
+// when base does not admit that facet.
+func validateFacetSource(builder *value.Builder, base SimpleTypeID, local string) (value.FacetMask, error) {
+	mask, ok := facetMaskForLocal(local)
 	if !ok {
 		return 0, xsderrors.InternalInvariant("facet source is not a facet element", nil)
 	}
-	if !value.FacetAllowed(source.Variety, source.Primitive, mask) {
-		return 0, xsderrors.Schema(xsderrors.CodeSchemaFacet, "facet "+facetLabel(source.Local)+" is not allowed", nil)
+	allowed, ok := builder.FacetAllowed(base, mask)
+	if !ok {
+		return 0, xsderrors.InternalInvariant("restriction base has no completed simple type", nil)
+	}
+	if !allowed {
+		return 0, xsderrors.New(xsderrors.CodeSchemaFacet, "facet "+facetLabel(local)+" is not allowed", nil)
 	}
 	return mask, nil
 }
@@ -84,7 +80,7 @@ func parseWhitespaceFacetValue(lexical string) (value.WhitespaceMode, error) {
 	case vocab.XSDWhitespaceCollapse:
 		mode = value.WhitespaceCollapse
 	default:
-		return 0, xsderrors.Schema(xsderrors.CodeSchemaFacet, "invalid whiteSpace facet "+diagnostictext.Quote(lexical), nil)
+		return 0, xsderrors.New(xsderrors.CodeSchemaFacet, "invalid whiteSpace facet "+diagnostictext.Quote(lexical), nil)
 	}
 	return mode, nil
 }

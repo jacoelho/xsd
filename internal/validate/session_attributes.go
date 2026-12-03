@@ -1,8 +1,6 @@
 package validate
 
 import (
-	"encoding/xml"
-
 	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/xmlstream"
@@ -21,12 +19,12 @@ func (s *session) validateAttributes(typ schema.TypeID, attrs []xmlstream.Attr, 
 }
 
 // attributeValue reads attr through the instance reader. The session never
-// configures the reader to skip values, so a skipped value is an invariant
-// violation.
+// configures the reader to skip values, so the read fails only as reader
+// misuse.
 func (s *session) attributeValue(attr *xmlstream.Attr) (string, error) {
 	lexical, err := s.reader.AttrValue(attr)
 	if err != nil {
-		return "", xsderrors.InternalInvariant("instance reader skipped attribute value", err)
+		return "", s.parseError(err)
 	}
 	return lexical, nil
 }
@@ -45,7 +43,7 @@ func (s *session) validateOwnedSimpleValue(id schema.SimpleTypeID, lexical strin
 }
 
 func (s *session) validateAttributeSet(set *schema.AttributeUseSetRead, attrs []xmlstream.Attr, line, col int) error {
-	seen := newAttributeSeenWithScratch(set.UseCount(), &s.attributeSeen)
+	seen := s.attributePresence.begin(set)
 	ctx := s.startContext(line, col)
 	for i := range attrs {
 		if err := s.validateAttribute(ctx, set, &seen, &attrs[i], line, col); err != nil {
@@ -63,13 +61,13 @@ func (s *session) validateAttribute(ctx startContext, set *schema.AttributeUseSe
 		handled, err := s.validateReservedAttribute(attr, line, col)
 		if err != nil || handled {
 			if handled && set.RequiredSlots().Len() != 0 {
-				s.markIntrinsicAttributePresent(set, seen, attr.Name)
+				s.markIntrinsicAttributePresent(set, seen, attr)
 			}
 			return err
 		}
 	}
 	// Resolved here, as in session.start: a helper would not inline.
-	namespace, local := s.reader.AttrSymbols(attr)
+	namespace, local := attr.Symbols()
 	rn := s.rt.ResolveSymbols(namespace, local, attr.Name.Space, attr.Name.Local)
 	handled, err := s.validateDeclaredAttribute(ctx, set, seen, rn, attr)
 	if err != nil || handled {
@@ -80,11 +78,12 @@ func (s *session) validateAttribute(ctx startContext, set *schema.AttributeUseSe
 
 // Intrinsic XSI assessment bypasses declared value constraints, but physical
 // presence still satisfies required uses.
-func (s *session) markIntrinsicAttributePresent(set *schema.AttributeUseSetRead, seen *attributeSeen, name xml.Name) {
-	if xsiAttributeOf(name) == notXSIAttribute {
+func (s *session) markIntrinsicAttributePresent(set *schema.AttributeUseSetRead, seen *attributeSeen, attr *xmlstream.Attr) {
+	if xsiAttributeOf(attr.Name) == notXSIAttribute {
 		return
 	}
-	q, known := s.runtimeName(name).QName()
+	namespace, local := attr.Symbols()
+	q, known := s.rt.ResolveSymbols(namespace, local, attr.Name.Space, attr.Name.Local).QName()
 	if !known {
 		return
 	}
@@ -136,7 +135,8 @@ func (s *session) validateSimpleTypeAttributes(attrs []xmlstream.Attr, line, col
 				continue
 			}
 		}
-		rn := s.runtimeName(a.Name)
+		namespace, local := a.Symbols()
+		rn := s.rt.ResolveSymbols(namespace, local, a.Name.Space, a.Name.Local)
 		if err := s.recoverAssessment(s.rejectUnassessedAttribute(rn, attributeValidation(ctx, simpleTypeAttributeMessage(rn)))); err != nil {
 			return err
 		}
@@ -224,7 +224,7 @@ func (p *attributeValuePlan) fixedMismatch(ctx startContext, actual value.Value,
 	switch p.request.fixed {
 	case fixedByText:
 		if lexical != p.fixed.CanonicalText() {
-			return attributeValidation(ctx, fixedAttributeMessage(rn, lexical, p.fixed.CanonicalText()))
+			return attributeValidation(ctx, fixedAttributeMessage(rn, lexical, p.fixed.DiagnosticText()))
 		}
 	case fixedByValue:
 		equal, valid := fixedValueEqual(actual, p.fixed.Value())
@@ -232,7 +232,7 @@ func (p *attributeValuePlan) fixedMismatch(ctx startContext, actual value.Value,
 			return xsderrors.InternalInvariant("fixed attribute value-space identity is missing", nil)
 		}
 		if !equal {
-			return attributeValidation(ctx, fixedAttributeMessage(rn, lexical, p.fixed.CanonicalText()))
+			return attributeValidation(ctx, fixedAttributeMessage(rn, lexical, p.fixed.DiagnosticText()))
 		}
 	case noFixedValue:
 	}
@@ -354,14 +354,14 @@ func (s *session) validateAttributeTypeAvailable(ctx startContext, id schema.Sim
 func (s *session) validateRequiredAttributes(ctx startContext, set *schema.AttributeUseSetRead, seen attributeSeen) error {
 	required := set.RequiredSlots()
 	for slotIndex := range required.Len() {
-		if err := s.recoverAssessment(requiredAttributeError(ctx, set, seen, required, slotIndex)); err != nil {
+		if err := s.recoverAssessment(requiredAttributeError(s.rt, ctx, set, seen, required, slotIndex)); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func requiredAttributeError(ctx startContext, set *schema.AttributeUseSetRead, seen attributeSeen, required schema.AttributeUseSlots, slotIndex int) error {
+func requiredAttributeError(rt *schema.Schema, ctx startContext, set *schema.AttributeUseSetRead, seen attributeSeen, required schema.AttributeUseSlots, slotIndex int) error {
 	slot, ok := required.At(slotIndex)
 	if !ok {
 		return xsderrors.InternalInvariant("required attribute slot is invalid", nil)
@@ -373,37 +373,42 @@ func requiredAttributeError(ctx startContext, set *schema.AttributeUseSetRead, s
 	if !ok {
 		return xsderrors.InternalInvariant("required attribute slot is invalid", nil)
 	}
-	return attributeValidation(ctx, requiredAttributeMessage(use.QuotedName()))
+	name, ok := rt.DiagnosticAttributeName(use.Name())
+	if !ok {
+		return xsderrors.InternalInvariant("required attribute name is invalid", nil)
+	}
+	return attributeValidation(ctx, requiredAttributeMessage(name))
 }
 
 func (s *session) validateDefaultAttributes(ctx startContext, set *schema.AttributeUseSetRead, seen attributeSeen) error {
-	valueConstraints := set.ValueConstraintSlots()
-	for slotIndex := range valueConstraints.Len() {
-		if err := s.recoverAssessment(s.validateDefaultAttribute(ctx, set, seen, valueConstraints, slotIndex)); err != nil {
+	// The pending selections are read as a field, and the evaluator is asked
+	// only for a type with a default a field observes: a call here would cost
+	// every element start that reaches its attributes.
+	fieldsPending := len(s.doc.identity.selections) != 0 && set.FieldsObserveAbsentValues() && s.doc.identity.awaitsAttributeFields()
+	absent := set.AbsentValueSlots(fieldsPending)
+	for slotIndex := range absent.Len() {
+		if err := s.recoverAssessment(s.validateDefaultAttribute(ctx, set, seen, absent, slotIndex)); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (s *session) validateDefaultAttribute(ctx startContext, set *schema.AttributeUseSetRead, seen attributeSeen, valueConstraints schema.AttributeUseSlots, slotIndex int) error {
-	slot, ok := valueConstraints.At(slotIndex)
+func (s *session) validateDefaultAttribute(ctx startContext, set *schema.AttributeUseSetRead, seen attributeSeen, absent schema.AttributeUseSlots, slotIndex int) error {
+	slot, ok := absent.At(slotIndex)
 	if !ok {
-		return xsderrors.InternalInvariant("value constraint attribute slot is invalid", nil)
+		return xsderrors.InternalInvariant("absent-value attribute slot is invalid", nil)
 	}
 	if seen.has(int(slot)) {
 		return nil
 	}
 	use, ok := set.UseAt(int(slot))
 	if !ok {
-		return xsderrors.InternalInvariant("value constraint attribute slot is invalid", nil)
-	}
-	if use.Required() {
-		return nil
+		return xsderrors.InternalInvariant("absent-value attribute slot is invalid", nil)
 	}
 	vc, ok := use.AbsentValueConstraint()
 	if !ok {
-		return nil
+		return xsderrors.InternalInvariant("absent-value attribute slot has no value", nil)
 	}
 	return s.applyDefaultAttributeValue(ctx, use, vc.Value())
 }
@@ -417,7 +422,7 @@ func (s *session) applyDefaultAttributeValue(ctx startContext, use schema.Attrib
 }
 
 func (s *session) captureXSIAttributeIdentity(evaluation *xsiEvaluation, lexical string) error {
-	rn := s.runtimeName(evaluation.name)
+	rn := s.rt.ResolveName(evaluation.name.Space, evaluation.name.Local)
 	target, err := s.doc.identity.prepareAttributeValue(rn, s.doc.Depth())
 	if err != nil {
 		return err

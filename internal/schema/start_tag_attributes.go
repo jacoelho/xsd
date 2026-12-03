@@ -131,14 +131,13 @@ func admitSchemaAnyURIAttribute(n *schemaSyntaxNode, attr schemaAttribute, value
 	if !schemaAnyURIAttribute(n.Name.Local, attr.Name.Local) {
 		return nil
 	}
-	value := lex.CollapseXMLWhitespace(attr.Value)
 	if attr.Name.Local != vocab.XSDAttrSchemaLocation {
-		if _, err := uriref.Check(value); err != nil {
+		if _, err := uriref.Check(attr.Value); err != nil {
 			return schemaCompileAt(n, xsderrors.CodeSchemaInvalidAttribute, "invalid "+diagnostictext.Quote(attr.Name.Local)+": "+err.Error())
 		}
 		return nil
 	}
-	location, err := uriref.Parse(value)
+	location, err := uriref.Parse(attr.Value)
 	if err != nil {
 		return schemaCompileAt(n, xsderrors.CodeSchemaReference, "invalid "+diagnostictext.Quote(attr.Name.Local)+": "+err.Error())
 	}

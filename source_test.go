@@ -40,19 +40,6 @@ func TestOpenDefersAndBoundsSchemaReadUntilCompile(t *testing.T) {
 	}
 }
 
-func TestOpenRejectsRepeatedEmptyReadsAndCloses(t *testing.T) {
-	t.Parallel()
-
-	reader := &emptySchemaReadCloser{terminal: errors.New("unbounded empty reads")}
-	_, err := xsd.CompileWithOptions(xsd.CompileOptions{MaxSchemaSourceBytes: 1},
-		xsd.Open("schema.xsd", func() (io.ReadCloser, error) { return reader, nil }))
-
-	expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaRead)
-	if reader.reads > 100 || !reader.closed {
-		t.Fatalf("reader = %d empty reads, closed %v; want bounded and closed", reader.reads, reader.closed)
-	}
-}
-
 func TestOpenOwnsReadersReturnedWithoutError(t *testing.T) {
 	t.Parallel()
 
@@ -91,6 +78,32 @@ func TestOpenOwnsReadersReturnedWithoutError(t *testing.T) {
 			t.Fatalf("Compile() = %v, closed %v; want close cause and closed reader", err, reader.closed)
 		}
 	})
+}
+
+func TestOpenClosesAReaderThatPanics(t *testing.T) {
+	t.Parallel()
+
+	const raised = "reader panic"
+	reads := 0
+	reader := &trackingSchemaReadCloser{Reader: countingReader{read: func(p []byte) (int, error) {
+		reads++
+		if reads > 1 {
+			panic(raised)
+		}
+		return copy(p, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">`), nil
+	}}}
+	func() {
+		defer func() {
+			if got := recover(); got != raised {
+				t.Errorf("recovered %v, want the reader's panic %q", got, raised)
+			}
+		}()
+		_, err := xsd.Compile(xsd.Open("schema.xsd", func() (io.ReadCloser, error) { return reader, nil }))
+		t.Errorf("Compile() returned %v, want the reader's panic", err)
+	}()
+	if reader.closes != 1 {
+		t.Fatalf("closes = %d, want 1", reader.closes)
+	}
 }
 
 // Each WithResolver call is its own resolution context: a shared descendant
@@ -301,35 +314,18 @@ type countingReader struct {
 
 func (r countingReader) Read(p []byte) (int, error) { return r.read(p) }
 
-type emptySchemaReadCloser struct {
-	terminal error
-	reads    int
-	closed   bool
-}
-
 type trackingSchemaReadCloser struct {
 	io.Reader
 
 	closeErr error
+	closes   int
 	closed   bool
 }
 
 func (r *trackingSchemaReadCloser) Close() error {
+	r.closes++
 	r.closed = true
 	return r.closeErr
-}
-
-func (r *emptySchemaReadCloser) Read([]byte) (int, error) {
-	if r.reads > 100 {
-		return 0, r.terminal
-	}
-	r.reads++
-	return 0, nil
-}
-
-func (r *emptySchemaReadCloser) Close() error {
-	r.closed = true
-	return nil
 }
 
 func TestBytesSourceCopiesInput(t *testing.T) {

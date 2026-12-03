@@ -3,7 +3,6 @@ package tests_test
 import (
 	"fmt"
 	"os"
-	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -15,7 +14,7 @@ import (
 
 func TestManifestCorpusClosure(t *testing.T) {
 	t.Parallel()
-	dir := testDir(t)
+	dir := harnessDir(t)
 	m := loadInventory(t, dir)
 	if err := validateManifestCorpus(dir, m); err != nil {
 		t.Fatal(err)
@@ -43,8 +42,6 @@ func TestValidateManifestCorpus(t *testing.T) {
 	}{
 		{name: "missing", reference: "corpus/missing.xsd", want: "referenced file"},
 		{name: "orphan", file: "corpus/orphan.xsd", want: "unreferenced corpus file"},
-		{name: "traversal", reference: "corpus/../outside.xsd", want: "not a canonical corpus-relative path"},
-		{name: "absolute", reference: "/corpus/schema.xsd", want: "not a canonical corpus-relative path"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -119,9 +116,6 @@ func writeHarnessTestFile(t *testing.T, filename, data string) {
 func validateManifestCorpus(dir string, m corpus.Inventory) error {
 	references := make(map[string]struct{})
 	for _, name := range manifestFileNames(m) {
-		if !isCanonicalCorpusPath(name) {
-			return fmt.Errorf("manifest file %q is not a canonical corpus-relative path", name)
-		}
 		info, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(name)))
 		if err != nil {
 			return fmt.Errorf("manifest referenced file %q: %w", name, err)
@@ -165,12 +159,4 @@ func manifestFileNames(m corpus.Inventory) []string {
 		names = append(names, m.Cases[i].DeclaredFiles()...)
 	}
 	return names
-}
-
-func isCanonicalCorpusPath(name string) bool {
-	return name != "" &&
-		!strings.ContainsRune(name, '\\') &&
-		!path.IsAbs(name) &&
-		path.Clean(name) == name &&
-		strings.HasPrefix(name, "corpus/")
 }

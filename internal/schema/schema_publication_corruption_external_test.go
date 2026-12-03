@@ -34,7 +34,7 @@ func TestPublishSchemaChargesContentModelAuditWork(t *testing.T) {
 
 	build := mutableSchemaBuild(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"><xs:complexType><xs:sequence><xs:element name="child"/></xs:sequence></xs:complexType></xs:element></xs:schema>`)
 	want := mutableSchemaBuild(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"><xs:complexType><xs:sequence><xs:element name="child"/></xs:sequence></xs:complexType></xs:element></xs:schema>`)
-	budgetExceeded := xsderrors.Schema(xsderrors.CodeSchemaLimit, "content work exceeded", nil)
+	budgetExceeded := xsderrors.New(xsderrors.CodeSchemaLimit, "content work exceeded", nil)
 	remaining := 1
 	published, err := schema.PublishSchema(build, func(steps int) error {
 		remaining -= steps
@@ -523,7 +523,8 @@ func buildValueConstraint(t *testing.T, build *schema.SchemaBuild, id schema.Sim
 		QName: func(lexical string) (value.ExpandedName, bool) {
 			return value.ExpandedName{Local: lexical}, true
 		},
-		Notation: func(namespace, local string) bool {
+		Notation: func(name value.ExpandedName) bool {
+			namespace, local := name.Namespace, name.Local
 			q, ok := build.Names.LookupQName(namespace, local)
 			if !ok {
 				return false
@@ -536,7 +537,7 @@ func buildValueConstraint(t *testing.T, build *schema.SchemaBuild, id schema.Sim
 	if err != nil {
 		t.Fatalf("validate %q: %v", lexical, err)
 	}
-	return &schema.ValueConstraint{Lexical: lexical, Canonical: validated.CanonicalText(), Value: validated}
+	return &schema.ValueConstraint{Lexical: lexical, Value: validated}
 }
 
 func TestPublishRejectsInvalidWildcards(t *testing.T) {
@@ -623,126 +624,15 @@ func TestPublishRejectsInvalidWildcards(t *testing.T) {
 
 func TestPublishRejectsInconsistentValueConstraints(t *testing.T) {
 	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root" type="xs:string" default="abc"/></xs:schema>`
-	for _, mismatch := range []string{"canonical", "owner type"} {
-		t.Run(mismatch, func(t *testing.T) {
-			build := mutableSchemaBuild(t, xsdText)
-			root := build.GlobalElements[mustQName(t, &build.Names, "root")]
-			vc := build.Elements[root].ValueConstraint
-			if mismatch == "canonical" {
-				vc.Canonical = "other"
-			} else {
-				validated, err := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}).Validate(value.BuiltinType(value.PrimitiveBoolean), "true", value.Resolver{}, value.NeedCanonical|value.NeedIdentity)
-				if err != nil {
-					t.Fatal(err)
-				}
-				vc.Lexical, vc.Canonical, vc.Value = "true", "true", validated
-			}
-			expectCategoryCode(t, validateSchemaBuild(build), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
-		})
+	build := mutableSchemaBuild(t, xsdText)
+	root := build.GlobalElements[mustQName(t, &build.Names, "root")]
+	vc := build.Elements[root].ValueConstraint
+	validated, err := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}).Validate(value.BuiltinBoolean, "true", value.Resolver{}, value.NeedCanonical|value.NeedIdentity)
+	if err != nil {
+		t.Fatal(err)
 	}
-}
-
-func TestPublishRejectsValueConstraintThatNoLongerSatisfiesFacets(t *testing.T) {
-	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:simpleType name="Code">
-    <xs:restriction base="xs:string">
-      <xs:enumeration value="A"/>
-    </xs:restriction>
-  </xs:simpleType>
-  <xs:element name="root" type="Code" default="A"/>
-</xs:schema>`
-	rt := mutableSchemaBuild(t, xsdText)
-	if err := validateSchemaBuild(rt); err != nil {
-		t.Fatalf("ValidateSchema() before mutation error = %v", err)
-	}
-	rootID := rt.GlobalElements[mustQName(t, &rt.Names, "root")]
-	defaultValue := rt.Elements[rootID].ValueConstraint
-	defaultValue.Lexical = "B"
-	defaultValue.Canonical = "B"
-	err := validateSchemaBuild(rt)
-	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
-}
-
-func TestPublishRejectsInvalidResolvedQNameReplay(t *testing.T) {
-	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
-    xmlns:t="urn:test">
-  <xs:element name="root" type="xs:QName" default="t:item"/>
-</xs:schema>`
-	rt := mutableSchemaBuild(t, xsdText)
-	if err := validateSchemaBuild(rt); err != nil {
-		t.Fatalf("ValidateSchema() before mutation error = %v", err)
-	}
-	rootID := rt.GlobalElements[mustQName(t, &rt.Names, "root")]
-	defaultValue := rt.Elements[rootID].ValueConstraint
-	defaultValue.Lexical = "bad::item"
-	defaultValue.Canonical = schema.FormatExpandedName("urn:test", "item")
-	defaultValue.ResolvedNames = []schema.ResolvedValueName{{Lexical: defaultValue.Lexical, NS: "urn:test", Local: "item"}}
-	err := validateSchemaBuild(rt)
-	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
-}
-
-func TestPublishRejectsUnusedResolvedNameProof(t *testing.T) {
-	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
-    xmlns:t="urn:test">
-  <xs:element name="root" type="xs:QName" default="t:item"/>
-</xs:schema>`
-	rt := mutableSchemaBuild(t, xsdText)
-	if err := validateSchemaBuild(rt); err != nil {
-		t.Fatalf("ValidateSchema() before mutation error = %v", err)
-	}
-	rootID := rt.GlobalElements[mustQName(t, &rt.Names, "root")]
-	defaultValue := rt.Elements[rootID].ValueConstraint
-	defaultValue.ResolvedNames = append(defaultValue.ResolvedNames, schema.ResolvedValueName{Lexical: "t:other", NS: "urn:test", Local: "other"})
-	err := validateSchemaBuild(rt)
-	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
-}
-
-// A union can record one field twice: the first member resolves the QName and
-// then fails its enumeration, and the second member resolves it again. The
-// structural proof rule checks membership, not counts, so this valid build must
-// pass; if the compiler records no duplicate, the test is a positive control.
-func TestPublishAcceptsDuplicateUnionResolvedNameProof(t *testing.T) {
-	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
-    xmlns:t="urn:test">
-  <xs:simpleType name="Other">
-    <xs:restriction base="xs:QName"><xs:enumeration value="t:other"/></xs:restriction>
-  </xs:simpleType>
-  <xs:simpleType name="Item">
-    <xs:restriction base="xs:QName"><xs:enumeration value="t:item"/></xs:restriction>
-  </xs:simpleType>
-  <xs:simpleType name="U"><xs:union memberTypes="Other Item"/></xs:simpleType>
-  <xs:element name="root" type="U" default="t:item"/>
-</xs:schema>`
-	rt := mutableSchemaBuild(t, xsdText)
-	if err := validateSchemaBuild(rt); err != nil {
-		t.Fatalf("ValidateSchema() error = %v", err)
-	}
-	rootID := rt.GlobalElements[mustQName(t, &rt.Names, "root")]
-	t.Logf("recorded proof entries = %d", len(rt.Elements[rootID].ValueConstraint.ResolvedNames))
-}
-
-func TestPublishRejectsNondeterministicResolvedNameProof(t *testing.T) {
-	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
-    xmlns:p="urn:a">
-  <xs:simpleType name="QNames">
-    <xs:list itemType="xs:QName"/>
-  </xs:simpleType>
-  <xs:element name="root" type="QNames" default="p:x p:x"/>
-</xs:schema>`
-	rt := mutableSchemaBuild(t, xsdText)
-	if err := validateSchemaBuild(rt); err != nil {
-		t.Fatalf("ValidateSchema() before mutation error = %v", err)
-	}
-	rootID := rt.GlobalElements[mustQName(t, &rt.Names, "root")]
-	defaultValue := rt.Elements[rootID].ValueConstraint
-	if len(defaultValue.ResolvedNames) != 2 {
-		t.Fatalf("resolved names = %d, want 2", len(defaultValue.ResolvedNames))
-	}
-	canonical := schema.FormatExpandedName("urn:a", "x") + " " + schema.FormatExpandedName("urn:b", "x")
-	defaultValue.ResolvedNames[1].NS = "urn:b"
-	defaultValue.Canonical = canonical
-	err := validateSchemaBuild(rt)
-	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
+	vc.Lexical, vc.Value = "true", validated
+	expectCategoryCode(t, validateSchemaBuild(build), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 }
 
 func TestPublishRejectsMixedValueConstraintIdentityPayload(t *testing.T) {
@@ -757,22 +647,6 @@ func TestPublishRejectsMixedValueConstraintIdentityPayload(t *testing.T) {
 	}
 	rootID := rt.GlobalElements[mustQName(t, &rt.Names, "root")]
 	rt.Elements[rootID].ValueConstraint.Value = buildValueConstraint(t, rt, builtinSimpleValueIDForTest(t, "string"), "text").Value
-	err := validateSchemaBuild(rt)
-	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
-}
-
-func TestPublishRejectsMixedValueConstraintResolvedNameProof(t *testing.T) {
-	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:element name="root" default="text">
-    <xs:complexType mixed="true"/>
-  </xs:element>
-</xs:schema>`
-	rt := mutableSchemaBuild(t, xsdText)
-	if err := validateSchemaBuild(rt); err != nil {
-		t.Fatalf("ValidateSchema() before mutation error = %v", err)
-	}
-	rootID := rt.GlobalElements[mustQName(t, &rt.Names, "root")]
-	rt.Elements[rootID].ValueConstraint.ResolvedNames = []schema.ResolvedValueName{{Lexical: "p:x", NS: "urn:test", Local: "x"}}
 	err := validateSchemaBuild(rt)
 	expectCategoryCode(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 }
@@ -1065,7 +939,7 @@ func TestPublishedAttributeSlotsFollowCanonicalUses(t *testing.T) {
 			name string
 			got  schema.AttributeUseSlots
 			want []uint32
-		}{{"required", read.RequiredSlots(), []uint32{1, 3}}, {"constraints", read.ValueConstraintSlots(), []uint32{2, 3}}} {
+		}{{"required", read.RequiredSlots(), []uint32{1, 3}}, {"absent values", read.AbsentValueSlots(true), []uint32{2}}} {
 			if test.got.Len() != len(test.want) {
 				t.Fatalf("%s slots length = %d, want %d", test.name, test.got.Len(), len(test.want))
 			}
@@ -1078,10 +952,10 @@ func TestPublishedAttributeSlotsFollowCanonicalUses(t *testing.T) {
 	}
 	checkSlots(t)
 	uses[1].Required = false
-	uses[2].ValueConstraint.Canonical = "poison"
+	uses[2].ValueConstraint.Lexical = "poison"
 	uses[2].ValueConstraint = nil
 	uses[3].Required = false
-	uses[3].ValueConstraint.Canonical = "poison"
+	uses[3].ValueConstraint.Lexical = "poison"
 	uses[3].ValueConstraint = nil
 	checkSlots(t)
 	def, ok := read.UseAt(2)
@@ -1537,7 +1411,7 @@ func TestPublishedElementValueConstraints(t *testing.T) {
   <xs:element name="defaultQName" type="xs:QName" default="q:item"/>
 </xs:schema>`)
 	stringID, decimalID := builtinSimpleValueIDForTest(t, "string"), builtinSimpleValueIDForTest(t, "decimal")
-	qnameID := value.BuiltinType(value.PrimitiveQName)
+	qnameID := value.BuiltinQName
 	simpleContent := schema.ComplexRef(complexBuildTypeIDByName(t, build, "SimpleContent"))
 	mixed := schema.ComplexRef(complexBuildTypeIDByName(t, build, "Mixed"))
 	tests := []struct {
@@ -1584,8 +1458,8 @@ func TestPublishedElementValueConstraints(t *testing.T) {
 	}
 	for phase, label := range []string{"published", "after source alias mutation"} {
 		if phase == 1 {
-			fixedAlias.Lexical, fixedAlias.Canonical, fixedAlias.Value = "poison", "poison", value.Value{}
-			defaultAlias.Lexical, defaultAlias.Canonical, defaultAlias.Value = "poison", "poison", value.Value{}
+			fixedAlias.Lexical, fixedAlias.Value = "poison", value.Value{}
+			defaultAlias.Lexical, defaultAlias.Value = "poison", value.Value{}
 		}
 		for _, test := range tests {
 			t.Run(label+"/"+test.name, func(t *testing.T) {
@@ -1604,8 +1478,8 @@ func TestPublishedElementValueConstraints(t *testing.T) {
 					value = fixed
 				}
 				if test.fixed || test.def {
-					if value.ApplicationText() != test.lexical || value.CanonicalText() != test.canonical || value.Value().CanonicalText() != test.canonical || value.Value().Type() != test.valueType {
-						t.Fatalf("constraint = lexical %q, canonical %q, value %+v; want %q, %q, type %d", value.ApplicationText(), value.CanonicalText(), value.Value(), test.lexical, test.canonical, test.valueType)
+					if value.ApplicationText() != test.lexical || value.DiagnosticText() != test.canonical || value.Value().DiagnosticText() != test.canonical || value.Value().Type() != test.valueType {
+						t.Fatalf("constraint = lexical %q, text %q, value %+v; want %q, %q, type %d", value.ApplicationText(), value.DiagnosticText(), value.Value(), test.lexical, test.canonical, test.valueType)
 					}
 				}
 				if (!test.fixed && fixed != (schema.ValueConstraintRead{})) || (!test.def && def != (schema.ValueConstraintRead{})) {
@@ -1686,7 +1560,7 @@ func TestPublishRejectsMemberTypedConstraintCacheAndRetries(t *testing.T) {
 			constraint := tc.constraint(t, build)
 			original := constraint.Value
 			// An independently valid member payload preserves application text.
-			// Only the cached Value changes; lexical/canonical fields stay intact.
+			// Only the cached Value changes; the lexical field stays intact.
 			member := buildValueConstraint(t, build, builtinSimpleValueIDForTest(t, "string"), "owner-value").Value
 			constraint.Value = member
 			published, err := publishSchema(build)
@@ -1694,7 +1568,7 @@ func TestPublishRejectsMemberTypedConstraintCacheAndRetries(t *testing.T) {
 			if published != nil || !ok || diagnostic.Category() != xsderrors.CategoryInternal || diagnostic.Code() != xsderrors.CodeInternalInvariant || diagnostic.Message() != tc.context || diagnostic.Cause() == nil || diagnostic.Cause().Error() != "value type does not match owner type" {
 				t.Fatalf("member-typed cache publication = %v,%v; want contextual owner invariant", published, err)
 			}
-			if constraint.Value.Type() != member.Type() || constraint.Lexical != "owner-value" || constraint.Canonical != "owner-value" {
+			if constraint.Value.Type() != member.Type() || constraint.Lexical != "owner-value" {
 				t.Fatal("failed publication mutated constraint cache")
 			}
 			constraint.Value = original

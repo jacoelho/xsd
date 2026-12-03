@@ -130,7 +130,7 @@ func (s *substitutionCompilation) cycleError(member ElementID) error {
 		return err
 	}
 	name := s.elements[cycle].Name
-	return s.compiler.atGlobalElement(name, xsderrors.Schema(xsderrors.CodeSchemaReference, "cyclic substitution group "+s.compiler.rt.formatName(name), nil))
+	return s.compiler.atGlobalElement(name, xsderrors.New(xsderrors.CodeSchemaReference, "cyclic substitution group "+s.compiler.rt.formatName(name), nil))
 }
 
 // atGlobalElement locates diagnostic at the declaration of the global element
@@ -171,7 +171,7 @@ func (s *substitutionCompilation) finalizeElementConstraint(pending pendingEleme
 
 func (c *compiler) substitutionTableError(err error, elements []elementDecl) error {
 	if limitErr, ok := errors.AsType[substitutionClosureLimitError](err); ok {
-		return xsderrors.Schema(xsderrors.CodeSchemaLimit, "substitution-group closure exceeds MaxSubstitutionClosureEntries ("+strconv.Itoa(limitErr.Limit)+")", nil)
+		return xsderrors.New(xsderrors.CodeSchemaLimit, "substitution-group closure exceeds "+optionMaxSubstitutionClosureEntries+" ("+strconv.Itoa(limitErr.Limit)+")", nil)
 	}
 	if membership, ok := errors.AsType[substitutionMembershipError](err); ok &&
 		validElementID(membership.Member, len(elements)) && validElementID(membership.Head, len(elements)) {
@@ -225,28 +225,4 @@ func elementUsesSubstitutionType(n *schemaNode, source *schemaElementSource) boo
 		return false
 	}
 	return source.SubstitutionGroup.Lexical.Present
-}
-
-func (c *compiler) typeQNameKnown(q QName) bool {
-	return c.simpleTypeQNameKnown(q) || c.complexTypeQNameKnown(q)
-}
-
-func (c *compiler) typeQNameMayBeUnavailable(q QName) bool {
-	return c.rt.Names.Namespace(q.namespace) != vocab.XSDNamespaceURI
-}
-
-func (c *compiler) simpleTypeQNameKnown(q QName) bool {
-	if c.rt.GlobalTypes[q].isSimple() {
-		return true
-	}
-	_, ok := c.simpleComponents[q]
-	return ok
-}
-
-func (c *compiler) complexTypeQNameKnown(q QName) bool {
-	if c.rt.GlobalTypes[q].IsComplex() {
-		return true
-	}
-	_, ok := c.complexComponents[q]
-	return ok
 }

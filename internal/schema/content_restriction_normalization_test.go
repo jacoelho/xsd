@@ -344,7 +344,6 @@ func snapshotRestrictionBuild(rt *schemaBuild) restrictionBuildSnapshot {
 		before.elements[i].Identity = slices.Clone(declaration.Identity)
 		if declaration.ValueConstraint != nil {
 			constraint := *declaration.ValueConstraint
-			constraint.ResolvedNames = slices.Clone(constraint.ResolvedNames)
 			before.elements[i].ValueConstraint = &constraint
 		}
 	}

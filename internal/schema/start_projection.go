@@ -28,6 +28,6 @@ type TypeStart struct {
 	Info  TypeInfo
 	// EmptyAttributesComplete reports that an element with no attributes
 	// satisfies the type's attribute uses and receives no default or fixed
-	// attribute value.
+	// attribute value that validation can observe.
 	EmptyAttributesComplete bool
 }

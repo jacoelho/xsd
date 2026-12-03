@@ -20,7 +20,7 @@ func upaViolation(rt *schemaBuild, typ complexTypeLabel, overlap particleOverlap
 	if err := checkUPAViolation(rt, typ, overlap); err != nil {
 		return err
 	}
-	return xsderrors.Schema(xsderrors.CodeSchemaContentModel, fmt.Sprintf("UPA violation in %s: %s overlap%s",
+	return xsderrors.New(xsderrors.CodeSchemaContentModel, fmt.Sprintf("UPA violation in %s: %s overlap%s",
 		typ.label(&rt.Names), upaPairText(rt, overlap), upaOverlapSuffix(rt, overlap)), nil)
 }
 
@@ -80,7 +80,7 @@ func compareUPAParticles(rt *schemaBuild, a contentParticle, aText string, b con
 func upaParticleText(rt *schemaBuild, particle contentParticle) string {
 	if particle.Kind == particleWildcard {
 		wildcard, _ := wildcardByID(rt.Wildcards, particle.Wildcard)
-		return fmt.Sprintf("wildcard for %s", wildcardExpectation(&rt.Names, wildcard).WildcardDescription())
+		return fmt.Sprintf("wildcard for %s", describeWildcard(&rt.Names, newWildcardExpectation(&rt.Names, wildcard)))
 	}
 	name, _ := rt.ElementName(particle.Element)
 	return fmt.Sprintf("element %s", rt.Names.Format(name))

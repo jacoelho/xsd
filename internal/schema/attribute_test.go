@@ -3,6 +3,7 @@ package schema
 import (
 	"strings"
 	"testing"
+	"unsafe"
 
 	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/xsderrors"
@@ -22,42 +23,35 @@ func TestAttributeUseRead(t *testing.T) {
 	fixedValue := testQNameValue(t, "urn:fixed")
 	defaultValue := testQNameValue(t, "urn:default")
 	fixed := &valueConstraint{
-		Lexical: "p:item", Canonical: "{urn:fixed}item", Value: fixedValue,
-		ResolvedNames: []resolvedValueName{{Lexical: "p:item", NS: "urn:fixed", Local: "item"}},
-		Fixed:         true,
+		Lexical: "p:item", Value: fixedValue,
+		Fixed: true,
 	}
 	def := &valueConstraint{
-		Lexical: "p:item", Canonical: "{urn:default}item", Value: defaultValue,
-		ResolvedNames: []resolvedValueName{{Lexical: "p:item", NS: "urn:default", Local: "item"}},
+		Lexical: "p:item", Value: defaultValue,
 	}
+	constraints := publishedValueConstraints{}
 	use := newAttributeUseRead(&names, attributeUse{
 		Name: name, Type: 7, ValueConstraint: fixed, Required: true,
-	})
-	defaulted := newAttributeUseRead(&names, attributeUse{Name: name, Type: 7, ValueConstraint: def})
+	}, constraints)
+	defaulted := newAttributeUseRead(&names, attributeUse{Name: name, Type: 7, ValueConstraint: def}, constraints)
 	if use.Name() != name {
 		t.Fatalf("Name() = %v, want %v", use.Name(), name)
 	}
-	if use.QuotedName() != `"a"` {
-		t.Fatalf("QuotedName() = %q, want \"a\"", use.QuotedName())
-	}
-	if !use.Required() {
-		t.Fatal("Required() = false, want true")
-	}
 	for range 2 {
 		fixedRead, hasFixed := use.AbsentValueConstraint()
-		if !hasFixed || fixedRead.ApplicationText() != "p:item" || fixedRead.CanonicalText() != "{urn:fixed}item" || fixedRead.Value().CanonicalText() != "{urn:fixed}item" || !fixedRead.Value().Equal(fixedValue) {
+		if !hasFixed || fixedRead.ApplicationText() != "p:item" || fixedRead.DiagnosticText() != "{urn:fixed}item" || fixedRead.Value().DiagnosticText() != "{urn:fixed}item" || !fixedRead.Value().Equal(fixedValue) {
 			t.Fatalf("AbsentValueConstraint() = %+v, %v; want p:item, {urn:fixed}item, typed QName, true", fixedRead, hasFixed)
 		}
 		defaultRead, hasDefault := defaulted.AbsentValueConstraint()
-		if !hasDefault || defaultRead.ApplicationText() != "p:item" || defaultRead.CanonicalText() != "{urn:default}item" || defaultRead.Value().CanonicalText() != "{urn:default}item" || !defaultRead.Value().Equal(defaultValue) {
+		if !hasDefault || defaultRead.ApplicationText() != "p:item" || defaultRead.DiagnosticText() != "{urn:default}item" || defaultRead.Value().DiagnosticText() != "{urn:default}item" || !defaultRead.Value().Equal(defaultValue) {
 			t.Fatalf("AbsentValueConstraint(defaulted) = %+v, %v; want p:item, {urn:default}item, typed QName, true", defaultRead, hasDefault)
 		}
 	}
-	absent := newAttributeUseRead(&names, attributeUse{Name: name, Type: 8})
+	absent := newAttributeUseRead(&names, attributeUse{Name: name, Type: 8}, constraints)
 	if got, ok := absent.AbsentValueConstraint(); ok || got != (ValueConstraintRead{}) {
 		t.Fatalf("absent AbsentValueConstraint() = %+v, %v; want zero, false", got, ok)
 	}
-	empty := newAttributeUseRead(&names, attributeUse{ValueConstraint: &valueConstraint{Fixed: true}})
+	empty := newAttributeUseRead(&names, attributeUse{ValueConstraint: &valueConstraint{Fixed: true}}, constraints)
 	if got, ok := empty.AbsentValueConstraint(); !ok || got != (ValueConstraintRead{}) {
 		t.Fatalf("present-empty AbsentValueConstraint() = %+v, %v; want zero, true", got, ok)
 	}
@@ -68,6 +62,14 @@ func TestAttributeUseRead(t *testing.T) {
 	}
 	if got, ok := zero.AbsentValueConstraint(); ok || got != (ValueConstraintRead{}) {
 		t.Fatalf("zero AbsentValueConstraint() = %+v, %v; want zero, false", got, ok)
+	}
+}
+
+func TestAttributeUseReadHasTheSizeTheStepBoundAssumes(t *testing.T) {
+	t.Parallel()
+
+	if size := unsafe.Sizeof(AttributeUseRead{}); size > 24 {
+		t.Fatalf("AttributeUseRead occupies %d bytes; docs/RESOURCE_LIMITS.md derives the bytes an inherited attribute use retains from 24", size)
 	}
 }
 
@@ -84,9 +86,8 @@ func TestAttributeDeclRead(t *testing.T) {
 	}
 	v := testQNameValue(t, "urn:fixed")
 	fixed := &valueConstraint{
-		Lexical: "p:item", Canonical: "{urn:fixed}item", Value: v,
-		ResolvedNames: []resolvedValueName{{Lexical: "p:item", NS: "urn:fixed", Local: "item"}},
-		Fixed:         true,
+		Lexical: "p:item", Value: v,
+		Fixed: true,
 	}
 	def := *fixed
 	def.Fixed = false
@@ -97,7 +98,7 @@ func TestAttributeDeclRead(t *testing.T) {
 	}
 	for range 2 {
 		got, present := decl.FixedValue()
-		if !present || got.ApplicationText() != "p:item" || got.CanonicalText() != "{urn:fixed}item" || got.Value().CanonicalText() != "{urn:fixed}item" || !got.Value().Equal(v) {
+		if !present || got.ApplicationText() != "p:item" || got.DiagnosticText() != "{urn:fixed}item" || got.Value().DiagnosticText() != "{urn:fixed}item" || !got.Value().Equal(v) {
 			t.Fatalf("FixedValue() = %+v, %v; want p:item, {urn:fixed}item, typed QName, true", got, present)
 		}
 	}
@@ -117,7 +118,7 @@ func TestAttributeDeclRead(t *testing.T) {
 
 func testAttributeUseSetReads(t *testing.T, names *nameTable, sets []attributeUseSet) []AttributeUseSetRead {
 	t.Helper()
-	reads, err := newAttributeUseSetReads(names, sets, value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}), make([]bool, value.BuiltinTypeCount))
+	reads, err := newAttributeUseSetReads(names, sets, value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}), make([]bool, value.BuiltinTypeCount), &IdentityDispatchRead{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +132,7 @@ func TestAttributeUseSetReadRejectsUnavailableInputMetadata(t *testing.T) {
 	values := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	reads, err := newAttributeUseSetReads(&names, []attributeUseSet{{
 		Uses: []attributeUse{{Name: name, Type: value.BuiltinTypeCount}},
-	}}, values, make([]bool, value.BuiltinTypeCount+1))
+	}}, values, make([]bool, value.BuiltinTypeCount+1), &IdentityDispatchRead{})
 	expectDiagnostic(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 	if reads != nil {
 		t.Fatal("unavailable input metadata produced attribute-use reads")
@@ -156,7 +157,6 @@ func TestAttributeUseSetRead(t *testing.T) {
 		Wildcard: 7,
 	}})[0]
 
-	index[firstName] = 99
 	uses[0] = attributeUse{}
 	uses[1].ValueConstraint = nil
 
@@ -166,11 +166,11 @@ func TestAttributeUseSetRead(t *testing.T) {
 	if set.Wildcard() != 7 {
 		t.Fatalf("Wildcard() = %d, want 7", set.Wildcard())
 	}
-	if first, ok := set.UseAt(0); !ok || first.QuotedName() != `"first"` {
-		t.Fatalf("UseAt(0).QuotedName() = %q, %v; want \"first\", true", first.QuotedName(), ok)
+	if first, ok := set.UseAt(0); !ok || first.Name() != firstName {
+		t.Fatalf("UseAt(0).Name() = %v, %v; want %v, true", first.Name(), ok, firstName)
 	}
-	if second, ok := set.UseAt(1); !ok || second.QuotedName() != `"second"` {
-		t.Fatalf("UseAt(1).QuotedName() = %q, %v; want \"second\", true", second.QuotedName(), ok)
+	if second, ok := set.UseAt(1); !ok || second.Name() != secondName {
+		t.Fatalf("UseAt(1).Name() = %v, %v; want %v, true", second.Name(), ok, secondName)
 	}
 	for _, slot := range []int{-1, 2} {
 		if got, ok := set.UseAt(slot); ok || got != (AttributeUseRead{}) {
@@ -202,12 +202,7 @@ func TestAttributeUseSetRead(t *testing.T) {
 		t.Fatalf("UseAt(required) = %v, %v; want first, true", requiredUse.Name(), ok)
 	}
 
-	valueConstraintSlots := set.ValueConstraintSlots()
-	valueConstraintSlot, ok := valueConstraintSlots.At(0)
-	if valueConstraintSlots.Len() != 1 || !ok || valueConstraintSlot != 1 {
-		t.Fatalf("ValueConstraintSlots() = len %d slot %d, %v; want 1, 1, true", valueConstraintSlots.Len(), valueConstraintSlot, ok)
-	}
-	valueConstraintUse, ok := set.UseAt(int(valueConstraintSlot))
+	valueConstraintUse, ok := set.UseAt(1)
 	if !ok || valueConstraintUse.Name() != secondName {
 		t.Fatalf("UseAt(value constraint) = %v, %v; want second, true", valueConstraintUse.Name(), ok)
 	}
@@ -217,9 +212,6 @@ func TestAttributeUseSetRead(t *testing.T) {
 	for _, slot := range []int{-1, 1} {
 		if got, ok := requiredSlots.At(slot); ok || got != 0 {
 			t.Fatalf("RequiredSlots().At(%d) = %d, %v; want zero, false", slot, got, ok)
-		}
-		if got, ok := valueConstraintSlots.At(slot); ok || got != 0 {
-			t.Fatalf("ValueConstraintSlots().At(%d) = %d, %v; want zero, false", slot, got, ok)
 		}
 	}
 }
@@ -237,20 +229,20 @@ func TestAttributeUseSetReadDerivesOrderedSlots(t *testing.T) {
 		t.Fatal(err)
 	}
 	tests := []struct {
-		name                  string
-		uses                  []attributeUse
-		required, constraints []uint32
+		name     string
+		uses     []attributeUse
+		required []uint32
 	}{
 		{name: "absent"},
 		{name: "optional", uses: []attributeUse{{Name: first}}},
 		{name: "required only", uses: []attributeUse{{Name: first, Required: true}}, required: []uint32{0}},
-		{name: "empty default only", uses: []attributeUse{{Name: first, ValueConstraint: &valueConstraint{}}}, constraints: []uint32{0}},
+		{name: "empty default only", uses: []attributeUse{{Name: first, ValueConstraint: &valueConstraint{}}}},
 		{name: "mixed", uses: []attributeUse{
 			{Name: first},
 			{Name: second, Required: true},
 			{Name: third, ValueConstraint: &valueConstraint{}},
-			{Name: fourth, Required: true, ValueConstraint: &valueConstraint{Canonical: "fixed", Fixed: true}},
-		}, required: []uint32{1, 3}, constraints: []uint32{2, 3}},
+			{Name: fourth, Required: true, ValueConstraint: &valueConstraint{Fixed: true}},
+		}, required: []uint32{1, 3}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -260,7 +252,11 @@ func TestAttributeUseSetReadDerivesOrderedSlots(t *testing.T) {
 				name string
 				got  AttributeUseSlots
 				want []uint32
-			}{{"required", read.RequiredSlots(), test.required}, {"constraints", read.ValueConstraintSlots(), test.constraints}} {
+			}{
+				{"required", read.RequiredSlots(), test.required},
+				{"absent values outside a selection", read.AbsentValueSlots(false), nil},
+				{"absent values while fields are pending", read.AbsentValueSlots(true), nil},
+			} {
 				if slots.got.Len() != len(slots.want) {
 					t.Fatalf("%s length = %d, want %d", slots.name, slots.got.Len(), len(slots.want))
 				}
@@ -556,7 +552,7 @@ func TestValidateAttributeUseRestriction(t *testing.T) {
 func attributeUseConstraintForTest(tb testing.TB, typeName, lexical string) *valueConstraint {
 	tb.Helper()
 	validated := builtinValueForTest(tb, typeName, lexical)
-	return &valueConstraint{Lexical: lexical, Canonical: validated.CanonicalText(), Value: validated}
+	return &valueConstraint{Lexical: lexical, Value: validated}
 }
 
 func fixedAttributeUseConstraintForTest(tb testing.TB, typeName, lexical string) *valueConstraint {
@@ -584,7 +580,7 @@ func attributeUseSetIDFixture(t *testing.T) (*schemaBuild, []namedSimpleType) {
 		Base: value.NoType, ListItem: id,
 	})
 	union := completeConstraintFixtureType(t, b, value.TypeSpec{
-		Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{value.BuiltinType(value.PrimitiveDecimal), id},
+		Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{value.BuiltinDecimal, id},
 	})
 	build := &schemaBuild{valueBuilder: b, SimpleTypes: make([]simpleType, int(max(list, union))+1)}
 	return build, []namedSimpleType{{name: "ID", id: id}, {name: "list of ID", id: list}, {name: "union with ID", id: union}}

@@ -43,7 +43,7 @@ func TestSchemaTypeInfoClassifiesUnavailableSimpleDependencies(t *testing.T) {
 	}
 	err = builder.Complete(availableList, value.TypeSpec{
 		Base:     value.NoType,
-		ListItem: value.BuiltinType(value.PrimitiveString),
+		ListItem: value.BuiltinString,
 	})
 	if err != nil {
 		t.Fatalf("value.Builder.Complete() error = %v", err)
@@ -79,7 +79,7 @@ func TestSchemaTypeInfoClassifiesUnavailableSimpleDependencies(t *testing.T) {
 			t.Fatalf("SimpleTypeUnavailable(%d) = %v, %v; want true, true", id, unavailable, ok)
 		}
 	}
-	available := value.BuiltinType(value.PrimitiveString)
+	available := value.BuiltinString
 	if unavailable, ok := rt.SimpleTypeUnavailable(available); !ok || unavailable {
 		t.Fatalf("SimpleTypeUnavailable(available) = %v, %v", unavailable, ok)
 	}

@@ -23,8 +23,8 @@ func TestValidateBytesScalarFastPathsRetainNoAllocation(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, patternID, TypeText{
-		Base: BuiltinType(PrimitiveString), ListItem: NoType,
-		Facets: FacetText{Patterns: [][]*Pattern{{pattern}}},
+		Base: BuiltinString, ListItem: NoType,
+		Facets: FacetText{Patterns: []*Pattern{pattern}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -34,7 +34,7 @@ func TestValidateBytesScalarFastPathsRetainNoAllocation(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, lengthID, TypeText{
-		Base: BuiltinType(PrimitiveString), ListItem: NoType,
+		Base: BuiltinString, ListItem: NoType,
 		Facets: FacetText{Length: CardinalityFacet{Value: 64, Present: true}},
 	})
 	if err != nil {
@@ -51,12 +51,12 @@ func TestValidateBytesScalarFastPathsRetainNoAllocation(t *testing.T) {
 		id   TypeID
 		raw  []byte
 	}{
-		{name: "boolean", p: p, id: builtinBoolean, raw: []byte("true")},
-		{name: "integer", p: p, id: builtinInt, raw: []byte("2147483647")},
-		{name: "double longer than a stack string", p: p, id: BuiltinType(PrimitiveDouble), raw: []byte("1234567890123456789.12345678901234567")},
-		{name: "float longer than a stack string", p: p, id: BuiltinType(PrimitiveFloat), raw: []byte("1234567890123456789.12345678901234567")},
-		{name: "short string", p: p, id: builtinString, raw: []byte("value")},
-		{name: "long string", p: p, id: builtinString, raw: []byte("0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz")},
+		{name: "boolean", p: p, id: BuiltinBoolean, raw: []byte("true")},
+		{name: "integer", p: p, id: BuiltinInt, raw: []byte("2147483647")},
+		{name: "double longer than a stack string", p: p, id: BuiltinDouble, raw: []byte("1234567890123456789.12345678901234567")},
+		{name: "float longer than a stack string", p: p, id: BuiltinFloat, raw: []byte("1234567890123456789.12345678901234567")},
+		{name: "short string", p: p, id: BuiltinString, raw: []byte("value")},
+		{name: "long string", p: p, id: BuiltinString, raw: []byte("0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz")},
 		{name: "pattern", p: patternProgram, id: patternID, raw: []byte("aaaa")},
 		{name: "unicode length", p: patternProgram, id: lengthID, raw: []byte(strings.Repeat("é", 64))},
 	}
@@ -84,7 +84,7 @@ func TestValidateBytesStringEnumerationRetainsBorrowedInput(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, id, TypeText{
-		Base: BuiltinType(PrimitiveString), ListItem: NoType,
+		Base: BuiltinString, ListItem: NoType,
 		Facets: FacetText{Enumeration: []LiteralText{{Lexical: "ready"}, {Lexical: ""}}},
 	})
 	if err != nil {
@@ -188,7 +188,7 @@ func TestNMTokensListValidatesItemsAtTheLowestDepthLimit(t *testing.T) {
 				t.Fatalf("Reserve() error = %v", err)
 			}
 			err = CompleteText(b, custom, TypeText{
-				ListItem: builtinNMTOKEN, Base: NoType,
+				ListItem: BuiltinNMTOKEN, Base: NoType,
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -202,7 +202,7 @@ func TestNMTokensListValidatesItemsAtTheLowestDepthLimit(t *testing.T) {
 				id   TypeID
 				want error
 			}{
-				{name: "builtin", id: builtinNMTOKENS, want: tc.builtin},
+				{name: "builtin", id: BuiltinNMTOKENS, want: tc.builtin},
 				{name: "custom", id: custom, want: tc.custom},
 			} {
 				t.Run(list.name, func(t *testing.T) {
@@ -231,7 +231,7 @@ func TestNMTokensUnionSelectsMembersAtTheLowestDepthLimit(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxDepth: tc.maxDepth})
-			list := builtinNMTOKENS
+			list := BuiltinNMTOKENS
 			if tc.customList {
 				var err error
 				list, err = b.Reserve()
@@ -239,7 +239,7 @@ func TestNMTokensUnionSelectsMembersAtTheLowestDepthLimit(t *testing.T) {
 					t.Fatalf("Reserve() error = %v", err)
 				}
 				err = CompleteText(b, list, TypeText{
-					ListItem: builtinNMTOKEN, Base: NoType,
+					ListItem: BuiltinNMTOKEN, Base: NoType,
 				})
 				if err != nil {
 					t.Fatal(err)
@@ -250,7 +250,7 @@ func TestNMTokensUnionSelectsMembersAtTheLowestDepthLimit(t *testing.T) {
 				t.Fatalf("Reserve() error = %v", err)
 			}
 			err = CompleteText(b, id, TypeText{
-				Union: []TypeID{list, builtinString},
+				Union: []TypeID{list, BuiltinString},
 				Base:  NoType, ListItem: NoType,
 			})
 			if err != nil {
@@ -260,7 +260,7 @@ func TestNMTokensUnionSelectsMembersAtTheLowestDepthLimit(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			member := builtinString
+			member := BuiltinString
 			if tc.wantList {
 				member = list
 			}
@@ -324,7 +324,7 @@ func TestValidateBytesIntegerBoundsUseIntegerLexicalRule(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, boundedID, TypeText{
-		Base: builtinInteger, ListItem: NoType,
+		Base: BuiltinInteger, ListItem: NoType,
 		Facets: FacetText{
 			MinInclusive: BoundText{Lexical: "-100", Present: true},
 			MaxInclusive: BoundText{Lexical: "100", Present: true},
@@ -343,24 +343,24 @@ func TestValidateBytesIntegerBoundsUseIntegerLexicalRule(t *testing.T) {
 		input string
 		valid bool
 	}{
-		{name: "integer whitespace", id: builtinInteger, input: "  +001  ", valid: true},
-		{name: "integer fraction rejected", id: builtinInteger, input: "1.0", valid: false},
-		{name: "integer zero", id: builtinInteger, input: "0", valid: true},
-		{name: "integer positive zero", id: builtinInteger, input: "+0", valid: true},
-		{name: "integer negative zero", id: builtinInteger, input: "-0", valid: true},
-		{name: "integer huge unbounded", id: builtinInteger, input: strings.Repeat("9", 256), valid: true},
-		{name: "non-negative zero", id: builtinNonNegativeInteger, input: "0", valid: true},
-		{name: "non-negative positive zero", id: builtinNonNegativeInteger, input: "+0", valid: true},
-		{name: "non-negative negative zero", id: builtinNonNegativeInteger, input: "-0", valid: true},
-		{name: "non-negative negative value", id: builtinNonNegativeInteger, input: "-1", valid: false},
-		{name: "positive zero", id: builtinPositiveInteger, input: "0", valid: false},
-		{name: "positive leading zero", id: builtinPositiveInteger, input: "+001", valid: true},
-		{name: "int upper boundary", id: builtinInt, input: "2147483647", valid: true},
-		{name: "int above upper boundary", id: builtinInt, input: "2147483648", valid: false},
-		{name: "int lower boundary", id: builtinInt, input: "-2147483648", valid: true},
-		{name: "int below lower boundary", id: builtinInt, input: "-2147483649", valid: false},
-		{name: "unsigned huge boundary", id: builtinUnsignedLong, input: "18446744073709551615", valid: true},
-		{name: "unsigned huge overflow", id: builtinUnsignedLong, input: "18446744073709551616", valid: false},
+		{name: "integer whitespace", id: BuiltinInteger, input: "  +001  ", valid: true},
+		{name: "integer fraction rejected", id: BuiltinInteger, input: "1.0", valid: false},
+		{name: "integer zero", id: BuiltinInteger, input: "0", valid: true},
+		{name: "integer positive zero", id: BuiltinInteger, input: "+0", valid: true},
+		{name: "integer negative zero", id: BuiltinInteger, input: "-0", valid: true},
+		{name: "integer huge unbounded", id: BuiltinInteger, input: strings.Repeat("9", 256), valid: true},
+		{name: "non-negative zero", id: BuiltinNonNegativeInteger, input: "0", valid: true},
+		{name: "non-negative positive zero", id: BuiltinNonNegativeInteger, input: "+0", valid: true},
+		{name: "non-negative negative zero", id: BuiltinNonNegativeInteger, input: "-0", valid: true},
+		{name: "non-negative negative value", id: BuiltinNonNegativeInteger, input: "-1", valid: false},
+		{name: "positive zero", id: BuiltinPositiveInteger, input: "0", valid: false},
+		{name: "positive leading zero", id: BuiltinPositiveInteger, input: "+001", valid: true},
+		{name: "int upper boundary", id: BuiltinInt, input: "2147483647", valid: true},
+		{name: "int above upper boundary", id: BuiltinInt, input: "2147483648", valid: false},
+		{name: "int lower boundary", id: BuiltinInt, input: "-2147483648", valid: true},
+		{name: "int below lower boundary", id: BuiltinInt, input: "-2147483649", valid: false},
+		{name: "unsigned huge boundary", id: BuiltinUnsignedLong, input: "18446744073709551615", valid: true},
+		{name: "unsigned huge overflow", id: BuiltinUnsignedLong, input: "18446744073709551616", valid: false},
 		{name: "custom bound lower", id: boundedID, input: "-100", valid: true},
 		{name: "custom bound upper", id: boundedID, input: "+00100", valid: true},
 		{name: "custom bound overflow", id: boundedID, input: "101", valid: false},
@@ -375,7 +375,7 @@ func TestValidateBytesIntegerBoundsUseIntegerLexicalRule(t *testing.T) {
 		})
 	}
 	allocs := testing.AllocsPerRun(100, func() {
-		if _, err := p.ValidateBytes(builtinInt, []byte("2147483647"), Resolver{}, 0, EvaluationLimits{Work: 64, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch)); err != nil {
+		if _, err := p.ValidateBytes(BuiltinInt, []byte("2147483647"), Resolver{}, 0, EvaluationLimits{Work: 64, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch)); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -391,7 +391,7 @@ func TestValidateBytesInheritedStringEnumerationUsesEveryGroup(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, base, TypeText{
-		Base: BuiltinType(PrimitiveString), ListItem: NoType,
+		Base: BuiltinString, ListItem: NoType,
 		Facets: FacetText{Enumeration: []LiteralText{
 			{Lexical: "a"}, {Lexical: "b"},
 		}},
@@ -429,7 +429,7 @@ func TestValidateBytesDecimalFractionDigitsZeroUsesDecimalValueSpace(t *testing.
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, id, TypeText{
-		Base: BuiltinType(PrimitiveDecimal), ListItem: NoType,
+		Base: BuiltinDecimal, ListItem: NoType,
 		Facets: FacetText{FractionDigits: CardinalityFacet{Value: 0, Present: true}},
 	})
 	if err != nil {
@@ -459,7 +459,7 @@ func TestValidateBytesFallsBackForProjectionAndList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = p.ValidateBytes(builtinString, []byte("value"), Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch)); err != nil {
+	if _, err = p.ValidateBytes(BuiltinString, []byte("value"), Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -468,7 +468,7 @@ func TestValidateBytesFallsBackForProjectionAndList(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = CompleteText(b, item, TypeText{Facets: FacetText{Whitespace: WhitespaceFacet{Mode: WhitespaceCollapse, Present: true}}, Base: BuiltinType(PrimitiveString), ListItem: NoType})
+	err = CompleteText(b, item, TypeText{Facets: FacetText{Whitespace: WhitespaceFacet{Mode: WhitespaceCollapse, Present: true}}, Base: BuiltinString, ListItem: NoType})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -497,7 +497,7 @@ func TestValidateBytesDecimalInclusiveBoundsAvoidStringMaterialization(t *testin
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, id, TypeText{
-		Base:     BuiltinType(PrimitiveDecimal),
+		Base:     BuiltinDecimal,
 		ListItem: NoType,
 		Facets: FacetText{
 			MinInclusive: BoundText{Lexical: "0", Present: true},
@@ -536,7 +536,7 @@ func TestValidateBytesUnionPreservesSelectionAndProjections(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, id, TypeText{
-		Union: []TypeID{builtinBoolean, builtinID, builtinString},
+		Union: []TypeID{BuiltinBoolean, BuiltinID, BuiltinString},
 		Base:  NoType, ListItem: NoType,
 	})
 	if err != nil {
@@ -551,10 +551,10 @@ func TestValidateBytesUnionPreservesSelectionAndProjections(t *testing.T) {
 		identity string
 		ids      string
 	}{
-		{lexical: "true", identity: PrimitiveIdentityKey(PrimitiveBoolean, "true")},
-		{lexical: "item", identity: PrimitiveIdentityKey(PrimitiveString, "item"), ids: "item"},
-		{lexical: "two words", identity: PrimitiveIdentityKey(PrimitiveString, "two words")},
-		{lexical: "\t item  ", identity: PrimitiveIdentityKey(PrimitiveString, "item"), ids: "item"},
+		{lexical: "true", identity: PrimitiveIdentityKey(primitiveBoolean, "true")},
+		{lexical: "item", identity: PrimitiveIdentityKey(primitiveString, "item"), ids: "item"},
+		{lexical: "two words", identity: PrimitiveIdentityKey(primitiveString, "two words")},
+		{lexical: "\t item  ", identity: PrimitiveIdentityKey(primitiveString, "item"), ids: "item"},
 	} {
 		t.Run(tc.lexical, func(t *testing.T) {
 			for _, needs := range []Needs{0, NeedIdentity} {
@@ -584,7 +584,7 @@ func TestValidateBytesUnionChargesFailedAttempts(t *testing.T) {
 			t.Fatalf("Reserve() error = %v", err)
 		}
 		err = CompleteText(b, id, TypeText{
-			Union: []TypeID{builtinBoolean, builtinString},
+			Union: []TypeID{BuiltinBoolean, BuiltinString},
 			Base:  NoType, ListItem: NoType,
 		})
 		if err != nil {
@@ -608,7 +608,7 @@ func TestValidateBytesFallbackRetainsRawWork(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, id, TypeText{
-		Union: []TypeID{builtinBoolean, builtinQName},
+		Union: []TypeID{BuiltinBoolean, BuiltinQName},
 		Base:  NoType, ListItem: NoType,
 	})
 	if err != nil {
@@ -635,10 +635,10 @@ func TestValidateBytesTextFacetsCountNormalizedCharacters(t *testing.T) {
 			t.Fatalf("Reserve() error = %v", err)
 		}
 		err = CompleteText(b, id, TypeText{
-			Base: BuiltinType(PrimitiveString), ListItem: NoType,
+			Base: BuiltinString, ListItem: NoType,
 			Facets: FacetText{Whitespace: WhitespaceFacet{Mode: whitespace, Present: true},
 				Length:   CardinalityFacet{Value: 2, Present: true},
-				Patterns: [][]*Pattern{{pattern}},
+				Patterns: []*Pattern{pattern},
 			},
 		})
 		if err != nil {
@@ -673,7 +673,7 @@ func TestValidateBytesChecksCustomIntegerLexicalSpace(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, id, TypeText{
-		Base: builtinInteger, ListItem: NoType,
+		Base: BuiltinInteger, ListItem: NoType,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -699,7 +699,7 @@ func TestValidateBytesUnionProjectsSelectedIDMember(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, id, TypeText{
-		Union: []TypeID{builtinID},
+		Union: []TypeID{BuiltinID},
 		Base:  NoType, ListItem: NoType,
 	})
 	if err != nil {
@@ -722,7 +722,7 @@ func TestValidateBytesUnionRetainsIDREFSelectionAndProjection(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, id, TypeText{
-		Union: []TypeID{builtinIDREF, builtinString},
+		Union: []TypeID{BuiltinIDREF, BuiltinString},
 		Base:  NoType, ListItem: NoType,
 	})
 	if err != nil {
@@ -767,9 +767,9 @@ func TestAdmittedNumericBoundNormalization(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			base := BuiltinType(PrimitiveDecimal)
+			base := BuiltinDecimal
 			if test.builtin == builtinIntegerLexical {
-				base = builtinInteger
+				base = BuiltinInteger
 			}
 			if completeErr := CompleteText(builder, id, TypeText{
 				Base: base, ListItem: NoType,
@@ -796,7 +796,7 @@ func TestBorrowedNumericInheritedAndExclusiveBounds(t *testing.T) {
 		t.Fatal(err)
 	}
 	spec := TypeText{
-		Base: BuiltinType(PrimitiveDecimal), ListItem: NoType,
+		Base: BuiltinDecimal, ListItem: NoType,
 		Facets: FacetText{
 			MinInclusive: BoundText{Lexical: "1", Present: true},
 			MaxInclusive: BoundText{Lexical: "10", Present: true},
@@ -819,7 +819,7 @@ func TestBorrowedNumericInheritedAndExclusiveBounds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	spec.Base = BuiltinType(PrimitiveDecimal)
+	spec.Base = BuiltinDecimal
 	spec.Facets = FacetText{MinExclusive: BoundText{Lexical: "1", Present: true}}
 	if completeErr := CompleteText(builder, exclusive, spec); completeErr != nil {
 		t.Fatal(completeErr)
@@ -860,7 +860,7 @@ func assertNumericByteCases(t *testing.T, program *Program, id TypeID, cases []n
 func TestPresentZeroNumericBoundAndRecovery(t *testing.T) {
 	builder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	spec := TypeText{
-		Base: BuiltinType(PrimitiveDecimal), ListItem: NoType,
+		Base: BuiltinDecimal, ListItem: NoType,
 	}
 	unbounded, err := builder.Reserve()
 	if err != nil {
@@ -922,7 +922,7 @@ func TestRawDecimalBoundAndDigitOutcomes(t *testing.T) {
 				facets.FractionDigits = CardinalityFacet{Value: 1, Present: true}
 			}
 			if completeErr := CompleteText(builder, id, TypeText{
-				Base: BuiltinType(PrimitiveDecimal), ListItem: NoType, Facets: facets,
+				Base: BuiltinDecimal, ListItem: NoType, Facets: facets,
 			}); completeErr != nil {
 				t.Fatal(completeErr)
 			}
@@ -931,7 +931,7 @@ func TestRawDecimalBoundAndDigitOutcomes(t *testing.T) {
 				t.Fatal(err)
 			}
 			if completeErr := CompleteText(builder, union, TypeText{
-				Union: []TypeID{id, BuiltinType(PrimitiveString)},
+				Union: []TypeID{id, BuiltinString},
 				Base:  NoType, ListItem: NoType,
 			}); completeErr != nil {
 				t.Fatal(completeErr)
@@ -961,7 +961,7 @@ func TestRawDecimalBoundAndDigitOutcomes(t *testing.T) {
 				}
 				member := id
 				if tc.message != "" {
-					member = BuiltinType(PrimitiveString)
+					member = BuiltinString
 				}
 				want, memberErr := program.ValidateBytes(member, []byte(tc.input), Resolver{}, NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, &scratch)
 				projected, unionErr := program.ValidateBytes(union, []byte(tc.input), Resolver{}, NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, &scratch)
@@ -982,20 +982,20 @@ func TestTemporalCanonicalProjectionOwnsBytes(t *testing.T) {
 		id            TypeID
 		lexical, want string
 	}{
-		{builtinDateTime, "2000-02-29T24:00:00.000Z", "2000-03-01T00:00:00Z"},
-		{builtinDateTime, "2000-02-29T00:30:00.1200", "2000-02-29T00:30:00.12"},
-		{builtinTime, "00:30:00+01:00", "23:30:00Z"},
-		{builtinTime, "12:34:56.1200Z", "12:34:56.12Z"},
-		{builtinTime, "12:34:56.000Z", "12:34:56Z"},
-		{builtinTime, "24:00:00", "00:00:00"},
-		{builtinTime, "24:00:00.000Z", "00:00:00Z"},
-		{builtinTime, "24:00:00-01:00", "01:00:00Z"},
-		{builtinGMonth, "--02+00:00", "--02Z"},
-		{builtinGYearMonth, "-0001-02+14:00", "-0001-02+14:00"},
-		{builtinGYear, "0001", "0001"},
-		{builtinGMonthDay, "--01-01+14:00", "--01-01+14:00"},
-		{builtinGDay, "---01-14:00", "---01-14:00"},
-		{builtinGMonth, "--12", "--12"},
+		{BuiltinDateTime, "2000-02-29T24:00:00.000Z", "2000-03-01T00:00:00Z"},
+		{BuiltinDateTime, "2000-02-29T00:30:00.1200", "2000-02-29T00:30:00.12"},
+		{BuiltinTime, "00:30:00+01:00", "23:30:00Z"},
+		{BuiltinTime, "12:34:56.1200Z", "12:34:56.12Z"},
+		{BuiltinTime, "12:34:56.000Z", "12:34:56Z"},
+		{BuiltinTime, "24:00:00", "00:00:00"},
+		{BuiltinTime, "24:00:00.000Z", "00:00:00Z"},
+		{BuiltinTime, "24:00:00-01:00", "01:00:00Z"},
+		{BuiltinGMonth, "--02+00:00", "--02Z"},
+		{BuiltinGYearMonth, "-0001-02+14:00", "-0001-02+14:00"},
+		{BuiltinGYear, "0001", "0001"},
+		{BuiltinGMonthDay, "--01-01+14:00", "--01-01+14:00"},
+		{BuiltinGDay, "---01-14:00", "---01-14:00"},
+		{BuiltinGMonth, "--12", "--12"},
 	} {
 		t.Run(tc.lexical, func(t *testing.T) {
 			got, err := p.Validate(tc.id, tc.lexical, Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, new(Scratch))
@@ -1025,20 +1025,20 @@ func TestRawPrimitiveTokenValidationReuse(t *testing.T) {
 	}
 	var scratch Scratch
 	for _, tc := range []struct {
-		kind    PrimitiveKind
+		id      TypeID
 		valid   []string
 		invalid string
-	}{{PrimitiveBoolean, []string{"true", "false", "1", "0"}, "trux"},
-		{PrimitiveFloat, []string{"INF", "-INF", "NaN"}, "INX"},
-		{PrimitiveDouble, []string{"INF", "-INF", "NaN"}, "INX"}} {
-		id := BuiltinType(tc.kind)
+	}{{BuiltinBoolean, []string{"true", "false", "1", "0"}, "trux"},
+		{BuiltinFloat, []string{"INF", "-INF", "NaN"}, "INX"},
+		{BuiltinDouble, []string{"INF", "-INF", "NaN"}, "INX"}} {
+		id := tc.id
 		if _, err := program.ValidateBytes(id, []byte(tc.invalid), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, &scratch); err == nil {
-			t.Fatalf("accepted invalid primitive %d", tc.kind)
+			t.Fatalf("accepted invalid primitive %d", id)
 		}
 		for _, text := range tc.valid {
 			got, err := program.ValidateBytes(id, []byte(text), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, &scratch)
 			if err != nil || got.Type() != id || got.CanonicalText() != "" || got.IdentityKey() != "" || got.IDs() != "" || got.IDRefs() != "" || got.HasQualifiedNames() {
-				t.Fatalf("primitive %d %q: type/canonical %d/%q, %v", tc.kind, text, got.Type(), got.CanonicalText(), err)
+				t.Fatalf("primitive %d %q: type/canonical %d/%q, %v", id, text, got.Type(), got.CanonicalText(), err)
 			}
 		}
 	}
@@ -1053,7 +1053,7 @@ func TestUnprojectedStringByteResultAndWorkContract(t *testing.T) {
 		name string
 		id   TypeID
 	}{
-		{"anySimpleType", AnySimpleTypeID}, {"string", builtinString},
+		{"anySimpleType", AnySimpleTypeID}, {"string", BuiltinString},
 	} {
 		t.Run(typ.name, func(t *testing.T) {
 			var scratch Scratch

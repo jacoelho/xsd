@@ -41,20 +41,6 @@ func TestGlobalLookupHelpers(t *testing.T) {
 	}
 }
 
-func TestNotationReadMap(t *testing.T) {
-	t.Parallel()
-
-	names, qnames := runtimeGlobalsFixture(t)
-	read := newNotationReadMap(&names, map[QName]struct{}{qnames["notation"]: {}})
-	want := ExpandedName{Namespace: EmptyNamespaceURI, Local: "notation"}
-	if len(read) != 1 || !read[want] {
-		t.Fatalf("NewNotationReadMap() = %#v, want only %v", read, want)
-	}
-	if got := newNotationReadMap(&names, map[QName]struct{}{}); got != nil {
-		t.Fatalf("NewNotationReadMap(no notations) = %#v, want nil", got)
-	}
-}
-
 func runtimeGlobalsFixture(t *testing.T) (nameTable, map[string]QName) {
 	t.Helper()
 

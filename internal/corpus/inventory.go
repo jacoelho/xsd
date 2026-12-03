@@ -22,12 +22,26 @@ import (
 // IndexPath is the inventory index: the header and the ordered shard list.
 const IndexPath = "manifest/index.json"
 
-// The expected sources of a case, each the first segment of its ID.
+// Source is where the expected results of a case come from. It is the first
+// segment of the case's ID.
+type Source string
+
+// The expected sources of a case.
 const (
-	SourceProject = "project"
-	SourceW3C     = "w3c"
-	sourceXercesJ = "xerces-j"
+	SourceProject Source = "project"
+	SourceXercesJ Source = "xerces-j"
+	SourceW3C     Source = "w3c"
 )
+
+// Sources returns every expected source, in the order the harness runs them.
+func Sources() []Source {
+	return []Source{SourceProject, SourceXercesJ, SourceW3C}
+}
+
+// prefix returns what the ID of every case of s starts with.
+func (s Source) prefix() string {
+	return string(s) + "/"
+}
 
 // SchemaPhase names the schema phase of a case; an instance phase is named by
 // its instance's test name.
@@ -45,7 +59,7 @@ type Inventory struct {
 type Case struct {
 	Schema         *Schema         `json:"schema"`
 	ID             string          `json:"id"`
-	ExpectedSource string          `json:"expectedSource"`
+	ExpectedSource Source          `json:"expectedSource"`
 	Title          string          `json:"title"`
 	Source         json.RawMessage `json:"source"`
 	DocRefs        json.RawMessage `json:"docRefs"`
@@ -58,7 +72,7 @@ type Case struct {
 // upstream provenance metadata that no consumer interprets.
 type Schema struct {
 	Rule        *Rule                   `json:"rule"`
-	Oracle      map[string]Provenance   `json:"oracle"`
+	Oracle      map[Source]Provenance   `json:"oracle"`
 	Differences map[Provider]Difference `json:"differences"`
 	Expected    Expectation             `json:"expected"`
 	ErrorCode   string                  `json:"errorCode"`
@@ -73,7 +87,7 @@ type Schema struct {
 // consumer interprets.
 type Instance struct {
 	Rule             *Rule                   `json:"rule"`
-	Oracle           map[string]Provenance   `json:"oracle"`
+	Oracle           map[Source]Provenance   `json:"oracle"`
 	Differences      map[Provider]Difference `json:"differences"`
 	TestName         string                  `json:"testName"`
 	File             string                  `json:"file"`
@@ -90,7 +104,7 @@ type Instance struct {
 // code of the diagnostic an expected rejection reports first.
 type Phase struct {
 	rule        *Rule
-	oracle      map[string]Provenance
+	oracle      map[Source]Provenance
 	Differences map[Provider]Difference
 	Name        string
 	Expected    Expectation
@@ -162,7 +176,9 @@ func (c *Case) Phases() []Phase {
 
 // DeclaredFiles returns the slash-separated paths, relative to the tests
 // directory, of every file c declares: its schema roots, its instances and its
-// files entries, in that order. A file declared twice appears twice.
+// files entries, in that order. A file declared twice appears twice. Every
+// path of a case from LoadInventory is under corpus/ and has no empty, "." or
+// ".." element.
 func (c *Case) DeclaredFiles() []string {
 	var files []string
 	if c.Schema != nil {
@@ -193,6 +209,7 @@ func (c *Case) Measured() bool {
 			_, ok := p.oracle[SourceW3C]
 			return ok
 		})
+	case SourceXercesJ:
 	}
 	return false
 }
@@ -203,16 +220,17 @@ func (c *Case) Measured() bool {
 // second ID segment, and single-segment project IDs in project/top-level.
 func shardName(caseID string) (string, error) {
 	segments := strings.Split(caseID, "/")
+	source := Source(segments[0])
 	switch {
-	case segments[0] == sourceXercesJ && len(segments) > 1:
-		return sourceXercesJ, nil
-	case segments[0] == SourceProject && len(segments) == 2:
-		return SourceProject + "/top-level", nil
-	case segments[0] == SourceProject && len(segments) > 2:
-		return SourceProject + "/" + segments[1], nil
-	case segments[0] == SourceW3C && len(segments) > 3:
+	case source == SourceXercesJ && len(segments) > 1:
+		return segments[0], nil
+	case source == SourceProject && len(segments) == 2:
+		return segments[0] + "/top-level", nil
+	case source == SourceProject && len(segments) > 2:
+		return segments[0] + "/" + segments[1], nil
+	case source == SourceW3C && len(segments) > 3:
 		set := strings.TrimSuffix(strings.TrimSuffix(segments[2], ".testSet"), ".xml")
-		name := SourceW3C + "/" + segments[1] + "/" + set
+		name := segments[0] + "/" + segments[1] + "/" + set
 		if segments[2] == "NISTXMLSchemaDatatypes.testSet" {
 			group, _, _ := strings.Cut(segments[3], "-")
 			name += "-" + group
@@ -300,11 +318,7 @@ func loadShard(fsys fs.FS, name string) ([]Case, error) {
 }
 
 // validateCases checks the case invariants the tests/README.md Corpus Contract
-// states: unique case IDs prefixed by their expected source, known expected
-// values, an error code only on a phase expected invalid, a schema phase with
-// at least one root, unique schema roots and instance names, an instance file
-// per instance, well-formed provenance whose original expectation differs from
-// the effective one, and well-formed rules and differences.
+// states.
 func validateCases(cases []Case) error {
 	ids := make(map[string]bool, len(cases))
 	for i := range cases {
@@ -321,13 +335,14 @@ func validateCases(cases []Case) error {
 }
 
 func validateCase(c *Case) error {
-	switch c.ExpectedSource {
-	case SourceProject, SourceW3C, sourceXercesJ:
-	default:
+	if !slices.Contains(Sources(), c.ExpectedSource) {
 		return fmt.Errorf("case %q has unknown expectedSource %q", c.ID, c.ExpectedSource)
 	}
-	if !strings.HasPrefix(c.ID, c.ExpectedSource+"/") {
+	if !strings.HasPrefix(c.ID, c.ExpectedSource.prefix()) {
 		return fmt.Errorf("case %q is not prefixed by its expectedSource %q", c.ID, c.ExpectedSource)
+	}
+	if err := validateDeclaredFiles(c); err != nil {
+		return err
 	}
 	if c.Schema != nil {
 		if err := validateDocuments(c.ID, c.Schema.Documents); err != nil {
@@ -345,8 +360,25 @@ func validateCase(c *Case) error {
 	return nil
 }
 
-// validateInstances requires every instance a file and a unique test name
-// other than the schema phase's, since the name keys the instance phase.
+// corpusDir is the directory, relative to the tests directory, that holds
+// every file a case declares.
+const corpusDir = "corpus"
+
+// validateDeclaredFiles requires every file c declares, of any kind, to be a
+// path that names one file under corpusDir by one spelling: slash-separated,
+// with no empty, "." or ".." element. A consumer may then join a declared
+// path onto the tests directory and compare two of them as strings.
+func validateDeclaredFiles(c *Case) error {
+	for _, name := range c.DeclaredFiles() {
+		if !fs.ValidPath(name) || strings.ContainsRune(name, '\\') || !strings.HasPrefix(name, corpusDir+"/") {
+			return fmt.Errorf("case %q declares file %q, want a slash-separated path under %s/ with no empty, \".\" or \"..\" element", c.ID, name, corpusDir)
+		}
+	}
+	return nil
+}
+
+// validateInstances requires every instance a unique test name other than the
+// schema phase's, since the name keys the instance phase.
 func validateInstances(c *Case) error {
 	names := make(map[string]bool, len(c.Instances))
 	for _, inst := range c.Instances {
@@ -355,8 +387,6 @@ func validateInstances(c *Case) error {
 			return fmt.Errorf("case %q has instance test name %q", c.ID, inst.TestName)
 		case names[inst.TestName]:
 			return fmt.Errorf("case %q duplicates instance %q", c.ID, inst.TestName)
-		case inst.File == "":
-			return fmt.Errorf("case %q instance %q has no file", c.ID, inst.TestName)
 		}
 		names[inst.TestName] = true
 	}
@@ -369,10 +399,7 @@ func validateDocuments(id string, docs []Document) error {
 	}
 	files := make(map[string]bool, len(docs))
 	for _, doc := range docs {
-		switch {
-		case doc.File == "":
-			return fmt.Errorf("case %q has a schema document without a file", id)
-		case files[doc.File]:
+		if files[doc.File] {
 			return fmt.Errorf("case %q duplicates schema document %q", id, doc.File)
 		}
 		files[doc.File] = true
@@ -403,7 +430,7 @@ func validatePhase(p *Phase) error {
 	return nil
 }
 
-func validateProvenance(key string, entry Provenance, effective Expectation) error {
+func validateProvenance(key Source, entry Provenance, effective Expectation) error {
 	switch {
 	case key != SourceW3C && key != SourceProject:
 		return fmt.Errorf("unknown oracle key %q", key)

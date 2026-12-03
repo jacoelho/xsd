@@ -51,7 +51,7 @@ func TestListIdentityUsesSharedFraming(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = value.CompleteText(builder, id, value.TypeText{Base: value.NoType, ListItem: value.BuiltinType(value.PrimitiveAnyURI)})
+	err = value.CompleteText(builder, id, value.TypeText{Base: value.NoType, ListItem: value.BuiltinAnyURI})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,8 +76,8 @@ func TestIdentityPayloadsSurviveLaterEvaluation(t *testing.T) {
 	}
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	item := completeCanonicalProjectionType(t, builder, value.TypeText{
-		Base: value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
-		Facets: value.FacetText{Patterns: [][]*value.Pattern{{pattern}}},
+		Base: value.BuiltinString, ListItem: value.NoType,
+		Facets: value.FacetText{Patterns: []*value.Pattern{pattern}},
 	})
 	list := completeCanonicalProjectionType(t, builder, value.TypeText{
 		Base: value.NoType, ListItem: item,
@@ -126,7 +126,7 @@ func TestIdentityPayloadsSurviveLaterEvaluation(t *testing.T) {
 
 func TestEmptyListIdentityThroughUnions(t *testing.T) {
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	stringType := value.BuiltinType(value.PrimitiveString)
+	stringType := value.BuiltinString
 	list, err := builder.Reserve()
 	if err != nil {
 		t.Fatal(err)
@@ -198,28 +198,28 @@ func TestCanonicalProjectionRequestsAndOwnership(t *testing.T) {
 	}
 	for _, test := range []struct {
 		name                         string
-		primitive                    value.PrimitiveKind
+		primitive                    value.TypeID
 		lexical, canonical, identity string
 	}{
-		{"float exponent", value.PrimitiveFloat, "1e2", "1.0E2", "\x03\x1e1.0E2"},
-		{"float precision", value.PrimitiveFloat, "16777217", "1.6777216E7", "\x03\x1e1.6777216E7"},
-		{"float maximum", value.PrimitiveFloat, "3.4028235e38", "3.4028235E38", "\x03\x1e3.4028235E38"},
-		{"float subnormal", value.PrimitiveFloat, "1e-45", "1.0E-45", "\x03\x1e1.0E-45"},
-		{"float positive overflow", value.PrimitiveFloat, "1e39", "INF", "\x03\x1eINF"},
-		{"float negative overflow", value.PrimitiveFloat, "-1e39", "-INF", "\x03\x1e-INF"},
-		{"float positive underflow", value.PrimitiveFloat, "1e-50", "0.0E0", "\x03\x1e0.0E0"},
-		{"float negative underflow", value.PrimitiveFloat, "-1e-50", "0.0E0", "\x03\x1e0.0E0"},
-		{"double precision", value.PrimitiveDouble, "16777217", "1.6777217E7", "\x04\x1e1.6777217E7"},
-		{"negative zero", value.PrimitiveDouble, "-0", "0.0E0", "\x04\x1e0.0E0"},
-		{"infinity", value.PrimitiveDouble, "INF", "INF", "\x04\x1eINF"},
-		{"not a number", value.PrimitiveDouble, "NaN", "NaN", "\x04\x1eNaN"},
-		{"date", value.PrimitiveDate, "2000-02-29+00:00", "2000-02-29Z", "\x08\x1e2000-02-29Z"},
-		{"dateTime", value.PrimitiveDateTime, "2000-02-29T00:30:00.1200+01:00", "2000-02-28T23:30:00.12Z", "\x06\x1e2000-02-28T23:30:00.12Z"},
+		{"float exponent", value.BuiltinFloat, "1e2", "1.0E2", "\x03\x1e1.0E2"},
+		{"float precision", value.BuiltinFloat, "16777217", "1.6777216E7", "\x03\x1e1.6777216E7"},
+		{"float maximum", value.BuiltinFloat, "3.4028235e38", "3.4028235E38", "\x03\x1e3.4028235E38"},
+		{"float subnormal", value.BuiltinFloat, "1e-45", "1.0E-45", "\x03\x1e1.0E-45"},
+		{"float positive overflow", value.BuiltinFloat, "1e39", "INF", "\x03\x1eINF"},
+		{"float negative overflow", value.BuiltinFloat, "-1e39", "-INF", "\x03\x1e-INF"},
+		{"float positive underflow", value.BuiltinFloat, "1e-50", "0.0E0", "\x03\x1e0.0E0"},
+		{"float negative underflow", value.BuiltinFloat, "-1e-50", "0.0E0", "\x03\x1e0.0E0"},
+		{"double precision", value.BuiltinDouble, "16777217", "1.6777217E7", "\x04\x1e1.6777217E7"},
+		{"negative zero", value.BuiltinDouble, "-0", "0.0E0", "\x04\x1e0.0E0"},
+		{"infinity", value.BuiltinDouble, "INF", "INF", "\x04\x1eINF"},
+		{"not a number", value.BuiltinDouble, "NaN", "NaN", "\x04\x1eNaN"},
+		{"date", value.BuiltinDate, "2000-02-29+00:00", "2000-02-29Z", "\x08\x1e2000-02-29Z"},
+		{"dateTime", value.BuiltinDateTime, "2000-02-29T00:30:00.1200+01:00", "2000-02-28T23:30:00.12Z", "\x06\x1e2000-02-28T23:30:00.12Z"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			for _, needs := range []value.Needs{0, value.NeedCanonical, value.NeedIdentity, value.NeedCanonical | value.NeedIdentity} {
 				for _, bytes := range []bool{false, true} {
-					id := value.BuiltinType(test.primitive)
+					id := test.primitive
 					var got value.Value
 					if bytes {
 						raw := []byte(test.lexical)
@@ -243,8 +243,8 @@ func TestCanonicalProjectionRequestsAndOwnership(t *testing.T) {
 
 func TestCanonicalProjectionClearsRejectedUnionMember(t *testing.T) {
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	first := completeCanonicalProjectionType(t, builder, atomicFacetType(value.PrimitiveFloat, boundFacet("2")))
-	stringType := value.BuiltinType(value.PrimitiveString)
+	first := completeCanonicalProjectionType(t, builder, atomicFacetType(value.BuiltinFloat, boundFacet("2")))
+	stringType := value.BuiltinString
 	union := completeCanonicalProjectionType(t, builder, value.TypeText{
 		Base: value.NoType, ListItem: value.NoType,
 		Union: []value.TypeID{first, stringType},
@@ -275,7 +275,7 @@ func TestCanonicalProjectionClearsRejectedUnionMember(t *testing.T) {
 func TestCanonicalProjectionRetainsFloatListEnumeration(t *testing.T) {
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	id := completeCanonicalProjectionType(t, builder, value.TypeText{
-		Base: value.NoType, ListItem: value.BuiltinType(value.PrimitiveFloat),
+		Base: value.NoType, ListItem: value.BuiltinFloat,
 		Facets: value.FacetText{Enumeration: []value.LiteralText{{Lexical: "1 2"}}},
 	})
 	program, err := value.SealAll(builder)

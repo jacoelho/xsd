@@ -1,9 +1,5 @@
 package schema
 
-import (
-	"slices"
-)
-
 // contentModelAnalysis is the bounded owner of content-model emptiability,
 // count-range, continuation, start-set, termless, substitution-name, and
 // particle-overlap facts.
@@ -437,17 +433,13 @@ func (a *contentModelAnalysis) acceptedNames(id ElementID) (particleAcceptedName
 		ordered: []QName{name},
 		byName:  map[QName]struct{}{name: {}},
 	}
-	collector := particleAcceptedNameCollector{analysis: a, accepted: &accepted}
+	collector := particleAcceptedNameCollector{analysis: a, accepted: &accepted, head: id}
 	a.rt.Substitutions.forEachEntryByName(id, collector.collect)
 	if collector.err != nil {
 		return particleAcceptedNames{}, collector.err
 	}
-	members := accepted.ordered[1:]
-	at, _ := slices.BinarySearchFunc(members, name, func(member, head QName) int {
-		return compareQNameText(&a.rt.Names, member, head)
-	})
-	copy(accepted.ordered, members[:at])
-	accepted.ordered[at] = name
+	copy(accepted.ordered, accepted.ordered[1:1+collector.before])
+	accepted.ordered[collector.before] = name
 	a.names[id] = accepted
 	return accepted, nil
 }
@@ -479,6 +471,10 @@ type particleAcceptedNameCollector struct {
 	err      error
 	analysis *contentModelAnalysis
 	accepted *particleAcceptedNames
+	head     ElementID
+	// before counts the collected members whose names sort before that of
+	// head.
+	before int
 }
 
 func (c *particleAcceptedNameCollector) collect(entry rawSubstitutionEntry) bool {
@@ -492,6 +488,9 @@ func (c *particleAcceptedNameCollector) collect(entry rawSubstitutionEntry) bool
 	if _, exists := c.accepted.byName[entry.name]; !exists {
 		c.accepted.ordered = append(c.accepted.ordered, entry.name)
 		c.accepted.byName[entry.name] = struct{}{}
+		if !c.analysis.rt.Substitutions.namedBefore(c.head, entry.member) {
+			c.before++
+		}
 	}
 	return true
 }

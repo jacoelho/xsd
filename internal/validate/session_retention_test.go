@@ -144,6 +144,7 @@ func retentionSchema() string {
         <xs:element ref="scoped"/>
         <xs:element name="namespaces"/>
         <xs:element name="bad" type="xs:int"/>
+        <xs:any namespace="##other" processContents="lax"/>
       </xs:choice>
       <xs:attribute name="big" type="xs:string"/>
     </xs:complexType>
@@ -169,6 +170,12 @@ func retentionDocuments(count, bufferBytes int) []retentionDocument {
 	}
 	deep.WriteString(strings.Repeat("</deep>", depth))
 	deep.WriteString("</root>")
+
+	var undeclared strings.Builder
+	undeclared.WriteString(`<root xmlns:u="urn:undeclared">`)
+	undeclared.WriteString(strings.Repeat("<u:nested>", depth))
+	undeclared.WriteString(strings.Repeat("</u:nested>", depth))
+	undeclared.WriteString("</root>")
 
 	var typed strings.Builder
 	typed.WriteString(`<root xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">`)
@@ -218,6 +225,11 @@ func retentionDocuments(count, bufferBytes int) []retentionDocument {
 				MaxIdentityScopes:  2 * depth,
 				MaxIdentityEntries: 4 * depth,
 			},
+		},
+		{
+			name: "undeclared namespace",
+			text: undeclared.String(),
+			opts: Options{MaxInstanceDepth: depth + 1},
 		},
 		{name: "typed", text: typed.String()},
 		{

@@ -3,6 +3,7 @@ package schema
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"slices"
@@ -55,7 +56,7 @@ func TestTargetContextViewsShareSemanticSourceArena(t *testing.T) {
 	if commonViews[0].doc.root != commonViews[1].doc.root {
 		t.Fatal("chameleon views do not share one source tree")
 	}
-	if commonViews[0].viewKey == commonViews[1].viewKey {
+	if nodeKey(commonViews[0], commonViews[0].doc.root) == nodeKey(commonViews[1], commonViews[1].doc.root) {
 		t.Fatal("chameleon views lost effective-context identity")
 	}
 }
@@ -273,14 +274,15 @@ func TestSchemaSetAggregateByteLimitBoundsCurrentRead(t *testing.T) {
 	}
 }
 
-func TestSchemaSetAggregateByteLimitChargesInMemoryRepeatsOnce(t *testing.T) {
+func TestSchemaSetAggregateByteLimitChargesOneInMemoryValueOnceAcrossResolvers(t *testing.T) {
 	t.Parallel()
 
 	rootData := []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:include schemaLocation="shared.xsd"/></xs:schema>`)
 	childData := []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`)
+	shared := source.Bytes("shared.xsd", childData)
 	resolverFor := func() source.Resolver {
 		return func(_, _ string) (source.Source, error) {
-			return source.Bytes("shared.xsd", childData), nil
+			return shared, nil
 		}
 	}
 	sources := []source.Source{
@@ -309,7 +311,7 @@ func TestSchemaSetAggregateByteLimitSameIdentityDescriptors(t *testing.T) {
 		sources []source.Source
 		want    int64
 	}{
-		{"bytes", []source.Source{source.Bytes("dir/../schema.xsd", data), source.Bytes("schema.xsd", data)}, int64(len(data))},
+		{"bytes", []source.Source{source.Bytes("dir/../schema.xsd", data), source.Bytes("schema.xsd", data)}, int64(2 * len(data))},
 		{"opener", []source.Source{opener("dir/../schema.xsd"), opener("schema.xsd")}, int64(2 * len(data))},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -736,5 +738,53 @@ func TestSchemaReaderFailuresKeepTheirPlane(t *testing.T) {
 	_, err = Compile(Options{}, []source.Source{failing})
 	if xerr, ok := errors.AsType[*xsderrors.Error](err); !ok || xerr.Code() != xsderrors.CodeSchemaRead || !errors.Is(err, readErr) {
 		t.Fatalf("Compile(failing reader) error = %v, want schema.read with cause", err)
+	}
+}
+
+func TestSourceNamespacesAreEqualExactlyForEqualNamesOnBothSidesOfTheLinearLimit(t *testing.T) {
+	t.Parallel()
+
+	for _, distinct := range []int{1, declaredTargetLinearLimit, declaredTargetLinearLimit + 1, 3 * declaredTargetLinearLimit} {
+		var documents []schemaSetDocument
+		document := func(target string, imports ...string) {
+			doc := &schemaDocument{defaults: schemaDefaults{TargetNamespace: target}}
+			for _, namespace := range imports {
+				doc.references = append(doc.references, schemaReference{kind: schemaReferenceImport, namespace: namespace})
+			}
+			documents = append(documents, schemaSetDocument{doc: doc})
+		}
+		document("", "", "urn:undeclared", "urn:0")
+		for round := range 2 {
+			for i := range distinct {
+				document(fmt.Sprintf("urn:%d", i), fmt.Sprintf("urn:%d", (i+round)%distinct))
+			}
+		}
+		numberSourceNamespaces(documents)
+
+		if got := documents[0].declared; got != 0 {
+			t.Fatalf("%d namespaces: a document without targetNamespace has %d, want 0", distinct, got)
+		}
+		references := documents[0].doc.references
+		if references[0].namespaceNumber != 0 || references[1].namespaceNumber != undeclaredSourceNamespace || references[2].namespaceNumber != documents[1].declared {
+			t.Fatalf("%d namespaces: imports of no namespace, an undeclared one and urn:0 have %d, %d and %d, want 0, %d and %d",
+				distinct, references[0].namespaceNumber, references[1].namespaceNumber, references[2].namespaceNumber, undeclaredSourceNamespace, documents[1].declared)
+		}
+		for i := range documents {
+			a := documents[i]
+			if got := sourceNamespaceName(documents, a.declared); got != a.doc.defaults.TargetNamespace {
+				t.Fatalf("%d namespaces: the name of the namespace of document %d = %q, want %q", distinct, i, got, a.doc.defaults.TargetNamespace)
+			}
+			for j := range documents {
+				b := documents[j]
+				if same := a.doc.defaults.TargetNamespace == b.doc.defaults.TargetNamespace; (a.declared == b.declared) != same {
+					t.Fatalf("%d namespaces: documents %d and %d declare %q and %q and have %d and %d", distinct, i, j, a.doc.defaults.TargetNamespace, b.doc.defaults.TargetNamespace, a.declared, b.declared)
+				}
+				for _, reference := range b.doc.references {
+					if same := a.doc.defaults.TargetNamespace == reference.namespace; (a.declared == reference.namespaceNumber) != same {
+						t.Fatalf("%d namespaces: document %d declares %q (%d) and an import of document %d names %q (%d)", distinct, i, a.doc.defaults.TargetNamespace, a.declared, j, reference.namespace, reference.namespaceNumber)
+					}
+				}
+			}
+		}
 	}
 }

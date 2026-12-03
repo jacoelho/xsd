@@ -86,9 +86,8 @@ func (c *compiler) compileElementByQName(q QName) (result ElementID, err error) 
 		}
 		return id, nil
 	}
-	label := c.rt.formatName(q)
 	if !exists {
-		return 0, schemaComponentMissingError(schemaComponentElement, label)
+		return 0, schemaComponentMissingError(schemaComponentElement, c.rt.formatName(q))
 	}
 	scope, err := c.enterComponent(raw.sourceNode())
 	if err != nil {
@@ -288,7 +287,7 @@ func (c *compiler) validateElementValueConstraints(decl *elementDecl, n *schemaN
 	if err = validateValueConstraintIdentity(&c.rt, simpleID, constraint, valueConstraintOwnerElementDeclaration); err != nil {
 		return schemaValueError(c.limits, xsderrors.CodeSchemaInvalidAttribute, "invalid element value constraint", err)
 	}
-	validated, err := c.validateValueConstraint(simpleID, constraint, schemaQNameResolver(n), decl.Name, "element")
+	validated, err := c.validateValueConstraint(simpleID, constraint, n, decl.Name, "element")
 	if err != nil {
 		return err
 	}
@@ -302,9 +301,8 @@ func (c *compiler) validateElementValueConstraints(decl *elementDecl, n *schemaN
 func mixedContentConstraint(constraint *valueConstraint) *valueConstraint {
 	lexical := constraint.Lexical
 	return &valueConstraint{
-		Lexical:   lexical,
-		Canonical: lexical,
-		Value:     value.NewUntypedValue(lexical),
-		Fixed:     constraint.Fixed,
+		Lexical: lexical,
+		Value:   value.NewUntypedValue(lexical),
+		Fixed:   constraint.Fixed,
 	}
 }

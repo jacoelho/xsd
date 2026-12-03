@@ -1,9 +1,22 @@
 package xsdregex
 
 import (
+	"math"
 	"slices"
 	"testing"
 )
+
+// unboundedSets returns a budget no set operation of a test exhausts.
+func unboundedSets() *buildBudget {
+	return &buildBudget{remaining: math.MaxUint64}
+}
+
+func mustSet(set rangeSet, ok bool) rangeSet { //nolint:revive // ok is the second result of a set operation, not a mode of this helper.
+	if !ok {
+		panic("set operation exhausted an unbounded budget")
+	}
+	return set
+}
 
 func TestUnionMany(t *testing.T) {
 	t.Parallel()
@@ -38,7 +51,7 @@ func TestUnionMany(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			got := unionMany(test.sets...)
+			got := mustSet(unionMany(test.sets, unboundedSets()))
 			if !slices.Equal(got.ranges, test.want) {
 				t.Fatalf("unionMany() = %v, want %v", got.ranges, test.want)
 			}
@@ -52,12 +65,13 @@ func TestUnionManyRepeatedRangesKeepsTemporaryAllocationsBounded(t *testing.T) {
 	for i := range sets {
 		sets[i] = base
 	}
-	got := unionMany(sets...)
+	got := mustSet(unionMany(sets, unboundedSets()))
 	if !slices.Equal(got.ranges, base.ranges) {
 		t.Fatalf("repeated union has %d ranges, want %d", len(got.ranges), len(base.ranges))
 	}
+	budget := unboundedSets()
 	allocations := testing.AllocsPerRun(5, func() {
-		_ = unionMany(sets...)
+		_, _ = unionMany(sets, budget)
 	})
 	if allocations > 64 {
 		t.Fatalf("repeated union allocations = %v, want bounded temporary storage", allocations)

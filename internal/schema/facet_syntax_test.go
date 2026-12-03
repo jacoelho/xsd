@@ -13,42 +13,38 @@ import (
 func TestValidateFacetSource(t *testing.T) {
 	t.Parallel()
 
-	stringType := facetSource{
-		Variety:   value.Atomic,
-		Primitive: value.PrimitiveString,
-	}
-	booleanType := facetSource{
-		Variety:   value.Atomic,
-		Primitive: value.PrimitiveBoolean,
-	}
-
+	builder := value.NewBuilder(value.BuilderOptions{})
 	tests := []struct {
 		name        string
-		source      facetSource
+		base        SimpleTypeID
+		local       string
 		want        value.FacetMask
 		wantMessage string
 	}{
 		{
 			name:        "rejects facet not allowed for type",
-			source:      facetSource{Local: "length", Variety: booleanType.Variety, Primitive: booleanType.Primitive},
+			base:        value.BuiltinBoolean,
+			local:       "length",
 			wantMessage: "facet length is not allowed",
 		},
 		{
-			name:   "admits allowed facet",
-			source: facetSource{Local: "length", Variety: stringType.Variety, Primitive: stringType.Primitive},
-			want:   value.FacetLength,
+			name:  "admits allowed facet",
+			base:  value.BuiltinString,
+			local: "length",
+			want:  value.FacetLength,
 		},
 		{
-			name:   "admits another allowed facet",
-			source: facetSource{Local: "pattern", Variety: booleanType.Variety, Primitive: booleanType.Primitive},
-			want:   value.FacetPattern,
+			name:  "admits another allowed facet",
+			base:  value.BuiltinBoolean,
+			local: "pattern",
+			want:  value.FacetPattern,
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			got, err := validateFacetSource(tt.source)
+			got, err := validateFacetSource(builder, tt.base, tt.local)
 			if tt.wantMessage != "" {
 				expectSchemaFacetMessage(t, err, tt.wantMessage)
 				return
@@ -60,6 +56,15 @@ func TestValidateFacetSource(t *testing.T) {
 				t.Fatalf("validateFacetSource() = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestValidateFacetSourceRejectsUncompletedBase(t *testing.T) {
+	t.Parallel()
+
+	_, err := validateFacetSource(value.NewBuilder(value.BuilderOptions{}), value.NoType, "length")
+	if diag, ok := errors.AsType[*xsderrors.Error](err); !ok || diag.Code() != xsderrors.CodeInternalInvariant {
+		t.Fatalf("validateFacetSource() error = %v, want an internal invariant", err)
 	}
 }
 

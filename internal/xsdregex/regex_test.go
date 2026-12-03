@@ -315,7 +315,7 @@ func TestExactMaxUint64RepeatIsNotTheUnboundedForm(t *testing.T) {
 	t.Parallel()
 	parseRepeat := func(t *testing.T, source string) *node {
 		t.Helper()
-		p := parser{source: []rune(source), limits: fixedCompileLimits}
+		p := newParser([]rune(source), fixedCompileLimits)
 		root, err := p.parse()
 		if err != nil {
 			t.Fatal(err)
@@ -515,7 +515,7 @@ func TestCompileRetainedRangeLimit(t *testing.T) {
 
 func TestParserCachesRepeatedSetEscapes(t *testing.T) {
 	t.Parallel()
-	p := parser{source: []rune(`\p{L}\p{L}\w\w`), limits: fixedCompileLimits}
+	p := newParser([]rune(`\p{L}\p{L}\w\w`), fixedCompileLimits)
 	root, err := p.parse()
 	if err != nil {
 		t.Fatal(err)
@@ -556,7 +556,7 @@ func TestParserCategoryCacheCoversClosedVocabulary(t *testing.T) {
 		source.WriteByte('}')
 	}
 	source.WriteString(`\P{L}\p{L}`)
-	p := parser{source: []rune(source.String()), limits: fixedCompileLimits}
+	p := newParser([]rune(source.String()), fixedCompileLimits)
 	root, err := p.parse()
 	if err != nil {
 		t.Fatal(err)

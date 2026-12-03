@@ -79,9 +79,8 @@ const (
 	identityNameQName
 )
 
-// internIdentityName interns the names of syntax into names.
-func internIdentityName(names *nameTable, syntax identityNameSyntax) (identityStep, error) {
-	interner := newNameInterner(names)
+// internIdentityName interns the names of syntax.
+func internIdentityName(interner nameInterner, syntax identityNameSyntax) (identityStep, error) {
 	switch syntax.kind {
 	case identityNameNamespace:
 		ns, err := interner.InternNamespace(syntax.namespace)
@@ -154,9 +153,9 @@ func (s identityXPathSyntax) branchAt(at int) (identityBranchItems, error) {
 	return branch, nil
 }
 
-// selectorPaths interns the name tests of s, a selector, into table and
-// returns its paths.
-func (s identityXPathSyntax) selectorPaths(table *nameTable) ([]identityPath, error) {
+// selectorPaths interns the name tests of s, a selector, and returns its
+// paths.
+func (s identityXPathSyntax) selectorPaths(interner nameInterner) ([]identityPath, error) {
 	paths := make([]identityPath, s.branches())
 	next := 0
 	for i := range paths {
@@ -167,7 +166,7 @@ func (s identityXPathSyntax) selectorPaths(table *nameTable) ([]identityPath, er
 		if branch.attribute {
 			return nil, xsderrors.InternalInvariant("identity selector branch ends in an attribute", nil)
 		}
-		steps, err := internIdentitySteps(table, branch.names)
+		steps, err := internIdentitySteps(interner, branch.names)
 		if err != nil {
 			return nil, err
 		}
@@ -177,9 +176,8 @@ func (s identityXPathSyntax) selectorPaths(table *nameTable) ([]identityPath, er
 	return paths, nil
 }
 
-// fieldPaths interns the name tests of s, a field, into table and returns its
-// paths.
-func (s identityXPathSyntax) fieldPaths(table *nameTable) ([]identityFieldPath, error) {
+// fieldPaths interns the name tests of s, a field, and returns its paths.
+func (s identityXPathSyntax) fieldPaths(interner nameInterner) ([]identityFieldPath, error) {
 	paths := make([]identityFieldPath, s.branches())
 	next := 0
 	for i := range paths {
@@ -190,12 +188,12 @@ func (s identityXPathSyntax) fieldPaths(table *nameTable) ([]identityFieldPath, 
 		names := branch.names
 		path := identityFieldPath{Descendant: branch.descendant, Attr: branch.attribute, Attribute: noIdentityStep()}
 		if branch.attribute {
-			if path.Attribute, err = internIdentityName(table, names[0]); err != nil {
+			if path.Attribute, err = internIdentityName(interner, names[0]); err != nil {
 				return nil, err
 			}
 			names = names[1:]
 		}
-		if path.Steps, err = internIdentitySteps(table, names); err != nil {
+		if path.Steps, err = internIdentitySteps(interner, names); err != nil {
 			return nil, err
 		}
 		paths[i] = path
@@ -204,14 +202,14 @@ func (s identityXPathSyntax) fieldPaths(table *nameTable) ([]identityFieldPath, 
 	return paths, nil
 }
 
-// internIdentitySteps interns the element step name tests names into table.
-func internIdentitySteps(table *nameTable, names []identityNameSyntax) ([]identityStep, error) {
+// internIdentitySteps interns the element step name tests names.
+func internIdentitySteps(interner nameInterner, names []identityNameSyntax) ([]identityStep, error) {
 	if len(names) == 0 {
 		return nil, nil
 	}
 	steps := make([]identityStep, len(names))
 	for i, name := range names {
-		step, err := internIdentityName(table, name)
+		step, err := internIdentityName(interner, name)
 		if err != nil {
 			return nil, err
 		}
@@ -258,7 +256,7 @@ func parseIdentityPathsInto(xpath string, resolver tagIdentityPrefixResolver, it
 		part, rest, more = strings.Cut(rest, "|")
 		part = lex.TrimXMLWhitespaceString(part)
 		if part == "" {
-			return nil, xsderrors.Schema(xsderrors.CodeSchemaIdentity, "identity selector XPath branch is empty", nil)
+			return nil, xsderrors.New(xsderrors.CodeSchemaIdentity, "identity selector XPath branch is empty", nil)
 		}
 		desc := false
 		if rest, ok := parseIdentityDescendantPrefix(part); ok {
@@ -308,7 +306,7 @@ func parseIdentityFieldPathsInto(xpath string, resolver tagIdentityPrefixResolve
 		part, rest, more = strings.Cut(rest, "|")
 		part = lex.TrimXMLWhitespaceString(part)
 		if part == "" {
-			return nil, xsderrors.Schema(xsderrors.CodeSchemaIdentity, "identity field XPath branch is empty", nil)
+			return nil, xsderrors.New(xsderrors.CodeSchemaIdentity, "identity field XPath branch is empty", nil)
 		}
 		var err error
 		if items, err = parseIdentityFieldPathBranch(part, resolver, items); err != nil {
@@ -325,7 +323,7 @@ func parseIdentityFieldPathBranch(part string, resolver tagIdentityPrefixResolve
 		part = rest
 	}
 	if part == "" {
-		return nil, xsderrors.Schema(xsderrors.CodeSchemaIdentity, "identity field XPath branch is empty", nil)
+		return nil, xsderrors.New(xsderrors.CodeSchemaIdentity, "identity field XPath branch is empty", nil)
 	}
 	attribute, err := parseIdentityFieldAttribute(part, resolver)
 	if err != nil {
@@ -351,19 +349,19 @@ type identityFieldAttribute struct {
 
 func parseIdentityFieldAttribute(part string, resolver tagIdentityPrefixResolver) (identityFieldAttribute, error) {
 	if strings.HasPrefix(part, "/") {
-		return identityFieldAttribute{}, xsderrors.Schema(xsderrors.CodeSchemaIdentity, "invalid identity field XPath "+diagnostictext.Quote(part), nil)
+		return identityFieldAttribute{}, xsderrors.New(xsderrors.CodeSchemaIdentity, "invalid identity field XPath "+diagnostictext.Quote(part), nil)
 	}
 	elementPath, step := splitIdentityLastStep(part)
 	if name, ok := strings.CutPrefix(step, "@"); ok {
 		if name == "" {
-			return identityFieldAttribute{}, xsderrors.Schema(xsderrors.CodeSchemaIdentity, "invalid identity field XPath "+diagnostictext.Quote(part), nil)
+			return identityFieldAttribute{}, xsderrors.New(xsderrors.CodeSchemaIdentity, "invalid identity field XPath "+diagnostictext.Quote(part), nil)
 		}
 		attrName, err := parseIdentityNameSyntax(name, resolver)
 		return identityFieldAttribute{elementPath: elementPath, name: attrName, present: true}, err
 	}
 	name, ok := parseIdentityAxisStep(step, "attribute")
 	if ok && name == "" {
-		return identityFieldAttribute{}, xsderrors.Schema(xsderrors.CodeSchemaIdentity, "invalid identity field XPath "+diagnostictext.Quote(part), nil)
+		return identityFieldAttribute{}, xsderrors.New(xsderrors.CodeSchemaIdentity, "invalid identity field XPath "+diagnostictext.Quote(part), nil)
 	}
 	if !ok {
 		return identityFieldAttribute{elementPath: part}, nil
@@ -441,10 +439,10 @@ func parseIdentityStepNames(path string, resolver tagIdentityPrefixResolver, nam
 
 func validateIdentityElementPath(path string) error {
 	if strings.Contains(path, "@") {
-		return xsderrors.Schema(xsderrors.CodeSchemaIdentity, "invalid identity XPath "+diagnostictext.Quote(path), nil)
+		return xsderrors.New(xsderrors.CodeSchemaIdentity, "invalid identity XPath "+diagnostictext.Quote(path), nil)
 	}
 	if strings.ContainsAny(path, "[]()") || strings.HasPrefix(path, "/") || strings.HasSuffix(path, "/") {
-		return xsderrors.Schema(xsderrors.CodeSchemaIdentity, "invalid identity XPath "+diagnostictext.Quote(path), nil)
+		return xsderrors.New(xsderrors.CodeSchemaIdentity, "invalid identity XPath "+diagnostictext.Quote(path), nil)
 	}
 	return nil
 }
@@ -452,7 +450,7 @@ func validateIdentityElementPath(path string) error {
 func parseIdentityElementStep(part string, resolver tagIdentityPrefixResolver) (identityNameSyntax, bool, error) {
 	part = lex.TrimXMLWhitespaceString(part)
 	if part == "" {
-		return identityNameSyntax{}, false, xsderrors.Schema(xsderrors.CodeSchemaIdentity, "invalid identity XPath step", nil)
+		return identityNameSyntax{}, false, xsderrors.New(xsderrors.CodeSchemaIdentity, "invalid identity XPath step", nil)
 	}
 	if strings.Contains(part, "::") {
 		name, err := parseIdentityChildAxisStep(part)
@@ -471,10 +469,10 @@ func parseIdentityElementStep(part string, resolver tagIdentityPrefixResolver) (
 func parseIdentityChildAxisStep(part string) (string, error) {
 	name, ok := parseIdentityAxisStep(part, "child")
 	if !ok {
-		return "", xsderrors.Schema(xsderrors.CodeSchemaIdentity, "invalid identity XPath step "+diagnostictext.Quote(part), nil)
+		return "", xsderrors.New(xsderrors.CodeSchemaIdentity, "invalid identity XPath step "+diagnostictext.Quote(part), nil)
 	}
 	if name == "" || name == "." {
-		return "", xsderrors.Schema(xsderrors.CodeSchemaIdentity, "invalid identity XPath step child::", nil)
+		return "", xsderrors.New(xsderrors.CodeSchemaIdentity, "invalid identity XPath step child::", nil)
 	}
 	return name, nil
 }
@@ -500,7 +498,7 @@ func parseIdentityQNamePrefixWildcard(lexical string) (string, bool, error) {
 		return "", false, nil
 	}
 	if prefix == "" || !lex.IsNCName(prefix) {
-		return "", true, xsderrors.Schema(xsderrors.CodeSchemaReference, invalidQNameMessagePrefix+diagnostictext.Quote(lexical), nil)
+		return "", true, xsderrors.New(xsderrors.CodeSchemaReference, invalidQNameMessagePrefix+diagnostictext.Quote(lexical), nil)
 	}
 	return prefix, true, nil
 }

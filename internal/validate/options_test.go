@@ -2,6 +2,7 @@ package validate
 
 import (
 	"errors"
+	"math"
 	"strings"
 	"testing"
 
@@ -66,6 +67,18 @@ func TestNormalizeOptionsUsesFiniteDefaults(t *testing.T) {
 	}
 	if limits != want {
 		t.Fatalf("limits = %+v, want %+v", limits, want)
+	}
+}
+
+func TestNormalizeOptionsCapsIdentityEntriesAt32BitIndexes(t *testing.T) {
+	for _, entries := range []int{math.MaxInt32 - 1, math.MaxInt32, math.MaxInt} {
+		limits, err := NormalizeOptions(Options{MaxIdentityEntries: entries})
+		if err != nil {
+			t.Fatalf("NormalizeOptions(MaxIdentityEntries: %d) error = %v", entries, err)
+		}
+		if want := min(entries, math.MaxInt32); limits.IdentityEntries != want {
+			t.Fatalf("NormalizeOptions(MaxIdentityEntries: %d).IdentityEntries = %d, want %d", entries, limits.IdentityEntries, want)
+		}
 	}
 }
 

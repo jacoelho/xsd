@@ -1,0 +1,26 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:p="urn:p" targetNamespace="urn:p">
+  <xs:complexType name="base"/>
+  <xs:complexType name="defaulted">
+    <xs:complexContent>
+      <xs:extension base="p:base">
+        <xs:attribute name="k" type="xs:string" default="one"/>
+        <xs:attribute name="unnamed" type="xs:string" default="one"/>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+  <xs:element name="root">
+    <xs:complexType>
+      <xs:choice minOccurs="0" maxOccurs="unbounded">
+        <xs:element name="typed" type="p:base"/>
+        <xs:element name="fixed">
+          <xs:complexType>
+            <xs:attribute name="f" type="xs:string" fixed="one"/>
+            <xs:attribute name="unnamed" type="xs:string" default="one"/>
+          </xs:complexType>
+        </xs:element>
+      </xs:choice>
+    </xs:complexType>
+    <xs:key name="typedKey"><xs:selector xpath="typed"/><xs:field xpath="@k"/></xs:key>
+    <xs:unique name="fixedUnique"><xs:selector xpath="fixed"/><xs:field xpath="@f"/></xs:unique>
+  </xs:element>
+</xs:schema>

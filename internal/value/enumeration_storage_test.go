@@ -40,8 +40,8 @@ func TestBuilderChargesRetainedEnumerationLiterals(t *testing.T) {
 		name    string
 		base    value.TypeID
 	}{
-		{name: "string", base: value.BuiltinType(value.PrimitiveString), lexical: func(i int) string { return fmt.Sprintf("v%06d", i) }},
-		{name: "decimal", base: value.BuiltinType(value.PrimitiveDecimal), lexical: func(i int) string { return strconv.Itoa(1_000_000 + i) }},
+		{name: "string", base: value.BuiltinString, lexical: func(i int) string { return fmt.Sprintf("v%06d", i) }},
+		{name: "decimal", base: value.BuiltinDecimal, lexical: func(i int) string { return strconv.Itoa(1_000_000 + i) }},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -83,7 +83,7 @@ func TestBuilderChargesAnEnumerationLiteralItsDocumentedWeight(t *testing.T) {
 	for i := range texts {
 		texts[i] = value.LiteralText{Lexical: "a"}
 	}
-	text := value.BuiltinType(value.PrimitiveString)
+	text := value.BuiltinString
 	if _, err := sealedEnumeration(slot+literals*96-1, text, texts); !errors.Is(err, value.ErrStorageLimit) {
 		t.Fatalf("%d one-byte literals under %d bytes each: error = %v, want ErrStorageLimit", literals, 96, err)
 	}

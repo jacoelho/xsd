@@ -331,8 +331,20 @@ const (
 	nameSubsequentPosition
 )
 
+func (k nameKind) admitsColon() bool {
+	return k == xmlName
+}
+
+func (k nameKind) acceptsASCIIStart(c byte) bool {
+	return IsASCIINCNameStart(c) || c == ':' && k.admitsColon()
+}
+
+func (k nameKind) acceptsASCIIChar(c byte) bool {
+	return IsASCIINCNameChar(c) || c == ':' && k.admitsColon()
+}
+
 func (k nameKind) acceptsRune(r rune, position namePosition) bool {
-	if k == ncName && r == ':' {
+	if r == ':' && !k.admitsColon() {
 		return false
 	}
 	if position == nameFirstPosition {
@@ -398,14 +410,14 @@ func isNameBytes(b []byte, kind nameKind) bool {
 	if b[0] >= utf8.RuneSelf {
 		return isNameBytesUnicode(b, kind, nameFirstPosition)
 	}
-	if !kind.acceptsASCII(b[0], nameFirstPosition) {
+	if !kind.acceptsASCIIStart(b[0]) {
 		return false
 	}
 	for i := 1; i < len(b); i++ {
 		if b[i] >= utf8.RuneSelf {
 			return isNameBytesUnicode(b[i:], kind, nameSubsequentPosition)
 		}
-		if !kind.acceptsASCII(b[i], nameSubsequentPosition) {
+		if !kind.acceptsASCIIChar(b[i]) {
 			return false
 		}
 	}
@@ -425,19 +437,6 @@ func isNameBytesUnicode(b []byte, kind nameKind, position namePosition) bool {
 		b = b[size:]
 	}
 	return true
-}
-
-func (k nameKind) acceptsASCII(c byte, position namePosition) bool {
-	if k == ncName {
-		if position == nameFirstPosition {
-			return IsASCIINCNameStart(c)
-		}
-		return IsASCIINCNameChar(c)
-	}
-	if position == nameFirstPosition {
-		return isASCIIXMLNameStart(c)
-	}
-	return IsASCIIXMLNameChar(c)
 }
 
 // IsNMTOKENBytes reports whether b is an XML NMTOKEN.

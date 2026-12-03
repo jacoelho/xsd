@@ -9,7 +9,6 @@ import javax.xml.validation.Validator;
 import org.apache.xerces.impl.Version;
 import org.apache.xerces.impl.XMLEntityManager;
 import org.apache.xerces.jaxp.validation.XMLSchemaFactory;
-import org.w3c.dom.ls.LSInput;
 import org.w3c.dom.ls.LSResourceResolver;
 import org.xml.sax.ErrorHandler;
 import org.xml.sax.SAXException;
@@ -81,14 +80,7 @@ public final class XercesOracle {
     }
 
     private static void emit(String verdict, String message) {
-        String clean = message == null ? "" : visible(message.strip());
-        System.out.println(Version.getVersion() + "\t" + verdict + "\t" + clean);
-    }
-
-    // Keeps CR, LF and TAB distinguishable in a one-line row: they are the discriminator in
-    // end-of-line and whitespace cases.
-    private static String visible(String s) {
-        return s.replace("\r", "\u240D").replace("\n", "\u240A").replace("\t", "\u2409");
+        System.out.println(Version.getVersion() + "\t" + verdict + "\t" + (message == null ? "" : message));
     }
 
     // The first warning often names the root cause, such as an unreadable include.
@@ -115,7 +107,10 @@ public final class XercesOracle {
             if (reportBlocked()) return;
             emit("schema-invalid", withWarning(schemaDiag.error != null ? schemaDiag.error : e.getMessage(), schemaDiag));
             return;
-        } catch (RuntimeException e) {
+        } catch (Throwable e) {
+            // Throwable, not Exception: Xerces-J overflows the stack on a deep content model
+            // and exhausts the heap on a large one, and an Error left uncaught ends the
+            // process with a stack trace in place of a row.
             if (!reportBlocked()) emit("error", e.toString());
             return;
         }
@@ -138,7 +133,7 @@ public final class XercesOracle {
             if (reportBlocked()) return;
             emit("invalid", withWarning(instanceDiag.error != null ? instanceDiag.error : e.getMessage(), instanceDiag));
             return;
-        } catch (Exception e) {
+        } catch (Throwable e) {
             if (!reportBlocked()) emit("error", e.toString());
             return;
         }

@@ -10,8 +10,13 @@ import (
 	"github.com/jacoelho/xsd/internal/value"
 )
 
+// auditStringEnumerationSizes are the enumeration sizes
+// BenchmarkAuditStringEnumerationValidation measures; at these
+// BenchmarkEnumerationKindValidation leaves the same shape to it.
+var auditStringEnumerationSizes = []int{8, 32, 64, 512, 1024}
+
 func BenchmarkAuditStringEnumerationValidation(b *testing.B) {
-	for _, size := range []int{8, 32, 64, 512, 1024} {
+	for _, size := range auditStringEnumerationSizes {
 		for _, shape := range []string{"short", "commonprefix"} {
 			program, id, values := auditStringEnumerationProgram(b, size, shape)
 			for _, position := range []string{"first", "last", "miss"} {
@@ -133,7 +138,7 @@ func BenchmarkAuditStringEnumerationCompile(b *testing.B) {
 						b.Fatalf("Reserve() error = %v", reserveErr)
 					}
 					if err := completeText(builder, reservedID, typeText{
-						Base: value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
+						Base: value.BuiltinString, ListItem: value.NoType,
 						Facets: facetText{Enumeration: literals},
 					}); err != nil {
 						b.Fatal(err)
@@ -156,7 +161,7 @@ func auditStringEnumerationProgram(tb testing.TB, size int, shape string) (*valu
 		tb.Fatalf("Reserve() error = %v", err)
 	}
 	err = completeText(builder, id, typeText{
-		Base: value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
+		Base: value.BuiltinString, ListItem: value.NoType,
 		Facets: facetText{Enumeration: auditStringLiteralTexts(values)},
 	})
 	if err != nil {
@@ -183,7 +188,7 @@ func auditBase64EnumerationProgram(tb testing.TB, payloadSize, groupSize int) (*
 		tb.Fatalf("Reserve() error = %v", err)
 	}
 	err = completeText(builder, id, typeText{
-		Base: value.BuiltinType(value.PrimitiveBase64Binary), ListItem: value.NoType,
+		Base: value.BuiltinBase64Binary, ListItem: value.NoType,
 		Facets: facetText{Enumeration: literals},
 	})
 	if err != nil {

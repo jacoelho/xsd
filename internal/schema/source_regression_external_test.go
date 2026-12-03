@@ -216,14 +216,18 @@ func newCommonGraph() commonGraph {
 }
 
 func (g commonGraph) bytesRoot() source.Source {
+	sources := make(map[string]source.Source, len(g.files))
+	for name, content := range g.files {
+		sources[name] = source.Bytes(name, []byte(content))
+	}
 	resolver := source.Resolver(func(_, location string) (source.Source, error) {
-		content, ok := g.files[location]
+		src, ok := sources[location]
 		if !ok {
 			return source.Source{}, xsderrors.ErrSchemaNotFound
 		}
-		return source.Bytes(location, []byte(content)), nil
+		return src, nil
 	})
-	return source.Bytes(g.root, []byte(g.files[g.root])).WithResolver(resolver)
+	return sources[g.root].WithResolver(resolver)
 }
 
 func (g commonGraph) openerRoot() source.Source {
@@ -239,7 +243,7 @@ func (g commonGraph) openerRoot() source.Source {
 	return opener(g.root).WithResolver(resolver)
 }
 
-func TestSchemaSourceBytesLedgerChargesInMemoryRepeatsOnce(t *testing.T) {
+func TestSchemaSourceBytesLedgerChargesPrebuiltInMemoryRepeatsOnce(t *testing.T) {
 	t.Parallel()
 	g := newCommonGraph()
 	for _, total := range []int64{g.distinct, g.distinct - 1} {
@@ -256,6 +260,70 @@ func TestSchemaSourceBytesLedgerChargesInMemoryRepeatsOnce(t *testing.T) {
 	}
 	_, err := schema.Compile(schema.Options{MaxSchemaSources: 21}, []source.Source{g.bytesRoot()})
 	expectSourceCode(t, err, xsderrors.CodeSchemaLimit)
+}
+
+func TestInMemorySourcePresentedAgainIsChargedUnlessItIsTheSameValue(t *testing.T) {
+	t.Parallel()
+	const includes = 16
+	types := []byte(`<xs:schema ` + sourceLedgerNS + `><xs:complexType name="T"><xs:sequence/></xs:complexType></xs:schema>`)
+	rootData := []byte(`<xs:schema ` + sourceLedgerNS + `>` + strings.Repeat(`<xs:include schemaLocation="types.xsd"/>`, includes) + `</xs:schema>`)
+	prebuilt := source.Bytes("types.xsd", types)
+	for _, test := range []struct {
+		name    string
+		resolve source.Resolver
+		charged int
+	}{
+		{
+			name:    "one value returned for every reference",
+			resolve: func(_, _ string) (source.Source, error) { return prebuilt, nil },
+			charged: len(rootData) + len(types),
+		},
+		{
+			name:    "a value built for every reference",
+			resolve: func(_, _ string) (source.Source, error) { return source.Bytes("types.xsd", types), nil },
+			charged: len(rootData) + includes*len(types),
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			compile := func(total int) error {
+				_, err := schema.Compile(schema.Options{MaxSchemaTotalBytes: int64(total)},
+					[]source.Source{source.Bytes("root.xsd", rootData).WithResolver(test.resolve)})
+				return err
+			}
+			if err := compile(test.charged); err != nil {
+				t.Fatalf("MaxSchemaTotalBytes=%d: %v, want the set to compile", test.charged, err)
+			}
+			err := compile(test.charged - 1)
+			diagnostic, ok := errors.AsType[*xsderrors.Error](err)
+			if !ok || diagnostic.Code() != xsderrors.CodeSchemaLimit || !strings.Contains(diagnostic.Message(), "MaxSchemaTotalBytes") {
+				t.Fatalf("MaxSchemaTotalBytes=%d: %v, want schema.limit naming MaxSchemaTotalBytes", test.charged-1, err)
+			}
+		})
+	}
+}
+
+func TestInMemorySourcePassedTwiceIsChargedOnce(t *testing.T) {
+	t.Parallel()
+	data := []byte(`<xs:schema ` + sourceLedgerNS + `/>`)
+	value := source.Bytes("schema.xsd", data)
+	miss := source.Resolver(func(_, _ string) (source.Source, error) { return source.Source{}, xsderrors.ErrSchemaNotFound })
+	for _, test := range []struct {
+		name    string
+		sources []source.Source
+	}{
+		{"the same value", []source.Source{value, value}},
+		{"a copy with a resolver", []source.Source{value, value.WithResolver(miss)}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			if _, err := schema.Compile(schema.Options{MaxSchemaTotalBytes: int64(len(data))}, slices.Clone(test.sources)); err != nil {
+				t.Fatalf("MaxSchemaTotalBytes=%d: %v, want the set to compile", len(data), err)
+			}
+			_, err := schema.Compile(schema.Options{MaxSchemaTotalBytes: int64(len(data) - 1)}, slices.Clone(test.sources))
+			expectSourceCode(t, err, xsderrors.CodeSchemaLimit)
+		})
+	}
 }
 
 // fileRoot writes the graph to disk and returns its root as a built-in file

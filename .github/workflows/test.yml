@@ -12,39 +12,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # The test job is a required status check, so it is skipped rather than
-  # filtered with paths-ignore: a skipped job reports success, while a workflow
-  # that never starts leaves the required check pending.
-  changes:
-    permissions:
-      contents: read
-    runs-on: ubuntu-latest
-    outputs:
-      code: ${{ steps.diff.outputs.code }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - id: diff
-        env:
-          EVENT: ${{ github.event_name }}
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: |
-          if { [ "$EVENT" != push ] && [ "$EVENT" != pull_request ]; } ||
-            ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            echo code=true >> "$GITHUB_OUTPUT"
-          elif git diff --name-only "$BASE...$HEAD" | grep -qv '\.md$'; then
-            echo code=true >> "$GITHUB_OUTPUT"
-          else
-            echo code=false >> "$GITHUB_OUTPUT"
-          fi
-
   test:
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -66,6 +34,8 @@ jobs:
           version: '0.13.10'
           enable-cache: 'false'
 
+      # A step that runs Go tests with timing rows runs alone, as the
+      # internal/timeratio package doc requires; these groups hold none.
       - parallel:
           - name: Staticcheck
             run: make staticcheck
@@ -73,17 +43,17 @@ jobs:
           - name: Lint
             run: make lint
 
-          - name: 32-bit tests
-            run: make test-32bit
+      - name: 32-bit tests
+        run: make test-32bit
+
+      - name: Native tests with race detection
+        run: make race
 
       - run: npm ci --prefix web/js
 
       - run: npm exec --prefix web/js -- playwright install --with-deps chromium
 
       - parallel:
-          - name: Native tests with race detection
-            run: make race
-
           - name: WASM tests
             run: make wasm-test
 

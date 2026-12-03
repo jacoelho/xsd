@@ -122,6 +122,7 @@ commits can be compared on the same harness:
 | Peak in-document heap, identity | `BenchmarkLargeIdentityPeakHeap` (`tests`) |
 | Retained compiled schema | `BenchmarkCompileRetainedContentModels` (`internal/schema`) |
 | Element start cycling 256 and 1,024 distinct element and attribute names | `BenchmarkSessionElementStartWideVocabulary`, `BenchmarkSessionElementStartVocabularyBeyondNameCache` (`internal/validate`) |
+| `xs:all` child step, and 1,000 empty elements of an `xs:all` type of 8, 512 and 4,096 terms | `BenchmarkSessionValidateAllContent`, `BenchmarkSessionValidateAllContentEnds` (`internal/validate`) |
 | Pattern matching per rune | `BenchmarkPatternStress` (`internal/xsdregex`) |
 | Pattern matching per value | `BenchmarkPatternValues`, `BenchmarkPatternValueRotation` (`internal/xsdregex`) |
 | Pattern compilation | `BenchmarkPatternValueCompile` (`internal/xsdregex`) |

@@ -40,7 +40,7 @@ func TestDetachedIdentityConstraintPublishesNoProgramOrSelectorBranch(t *testing
 	if _, ok := dispatch.Program(owned); !ok {
 		t.Fatal("Program(owned) has no program")
 	}
-	k, ok := rt.LookupQName("urn:t", "k")
+	k, ok := rt.ResolveName("urn:t", "k").QName()
 	if !ok {
 		t.Fatal("LookupQName(k) failed")
 	}

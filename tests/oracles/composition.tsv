@@ -228,6 +228,118 @@ project/composition/import-xml-base-invalid-port	schema	dotnet	blocked	acquisiti
 project/composition/import-xml-base-invalid-port	schema	libxml2	blocked	acquisition blocked: warning: failed to load external entity "x.xsd"
 project/composition/import-xml-base-invalid-port	schema	xerces	blocked	acquisition blocked: x.xsd (base schema.xsd)
 project/composition/import-xml-base-invalid-port	schema	xmlschema	blocked	acquisition blocked: x.xsd | warning: Import of namespace 'urn:b' from ['x.xsd'] failed: can't access to resource 'x.xsd': acquisition blocked: x.xsd.
+project/composition/include-location-empty-segment-parent	facet-opponent	dotnet	invalid	facet-opponent.xml:1:7: The 'r' element is invalid - The value '9' is invalid according to its datatype 't' - The MaxInclusive constraint failed.
+project/composition/include-location-empty-segment-parent	facet-opponent	libxml2	valid	
+project/composition/include-location-empty-segment-parent	facet-opponent	xerces	invalid	facet-opponent.xml:1:9: cvc-maxInclusive-valid: Value '9' is not facet-valid with respect to maxInclusive '5' for type 't'.
+project/composition/include-location-empty-segment-parent	facet-opponent	xmlschema	valid	
+project/composition/include-location-empty-segment-parent	schema	dotnet	schema-valid	
+project/composition/include-location-empty-segment-parent	schema	libxml2	schema-valid	
+project/composition/include-location-empty-segment-parent	schema	xerces	schema-valid	
+project/composition/include-location-empty-segment-parent	schema	xmlschema	schema-valid	
+project/composition/include-location-empty-segment-parent	valid	dotnet	valid	
+project/composition/include-location-empty-segment-parent	valid	libxml2	valid	
+project/composition/include-location-empty-segment-parent	valid	xerces	valid	
+project/composition/include-location-empty-segment-parent	valid	xmlschema	valid	
+project/composition/include-location-escaped-dot-segments	facet-opponent	dotnet	invalid	facet-opponent.xml:1:7: The 'r' element is invalid - The value '9' is invalid according to its datatype 't' - The MaxInclusive constraint failed.
+project/composition/include-location-escaped-dot-segments	facet-opponent	libxml2	invalid	facet-opponent.xml:1: element r: Schemas validity error : Element 'r': [facet 'maxInclusive'] The value '9' is greater than the maximum value allowed ('5').
+project/composition/include-location-escaped-dot-segments	facet-opponent	xerces	invalid	facet-opponent.xml:1:9: cvc-maxInclusive-valid: Value '9' is not facet-valid with respect to maxInclusive '5' for type 't'.
+project/composition/include-location-escaped-dot-segments	facet-opponent	xmlschema	invalid	line None: value has to be less than or equal than 5 (path /r)
+project/composition/include-location-escaped-dot-segments	schema	dotnet	schema-valid	
+project/composition/include-location-escaped-dot-segments	schema	libxml2	schema-valid	
+project/composition/include-location-escaped-dot-segments	schema	xerces	schema-valid	
+project/composition/include-location-escaped-dot-segments	schema	xmlschema	schema-valid	
+project/composition/include-location-escaped-dot-segments	valid	dotnet	valid	
+project/composition/include-location-escaped-dot-segments	valid	libxml2	valid	
+project/composition/include-location-escaped-dot-segments	valid	xerces	valid	
+project/composition/include-location-escaped-dot-segments	valid	xmlschema	valid	
+project/composition/include-location-escaped-nul-removed	facet-opponent	dotnet	invalid	facet-opponent.xml:1:7: The 'r' element is invalid - The value '9' is invalid according to its datatype 't' - The MaxInclusive constraint failed.
+project/composition/include-location-escaped-nul-removed	facet-opponent	xerces	invalid	facet-opponent.xml:1:9: cvc-maxInclusive-valid: Value '9' is not facet-valid with respect to maxInclusive '5' for type 't'.
+project/composition/include-location-escaped-nul-removed	facet-opponent	xmlschema	invalid	line None: value has to be less than or equal than 5 (path /r)
+project/composition/include-location-escaped-nul-removed	schema	dotnet	schema-valid	
+project/composition/include-location-escaped-nul-removed	schema	libxml2	schema-invalid	I/O error : Is a directory
+project/composition/include-location-escaped-nul-removed	schema	xerces	schema-valid	
+project/composition/include-location-escaped-nul-removed	schema	xmlschema	schema-valid	
+project/composition/include-location-escaped-nul-removed	valid	dotnet	valid	
+project/composition/include-location-escaped-nul-removed	valid	xerces	valid	
+project/composition/include-location-escaped-nul-removed	valid	xmlschema	valid	
+project/composition/include-location-escaped-parent-segment-after-empty	facet-opponent	dotnet	invalid	facet-opponent.xml:1:7: The 'r' element is invalid - The value '9' is invalid according to its datatype 't' - The MaxInclusive constraint failed.
+project/composition/include-location-escaped-parent-segment-after-empty	facet-opponent	libxml2	valid	
+project/composition/include-location-escaped-parent-segment-after-empty	facet-opponent	xerces	valid	
+project/composition/include-location-escaped-parent-segment-after-empty	facet-opponent	xmlschema	valid	
+project/composition/include-location-escaped-parent-segment-after-empty	schema	dotnet	schema-valid	
+project/composition/include-location-escaped-parent-segment-after-empty	schema	libxml2	schema-valid	
+project/composition/include-location-escaped-parent-segment-after-empty	schema	xerces	schema-valid	
+project/composition/include-location-escaped-parent-segment-after-empty	schema	xmlschema	schema-valid	
+project/composition/include-location-escaped-parent-segment-after-empty	valid	dotnet	valid	
+project/composition/include-location-escaped-parent-segment-after-empty	valid	libxml2	valid	
+project/composition/include-location-escaped-parent-segment-after-empty	valid	xerces	valid	
+project/composition/include-location-escaped-parent-segment-after-empty	valid	xmlschema	valid	
+project/composition/include-location-escaped-parent-segment-after-spelled	facet-opponent	dotnet	invalid	facet-opponent.xml:1:7: The 'r' element is invalid - The value '9' is invalid according to its datatype 't' - The MaxInclusive constraint failed.
+project/composition/include-location-escaped-parent-segment-after-spelled	facet-opponent	libxml2	valid	
+project/composition/include-location-escaped-parent-segment-after-spelled	facet-opponent	xerces	invalid	facet-opponent.xml:1:9: cvc-maxInclusive-valid: Value '9' is not facet-valid with respect to maxInclusive '5' for type 't'.
+project/composition/include-location-escaped-parent-segment-after-spelled	facet-opponent	xmlschema	valid	
+project/composition/include-location-escaped-parent-segment-after-spelled	schema	dotnet	schema-valid	
+project/composition/include-location-escaped-parent-segment-after-spelled	schema	libxml2	schema-valid	
+project/composition/include-location-escaped-parent-segment-after-spelled	schema	xerces	schema-valid	
+project/composition/include-location-escaped-parent-segment-after-spelled	schema	xmlschema	schema-valid	
+project/composition/include-location-escaped-parent-segment-after-spelled	valid	dotnet	valid	
+project/composition/include-location-escaped-parent-segment-after-spelled	valid	libxml2	valid	
+project/composition/include-location-escaped-parent-segment-after-spelled	valid	xerces	valid	
+project/composition/include-location-escaped-parent-segment-after-spelled	valid	xmlschema	valid	
+project/composition/include-location-escaped-parent-segment-of-absent-directory	facet-opponent	dotnet	invalid	facet-opponent.xml:1:7: The 'r' element is invalid - The value '9' is invalid according to its datatype 't' - The MaxInclusive constraint failed.
+project/composition/include-location-escaped-parent-segment-of-absent-directory	facet-opponent	libxml2	invalid	facet-opponent.xml:1: element r: Schemas validity error : Element 'r': [facet 'maxInclusive'] The value '9' is greater than the maximum value allowed ('5').
+project/composition/include-location-escaped-parent-segment-of-absent-directory	facet-opponent	xmlschema	invalid	line None: value has to be less than or equal than 5 (path /r)
+project/composition/include-location-escaped-parent-segment-of-absent-directory	schema	dotnet	schema-valid	
+project/composition/include-location-escaped-parent-segment-of-absent-directory	schema	libxml2	schema-valid	
+project/composition/include-location-escaped-parent-segment-of-absent-directory	schema	xerces	schema-invalid	schema.xsd:1:137: src-resolve: Cannot resolve the name 't' to a(n) 'type definition' component. | warning: schema.xsd:1:106: schema_reference.4: Failed to read schema document 'absent/%2e%2e/b.xsd', because 1) could not find the document; 2) the document could not be read; 3) the root element of the document is not <xsd:schema>.
+project/composition/include-location-escaped-parent-segment-of-absent-directory	schema	xmlschema	schema-valid	
+project/composition/include-location-escaped-parent-segment-of-absent-directory	valid	dotnet	valid	
+project/composition/include-location-escaped-parent-segment-of-absent-directory	valid	libxml2	valid	
+project/composition/include-location-escaped-parent-segment-of-absent-directory	valid	xmlschema	valid	
+project/composition/include-location-escaped-separator-kept	schema	dotnet	schema-invalid	schema.xsd:1:97: The global element 'r' has already been declared.
+project/composition/include-location-escaped-separator-kept	schema	libxml2	schema-invalid	a/b.xsd:1: element element: Schemas parser error : Element '{http://www.w3.org/2001/XMLSchema}element': A global element declaration 'r' does already exist.␊WXS schema schema.xsd failed to compile
+project/composition/include-location-escaped-separator-kept	schema	xerces	schema-invalid	a%2Fb.xsd:1:95: sch-props-correct.2: A schema cannot contain two global components with the same name; this schema contains two occurrences of ',r'.
+project/composition/include-location-escaped-separator-kept	schema	xmlschema	schema-invalid	global xs:element with name='r' is already loaded:␊␊Schema component:␊␊  <xs:element xmlns:xs="http://www.w3.org/2001/XMLSchema" name="r" type="xs:string" />␊␊Path: /xs:schema/xs:element␊␊Schema URL: a/b.xsd␊␊Origin URL: schema.xsd
+project/composition/include-location-escaped-separator-removed	facet-opponent	dotnet	invalid	facet-opponent.xml:1:7: The 'r' element is invalid - The value '9' is invalid according to its datatype 't' - The MaxInclusive constraint failed.
+project/composition/include-location-escaped-separator-removed	facet-opponent	xerces	invalid	facet-opponent.xml:1:9: cvc-maxInclusive-valid: Value '9' is not facet-valid with respect to maxInclusive '5' for type 't'.
+project/composition/include-location-escaped-separator-removed	schema	dotnet	schema-valid	
+project/composition/include-location-escaped-separator-removed	schema	libxml2	blocked	acquisition blocked: warning: failed to load external entity "a/b.xsd"
+project/composition/include-location-escaped-separator-removed	schema	xerces	schema-valid	
+project/composition/include-location-escaped-separator-removed	schema	xmlschema	blocked	acquisition blocked: a/b.xsd | warning: Include schema failed: can't access to resource 'a/b.xsd': acquisition blocked: a/b.xsd
+project/composition/include-location-escaped-separator-removed	valid	dotnet	valid	
+project/composition/include-location-escaped-separator-removed	valid	xerces	valid	
+project/composition/include-xml-base-escaped-separator-kept	schema	dotnet	blocked	acquisition blocked: b.xsd
+project/composition/include-xml-base-escaped-separator-kept	schema	libxml2	schema-invalid	x/y/b.xsd:1: element element: Schemas parser error : Element '{http://www.w3.org/2001/XMLSchema}element': A global element declaration 'r' does already exist.␊WXS schema schema.xsd failed to compile
+project/composition/include-xml-base-escaped-separator-kept	schema	xerces	blocked	acquisition blocked: b.xsd (base schema.xsd)
+project/composition/include-xml-base-escaped-separator-kept	schema	xmlschema	blocked	acquisition blocked: b.xsd | warning: Include schema failed: can't access to resource 'b.xsd': acquisition blocked: b.xsd
+project/composition/include-xml-base-escaped-separator-left	facet-opponent	libxml2	valid	
+project/composition/include-xml-base-escaped-separator-left	schema	dotnet	blocked	acquisition blocked: b.xsd
+project/composition/include-xml-base-escaped-separator-left	schema	libxml2	schema-valid	
+project/composition/include-xml-base-escaped-separator-left	schema	xerces	blocked	acquisition blocked: ../b.xsd (base s/schema.xsd)
+project/composition/include-xml-base-escaped-separator-left	schema	xmlschema	blocked	acquisition blocked: b.xsd | warning: Include schema failed: can't access to resource 'b.xsd': acquisition blocked: b.xsd
+project/composition/include-xml-base-escaped-separator-left	valid	libxml2	valid	
+project/composition/include-xml-base-escaped-separator-removed	schema	dotnet	blocked	acquisition blocked: b.xsd
+project/composition/include-xml-base-escaped-separator-removed	schema	libxml2	blocked	acquisition blocked: warning: failed to load external entity "x/sub/a/b.xsd"
+project/composition/include-xml-base-escaped-separator-removed	schema	xerces	blocked	acquisition blocked: a%2Fb/../b.xsd (base schema.xsd)
+project/composition/include-xml-base-escaped-separator-removed	schema	xmlschema	blocked	acquisition blocked: a/b.xsd | warning: Include schema failed: can't access to resource 'a/b.xsd': acquisition blocked: a/b.xsd
+project/composition/include-xml-base-query-empty-segment-kept	facet-opponent	libxml2	valid	
+project/composition/include-xml-base-query-empty-segment-kept	schema	dotnet	blocked	acquisition blocked: b.xsd
+project/composition/include-xml-base-query-empty-segment-kept	schema	libxml2	schema-valid	
+project/composition/include-xml-base-query-empty-segment-kept	schema	xerces	blocked	acquisition blocked: ../b.xsd (base s/schema.xsd)
+project/composition/include-xml-base-query-empty-segment-kept	schema	xmlschema	blocked	acquisition blocked: b.xsd | warning: Include schema failed: can't access to resource 'b.xsd': acquisition blocked: b.xsd
+project/composition/include-xml-base-query-empty-segment-kept	valid	libxml2	valid	
+project/composition/include-xml-base-query-empty-segment-parent	facet-opponent	libxml2	valid	
+project/composition/include-xml-base-query-empty-segment-parent	schema	dotnet	blocked	acquisition blocked: b.xsd
+project/composition/include-xml-base-query-empty-segment-parent	schema	libxml2	schema-valid	
+project/composition/include-xml-base-query-empty-segment-parent	schema	xerces	blocked	acquisition blocked: b.xsd (base schema.xsd)
+project/composition/include-xml-base-query-empty-segment-parent	schema	xmlschema	blocked	acquisition blocked: b.xsd | warning: Include schema failed: can't access to resource 'b.xsd': acquisition blocked: b.xsd
+project/composition/include-xml-base-query-empty-segment-parent	valid	libxml2	valid	
+project/composition/include-xml-base-query-escaped-parent-segment	facet-opponent	libxml2	invalid	facet-opponent.xml:1: element r: Schemas validity error : Element 'r': [facet 'maxInclusive'] The value '9' is greater than the maximum value allowed ('5').
+project/composition/include-xml-base-query-escaped-parent-segment	schema	dotnet	blocked	acquisition blocked: b.xsd
+project/composition/include-xml-base-query-escaped-parent-segment	schema	libxml2	schema-valid	
+project/composition/include-xml-base-query-escaped-parent-segment	schema	xerces	blocked	acquisition blocked: b.xsd (base schema.xsd)
+project/composition/include-xml-base-query-escaped-parent-segment	schema	xmlschema	blocked	acquisition blocked: b.xsd | warning: Include schema failed: can't access to resource 'b.xsd': acquisition blocked: b.xsd
+project/composition/include-xml-base-query-escaped-parent-segment	valid	libxml2	valid	
 project/composition/reference-violation-alone-namespaced	schema	dotnet	schema-invalid	c.xsd:1:81: Namespace attribute of an import must not match the real value of the enclosing targetNamespace of the <schema>.
 project/composition/reference-violation-alone-namespaced	schema	libxml2	schema-invalid	c.xsd:1: element import: Schemas parser error : Element '{http://www.w3.org/2001/XMLSchema}import': The value of the attribute 'namespace' must not match the target namespace 'urn:a' of the importing schema.␊WXS schema schema.xsd failed to compile
 project/composition/reference-violation-alone-namespaced	schema	xerces	schema-invalid	c.xsd:1:110: src-import.1.1: The namespace attribute 'urn:a' of an <import> element information item must not be the same as the targetNamespace of the schema it exists in.

@@ -55,10 +55,7 @@ func collectXMLStreamPackages(t *testing.T, root string, fset *token.FileSet) []
 		}
 		slash := filepath.ToSlash(rel)
 		if entry.IsDir() {
-			name := entry.Name()
-			// Match the go command's package patterns, which ignore these
-			// directories; they hold tool state and copies, not packages.
-			if slash != "." && (strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") || name == "testdata") {
+			if slash != "." && goCommandIgnores(entry.Name()) {
 				return filepath.SkipDir
 			}
 			switch slash {

@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -55,33 +56,89 @@ func TestLoadInventoryRejectsInvalidCases(t *testing.T) {
 		{name: "duplicate case", project: `{"id":"project/a","expectedSource":"project"},{"id":"project/a","expectedSource":"project"}`, want: `case "project/a" is duplicated`},
 		{name: "unknown expected source", project: `{"id":"project/a","expectedSource":"vendor"}`, want: `unknown expectedSource "vendor"`},
 		{name: "id outside its source", w3c: `{"id":"w3c/msMeta/Regex_w3c.xml/g","expectedSource":"project"}`, want: `is not prefixed by its expectedSource "project"`},
-		{name: "unknown schema expected", project: `{"id":"project/a","expectedSource":"project","schema":{"documents":[{"file":"s.xsd"}],"expected":"unknown"}}`, want: `phase "schema": unknown expected value "unknown"`},
-		{name: "unknown instance expected", project: `{"id":"project/a","expectedSource":"project","instances":[{"file":"i.xml","testName":"i","expected":""}]}`, want: `phase "i": unknown expected value ""`},
-		{name: "duplicate instance", project: `{"id":"project/a","expectedSource":"project","instances":[{"file":"i.xml","testName":"i","expected":"valid"},{"file":"i.xml","testName":"i","expected":"invalid"}]}`, want: `duplicates instance "i"`},
-		{name: "instance named schema", project: `{"id":"project/a","expectedSource":"project","instances":[{"file":"i.xml","testName":"schema","expected":"valid"}]}`, want: `instance test name "schema"`},
-		{name: "unnamed instance", project: `{"id":"project/a","expectedSource":"project","instances":[{"file":"i.xml","expected":"valid"}]}`, want: `instance test name ""`},
-		{name: "duplicate schema document", project: `{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"s.xsd"},{"file":"s.xsd"}]}}`, want: `duplicates schema document "s.xsd"`},
-		{name: "provider oracle entry", project: `{"id":"project/a","expectedSource":"project","schema":{"documents":[{"file":"s.xsd"}],"expected":"valid","oracle":{"xerces":{"expected":"valid","reason":"r"}}}}`, want: `unknown oracle key "xerces"`},
-		{name: "oracle without reason", project: `{"id":"project/a","expectedSource":"project","schema":{"documents":[{"file":"s.xsd"}],"expected":"valid","oracle":{"w3c":{"expected":"invalid","reason":" "}}}}`, want: `oracle "w3c" has no reason`},
-		{name: "w3c oracle equal to the effective expectation", w3c: `{"id":"w3c/msMeta/Regex_w3c.xml/g","expectedSource":"w3c","schema":{"documents":[{"file":"s.xsd"}],"expected":"valid","oracle":{"w3c":{"expected":"valid","reason":"retained"}}}}`, want: `phase "schema": oracle "w3c" expectation "valid" equals the effective expectation`},
-		{name: "project oracle equal to the effective expectation", project: `{"id":"project/a","expectedSource":"project","instances":[{"file":"i.xml","testName":"i","expected":"invalid","oracle":{"project":{"expected":"invalid","reason":"r"}}}]}`, want: `phase "i": oracle "project" expectation "invalid" equals the effective expectation`},
-		{name: "oracle status", project: `{"id":"project/a","expectedSource":"project","schema":{"documents":[{"file":"s.xsd"}],"expected":"valid","oracle":{"project":{"status":"blocked","reason":"r"}}}}`, want: `unknown field "status"`},
-		{name: "rule without specRef", project: `{"id":"project/a","expectedSource":"project","schema":{"documents":[{"file":"s.xsd"}],"expected":"valid","rule":{"clause":"c"}}}`, want: "rule has no specRef"},
-		{name: "difference for unknown provider", project: `{"id":"project/a","expectedSource":"project","schema":{"documents":[{"file":"s.xsd"}],"expected":"valid","differences":{"dotNet":{"record":"I-001"}}}}`, want: `difference for unknown provider "dotNet"`},
-		{name: "difference with only a note", project: `{"id":"project/a","expectedSource":"project","schema":{"documents":[{"file":"s.xsd"}],"expected":"valid","differences":{"dotnet":{"note":"n"}}}}`, want: `unknown field "note"`},
-		{name: "malformed record", project: `{"id":"project/a","expectedSource":"project","schema":{"documents":[{"file":"s.xsd"}],"expected":"valid","differences":{"dotnet":{"record":"I-1"}}}}`, want: `names record "I-1", want I-NNN or a row anchor`},
-		{name: "malformed row anchor", project: `{"id":"project/a","expectedSource":"project","schema":{"documents":[{"file":"s.xsd"}],"expected":"valid","differences":{"dotnet":{"record":"Temporal boundaries"}}}}`, want: `names record "Temporal boundaries"`},
-		{name: "empty difference", project: `{"id":"project/a","expectedSource":"project","schema":{"documents":[{"file":"s.xsd"}],"expected":"valid","differences":{"dotnet":{}}}}`, want: "difference for dotnet has no record"},
+		{name: "unknown schema expected", project: `{"id":"project/a","expectedSource":"project","schema":{"documents":[{"file":"corpus/s.xsd"}],"expected":"unknown"}}`, want: `phase "schema": unknown expected value "unknown"`},
+		{name: "unknown instance expected", project: `{"id":"project/a","expectedSource":"project","instances":[{"file":"corpus/i.xml","testName":"i","expected":""}]}`, want: `phase "i": unknown expected value ""`},
+		{name: "duplicate instance", project: `{"id":"project/a","expectedSource":"project","instances":[{"file":"corpus/i.xml","testName":"i","expected":"valid"},{"file":"corpus/i.xml","testName":"i","expected":"invalid"}]}`, want: `duplicates instance "i"`},
+		{name: "instance named schema", project: `{"id":"project/a","expectedSource":"project","instances":[{"file":"corpus/i.xml","testName":"schema","expected":"valid"}]}`, want: `instance test name "schema"`},
+		{name: "unnamed instance", project: `{"id":"project/a","expectedSource":"project","instances":[{"file":"corpus/i.xml","expected":"valid"}]}`, want: `instance test name ""`},
+		{name: "duplicate schema document", project: `{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"corpus/s.xsd"},{"file":"corpus/s.xsd"}]}}`, want: `duplicates schema document "corpus/s.xsd"`},
+		{name: "provider oracle entry", project: `{"id":"project/a","expectedSource":"project","schema":{"documents":[{"file":"corpus/s.xsd"}],"expected":"valid","oracle":{"xerces":{"expected":"valid","reason":"r"}}}}`, want: `unknown oracle key "xerces"`},
+		{name: "oracle without reason", project: `{"id":"project/a","expectedSource":"project","schema":{"documents":[{"file":"corpus/s.xsd"}],"expected":"valid","oracle":{"w3c":{"expected":"invalid","reason":" "}}}}`, want: `oracle "w3c" has no reason`},
+		{name: "w3c oracle equal to the effective expectation", w3c: `{"id":"w3c/msMeta/Regex_w3c.xml/g","expectedSource":"w3c","schema":{"documents":[{"file":"corpus/s.xsd"}],"expected":"valid","oracle":{"w3c":{"expected":"valid","reason":"retained"}}}}`, want: `phase "schema": oracle "w3c" expectation "valid" equals the effective expectation`},
+		{name: "project oracle equal to the effective expectation", project: `{"id":"project/a","expectedSource":"project","instances":[{"file":"corpus/i.xml","testName":"i","expected":"invalid","oracle":{"project":{"expected":"invalid","reason":"r"}}}]}`, want: `phase "i": oracle "project" expectation "invalid" equals the effective expectation`},
+		{name: "oracle status", project: `{"id":"project/a","expectedSource":"project","schema":{"documents":[{"file":"corpus/s.xsd"}],"expected":"valid","oracle":{"project":{"status":"blocked","reason":"r"}}}}`, want: `unknown field "status"`},
+		{name: "rule without specRef", project: `{"id":"project/a","expectedSource":"project","schema":{"documents":[{"file":"corpus/s.xsd"}],"expected":"valid","rule":{"clause":"c"}}}`, want: "rule has no specRef"},
+		{name: "difference for unknown provider", project: `{"id":"project/a","expectedSource":"project","schema":{"documents":[{"file":"corpus/s.xsd"}],"expected":"valid","differences":{"dotNet":{"record":"I-001"}}}}`, want: `difference for unknown provider "dotNet"`},
+		{name: "difference with only a note", project: `{"id":"project/a","expectedSource":"project","schema":{"documents":[{"file":"corpus/s.xsd"}],"expected":"valid","differences":{"dotnet":{"note":"n"}}}}`, want: `unknown field "note"`},
+		{name: "malformed record", project: `{"id":"project/a","expectedSource":"project","schema":{"documents":[{"file":"corpus/s.xsd"}],"expected":"valid","differences":{"dotnet":{"record":"I-1"}}}}`, want: `names record "I-1", want I-NNN or a row anchor`},
+		{name: "malformed row anchor", project: `{"id":"project/a","expectedSource":"project","schema":{"documents":[{"file":"corpus/s.xsd"}],"expected":"valid","differences":{"dotnet":{"record":"Temporal boundaries"}}}}`, want: `names record "Temporal boundaries"`},
+		{name: "empty difference", project: `{"id":"project/a","expectedSource":"project","schema":{"documents":[{"file":"corpus/s.xsd"}],"expected":"valid","differences":{"dotnet":{}}}}`, want: "difference for dotnet has no record"},
 		{name: "schema without documents", project: `{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[]}}`, want: `case "project/a" has a schema phase without documents`},
-		{name: "schema document without file", project: `{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":""}]}}`, want: `case "project/a" has a schema document without a file`},
-		{name: "error code on a schema expected valid", project: `{"id":"project/a","expectedSource":"project","schema":{"documents":[{"file":"s.xsd"}],"expected":"valid","errorCode":"schema.facet"}}`, want: `phase "schema": errorCode "schema.facet" on a phase expected valid`},
-		{name: "error code on an instance expected valid", project: `{"id":"project/a","expectedSource":"project","instances":[{"file":"i.xml","testName":"i","expected":"valid","errorCode":"validation.content"}]}`, want: `phase "i": errorCode "validation.content" on a phase expected valid`},
-		{name: "instance without file", project: `{"id":"project/a","expectedSource":"project","instances":[{"testName":"i","expected":"valid"}]}`, want: `case "project/a" instance "i" has no file`},
+		{name: "error code on a schema expected valid", project: `{"id":"project/a","expectedSource":"project","schema":{"documents":[{"file":"corpus/s.xsd"}],"expected":"valid","errorCode":"schema.facet"}}`, want: `phase "schema": errorCode "schema.facet" on a phase expected valid`},
+		{name: "error code on an instance expected valid", project: `{"id":"project/a","expectedSource":"project","instances":[{"file":"corpus/i.xml","testName":"i","expected":"valid","errorCode":"validation.content"}]}`, want: `phase "i": errorCode "validation.content" on a phase expected valid`},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			_, err := LoadInventory(inventoryFS(tt.project, tt.w3c))
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("LoadInventory() error = %v, want containing %q", err, tt.want)
+			}
+		})
+	}
+}
+
+func TestLoadInventoryRejectsDeclaredFilesOutsideTheCorpus(t *testing.T) {
+	kinds := []struct {
+		name string
+		body func(fileMember string) string
+	}{
+		{name: "schema document", body: func(fileMember string) string {
+			return `"schema":{"expected":"valid","documents":[{` + fileMember + `"role":"principal"}]}`
+		}},
+		{name: "instance", body: func(fileMember string) string {
+			return `"instances":[{` + fileMember + `"testName":"i","expected":"valid"}]`
+		}},
+		{name: "files entry", body: func(fileMember string) string {
+			return `"files":[{` + fileMember + `"role":"dependency"}]`
+		}},
+	}
+	load := func(body string) error {
+		_, err := LoadInventory(inventoryFS(`{"id":"project/a","expectedSource":"project",`+body+`}`, validW3CCase))
+		return err
+	}
+	for _, kind := range kinds {
+		t.Run(kind.name, func(t *testing.T) {
+			if err := load(kind.body(`"file":"corpus/a.xsd",`)); err != nil {
+				t.Fatalf("LoadInventory() error = %v, want corpus/a.xsd to load", err)
+			}
+			for _, tt := range []struct {
+				name, fileMember, file string
+			}{
+				{name: "absent"},
+				{name: "empty", fileMember: `"file":"",`},
+				{name: "parent element", fileMember: `"file":"corpus/../x.xsd",`, file: "corpus/../x.xsd"},
+				{name: "leaves through a parent element", fileMember: `"file":"corpus/../../x.xsd",`, file: "corpus/../../x.xsd"},
+				{name: "absolute", fileMember: `"file":"/corpus/a.xsd",`, file: "/corpus/a.xsd"},
+				{name: "another directory of tests", fileMember: `"file":"manifest/index.json",`, file: "manifest/index.json"},
+				{name: "directory with the corpus prefix", fileMember: `"file":"corpus-old/a.xsd",`, file: "corpus-old/a.xsd"},
+				{name: "backslash separator", fileMember: `"file":"corpus\\a.xsd",`, file: `corpus\a.xsd`},
+				{name: "backslash below the corpus", fileMember: `"file":"corpus/b\\a.xsd",`, file: `corpus/b\a.xsd`},
+				{name: "current element", fileMember: `"file":"corpus/./a.xsd",`, file: "corpus/./a.xsd"},
+				{name: "leading current element", fileMember: `"file":"./corpus/a.xsd",`, file: "./corpus/a.xsd"},
+				{name: "empty element", fileMember: `"file":"corpus//a.xsd",`, file: "corpus//a.xsd"},
+				{name: "the corpus directory", fileMember: `"file":"corpus",`, file: "corpus"},
+				{name: "trailing slash", fileMember: `"file":"corpus/",`, file: "corpus/"},
+			} {
+				t.Run(tt.name, func(t *testing.T) {
+					err := load(kind.body(tt.fileMember))
+					if err == nil {
+						t.Fatalf("LoadInventory() error = nil, want file %q rejected", tt.file)
+					}
+					for _, want := range []string{`case "project/a"`, strconv.Quote(tt.file)} {
+						if !strings.Contains(err.Error(), want) {
+							t.Errorf("LoadInventory() error = %v, want containing %s", err, want)
+						}
+					}
+				})
 			}
 		})
 	}
@@ -93,13 +150,13 @@ func TestLoadInventoryRejectsUndeclaredKeys(t *testing.T) {
 	}{
 		{name: "index key", index: `{"version":"2.0","specification":"XSD 1.0","shard":["project/top-level"],"shards":["project/top-level","w3c/msMeta/Regex_w3c"]}`, project: validProjectCase, want: `manifest/index.json: json: unknown field "shard"`},
 		{name: "case key", project: `{"id":"project/a","expectedSource":"project","titel":"t"}`, want: `manifest/project/top-level.json case 0 "project/a": json: unknown field "titel"`},
-		{name: "schema key", project: `{"id":"project/a","expectedSource":"project","schema":{"expected":"invalid","errrorCode":"schema.reference","documents":[{"file":"a.xsd"}]}}`, want: `unknown field "errrorCode"`},
-		{name: "instance key", project: `{"id":"project/a","expectedSource":"project","instances":[{"testName":"i","file":"i.xml","expected":"valid","rules":{"specRef":"r"}}]}`, want: `unknown field "rules"`},
-		{name: "provenance key", project: `{"id":"project/a","expectedSource":"project","schema":{"expected":"invalid","documents":[{"file":"a.xsd"}],"oracle":{"project":{"expected":"valid","reason":"r","specification":"s"}}}}`, want: `unknown field "specification"`},
-		{name: "difference key", project: `{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"a.xsd"}],"differences":{"xerces":{"records":"I-001"}}}}`, want: `unknown field "records"`},
+		{name: "schema key", project: `{"id":"project/a","expectedSource":"project","schema":{"expected":"invalid","errrorCode":"schema.reference","documents":[{"file":"corpus/a.xsd"}]}}`, want: `unknown field "errrorCode"`},
+		{name: "instance key", project: `{"id":"project/a","expectedSource":"project","instances":[{"testName":"i","file":"corpus/i.xml","expected":"valid","rules":{"specRef":"r"}}]}`, want: `unknown field "rules"`},
+		{name: "provenance key", project: `{"id":"project/a","expectedSource":"project","schema":{"expected":"invalid","documents":[{"file":"corpus/a.xsd"}],"oracle":{"project":{"expected":"valid","reason":"r","specification":"s"}}}}`, want: `unknown field "specification"`},
+		{name: "difference key", project: `{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"corpus/a.xsd"}],"differences":{"xerces":{"records":"I-001"}}}}`, want: `unknown field "records"`},
 		{name: "repeated key", project: `{"id":"project/a","expectedSource":"project","title":"a","title":"b"}`, want: `manifest/project/top-level.json: object repeats key "title" as "title" at byte`},
 		{name: "repeated key in another case", project: `{"id":"project/a","expectedSource":"project","Title":"a","title":"b"}`, want: `object repeats key "Title" as "title"`},
-		{name: "key in another case", project: `{"id":"project/a","expectedSource":"project","schema":{"expected":"invalid","errorcode":"schema.reference","documents":[{"file":"a.xsd"}]}}`, want: `case 0 "project/a": key "errorcode" differs in case from the field it sets`},
+		{name: "key in another case", project: `{"id":"project/a","expectedSource":"project","schema":{"expected":"invalid","errorcode":"schema.reference","documents":[{"file":"corpus/a.xsd"}]}}`, want: `case 0 "project/a": key "errorcode" differs in case from the field it sets`},
 		{name: "index key in another case", index: `{"Version":"2.0","specification":"XSD 1.0","shards":["project/top-level","w3c/msMeta/Regex_w3c"]}`, project: validProjectCase, want: `manifest/index.json: key "Version" differs in case`},
 		{name: "data after the index", index: testIndex + `{}`, project: validProjectCase, want: "manifest/index.json: data after the JSON value"},
 	} {
@@ -117,8 +174,8 @@ func TestLoadInventoryRejectsUndeclaredKeys(t *testing.T) {
 }
 
 func TestCaseMeasured(t *testing.T) {
-	override := func(original Expectation) map[string]Provenance {
-		return map[string]Provenance{SourceW3C: {Expected: original, Reason: "r"}}
+	override := func(original Expectation) map[Source]Provenance {
+		return map[Source]Provenance{SourceW3C: {Expected: original, Reason: "r"}}
 	}
 	for _, tt := range []struct {
 		name string
@@ -132,8 +189,8 @@ func TestCaseMeasured(t *testing.T) {
 			{TestName: "a", Expected: ExpectedValid},
 			{TestName: "b", Expected: ExpectedInvalid, Oracle: override(ExpectedValid)},
 		}}, want: true},
-		{name: "W3C case with a project correction only", c: Case{ExpectedSource: SourceW3C, Schema: &Schema{Expected: ExpectedInvalid, Oracle: map[string]Provenance{SourceProject: {Expected: ExpectedValid, Reason: "r"}}}}, want: false},
-		{name: "Xerces-J case with a W3C-keyed override", c: Case{ExpectedSource: sourceXercesJ, Schema: &Schema{Expected: ExpectedInvalid, Oracle: override(ExpectedValid)}}, want: false},
+		{name: "W3C case with a project correction only", c: Case{ExpectedSource: SourceW3C, Schema: &Schema{Expected: ExpectedInvalid, Oracle: map[Source]Provenance{SourceProject: {Expected: ExpectedValid, Reason: "r"}}}}, want: false},
+		{name: "Xerces-J case with a W3C-keyed override", c: Case{ExpectedSource: SourceXercesJ, Schema: &Schema{Expected: ExpectedInvalid, Oracle: override(ExpectedValid)}}, want: false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := tt.c.Measured(); got != tt.want {

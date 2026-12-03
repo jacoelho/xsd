@@ -18,16 +18,23 @@ func TestXSIAttributeIdentityKey(t *testing.T) {
   <xs:simpleType name="URIs"><xs:list itemType="xs:anyURI"/></xs:simpleType>
 </xs:schema>`)
 	ctx := startContext{Line: 2, Column: 3, Path: "/root"}
+	ordinary := func(local, lexical string, resolve value.QNameResolver) value.Value {
+		t.Helper()
+		v, err := rt.ValueProgram().Validate(simpleTypeIDByNameForTest(t, rt, vocab.XSDNamespaceURI, local), lexical, value.Resolver{QName: resolve}, value.NeedIdentity, testEval(), new(value.Scratch))
+		if err != nil {
+			t.Fatalf("ValueProgram.Validate(%s, %q) error = %v", local, lexical, err)
+		}
+		return v
+	}
 
 	identity, err := xsiEvaluationForTest(ctx, rt, xml.Name{Space: vocab.XSINamespaceURI, Local: vocab.XSIAttrNil}, nil, testEval()).identityKey(" 1 ")
 	if err != nil {
 		t.Fatalf("identityKey(nil) error = %v", err)
 	}
-	if identity.invalid || identity.key != primitiveKeyForTest(value.PrimitiveBoolean, "true") {
-		t.Fatalf("identityKey(nil) = %+v, want nil boolean true", identity)
+	if want := ordinary("boolean", "true", nil).IdentityKey(); identity.invalid || identity.key != want {
+		t.Fatalf("identityKey(nil) = %+v, want ordinary boolean true key %q", identity, want)
 	}
 
-	const typeCanonical = "{urn:test}T"
 	resolveType := func(lexical string) (value.ExpandedName, bool) {
 		if lexical != "p:T" {
 			return value.ExpandedName{}, false
@@ -38,8 +45,8 @@ func TestXSIAttributeIdentityKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("identityKey(type) error = %v", err)
 	}
-	if identity.invalid || identity.key != primitiveKeyForTest(value.PrimitiveQName, typeCanonical) {
-		t.Fatalf("identityKey(type) = %+v, want type key", identity)
+	if want := ordinary("QName", "p:T", resolveType).IdentityKey(); identity.invalid || identity.key != want {
+		t.Fatalf("identityKey(type) = %+v, want ordinary QName key %q", identity, want)
 	}
 
 	anyURI := simpleTypeIDByNameForTest(t, rt, vocab.XSDNamespaceURI, "anyURI")
@@ -134,9 +141,9 @@ func TestXSIAttributeWithoutAValidDeclaredValueHasNoIdentityKeyAndNoDiagnostic(t
 func simpleTypeIDByNameForTest(t *testing.T, rt *schema.Schema, ns, local string) schema.SimpleTypeID {
 	t.Helper()
 
-	name, ok := rt.LookupQName(ns, local)
+	name, ok := rt.ResolveName(ns, local).QName()
 	if !ok {
-		t.Fatalf("LookupQName(%q, %q) did not find compiled name", ns, local)
+		t.Fatalf("ResolveName(%q, %q).QName() did not find compiled name", ns, local)
 	}
 	typ, ok := rt.GlobalType(name)
 	if !ok {
@@ -233,10 +240,4 @@ func TestCaptureXSIAttributeReportsOnlyFailuresThatEndTheDocument(t *testing.T) 
 			expectXSDCode(t, err, test.wantCode)
 		})
 	}
-}
-
-// primitiveKeyForTest spells the identity key of a primitive value: its kind,
-// a record separator and its canonical text.
-func primitiveKeyForTest(kind value.PrimitiveKind, canonical string) string {
-	return string([]byte{byte(kind), 0x1e}) + canonical
 }

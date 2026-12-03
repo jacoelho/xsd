@@ -13,7 +13,7 @@ func TestValueQualifiedNamesFollowAcceptedMembers(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, union, TypeText{
-		Union: []TypeID{builtinBoolean, builtinQName}, Base: NoType, ListItem: NoType,
+		Union: []TypeID{BuiltinBoolean, BuiltinQName}, Base: NoType, ListItem: NoType,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -33,7 +33,7 @@ func TestValueQualifiedNamesFollowAcceptedMembers(t *testing.T) {
 		t.Fatal(err)
 	}
 	resolver := Resolver{QName: func(lexical string) (ExpandedName, bool) {
-		return ExpandedName{Namespace: "urn:test", Local: "item"}, lexical == "p:item"
+		return ExpandedName{Namespace: "urn:test", Local: "item", NamespaceID: NamespaceIDForTest("urn:test")}, lexical == "p:item"
 	}}
 	for _, test := range []struct {
 		name    string
@@ -67,19 +67,21 @@ func TestProgramQualifiedPrimitiveIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	resolver := Resolver{
-		QName:    func(string) (ExpandedName, bool) { return ExpandedName{Namespace: "urn:test", Local: "item"}, true },
-		Notation: func(namespace, local string) bool { return namespace == "urn:test" && local == "item" },
+		QName: func(string) (ExpandedName, bool) {
+			return ExpandedName{Namespace: "urn:test", Local: "item", NamespaceID: NamespaceIDForTest("urn:test")}, true
+		},
+		Notation: func(name ExpandedName) bool { return name.Namespace == "urn:test" && name.Local == "item" },
 	}
-	qname, err := p.Validate(BuiltinType(PrimitiveQName), "p:item", resolver, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
+	qname, err := p.Validate(BuiltinQName, "p:item", resolver, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err != nil {
 		t.Fatal(err)
 	}
-	notation, err := p.Validate(BuiltinType(PrimitiveNotation), "p:item", resolver, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
+	notation, err := p.Validate(BuiltinNotation, "p:item", resolver, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if qname.CanonicalText() != "{urn:test}item" || notation.CanonicalText() != "{urn:test}item" {
-		t.Fatalf("canonical names = %q, %q", qname.CanonicalText(), notation.CanonicalText())
+	if qname.DiagnosticText() != "{urn:test}item" || notation.DiagnosticText() != "{urn:test}item" {
+		t.Fatalf("diagnostic names = %q, %q", qname.DiagnosticText(), notation.DiagnosticText())
 	}
 	if qname.IdentityKey() != "\x11\x1e{urn:test}item" || notation.IdentityKey() != "\x12\x1e{urn:test}item" {
 		t.Fatalf("primitive identities = %q, %q", qname.IdentityKey(), notation.IdentityKey())
@@ -94,17 +96,19 @@ func TestProgramQualifiedPrimitiveIdentity(t *testing.T) {
 
 func TestProgramQualifiedUnionEnumeration(t *testing.T) {
 	declared := Resolver{
-		QName:    func(string) (ExpandedName, bool) { return ExpandedName{Namespace: "urn:test", Local: "item"}, true },
-		Notation: func(namespace, local string) bool { return namespace == "urn:test" && local == "item" },
+		QName: func(string) (ExpandedName, bool) {
+			return ExpandedName{Namespace: "urn:test", Local: "item", NamespaceID: NamespaceIDForTest("urn:test")}, true
+		},
+		Notation: func(name ExpandedName) bool { return name.Namespace == "urn:test" && name.Local == "item" },
 	}
 	undeclared := declared
-	undeclared.Notation = func(string, string) bool { return false }
+	undeclared.Notation = func(ExpandedName) bool { return false }
 	b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	union, err := b.Reserve()
 	if err != nil {
 		t.Fatal(err)
 	}
-	members := []TypeID{BuiltinType(PrimitiveNotation), BuiltinType(PrimitiveQName)}
+	members := []TypeID{BuiltinNotation, BuiltinQName}
 	err = CompleteText(b, union, TypeText{
 		Union: members,
 		Base:  NoType, ListItem: NoType,
@@ -131,7 +135,7 @@ func TestProgramQualifiedUnionEnumeration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fallback.Type() != union || !fallback.HasQualifiedNames() || fallback.CanonicalText() != "{urn:test}item" || fallback.IdentityKey() != "\x11\x1e{urn:test}item" {
+	if fallback.Type() != union || !fallback.HasQualifiedNames() || fallback.DiagnosticText() != "{urn:test}item" || fallback.IdentityKey() != "\x11\x1e{urn:test}item" {
 		t.Fatalf("QName fallback = %#v", fallback)
 	}
 	_, err = p.Validate(restricted, "p:item", undeclared, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
@@ -142,7 +146,7 @@ func TestProgramQualifiedUnionEnumeration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if accepted.Type() != restricted || !accepted.HasQualifiedNames() || accepted.CanonicalText() != "{urn:test}item" || accepted.IdentityKey() != "\x12\x1e{urn:test}item" {
+	if accepted.Type() != restricted || !accepted.HasQualifiedNames() || accepted.DiagnosticText() != "{urn:test}item" || accepted.IdentityKey() != "\x12\x1e{urn:test}item" {
 		t.Fatalf("declared NOTATION = %#v", accepted)
 	}
 }
@@ -152,25 +156,28 @@ func TestProgramQualifiedResolverAdmission(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	validName := ExpandedName{Namespace: "urn:test", Local: "item"}
+	validName := ExpandedName{Namespace: "urn:test", Local: "item", NamespaceID: NamespaceIDForTest("urn:test")}
 	for _, tc := range []struct {
 		name     string
-		kind     PrimitiveKind
+		builtin  TypeID
 		resolver Resolver
 		want     string
 	}{
-		{"unresolved", PrimitiveQName, Resolver{QName: func(string) (ExpandedName, bool) { return validName, false }}, "unresolved QName"},
-		{"invalid namespace UTF-8", PrimitiveQName, Resolver{QName: func(string) (ExpandedName, bool) { return ExpandedName{Namespace: "\xff", Local: "item"}, true }}, "unresolved QName"},
-		{"invalid local UTF-8", PrimitiveQName, Resolver{QName: func(string) (ExpandedName, bool) { return ExpandedName{Namespace: "urn:test", Local: "\xff"}, true }}, "unresolved QName"},
-		{"invalid local NCName", PrimitiveQName, Resolver{QName: func(string) (ExpandedName, bool) { return ExpandedName{Namespace: "urn:test", Local: "a:b"}, true }}, "unresolved QName"},
-		{"missing declaration resolver", PrimitiveNotation, Resolver{QName: func(string) (ExpandedName, bool) { return validName, true }}, "undeclared notation"},
-		{"undeclared", PrimitiveNotation, Resolver{QName: func(string) (ExpandedName, bool) { return validName, true }, Notation: func(string, string) bool { return false }}, "undeclared notation"},
-		{"missing QName resolver", PrimitiveQName, Resolver{}, "unresolved QName"},
+		{"unresolved", BuiltinQName, Resolver{QName: func(string) (ExpandedName, bool) { return validName, false }}, "unresolved QName"},
+		{"invalid local UTF-8", BuiltinQName, Resolver{QName: func(string) (ExpandedName, bool) {
+			return ExpandedName{Namespace: "urn:test", Local: "\xff", NamespaceID: NamespaceIDForTest("urn:test")}, true
+		}}, "unresolved QName"},
+		{"invalid local NCName", BuiltinQName, Resolver{QName: func(string) (ExpandedName, bool) {
+			return ExpandedName{Namespace: "urn:test", Local: "a:b", NamespaceID: NamespaceIDForTest("urn:test")}, true
+		}}, "unresolved QName"},
+		{"missing declaration resolver", BuiltinNotation, Resolver{QName: func(string) (ExpandedName, bool) { return validName, true }}, "undeclared notation"},
+		{"undeclared", BuiltinNotation, Resolver{QName: func(string) (ExpandedName, bool) { return validName, true }, Notation: func(ExpandedName) bool { return false }}, "undeclared notation"},
+		{"missing QName resolver", BuiltinQName, Resolver{}, "unresolved QName"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			for _, api := range qualifiedValueAPIs(p) {
 				for _, needs := range []Needs{0, NeedCanonical | NeedIdentity} {
-					_, err := api.validate(BuiltinType(tc.kind), "p:item", tc.resolver, needs, 16<<20)
+					_, err := api.validate(tc.builtin, "p:item", tc.resolver, needs, 16<<20)
 					if err == nil || !strings.HasSuffix(err.Error(), tc.want) {
 						t.Fatalf("%s needs %d resolver admission = %v, want %q", api.name, needs, err, tc.want)
 					}
@@ -180,5 +187,22 @@ func TestProgramQualifiedResolverAdmission(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestProgramDoesNotValidateTheNamespaceNameAResolverReturns(t *testing.T) {
+	p, err := SealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolver := Resolver{QName: func(string) (ExpandedName, bool) {
+		return ExpandedName{Namespace: "urn:\xff", Local: "item", NamespaceID: NamespaceIDForTest("urn:\xff")}, true
+	}}
+	for _, api := range qualifiedValueAPIs(p) {
+		for _, needs := range []Needs{0, NeedCanonical | NeedIdentity} {
+			if _, err := api.validate(BuiltinQName, "p:item", resolver, needs, 16<<20); err != nil {
+				t.Fatalf("%s needs %d = %v, want the name accepted", api.name, needs, err)
+			}
+		}
 	}
 }

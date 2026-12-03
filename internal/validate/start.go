@@ -8,8 +8,9 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-// namespaceLookup resolves an XML namespace prefix to its URI.
-type namespaceLookup func(string) (string, bool)
+// namespaceLookup resolves an XML namespace prefix to its URI and the
+// value.ExpandedName NamespaceID of the namespace.
+type namespaceLookup func(prefix string) (uri string, id uint32, ok bool)
 
 // resolveLexicalQName resolves a lexical QName after XML whitespace collapse.
 func resolveLexicalQName(lexical string, lookup namespaceLookup) (value.ExpandedName, bool) {
@@ -18,11 +19,11 @@ func resolveLexicalQName(lexical string, lookup namespaceLookup) (value.Expanded
 	if !ok {
 		return value.ExpandedName{}, false
 	}
-	uri, ok := lookup(parts.Prefix)
+	uri, id, ok := lookup(parts.Prefix)
 	if !ok {
 		return value.ExpandedName{}, false
 	}
-	return value.ExpandedName{Namespace: uri, Local: parts.Local}, true
+	return value.ExpandedName{Namespace: uri, Local: parts.Local, NamespaceID: id}, true
 }
 
 type pathSource interface {
@@ -129,14 +130,10 @@ type xsiTypeOverrideInput struct {
 	declaredBlock schema.DerivationMask
 }
 
-func validateXSITypeOverride(
-	rt *schema.Schema,
-	scratch *schema.TypeDerivationScratch,
-	input xsiTypeOverrideInput,
-) error {
-	derivation, derived := rt.TypeDerivation(input.override, input.declared, scratch)
+func validateXSITypeOverride(rt *schema.Schema, input xsiTypeOverrideInput) error {
+	derivation, derived := rt.TypeDerivation(input.override, input.declared)
 	if !derived {
-		return xsderrors.Validation(xsderrors.CodeValidationType, xsiTypeDerivationMessage(rt, input.override, input.declared), nil)
+		return xsderrors.New(xsderrors.CodeValidationType, xsiTypeDerivationMessage(rt, input.override, input.declared), nil)
 	}
 	if !input.declaration.present || input.override == input.declared {
 		return nil
@@ -151,10 +148,10 @@ func validateXSITypeOverride(
 			continue
 		}
 		if input.declaration.block&method.mask != 0 {
-			return xsderrors.Validation(xsderrors.CodeValidationType, xsiTypeBlockedByDeclarationMessage(rt, input.override, method.name), nil)
+			return xsderrors.New(xsderrors.CodeValidationType, xsiTypeBlockedByDeclarationMessage(rt, input.override, method.name), nil)
 		}
 		if input.declaredBlock&method.mask != 0 {
-			return xsderrors.Validation(xsderrors.CodeValidationType, xsiTypeBlockedByTypeMessage(rt, input.override, input.declared, method.name), nil)
+			return xsderrors.New(xsderrors.CodeValidationType, xsiTypeBlockedByTypeMessage(rt, input.override, input.declared, method.name), nil)
 		}
 	}
 	return nil
@@ -167,14 +164,14 @@ func resolveXSIType(
 ) (schema.TypeID, error) {
 	name, ok := resolve(lexical)
 	if !ok {
-		return schema.TypeID{}, xsderrors.Validation(xsderrors.CodeValidationType, invalidXSITypeQNameMessage(lexical), nil)
+		return schema.TypeID{}, xsderrors.New(xsderrors.CodeValidationType, invalidXSITypeQNameMessage(lexical), nil)
 	}
-	if q, knownName := rt.LookupQName(name.Namespace, name.Local); knownName {
+	if q, knownName := rt.LookupValueName(name); knownName {
 		if typ, ok := rt.GlobalType(q); ok {
 			return typ, nil
 		}
 	}
-	return schema.TypeID{}, xsderrors.Validation(xsderrors.CodeValidationType, unknownXSITypeMessage(lexical, name), nil)
+	return schema.TypeID{}, xsderrors.New(xsderrors.CodeValidationType, unknownXSITypeMessage(lexical, name), nil)
 }
 
 type xsiStartAttributeFlags struct {

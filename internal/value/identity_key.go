@@ -9,23 +9,34 @@ import (
 // value. The separator and primitive tag are part of the schema/runtime
 // identity contract; callers must pass the primitive's canonical identity
 // spelling, not its source lexical form.
-func primitiveIdentityKey(kind PrimitiveKind, canonical string) string {
+func primitiveIdentityKey(kind primitiveKind, canonical string) string {
 	var b strings.Builder
 	b.Grow(2 + len(canonical))
 	appendPrimitiveIdentity(&b, kind, canonical)
 	return b.String()
 }
 
-func appendPrimitiveIdentity(b *strings.Builder, kind PrimitiveKind, canonical string) {
-	b.WriteByte(byte(kind))
-	b.WriteByte('\x1e')
+func appendPrimitiveIdentity(b *strings.Builder, kind primitiveKind, canonical string) {
+	appendPrimitiveIdentityTag(b, kind)
 	b.WriteString(canonical)
 }
 
-func appendPrimitiveIdentityItem(b *strings.Builder, kind PrimitiveKind, canonical string, digits *[20]byte) {
-	b.Write(strconv.AppendInt(digits[:0], int64(len(canonical))+2, 10))
+func appendPrimitiveIdentityTag(b *strings.Builder, kind primitiveKind) {
+	b.WriteByte(byte(kind))
+	b.WriteByte('\x1e')
+}
+
+func appendPrimitiveIdentityItem(b *strings.Builder, kind primitiveKind, canonical string, digits *[20]byte) {
+	appendPrimitiveIdentityItemFrame(b, kind, len(canonical), digits)
+	b.WriteString(canonical)
+}
+
+// appendPrimitiveIdentityItemFrame starts a list item whose identity spelling
+// has spellingBytes bytes; the caller writes the spelling next.
+func appendPrimitiveIdentityItemFrame(b *strings.Builder, kind primitiveKind, spellingBytes int, digits *[20]byte) {
+	b.Write(strconv.AppendInt(digits[:0], int64(spellingBytes)+2, 10))
 	b.WriteByte(':')
-	appendPrimitiveIdentity(b, kind, canonical)
+	appendPrimitiveIdentityTag(b, kind)
 }
 
 func appendListIdentityItem(b *strings.Builder, item string, digits *[20]byte) {
@@ -35,13 +46,15 @@ func appendListIdentityItem(b *strings.Builder, item string, digits *[20]byte) {
 }
 
 // listIdentityTag marks a list key in place of a primitive kind. It lies
-// outside the PrimitiveKind range, so no list key, including an empty list's,
+// outside the primitiveKind range, so no list key, including an empty list's,
 // equals an atomic key (I-017).
 const listIdentityTag = 0xff
 
 // ListIdentityKey builds the value-space identity key for a list. Each item
 // is length-framed so adjacent primitive keys cannot collide. Items are
-// expected to be the complete identity keys of atomic values.
+// expected to be the complete identity keys of atomic values other than QName
+// and NOTATION values, whose namespace names a list value holds apart from
+// its items (valueNamespace).
 func ListIdentityKey(items []string) string {
 	var b strings.Builder
 	// The exact size is not knowable without walking every item, but reserving

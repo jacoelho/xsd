@@ -133,7 +133,8 @@ func (n *schemaNode) NamespaceLookupForTest(prefix string) (string, bool) {
 	if n == nil || n.valueNamespaces == 0 {
 		return "", false
 	}
-	return n.lookupValuePrefix(prefix)
+	binding, ok := n.lookupValuePrefix(prefix)
+	return binding.uri, ok
 }
 
 // PublishCompilerRuntimeForTest publishes a compiler runtime for white-box tests.
@@ -170,14 +171,12 @@ const (
 	DeclarationScopeGlobal    = declarationScopeGlobal
 	DeclarationScopeInvalid   = declarationScopeInvalid
 	DeclarationScopeNonGlobal = declarationScopeNonGlobal
-	DerivationList            = derivationList
-	DerivationSubstitution    = derivationSubstitution
 	ModelChoice               = modelChoice
 	ModelSequence             = modelSequence
 	NoAttributeUseSet         = noAttributeUseSet
 	NoContentModel            = noContentModel
+	NoIdentityConstraint      = noIdentityConstraint
 	ParticleElement           = particleElement
-	ProcessStrict             = processStrict
 	WildcardList              = wildcardList
 	WildcardOther             = wildcardOther
 )
@@ -199,7 +198,6 @@ type (
 	NamespaceID       = namespaceID
 	Occurrence        = occurrence
 	Particle          = contentParticle
-	ResolvedValueName = resolvedValueName
 	SimpleType        = simpleType
 	ValueConstraint   = valueConstraint
 	Wildcard          = wildcardComponent
@@ -207,10 +205,9 @@ type (
 )
 
 var (
-	ComplexRef                 = complexRef
-	SimpleRef                  = simpleRef
-	ModelParticle              = modelParticle
-	NewValueConstraintIdentity = newValueConstraintIdentity
+	ComplexRef    = complexRef
+	SimpleRef     = simpleRef
+	ModelParticle = modelParticle
 )
 
 // ResizeSimpleTypeAvailabilityForTest shortens or extends the simple type

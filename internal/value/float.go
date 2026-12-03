@@ -24,7 +24,7 @@ type floatValue struct {
 }
 
 // parseFloatValue parses normalized as an XML Schema float/double primitive value.
-func parseFloatValue(kind PrimitiveKind, normalized string, needs primitiveValueNeed) (floatValue, error) {
+func parseFloatValue(kind primitiveKind, normalized string, needs primitiveValueNeed) (floatValue, error) {
 	bits, ok := floatBits(kind)
 	if !ok {
 		return floatValue{}, errInvalidFloatPrimitive
@@ -158,16 +158,16 @@ func parseFloatLexical(s string, bits int) (float64, error) {
 	return v, nil
 }
 
-func floatBits(kind PrimitiveKind) (int, bool) {
+func floatBits(kind primitiveKind) (int, bool) {
 	switch kind {
-	case PrimitiveFloat:
+	case primitiveFloat:
 		return 32, true
-	case PrimitiveDouble:
+	case primitiveDouble:
 		return 64, true
-	case PrimitiveString, PrimitiveBoolean, PrimitiveDecimal, PrimitiveDuration,
-		PrimitiveDateTime, primitiveTime, primitiveDate,
+	case primitiveString, primitiveBoolean, primitiveDecimal, primitiveDuration,
+		primitiveDateTime, primitiveTime, primitiveDate,
 		primitiveGYearMonth, primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth,
-		PrimitiveHexBinary, PrimitiveBase64Binary, PrimitiveAnyURI, PrimitiveQName, PrimitiveNotation:
+		primitiveHexBinary, primitiveBase64Binary, primitiveAnyURI, primitiveQName, primitiveNotation:
 		return 0, false
 	default:
 	}

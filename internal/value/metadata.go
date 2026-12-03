@@ -7,7 +7,6 @@ import "slices"
 type TypeView struct {
 	Base           TypeID
 	Variety        Variety
-	Primitive      PrimitiveKind
 	Whitespace     WhitespaceMode
 	HasEnumeration bool
 }
@@ -65,7 +64,7 @@ func (b *Builder) InputRequirements(id TypeID) (InputRequirements, bool) {
 // evalBytes decides a value of t without the typed evaluator.
 func inputRequirements(t *typeDef, borrowedText bool) InputRequirements {
 	lexicalCanonical := t.variety == Atomic &&
-		t.primitive == PrimitiveString &&
+		t.primitive == primitiveString &&
 		t.whitespace == WhitespacePreserve &&
 		t.carriers == 0
 	return InputRequirements{
@@ -112,7 +111,6 @@ func (b *Builder) TypeView(id TypeID) (TypeView, bool) {
 	}
 	view := TypeView{
 		Variety:        t.variety,
-		Primitive:      t.primitive,
 		Whitespace:     t.whitespace,
 		Base:           t.base,
 		HasEnumeration: t.facets.enumeration != nil,
@@ -128,7 +126,7 @@ func (b *Builder) NotationWithoutEnumeration(id TypeID) (bare, ok bool) {
 	if !ok {
 		return false, false
 	}
-	return t.variety == Atomic && t.primitive == PrimitiveNotation && t.facets.enumeration == nil, true
+	return t.variety == Atomic && t.primitive == primitiveNotation && t.facets.enumeration == nil, true
 }
 
 // UnionHasFacets reports whether a completed union has effective constraints.
@@ -165,6 +163,13 @@ func (u ConstructorUses) Len() int {
 		return 1
 	}
 	return len(u.members)
+}
+
+// Members returns the member types of a union view without copying them, and
+// nil for any other view. Every restriction of the union shares the slice, so
+// callers must not write it.
+func (u ConstructorUses) Members() []TypeID {
+	return slices.Clip(u.members)
 }
 
 // At returns the type at index, or false when index is outside the view.
@@ -205,26 +210,4 @@ func (b *Builder) completedTypeDef(id TypeID) (*typeDef, bool) {
 		return nil, false
 	}
 	return b.program.typeDef(id)
-}
-
-// typeNeedsQName reports whether evaluating t, the type being completed,
-// needs a QName resolver. Its list item and union members are committed, so
-// their answers are stored.
-func (p *Program) typeNeedsQName(t *typeDef) bool {
-	if t.primitive == PrimitiveQName || t.primitive == PrimitiveNotation {
-		return true
-	}
-	switch t.variety { //nolint:exhaustive // an atomic type has no members, and Complete admits no other variety.
-	case List:
-		return p.committedNeedsQName(t.listItem)
-	case Union:
-		return slices.ContainsFunc(t.union, p.committedNeedsQName)
-	default:
-		return false
-	}
-}
-
-func (p *Program) committedNeedsQName(id TypeID) bool {
-	child, ok := p.typeDef(id)
-	return ok && child.needsQName
 }

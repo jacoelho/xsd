@@ -1,12 +1,17 @@
 package value_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/value"
 )
 
-func TestIdentityTextBytesEqualsCanonicalTextLength(t *testing.T) {
+// lawNamespaceText is how diagnostic text writes the namespace lawResolver
+// binds to the prefix the samples use.
+const lawNamespaceText = "{urn:one}"
+
+func TestIdentityTextBytesCountsTheTextWithEachNamespaceNameOnce(t *testing.T) {
 	t.Parallel()
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	builtin := func(name string) value.TypeID {
@@ -95,9 +100,13 @@ func TestIdentityTextBytesEqualsCanonicalTextLength(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				want := len(canonical.CanonicalText())
+				text := canonical.DiagnosticText()
+				want := len(text)
+				if repeats := strings.Count(text, lawNamespaceText) - 1; repeats > 0 {
+					want -= repeats * len(lawNamespaceText)
+				}
 				if got := identity.IdentityTextBytes(); got != want {
-					t.Errorf("IdentityTextBytes() with identity alone = %d, want %d (canonical %q)", got, want, canonical.CanonicalText())
+					t.Errorf("IdentityTextBytes() with identity alone = %d, want %d (text %q)", got, want, text)
 				}
 				if got := both.IdentityTextBytes(); got != want {
 					t.Errorf("IdentityTextBytes() with canonical = %d, want %d", got, want)

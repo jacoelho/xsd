@@ -27,7 +27,7 @@ func TestConstructorUsesAvailabilityAndLifetime(t *testing.T) {
 	assertUses(value.ConstructorUses{})
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	anySimple := value.AnySimpleTypeID
-	boolean := value.BuiltinType(value.PrimitiveBoolean)
+	boolean := value.BuiltinBoolean
 	reserved, err := builder.Reserve()
 	if err != nil {
 		t.Fatal(err)
@@ -69,7 +69,7 @@ func TestConstructorUsesAvailabilityAndLifetime(t *testing.T) {
 	members[0] = anySimple
 	assertUses(union, boolean, anySimple, boolean)
 	for range 256 {
-		completeConstructorType(t, builder, atomicFacetType(value.PrimitiveString, value.FacetText{}))
+		completeConstructorType(t, builder, atomicFacetType(value.BuiltinString, value.FacetText{}))
 	}
 	if _, err := value.SealAll(builder); err != nil {
 		t.Fatal(err)

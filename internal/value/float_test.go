@@ -39,15 +39,15 @@ func TestFormatFloatCanonical(t *testing.T) {
 
 func TestParseFloatCanonicalProjection(t *testing.T) {
 	cases := []struct {
-		kind    PrimitiveKind
+		kind    primitiveKind
 		lexical string
 		want    string
 	}{
-		{kind: PrimitiveFloat, lexical: "1e2", want: "1.0E2"},
-		{kind: PrimitiveDouble, lexical: "-0", want: "0.0E0"},
-		{kind: PrimitiveDouble, lexical: "INF", want: "INF"},
-		{kind: PrimitiveDouble, lexical: "-INF", want: "-INF"},
-		{kind: PrimitiveDouble, lexical: "NaN", want: "NaN"},
+		{kind: primitiveFloat, lexical: "1e2", want: "1.0E2"},
+		{kind: primitiveDouble, lexical: "-0", want: "0.0E0"},
+		{kind: primitiveDouble, lexical: "INF", want: "INF"},
+		{kind: primitiveDouble, lexical: "-INF", want: "-INF"},
+		{kind: primitiveDouble, lexical: "NaN", want: "NaN"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.lexical, func(t *testing.T) {

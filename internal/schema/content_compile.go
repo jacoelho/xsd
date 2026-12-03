@@ -9,9 +9,13 @@ import (
 
 const dfaEndPos = -1
 
+// errContentModelStateLimit reports a content model whose table needs more
+// states than the configured limit.
+var errContentModelStateLimit = xsderrors.New(xsderrors.CodeSchemaLimit, "content model DFA states exceed "+optionMaxContentModelStates, nil)
+
 func checkedSchemaUint32(n int, msg string) (uint32, error) {
 	if n < 0 || uint64(n) > math.MaxUint32 {
-		return 0, xsderrors.Schema(xsderrors.CodeSchemaLimit, msg, nil)
+		return 0, xsderrors.New(xsderrors.CodeSchemaLimit, msg, nil)
 	}
 	return uint32(n), nil
 }
@@ -64,14 +68,16 @@ type dfaNode struct {
 // a wildcard, or, for a choice without branches, a model particle naming the
 // choice (choiceWithoutBranchesNode); emptyChoices reports whether any
 // position is one. repeatedGroups counts the repeating groups that enclose
-// the particle being built.
+// the particle being built. leafSets is the chunk the next leaf takes its
+// sets from.
 type dfaBuilder struct {
 	c              *contentModelCompiler
 	states         map[string]uint32
 	positions      []contentParticle
 	rows           []dfaSourceRow
-	queue          []string
+	keys           []string
 	rowEntries     []dfaStateEntry
+	leafSets       []dfaLeafSets
 	key            []byte
 	follow         followTable
 	limit          int
@@ -139,6 +145,12 @@ type dfaSourceEdge struct {
 	Particle contentParticle
 	To       uint32
 }
+
+// dfaSourceEdgeSteps is the most a row edge is charged for a target state
+// that already exists. The edge holds 88 bytes on a 64-bit platform, 2.75
+// bytes for each step of this charge; docs/RESOURCE_LIMITS.md gives the heap
+// measured for whole content models.
+const dfaSourceEdgeSteps = 32
 
 type dfaAccept struct {
 	Guards []compiledGuard
@@ -250,16 +262,29 @@ type namedElementDeclaration struct {
 // elementDeclarationSet collects the first declaration EDC saw for each name
 // in one content model: ordered lists them in particle order and first indexes
 // them by name.
+//
+// ordered has room only for counts already charged. collectParticles charges,
+// before it makes ordered, the model's particles and one merge of each nested
+// list collected before the model: pending counts the element particles not
+// yet collected and prepaid the merge steps not yet spent. A nested list
+// collected later gets its room after its merge is charged, and any other
+// declaration is appended after its own step. A model that references one
+// group many times is therefore charged every merge and holds the group's
+// declarations once.
 type elementDeclarationSet struct {
 	first   map[QName]ElementID
 	ordered []namedElementDeclaration
+	pending int
+	prepaid int
 }
 
 // collectedContentModel is the EDC collection state of one content model and,
-// once visited, its declarations.
+// once visited, its declarations. counted is set only while countParticles
+// scans one particle list.
 type collectedContentModel struct {
 	declarations []namedElementDeclaration
 	state        contentModelVisitState
+	counted      bool
 }
 
 type contentModelVisitState uint8
@@ -314,13 +339,21 @@ func (c *elementDeclarationConsistencyChecker) collectModel(
 func (c *elementDeclarationConsistencyChecker) collectParticles(
 	particles []contentParticle,
 ) ([]namedElementDeclaration, error) {
-	hint := c.particleDeclarationsHint(particles)
+	if err := c.work(len(particles)); err != nil {
+		return nil, err
+	}
+	elements, collected := c.countParticles(particles)
+	if err := c.work(collected); err != nil {
+		return nil, err
+	}
 	if c.depth == len(c.scratch) {
-		c.scratch = append(c.scratch, make(map[QName]ElementID, hint))
+		c.scratch = append(c.scratch, make(map[QName]ElementID, elements+collected))
 	}
 	declarations := elementDeclarationSet{
 		first:   c.scratch[c.depth],
-		ordered: make([]namedElementDeclaration, 0, hint),
+		ordered: make([]namedElementDeclaration, 0, elements+collected),
+		pending: elements,
+		prepaid: collected,
 	}
 	c.depth++
 	defer func() {
@@ -330,9 +363,6 @@ func (c *elementDeclarationConsistencyChecker) collectParticles(
 		}
 	}()
 	for _, p := range particles {
-		if err := c.work(1); err != nil {
-			return nil, err
-		}
 		if err := c.collectParticle(&declarations, p); err != nil {
 			return nil, err
 		}
@@ -340,20 +370,35 @@ func (c *elementDeclarationConsistencyChecker) collectParticles(
 	return declarations.ordered, nil
 }
 
-// particleDeclarationsHint sizes a model's declaration set from its element
-// particles and the cached declarations of nested models already visited. It
-// reads only the cache, so work charging and error order are those of the
-// collection itself.
-func (c *elementDeclarationConsistencyChecker) particleDeclarationsHint(particles []contentParticle) int {
-	n := 0
+// countParticles returns the number of element particles and the summed
+// lengths of the distinct nested lists already collected.
+func (c *elementDeclarationConsistencyChecker) countParticles(particles []contentParticle) (elements, collected int) {
 	for _, p := range particles {
 		if p.Kind == particleElement {
-			n++
-		} else if p.Kind == particleModel && validContentModelID(p.Model, len(c.models)) {
-			n += len(c.models[p.Model].declarations)
+			elements++
+		} else if model := c.nestedModel(p); model != nil && !model.counted && len(model.declarations) != 0 {
+			model.counted = true
+			collected += len(model.declarations)
 		}
 	}
-	return n
+	if collected == 0 {
+		return elements, 0
+	}
+	for _, p := range particles {
+		if model := c.nestedModel(p); model != nil {
+			model.counted = false
+		}
+	}
+	return elements, collected
+}
+
+// nestedModel returns the collection state of the model a model particle
+// names, and nil for any other particle and for a name collectModel rejects.
+func (c *elementDeclarationConsistencyChecker) nestedModel(p contentParticle) *collectedContentModel {
+	if p.Kind != particleModel || !validContentModelID(p.Model, len(c.models)) {
+		return nil
+	}
+	return &c.models[p.Model]
 }
 
 func (c *elementDeclarationConsistencyChecker) collectParticle(declarations *elementDeclarationSet, particle contentParticle) error {
@@ -374,6 +419,7 @@ func (c *elementDeclarationConsistencyChecker) collectParticle(declarations *ele
 // so the first conflict found, and the work spent before it, do not depend on
 // the order names were interned.
 func (c *elementDeclarationConsistencyChecker) collectElementParticle(declarations *elementDeclarationSet, element ElementID) error {
+	declarations.pending--
 	if err := c.collectElementDeclaration(declarations, element); err != nil {
 		return err
 	}
@@ -410,10 +456,19 @@ func (c *elementDeclarationConsistencyChecker) collectModelParticle(declarations
 	if err != nil {
 		return err
 	}
-	for _, declaration := range nested {
-		if err := c.work(1); err != nil {
-			return err
+	paid := min(declarations.prepaid, len(nested))
+	declarations.prepaid -= paid
+	if err := c.work(len(nested) - paid); err != nil {
+		return err
+	}
+	if paid < len(nested) {
+		// A list whose first declaration the set holds is most often one
+		// merged before, which adds nothing.
+		if _, held := declarations.first[nested[0].name]; !held {
+			declarations.ordered = slices.Grow(declarations.ordered, len(nested)+declarations.pending+declarations.prepaid)
 		}
+	}
+	for _, declaration := range nested {
 		if err := c.addElementDeclaration(declarations, declaration); err != nil {
 			return err
 		}
@@ -440,14 +495,14 @@ func (c *elementDeclarationConsistencyChecker) addElementDeclaration(
 		return xsderrors.InternalInvariant("element declaration consistency check references missing element type", nil)
 	}
 	if previousType != typ {
-		return xsderrors.Schema(xsderrors.CodeSchemaContentModel, "element declarations with the same name must have the same type", nil)
+		return xsderrors.New(xsderrors.CodeSchemaContentModel, "element declarations with the same name must have the same type", nil)
 	}
 	named, err := c.hasNamedType(typ)
 	if err != nil {
 		return err
 	}
 	if !named {
-		return xsderrors.Schema(xsderrors.CodeSchemaContentModel, "element declarations with the same name must use a named top-level type", nil)
+		return xsderrors.New(xsderrors.CodeSchemaContentModel, "element declarations with the same name must use a named top-level type", nil)
 	}
 	return nil
 }
@@ -1029,7 +1084,7 @@ func (a *directModelAdmission) admit(particle contentParticle) (bool, error) {
 		return true, nil
 	}
 	if a.rows >= c.maxContentModelStates {
-		return false, xsderrors.Schema(xsderrors.CodeSchemaLimit, "content model DFA state limit exceeded", nil)
+		return false, errContentModelStateLimit
 	}
 	a.rows++
 	return true, nil
@@ -1717,66 +1772,90 @@ func (b *dfaBuilder) appendRootEndFollows(last []dfaEntry) error {
 	return nil
 }
 
+// compileSourceRows admits the states the row of each admitted state leads
+// to, charging each row, and builds the rows once every state is admitted. A
+// content model that stops at a limit while its states are admitted has
+// therefore allocated no row.
 func (b *dfaBuilder) compileSourceRows() error {
-	for len(b.queue) != 0 {
-		key := b.queue[0]
-		b.queue[0] = ""
-		b.queue = b.queue[1:]
+	edges, accepts := 0, 0
+	// row appends the key of each state it admits, so keys grows under the
+	// loop.
+	state := 0
+	for state < len(b.keys) {
 		if err := b.c.work.spend(1); err != nil {
 			return err
 		}
-		b.rowEntries = decodeDFAStateKey(b.rowEntries[:0], key)
-		row, err := b.row(b.rowEntries)
+		b.rowEntries = decodeDFAStateKey(b.rowEntries[:0], b.keys[state])
+		rowEdges, err := b.row(b.rowEntries)
 		if err != nil {
 			return err
 		}
-		b.rows = appendDoubling(b.rows, row)
+		edges += rowEdges
+		accepts += len(b.rowEntries) - rowEdges
+		state++
 	}
-	return nil
+	return b.buildSourceRows(edges, accepts)
 }
 
-// row builds the source row of entries, which must not be the follow
-// table's storage: resolving each edge's target materializes into it.
-func (b *dfaBuilder) row(entries []dfaStateEntry) (dfaSourceRow, error) {
-	row := newDFASourceRow(entries)
+// row charges the row of a state with entries, a step and its prefix
+// for each entry and for each edge what admitFollowState charges, admits the
+// state each edge leads to, and returns the number of edges. entries must not
+// be the follow table's storage: admitting a state materializes into it.
+func (b *dfaBuilder) row(entries []dfaStateEntry) (int, error) {
+	edges := 0
 	for _, e := range entries {
-		p := b.follow.prefixes[e.Prefix]
-		if err := b.c.work.spend(p.len() + 1); err != nil {
-			return dfaSourceRow{}, err
+		if err := b.c.work.spend(b.follow.prefixes[e.Prefix].len() + 1); err != nil {
+			return 0, err
 		}
 		if e.Pos == dfaEndPos {
-			row.Accept = append(row.Accept, dfaAccept{Guards: p.guards})
 			continue
 		}
 		if e.Pos < 0 || e.Pos >= len(b.positions) {
-			return dfaSourceRow{}, xsderrors.InternalInvariant("content model DFA references invalid position", nil)
+			return 0, xsderrors.InternalInvariant("content model DFA references invalid position", nil)
 		}
-		to, err := b.followStateID(e.Pos)
-		if err != nil {
-			return dfaSourceRow{}, err
+		if err := b.admitFollowState(e.Pos); err != nil {
+			return 0, err
 		}
-		row.Edges = append(row.Edges, dfaSourceEdge{
-			Particle: b.positions[e.Pos],
-			Guards:   p.guards,
-			Actions:  p.actions,
-			To:       to,
-			Pos:      e.Pos,
-		})
+		edges++
 	}
-	return row, nil
+	return edges, nil
 }
 
-func newDFASourceRow(entries []dfaStateEntry) dfaSourceRow {
-	edges := 0
-	for _, e := range entries {
-		if e.Pos != dfaEndPos {
-			edges++
+// buildSourceRows builds the row of every state from its key: an accept for
+// each entry at dfaEndPos and an edge for each other entry, to the follow
+// state row admitted for its position. The rows share one array of the given
+// number of edges and one of the given number of accepts.
+func (b *dfaBuilder) buildSourceRows(edges, accepts int) error {
+	b.rows = make([]dfaSourceRow, len(b.keys))
+	rowEdges := make([]dfaSourceEdge, 0, edges)
+	rowAccepts := make([]dfaAccept, 0, accepts)
+	for state, key := range b.keys {
+		firstEdge, firstAccept := len(rowEdges), len(rowAccepts)
+		b.rowEntries = decodeDFAStateKey(b.rowEntries[:0], key)
+		for _, e := range b.rowEntries {
+			p := b.follow.prefixes[e.Prefix]
+			if e.Pos == dfaEndPos {
+				rowAccepts = append(rowAccepts, dfaAccept{Guards: p.guards})
+				continue
+			}
+			to, ok := b.follow.state(e.Pos)
+			if !ok {
+				return xsderrors.InternalInvariant("content model DFA position has no follow state", nil)
+			}
+			rowEdges = append(rowEdges, dfaSourceEdge{
+				Particle: b.positions[e.Pos],
+				Guards:   p.guards,
+				Actions:  p.actions,
+				To:       to,
+				Pos:      e.Pos,
+			})
+		}
+		b.rows[state] = dfaSourceRow{
+			Edges:  rowEdges[firstEdge:len(rowEdges):len(rowEdges)],
+			Accept: rowAccepts[firstAccept:len(rowAccepts):len(rowAccepts)],
 		}
 	}
-	if edges == 0 {
-		return dfaSourceRow{}
-	}
-	return dfaSourceRow{Edges: make([]dfaSourceEdge, 0, edges)}
+	return nil
 }
 
 func (b *dfaBuilder) stateID(entries []dfaStateEntry) (uint32, error) {
@@ -1786,39 +1865,47 @@ func (b *dfaBuilder) stateID(entries []dfaStateEntry) (uint32, error) {
 	return b.internState(b.follow.normalize(slices.Clone(entries)))
 }
 
-// followStateID charges the follow set before consulting the class cache,
-// so state discovery order and limit-failure order do not depend on caching.
-func (b *dfaBuilder) followStateID(pos int) (uint32, error) {
+// admitFollowState admits the state of the follow set of pos. The reference
+// that creates the follow class admits the set as a state and is charged the
+// whole set. A later reference reads the state from the class and costs its
+// row one edge, so it is charged the set up to dfaSourceEdgeSteps. States
+// are admitted in order of their ids, so which reference creates a class, and
+// the step at which a limit is met, depend on the model alone.
+func (b *dfaBuilder) admitFollowState(pos int) error {
 	ref, err := b.follow.class(pos)
 	if err != nil {
-		return 0, err
-	}
-	if spendErr := b.c.work.spend(ref.class.charge); spendErr != nil {
-		return 0, spendErr
+		return err
 	}
 	if !ref.created {
-		if !ref.class.state.known {
-			return 0, xsderrors.InternalInvariant("content model follow class has no state", nil)
+		if spendErr := b.c.work.spend(min(ref.class.charge, dfaSourceEdgeSteps)); spendErr != nil {
+			return spendErr
 		}
-		return ref.class.state.id, nil
+		if !ref.class.state.known {
+			return xsderrors.InternalInvariant("content model follow class has no state", nil)
+		}
+		return nil
+	}
+	if spendErr := b.c.work.spend(ref.class.charge); spendErr != nil {
+		return spendErr
 	}
 	id, err := b.internState(ref.entries)
 	if err != nil {
-		return 0, err
+		return err
 	}
 	ref.class.state = cachedID{id: id, known: true}
-	return id, nil
+	return nil
 }
 
 // internState returns the state of entries, which must be normalized,
-// admitting it if it is new. A queued state keeps only its key.
+// admitting it if it is new. The id of a state is the index of its key in
+// b.keys.
 func (b *dfaBuilder) internState(entries []dfaStateEntry) (uint32, error) {
 	b.key = appendDFAStateKey(b.key[:0], entries)
 	if id, ok := b.states[string(b.key)]; ok {
 		return id, nil
 	}
 	if len(b.states) >= b.limit {
-		return 0, xsderrors.Schema(xsderrors.CodeSchemaLimit, "content model DFA state limit exceeded", nil)
+		return 0, errContentModelStateLimit
 	}
 	id, err := checkedSchemaUint32(len(b.states), "content model DFA state limit exceeded")
 	if err != nil {
@@ -1826,7 +1913,7 @@ func (b *dfaBuilder) internState(entries []dfaStateEntry) (uint32, error) {
 	}
 	key := string(b.key)
 	b.states[key] = id
-	b.queue = append(b.queue, key)
+	b.keys = append(b.keys, key)
 	return id, nil
 }
 
@@ -1884,31 +1971,40 @@ func (b *dfaBuilder) groupNode(id contentModelID, model contentModelNode) (dfaNo
 }
 
 // sequenceNode and choiceNode charge each child the lengths of the
-// accumulated and child entry sets. Leaves take positions in particle order,
-// so a child's entries follow every earlier sibling's and the union of
-// sibling sets is their concatenation.
+// accumulated and child entry sets and of the child's counter set. Leaves
+// take positions in particle order, so a child's entries follow every earlier
+// sibling's and the union of sibling sets is their concatenation. A repeat
+// takes its counter slot after its child is built (repeatMultiple), so a
+// child's counters follow every earlier sibling's too and counter sets
+// concatenate the same way.
 func (b *dfaBuilder) sequenceNode(particles []contentParticle) (dfaNode, error) {
 	node := dfaNode{Nullable: true}
 	var first dfaSetUnion[int]
 	var last dfaSetUnion[dfaEntry]
-	for _, particle := range particles {
-		child, err := b.particleNode(particle)
+	var counters dfaSetUnion[uint32]
+	for i, particle := range particles {
+		leaves := 0
+		for b.leafSetsFull() && leaves < leafSetChunk && i+leaves < len(particles) && particles[i+leaves].leaf() {
+			leaves++
+		}
+		child, err := b.particleNode(particle, leaves)
 		if err != nil {
 			return dfaNode{}, err
 		}
-		if spendErr := b.c.work.spend(len(node.First) + len(node.Last) + len(child.First) + len(child.Last)); spendErr != nil {
+		if spendErr := b.c.work.spend(len(node.First) + len(node.Last) + len(child.First) + len(child.Last) + len(child.Counters)); spendErr != nil {
 			return dfaNode{}, spendErr
 		}
 		if err := b.addFollows(node.Last, child.First); err != nil {
 			return dfaNode{}, err
 		}
 		node = concatNode(node, child, &first, &last)
+		node.Counters = counters.add(child.Counters)
 	}
 	return node, nil
 }
 
-// concatNode returns the summary of node followed by child; first and last
-// accumulate node's entry sets.
+// concatNode returns the entry sets and nullability of node followed by
+// child; first and last accumulate node's entry sets.
 func concatNode(node, child dfaNode, first *dfaSetUnion[int], last *dfaSetUnion[dfaEntry]) dfaNode {
 	if node.Nullable {
 		node.First = first.add(child.First)
@@ -1918,26 +2014,31 @@ func concatNode(node, child dfaNode, first *dfaSetUnion[int], last *dfaSetUnion[
 	} else {
 		node.Last = last.reset(child.Last)
 	}
-	node.Counters = mergeCounters(node.Counters, child.Counters)
 	node.Nullable = node.Nullable && child.Nullable
 	return node
 }
 
+//nolint:gocognit // The run of leaves is counted here, where particleNode charges each particle read; a helper would read the list uncharged.
 func (b *dfaBuilder) choiceNode(id contentModelID, particles []contentParticle) (dfaNode, error) {
 	var node dfaNode
 	var first dfaSetUnion[int]
 	var last dfaSetUnion[dfaEntry]
-	for _, particle := range particles {
-		child, err := b.particleNode(particle)
+	var counters dfaSetUnion[uint32]
+	for i, particle := range particles {
+		leaves := 0
+		for b.leafSetsFull() && leaves < leafSetChunk && i+leaves < len(particles) && particles[i+leaves].leaf() {
+			leaves++
+		}
+		child, err := b.particleNode(particle, leaves)
 		if err != nil {
 			return dfaNode{}, err
 		}
-		if err := b.c.work.spend(len(node.First) + len(node.Last) + len(child.First) + len(child.Last)); err != nil {
+		if err := b.c.work.spend(len(node.First) + len(node.Last) + len(child.First) + len(child.Last) + len(child.Counters)); err != nil {
 			return dfaNode{}, err
 		}
 		node.First = first.add(child.First)
 		node.Last = last.add(child.Last)
-		node.Counters = mergeCounters(node.Counters, child.Counters)
+		node.Counters = counters.add(child.Counters)
 		node.Nullable = node.Nullable || child.Nullable
 	}
 	if node.Nullable || len(node.First) != 0 {
@@ -1955,14 +2056,15 @@ func (b *dfaBuilder) choiceWithoutBranchesNode(id contentModelID) (dfaNode, erro
 		return dfaNode{}, err
 	}
 	b.emptyChoices = true
-	return b.leaf(modelParticle(id, occurrence{Min: 1, Max: 1})), nil
+	return b.leaf(modelParticle(id, occurrence{Min: 1, Max: 1}), 1), nil
 }
 
-// dfaSetUnion accumulates the union of normalized position or entry sets,
-// each holding only positions above those of the sets before it. It shares
-// the first set until a second joins it, then appends to a buffer it owns, so
-// a shared set is never modified. The sets it returns have no spare capacity,
-// so appending to one copies it instead of writing into the buffer.
+// dfaSetUnion accumulates the union of normalized position, entry or counter
+// sets, each holding only positions or slots above those of the sets before
+// it. It shares the first set until a second joins it, then appends to a
+// buffer it owns, so a shared set is never modified. The sets it returns have
+// no spare capacity, so appending to one copies it instead of writing into
+// the buffer.
 type dfaSetUnion[E any] struct {
 	elems []E
 	owned bool
@@ -1990,7 +2092,10 @@ func (u *dfaSetUnion[E]) reset(elems []E) []E {
 	return slices.Clip(elems)
 }
 
-func (b *dfaBuilder) particleNode(p contentParticle) (dfaNode, error) {
+// particleNode builds the node of p. leaves is how many leaves, p first, its
+// group makes next, up to leafSetChunk; it is read when p is a leaf that
+// finds leafSets full.
+func (b *dfaBuilder) particleNode(p contentParticle, leaves int) (dfaNode, error) {
 	if err := b.c.work.spend(1); err != nil {
 		return dfaNode{}, err
 	}
@@ -2000,7 +2105,7 @@ func (b *dfaBuilder) particleNode(p contentParticle) (dfaNode, error) {
 		if err := b.c.work.spend(2); err != nil {
 			return dfaNode{}, err
 		}
-		node = b.leaf(p)
+		node = b.leaf(p, leaves)
 	case particleModel:
 		child, positioned, err := b.groupParticleNode(p)
 		if err != nil || !positioned {
@@ -2047,17 +2152,37 @@ func (b *dfaBuilder) particleModelNode(p contentParticle) (dfaNode, error) {
 	return b.modelNode(p.Model)
 }
 
-func (b *dfaBuilder) leaf(p contentParticle) dfaNode {
+// leaf gives p a position. When leafSets is full it starts a chunk for
+// leaves leaves, this one first.
+func (b *dfaBuilder) leaf(p contentParticle, leaves int) dfaNode {
 	pos := len(b.positions)
 	b.positions = appendDoubling(b.positions, p)
 	b.follow.addPosition()
-	sets := &dfaLeafSets{last: [1]dfaEntry{{Pos: pos}}, first: [1]int{pos}}
+	if b.leafSetsFull() {
+		b.leafSets = make([]dfaLeafSets, 0, leaves)
+	}
+	b.leafSets = append(b.leafSets, dfaLeafSets{last: [1]dfaEntry{{Pos: pos}}, first: [1]int{pos}})
+	sets := &b.leafSets[len(b.leafSets)-1]
 	return dfaNode{First: sets.first[:], Last: sets.last[:]}
 }
+
+func (b *dfaBuilder) leafSetsFull() bool { return len(b.leafSets) == cap(b.leafSets) }
 
 type dfaLeafSets struct {
 	last  [1]dfaEntry
 	first [1]int
+}
+
+// leafSetChunk is the most leaves whose sets share one allocation. A chunk
+// is as long as the run of leaf particles that starts at its first leaf, up
+// to this many, and every number of dfaLeafSets up to eight fills an
+// allocator size class on 32-bit and 64-bit platforms, so the chunks
+// allocate the bytes their leaves would one by one.
+const leafSetChunk = 8
+
+// leaf reports whether particleNode makes a leaf of p.
+func (p contentParticle) leaf() bool {
+	return p.Kind == particleElement || p.Kind == particleWildcard
 }
 
 // addFollows makes every tail followed by every position of first.
@@ -2141,13 +2266,14 @@ func (b *dfaBuilder) repeatCounter(occurs occurrence) (dfaRepeatCounter, error) 
 	return dfaRepeatCounter{slot: self, active: true}, err
 }
 
+// repeatCounterSet returns child with the repeat's own counter, whose slot
+// is above every slot of child because the repeat takes it after child is
+// built.
 func repeatCounterSet(child []uint32, counter dfaRepeatCounter) []uint32 {
-	counters := slices.Clone(child)
-	if counter.active && !slices.Contains(counters, counter.slot) {
-		counters = append(counters, counter.slot)
-		slices.Sort(counters)
+	if !counter.active {
+		return child
 	}
-	return counters
+	return append(slices.Clip(child), counter.slot)
 }
 
 func (b *dfaBuilder) repeatLastEntries(child dfaNode, occurs occurrence, counter dfaRepeatCounter) ([]dfaEntry, error) {
@@ -2229,7 +2355,7 @@ func (b *dfaBuilder) newCounter() uint32 {
 	return slot
 }
 
-// normalizeFollows charges normalizing every follow set; followStateID
+// normalizeFollows charges normalizing every follow set; admitFollowState
 // materializes each set when a row first reaches it.
 func (b *dfaBuilder) normalizeFollows() error {
 	return b.follow.chargeNormalization(b.c.work.spend)

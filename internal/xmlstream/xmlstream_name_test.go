@@ -34,7 +34,7 @@ func TestParserNamesAcrossReadCuts(t *testing.T) {
 				}
 				start, err := parser.next()
 				wantName := xml.Name{Space: test.prefix, Local: test.local}
-				if err != nil || start.Kind != KindStart || start.Start.Name != wantName ||
+				if err != nil || start.Kind != KindStart || start.Start.name != wantName ||
 					start.StartOffset != 6 || start.EndOffset != test.startEnd || start.Line != 1 || start.Column != 7 {
 					t.Fatalf("start = %+v, %v", start, err)
 				}
@@ -67,7 +67,7 @@ func TestParserNameBufferRolloverOwnsSpelling(t *testing.T) {
 		if err != nil || start.Kind != KindStart {
 			t.Fatalf("start = %+v, %v", start, err)
 		}
-		owned := start.Start.Name
+		owned := start.Start.name
 		for {
 			_, err := parser.next()
 			if IsEOF(err) {
@@ -130,7 +130,7 @@ func TestParserNamePromotionChargesOnce(t *testing.T) {
 			if token != nil || !isLimit(err, LimitTokenBytes) {
 				t.Fatalf("short allowance = %v, %v", token, err)
 			}
-		} else if err != nil || token.Start.Name.Local != name {
+		} else if err != nil || token.Start.name.Local != name {
 			t.Fatalf("exact allowance = %v, %v", token, err)
 		}
 		reader.Detach()
@@ -211,8 +211,8 @@ func TestParserCachedComponentsRemainLexicalNames(t *testing.T) {
 		}
 		if input != `<p:seed π:名="v"/>` {
 			want := xml.Name{Local: strings.TrimSuffix(strings.TrimPrefix(input, "<"), "/>")}
-			if token.Start.Name != want {
-				t.Fatalf("%s name = %+v, want %+v", input, token.Start.Name, want)
+			if token.Start.name != want {
+				t.Fatalf("%s name = %+v, want %+v", input, token.Start.name, want)
 			}
 		}
 		parser.detach()
@@ -314,7 +314,7 @@ func TestParserQNameAdmissionAcrossRefills(t *testing.T) {
 			}
 			token, err := parser.next()
 			if test.valid {
-				if err != nil || token.Kind != KindStart || token.Start.Name != test.want {
+				if err != nil || token.Kind != KindStart || token.Start.name != test.want {
 					t.Fatalf("name %q cut %d = %+v, %v, want %+v", test.name, cut, token, err, test.want)
 				}
 			} else if err == nil || err.Error() != "invalid XML qualified name" {
@@ -323,7 +323,7 @@ func TestParserQNameAdmissionAcrossRefills(t *testing.T) {
 			if err := parser.reset(strings.NewReader("<fresh/>"), Config{}); err != nil {
 				t.Fatal(err)
 			}
-			if token, err := parser.next(); err != nil || token.Start.Name != (xml.Name{Local: "fresh"}) {
+			if token, err := parser.next(); err != nil || token.Start.name != (xml.Name{Local: "fresh"}) {
 				t.Fatalf("reuse after name %q cut %d = %+v, %v", test.name, cut, token, err)
 			}
 			parser.detach()

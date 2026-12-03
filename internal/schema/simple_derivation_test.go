@@ -43,14 +43,14 @@ func TestCheckSimpleTypeFinalAllows(t *testing.T) {
 		},
 		{
 			name:       "list",
-			final:      derivationList,
-			derivation: derivationList,
+			final:      DerivationList,
+			derivation: DerivationList,
 			msg:        "item simple type final blocks list",
 		},
 		{
 			name:       "union",
-			final:      derivationUnion,
-			derivation: derivationUnion,
+			final:      DerivationUnion,
+			derivation: DerivationUnion,
 			msg:        "member simple type final blocks union",
 		},
 	}

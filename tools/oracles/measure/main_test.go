@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -53,8 +54,8 @@ func TestRecordMeasuresACaseOfAShardWithNoObservationFile(t *testing.T) {
 	const keptRow = "project/a\tschema\txerces\tschema-valid\t\n"
 	writeTestTree(t, map[string]string{
 		corpus.IndexPath:                  `{"version":"2.0","specification":"XSD 1.0","shards":["project/top-level","project/area"]}`,
-		"manifest/project/top-level.json": `{"cases":[{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"a.xsd"}]}}]}`,
-		"manifest/project/area.json":      `{"cases":[{"id":"project/area/b","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"b.xsd"}]}}]}`,
+		"manifest/project/top-level.json": `{"cases":[{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"corpus/a.xsd"}]}}]}`,
+		"manifest/project/area.json":      `{"cases":[{"id":"project/area/b","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"corpus/b.xsd"}]}}]}`,
 		corpus.ProfilePath:                `{"providers":{"xerces":"Xerces-J 2.12.2","dotnet":".NET 10.0.14","xmlschema":"xmlschema 4.3.2","libxml2":"libxml2 2.9.13"},"date":"2026-11-19","image":"` + testDigest + `"}`,
 		"oracles/top-level.tsv":           keptRow,
 	})
@@ -85,7 +86,7 @@ func TestRecordPartialRunDropsRowsOfRemovedCases(t *testing.T) {
 	const keptRow = "project/a\tschema\txerces\tschema-valid\t\n"
 	writeTestTree(t, map[string]string{
 		corpus.IndexPath:                  `{"version":"2.0","specification":"XSD 1.0","shards":["project/top-level"]}`,
-		"manifest/project/top-level.json": `{"cases":[{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"a.xsd"}]}},{"id":"project/renamed","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"r.xsd"}]}}]}`,
+		"manifest/project/top-level.json": `{"cases":[{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"corpus/a.xsd"}]}},{"id":"project/renamed","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"corpus/r.xsd"}]}}]}`,
 		corpus.ProfilePath:                `{"providers":{"xerces":"Xerces-J 2.12.2","dotnet":".NET 10.0.14","xmlschema":"xmlschema 4.3.2","libxml2":"libxml2 2.9.13"},"date":"2026-11-19","image":"` + testDigest + `"}`,
 		"oracles/top-level.tsv":           keptRow + "project/old-name\tschema\txerces\tschema-valid\t\n",
 	})
@@ -116,10 +117,10 @@ func TestRecordPartialRunKeepsW3COverrideRowsAndDropsRowsOfUnmeasuredW3CCases(t 
 	)
 	writeTestTree(t, map[string]string{
 		corpus.IndexPath:                  `{"version":"2.0","specification":"XSD 1.0","shards":["project/top-level","w3c/msMeta/Regex_w3c"]}`,
-		"manifest/project/top-level.json": `{"cases":[{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"a.xsd"}]}}]}`,
+		"manifest/project/top-level.json": `{"cases":[{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"corpus/a.xsd"}]}}]}`,
 		"manifest/w3c/msMeta/Regex_w3c.json": `{"cases":[` +
-			`{"id":"w3c/msMeta/Regex_w3c.xml/overridden","expectedSource":"w3c","schema":{"expected":"invalid","documents":[{"file":"o.xsd"}],"oracle":{"w3c":{"expected":"valid","reason":"r"}}}},` +
-			`{"id":"w3c/msMeta/Regex_w3c.xml/upstream","expectedSource":"w3c","schema":{"expected":"valid","documents":[{"file":"u.xsd"}]}}]}`,
+			`{"id":"w3c/msMeta/Regex_w3c.xml/overridden","expectedSource":"w3c","schema":{"expected":"invalid","documents":[{"file":"corpus/o.xsd"}],"oracle":{"w3c":{"expected":"valid","reason":"r"}}}},` +
+			`{"id":"w3c/msMeta/Regex_w3c.xml/upstream","expectedSource":"w3c","schema":{"expected":"valid","documents":[{"file":"corpus/u.xsd"}]}}]}`,
 		corpus.ProfilePath:      `{"providers":{"xerces":"Xerces-J 2.12.2","dotnet":".NET 10.0.14","xmlschema":"xmlschema 4.3.2","libxml2":"libxml2 2.9.13"},"date":"2026-11-19","image":"` + testDigest + `"}`,
 		"oracles/top-level.tsv": "",
 		"oracles/w3c.tsv":       overrideRow + upstreamRow,
@@ -163,7 +164,7 @@ func TestBuildModeTakesNoMeasurementArgument(t *testing.T) {
 func TestSelectCasesAcceptsOnlyMeasuredCases(t *testing.T) {
 	inv := corpus.Inventory{Cases: []corpus.Case{
 		{ID: "project/a", ExpectedSource: corpus.SourceProject},
-		{ID: "w3c/s/t.xml/overridden", ExpectedSource: corpus.SourceW3C, Schema: &corpus.Schema{Expected: corpus.ExpectedInvalid, Oracle: map[string]corpus.Provenance{corpus.SourceW3C: {Expected: corpus.ExpectedValid, Reason: "r"}}}},
+		{ID: "w3c/s/t.xml/overridden", ExpectedSource: corpus.SourceW3C, Schema: &corpus.Schema{Expected: corpus.ExpectedInvalid, Oracle: map[corpus.Source]corpus.Provenance{corpus.SourceW3C: {Expected: corpus.ExpectedValid, Reason: "r"}}}},
 		{ID: "w3c/s/t.xml/upstream", ExpectedSource: corpus.SourceW3C, Schema: &corpus.Schema{Expected: corpus.ExpectedValid}},
 	}}
 
@@ -193,8 +194,8 @@ func TestRecordRefusesAPartialRunAgainstAnotherProfileWithoutWriting(t *testing.
 			t.Chdir(t.TempDir())
 			writeTestTree(t, map[string]string{
 				corpus.IndexPath:                  `{"version":"2.0","specification":"XSD 1.0","shards":["project/top-level","project/area"]}`,
-				"manifest/project/top-level.json": `{"cases":[{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"a.xsd"}]}}]}`,
-				"manifest/project/area.json":      `{"cases":[{"id":"project/area/b","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"b.xsd"}]}}]}`,
+				"manifest/project/top-level.json": `{"cases":[{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"corpus/a.xsd"}]}}]}`,
+				"manifest/project/area.json":      `{"cases":[{"id":"project/area/b","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"corpus/b.xsd"}]}}]}`,
 				corpus.ProfilePath:                `{"providers":{"xerces":"Xerces-J 2.12.2","dotnet":".NET 10.0.14","xmlschema":"xmlschema 4.3.2","libxml2":"libxml2 2.9.13"},"date":"2026-11-19","image":"` + testDigest + `"}`,
 				"oracles/top-level.tsv":           "project/a\tschema\txerces\tschema-valid\t\n",
 			})
@@ -503,8 +504,8 @@ func TestRecordAllRewritesEveryFileAndTheProfile(t *testing.T) {
 	t.Chdir(t.TempDir())
 	writeTestTree(t, map[string]string{
 		corpus.IndexPath:                  `{"version":"2.0","specification":"XSD 1.0","shards":["project/top-level","project/area"]}`,
-		"manifest/project/top-level.json": `{"cases":[{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"a.xsd"}]}}]}`,
-		"manifest/project/area.json":      `{"cases":[{"id":"project/area/b","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"b.xsd"}]}}]}`,
+		"manifest/project/top-level.json": `{"cases":[{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"corpus/a.xsd"}]}}]}`,
+		"manifest/project/area.json":      `{"cases":[{"id":"project/area/b","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"corpus/b.xsd"}]}}]}`,
 		corpus.ProfilePath:                testProfile,
 		"oracles/top-level.tsv":           "project/a\tschema\txerces\tschema-invalid\told\nproject/removed\tschema\txerces\tschema-valid\t\n",
 		"oracles/area.tsv":                "project/area/b\tschema\txerces\tschema-invalid\told\n",
@@ -583,7 +584,7 @@ func TestRecordRefusesRowsOutsideTheMeasuredRowRuleWithoutWriting(t *testing.T) 
 			t.Chdir(t.TempDir())
 			writeTestTree(t, map[string]string{
 				corpus.IndexPath:                  `{"version":"2.0","specification":"XSD 1.0","shards":["project/top-level"]}`,
-				"manifest/project/top-level.json": `{"cases":[{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"a.xsd"}]},"instances":[{"testName":"i1","file":"i1.xml","expected":"valid"}]}]}`,
+				"manifest/project/top-level.json": `{"cases":[{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"corpus/a.xsd"}]},"instances":[{"testName":"i1","file":"corpus/i1.xml","expected":"valid"}]}]}`,
 				corpus.ProfilePath:                testProfile,
 				"oracles/top-level.tsv":           "",
 			})
@@ -621,8 +622,8 @@ func TestRecordWritesNothingWhenAnyOutputFileDoesNotValidate(t *testing.T) {
 			t.Chdir(t.TempDir())
 			writeTestTree(t, map[string]string{
 				corpus.IndexPath:                  `{"version":"2.0","specification":"XSD 1.0","shards":["project/top-level","project/zz"]}`,
-				"manifest/project/top-level.json": `{"cases":[{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"a.xsd"}]}}]}`,
-				"manifest/project/zz.json":        `{"cases":[{"id":"project/zz/b","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"b.xsd"}]}}]}`,
+				"manifest/project/top-level.json": `{"cases":[{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"corpus/a.xsd"}]}}]}`,
+				"manifest/project/zz.json":        `{"cases":[{"id":"project/zz/b","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"corpus/b.xsd"}]}}]}`,
 				corpus.ProfilePath:                testProfile,
 				"oracles/top-level.tsv":           "project/a\tschema\txerces\tschema-invalid\told\n",
 				"oracles/zz.tsv":                  "",
@@ -836,7 +837,7 @@ func TestMeasurePhaseRunsAndCachesOnlyOnACacheMiss(t *testing.T) {
 	cached := filepath.Join(m.cache, key[:2], key+".tsv")
 	measure := func() os.FileInfo {
 		t.Helper()
-		if _, err := m.measurePhase(context.Background(), turn{slot: "slot"}, c, corpus.SchemaPhase, "", corpus.Providers()); err != nil {
+		if _, err := m.measurePhase(context.Background(), turn{slot: "slot"}, c, phase{name: corpus.SchemaPhase}, corpus.Providers()); err != nil {
 			t.Fatalf("measurePhase() error = %v", err)
 		}
 		info, err := os.Stat(cached)
@@ -873,7 +874,7 @@ func TestMeasurePhaseFailsOnAnUnreadableCacheWithoutRunning(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := m.measurePhase(context.Background(), turn{slot: "slot"}, c, corpus.SchemaPhase, "", corpus.Providers()); err == nil || !strings.Contains(err.Error(), "read cache") {
+	if _, err := m.measurePhase(context.Background(), turn{slot: "slot"}, c, phase{name: corpus.SchemaPhase}, corpus.Providers()); err == nil || !strings.Contains(err.Error(), "read cache") {
 		t.Fatalf("measurePhase() error = %v, want a cache read failure", err)
 	}
 	if got := runCalls(t); got != nil {
@@ -983,6 +984,185 @@ func TestErrorBesideOtherSlotsIsMeasuredAgainAlone(t *testing.T) {
 	}
 }
 
+func TestMeasuringACaseAgainRunsEveryPhaseAndReplacesItsCachedErrorVerdict(t *testing.T) {
+	tests := []struct {
+		phase string
+		file  string
+		want  corpus.Verdict
+	}{
+		{phase: corpus.SchemaPhase, file: "tests/corpus/a.xsd", want: corpus.SchemaValid},
+		{phase: "first", file: "tests/corpus/first.xml", want: corpus.Valid},
+		{phase: "second", file: "tests/corpus/second.xml", want: corpus.Valid},
+	}
+	for _, tt := range tests {
+		t.Run(tt.phase, func(t *testing.T) {
+			installFakeDocker(t, countingRun(`verdict=schema-valid
+case "$*" in *.xml) verdict=valid ;; esac
+version=P observed=$verdict message=
+if [ ! -e recovered ]; then
+	case "$*" in *`+tt.file+`) version='?' observed=error message='timed out after 120s' ;; esac
+fi
+printf 'oracle\tversion\tverdict\tmessage\nxerces\tX\t%s\t\ndotnet\tD\t%s\t\nlibxml2\tL\t%s\t\nxmlschema\t%s\t%s\t%s\n' \
+	"$verdict" "$verdict" "$verdict" "$version" "$observed" "$message"
+`))
+			writeTestTree(t, map[string]string{
+				"corpus/a.xsd":      "<a/>",
+				"corpus/first.xml":  "<first/>",
+				"corpus/second.xml": "<second/>",
+			})
+			cases := []*corpus.Case{{
+				ID:             "project/a",
+				ExpectedSource: corpus.SourceProject,
+				Schema:         &corpus.Schema{Expected: corpus.ExpectedValid, Documents: []corpus.Document{{File: "corpus/a.xsd"}}},
+				Instances: []corpus.Instance{
+					{TestName: "first", File: "corpus/first.xml", Expected: corpus.ExpectedValid},
+					{TestName: "second", File: "corpus/second.xml", Expected: corpus.ExpectedValid},
+				},
+			}}
+			cache := t.TempDir()
+			measure := func(m *measurer) corpus.Verdict {
+				t.Helper()
+				results, err := m.measureAll(context.Background(), []string{"slot"}, cases)
+				if err != nil {
+					t.Fatalf("measureAll() error = %v", err)
+				}
+				rows := results["project/a"].rows
+				i := slices.IndexFunc(rows, func(r corpus.Row) bool { return r.Provider == corpus.XMLSchema && r.Phase == tt.phase })
+				if i < 0 {
+					t.Fatalf("rows = %v, want one of xmlschema for phase %s", rows, tt.phase)
+				}
+				return rows[i].Verdict
+			}
+
+			if got := measure(&measurer{digest: testDigest, cache: cache}); got != corpus.Error {
+				t.Fatalf("first verdict = %s, want the error verdict the cache then holds", got)
+			}
+			first := runCalls(t)
+			if len(first) != len(tests) {
+				t.Fatalf("run.sh calls = %q, want one for each of the %d phases", first, len(tests))
+			}
+			if err := os.WriteFile("recovered", nil, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if got := measure(&measurer{digest: testDigest, cache: cache, again: true}); got != tt.want {
+				t.Fatalf("verdict measured again = %s, want %s, the verdict of a run", got, tt.want)
+			}
+			if got, want := runCalls(t), slices.Concat(first, first); !slices.Equal(got, want) {
+				t.Fatalf("run.sh calls = %q, want every phase run again: %q", got, want)
+			}
+			if got := measure(&measurer{digest: testDigest, cache: cache}); got != tt.want {
+				t.Fatalf("verdict after measuring again = %s, want %s, read from the cache", got, tt.want)
+			}
+			if got := runCalls(t); len(got) != 2*len(tests) {
+				t.Fatalf("run.sh calls = %q, want none after the measurement that measured again", got)
+			}
+		})
+	}
+}
+
+func TestProfileNamesTheImageInputsOfThisTree(t *testing.T) {
+	t.Chdir(filepath.Join("..", "..", ".."))
+	if _, err := os.Stat(".git"); err != nil {
+		t.Skipf("the image inputs are the files git tracks, and this tree is no checkout: %v", err)
+	}
+	tree := os.DirFS("tests")
+	inv, err := corpus.LoadInventory(tree)
+	if err != nil {
+		t.Fatal(err)
+	}
+	obs, err := corpus.LoadObservations(tree, &inv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inputs, err := readImageInputs(context.Background(), imageDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := imageDigest(inputs); obs.Profile.Image != got {
+		t.Fatalf("tests/%s names image inputs %s, but the tracked files under %s are %s: the rows were measured with another image, so measure every case (make oracle-measure)", corpus.ProfilePath, obs.Profile.Image, imageDir, got)
+	}
+}
+
+// adapterRow returns what row.awk prints for output, the output of the xerces
+// adapter of a run on root.
+func adapterRow(t *testing.T, root, output string) (string, error) {
+	t.Helper()
+	cmd := exec.CommandContext(t.Context(), "awk", "-v", "key=xerces", "-f", filepath.Join("..", "row.awk")) //nolint:gosec // The program is the repository's own.
+	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "LC_ALL=C", "XSD_ORACLE_ROOT=" + root}
+	cmd.Stdin = strings.NewReader(output)
+	out, err := cmd.Output()
+	return string(out), err
+}
+
+func TestAdapterOutputBecomesOneRowLine(t *testing.T) {
+	const root = "/mnt/case root"
+	tests := []struct {
+		name   string
+		output string
+		want   string
+	}{
+		{name: "no message", output: "V\tschema-valid\t\n", want: "xerces\tV\tschema-valid\t\n"},
+		{
+			name:   "carriage return, line feed and tab inside the message",
+			output: "V\tinvalid\tValue 'a\r\nb\tc' is not valid.\n",
+			want:   "xerces\tV\tinvalid\tValue 'a␍␊b␉c' is not valid.\n",
+		},
+		{name: "white space around the message", output: "V\tinvalid\t \n\tnot valid \r\n\n", want: "xerces\tV\tinvalid\tnot valid\n"},
+		{
+			name:   "stack trace after an error message",
+			output: "V\terror\t\njava.lang.StackOverflowError\r\n\tat CMBuilder.multiNodes(Unknown Source)\n\tat XercesOracle.main(XercesOracle.java:113)\n",
+			want:   "xerces\tV\terror\tjava.lang.StackOverflowError\n",
+		},
+		{
+			name:   "paths under the root",
+			output: "V\tinvalid\tfile:///mnt/case%20root/a.xsd names /mnt/case root/b.xml in /mnt/case root\n",
+			want:   "xerces\tV\tinvalid\ta.xsd names b.xml in .\n",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := adapterRow(t, root, tt.output)
+			if err != nil || got != tt.want {
+				t.Fatalf("row of %q = %q, %v; want %q", tt.output, got, err, tt.want)
+			}
+		})
+	}
+}
+
+func TestAdapterOutputThatIsNoRowFailsWithoutPrintingOne(t *testing.T) {
+	tests := []struct {
+		name   string
+		output string
+	}{
+		{name: "no output", output: ""},
+		{name: "no verdict field", output: "V\n"},
+		{name: "no message field", output: "V\tvalid\n"},
+		{name: "a line before the row", output: "Picked up JAVA_TOOL_OPTIONS\nV\tvalid\t\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got, err := adapterRow(t, "/mnt/root", tt.output); err == nil || got != "" {
+				t.Fatalf("row of %q = %q, %v; want no row and a failure", tt.output, got, err)
+			}
+		})
+	}
+}
+
+func TestRunAllRefusesToRunWithoutATimeLimit(t *testing.T) {
+	cmd := exec.CommandContext(t.Context(), "sh", filepath.Join("..", "run-all.sh"), "", "a.xsd") //nolint:gosec // The script is the repository's own.
+	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "XSD_ORACLE_ROOT=" + t.TempDir()}
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+
+	out, err := cmd.Output()
+
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.ExitCode() != 2 || len(out) != 0 || !strings.Contains(stderr.String(), "XSD_ORACLE_TIMEOUT=SECONDS") {
+		t.Fatalf("run-all.sh without XSD_ORACLE_TIMEOUT: error = %v, output = %q, stderr = %q; want exit status 2, no row and the usage line", err, out, stderr.String())
+	}
+}
+
 // runScriptSettings returns the name of every variable the real run.sh
 // expands from its environment. run.sh names the variables it assigns in lower
 // case, so an upper-case name it expands is one its caller sets.
@@ -1053,8 +1233,8 @@ func TestRecordAllWritesTheProfileOnlyAfterEveryObservationFile(t *testing.T) {
 	t.Chdir(t.TempDir())
 	writeTestTree(t, map[string]string{
 		corpus.IndexPath:                  `{"version":"2.0","specification":"XSD 1.0","shards":["project/top-level","project/zz"]}`,
-		"manifest/project/top-level.json": `{"cases":[{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"a.xsd"}]}}]}`,
-		"manifest/project/zz.json":        `{"cases":[{"id":"project/zz/b","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"b.xsd"}]}}]}`,
+		"manifest/project/top-level.json": `{"cases":[{"id":"project/a","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"corpus/a.xsd"}]}}]}`,
+		"manifest/project/zz.json":        `{"cases":[{"id":"project/zz/b","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"corpus/b.xsd"}]}}]}`,
 		corpus.ProfilePath:                testProfile,
 		"oracles/top-level.tsv":           "",
 		"oracles/zz.tsv":                  "",

@@ -10,8 +10,8 @@ import (
 
 func TestParseUnsupportedAllowlistAcceptsSchemaAndInstance(t *testing.T) {
 	data := strings.Join([]string{
-		"instance\tw3c\tcase-a\tcase-a.v\tunsupported.dtd",
-		"schema\tw3c\tcase-b\tunsupported.xsd_1_1",
+		"instance\tcase-a\tcase-a.v\tunsupported.dtd",
+		"schema\tcase-b\tunsupported.xsd_1_1",
 		"",
 	}, "\n")
 	unsupported, err := parseUnsupportedAllowlist(data)
@@ -21,10 +21,10 @@ func TestParseUnsupportedAllowlistAcceptsSchemaAndInstance(t *testing.T) {
 	if len(unsupported) != 2 {
 		t.Fatalf("len(unsupported) = %d, want 2", len(unsupported))
 	}
-	if err := unsupported.use(unsupportedKey{kind: unsupportedInstance, source: "w3c", caseID: "case-a", instance: "case-a.v"}, "unsupported.dtd"); err != nil {
+	if err := unsupported.use(unsupportedKey{kind: unsupportedInstance, caseID: "case-a", instance: "case-a.v"}, "unsupported.dtd"); err != nil {
 		t.Fatalf("use() error = %v", err)
 	}
-	if err := unsupported.use(unsupportedKey{kind: unsupportedSchema, source: "w3c", caseID: "case-b"}, "unsupported.xsd_1_1"); err != nil {
+	if err := unsupported.use(unsupportedKey{kind: unsupportedSchema, caseID: "case-b"}, "unsupported.xsd_1_1"); err != nil {
 		t.Fatalf("use() error = %v", err)
 	}
 }
@@ -37,22 +37,32 @@ func TestParseUnsupportedAllowlistRejectsBadLines(t *testing.T) {
 	}{
 		{
 			name: "malformed schema",
-			data: "schema\tw3c\tcase\n",
+			data: "schema\tcase\n",
+			want: "want 3",
+		},
+		{
+			name: "schema with a source column",
+			data: "schema\tw3c\tw3c/case\tunsupported.dtd\n",
+			want: "want 3",
+		},
+		{
+			name: "instance with a source column",
+			data: "instance\tw3c\tw3c/case\tcase.v\tunsupported.dtd\n",
 			want: "want 4",
 		},
 		{
 			name: "unsorted",
-			data: "schema\tw3c\tcase-b\tunsupported.dtd\ninstance\tw3c\tcase-a\tcase-a.v\tunsupported.dtd\n",
+			data: "schema\tcase-b\tunsupported.dtd\ninstance\tcase-a\tcase-a.v\tunsupported.dtd\n",
 			want: "not sorted",
 		},
 		{
 			name: "duplicate key",
-			data: "schema\tw3c\tcase\tunsupported.dtd\nschema\tw3c\tcase\tunsupported.xsd_1_1\n",
+			data: "schema\tcase\tunsupported.dtd\nschema\tcase\tunsupported.xsd_1_1\n",
 			want: "duplicates",
 		},
 		{
 			name: "unknown kind",
-			data: "document\tw3c\tcase\tunsupported.dtd\n",
+			data: "document\tcase\tunsupported.dtd\n",
 			want: "unknown kind",
 		},
 	}
@@ -70,14 +80,14 @@ func TestParseUnsupportedAllowlistRejectsBadLines(t *testing.T) {
 }
 
 func TestUnsupportedAllowlistUseRequiresKnownCode(t *testing.T) {
-	key := unsupportedKey{kind: unsupportedSchema, source: "w3c", caseID: "case"}
+	key := unsupportedKey{kind: unsupportedSchema, caseID: "case"}
 	unsupported := unsupportedAllowlist{
 		key: {code: "unsupported.dtd"},
 	}
 	if err := unsupported.use(key, "unsupported.xsd_1_1"); err == nil {
 		t.Fatal("use() accepted wrong code")
 	}
-	if err := unsupported.use(unsupportedKey{kind: unsupportedSchema, source: "w3c", caseID: "other"}, "unsupported.dtd"); err == nil {
+	if err := unsupported.use(unsupportedKey{kind: unsupportedSchema, caseID: "other"}, "unsupported.dtd"); err == nil {
 		t.Fatal("use() accepted unlisted key")
 	}
 	if err := unsupported.use(key, "unsupported.dtd"); err != nil {
@@ -119,7 +129,7 @@ func TestInvalidSchemaInstancesAreAccountedAsBlocked(t *testing.T) {
 	writeHarnessTestFile(t, filepath.Join(dir, "schema.xsd"), `<xs:schema`)
 	tc := corpus.Case{
 		ID:             "invalid-schema",
-		ExpectedSource: "project",
+		ExpectedSource: corpus.SourceProject,
 		Schema: &corpus.Schema{
 			Expected:  corpus.ExpectedInvalid,
 			Documents: []corpus.Document{{File: "schema.xsd"}},

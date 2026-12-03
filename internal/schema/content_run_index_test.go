@@ -89,7 +89,7 @@ func TestIndexedRowsDispatchAsLinearScan(t *testing.T) {
 			}
 			inputs := []ContentInput{{Name: RuntimeName{}}}
 			for _, local := range []string{"head", "member", "e0", "e4", "e8", "c", "x", "f0", "f8", "f14", "root"} {
-				name, ok := rt.LookupQName("", local)
+				name, ok := rt.ResolveName("", local).QName()
 				if !ok {
 					continue
 				}
@@ -98,7 +98,7 @@ func TestIndexedRowsDispatchAsLinearScan(t *testing.T) {
 			for _, namespace := range wildcardNamespaces {
 				inputs = append(inputs, ContentInput{Name: RuntimeName{ns: namespace, local: "any"}})
 				for _, local := range []string{"c", "e0"} {
-					name, ok := rt.LookupQName(namespace, local)
+					name, ok := rt.ResolveName(namespace, local).QName()
 					if !ok {
 						t.Fatalf("LookupQName(%q, %q) is unknown", namespace, local)
 					}

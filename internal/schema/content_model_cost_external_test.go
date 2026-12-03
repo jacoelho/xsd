@@ -20,14 +20,14 @@ var contentModelCostModels = flag.Int("content-model-cost.models", 500, "generat
 const oracleCostCeiling = 1 << 22
 
 type oracleCostLimit struct {
-	name, names string
-	set         func(*schema.Options, int)
+	name string
+	set  func(*schema.Options, int)
 }
 
 var oracleCostLimits = []oracleCostLimit{
-	{name: "MaxContentModelStates", names: "content model DFA state limit", set: func(o *schema.Options, n int) { o.MaxContentModelStates = n }},
-	{name: "MaxContentModelAnalysisSteps", names: "MaxContentModelAnalysisSteps", set: func(o *schema.Options, n int) { o.MaxContentModelAnalysisSteps = n }},
-	{name: "MaxSchemaDependencySteps", names: "MaxSchemaDependencySteps", set: func(o *schema.Options, n int) { o.MaxSchemaDependencySteps = n }},
+	{name: "MaxContentModelStates", set: func(o *schema.Options, n int) { o.MaxContentModelStates = n }},
+	{name: "MaxContentModelAnalysisSteps", set: func(o *schema.Options, n int) { o.MaxContentModelAnalysisSteps = n }},
+	{name: "MaxSchemaDependencySteps", set: func(o *schema.Options, n int) { o.MaxSchemaDependencySteps = n }},
 }
 
 func TestChoiceWithoutBranchesCostsNoMoreThanItsElementTwin(t *testing.T) {
@@ -105,7 +105,7 @@ func leastLimit(t *testing.T, xsdText string, ample schema.Options, limit oracle
 		if err == nil {
 			return true
 		}
-		if !isSchemaLimit(err) || !strings.Contains(err.Error(), limit.names) {
+		if !isSchemaLimit(err) || !strings.Contains(err.Error(), limit.name) {
 			t.Fatalf("Compile() with %s %d = %v, want nil or a limit error naming it\nschema: %s", limit.name, n, err, xsdText)
 		}
 		return false

@@ -123,7 +123,7 @@ func (b *attributeWildcardBuilder) finishRestriction(c *compiler) (WildcardID, e
 		return NoWildcard, nil
 	}
 	if b.inheritedWildcard == NoWildcard {
-		return NoWildcard, xsderrors.Schema(xsderrors.CodeSchemaInvalidAttribute, "attribute wildcard restriction requires base wildcard", nil)
+		return NoWildcard, xsderrors.New(xsderrors.CodeSchemaInvalidAttribute, "attribute wildcard restriction requires base wildcard", nil)
 	}
 	declared, err := requiredAttributeWildcard(c, b.wildcard)
 	if err != nil {
@@ -138,7 +138,7 @@ func (b *attributeWildcardBuilder) finishRestriction(c *compiler) (WildcardID, e
 		return NoWildcard, err
 	}
 	if !subset {
-		return NoWildcard, xsderrors.Schema(xsderrors.CodeSchemaInvalidAttribute, "attribute wildcard restriction is not subset of base", nil)
+		return NoWildcard, xsderrors.New(xsderrors.CodeSchemaInvalidAttribute, "attribute wildcard restriction is not subset of base", nil)
 	}
 	return b.wildcard, nil
 }

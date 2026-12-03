@@ -108,7 +108,7 @@ func TestDenseDFAUniqueCountedRowPreservesAdmission(t *testing.T) {
 	if kind != ContentMatchNone || st != before {
 		t.Fatalf("exhausted count = %+v/%v, want no match and the state before it", st, kind)
 	}
-	if rt.CompleteContent(st, &ContentScratch{}) != ContentCompletionComplete {
+	if rt.CompleteContent(st) != ContentCompletionComplete {
 		t.Fatal("satisfied counted row did not complete")
 	}
 }
@@ -176,7 +176,7 @@ func TestDenseDFAEffectiveSubstitutionReturnsActualMember(t *testing.T) {
 			elements[16].SubstitutionGroupAffiliation = 0
 			elements[16].Abstract = exclusion == "abstract"
 			if exclusion == "blocked" {
-				elements[0].Block = derivationSubstitution
+				elements[0].Block = DerivationSubstitution
 			}
 			derivations := derivationFixture{anyType: 0, complex: []complexTypeDerivation{{Kind: derivationKindNone}}}
 			table, tableErr := buildSubstitutionTable(derivations.build(), &names, elements, substitutionGlobals(elements), 1, unboundedTypeDerivationWork)
@@ -212,7 +212,7 @@ func TestPublishedWidthSixteenContentDispatchIsDense(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rootName, _ := published.LookupQName("", "r")
+	rootName, _ := published.ResolveName("", "r").QName()
 	root := published.program.GlobalElements[rootName]
 	var start TypeStart
 	if _, ok := published.ElementStart(root, &start); !ok {
@@ -226,7 +226,7 @@ func TestPublishedWidthSixteenContentDispatchIsDense(t *testing.T) {
 		if row.indexKind != publishedDFADense || len(row.Edges) != 16 || row.index.nameToEdge != nil {
 			t.Fatalf("public width16 state %d did not use dense named dispatch", st.state)
 		}
-		name, known := published.LookupQName("", "n"+strconv.Itoa(i))
+		name, known := published.ResolveName("", "n"+strconv.Itoa(i)).QName()
 		if !known {
 			t.Fatalf("missing child QName n%d", i)
 		}
@@ -236,7 +236,7 @@ func TestPublishedWidthSixteenContentDispatchIsDense(t *testing.T) {
 			t.Fatalf("public child n%d did not select its declaration", i)
 		}
 	}
-	if published.CompleteContent(st, &scratch) != ContentCompletionComplete {
+	if published.CompleteContent(st) != ContentCompletionComplete {
 		t.Fatal("public width16 content did not complete")
 	}
 	t.Log("exact public16 fixture: initial and repeated child states use dense dispatch")

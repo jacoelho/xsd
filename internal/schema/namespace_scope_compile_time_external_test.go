@@ -4,10 +4,9 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-	"time"
 
-	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/source"
+	"github.com/jacoelho/xsd/internal/timeratio"
 )
 
 // nestedNamespaceScope opens depth nested anonymous union members, the two
@@ -35,33 +34,31 @@ func nestedNamespaceScope(depth, perLevel int, innermost string) string {
 }
 
 func TestCompileTimeDoesNotGrowWithNamespaceDeclarationsInScope(t *testing.T) {
-	t.Parallel()
 	const (
 		depth, perLevel = 120, 250
-		names           = 200_000
-		// Looking each QName up by walking the 60,000 declarations in scope
-		// takes about twenty seconds; without the walk the compile takes a
-		// fraction of a second, a few seconds under the race detector.
-		bound = 12 * time.Second
+		names           = 20_000
 	)
 	tests := []struct {
 		name      string
-		innermost string
+		innermost func(names int) string
 	}{
-		{"memberTypes", `<xs:union memberTypes="` + strings.Repeat("p:t ", names) + `"/>`},
-		{"QName enumerations", `<xs:restriction base="xs:QName">` + strings.Repeat(`<xs:enumeration value="p:a"/>`, names) + `</xs:restriction>`},
+		{"memberTypes", func(names int) string { return `<xs:union memberTypes="` + strings.Repeat("p:t ", names) + `"/>` }},
+		{"QName enumerations", func(names int) string {
+			return `<xs:restriction base="xs:QName">` + strings.Repeat(`<xs:enumeration value="p:a"/>`, names) + `</xs:restriction>`
+		}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			t.Parallel()
-			document := nestedNamespaceScope(depth, perLevel, test.innermost)
-			start := time.Now()
-			if _, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("s.xsd", []byte(document))}); err != nil {
-				t.Fatalf("Compile: %v", err)
+			compilingScope := func(depth, perLevel, names int) func() {
+				return compiling(t, []source.Source{source.Bytes("s.xsd", []byte(nestedNamespaceScope(depth, perLevel, test.innermost(names))))})
 			}
-			if elapsed := time.Since(start); elapsed > bound {
-				t.Fatalf("Compile took %v with %d declarations in scope, want under %v", elapsed, 2*depth*perLevel, bound)
-			}
+			// The controls compile one name below the 60,000 declarations
+			// and the names below none. Looking each name up by walking the
+			// declarations in scope takes over thirty times as long.
+			timeratio.WithinControls(t,
+				compilingScope(depth, perLevel, names),
+				compilingScope(depth, perLevel, 1),
+				compilingScope(0, 0, names))
 		})
 	}
 }

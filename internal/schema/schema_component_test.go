@@ -11,16 +11,16 @@ import (
 func TestAddSchemaComponentRejectsDuplicate(t *testing.T) {
 	t.Parallel()
 
-	name := QName{namespace: 1, local: 2}
+	names, name, _ := attributeUseNameTable(t)
 	components := map[QName]string{}
-	if err := addSchemaComponent(components, name, "first", "p:thing"); err != nil {
+	if err := addSchemaComponent(&names, components, name, "first"); err != nil {
 		t.Fatalf("AddSchemaComponent(first) error = %v", err)
 	}
 	if got := components[name]; got != "first" {
 		t.Fatalf("component = %q, want first", got)
 	}
 
-	err := addSchemaComponent(components, name, "second", "p:thing")
+	err := addSchemaComponent(&names, components, name, "second")
 	xerr, ok := errors.AsType[*xsderrors.Error](err)
 	if !ok {
 		t.Fatalf("AddSchemaComponent(duplicate) error = %T %v, want *xsderrors.Error", err, err)
@@ -28,7 +28,7 @@ func TestAddSchemaComponentRejectsDuplicate(t *testing.T) {
 	if xerr.Category() != xsderrors.CategorySchema || xerr.Code() != xsderrors.CodeSchemaDuplicate {
 		t.Fatalf("diagnostic = %s/%s, want schema compile duplicate", xerr.Category(), xerr.Code())
 	}
-	if !strings.Contains(xerr.Message(), "duplicate schema component p:thing") {
+	if !strings.Contains(xerr.Message(), `duplicate schema component "first"`) {
 		t.Fatalf("message = %q, want duplicate component label", xerr.Message())
 	}
 	if got := components[name]; got != "first" {
@@ -114,16 +114,16 @@ func TestSchemaComponentMissingError(t *testing.T) {
 func TestAddNotationRejectsDuplicate(t *testing.T) {
 	t.Parallel()
 
-	name := QName{namespace: 2, local: 3}
+	names, name, _ := attributeUseNameTable(t)
 	notations := map[QName]struct{}{}
-	if err := addNotation(notations, name, "p:notation"); err != nil {
+	if err := addNotation(&names, notations, name); err != nil {
 		t.Fatalf("AddNotation(first) error = %v", err)
 	}
 	if _, stored := notations[name]; !stored {
 		t.Fatal("AddNotation(first) did not store notation")
 	}
 
-	err := addNotation(notations, name, "p:notation")
+	err := addNotation(&names, notations, name)
 	xerr, ok := errors.AsType[*xsderrors.Error](err)
 	if !ok {
 		t.Fatalf("AddNotation(duplicate) error = %T %v, want *xsderrors.Error", err, err)
@@ -131,7 +131,7 @@ func TestAddNotationRejectsDuplicate(t *testing.T) {
 	if xerr.Category() != xsderrors.CategorySchema || xerr.Code() != xsderrors.CodeSchemaDuplicate {
 		t.Fatalf("diagnostic = %s/%s, want schema compile duplicate", xerr.Category(), xerr.Code())
 	}
-	if !strings.Contains(xerr.Message(), "duplicate notation p:notation") {
+	if !strings.Contains(xerr.Message(), `duplicate notation "first"`) {
 		t.Fatalf("message = %q, want duplicate notation label", xerr.Message())
 	}
 }

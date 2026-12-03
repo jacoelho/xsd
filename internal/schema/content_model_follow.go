@@ -285,6 +285,16 @@ func (t *followTable) class(pos int) (followClassRef, error) {
 	return class, nil
 }
 
+// state returns the state of the follow class of pos, which is known once a
+// source row has reached pos (dfaBuilder.admitFollowState).
+func (t *followTable) state(pos int) (uint32, bool) {
+	if pos < 0 || pos >= len(t.classOf) || !t.classOf[pos].known {
+		return 0, false
+	}
+	state := t.classes[t.classOf[pos].id].state
+	return state.id, state.known
+}
+
 // classID returns the class of segs and whether this call created it, in
 // which case entries holds its follow set.
 func (t *followTable) classID(segs []followSegment) (uint32, bool, error) {

@@ -8,9 +8,9 @@ import (
 	"github.com/jacoelho/xsd/internal/xsdregex"
 )
 
-func atomicFacetType(primitive value.PrimitiveKind, facets value.FacetText) value.TypeText {
+func atomicFacetType(primitive value.TypeID, facets value.FacetText) value.TypeText {
 	facets.Whitespace = value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}
-	return value.TypeText{Base: value.BuiltinType(primitive), ListItem: value.NoType, Facets: facets}
+	return value.TypeText{Base: primitive, ListItem: value.NoType, Facets: facets}
 }
 
 func boundFacet(lexical string) value.FacetText {
@@ -51,27 +51,27 @@ func TestFacetContractRejectsFixedFacetChanges(t *testing.T) {
 	}{
 		{
 			name: "length",
-			base: atomicFacetType(value.PrimitiveString, value.FacetText{
+			base: atomicFacetType(value.BuiltinString, value.FacetText{
 				Length: value.CardinalityFacet{Value: 3, Present: true},
 				Fixed:  value.FacetLength,
 			}),
-			derived: atomicFacetType(value.PrimitiveString, value.FacetText{
+			derived: atomicFacetType(value.BuiltinString, value.FacetText{
 				Length: value.CardinalityFacet{Value: 2, Present: true},
 			}),
 		},
 		{
 			name: "ordered bound",
-			base: atomicFacetType(value.PrimitiveDecimal, func() value.FacetText {
+			base: atomicFacetType(value.BuiltinDecimal, func() value.FacetText {
 				facets := boundFacet("1")
 				facets.Fixed = value.FacetMinInclusive
 				return facets
 			}()),
-			derived: atomicFacetType(value.PrimitiveDecimal, boundFacet("2")),
+			derived: atomicFacetType(value.BuiltinDecimal, boundFacet("2")),
 		},
 		{
 			name: "whiteSpace",
 			base: value.TypeText{
-				Base:     value.BuiltinType(value.PrimitiveString),
+				Base:     value.BuiltinString,
 				ListItem: value.NoType,
 				Facets: value.FacetText{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true},
 					Fixed: value.FacetWhiteSpace,
@@ -79,7 +79,7 @@ func TestFacetContractRejectsFixedFacetChanges(t *testing.T) {
 			},
 			derived: value.TypeText{
 				Facets:   value.FacetText{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceReplace, Present: true}},
-				Base:     value.BuiltinType(value.PrimitiveString),
+				Base:     value.BuiltinString,
 				ListItem: value.NoType,
 			},
 		},
@@ -118,9 +118,9 @@ func TestFacetContractRejectsWideningRestrictions(t *testing.T) {
 		}
 		set(&baseFacets, baseValue)
 		set(&derivedFacets, derivedValue)
-		primitive := value.PrimitiveString
+		primitive := value.BuiltinString
 		if flag == value.FacetTotalDigits || flag == value.FacetFractionDigits {
-			primitive = value.PrimitiveDecimal
+			primitive = value.BuiltinDecimal
 		}
 		return atomicFacetType(primitive, baseFacets), atomicFacetType(primitive, derivedFacets)
 	}
@@ -130,8 +130,8 @@ func TestFacetContractRejectsWideningRestrictions(t *testing.T) {
 		base    value.TypeText
 		derived value.TypeText
 	}{
-		{name: "minInclusive", base: atomicFacetType(value.PrimitiveDecimal, boundFacet("1")), derived: atomicFacetType(value.PrimitiveDecimal, boundFacet("0"))},
-		{name: "maxInclusive", base: atomicFacetType(value.PrimitiveDecimal, value.FacetText{MaxInclusive: value.BoundText{Lexical: "10", Present: true}}), derived: atomicFacetType(value.PrimitiveDecimal, value.FacetText{MaxInclusive: value.BoundText{Lexical: "11", Present: true}})},
+		{name: "minInclusive", base: atomicFacetType(value.BuiltinDecimal, boundFacet("1")), derived: atomicFacetType(value.BuiltinDecimal, boundFacet("0"))},
+		{name: "maxInclusive", base: atomicFacetType(value.BuiltinDecimal, value.FacetText{MaxInclusive: value.BoundText{Lexical: "10", Present: true}}), derived: atomicFacetType(value.BuiltinDecimal, value.FacetText{MaxInclusive: value.BoundText{Lexical: "11", Present: true}})},
 	}
 	for _, flag := range []struct {
 		name       string
@@ -159,11 +159,11 @@ func TestFacetContractRejectsWideningRestrictions(t *testing.T) {
 		name: "whiteSpace",
 		base: value.TypeText{
 			Facets: value.FacetText{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceReplace, Present: true}},
-			Base:   value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
+			Base:   value.BuiltinString, ListItem: value.NoType,
 		},
 		derived: value.TypeText{
 			Facets: value.FacetText{Whitespace: value.WhitespaceFacet{Mode: value.WhitespacePreserve, Present: true}},
-			Base:   value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
+			Base:   value.BuiltinString, ListItem: value.NoType,
 		},
 	})
 
@@ -179,17 +179,17 @@ func TestFacetContractRejectsLengthAncestryWithoutInheritedBound(t *testing.T) {
 	t.Parallel()
 
 	assertFacetDerivationRejected(t,
-		atomicFacetType(value.PrimitiveString, value.FacetText{}),
-		atomicFacetType(value.PrimitiveString, value.FacetText{
+		atomicFacetType(value.BuiltinString, value.FacetText{}),
+		atomicFacetType(value.BuiltinString, value.FacetText{
 			Length:    value.CardinalityFacet{Value: 2, Present: true},
 			MinLength: value.CardinalityFacet{Value: 1, Present: true},
 		}),
 	)
 	assertFacetDerivationRejected(t,
-		atomicFacetType(value.PrimitiveString, value.FacetText{
+		atomicFacetType(value.BuiltinString, value.FacetText{
 			Length: value.CardinalityFacet{Value: 3, Present: true},
 		}),
-		atomicFacetType(value.PrimitiveString, value.FacetText{
+		atomicFacetType(value.BuiltinString, value.FacetText{
 			MinLength: value.CardinalityFacet{Value: 1, Present: true},
 		}),
 	)
@@ -209,10 +209,10 @@ func TestFacetContractSupportsListAndUnionFacets(t *testing.T) {
 	}
 	err = value.CompleteText(builder, listID, value.TypeText{
 		Base:     value.NoType,
-		ListItem: value.BuiltinType(value.PrimitiveString),
+		ListItem: value.BuiltinString,
 		Facets: value.FacetText{
 			Length:   value.CardinalityFacet{Value: 2, Present: true},
-			Patterns: [][]*value.Pattern{{pattern}},
+			Patterns: []*value.Pattern{pattern},
 		},
 	})
 	if err != nil {
@@ -225,7 +225,7 @@ func TestFacetContractSupportsListAndUnionFacets(t *testing.T) {
 	err = value.CompleteText(builder, unionID, value.TypeText{
 		Base:     value.NoType,
 		ListItem: value.NoType,
-		Union:    []value.TypeID{value.BuiltinType(value.PrimitiveDecimal), value.BuiltinType(value.PrimitiveString)},
+		Union:    []value.TypeID{value.BuiltinDecimal, value.BuiltinString},
 		Facets: value.FacetText{Enumeration: []value.LiteralText{
 			{Lexical: "1"},
 			{Lexical: "yes"},
@@ -269,14 +269,14 @@ func TestFacetContractRejectsForbiddenFacetFamilies(t *testing.T) {
 		wantErr string
 		spec    value.TypeText
 	}{
-		{name: "decimal length", wantErr: "length facets require a length-capable type", spec: atomicFacetType(value.PrimitiveDecimal, value.FacetText{Length: value.CardinalityFacet{Value: 1, Present: true}})},
-		{name: "string bound", wantErr: "ordered facets require an ordered atomic type", spec: atomicFacetType(value.PrimitiveString, value.FacetText{MinInclusive: value.BoundText{Lexical: "x", Present: true}})},
-		{name: "string digits", wantErr: "digit facets require atomic decimal type", spec: atomicFacetType(value.PrimitiveString, value.FacetText{TotalDigits: value.CardinalityFacet{Value: 1, Present: true}})},
-		{name: "list bound", wantErr: "ordered facets require an ordered atomic type", spec: value.TypeText{Base: value.NoType, ListItem: value.BuiltinType(value.PrimitiveString), Facets: value.FacetText{MinInclusive: value.BoundText{Lexical: "1", Present: true}}}},
-		{name: "list digits", wantErr: "digit facets require atomic decimal type", spec: value.TypeText{Base: value.NoType, ListItem: value.BuiltinType(value.PrimitiveString), Facets: value.FacetText{TotalDigits: value.CardinalityFacet{Value: 1, Present: true}}}},
-		{name: "union length", wantErr: "length facets are not valid on union types", spec: value.TypeText{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{value.BuiltinType(value.PrimitiveString)}, Facets: value.FacetText{Length: value.CardinalityFacet{Value: 1, Present: true}}}},
-		{name: "union whitespace", wantErr: "facet is not allowed for simple type", spec: value.TypeText{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{value.BuiltinType(value.PrimitiveString)}, Facets: value.FacetText{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}}}},
-		{name: "union digits", wantErr: "digit facets require atomic decimal type", spec: value.TypeText{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{value.BuiltinType(value.PrimitiveString)}, Facets: value.FacetText{Patterns: [][]*value.Pattern{{pattern}}, TotalDigits: value.CardinalityFacet{Value: 1, Present: true}}}},
+		{name: "decimal length", wantErr: "length facets require a length-capable type", spec: atomicFacetType(value.BuiltinDecimal, value.FacetText{Length: value.CardinalityFacet{Value: 1, Present: true}})},
+		{name: "string bound", wantErr: "ordered facets require an ordered atomic type", spec: atomicFacetType(value.BuiltinString, value.FacetText{MinInclusive: value.BoundText{Lexical: "x", Present: true}})},
+		{name: "string digits", wantErr: "digit facets require atomic decimal type", spec: atomicFacetType(value.BuiltinString, value.FacetText{TotalDigits: value.CardinalityFacet{Value: 1, Present: true}})},
+		{name: "list bound", wantErr: "ordered facets require an ordered atomic type", spec: value.TypeText{Base: value.NoType, ListItem: value.BuiltinString, Facets: value.FacetText{MinInclusive: value.BoundText{Lexical: "1", Present: true}}}},
+		{name: "list digits", wantErr: "digit facets require atomic decimal type", spec: value.TypeText{Base: value.NoType, ListItem: value.BuiltinString, Facets: value.FacetText{TotalDigits: value.CardinalityFacet{Value: 1, Present: true}}}},
+		{name: "union length", wantErr: "length facets are not valid on union types", spec: value.TypeText{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{value.BuiltinString}, Facets: value.FacetText{Length: value.CardinalityFacet{Value: 1, Present: true}}}},
+		{name: "union whitespace", wantErr: "facet is not allowed for simple type", spec: value.TypeText{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{value.BuiltinString}, Facets: value.FacetText{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}}}},
+		{name: "union digits", wantErr: "digit facets require atomic decimal type", spec: value.TypeText{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{value.BuiltinString}, Facets: value.FacetText{Patterns: []*value.Pattern{pattern}, TotalDigits: value.CardinalityFacet{Value: 1, Present: true}}}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -309,10 +309,10 @@ func TestBooleanEnumerationRejectionAndCompletionRetry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	spec := atomicFacetType(value.PrimitiveBoolean, value.FacetText{
+	spec := atomicFacetType(value.BuiltinBoolean, value.FacetText{
 		Enumeration: []value.LiteralText{{Lexical: "true"}},
 	})
-	spec.Base = value.BuiltinType(value.PrimitiveBoolean)
+	spec.Base = value.BuiltinBoolean
 	err = value.CompleteText(builder, id, spec)
 	if !errors.Is(err, value.ErrFacet) {
 		t.Fatalf("Complete(boolean enumeration) = %v; want applicability rejection", err)
@@ -320,7 +320,7 @@ func TestBooleanEnumerationRejectionAndCompletionRetry(t *testing.T) {
 	if _, available := builder.InputRequirements(id); available {
 		t.Fatal("failed completion exposed Boolean type metadata")
 	}
-	spec.Facets = value.FacetText{Patterns: [][]*value.Pattern{{pattern}}}
+	spec.Facets = value.FacetText{Patterns: []*value.Pattern{pattern}}
 	if err = value.CompleteText(builder, id, spec); err != nil {
 		t.Fatalf("Complete(boolean pattern) retry = %v", err)
 	}
@@ -364,9 +364,9 @@ func TestBooleanListAndUnionEnumeration(t *testing.T) {
 				Facets: value.FacetText{Enumeration: []value.LiteralText{{Lexical: test.literal}}},
 			}
 			if test.variety == value.List {
-				spec.ListItem = value.BuiltinType(value.PrimitiveBoolean)
+				spec.ListItem = value.BuiltinBoolean
 			} else {
-				spec.Union = []value.TypeID{value.BuiltinType(value.PrimitiveBoolean)}
+				spec.Union = []value.TypeID{value.BuiltinBoolean}
 			}
 			if err = value.CompleteText(builder, id, spec); err != nil {
 				t.Fatalf("Complete(%s Boolean enumeration) = %v", test.name, err)
@@ -409,8 +409,8 @@ func TestFacetContractUsesORWithinStepAndANDAcrossAncestors(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = value.CompleteText(builder, base, atomicFacetType(value.PrimitiveString, value.FacetText{
-		Patterns: [][]*value.Pattern{{basePattern}},
+	err = value.CompleteText(builder, base, atomicFacetType(value.BuiltinString, value.FacetText{
+		Patterns: []*value.Pattern{basePattern},
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -422,7 +422,7 @@ func TestFacetContractUsesORWithinStepAndANDAcrossAncestors(t *testing.T) {
 	err = value.CompleteText(builder, derived, value.TypeText{
 		Base:     base,
 		ListItem: value.NoType,
-		Facets:   value.FacetText{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}, Patterns: [][]*value.Pattern{{derivedA, derivedB}}},
+		Facets:   value.FacetText{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}, Patterns: []*value.Pattern{derivedA, derivedB}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -451,10 +451,10 @@ func TestFacetContractRejectsEnumerationOutsideBaseValueSpace(t *testing.T) {
 	t.Parallel()
 
 	assertFacetDerivationRejected(t,
-		atomicFacetType(value.PrimitiveString, value.FacetText{
+		atomicFacetType(value.BuiltinString, value.FacetText{
 			Enumeration: []value.LiteralText{{Lexical: "a"}},
 		}),
-		atomicFacetType(value.PrimitiveString, value.FacetText{
+		atomicFacetType(value.BuiltinString, value.FacetText{
 			Enumeration: []value.LiteralText{{Lexical: "b"}},
 		}),
 	)
@@ -463,7 +463,7 @@ func TestFacetContractRejectsEnumerationOutsideBaseValueSpace(t *testing.T) {
 func TestFacetContractUsesValueSpaceForFixedAndPartialOrderedBounds(t *testing.T) {
 	t.Parallel()
 
-	baseSpec := atomicFacetType(value.PrimitiveDecimal, func() value.FacetText {
+	baseSpec := atomicFacetType(value.BuiltinDecimal, func() value.FacetText {
 		facets := boundFacet("1.0")
 		facets.Fixed = value.FacetMinInclusive
 		return facets
@@ -507,7 +507,7 @@ func TestFacetContractUsesValueSpaceForFixedAndPartialOrderedBounds(t *testing.T
 			if err != nil {
 				t.Fatalf("Reserve() error = %v", err)
 			}
-			err = value.CompleteText(b, baseID, atomicFacetType(value.PrimitiveDuration, boundFacet("P1D")))
+			err = value.CompleteText(b, baseID, atomicFacetType(value.BuiltinDuration, boundFacet("P1D")))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -538,16 +538,16 @@ func TestFacetContractRejectsIncomparableOrderedBounds(t *testing.T) {
 
 	for _, test := range []struct {
 		name      string
-		primitive value.PrimitiveKind
+		primitive value.TypeID
 		lower     string
 		upper     string
 	}{
-		{name: "duration", primitive: value.PrimitiveDuration, lower: "P1M", upper: "P30D"},
-		{name: "dateTime", primitive: value.PrimitiveDateTime, lower: "2020-01-01T00:00:00", upper: "2020-01-01T00:00:00Z"},
-		{name: "float NaN lower", primitive: value.PrimitiveFloat, lower: "NaN", upper: "0"},
-		{name: "float NaN upper", primitive: value.PrimitiveFloat, lower: "0", upper: "NaN"},
-		{name: "double NaN lower", primitive: value.PrimitiveDouble, lower: "NaN", upper: "0"},
-		{name: "double NaN upper", primitive: value.PrimitiveDouble, lower: "0", upper: "NaN"},
+		{name: "duration", primitive: value.BuiltinDuration, lower: "P1M", upper: "P30D"},
+		{name: "dateTime", primitive: value.BuiltinDateTime, lower: "2020-01-01T00:00:00", upper: "2020-01-01T00:00:00Z"},
+		{name: "float NaN lower", primitive: value.BuiltinFloat, lower: "NaN", upper: "0"},
+		{name: "float NaN upper", primitive: value.BuiltinFloat, lower: "0", upper: "NaN"},
+		{name: "double NaN lower", primitive: value.BuiltinDouble, lower: "NaN", upper: "0"},
+		{name: "double NaN upper", primitive: value.BuiltinDouble, lower: "0", upper: "NaN"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
@@ -607,7 +607,7 @@ func TestFacetContractEqualOrderedBounds(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			err = value.CompleteText(builder, id, atomicFacetType(value.PrimitiveDecimal, test.facets))
+			err = value.CompleteText(builder, id, atomicFacetType(value.BuiltinDecimal, test.facets))
 			if test.wantErr {
 				if !errors.Is(err, value.ErrFacet) {
 					t.Fatalf("Complete() = %v; want ErrFacet", err)
@@ -631,10 +631,10 @@ func TestFacetContractEqualNaNBounds(t *testing.T) {
 
 	for _, test := range []struct {
 		name      string
-		primitive value.PrimitiveKind
+		primitive value.TypeID
 	}{
-		{"float", value.PrimitiveFloat},
-		{"double", value.PrimitiveDouble},
+		{"float", value.BuiltinFloat},
+		{"double", value.BuiltinDouble},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
@@ -695,7 +695,7 @@ func TestCollectionFacetsCannotBeFixedAndCompletionCanRetry(t *testing.T) {
 	}{
 		{
 			name:    "pattern",
-			facets:  value.FacetText{Patterns: [][]*value.Pattern{{pattern}}, Fixed: value.FacetPattern},
+			facets:  value.FacetText{Patterns: []*value.Pattern{pattern}, Fixed: value.FacetPattern},
 			message: `value "y" does not satisfy pattern groups ["x"]`,
 		},
 		{
@@ -711,7 +711,7 @@ func TestCollectionFacetsCannotBeFixedAndCompletionCanRetry(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			spec := atomicFacetType(value.PrimitiveString, test.facets)
+			spec := atomicFacetType(value.BuiltinString, test.facets)
 			err = value.CompleteText(builder, id, spec)
 			if !errors.Is(err, value.ErrFacet) || err.Error() != "pattern and enumeration facets cannot be fixed" {
 				t.Fatalf("Complete() = %v; want fixed collection facet rejection", err)
@@ -745,7 +745,7 @@ func TestFixedWhitespaceRejectsStrengtheningAndCompletionCanRetry(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	base := atomicFacetType(value.PrimitiveString, value.FacetText{Fixed: value.FacetWhiteSpace})
+	base := atomicFacetType(value.BuiltinString, value.FacetText{Fixed: value.FacetWhiteSpace})
 	base.Facets.Whitespace = value.WhitespaceFacet{Mode: value.WhitespacePreserve, Present: true}
 	if completionErr := value.CompleteText(builder, baseID, base); completionErr != nil {
 		t.Fatal(completionErr)
@@ -754,7 +754,7 @@ func TestFixedWhitespaceRejectsStrengtheningAndCompletionCanRetry(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	derived := atomicFacetType(value.PrimitiveString, value.FacetText{})
+	derived := atomicFacetType(value.BuiltinString, value.FacetText{})
 	derived.Base = baseID
 	err = value.CompleteText(builder, derivedID, derived)
 	if !errors.Is(err, value.ErrFacet) || err.Error() != "fixed whiteSpace facet cannot change" {
@@ -786,7 +786,7 @@ func TestInheritedCardinalityConflictsAndRetry(t *testing.T) {
 
 	for _, test := range []struct {
 		name      string
-		primitive value.PrimitiveKind
+		primitive value.TypeID
 		base      value.FacetText
 		own       value.FacetText
 		wantError string
@@ -794,21 +794,21 @@ func TestInheritedCardinalityConflictsAndRetry(t *testing.T) {
 	}{
 		{
 			name:      "inherited length below local minimum",
-			primitive: value.PrimitiveString,
+			primitive: value.BuiltinString,
 			base:      value.FacetText{Length: value.CardinalityFacet{Value: 3, Present: true}},
 			own:       value.FacetText{MinLength: value.CardinalityFacet{Value: 4, Present: true}},
 			wantError: "length cannot be less than minLength",
 		},
 		{
 			name:      "local length above inherited maximum",
-			primitive: value.PrimitiveString,
+			primitive: value.BuiltinString,
 			base:      value.FacetText{MaxLength: value.CardinalityFacet{Value: 2, Present: true}},
 			own:       value.FacetText{Length: value.CardinalityFacet{Value: 3, Present: true}},
 			wantError: "length cannot exceed maxLength",
 		},
 		{
 			name:      "inherited minimum above local maximum",
-			primitive: value.PrimitiveString,
+			primitive: value.BuiltinString,
 			base:      value.FacetText{MinLength: value.CardinalityFacet{Value: 3, Present: true}},
 			own:       value.FacetText{MaxLength: value.CardinalityFacet{Value: 2, Present: true}},
 			wantError: "minLength cannot exceed maxLength",
@@ -816,7 +816,7 @@ func TestInheritedCardinalityConflictsAndRetry(t *testing.T) {
 		},
 		{
 			name:      "local fraction digits above inherited total",
-			primitive: value.PrimitiveDecimal,
+			primitive: value.BuiltinDecimal,
 			base:      value.FacetText{TotalDigits: value.CardinalityFacet{Value: 3, Present: true}},
 			own:       value.FacetText{FractionDigits: value.CardinalityFacet{Value: 4, Present: true}},
 			wantError: "fractionDigits cannot exceed totalDigits",
@@ -878,14 +878,14 @@ func TestInheritedCardinalityConflictsAndRetry(t *testing.T) {
 func TestProgramLexicalPayloadLengthFacets(t *testing.T) {
 	for _, tc := range []struct {
 		name      string
-		primitive value.PrimitiveKind
+		primitive value.TypeID
 		length    uint32
 		accepted  string
 		canonical string
 		rejected  []string
 	}{
-		{"URI characters", value.PrimitiveAnyURI, 2, "éx", "éx", []string{"é", "éxy"}},
-		{"base64 octets", value.PrimitiveBase64Binary, 1, " Y Q == ", "YQ==", []string{"", "YWI="}},
+		{"URI characters", value.BuiltinAnyURI, 2, "éx", "éx", []string{"é", "éxy"}},
+		{"base64 octets", value.BuiltinBase64Binary, 1, " Y Q == ", "YQ==", []string{"", "YWI="}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
@@ -894,7 +894,7 @@ func TestProgramLexicalPayloadLengthFacets(t *testing.T) {
 				t.Fatal(reserveErr)
 			}
 			if completeErr := value.CompleteText(builder, id, value.TypeText{
-				Base:     value.BuiltinType(tc.primitive),
+				Base:     tc.primitive,
 				ListItem: value.NoType,
 				Facets: value.FacetText{
 					Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true},
@@ -940,7 +940,7 @@ func TestProgramLexicalPayloadLengthFacets(t *testing.T) {
 func TestAdmitBoundRejectsNonBoundFacetMask(t *testing.T) {
 	t.Parallel()
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	base := value.BuiltinType(value.PrimitiveDecimal)
+	base := value.BuiltinDecimal
 	for _, facet := range []value.FacetMask{0, value.FacetPattern, value.FacetTotalDigits, value.FacetMinExclusive | value.FacetMaxExclusive} {
 		if _, err := builder.AdmitBound(base, facet, "1"); !errors.Is(err, value.ErrMetadata) {
 			t.Fatalf("AdmitBound(facet %b) = %v, want ErrMetadata", facet, err)

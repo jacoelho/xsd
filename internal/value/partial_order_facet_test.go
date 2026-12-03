@@ -11,11 +11,11 @@ import (
 func TestOrderedFacetsRejectIncomparableValues(t *testing.T) {
 	for _, test := range []struct {
 		name           string
-		primitive      value.PrimitiveKind
+		primitive      value.TypeID
 		bound, lexical string
 	}{
-		{"duration", value.PrimitiveDuration, "P365D", "P1Y"},
-		{"dateTime", value.PrimitiveDateTime, "2000-01-01T12:00:00Z", "2000-01-01T12:00:00"},
+		{"duration", value.BuiltinDuration, "P365D", "P1Y"},
+		{"dateTime", value.BuiltinDateTime, "2000-01-01T12:00:00Z", "2000-01-01T12:00:00"},
 	} {
 		for _, facet := range []string{"minInclusive", "minExclusive", "maxInclusive", "maxExclusive"} {
 			t.Run(test.name+"/"+facet, func(t *testing.T) {
@@ -80,7 +80,7 @@ func TestOrderedMixedTimezoneBoundsDefiniteOrder(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if completionErr := value.CompleteText(builder, id, atomicFacetType(value.PrimitiveDateTime, facets)); completionErr != nil {
+		if completionErr := value.CompleteText(builder, id, atomicFacetType(value.BuiltinDateTime, facets)); completionErr != nil {
 			t.Fatal(completionErr)
 		}
 		ids[i] = id

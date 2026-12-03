@@ -1,6 +1,8 @@
 package schema
 
 import (
+	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -21,28 +23,15 @@ func testValue(t *testing.T, id value.TypeID, lexical string, resolver value.Res
 	return v
 }
 
-func testBuiltinValue(t *testing.T, kind value.PrimitiveKind, lexical string) value.Value {
+func testBuiltinValue(t *testing.T, builtin value.TypeID, lexical string) value.Value {
 	t.Helper()
-	return testValue(t, value.BuiltinType(kind), lexical, value.Resolver{}, value.NeedCanonical|value.NeedIdentity)
-}
-
-func valueIdentityKey(kind value.PrimitiveKind, lexical string) string {
-	b := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	p, err := sealAll(b)
-	if err != nil {
-		panic(err)
-	}
-	v, err := p.Validate(value.BuiltinType(kind), lexical, value.Resolver{}, value.NeedIdentity, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, new(value.Scratch))
-	if err != nil {
-		panic(err)
-	}
-	return v.IdentityKey()
+	return testValue(t, builtin, lexical, value.Resolver{}, value.NeedCanonical|value.NeedIdentity)
 }
 
 func testQNameValue(t *testing.T, namespace string) value.Value {
 	t.Helper()
 	const lexical = "p:item"
-	return testValue(t, value.BuiltinType(value.PrimitiveQName), lexical, value.Resolver{
+	return testValue(t, value.BuiltinQName, lexical, value.Resolver{
 		QName: func(got string) (value.ExpandedName, bool) {
 			if got != lexical {
 				return value.ExpandedName{}, false
@@ -52,40 +41,17 @@ func testQNameValue(t *testing.T, namespace string) value.Value {
 	}, value.NeedCanonical|value.NeedIdentity)
 }
 
-func fixedValueConstraintIdentity(lexical, canonical string, typ SimpleTypeID, identity string) constraintIdentity {
-	return constraintIdentity{
-		Lexical:   lexical,
-		Canonical: canonical,
-		Value:     testConstraintValue(lexical, canonical, typ, identity),
-		Present:   true,
-	}
-}
-
-func testConstraintValue(lexical, canonical string, typ SimpleTypeID, identity string) value.Value {
-	if typ == value.NoType {
-		return value.NewUntypedValue(canonical)
-	}
-	needs := value.NeedCanonical | value.NeedIdentity
-	kind := value.PrimitiveString
-	if identity != "" && identity[0] != 0xff {
-		kind = value.PrimitiveKind(identity[0])
-	}
-	var resolver value.Resolver
-	if kind == value.PrimitiveQName || kind == value.PrimitiveNotation {
-		resolver = value.Resolver{QName: func(string) (value.ExpandedName, bool) {
-			return value.ExpandedName{Namespace: "urn:test", Local: "item"}, true
-		}}
-	}
+func fixedValueConstraint(lexical string, builtin value.TypeID) *valueConstraint {
 	b := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	p, err := sealAll(b)
 	if err != nil {
 		panic(err)
 	}
-	v, err := p.Validate(value.BuiltinType(kind), lexical, resolver, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, new(value.Scratch))
+	v, err := p.Validate(builtin, lexical, value.Resolver{}, value.NeedCanonical|value.NeedIdentity, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, new(value.Scratch))
 	if err != nil {
 		panic(err)
 	}
-	return v
+	return &valueConstraint{Value: v, Fixed: true}
 }
 
 func TestValueConstraintRecordProjections(t *testing.T) {
@@ -93,34 +59,20 @@ func TestValueConstraintRecordProjections(t *testing.T) {
 
 	v := testQNameValue(t, "urn:test")
 	vc := &valueConstraint{
-		ResolvedNames: []resolvedValueName{{Lexical: "p:item", NS: "urn:test", Local: "item"}},
-		Lexical:       "p:item",
-		Canonical:     "p:item",
-		Value:         v,
+		Lexical: "p:item",
+		Value:   v,
 	}
 
 	read, ok := newValueConstraintReadFromConstraint(vc)
-	if !ok || read.ApplicationText() != "p:item" || read.CanonicalText() != "p:item" || !read.Value().Equal(v) {
+	if !ok || read.ApplicationText() != "p:item" || read.DiagnosticText() != "{urn:test}item" || !read.Value().Equal(v) {
 		t.Fatalf("NewValueConstraintReadFromConstraint() = %+v, %v; want projected value", read, ok)
 	}
 	if read, ok := newValueConstraintReadFromConstraint(nil); ok || read != (ValueConstraintRead{}) {
 		t.Fatalf("NewValueConstraintReadFromConstraint(nil) = %+v, %v; want zero, false", read, ok)
 	}
 
-	identity := newValueConstraintIdentity(vc)
-	identity.ResolvedNames[0].Local = "other"
-	if vc.ResolvedNames[0].Local != "item" {
-		t.Fatalf("NewValueConstraintIdentity aliased resolved names: %#v", vc.ResolvedNames)
-	}
-	if !identity.Present || identity.Lexical != "p:item" || identity.Canonical != "p:item" || !identity.Value.Equal(v) {
-		t.Fatalf("NewValueConstraintIdentity() = %+v; want projected value", identity)
-	}
-	if identity := newValueConstraintIdentity(nil); identity.Present || len(identity.ResolvedNames) != 0 {
-		t.Fatalf("NewValueConstraintIdentity(nil) = %+v; want zero", identity)
-	}
-
 	validation := newValueConstraintValidation(vc)
-	if validation.Lexical != "p:item" || validation.Canonical != "p:item" || !validation.Value.Equal(v) || !validation.HasResolvedNames {
+	if validation.Lexical != "p:item" || !validation.Value.Equal(v) {
 		t.Fatalf("NewValueConstraintValidation() = %+v; want projected value", validation)
 	}
 }
@@ -128,13 +80,13 @@ func TestValueConstraintRecordProjections(t *testing.T) {
 func TestValueConstraintRead(t *testing.T) {
 	t.Parallel()
 
-	v := testBuiltinValue(t, value.PrimitiveDecimal, "1")
-	vc, ok := newValueConstraintReadFromConstraint(&valueConstraint{Lexical: "01", Canonical: "1", Value: v})
-	if !ok || vc.ApplicationText() != "1" {
-		t.Fatalf("ApplicationText() = %q, present %v; want 1, true", vc.ApplicationText(), ok)
+	v := testBuiltinValue(t, value.BuiltinDecimal, "1")
+	vc, ok := newValueConstraintReadFromConstraint(&valueConstraint{Lexical: "01", Value: v})
+	if !ok || vc.ApplicationText() != "1.0" {
+		t.Fatalf("ApplicationText() = %q, present %v; want 1.0, true", vc.ApplicationText(), ok)
 	}
-	if vc.CanonicalText() != "1" {
-		t.Fatalf("CanonicalText() = %q, want 1", vc.CanonicalText())
+	if vc.CanonicalText() != "1.0" {
+		t.Fatalf("CanonicalText() = %q, want 1.0", vc.CanonicalText())
 	}
 	if got := vc.Value(); !got.Equal(v) {
 		t.Fatalf("Value() = %+v, want %+v", got, v)
@@ -144,13 +96,11 @@ func TestValueConstraintRead(t *testing.T) {
 func TestFixedValueConstraintEqual(t *testing.T) {
 	t.Parallel()
 
-	decimalFive := valueIdentityKey(value.PrimitiveDecimal, "5")
-	stringTrue := valueIdentityKey(value.PrimitiveString, "true")
-	booleanTrue := valueIdentityKey(value.PrimitiveBoolean, "true")
+	shared := fixedValueConstraint("5", value.BuiltinDecimal)
 	tests := []struct {
 		name    string
-		base    constraintIdentity
-		derived constraintIdentity
+		base    *valueConstraint
+		derived *valueConstraint
 		want    bool
 	}{
 		{
@@ -159,44 +109,86 @@ func TestFixedValueConstraintEqual(t *testing.T) {
 		},
 		{
 			name: "derived missing",
-			base: fixedValueConstraintIdentity("5", "5", 1, decimalFive),
+			base: fixedValueConstraint("5", value.BuiltinDecimal),
+		},
+		{
+			name:    "base missing",
+			derived: fixedValueConstraint("5", value.BuiltinDecimal),
+		},
+		{
+			name:    "one constraint compared with itself",
+			base:    shared,
+			derived: shared,
+			want:    true,
 		},
 		{
 			name:    "typed identity match ignores lexical form",
-			base:    fixedValueConstraintIdentity("5.0", "5.0", 1, decimalFive),
-			derived: fixedValueConstraintIdentity("5", "5", 2, decimalFive),
+			base:    fixedValueConstraint("5.0", value.BuiltinDecimal),
+			derived: fixedValueConstraint("5", value.BuiltinDecimal),
 			want:    true,
 		},
 		{
 			name:    "same canonical text different identity",
-			base:    fixedValueConstraintIdentity("true", "true", 1, stringTrue),
-			derived: fixedValueConstraintIdentity("true", "true", 2, booleanTrue),
+			base:    fixedValueConstraint("true", value.BuiltinString),
+			derived: fixedValueConstraint("true", value.BuiltinBoolean),
 		},
 		{
-			name: "untyped compares canonical text",
-			base: constraintIdentity{
-				Lexical:   "a  b",
-				Canonical: "a b",
-				Value:     value.NewUntypedValue("a b"),
-				Present:   true,
-			},
-			derived: constraintIdentity{
-				Lexical:   "a b",
-				Canonical: "a b",
-				Value:     value.NewUntypedValue("a b"),
-				Present:   true,
-			},
-			want: true,
+			name:    "untyped compares canonical text",
+			base:    &valueConstraint{Value: value.NewUntypedValue("a b"), Fixed: true},
+			derived: &valueConstraint{Value: value.NewUntypedValue("a b"), Fixed: true},
+			want:    true,
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			if got := fixedValueConstraintEqual(tt.base, tt.derived); got != tt.want {
-				t.Fatalf("FixedValueConstraintEqual() = %v, want %v", got, tt.want)
+			got, err := fixedValueConstraintEqual(tt.base, tt.derived, func(int) error { return nil })
+			if err != nil || got != tt.want {
+				t.Fatalf("FixedValueConstraintEqual() = %v, %v; want %v", got, err, tt.want)
 			}
 		})
+	}
+}
+
+func TestFixedValueConstraintEqualChargesTheShorterValue(t *testing.T) {
+	t.Parallel()
+
+	constraint := func(bytes int) *valueConstraint {
+		text := strings.Repeat("v", bytes)
+		return &valueConstraint{Value: value.NewUntypedValue(text), Fixed: true}
+	}
+	long := constraint(3*fixedValueComparisonBytesPerStep + 1)
+	tests := []struct {
+		name          string
+		base, derived *valueConstraint
+		want          []int
+	}{
+		{name: "equal lengths", base: long, derived: constraint(3*fixedValueComparisonBytesPerStep + 1), want: []int{3}},
+		{name: "shorter derived", base: long, derived: constraint(fixedValueComparisonBytesPerStep), want: []int{1}},
+		{name: "shorter base", base: constraint(fixedValueComparisonBytesPerStep - 1), derived: long, want: []int{0}},
+		{name: "one constraint", base: long, derived: long},
+		{name: "derived absent", base: long},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var charged []int
+			if _, err := fixedValueConstraintEqual(tt.base, tt.derived, func(steps int) error {
+				charged = append(charged, steps)
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(charged, tt.want) {
+				t.Fatalf("charged %v steps, want %v", charged, tt.want)
+			}
+		})
+	}
+	limit := errors.New("limit")
+	if equal, err := fixedValueConstraintEqual(long, constraint(3*fixedValueComparisonBytesPerStep+1), func(int) error { return limit }); equal || !errors.Is(err, limit) {
+		t.Fatalf("FixedValueConstraintEqual() with a spent budget = %v, %v; want false and the budget's error", equal, err)
 	}
 }
 
@@ -220,12 +212,12 @@ type notationConstraintTypes struct {
 func notationConstraintFixture(t *testing.T) notationConstraintTypes {
 	t.Helper()
 	b := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	bare := value.BuiltinType(value.PrimitiveNotation)
+	bare := value.BuiltinNotation
 	item, err := b.AdmitEnumeration(bare, "p:item", value.Resolver{
 		QName: func(string) (value.ExpandedName, bool) {
-			return value.ExpandedName{Namespace: "urn:test", Local: "item"}, true
+			return value.ExpandedName{Namespace: "urn:test", Local: "item", NamespaceID: 1}, true
 		},
-		Notation: func(string, string) bool { return true },
+		Notation: func(value.ExpandedName) bool { return true },
 	})
 	if err != nil {
 		t.Fatalf("AdmitEnumeration: %v", err)
@@ -239,13 +231,13 @@ func notationConstraintFixture(t *testing.T) notationConstraintTypes {
 func TestValidateValueConstraintShape(t *testing.T) {
 	t.Parallel()
 	b := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	stringID := value.BuiltinType(value.PrimitiveString)
+	stringID := value.BuiltinString
 	unionID := completeConstraintFixtureType(t, b, value.TypeSpec{Base: value.NoType, ListItem: value.NoType,
 		Union: []value.TypeID{stringID}})
 	shared := completeConstraintFixtureType(t, b, value.TypeSpec{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{unionID, unionID}})
 	rt := &schemaBuild{valueBuilder: b}
 	needs := value.NeedCanonical | value.NeedIdentity
-	valid := valueConstraintValidation{Lexical: "value", Canonical: "value", Value: testBuiltinValue(t, value.PrimitiveString, "value")}
+	valid := valueConstraintValidation{Lexical: "value", Value: testBuiltinValue(t, value.BuiltinString, "value")}
 	unionValue, err := b.Validate(unionID, "value", value.Resolver{}, needs)
 	if err != nil {
 		t.Fatal(err)
@@ -258,15 +250,13 @@ func TestValidateValueConstraintShape(t *testing.T) {
 		wantErr  string
 	}{
 		{"valid atomic owner", rt, valid, stringID, ""},
-		{"canonical mismatch", rt, valueConstraintValidation{Lexical: "value", Canonical: "value", Value: testBuiltinValue(t, value.PrimitiveString, "other")}, stringID, "canonical value mismatch"},
-		{"valid mixed lexical", nil, valueConstraintValidation{Lexical: "text", Canonical: "text", Value: value.NewUntypedValue("text")}, NoSimpleType, ""},
-		{"mixed rejects typed value", nil, valueConstraintValidation{Lexical: "text", Canonical: "text", Value: testBuiltinValue(t, value.PrimitiveString, "text")}, NoSimpleType, "mixed value constraint is not untyped lexical text"},
-		{"mixed rejects identity payload", nil, valueConstraintValidation{Lexical: "text", Canonical: "text", Value: testBuiltinValue(t, value.PrimitiveString, "text"), HasResolvedNames: true}, NoSimpleType, "mixed value constraint is not untyped lexical text"},
-		{"invalid actual type", rt, valueConstraintValidation{Lexical: "value", Canonical: "value", Value: testBuiltinValue(t, value.PrimitiveBoolean, "true")}, stringID, "value type does not match owner type"},
+		{"valid mixed lexical", nil, valueConstraintValidation{Lexical: "text", Value: value.NewUntypedValue("text")}, NoSimpleType, ""},
+		{"mixed rejects typed value", nil, valueConstraintValidation{Lexical: "text", Value: testBuiltinValue(t, value.BuiltinString, "text")}, NoSimpleType, "mixed value constraint is not untyped lexical text"},
+		{"invalid actual type", rt, valueConstraintValidation{Lexical: "value", Value: testBuiltinValue(t, value.BuiltinBoolean, "true")}, stringID, "value type does not match owner type"},
 		{"invalid expected type", rt, valid, 999, "value type does not match owner type"},
 		{"union owner rejects member actual type", rt, valid, unionID, "value type does not match owner type"},
 		{"shared union rejects member actual type", rt, valid, shared, "value type does not match owner type"},
-		{"union owner stores owner type", rt, valueConstraintValidation{Lexical: "value", Canonical: "value", Value: unionValue}, unionID, ""},
+		{"union owner stores owner type", rt, valueConstraintValidation{Lexical: "value", Value: unionValue}, unionID, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -376,7 +366,7 @@ func TestElementValueConstraintType(t *testing.T) {
 func TestValueConstraintNestedSharedUnionKeepsExactOwner(t *testing.T) {
 	t.Parallel()
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	stringID := value.BuiltinType(value.PrimitiveString)
+	stringID := value.BuiltinString
 	makeUnion := func(members ...value.TypeID) value.TypeID {
 		return completeConstraintFixtureType(t, builder, value.TypeSpec{Base: value.NoType, ListItem: value.NoType, Union: members})
 	}
@@ -392,7 +382,7 @@ func TestValueConstraintNestedSharedUnionKeepsExactOwner(t *testing.T) {
 		t.Fatalf("cached owner/canonical = %d/%q; want %d/owner-value", cached.Type(), cached.CanonicalText(), outer)
 	}
 	rt := &schemaBuild{valueBuilder: builder}
-	if shapeErr := validateValueConstraintShape(rt, valueConstraintValidation{Lexical: "owner-value", Canonical: "owner-value", Value: cached}, outer); shapeErr != nil {
+	if shapeErr := validateValueConstraintShape(rt, valueConstraintValidation{Lexical: "owner-value", Value: cached}, outer); shapeErr != nil {
 		t.Fatalf("exact outer-owner cache rejected: %v", shapeErr)
 	}
 }

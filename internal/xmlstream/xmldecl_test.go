@@ -130,7 +130,7 @@ func TestXMLDeclarationPreviewBoundary(t *testing.T) {
 			{end: 65537, column: 65537},
 		} {
 			document := bom + prefix + strings.Repeat(" ", test.end-len(prefix)-len("?>")) + "?><r/>"
-			for _, rc := range []readerCase{wholeInput, oneByteInput, dataErrInput} {
+			for _, rc := range []readerCase{wholeInput, oneByteInput, dataErrInput, scratchInput} {
 				var reader Reader
 				err := reader.Reset(rc.open(document), Config{})
 				if !test.atReset {

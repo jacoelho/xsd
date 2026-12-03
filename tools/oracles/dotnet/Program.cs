@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Schema;
 
@@ -86,13 +85,10 @@ static class Program
         return $"{where}:{e.LineNumber}:{e.LinePosition}: {e.Message}";
     }
 
-    static void Emit(string verdict, string message) =>
-        Console.WriteLine($".NET {Environment.Version}\t{verdict}\t{Visible(message.Trim())}");
+    static string Failure(Exception e) => $"{e.GetType().FullName}: {e.Message}";
 
-    // Keeps CR, LF and TAB distinguishable in a one-line row: they are the discriminator in
-    // end-of-line and whitespace cases.
-    static string Visible(string s) =>
-        s.Replace("\r", "\u240D").Replace("\n", "\u240A").Replace("\t", "\u2409");
+    static void Emit(string verdict, string message) =>
+        Console.WriteLine($".NET {Environment.Version}\t{verdict}\t{message}");
 
     static int Main(string[] args)
     {
@@ -126,7 +122,7 @@ static class Program
         }
         catch (Exception e)
         {
-            if (!ReportBlocked(resolver)) Emit("error", e.ToString());
+            if (!ReportBlocked(resolver)) Emit("error", Failure(e));
             return 0;
         }
         if (ReportBlocked(resolver)) return 0;
@@ -178,7 +174,7 @@ static class Program
         }
         catch (Exception e)
         {
-            if (!ReportBlocked(resolver)) Emit("error", e.ToString());
+            if (!ReportBlocked(resolver)) Emit("error", Failure(e));
             return 0;
         }
         if (ReportBlocked(resolver)) return 0;

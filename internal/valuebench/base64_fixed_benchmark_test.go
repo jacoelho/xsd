@@ -61,7 +61,7 @@ func BenchmarkAuditBase64EnumerationConstruction(b *testing.B) {
 					b.Fatalf("Reserve() error = %v", err)
 				}
 				err = completeText(warmupBuilder, warmupID, typeText{
-					Base: value.BuiltinType(value.PrimitiveBase64Binary), ListItem: value.NoType,
+					Base: value.BuiltinBase64Binary, ListItem: value.NoType,
 					Facets: facetText{Enumeration: literals},
 				})
 				if err != nil {
@@ -82,7 +82,7 @@ func BenchmarkAuditBase64EnumerationConstruction(b *testing.B) {
 						b.Fatalf("Reserve() error = %v", err)
 					}
 					err = completeText(builder, id, typeText{
-						Base: value.BuiltinType(value.PrimitiveBase64Binary), ListItem: value.NoType,
+						Base: value.BuiltinBase64Binary, ListItem: value.NoType,
 						Facets: facetText{Enumeration: literals},
 					})
 					if err != nil || id == value.NoType {

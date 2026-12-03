@@ -30,7 +30,7 @@ func restriction(base value.TypeID, facets value.FacetSpec) value.TypeSpec {
 func TestAdmitEnumerationAppliesEveryFacetOfTheBase(t *testing.T) {
 	t.Parallel()
 	builder := literalBuilder()
-	short := completeNew(t, builder, restriction(value.BuiltinType(value.PrimitiveString), value.FacetSpec{
+	short := completeNew(t, builder, restriction(value.BuiltinString, value.FacetSpec{
 		MaxLength: value.CardinalityFacet{Value: 2, Present: true},
 	}))
 	_, err := builder.AdmitEnumeration(short, "abcdef", value.Resolver{})
@@ -45,7 +45,7 @@ func TestAdmitEnumerationAppliesEveryFacetOfTheBase(t *testing.T) {
 func TestAdmitBoundAppliesTheDigitFacetsOfTheBase(t *testing.T) {
 	t.Parallel()
 	builder := literalBuilder()
-	twoDigits := completeNew(t, builder, restriction(value.BuiltinType(value.PrimitiveDecimal), value.FacetSpec{
+	twoDigits := completeNew(t, builder, restriction(value.BuiltinDecimal, value.FacetSpec{
 		TotalDigits: value.CardinalityFacet{Value: 2, Present: true},
 	}))
 	_, err := builder.AdmitBound(twoDigits, value.FacetMinInclusive, "12345")
@@ -57,8 +57,8 @@ func TestAdmitBoundAppliesTheDigitFacetsOfTheBase(t *testing.T) {
 func TestAdmitBoundRejectsABaseWithoutOrderedFacets(t *testing.T) {
 	t.Parallel()
 	builder := literalBuilder()
-	list := completeNew(t, builder, value.TypeSpec{Base: value.NoType, ListItem: value.BuiltinType(value.PrimitiveDecimal)})
-	for name, base := range map[string]value.TypeID{"string": value.BuiltinType(value.PrimitiveString), "list of decimal": list} {
+	list := completeNew(t, builder, value.TypeSpec{Base: value.NoType, ListItem: value.BuiltinDecimal})
+	for name, base := range map[string]value.TypeID{"string": value.BuiltinString, "list of decimal": list} {
 		_, err := builder.AdmitBound(base, value.FacetMinInclusive, "1")
 		if want := "ordered facets require an ordered atomic type"; !errors.Is(err, value.ErrFacet) || err.Error() != want {
 			t.Errorf("AdmitBound(%s) = %v, want ErrFacet %q", name, err, want)
@@ -68,7 +68,7 @@ func TestAdmitBoundRejectsABaseWithoutOrderedFacets(t *testing.T) {
 
 func TestCompleteAcceptsOnlyLiteralsAdmittedAgainstItsBase(t *testing.T) {
 	t.Parallel()
-	decimal := value.BuiltinType(value.PrimitiveDecimal)
+	decimal := value.BuiltinDecimal
 	other := func(t *testing.T, builder *value.Builder) value.TypeID {
 		t.Helper()
 		return completeNew(t, builder, restriction(decimal, value.FacetSpec{}))
@@ -153,7 +153,7 @@ func TestCompleteAcceptsOnlyLiteralsAdmittedAgainstItsBase(t *testing.T) {
 func TestCompleteRefusesALiteralWhoseUserBaseATruncateMayHaveReplaced(t *testing.T) {
 	t.Parallel()
 	builder := literalBuilder()
-	decimal := value.BuiltinType(value.PrimitiveDecimal)
+	decimal := value.BuiltinDecimal
 	base := completeNew(t, builder, restriction(decimal, value.FacetSpec{}))
 	fromUserBase, err := builder.AdmitEnumeration(base, "1", value.Resolver{})
 	if err != nil {
@@ -166,7 +166,7 @@ func TestCompleteRefusesALiteralWhoseUserBaseATruncateMayHaveReplaced(t *testing
 	if err = builder.Truncate(base, value.NoType); err != nil {
 		t.Fatal(err)
 	}
-	replacement := completeNew(t, builder, restriction(value.BuiltinType(value.PrimitiveString), value.FacetSpec{}))
+	replacement := completeNew(t, builder, restriction(value.BuiltinString, value.FacetSpec{}))
 	if replacement != base {
 		t.Fatalf("replacement ID = %d, want the removed ID %d", replacement, base)
 	}
@@ -188,7 +188,7 @@ func TestEachLiteralAdmissionHasItsOwnConstructionWork(t *testing.T) {
 	t.Parallel()
 	// One visit of a lexical value costs its byte length plus one.
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxConstructionWork: 2})
-	decimal := value.BuiltinType(value.PrimitiveDecimal)
+	decimal := value.BuiltinDecimal
 	for range 3 {
 		if _, err := builder.AdmitEnumeration(decimal, "1", value.Resolver{}); err != nil {
 			t.Fatalf("AdmitEnumeration(%q) within the work limit = %v", "1", err)

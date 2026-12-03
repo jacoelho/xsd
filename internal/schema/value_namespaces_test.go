@@ -1,12 +1,21 @@
 package schema
 
 import (
+	"encoding/xml"
 	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/xmlstream"
 )
+
+func resolveValueName(n *schemaNode, lexical string) (xml.Name, bool) {
+	binding, local, ok := n.resolveQName(lexical)
+	if !ok {
+		return xml.Name{}, false
+	}
+	return xml.Name{Space: binding.uri, Local: local}, true
+}
 
 func TestDeferredValueResolvesEveryPrefixItSpells(t *testing.T) {
 	t.Parallel()
@@ -32,13 +41,13 @@ func TestDeferredValueResolvesEveryPrefixItSpells(t *testing.T) {
 	}
 	element := doc.root.children[0]
 	for i := range prefixes {
-		got, ok := element.resolveQName(fmt.Sprintf("p%d:n", i))
+		got, ok := resolveValueName(element, fmt.Sprintf("p%d:n", i))
 		if want := fmt.Sprintf("urn:%d", i); !ok || got.Space != want {
 			t.Fatalf("resolveQName(p%d:n) = %+v, %t; want namespace %s", i, got, ok, want)
 		}
 	}
 	for _, prefix := range []string{"unbound", "unused"} {
-		if got, ok := element.resolveQName(prefix + ":n"); ok {
+		if got, ok := resolveValueName(element, prefix+":n"); ok {
 			t.Errorf("resolveQName(%s:n) = %+v, want an unbound prefix", prefix, got)
 		}
 	}

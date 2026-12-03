@@ -1,6 +1,8 @@
 package xsdregex
 
 import (
+	"math"
+	"math/bits"
 	"sort"
 )
 
@@ -13,6 +15,17 @@ type runeRange struct {
 
 type rangeSet struct {
 	ranges []runeRange
+}
+
+// holdsArray reports whether sets holds set itself: the same ranges in the
+// same array, not an equal copy.
+func holdsArray(sets []rangeSet, set rangeSet) bool {
+	for _, held := range sets {
+		if len(held.ranges) == len(set.ranges) && (len(set.ranges) == 0 || &held.ranges[0] == &set.ranges[0]) {
+			return true
+		}
+	}
+	return false
 }
 
 func singletonSet(r rune) rangeSet {
@@ -63,31 +76,38 @@ func unionSets(a, b rangeSet) rangeSet {
 	return setFromRanges(ranges)
 }
 
-func unionMany(sets ...rangeSet) rangeSet {
-	nonEmpty := 0
+// unionMany, intersectSets, subtractSets and complementXML are the set algebra
+// of a parse. Each spends the ranges it reads before it reads them and reports
+// false, building nothing, when budget does not hold them. A union of K sets
+// spends each range once per level of its merge heap, 1 + bits.Len(K).
+func unionMany(sets []rangeSet, budget *buildBudget) (rangeSet, bool) {
+	nonEmpty, total := 0, 0
 	var single rangeSet
 	for _, set := range sets {
 		if len(set.ranges) == 0 {
 			continue
 		}
 		nonEmpty++
+		total += len(set.ranges)
 		single = set
 	}
 	if nonEmpty == 0 {
-		return rangeSet{}
+		return rangeSet{}, true
 	}
 	if nonEmpty == 1 {
-		return single
+		return single, true
 	}
-	return rangeSet{ranges: mergeRangeSets(sets, nonEmpty)}
+	if !budget.spend(total * (1 + bits.Len(uint(nonEmpty)))) {
+		return rangeSet{}, false
+	}
+	return rangeSet{ranges: mergeRangeSets(sets, nonEmpty)}, true
 }
 
 func mergeRangeSets(sets []rangeSet, nonEmpty int) []runeRange {
-	// Each input is already sorted and disjoint. Merge their heads instead of
-	// flattening all ranges: repeated category terms can have a large total
-	// input while producing a small final set. R input ranges across K
-	// nonempty sets cost O(R log K) work and O(K + U) temporary storage for U
-	// output ranges.
+	// Each input is already sorted and disjoint, so merging their heads costs
+	// O(R log K) work for R input ranges across K nonempty sets and O(K + U)
+	// temporary storage for U output ranges, where flattening and sorting
+	// would hold all R.
 	heap := makeRangeHeap(sets, nonEmpty)
 	var out []runeRange
 	for len(heap) != 0 {
@@ -167,9 +187,12 @@ func siftDownRangeHeap(heap []rangeCursor, root int, sets []rangeSet) {
 	}
 }
 
-func intersectSets(a, b rangeSet) rangeSet {
+func intersectSets(a, b rangeSet, budget *buildBudget) (rangeSet, bool) {
 	if len(a.ranges) == 0 || len(b.ranges) == 0 {
-		return rangeSet{}
+		return rangeSet{}, true
+	}
+	if !budget.spend(len(a.ranges) + len(b.ranges)) {
+		return rangeSet{}, false
 	}
 	ranges := make([]runeRange, 0, min(len(a.ranges), len(b.ranges)))
 	i, j := 0, 0
@@ -185,19 +208,22 @@ func intersectSets(a, b rangeSet) rangeSet {
 			j++
 		}
 	}
-	return rangeSet{ranges: ranges}
+	return rangeSet{ranges: ranges}, true
 }
 
-func subtractSets(a, b rangeSet) rangeSet {
+func subtractSets(a, b rangeSet, budget *buildBudget) (rangeSet, bool) {
 	if len(a.ranges) == 0 || len(b.ranges) == 0 {
-		return a
+		return a, true
+	}
+	if !budget.spend(len(a.ranges) + len(b.ranges)) {
+		return rangeSet{}, false
 	}
 	out := make([]runeRange, 0, len(a.ranges))
 	j := 0
 	for _, ar := range a.ranges {
 		out, j = subtractRange(out, ar, b.ranges, j)
 	}
-	return rangeSet{ranges: out}
+	return rangeSet{ranges: out}, true
 }
 
 func subtractRange(out []runeRange, ar runeRange, ranges []runeRange, start int) ([]runeRange, int) {
@@ -224,8 +250,8 @@ func subtractRange(out []runeRange, ar runeRange, ranges []runeRange, start int)
 	return out, k
 }
 
-func complementXML(set rangeSet) rangeSet {
-	return subtractSets(xmlCharacters, set)
+func complementXML(set rangeSet, budget *buildBudget) (rangeSet, bool) {
+	return subtractSets(xmlCharacters, set, budget)
 }
 
 func (s rangeSet) contains(r rune) bool {
@@ -244,6 +270,10 @@ var xmlCharacters = setFromRanges([]runeRange{
 	{lo: 0xE000, hi: 0xFFFD},
 	{lo: 0x10000, hi: 0x10FFFF},
 })
+
+// dotCharacters is the dot: every XML character but the line feed and the
+// carriage return.
+var dotCharacters = withoutRunes(xmlCharacters, '\n', '\r')
 
 // decimalDigits is \d: the Nd characters of Unicode 3.1, not of
 // categoryUnicodeVersion (docs/spec/INTERPRETATIONS.md, I-054).
@@ -271,13 +301,21 @@ var decimalDigits = rangeSet{ranges: []runeRange{
 	{lo: 0x1D7CE, hi: 0x1D7FF},
 }}
 
-func xsdSpaceSet() rangeSet {
-	return setFromRanges([]runeRange{{lo: 0x9, hi: 0x9}, {lo: 0xA, hi: 0xA}, {lo: 0xD, hi: 0xD}, {lo: 0x20, hi: 0x20}})
-}
+// xsdSpaces is \s.
+var xsdSpaces = setFromRanges([]runeRange{{lo: 0x9, hi: 0x9}, {lo: 0xA, hi: 0xA}, {lo: 0xD, hi: 0xD}, {lo: 0x20, hi: 0x20}})
 
 // wordEscape is \w: wordCharacters without U+023F, which Unicode 3.1 leaves
 // unassigned (docs/spec/INTERPRETATIONS.md, I-054).
-var wordEscape = subtractSets(wordCharacters, singletonSet(0x023F))
+var wordEscape = withoutRunes(wordCharacters, 0x023F)
+
+// withoutRunes builds a fixed set of the package, which no pattern pays for.
+func withoutRunes(set rangeSet, runes ...rune) rangeSet {
+	budget := buildBudget{remaining: math.MaxUint64}
+	for _, r := range runes {
+		set, _ = subtractSets(set, singletonSet(r), &budget)
+	}
+	return set
+}
 
 const specialsBlockName = "Specials"
 

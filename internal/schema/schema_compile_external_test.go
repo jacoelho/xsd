@@ -1865,6 +1865,84 @@ func TestFileSourceResolvesFromPathContainingURIDelimiters(t *testing.T) {
 	mustValidate(t, engine, `<local/>`)
 }
 
+func TestIncludeOpensTheLocalFileItsNormalFormNames(t *testing.T) {
+	dir := t.TempDir()
+	dirURI := "file://" + filepath.ToSlash(dir)
+	child := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:simpleType name="included"><xs:restriction base="xs:int"/></xs:simpleType></xs:schema>`
+	if err := os.WriteFile(filepath.Join(dir, "child.xsd"), []byte(child), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct{ name, xmlBase, location string }{
+		{name: "file URI", location: dirURI + "/x%2Fy/../child.xsd"},
+		{name: "relative reference", location: "a%2Fb/../child.xsd"},
+		{name: "relative reference with an escaped NUL", location: "%00/../child.xsd"},
+		{name: "relative reference under a file URI base", xmlBase: dirURI + "/", location: "a%2Fb/../child.xsd"},
+		{name: "relative reference under a file URI base in another spelling", xmlBase: dirURI + "/x%2Fy/../", location: "a%2Fb/../child.xsd"},
+		{name: "relative reference under a relative base", xmlBase: "x%2Fy/../", location: "a%2Fb/../child.xsd"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			rootPath := filepath.Join(dir, strings.ReplaceAll(tt.name, " ", "-")+".xsd")
+			base := ""
+			if tt.xmlBase != "" {
+				base = ` xml:base="` + tt.xmlBase + `"`
+			}
+			root := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"` + base + `><xs:include schemaLocation="` + tt.location + `"/><xs:element name="root" type="included"/></xs:schema>`
+			if err := os.WriteFile(rootPath, []byte(root), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			engine, err := schema.Compile(schema.Options{}, []source.Source{source.File(rootPath)})
+			if err != nil {
+				t.Fatalf("Compile() error = %v", err)
+			}
+			mustValidate(t, engine, `<root>1</root>`)
+		})
+	}
+}
+
+func TestIncludeUnderAnXMLBaseThatIsNoLocalFileOpensTheFileItNamesBesideTheFileURI(t *testing.T) {
+	dir := t.TempDir()
+	for path, maxInclusive := range map[string]string{
+		"child.xsd": "1", "s/child.xsd": "2", "s/a/child.xsd": "3", "s/%2e%2e/child.xsd": "4", "s/x%2Fy/child.xsd": "5",
+	} {
+		path = filepath.Join(dir, filepath.FromSlash(path))
+		child := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:simpleType name="t"><xs:restriction base="xs:int"><xs:maxInclusive value="` + maxInclusive + `"/></xs:restriction></xs:simpleType></xs:schema>`
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(child), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tt := range []struct {
+		name, xmlBase, location string
+		maxInclusive            int
+	}{
+		{name: "query after an empty segment a parent segment removes", xmlBase: "a//../?q", location: "child.xsd", maxInclusive: 3},
+		{name: "query after an escaped parent segment", xmlBase: "%2e%2e/?q", location: "child.xsd", maxInclusive: 1},
+		{name: "query after a directory the location leaves", xmlBase: "a/?q", location: "../child.xsd", maxInclusive: 2},
+		{name: "escaped separator the location leaves", xmlBase: "x%2Fy/", location: "../child.xsd", maxInclusive: 2},
+		{name: "escaped separator the location stays under", xmlBase: "x%2Fy/", location: "child.xsd"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			rootPath := filepath.Join(dir, "s", strings.ReplaceAll(tt.name, " ", "-")+".xsd")
+			root := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:include xml:base="` + tt.xmlBase + `" schemaLocation="` + tt.location + `"/><xs:element name="root" type="t"/></xs:schema>`
+			if err := os.WriteFile(rootPath, []byte(root), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			engine, err := schema.Compile(schema.Options{}, []source.Source{source.File(rootPath)})
+			if err != nil {
+				t.Fatalf("Compile() error = %v", err)
+			}
+			if tt.maxInclusive == 0 {
+				mustNotValidate(t, engine, "<root>1</root>", xsderrors.CodeValidationElement)
+				return
+			}
+			mustValidate(t, engine, fmt.Sprintf("<root>%d</root>", tt.maxInclusive))
+			mustNotValidate(t, engine, fmt.Sprintf("<root>%d</root>", tt.maxInclusive+1), xsderrors.CodeValidationFacet)
+		})
+	}
+}
+
 func TestFileSourceResolvesFromRelativePathContainingColon(t *testing.T) {
 	//nolint:usetesting // The path must be relative to the package working directory.
 	dir, err := os.MkdirTemp(".", "schema:relative-")
@@ -2811,18 +2889,102 @@ func TestSimpleUnionMemberEntryLimit(t *testing.T) {
 	expectCode(t, err, xsderrors.CodeSchemaLimit)
 }
 
-func TestSimpleUnionMemberEntryLimitIncludesRestrictions(t *testing.T) {
+func TestSimpleUnionMemberEntryLimitCountsAMemberOnceAcrossUnionsCompiledInsideAUnion(t *testing.T) {
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:simpleType name="outer">
+    <xs:union memberTypes="xs:int later xs:int xs:string">
+      <xs:simpleType><xs:union memberTypes="xs:string xs:boolean xs:int"/></xs:simpleType>
+    </xs:union>
+  </xs:simpleType>
+  <xs:simpleType name="later"><xs:union memberTypes="xs:string xs:int xs:date"/></xs:simpleType>
+  <xs:simpleType name="after"><xs:union memberTypes="xs:int xs:string xs:date xs:boolean"/></xs:simpleType>
+</xs:schema>`
+	sourceFor := func() []source.Source { return []source.Source{source.Bytes("schema.xsd", []byte(xsdText))} }
+	const entries = 3 + 3 + 4 + 4
+	if _, err := schema.Compile(schema.Options{MaxSimpleUnionMemberEntries: entries}, sourceFor()); err != nil {
+		t.Fatalf("Compile(exact union member entries) error = %v", err)
+	}
+	_, err := schema.Compile(schema.Options{MaxSimpleUnionMemberEntries: entries - 1}, sourceFor())
+	expectCode(t, err, xsderrors.CodeSchemaLimit)
+}
+
+func TestUnionResolvesEveryMemberBeforeItCountsOne(t *testing.T) {
+	tests := []struct {
+		name   string
+		union  string
+		code   xsderrors.Code
+		line   int
+		column int
+	}{
+		{
+			name:  "a later member that names no type is reported before the limit",
+			union: `<xs:union memberTypes="xs:int xs:string xs:nosuch"/>`,
+			code:  xsderrors.CodeSchemaReference, line: 2, column: 25,
+		},
+		{
+			name: "a union compiled for a later member is counted first",
+			union: `<xs:union memberTypes="xs:int xs:string">
+<xs:simpleType><xs:restriction><xs:simpleType><xs:union memberTypes="xs:date xs:time"/></xs:simpleType><xs:pattern value="1"/></xs:restriction></xs:simpleType>
+</xs:union>`,
+			code: xsderrors.CodeSchemaLimit, line: 3, column: 47,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			xsdText := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+<xs:simpleType name="u">` + test.union + `</xs:simpleType></xs:schema>`
+			_, err := schema.Compile(schema.Options{MaxSimpleUnionMemberEntries: 1}, []source.Source{source.Bytes("schema.xsd", []byte(xsdText))})
+			var diagnostic *xsderrors.Error
+			if !errors.As(err, &diagnostic) {
+				t.Fatalf("Compile() error = %v, want a diagnostic", err)
+			}
+			if diagnostic.Code() != test.code || diagnostic.Line() != test.line || diagnostic.Column() != test.column {
+				t.Fatalf("Compile() error = %v, want %s at %d:%d", err, test.code, test.line, test.column)
+			}
+		})
+	}
+}
+
+func TestSimpleUnionMemberEntryLimitCountsNoRestrictionOfAUnion(t *testing.T) {
 	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="u"><xs:union memberTypes="xs:int xs:string"/></xs:simpleType>
   <xs:simpleType name="r1"><xs:restriction base="u"/></xs:simpleType>
-  <xs:simpleType name="r2"><xs:restriction base="r1"/></xs:simpleType>
+  <xs:simpleType name="r2"><xs:restriction base="r1"><xs:pattern value="1"/></xs:restriction></xs:simpleType>
 </xs:schema>`
 	sourceFor := func() []source.Source { return []source.Source{source.Bytes("schema.xsd", []byte(xsdText))} }
-	if _, err := schema.Compile(schema.Options{MaxSimpleUnionMemberEntries: 6}, sourceFor()); err != nil {
-		t.Fatalf("Compile(exact restricted-union member entries) error = %v", err)
+	if _, err := schema.Compile(schema.Options{MaxSimpleUnionMemberEntries: 2}, sourceFor()); err != nil {
+		t.Fatalf("Compile(the union's member entries) error = %v", err)
 	}
-	_, err := schema.Compile(schema.Options{MaxSimpleUnionMemberEntries: 5}, sourceFor())
+	_, err := schema.Compile(schema.Options{MaxSimpleUnionMemberEntries: 1}, sourceFor())
 	expectCode(t, err, xsderrors.CodeSchemaLimit)
+}
+
+func TestUnionHoldsTheMembersOfARestrictedUnionOnce(t *testing.T) {
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:simpleType name="u"><xs:union memberTypes="xs:int xs:date"/></xs:simpleType>
+  <xs:simpleType name="r1"><xs:restriction base="u"/></xs:simpleType>
+  <xs:simpleType name="r2"><xs:restriction base="r1"/></xs:simpleType>
+  <xs:simpleType name="other"><xs:restriction><xs:simpleType><xs:union memberTypes="xs:time xs:int"/></xs:simpleType></xs:restriction></xs:simpleType>
+  <xs:simpleType name="v">
+    <xs:union memberTypes="r2 xs:boolean r1 u other">
+      <xs:simpleType><xs:restriction base="r2"/></xs:simpleType>
+    </xs:union>
+  </xs:simpleType>
+  <xs:element name="root" type="v"/>
+</xs:schema>`
+	sourceFor := func() []source.Source { return []source.Source{source.Bytes("schema.xsd", []byte(xsdText))} }
+	const entries = 2 + 2 + 4
+	if _, err := schema.Compile(schema.Options{MaxSimpleUnionMemberEntries: entries}, sourceFor()); err != nil {
+		t.Fatalf("Compile(exact union member entries) error = %v", err)
+	}
+	_, err := schema.Compile(schema.Options{MaxSimpleUnionMemberEntries: entries - 1}, sourceFor())
+	expectCode(t, err, xsderrors.CodeSchemaLimit)
+
+	engine := mustCompile(t, xsdText)
+	for _, text := range []string{"1", "2001-02-03", "true", "04:05:06"} {
+		mustValidate(t, engine, `<root>`+text+`</root>`)
+	}
+	mustNotValidate(t, engine, `<root>x</root>`, xsderrors.CodeValidationFacet)
 }
 
 func TestRestrictionsOfUnavailableTypesDeferFacetValues(t *testing.T) {
@@ -3441,8 +3603,8 @@ func TestCompileOptionsSchemaXMLLimits(t *testing.T) {
 			"element text": func(n int) string {
 				return head + `><xs:annotation><xs:documentation>` + pad(n) + `</xs:documentation></xs:annotation></xs:schema>`
 			},
-			"processing instruction": func(n int) string {
-				return head + `><?t ` + pad(n) + `?></xs:schema>`
+			"processing instruction target": func(n int) string {
+				return head + `><?` + pad(n) + ` t?></xs:schema>`
 			},
 		}
 		for name, build := range forms {
@@ -3529,22 +3691,6 @@ func TestSchemaNamespaceContextsAreIsolated(t *testing.T) {
 	local := root.ChildForTest(4)
 	if got, ok := local.NamespaceLookupForTest("u"); !ok || got != "urn:test" {
 		t.Fatalf("fixed value namespace = %q, %t; want urn:test, true", got, ok)
-	}
-}
-
-func TestCompileOptionsRejectNegativeLimits(t *testing.T) {
-	schemaSource := source.Bytes("schema.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"/></xs:schema>`))
-	tests := []schema.Options{
-		{MaxSchemaDepth: -1},
-		{MaxSchemaAttributes: -1},
-		{MaxSchemaTokenBytes: -1},
-		{MaxSchemaSourceBytes: -1},
-		{MaxSchemaNames: -1},
-		{MaxContentModelStates: -1},
-	}
-	for _, opts := range tests {
-		_, err := schema.Compile(opts, []source.Source{schemaSource})
-		expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 	}
 }
 
@@ -3707,8 +3853,7 @@ func TestPublishedSchemaOwnsValidationStorage(t *testing.T) {
 	aliases.Identities[identityID].Fields[0].Paths[2].Steps[0].Name = headName
 	aliases.Identities[identityID].Fields[0].Paths[3].Steps[0].Name = headName
 
-	program, ok := published.IdentityDispatch().Program(identityID)
-	if !ok {
+	if _, ok := published.IdentityDispatch().Program(identityID); !ok {
 		t.Fatal("published identity program is missing")
 	}
 	elementBranches := published.IdentityDispatch().ElementExact(childName)
@@ -3720,39 +3865,31 @@ func TestPublishedSchemaOwnsValidationStorage(t *testing.T) {
 	if steps := elementPath.StepNamesForTest(); !slices.Equal(steps, []schema.QName{childName}) {
 		t.Fatalf("published element field path steps = %v, want child", steps)
 	}
-	attributeField, ok := program.AttributeFields(idName).At(0)
-	if !ok {
-		t.Fatal("published exact attribute field is missing")
+	attributeBranches := published.IdentityDispatch().AttributeExact(idName)
+	attributeBranch, ok := attributeBranches.At(1)
+	if !ok || attributeBranches.Len() != 2 || attributeBranch.Constraint() != identityID {
+		t.Fatalf("published exact attribute field dispatch for id = %d branches, want @id and child/@id", attributeBranches.Len())
 	}
-	attributePath, ok := attributeField.Path(1)
-	if !ok {
-		t.Fatal("published nested exact attribute field path is missing")
-	}
+	attributePath := attributeBranch.Path()
 	if steps := attributePath.StepNamesForTest(); !slices.Equal(steps, []schema.QName{childName}) {
 		t.Fatalf("published exact attribute field path steps = %v, want child", steps)
 	}
-	if !attributePath.KnownAttributeMatches(idName) || attributePath.KnownAttributeMatches(codeName) {
+	if published.IdentityDispatch().AttributeExact(codeName).Len() != 0 {
 		t.Fatal("published exact attribute field lost its id attribute test")
 	}
-	wildcardField, ok := program.AttributeWildcardFields().At(0)
-	if !ok {
-		t.Fatal("published wildcard attribute field is missing")
+	wildcardBranches := published.IdentityDispatch().AttributeAny()
+	wildcardBranch, ok := wildcardBranches.At(0)
+	if !ok || wildcardBranches.Len() != 1 || wildcardBranch.Constraint() != identityID {
+		t.Fatalf("published wildcard attribute field dispatch = %d branches, want child/@*", wildcardBranches.Len())
 	}
-	wildcardPath, ok := wildcardField.Path(0)
-	if !ok {
-		t.Fatal("published wildcard attribute field path is missing")
-	}
+	wildcardPath := wildcardBranch.Path()
 	if steps := wildcardPath.StepNamesForTest(); !slices.Equal(steps, []schema.QName{childName}) {
 		t.Fatalf("published wildcard attribute field path steps = %v, want child", steps)
-	}
-	if !wildcardPath.KnownAttributeMatches(codeName) || !wildcardPath.UnknownAttributeMatches(published, "urn:other") {
-		t.Fatal("published wildcard attribute field lost its unrestricted attribute test")
 	}
 
 	attrs := &aliases.AttributeUseSets[attrSetID]
 	codeSlot := attrs.Index[codeName]
-	attrs.Index[codeName] = 0
-	attrs.Uses[codeSlot].ValueConstraint.Canonical = "CA"
+	attrs.Uses[codeSlot].ValueConstraint.Lexical = "CA"
 	attrs.Uses[attrs.Index[idName]].Required = false
 	attrs.Uses[codeSlot].ValueConstraint = nil
 

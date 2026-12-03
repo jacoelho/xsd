@@ -9,14 +9,14 @@ import (
 
 func minimalBuilderTypeSpec() TypeText {
 	return TypeText{
-		Base:     BuiltinType(PrimitiveString),
+		Base:     BuiltinString,
 		ListItem: NoType,
 	}
 }
 
 func metadataBuilderTypeSpec() TypeText {
 	return TypeText{
-		Base:     BuiltinType(PrimitiveString),
+		Base:     BuiltinString,
 		ListItem: NoType,
 		Facets: FacetText{Enumeration: []LiteralText{{
 			Lexical: "value",
@@ -32,7 +32,7 @@ func metadataTypeStorage(t *testing.T) uint64 {
 	if err != nil {
 		t.Fatal(err)
 	}
-	storage, ok := typeSpecStorage(admitted, len(admitted.Union))
+	storage, ok := typeSpecStorage(admitted)
 	if !ok {
 		t.Fatal("metadata type storage overflowed")
 	}
@@ -343,7 +343,7 @@ func TestBuilderCompletionRequiresCompletedDependencies(t *testing.T) {
 	if got, err := builder.Validate(neighbor, "unchanged", Resolver{}, NeedCanonical); err != nil || got.CanonicalText() != "unchanged" {
 		t.Fatalf("completed neighbor after failed SealKeeping = %q, %v", got.CanonicalText(), err)
 	}
-	baseSpec := TypeText{Base: BuiltinType(PrimitiveDecimal), ListItem: NoType, Facets: FacetText{MinInclusive: BoundText{Lexical: "10", Present: true}}}
+	baseSpec := TypeText{Base: BuiltinDecimal, ListItem: NoType, Facets: FacetText{MinInclusive: BoundText{Lexical: "10", Present: true}}}
 	if err := CompleteText(builder, base, baseSpec); err != nil {
 		t.Fatal(err)
 	}
@@ -375,7 +375,7 @@ func TestBuilderCompleteOwnsSourceMetadata(t *testing.T) {
 	if replacementErr != nil {
 		t.Fatal(replacementErr)
 	}
-	spec := TypeText{Base: NoType, ListItem: NoType, Union: []TypeID{builtinBoolean, builtinDecimal}, Facets: FacetText{Patterns: [][]*Pattern{{pattern}}, Enumeration: []LiteralText{{Lexical: "true"}}}}
+	spec := TypeText{Base: NoType, ListItem: NoType, Union: []TypeID{BuiltinBoolean, BuiltinDecimal}, Facets: FacetText{Patterns: []*Pattern{pattern}, Enumeration: []LiteralText{{Lexical: "true"}}}}
 	builder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	id, reserveErr := builder.Reserve()
 	if reserveErr != nil {
@@ -384,8 +384,8 @@ func TestBuilderCompleteOwnsSourceMetadata(t *testing.T) {
 	if err := CompleteText(builder, id, spec); err != nil {
 		t.Fatal(err)
 	}
-	spec.Union[0] = builtinDecimal
-	spec.Facets.Patterns[0][0] = replacement
+	spec.Union[0] = BuiltinDecimal
+	spec.Facets.Patterns[0] = replacement
 	spec.Facets.Enumeration[0].Lexical = "false"
 	if got, err := builder.Validate(id, "true", Resolver{}, NeedCanonical); err != nil || got.CanonicalText() != "true" {
 		t.Fatalf("builder original value = canonical %q error %v, want true", got.CanonicalText(), err)

@@ -25,8 +25,8 @@ const (
 type ProcessContents uint8
 
 const (
-	// processStrict requires a declaration for wildcard matches.
-	processStrict ProcessContents = iota
+	// ProcessStrict requires a declaration for wildcard matches.
+	ProcessStrict ProcessContents = iota
 	// ProcessLax validates wildcard matches when a declaration is available.
 	ProcessLax
 	// ProcessSkip accepts wildcard matches without declaration validation.
@@ -51,12 +51,12 @@ func wildcardByID(wildcards []wildcardComponent, id WildcardID) (wildcardCompone
 	return wildcards[id], true
 }
 
-// WildcardView is a read-only validation view over a published wildcard. Its
-// namespaces are in text order, the order diagnostics list them in and
-// AllowsURI binary-searches.
+// WildcardView is a read-only validation view over a published wildcard. It
+// holds its namespaces by ID, in ascending order, which Allows
+// binary-searches, and reads no namespace name.
 type WildcardView struct {
-	otherThan  string
-	namespaces []string
+	namespaces []namespaceID
+	otherThan  namespaceID
 	mode       wildcardMode
 	process    ProcessContents
 	valid      bool
@@ -87,20 +87,19 @@ func newOtherWildcardView(view WildcardView, names *nameTable, otherThan namespa
 		view.valid = false
 		return view
 	}
-	view.otherThan = names.Namespace(otherThan)
+	view.otherThan = otherThan
 	return view
 }
 
 func newFiniteWildcardView(view WildcardView, names *nameTable, namespaces []namespaceID) WildcardView {
-	view.namespaces = make([]string, len(namespaces))
-	for i, ns := range namespaces {
+	for _, ns := range namespaces {
 		if !names.ValidNamespaceID(ns) {
 			view.valid = false
 			return view
 		}
-		view.namespaces[i] = names.Namespace(ns)
 	}
-	sortNamespaceURIs(view.namespaces)
+	view.namespaces = slices.Clone(namespaces)
+	slices.Sort(view.namespaces)
 	return view
 }
 
@@ -116,26 +115,29 @@ func newWildcardViews(names *nameTable, wildcards []wildcardComponent) []Wildcar
 // Process reports the wildcard processContents mode.
 func (v WildcardView) Process() ProcessContents {
 	if !v.valid {
-		return processStrict
+		return ProcessStrict
 	}
 	return v.process
 }
 
-// AllowsURI reports whether the wildcard admits uri.
-func (v WildcardView) AllowsURI(uri string) bool {
+// Allows reports whether the wildcard admits the namespace of name. A
+// namespace the schema does not intern is in no list and is not the one a
+// wildcard of other namespaces excludes.
+func (v WildcardView) Allows(name RuntimeName) bool {
 	if !v.valid {
 		return false
 	}
+	namespace := name.name.namespace
 	switch v.mode {
 	case wildcardAny:
 		return true
 	case wildcardOther:
-		return uri != "" && uri != v.otherThan
+		return namespace != emptyNamespaceID && namespace != v.otherThan
 	case wildcardList:
 		if len(v.namespaces) == 1 {
-			return v.namespaces[0] == uri
+			return v.namespaces[0] == namespace
 		}
-		_, found := slices.BinarySearch(v.namespaces, uri)
+		_, found := slices.BinarySearch(v.namespaces, namespace)
 		return found
 	default:
 		return false
@@ -162,7 +164,7 @@ func validateWildcard(names *nameTable, w wildcardComponent) error {
 
 func validProcessContents(process ProcessContents) bool {
 	switch process {
-	case processStrict, ProcessLax, ProcessSkip:
+	case ProcessStrict, ProcessLax, ProcessSkip:
 		return true
 	default:
 		return false

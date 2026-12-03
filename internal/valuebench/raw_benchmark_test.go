@@ -16,7 +16,7 @@ func BenchmarkPublishedRawStringEnumeration(b *testing.B) {
 		b.Fatalf("Reserve() error = %v", err)
 	}
 	err = completeText(builder, id, typeText{
-		Base: value.BuiltinType(value.PrimitiveString), ListItem: value.NoType,
+		Base: value.BuiltinString, ListItem: value.NoType,
 		Facets: facetText{Enumeration: []literalText{{Lexical: "ready"}, {Lexical: "waiting"}}},
 	})
 	if err != nil {
@@ -93,7 +93,7 @@ func admittedNumericFixtures() [3]admittedNumericFixture {
 }
 
 func admittedNumericSpec(f admittedNumericFixture) typeText {
-	base := value.BuiltinType(value.PrimitiveDecimal)
+	base := value.BuiltinDecimal
 	if f.integer {
 		base, _ = builtinTypeID("integer")
 	}
@@ -209,7 +209,7 @@ func BenchmarkCanonicalMagnitudePresentZeroRaw(b *testing.B) {
 		b.Fatal(err)
 	}
 	bound := boundText{Lexical: "0", Present: true}
-	err = completeText(builder, id, typeText{Base: value.BuiltinType(value.PrimitiveDecimal), ListItem: value.NoType,
+	err = completeText(builder, id, typeText{Base: value.BuiltinDecimal, ListItem: value.NoType,
 		Facets: facetText{MinInclusive: bound, MaxInclusive: bound}})
 	if err != nil {
 		b.Fatal(err)
@@ -275,7 +275,7 @@ func BenchmarkPublishedRawDecimalBounds(b *testing.B) {
 				facets.FractionDigits = value.CardinalityFacet{Value: 1, Present: true}
 			}
 			if completeErr := completeText(builder, id, typeText{
-				Base: value.BuiltinType(value.PrimitiveDecimal), ListItem: value.NoType, Facets: facets,
+				Base: value.BuiltinDecimal, ListItem: value.NoType, Facets: facets,
 			}); completeErr != nil {
 				b.Fatal(completeErr)
 			}
@@ -349,7 +349,7 @@ func BenchmarkUnprojectedProbeOpposing(b *testing.B) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	stringID := value.BuiltinType(value.PrimitiveString)
+	stringID := value.BuiltinString
 	for _, tc := range []struct {
 		name  string
 		id    value.TypeID

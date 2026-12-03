@@ -21,6 +21,8 @@ func TestNodeAdmissionConstructorBoundaries(t *testing.T) {
 		{name: "repeat", source: "a*", input: "aaa", nodes: 2},
 		{name: "flattened concat", source: "a(bc)", input: "abc", nodes: 5},
 		{name: "flattened alt", source: "a|(b|c)", input: "b", nodes: 5},
+		{name: "group around a concat", source: "(ab)", input: "ab", nodes: 3},
+		{name: "groups around an alt", source: "((a|b))", input: "b", nodes: 3},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -147,7 +149,7 @@ func TestNodeAdmissionStopsParserAllocation(t *testing.T) {
 			err  error
 		)
 		allocs := testing.AllocsPerRun(3, func() {
-			p := parser{source: source, limits: options}
+			p := newParser(source, options)
 			root, err = p.parse()
 		})
 		if root != nil || !IsLimit(err) {
@@ -181,6 +183,9 @@ func (l compileLimits) withDefaults() compileLimits {
 	}
 	if l.depth == 0 {
 		l.depth = f.depth
+	}
+	if l.setSteps == 0 {
+		l.setSteps = f.setSteps
 	}
 	if l.dfaStates == 0 {
 		l.dfaStates = f.dfaStates

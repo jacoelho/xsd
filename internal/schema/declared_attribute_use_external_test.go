@@ -41,29 +41,34 @@ func TestDeclaredAttributeUsePublishesTheFactsOfItsType(t *testing.T) {
 		if !ok {
 			t.Fatalf("UseAt(%d) is absent", slot)
 		}
+		expanded, ok := rt.DiagnosticAttributeName(stored.Name())
+		if !ok {
+			t.Fatalf("DiagnosticAttributeName(slot %d) is absent", slot)
+		}
+		name := expanded.Local
 		use, found, ok := set.DeclaredUse(stored.Name())
 		if !ok || found != slot {
-			t.Fatalf("DeclaredUse(%s) = slot %d, %v; want slot %d", stored.QuotedName(), found, ok, slot)
+			t.Fatalf("DeclaredUse(%s) = slot %d, %v; want slot %d", name, found, ok, slot)
 		}
 		wantInput, ok := rt.ValueProgram().InputRequirements(use.TypeID())
 		if !ok || use.InputRequirements() != wantInput {
-			t.Errorf("%s: InputRequirements() = %+v; the value program reports %+v, %v", stored.QuotedName(), use.InputRequirements(), wantInput, ok)
+			t.Errorf("%s: InputRequirements() = %+v; the value program reports %+v, %v", name, use.InputRequirements(), wantInput, ok)
 		}
 		wantUnavailable, ok := rt.SimpleTypeUnavailable(use.TypeID())
 		if !ok || use.TypeUnavailable() != wantUnavailable {
-			t.Errorf("%s: TypeUnavailable() = %v; the schema reports %v, %v", stored.QuotedName(), use.TypeUnavailable(), wantUnavailable, ok)
+			t.Errorf("%s: TypeUnavailable() = %v; the schema reports %v, %v", name, use.TypeUnavailable(), wantUnavailable, ok)
 		}
 		if use.TypeUnavailable() {
 			unavailable++
 		}
 		constraint, hasFixed := set.FixedValue(slot)
 		if hasFixed != use.HasFixedValue() {
-			t.Errorf("%s: HasFixedValue() = %v, FixedValue(%d) present = %v", stored.QuotedName(), use.HasFixedValue(), slot, hasFixed)
+			t.Errorf("%s: HasFixedValue() = %v, FixedValue(%d) present = %v", name, use.HasFixedValue(), slot, hasFixed)
 		}
 		if hasFixed {
 			fixed++
-			if constraint.CanonicalText() != "1" || stored.QuotedName() != `"fixed"` {
-				t.Errorf("%s: FixedValue(%d) = %q; only \"fixed\" fixes a value, 1", stored.QuotedName(), slot, constraint.CanonicalText())
+			if constraint.CanonicalText() != "1" || name != "fixed" {
+				t.Errorf("%s: FixedValue(%d) = %q; only \"fixed\" fixes a value, 1", name, slot, constraint.CanonicalText())
 			}
 		}
 	}

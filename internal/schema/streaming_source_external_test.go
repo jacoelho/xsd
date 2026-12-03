@@ -272,3 +272,90 @@ func TestCompileReportsInvalidSourceReadCountWithItsError(t *testing.T) {
 		})
 	}
 }
+
+type panickingSchemaReadCloser struct {
+	data       []byte
+	readPanic  any
+	closePanic any
+	closes     int
+}
+
+func (r *panickingSchemaReadCloser) Read(p []byte) (int, error) {
+	if len(r.data) != 0 {
+		n := copy(p, r.data)
+		r.data = r.data[n:]
+		return n, nil
+	}
+	if r.readPanic != nil {
+		panic(r.readPanic)
+	}
+	return 0, io.EOF
+}
+
+func (r *panickingSchemaReadCloser) Close() error {
+	r.closes++
+	if r.closePanic != nil {
+		panic(r.closePanic)
+	}
+	return nil
+}
+
+func requireCompilePanic(t *testing.T, want string, sources ...source.Source) {
+	t.Helper()
+	defer func() {
+		if got := recover(); got != want {
+			t.Errorf("recovered %v, want the panic %q of the source", got, want)
+		}
+	}()
+	_, err := schema.Compile(schema.Options{}, sources)
+	t.Errorf("Compile() returned %v, want the panic of the source", err)
+}
+
+func TestCompileClosesASourceWhoseReaderPanics(t *testing.T) {
+	t.Parallel()
+
+	const (
+		startTag = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">`
+		complete = startTag + `</xs:schema>`
+		raised   = "source panic"
+	)
+	opener := func(name string, readers ...*panickingSchemaReadCloser) source.Source {
+		opened := 0
+		return source.Opener(name, func() (io.ReadCloser, error) {
+			reader := readers[opened]
+			opened++
+			return reader, nil
+		})
+	}
+
+	t.Run("while the parser reads", func(t *testing.T) {
+		t.Parallel()
+		reader := &panickingSchemaReadCloser{data: []byte(startTag), readPanic: raised}
+		requireCompilePanic(t, raised, opener("root.xsd", reader))
+		if reader.closes != 1 {
+			t.Fatalf("closes = %d, want 1", reader.closes)
+		}
+	})
+
+	t.Run("while a reopened source is read", func(t *testing.T) {
+		t.Parallel()
+		first := &panickingSchemaReadCloser{data: []byte(complete)}
+		second := &panickingSchemaReadCloser{readPanic: raised}
+		shared := opener("shared.xsd", first, second)
+		root := source.Bytes("root.xsd", []byte(startTag+`<xs:include schemaLocation="a.xsd"/><xs:include schemaLocation="b.xsd"/></xs:schema>`)).
+			WithResolver(func(string, string) (source.Source, error) { return shared, nil })
+		requireCompilePanic(t, raised, root)
+		if first.closes != 1 || second.closes != 1 {
+			t.Fatalf("closes = %d and %d, want 1 and 1", first.closes, second.closes)
+		}
+	})
+
+	t.Run("while the source is closed", func(t *testing.T) {
+		t.Parallel()
+		reader := &panickingSchemaReadCloser{data: []byte(complete), closePanic: raised}
+		requireCompilePanic(t, raised, opener("root.xsd", reader))
+		if reader.closes != 1 {
+			t.Fatalf("closes = %d, want 1", reader.closes)
+		}
+	})
+}

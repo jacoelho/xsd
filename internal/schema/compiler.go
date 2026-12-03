@@ -24,7 +24,7 @@ const maxComponentDependencyDepth = 1024
 
 // errComponentDependencyDepth is the one diagnostic of
 // maxComponentDependencyDepth.
-var errComponentDependencyDepth = xsderrors.Schema(xsderrors.CodeSchemaLimit, "schema component dependency depth exceeds the fixed limit of "+strconv.Itoa(maxComponentDependencyDepth), nil)
+var errComponentDependencyDepth = xsderrors.New(xsderrors.CodeSchemaLimit, "schema component dependency depth exceeds the fixed limit of "+strconv.Itoa(maxComponentDependencyDepth), nil)
 
 // Compile compiles the schema set rooted at sources under opts. It takes
 // ownership of sources and reorders the slice.
@@ -34,12 +34,12 @@ func Compile(opts Options, sources []source.Source) (*Schema, error) {
 		return nil, err
 	}
 	if len(sources) == 0 {
-		return nil, xsderrors.Schema(xsderrors.CodeSchemaNoSources, "at least one schema source is required", nil)
+		return nil, xsderrors.New(xsderrors.CodeSchemaNoSources, "at least one schema source is required", nil)
 	}
 	// Bounds the caller's explicit list; documents, explicit and
 	// resolver-loaded, are counted when the loader registers them.
 	if len(sources) > limits.MaxSchemaSources {
-		return nil, xsderrors.Schema(xsderrors.CodeSchemaLimit, "schema source count exceeds MaxSchemaSources", nil)
+		return nil, xsderrors.New(xsderrors.CodeSchemaLimit, "schema source count exceeds "+optionMaxSchemaSources, nil)
 	}
 	c, err := newCompiler(limits)
 	if err != nil {
@@ -47,7 +47,7 @@ func Compile(opts Options, sources []source.Source) (*Schema, error) {
 	}
 	for _, src := range sources {
 		if src.Name() == "" {
-			return nil, xsderrors.Schema(xsderrors.CodeSchemaRead, "schema source name is required", nil)
+			return nil, xsderrors.New(xsderrors.CodeSchemaRead, "schema source name is required", nil)
 		}
 	}
 	return c.compileSources(sources)
@@ -138,17 +138,26 @@ type compilerBuildState struct {
 	// identityPathsByNode holds the interned paths of each compiled identity
 	// constraint node, keyed without a document context; see identityPaths.
 	identityPathsByNode map[schemaNodeKey]identityConstraintPaths
-	// identityDeclarations is the expanded name of every identity constraint
+	// identityDeclarations is the name of every identity constraint
 	// declareAllIdentityConstraints declares, by ID, so a keyref refer
-	// resolves before the referenced constraint's name is interned
+	// resolves before the referenced constraint's local name is interned
 	// (nameIdentityConstraint). identityNames indexes it by name; reserveIdentity
 	// writes both.
-	identityDeclarations      []ExpandedName
-	identityNames             map[ExpandedName]IdentityConstraintID
+	identityDeclarations      []declaredIdentityName
+	identityNames             map[declaredIdentityName]IdentityConstraintID
 	complexDefinitions        []complexTypeDefinition
 	pendingElementConstraints []pendingElementConstraint
+	unionMembers              unionMemberScratch
 	unionMemberEntries        int
 	attributeUseCount         uint32
+}
+
+// declaredIdentityName is the name of a declared identity constraint: its
+// namespace, interned, and its local name, which is not interned until the
+// constraint is named. No index of constraints holds a namespace name.
+type declaredIdentityName struct {
+	local     string
+	namespace namespaceID
 }
 
 type compilerCycleState struct {
@@ -180,6 +189,7 @@ type compiler struct {
 	patterns schemaPatterns
 
 	plan           schemaPlan
+	literalNames   literalNames
 	rt             schemaBuild
 	contentWork    workBudget
 	dependencyWork workBudget
@@ -287,11 +297,8 @@ func newCompiler(limits Limits) (*compiler, error) {
 		attributeComponents:      make(map[QName]schemaComponent),
 		groupComponents:          make(map[QName]schemaComponent),
 		attributeGroupComponents: make(map[QName]schemaComponent),
-		attrGroupDone:            make(map[QName]compiledAttributeGroup),
 		localDone:                make(map[schemaNodeKey]ElementID),
-		identityDeclared:         make(map[schemaNodeKey]IdentityConstraintID),
 		compilingSimple:          make(map[QName]bool),
-		compilingAttrGrp:         make(map[QName]bool),
 		compilingModel:           make(map[schemaNodeKey]bool),
 		modelDone:                make(map[schemaNodeKey]compiledModelGroup),
 		missingSimple:            NoSimpleType,
@@ -301,6 +308,7 @@ func newCompiler(limits Limits) (*compiler, error) {
 		patterns:                 newSchemaPatterns(limits),
 	}
 	c.rt = newSchemaBuild(names, &c.dependencyWork, newSchemaValueBuilder(limits))
+	c.literalNames.build = &c.rt
 	// The builtin components are a fixed set, not admitted from the caller's
 	// sources, so seeding them spends no MaxSchemaDependencySteps work and a
 	// limit failure always has a schema document to locate it.
@@ -501,7 +509,7 @@ func contentRestrictionCompileError(err error) error {
 	case err == nil:
 		return nil
 	case isContentRestrictionMismatch(err):
-		return xsderrors.Schema(xsderrors.CodeSchemaContentModel, err.Error(), nil)
+		return xsderrors.New(xsderrors.CodeSchemaContentModel, err.Error(), nil)
 	case errors.As(err, &diagnostic):
 		return err
 	default:
@@ -519,12 +527,19 @@ func simpleFinalMaskWithDefaultChecked(n *schemaNode, def DerivationMask) (Deriv
 
 // referenceQName applies effective-context rules without changing the shared
 // admitted name when a chameleon source serves multiple target namespaces.
+//
+// The import check and the interning each look the namespace name up, and
+// each is charged for it (nameInterner).
 func (c *compiler) referenceQName(ctx *schemaSetDocument, n *schemaNode, name xml.Name) (QName, error) {
+	names := c.rt.nameInterner()
+	if err := names.chargeNamespaceLookup(effectiveReferenceNamespace(ctx, name)); err != nil {
+		return QName{}, withSchemaCompileLocation(n, err)
+	}
 	namespace, err := checkReferenceNamespace(ctx, n, name)
 	if err != nil {
 		return QName{}, err
 	}
-	return c.rt.internQName(namespace, name.Local)
+	return names.InternQName(namespace, name.Local)
 }
 
 func (c *compiler) validateAttributeDeclName(n *schemaNode, q QName) error {
@@ -546,12 +561,13 @@ func validateAttributeUseValueConstraintAtNode(n *schemaNode, hasDefault, refHas
 
 func validateAttributeUseFixedValueAtNode(
 	n *schemaNode,
-	fixed, refFixed constraintIdentity,
+	fixed, refFixed *valueConstraint,
+	spend func(steps int) error,
 ) error {
 	if err := validateAttributeUseFixedValueAdmission(attributeUseFixedValueAdmission{
 		Fixed:               fixed,
 		ReferencedDeclFixed: refFixed,
-	}); err != nil {
+	}, spend); err != nil {
 		return withSchemaCompileLocation(n, invalidAttributeError(err))
 	}
 	return nil
@@ -565,8 +581,7 @@ func (c *compiler) validateAttributeUseSet(set attributeUseSet) error {
 }
 
 func (c *compiler) compileSimpleByQName(q QName) (result SimpleTypeID, err error) {
-	label := c.rt.formatName(q)
-	if err = c.rejectSimpleTypeCycle(q, label); err != nil {
+	if err = c.rejectSimpleTypeCycle(q); err != nil {
 		return NoSimpleType, err
 	}
 	raw, exists := c.simpleComponents[q]
@@ -580,7 +595,7 @@ func (c *compiler) compileSimpleByQName(q QName) (result SimpleTypeID, err error
 		return id, nil
 	}
 	if !exists {
-		return NoSimpleType, schemaComponentMissingError(schemaComponentSimpleType, label)
+		return NoSimpleType, schemaComponentMissingError(schemaComponentSimpleType, c.rt.formatName(q))
 	}
 	scope, err := c.enterComponent(raw.sourceNode())
 	if err != nil {
@@ -604,11 +619,11 @@ func (c *compiler) compileSimpleByQName(q QName) (result SimpleTypeID, err error
 	return id, nil
 }
 
-func (c *compiler) rejectSimpleTypeCycle(q QName, label string) error {
+func (c *compiler) rejectSimpleTypeCycle(q QName) error {
 	if !c.compilingSimple[q] {
 		return nil
 	}
-	err := schemaComponentCycleError(schemaComponentSimpleTypeLabel + " " + label)
+	err := schemaComponentCycleError(schemaComponentSimpleTypeLabel + " " + c.rt.formatName(q))
 	if raw, ok := c.simpleComponents[q]; ok {
 		return withSchemaCompileLocation(raw.sourceNode(), err)
 	}
@@ -692,8 +707,7 @@ func (c *compiler) compileRestriction(ctx *schemaSetDocument, n *schemaNode, nam
 }
 
 // restrictSimpleType derives a restriction step of baseID named name with the
-// facet children of parent, and charges the union members it carries. Errors
-// are located at at.
+// facet children of parent. Errors are located at at.
 func (c *compiler) restrictSimpleType(parent, at *schemaNode, baseID SimpleTypeID, name QName) (simpleTypeDraft, error) {
 	if err := checkSimpleRestrictionBase(baseID, value.AnySimpleTypeID); err != nil {
 		return simpleTypeDraft{}, withSchemaCompileLocation(at, err)
@@ -707,11 +721,6 @@ func (c *compiler) restrictSimpleType(parent, at *schemaNode, baseID SimpleTypeI
 	}
 	if err = c.compileFacetChildren(parent, &st, baseID); err != nil {
 		return simpleTypeDraft{}, withSchemaCompileLocation(at, err)
-	}
-	if st.restricted.Variety == value.Union {
-		if err = c.chargeSimpleUnionMemberEntries(at, st.restrictedUnionMembers); err != nil {
-			return simpleTypeDraft{}, err
-		}
 	}
 	return st, nil
 }
@@ -777,7 +786,7 @@ func (c *compiler) compileList(ctx *schemaSetDocument, n *schemaNode, name QName
 }
 
 func (c *compiler) admitListItemType(n *schemaNode, item SimpleTypeID) error {
-	if err := checkSimpleTypeFinalAllows(c.rt.simpleTypeFinalMask(item), derivationList); err != nil {
+	if err := checkSimpleTypeFinalAllows(c.rt.simpleTypeFinalMask(item), DerivationList); err != nil {
 		return withSchemaCompileLocation(n, err)
 	}
 	reachesList, err := c.simpleListItemReachesList(item)
@@ -819,30 +828,28 @@ func (c *compiler) unresolvedTypeReference(n *schemaNode, q QName, kind schemaCo
 }
 
 func (c *compiler) compileUnion(ctx *schemaSetDocument, n *schemaNode, name QName) (simpleTypeDraft, error) {
-	compilation := simpleUnionCompilation{
-		compiler: c,
-		ctx:      ctx,
-		typeDef: simpleTypeDraft{
-			decl: simpleType{Name: name},
-			spec: value.TypeSpec{Base: value.NoType, ListItem: value.NoType},
-		},
-		seen: make(map[SimpleTypeID]struct{}),
-	}
-	simpleTypeChildren := schemaSimpleTypeChildren(n)
 	union, err := requiredSemanticSource[*schemaUnionDerivationSource](n)
 	if err != nil {
 		return simpleTypeDraft{}, err
 	}
-	memberTypes := union.MemberTypes.Names
-	for _, member := range memberTypes {
-		if err := compilation.addNamedQName(n, member); err != nil {
-			return simpleTypeDraft{}, err
-		}
+	compilation := simpleUnionCompilation{
+		compiler: c,
+		ctx:      ctx,
+		node:     n,
+		children: schemaSimpleTypeChildren(n),
+		first:    len(c.unionMembers.resolved),
+		typeDef: simpleTypeDraft{
+			decl: simpleType{Name: name},
+			spec: value.TypeSpec{Base: value.NoType, ListItem: value.NoType},
+		},
 	}
-	for _, child := range simpleTypeChildren {
-		if err := compilation.addAnonymous(child); err != nil {
-			return simpleTypeDraft{}, err
-		}
+	err = compilation.resolveMembers(union.MemberTypes.Names)
+	if err == nil {
+		err = compilation.flattenMembers()
+	}
+	c.unionMembers.resolved = c.unionMembers.resolved[:compilation.first]
+	if err != nil {
+		return simpleTypeDraft{}, err
 	}
 	if len(compilation.typeDef.spec.Union) == 0 {
 		return simpleTypeDraft{}, xsderrors.InternalInvariant("union source validator admitted missing member types", nil)
@@ -850,43 +857,138 @@ func (c *compiler) compileUnion(ctx *schemaSetDocument, n *schemaNode, name QNam
 	return compilation.typeDef, nil
 }
 
+// unionMemberScratch is the storage the union compilations of one compiler
+// share, so a union allocates nothing to find a member it already has.
+type unionMemberScratch struct {
+	// resolved stacks the member types of each union that is compiling. A
+	// union resolves every member it names before it flattens one, and
+	// resolving a member can compile another union, which pushes and pops
+	// above the members of the first. A union that flattens stacks above its
+	// members the owners of the member lists it has read
+	// (appendFlattenedUnionMember).
+	resolved  []SimpleTypeID
+	positions unionMemberPositions
+}
+
+// unionMemberPositions finds a simple type in a list of member types without
+// searching the list: the word of a type is one more than the index at which
+// a list holds it. A word counts only when the list holds the type there, so
+// a word no list wrote, or one another list wrote, reads as absent. While
+// one list alone writes words, every type it holds is found.
+type unionMemberPositions []uint32
+
+// covering returns positions with a word for each of count simple types. It
+// carries no word over when it grows, which no list in use may depend on.
+func (p unionMemberPositions) covering(count int) unionMemberPositions {
+	if count <= len(p) {
+		return p
+	}
+	return make(unionMemberPositions, max(count, 2*len(p)))
+}
+
+// add appends id to list unless p finds it at index from or later, and
+// reports whether it appended.
+func (p unionMemberPositions) add(list *[]SimpleTypeID, from int, id SimpleTypeID) bool {
+	known := int(id) < len(p)
+	if known {
+		at := int(p[id])
+		if at > from && at <= len(*list) && (*list)[at-1] == id {
+			return false
+		}
+	}
+	*list = append(*list, id)
+	if known {
+		p[id] = uint32(len(*list)) //nolint:gosec // A list holds each simple type once, and their IDs fit uint32.
+	}
+	return true
+}
+
 type simpleUnionCompilation struct {
 	compiler *compiler
 	ctx      *schemaSetDocument
-	seen     map[SimpleTypeID]struct{}
+	node     *schemaNode
+	children []*schemaNode
 	typeDef  simpleTypeDraft
+	// first is the index of this union's first member in the resolved stack
+	// of the compiler, and named counts the members there that memberTypes
+	// names; a member that follows them is the child at the same offset.
+	first, named int
 }
 
-func (c *simpleUnionCompilation) addNamedQName(node *schemaNode, name xml.Name) error {
-	q, err := c.compiler.referenceQName(c.ctx, node, name)
+// resolveMembers pushes the member types in declared order, compiling each
+// that is not compiled yet. It drops a type the union names again where the
+// positions still find it; flattenMembers drops the rest.
+func (c *simpleUnionCompilation) resolveMembers(memberTypes []xml.Name) error {
+	for _, member := range memberTypes {
+		if err := c.resolveNamed(member); err != nil {
+			return err
+		}
+	}
+	c.named = len(c.compiler.unionMembers.resolved) - c.first
+	for _, child := range c.children {
+		id, err := c.compiler.compileAnonymousSimple(c.ctx, child)
+		if err != nil {
+			return err
+		}
+		if err = c.resolve(child, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (c *simpleUnionCompilation) resolveNamed(member xml.Name) error {
+	q, err := c.compiler.referenceQName(c.ctx, c.node, member)
 	if err != nil {
 		return err
 	}
-	id, err := c.compiler.compileSimpleTypeReference(node, q)
+	id, err := c.compiler.compileSimpleTypeReference(c.node, q)
 	if err != nil {
 		return err
 	}
-	return c.add(node, id)
+	return c.resolve(c.node, id)
 }
 
-func (c *simpleUnionCompilation) addAnonymous(node *schemaNode) error {
-	id, err := c.compiler.compileAnonymousSimple(c.ctx, node)
-	if err != nil {
-		return err
-	}
-	return c.add(node, id)
-}
-
-func (c *simpleUnionCompilation) add(node *schemaNode, id SimpleTypeID) error {
-	if err := checkSimpleTypeFinalAllows(c.compiler.rt.simpleTypeFinalMask(id), derivationUnion); err != nil {
+func (c *simpleUnionCompilation) resolve(node *schemaNode, id SimpleTypeID) error {
+	if err := checkSimpleTypeFinalAllows(c.compiler.rt.simpleTypeFinalMask(id), DerivationUnion); err != nil {
 		return withSchemaCompileLocation(node, err)
 	}
 	if err := c.compiler.admitNotationTypeUse(node, id); err != nil {
 		return err
 	}
-	added, err := c.compiler.rt.appendFlattenedUnionMember(&c.typeDef.spec.Union, id, c.seen)
+	scratch := &c.compiler.unionMembers
+	scratch.positions = scratch.positions.covering(len(c.compiler.rt.SimpleTypes))
+	scratch.positions.add(&scratch.resolved, c.first, id)
+	return nil
+}
+
+// flattenMembers compiles no type, so it alone writes positions until it
+// returns and the union holds each member once.
+func (c *simpleUnionCompilation) flattenMembers() error {
+	scratch := &c.compiler.unionMembers
+	scratch.positions = scratch.positions.covering(len(c.compiler.rt.SimpleTypes))
+	read := len(scratch.resolved)
+	for i, id := range scratch.resolved[c.first:read] {
+		node := c.node
+		if i >= c.named {
+			node = c.children[i-c.named]
+		}
+		if err := c.flatten(node, id, read); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// flatten adds the members of the member type id to the union. read is the
+// index in the resolved stack above the union's member types.
+func (c *simpleUnionCompilation) flatten(node *schemaNode, id SimpleTypeID, read int) error {
+	added, err := c.compiler.rt.appendFlattenedUnionMember(&c.typeDef.spec.Union, id, &c.compiler.unionMembers, read)
 	if err != nil {
-		return withSchemaCompileLocation(node, xsderrors.InternalInvariant("union member type has no derivation", err))
+		if isBuildDefect(err) {
+			err = xsderrors.InternalInvariant("union member type has no derivation", err)
+		}
+		return withSchemaCompileLocation(node, err)
 	}
 	if err = c.compiler.chargeSimpleUnionMemberEntries(node, added); err != nil {
 		return err
@@ -901,7 +1003,7 @@ func (c *simpleUnionCompilation) add(node *schemaNode, id SimpleTypeID) error {
 
 func (c *compiler) chargeSimpleUnionMemberEntries(node *schemaNode, count int) error {
 	if count > c.limits.MaxSimpleUnionMemberEntries-c.unionMemberEntries {
-		return withSchemaCompileLocation(node, xsderrors.Schema(xsderrors.CodeSchemaLimit, "simple union members exceed MaxSimpleUnionMemberEntries", nil))
+		return withSchemaCompileLocation(node, xsderrors.New(xsderrors.CodeSchemaLimit, "simple union members exceed "+optionMaxSimpleUnionMemberEntries, nil))
 	}
 	c.unionMemberEntries += count
 	return nil

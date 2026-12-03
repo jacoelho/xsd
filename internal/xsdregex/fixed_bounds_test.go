@@ -13,10 +13,12 @@ func TestCompileAppliesFixedBounds(t *testing.T) {
 		name, source string
 		limit        string
 	}{
-		// A character class keeps the node count small, so the byte bound is
-		// the only one a megabyte of source reaches.
-		{name: "source of 1 MiB", source: "[" + strings.Repeat("a", 1<<20-2) + "]"},
-		{name: "source of 1 MiB and one byte", source: "[" + strings.Repeat("a", 1<<20-1) + "]", limit: "byte limit"},
+		// The leading zeros of a count add no node and build no set, so the
+		// byte bound is the only one a megabyte of source reaches.
+		{name: "source of 1 MiB", source: "a{" + strings.Repeat("0", 1<<20-4) + "1}"},
+		{name: "source of 1 MiB and one byte", source: "a{" + strings.Repeat("0", 1<<20-3) + "1}", limit: "byte limit"},
+		{name: "a class of 200,000 characters", source: "[" + strings.Repeat("a", 200_000) + "]"},
+		{name: "a class of 250,000 characters", source: "[" + strings.Repeat("a", 250_000) + "]", limit: "character-set construction"},
 		{name: "counted repeats expanding into states", source: "((a{100}){100}){100}", limit: "state count"},
 		// The retained character-range bound counts distinct range arrays, so
 		// a shared category set is cheap while each negated class owns its own.

@@ -2,14 +2,19 @@
 package validate
 
 import (
+	"math"
+
 	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/xmlstream"
 )
 
 const (
-	defaultMaxErrors             = 100
-	defaultMaxIdentityScopes     = 10_000
-	defaultMaxIdentityEntries    = 100_000
+	defaultMaxErrors          = 100
+	defaultMaxIdentityScopes  = 10_000
+	defaultMaxIdentityEntries = 100_000
+	// maxIdentityEntries is the most MaxIdentityEntries admits: an
+	// identitySelection indexes pending selections and field slots in 32 bits.
+	maxIdentityEntries           = math.MaxInt32
 	defaultMaxIdentityTupleBytes = 4 << 10
 	defaultMaxInstanceDepth      = 256
 	defaultMaxInstanceAttributes = 4_096
@@ -29,6 +34,25 @@ const (
 	// text values a maximum-size document can hold, so a document made
 	// entirely of values at the per-value default stays admitted.
 	defaultMaxInstanceTotalPatternWork uint64 = defaultMaxInstancePatternWork * (defaultMaxInstanceBytes / defaultMaxInstanceTextBytes)
+)
+
+// Each option constant is the name of the Options field, and of the public
+// ValidateOptions field, that a diagnostic tells the caller to change. It is
+// the only spelling of that name in the package's strings, which
+// tests/facade_diagnostic_names_test.go enforces.
+const (
+	optionMaxInstanceBytes            = "MaxInstanceBytes"
+	optionMaxInstanceTokenBytes       = "MaxInstanceTokenBytes"
+	optionMaxInstanceAttributes       = "MaxInstanceAttributes"
+	optionMaxInstanceDepth            = "MaxInstanceDepth"
+	optionMaxInstancePatternWork      = "MaxInstancePatternWork"
+	optionMaxInstanceTotalPatternWork = "MaxInstanceTotalPatternWork"
+	optionMaxInstanceValueWork        = "MaxInstanceValueWork"
+	optionMaxInstanceTextBytes        = "MaxInstanceTextBytes"
+	optionMaxIdentityScopes           = "MaxIdentityScopes"
+	optionMaxIdentityEntries          = "MaxIdentityEntries"
+	optionMaxIdentityTupleBytes       = "MaxIdentityTupleBytes"
+	optionMaxErrors                   = "MaxErrors"
 )
 
 // Options controls instance validation limits.
@@ -90,7 +114,7 @@ func NormalizeOptions(opts Options) (Limits, error) {
 	limits := Limits{
 		Errors:                   signedLimit(&negative, optionMaxErrors, opts.MaxErrors, defaultMaxErrors),
 		IdentityScopes:           signedLimit(&negative, optionMaxIdentityScopes, opts.MaxIdentityScopes, defaultMaxIdentityScopes),
-		IdentityEntries:          signedLimit(&negative, optionMaxIdentityEntries, opts.MaxIdentityEntries, defaultMaxIdentityEntries),
+		IdentityEntries:          min(signedLimit(&negative, optionMaxIdentityEntries, opts.MaxIdentityEntries, defaultMaxIdentityEntries), maxIdentityEntries),
 		IdentityTupleBytes:       signedLimit(&negative, optionMaxIdentityTupleBytes, opts.MaxIdentityTupleBytes, defaultMaxIdentityTupleBytes),
 		InstanceDepth:            signedLimit(&negative, optionMaxInstanceDepth, opts.MaxInstanceDepth, defaultMaxInstanceDepth),
 		InstanceAttributes:       signedLimit(&negative, optionMaxInstanceAttributes, opts.MaxInstanceAttributes, defaultMaxInstanceAttributes),

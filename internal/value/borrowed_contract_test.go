@@ -96,7 +96,7 @@ func restrictPattern(expr string) borrowedFacet {
 		if err != nil {
 			tb.Fatal(err)
 		}
-		f.Patterns = [][]*value.Pattern{{pattern}}
+		f.Patterns = []*value.Pattern{pattern}
 	}}
 }
 

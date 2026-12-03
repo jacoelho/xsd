@@ -3,10 +3,8 @@ package tests_test
 import (
 	"errors"
 	"fmt"
-	"maps"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -17,12 +15,12 @@ import (
 )
 
 func TestHarness(t *testing.T) {
-	dir := testDir(t)
+	dir := harnessDir(t)
 	m := loadInventory(t, dir)
 	unsupported := readUnsupportedAllowlist(t, filepath.Join(dir, "unsupported.txt"))
 	var run harnessRunCoverage
-	for _, source := range manifestSources(m) {
-		t.Run(source, func(t *testing.T) {
+	for _, source := range corpus.Sources() {
+		t.Run(string(source), func(t *testing.T) {
 			for _, tc := range m.Cases {
 				if tc.ExpectedSource != source {
 					continue
@@ -39,7 +37,7 @@ func TestHarness(t *testing.T) {
 }
 
 func TestUpstreamPhasesDeclareNoInconclusiveErrorCode(t *testing.T) {
-	for _, pin := range upstreamInconclusivePins(loadInventory(t, testDir(t))) {
+	for _, pin := range upstreamInconclusivePins(loadInventory(t, harnessDir(t))) {
 		t.Error(pin)
 	}
 }
@@ -51,7 +49,7 @@ func TestUpstreamPhasesDeclareNoInconclusiveErrorCode(t *testing.T) {
 // oracle.w3c correction, which makes the case measured and records its reason.
 func upstreamInconclusivePins(m corpus.Inventory) []string {
 	var pins []string
-	pinned := func(id, phase, code string, oracle map[string]corpus.Provenance) {
+	pinned := func(id, phase, code string, oracle map[corpus.Source]corpus.Provenance) {
 		if _, corrected := oracle[corpus.SourceW3C]; !corrected && inconclusive(xsderrors.Code(code)) {
 			pins = append(pins, fmt.Sprintf("case %s phase %s declares errorCode %s, which is inconclusive, and keeps its W3C expectation", id, phase, code))
 		}
@@ -96,16 +94,9 @@ func manifestRunCounts(m corpus.Inventory) (schemaCases, schemaLessCases, instan
 	return schemaCases, schemaLessCases, instanceRuns
 }
 
-func testDir(t *testing.T) string {
+func harnessDir(t *testing.T) string {
 	t.Helper()
-	pc, file, line, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("runtime.Caller() failed")
-	}
-	if pc == 0 || line == 0 {
-		t.Fatalf("runtime.Caller() = pc %v, line %d", pc, line)
-	}
-	return filepath.Dir(file)
+	return filepath.Join(repoRoot(t), "tests")
 }
 
 func loadInventory(t *testing.T, dir string) corpus.Inventory {
@@ -115,21 +106,6 @@ func loadInventory(t *testing.T, dir string) corpus.Inventory {
 		t.Fatalf("LoadInventory() error = %v", err)
 	}
 	return inv
-}
-
-func manifestSources(m corpus.Inventory) []string {
-	seen := make(map[string]bool)
-	for _, tc := range m.Cases {
-		seen[tc.ExpectedSource] = true
-	}
-	sources := make([]string, 0, len(seen))
-	for _, source := range []string{"project", "xerces-j", "w3c"} {
-		if seen[source] {
-			sources = append(sources, source)
-			delete(seen, source)
-		}
-	}
-	return append(sources, slices.Sorted(maps.Keys(seen))...)
 }
 
 func runCase(t *testing.T, dir string, unsupported unsupportedAllowlist, tc corpus.Case, run *harnessRunCoverage) {
@@ -278,16 +254,17 @@ func checkExpectedFailure(err error, code string) error {
 // its declared errorCode. The xsderrors catalog decides it for validation
 // codes, except that a document that is not well-formed XML is the invalidity
 // the corpus expects. The catalog gives schema codes no disposition, so this
-// function owns theirs: a limit, a document that cannot be resolved or read,
-// and an empty source list refuse a schema without judging its content.
+// function owns theirs: a limit, an illegal option, a document that cannot be
+// resolved or read, and an empty source list refuse a schema without judging
+// its content.
 func inconclusive(code xsderrors.Code) bool {
 	switch {
-	case code == xsderrors.CodeSchemaLimit, code == xsderrors.CodeSchemaRead, code == xsderrors.CodeSchemaNoSources:
+	case code == xsderrors.CodeSchemaLimit, code == xsderrors.CodeSchemaOption, code == xsderrors.CodeSchemaRead, code == xsderrors.CodeSchemaNoSources:
 		return true
 	case code == xsderrors.CodeValidationXML:
 		return false
-	case xsderrors.ValidCategoryCode(xsderrors.CategoryValidation, code):
-		return !xsderrors.IsConclusiveValidation(xsderrors.Validation(code, "", nil))
+	case code.Category() == xsderrors.CategoryValidation:
+		return !xsderrors.IsConclusiveValidation(xsderrors.New(code, "", nil))
 	}
 	return false
 }
@@ -335,16 +312,15 @@ const (
 
 type unsupportedKey struct {
 	kind     string
-	source   string
 	caseID   string
 	instance string
 }
 
 func (k unsupportedKey) String() string {
 	if k.kind == unsupportedInstance {
-		return strings.Join([]string{k.kind, k.source, k.caseID, k.instance}, "\t")
+		return strings.Join([]string{k.kind, k.caseID, k.instance}, "\t")
 	}
-	return strings.Join([]string{k.kind, k.source, k.caseID}, "\t")
+	return k.kind + "\t" + k.caseID
 }
 
 type unsupportedEntry struct {
@@ -397,21 +373,21 @@ func parseUnsupportedLine(fields []string) (unsupportedKey, string, error) {
 	}
 	switch fields[0] {
 	case unsupportedSchema:
-		if len(fields) != 4 {
-			return unsupportedKey{}, "", fmt.Errorf("schema entry has %d fields, want 4", len(fields))
+		if len(fields) != 3 {
+			return unsupportedKey{}, "", fmt.Errorf("schema entry has %d fields, want 3", len(fields))
 		}
-		if fields[1] == "" || fields[2] == "" || fields[3] == "" {
+		if fields[1] == "" || fields[2] == "" {
 			return unsupportedKey{}, "", errors.New("schema entry has empty field")
 		}
-		return unsupportedKey{kind: unsupportedSchema, source: fields[1], caseID: fields[2]}, fields[3], nil
+		return unsupportedKey{kind: unsupportedSchema, caseID: fields[1]}, fields[2], nil
 	case unsupportedInstance:
-		if len(fields) != 5 {
-			return unsupportedKey{}, "", fmt.Errorf("instance entry has %d fields, want 5", len(fields))
+		if len(fields) != 4 {
+			return unsupportedKey{}, "", fmt.Errorf("instance entry has %d fields, want 4", len(fields))
 		}
-		if fields[1] == "" || fields[2] == "" || fields[3] == "" || fields[4] == "" {
+		if fields[1] == "" || fields[2] == "" || fields[3] == "" {
 			return unsupportedKey{}, "", errors.New("instance entry has empty field")
 		}
-		return unsupportedKey{kind: unsupportedInstance, source: fields[1], caseID: fields[2], instance: fields[3]}, fields[4], nil
+		return unsupportedKey{kind: unsupportedInstance, caseID: fields[1], instance: fields[2]}, fields[3], nil
 	default:
 		return unsupportedKey{}, "", fmt.Errorf("unknown kind %q", fields[0])
 	}
@@ -447,11 +423,11 @@ func (unsupported unsupportedAllowlist) requireAllUsed(t *testing.T) {
 }
 
 func unsupportedSchemaKey(tc corpus.Case) unsupportedKey {
-	return unsupportedKey{kind: unsupportedSchema, source: tc.ExpectedSource, caseID: tc.ID}
+	return unsupportedKey{kind: unsupportedSchema, caseID: tc.ID}
 }
 
 func unsupportedInstanceKey(tc corpus.Case, inst corpus.Instance) unsupportedKey {
-	return unsupportedKey{kind: unsupportedInstance, source: tc.ExpectedSource, caseID: tc.ID, instance: inst.TestName}
+	return unsupportedKey{kind: unsupportedInstance, caseID: tc.ID, instance: inst.TestName}
 }
 
 func unsupportedErrorCode(err error) string {

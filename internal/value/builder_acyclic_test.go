@@ -11,7 +11,7 @@ func TestBuilderTruncateRejectsARemainingTypeNamingARemovedType(t *testing.T) {
 	t.Parallel()
 	references := map[string]func(removed value.TypeID) value.TypeText{
 		"base": func(removed value.TypeID) value.TypeText {
-			spec := atomicFacetType(value.PrimitiveString, value.FacetText{})
+			spec := atomicFacetType(value.BuiltinString, value.FacetText{})
 			spec.Base = removed
 			return spec
 		},
@@ -19,7 +19,7 @@ func TestBuilderTruncateRejectsARemainingTypeNamingARemovedType(t *testing.T) {
 			return value.TypeText{Base: value.NoType, ListItem: removed}
 		},
 		"union member": func(removed value.TypeID) value.TypeText {
-			return value.TypeText{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{value.BuiltinType(value.PrimitiveBoolean), removed}}
+			return value.TypeText{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{value.BuiltinBoolean, removed}}
 		},
 	}
 	for name, referencing := range references {
@@ -34,7 +34,7 @@ func TestBuilderTruncateRejectsARemainingTypeNamingARemovedType(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if completeErr := value.CompleteText(builder, removed, atomicFacetType(value.PrimitiveString, value.FacetText{})); completeErr != nil {
+			if completeErr := value.CompleteText(builder, removed, atomicFacetType(value.BuiltinString, value.FacetText{})); completeErr != nil {
 				t.Fatal(completeErr)
 			}
 			if completeErr := value.CompleteText(builder, remaining, referencing(removed)); completeErr != nil {
@@ -63,11 +63,11 @@ func TestBuilderTruncateRejectsARemainingTypeNamingTheKeptType(t *testing.T) {
 	}
 	remaining, removed, kept := ids[0], ids[1], ids[2]
 	for _, id := range []value.TypeID{removed, kept} {
-		if completeErr := value.CompleteText(builder, id, atomicFacetType(value.PrimitiveString, value.FacetText{})); completeErr != nil {
+		if completeErr := value.CompleteText(builder, id, atomicFacetType(value.BuiltinString, value.FacetText{})); completeErr != nil {
 			t.Fatal(completeErr)
 		}
 	}
-	spec := atomicFacetType(value.PrimitiveString, value.FacetText{})
+	spec := atomicFacetType(value.BuiltinString, value.FacetText{})
 	spec.Base = kept
 	if completeErr := value.CompleteText(builder, remaining, spec); completeErr != nil {
 		t.Fatal(completeErr)

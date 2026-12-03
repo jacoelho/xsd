@@ -199,23 +199,30 @@ func compileIncludes() (*xsd.Engine, error) {
   <xs:include schemaLocation="types.xsd"/>
   <xs:element name="root" type="Root"/>
 </xs:schema>`)
-	sources := map[string]string{
-		"types.xsd": `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	sources := map[string]xsd.SchemaSource{
+		"types.xsd": xsd.Bytes("types.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:complexType name="Root"><xs:sequence/></xs:complexType>
-</xs:schema>`,
+</xs:schema>`)),
 	}
 	resolver := xsd.ResolverFunc(func(base, location string) (xsd.SchemaSource, error) {
-		data, ok := sources[location]
+		source, ok := sources[location]
 		if !ok {
 			return xsd.SchemaSource{}, xsderrors.ErrSchemaNotFound
 		}
-		return xsd.Bytes(location, []byte(data)), nil
+		return source, nil
 	})
 	return xsd.Compile(xsd.Bytes("schema.xsd", schema).WithResolver(resolver))
 }
 ```
 
-The resulting engine accepts `<root/>`. The map uses only `location`. A resolver
+The resulting engine accepts `<root/>`. The map holds sources built once, and
+the resolver returns the same value for every reference to a document.
+`xsd.Bytes` copies and hashes its data on every call, and a source built again
+for a document that is already loaded is charged against `MaxSchemaTotalBytes`
+again, so a resolver that calls `xsd.Bytes` per reference pays for each copy
+and can exceed that limit.
+
+The map uses only `location`. A resolver
 for nested paths should also use `base`: the referring schema's source name with
 any `xml:base` in scope applied. An `xml:base` that is only a query keeps the
 path it is applied to: `xml:base="?v=2"` in a schema named
@@ -405,7 +412,7 @@ first time, access to PyPI.
 ## Benchmarks
 
 These results compare this library with libxml2's `xmllint --stream`, measured
-with `make bench-libxml2`. This library's figures are from 2026-12-02 and
+with `make bench-libxml2`. This library's figures are from 2026-12-03 and
 libxml2's from 2026-11-15, and each CPU ratio divides one by the other. In a
 2026-11-29 run, libxml2's CPU times were within 1.3% of the ones in the table.
 The machine was an Apple M2 Max with 32 GiB RAM, running Go 1.27.4 and libxml2
@@ -419,12 +426,12 @@ not directly comparable.
 
 | Workload | Go CPU | libxml2 `--stream` CPU | CPU ratio | Go elapsed | libxml2 elapsed | Go peak RSS | libxml2 peak RSS |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Streaming, 20 MiB | 245.419 ms | 304.398 ms | 0.806 | 246.673 ms | 305.499 ms | 6.81 MiB | 1.91 MiB |
-| Streaming, 100 MiB | 1.205 s | 1.487 s | 0.810 | 1.207 s | 1.488 s | 6.89 MiB | 1.91 MiB |
-| Streaming, 500 MiB | 5.987 s | 7.367 s | 0.813 | 5.986 s | 7.369 s | 6.92 MiB | 1.91 MiB |
-| Streaming, 1 GiB | 12.265 s | 15.075 s | 0.814 | 12.267 s | 15.078 s | 7.02 MiB | 1.91 MiB |
-| Streaming, 2 GiB | 24.309 s | 30.106 s | 0.807 | 24.301 s | 30.110 s | 7.00 MiB | 1.91 MiB |
-| Identity constraints, 100,000 rows | 255.117 ms | 300.383 ms | 0.849 | 220.339 ms | 301.699 ms | 75.34 MiB | 74.66 MiB |
+| Streaming, 20 MiB | 262.815 ms | 304.398 ms | 0.863 | 264.170 ms | 305.499 ms | 6.59 MiB | 1.91 MiB |
+| Streaming, 100 MiB | 1.285 s | 1.487 s | 0.864 | 1.287 s | 1.488 s | 6.69 MiB | 1.91 MiB |
+| Streaming, 500 MiB | 6.370 s | 7.367 s | 0.865 | 6.374 s | 7.369 s | 6.88 MiB | 1.91 MiB |
+| Streaming, 1 GiB | 13.023 s | 15.075 s | 0.864 | 13.025 s | 15.078 s | 6.94 MiB | 1.91 MiB |
+| Streaming, 2 GiB | 25.992 s | 30.106 s | 0.863 | 25.996 s | 30.110 s | 7.02 MiB | 1.91 MiB |
+| Identity constraints, 100,000 rows | 253.934 ms | 300.383 ms | 0.845 | 213.931 ms | 301.699 ms | 75.09 MiB | 74.66 MiB |
 
 [Benchmark methodology](docs/BENCHMARKS.md) covers measurement rules,
 reproduction commands, the package each in-process benchmark lives in and

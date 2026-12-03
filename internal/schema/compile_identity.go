@@ -23,11 +23,12 @@ func identityConstraintNodes(n *schemaNode) []*schemaNode {
 // them, wherever the keyref and the referenced constraint are written. A
 // constraint is declared once per document context: a group referenced twice
 // shares its constraints, and a chameleon document declares its constraints
-// once in each including namespace. Declaration keys a constraint by its
-// expanded name and interns nothing: the name is interned when the element
-// holding it compiles, or before global elements compile
-// (nameAllIdentityConstraints), so it takes its name ID in compilation order,
-// as other component names do.
+// once in each including namespace. Declaration interns the namespace of a
+// constraint, the one lookup of that name the constraint is charged for, and
+// keys the constraint by the namespace ID and its local name. The local name
+// is interned when the element holding it compiles, or before global elements
+// compile (nameAllIdentityConstraints), so it takes its name ID in compilation
+// order, as other component names do.
 func (c *compiler) declareAllIdentityConstraints() error {
 	for i := range c.plan.documents {
 		ctx := &c.plan.documents[i]
@@ -69,13 +70,20 @@ func (c *compiler) declareIdentityConstraint(ctx *schemaSetDocument, node *schem
 	if err != nil {
 		return err
 	}
-	name := ExpandedName{Namespace: ctx.effectiveTargetNS, Local: source.Name.Value}
+	namespace, err := c.rt.nameInterner().InternNamespace(ctx.effectiveTargetNS)
+	if err != nil {
+		return withSchemaCompileLocation(node, err)
+	}
+	name := declaredIdentityName{namespace: namespace, local: source.Name.Value}
 	if duplicateErr := c.checkIdentityConstraintNameAvailable(name); duplicateErr != nil {
 		return withSchemaCompileLocation(node, duplicateErr)
 	}
 	id, err := c.reserveIdentity(name, node)
 	if err != nil {
 		return withSchemaCompileLocation(node, err)
+	}
+	if c.identityDeclared == nil {
+		c.identityDeclared = make(map[schemaNodeKey]IdentityConstraintID)
 	}
 	c.identityDeclared[key] = id
 	return nil
@@ -168,7 +176,7 @@ func (c *compiler) validateIdentityReference(id IdentityConstraintID) (err error
 // interning their name tests here, after the keyref refer, as each other
 // component's names are interned when it compiles.
 func (c *compiler) compileIdentityConstraint(ctx *schemaSetDocument, n *schemaNode, name QName) (identityConstraintSpec, error) {
-	empty := identityConstraintSpec{Refer: NoIdentityConstraint}
+	empty := identityConstraintSpec{Refer: noIdentityConstraint}
 	syntax, err := identityConstraintChildren(n)
 	if err != nil {
 		return empty, err
@@ -190,19 +198,19 @@ func (c *compiler) compileIdentityConstraint(ctx *schemaSetDocument, n *schemaNo
 
 func (c *compiler) compileIdentityRefer(ctx *schemaSetDocument, n *schemaNode) (IdentityConstraintID, error) {
 	if n.local != vocab.XSDElemKeyref {
-		return NoIdentityConstraint, nil
+		return noIdentityConstraint, nil
 	}
 	typed, err := requiredSemanticSource[*schemaIdentitySource](n)
 	if err != nil {
-		return NoIdentityConstraint, err
+		return noIdentityConstraint, err
 	}
 	q, err := c.referenceQName(ctx, n, typed.Refer.Name)
 	if err != nil {
-		return NoIdentityConstraint, err
+		return noIdentityConstraint, err
 	}
 	refer, err := c.resolveIdentityConstraintRefer(q)
 	if err != nil {
-		return NoIdentityConstraint, withSchemaCompileLocation(n, err)
+		return noIdentityConstraint, withSchemaCompileLocation(n, err)
 	}
 	return refer, nil
 }
@@ -230,7 +238,7 @@ func (c *compiler) identityPaths(n *schemaNode, syntax identityConstraintSyntax)
 		return identityConstraintPaths{}, err
 	}
 	paths := identityConstraintPaths{fields: make([]identityField, len(syntax.fields))}
-	if paths.selector, err = selector.selectorPaths(&c.rt.Names); err != nil {
+	if paths.selector, err = selector.selectorPaths(c.rt.nameInterner()); err != nil {
 		return identityConstraintPaths{}, withSchemaCompileLocation(syntax.selector, err)
 	}
 	for i, node := range syntax.fields {
@@ -238,7 +246,7 @@ func (c *compiler) identityPaths(n *schemaNode, syntax identityConstraintSyntax)
 		if err != nil {
 			return identityConstraintPaths{}, err
 		}
-		if paths.fields[i].Paths, err = field.fieldPaths(&c.rt.Names); err != nil {
+		if paths.fields[i].Paths, err = field.fieldPaths(c.rt.nameInterner()); err != nil {
 			return identityConstraintPaths{}, withSchemaCompileLocation(node, err)
 		}
 	}

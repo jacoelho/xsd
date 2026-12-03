@@ -14,7 +14,7 @@ import (
 func TestIdentityScopeDispatchIndexUnregistersNestedReuse(t *testing.T) {
 	t.Parallel()
 
-	// ".//." is dispatched through activeByConstraint and matches the scope
+	// ".//." is dispatched through activityByConstraint and matches the scope
 	// element and every descendant, so each registered scope on the path hits.
 	fixture := startedIdentityEvaluationWithSelectorForTest(t, ".//.")
 	evaluation := fixture.evaluation
@@ -29,7 +29,7 @@ func TestIdentityScopeDispatchIndexUnregistersNestedReuse(t *testing.T) {
 		slices.SortFunc(hits, func(a, b identitySelectorHit) int { return cmp.Compare(a.scope, b.scope) })
 		want := make([]identitySelectorHit, 0, len(scopes))
 		for _, scope := range scopes {
-			want = append(want, identitySelectorHit{scope: scope, constraint: constraint})
+			want = append(want, identitySelectorHit{activity: evaluation.activityByConstraint[constraint], scope: scope, constraint: constraint})
 		}
 		if !slices.Equal(hits, want) {
 			t.Fatalf("%s: selector hits = %+v, want %+v", step, hits, want)
@@ -39,7 +39,7 @@ func TestIdentityScopeDispatchIndexUnregistersNestedReuse(t *testing.T) {
 	// visible only in the registration count.
 	requireRegistrations := func(step string, want int) {
 		t.Helper()
-		if got := len(evaluation.activeByConstraint[constraint]); got != want {
+		if got := len(evaluation.activeConstraint(constraint).scopes); got != want {
 			t.Fatalf("%s: registrations = %d, want %d", step, got, want)
 		}
 	}
@@ -73,7 +73,11 @@ func TestIdentityScopeDispatchIndexUnregistersNestedReuse(t *testing.T) {
 	requireRegistrations("after reused close", 1)
 
 	// A failed keyref report leaves the scope registered and dispatchable. The
-	// next close, after recovery accepts the report, removes that scope.
+	// next close, after recovery accepts the report, removes that scope. The
+	// root stands for a scope whose keyref refers to the constraint, so the
+	// closed scope hands it its table.
+	evaluation.activeConstraint(constraint).referringScopes++
+	evaluation.entries++
 	evaluation.scopes = append(evaluation.scopes, identityScope{
 		depth:       2,
 		constraints: constraints,
@@ -97,9 +101,12 @@ func TestIdentityScopeDispatchIndexUnregistersNestedReuse(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		mergeIdentityTables(&evaluation.scopes[1], &child)
+		evaluation.mergeIdentityTables(&evaluation.scopes[1], &child)
 	}
-	entriesBeforeClose := evaluation.entries
+	const storedBeforeClose = 3
+	if evaluation.entries != storedBeforeClose {
+		t.Fatalf("entries = %d, want %d: the keyref row, the conflicting row and the kept row", evaluation.entries, storedBeforeClose)
+	}
 	if err := evaluation.registerIdentityScope(1); err != nil {
 		t.Fatalf("register unresolved-ref scope: %v", err)
 	}
@@ -128,8 +135,8 @@ func TestIdentityScopeDispatchIndexUnregistersNestedReuse(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("close unresolved-ref scope after recovery: %v", err)
 	}
-	if reported != 1 || evaluation.entries != entriesBeforeClose {
-		t.Fatalf("completed close reports = %d, entries = %d; want 1 and %d", reported, evaluation.entries, entriesBeforeClose)
+	if reported != 1 || evaluation.entries != 1 {
+		t.Fatalf("completed close reports = %d, entries = %d; want 1 and 1, the kept row", reported, evaluation.entries)
 	}
 	requireHits("after successful close", 2, 0)
 	requireRegistrations("after successful close", 1)
@@ -137,7 +144,7 @@ func TestIdentityScopeDispatchIndexUnregistersNestedReuse(t *testing.T) {
 	if err := evaluation.publishIdentityKey(identityTestContext("/root/other/row", 1, 1), emptySchemaForTest(), &other, identitySelection{constraint: constraint, node: 30, depth: 3}, "conflict", testIdentityLimits); err != nil {
 		t.Fatal(err)
 	}
-	mergeIdentityTables(&evaluation.scopes[0], &other)
+	evaluation.mergeIdentityTables(&evaluation.scopes[0], &other)
 	parent := &evaluation.scopes[0]
 	parent.refs = []identityTupleRef{{refer: constraint, key: "conflict"}, {refer: constraint, key: "kept"}}
 	if err := validateIdentityScopeRefs(emptySchemaForTest(), parent, identityTestPaths, failIdentityReport(t)); err != nil {
@@ -187,6 +194,10 @@ func TestIdentityCompletedTablesExcludeConflictsAcrossMergeSizes(t *testing.T) {
 			t.Parallel()
 			var evaluation identityEvaluation
 			evaluation.scopes = []identityScope{{depth: 1}, {depth: 2}}
+			evaluation.reserveActivities(0)
+			for id := keyID; id < 5; id++ {
+				evaluation.activities[evaluation.constraintActivity(id)].referringScopes++
+			}
 			publish := func(scope *identityScope, id schema.IdentityConstraintID, key string, node uint64) {
 				t.Helper()
 				if err := evaluation.publishIdentityKey(identityTestContext("/row", 1, 1), emptySchemaForTest(), scope, identitySelection{constraint: id, node: node}, key, testIdentityLimits); err != nil {
@@ -205,7 +216,7 @@ func TestIdentityCompletedTablesExcludeConflictsAcrossMergeSizes(t *testing.T) {
 				if node == 10 {
 					publish(&child, keyID, "kept", 20)
 				}
-				mergeIdentityTables(middle, &child)
+				evaluation.mergeIdentityTables(middle, &child)
 			}
 			child := identityScope{depth: 3}
 			publish(&child, keyID, "other", 30)
@@ -216,17 +227,23 @@ func TestIdentityCompletedTablesExcludeConflictsAcrossMergeSizes(t *testing.T) {
 					publish(&child, id, "local", uint64(id))
 				}
 			}
-			mergeIdentityTables(middle, &child)
-			entries := evaluation.entries
+			evaluation.mergeIdentityTables(middle, &child)
+			stored := 0
+			for _, table := range middle.tables {
+				stored += len(table)
+			}
+			if evaluation.entries != stored {
+				t.Fatalf("entries after merges = %d, want the %d stored rows", evaluation.entries, stored)
+			}
 			if _, err := evaluation.closeScopes(2, identityTestPaths, failIdentityReport(t)); err != nil {
 				t.Fatal(err)
 			}
-			if evaluation.entries != entries {
-				t.Fatalf("table completion changed cumulative entry accounting: %d, want %d", evaluation.entries, entries)
+			if evaluation.entries != stored-1 {
+				t.Fatalf("entries after completion = %d, want %d: the conflicting row is excluded", evaluation.entries, stored-1)
 			}
 			fresh := identityScope{depth: 2}
 			publish(&fresh, keyID, "conflict", 40)
-			mergeIdentityTables(&evaluation.scopes[0], &fresh)
+			evaluation.mergeIdentityTables(&evaluation.scopes[0], &fresh)
 			parent := &evaluation.scopes[0]
 			parent.refs = []identityTupleRef{{refer: keyID, key: "conflict"}, {refer: keyID, key: "kept"}, {refer: keyID, key: "other"}}
 			for id := schema.IdentityConstraintID(2); id < 5; id++ {

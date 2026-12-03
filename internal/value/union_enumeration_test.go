@@ -9,7 +9,7 @@ import (
 func enumerationQNameResolver() Resolver {
 	return Resolver{QName: func(lexical string) (ExpandedName, bool) {
 		if lexical == "p:item" {
-			return ExpandedName{Namespace: "urn:test", Local: "item"}, true
+			return ExpandedName{Namespace: "urn:test", Local: "item", NamespaceID: NamespaceIDForTest("urn:test")}, true
 		}
 		return ExpandedName{}, false
 	}}
@@ -33,13 +33,13 @@ func TestProgramUnionEnumerationEnforcesQNameMemberFacets(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, qname, TypeText{
-		Base: BuiltinType(PrimitiveQName), ListItem: NoType,
-		Facets: FacetText{Patterns: [][]*Pattern{{pattern}}},
+		Base: BuiltinQName, ListItem: NoType,
+		Facets: FacetText{Patterns: []*Pattern{pattern}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	members := []TypeID{qname, builtinString}
+	members := []TypeID{qname, BuiltinString}
 	union, err := b.Reserve()
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
@@ -72,7 +72,7 @@ func TestProgramUnionEnumerationEnforcesQNameMemberFacets(t *testing.T) {
 	if err != nil {
 		t.Fatalf("QName member facet forced wrong enum value: %v", err)
 	}
-	if want := PrimitiveIdentityKey(PrimitiveString, "p:item"); v.IdentityKey() != want {
+	if want := PrimitiveIdentityKey(primitiveString, "p:item"); v.IdentityKey() != want {
 		t.Fatalf("identity = %q, want the string member's %q", v.IdentityKey(), want)
 	}
 }
@@ -85,8 +85,8 @@ func TestProgramUnionEnumerationEnforcesListItemFacets(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, item, TypeText{
-		Base: BuiltinType(PrimitiveString), ListItem: NoType,
-		Facets: FacetText{Patterns: [][]*Pattern{{pattern}}},
+		Base: BuiltinString, ListItem: NoType,
+		Facets: FacetText{Patterns: []*Pattern{pattern}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -101,7 +101,7 @@ func TestProgramUnionEnumerationEnforcesListItemFacets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	members := []TypeID{list, builtinString}
+	members := []TypeID{list, BuiltinString}
 	union, err := b.Reserve()
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
@@ -132,7 +132,7 @@ func TestProgramUnionEnumerationEnforcesListItemFacets(t *testing.T) {
 	if err != nil {
 		t.Fatalf("list item facet forced wrong enum value: %v", err)
 	}
-	if want := PrimitiveIdentityKey(PrimitiveString, "x"); v.IdentityKey() != want {
+	if want := PrimitiveIdentityKey(primitiveString, "x"); v.IdentityKey() != want {
 		t.Fatalf("identity = %q, want the string member's %q", v.IdentityKey(), want)
 	}
 }
@@ -146,8 +146,8 @@ func TestProgramNestedUnionEnumerationEnforcesNestedMemberFacets(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, qname, TypeText{
-		Base: BuiltinType(PrimitiveQName), ListItem: NoType,
-		Facets: FacetText{Patterns: [][]*Pattern{{pattern}}},
+		Base: BuiltinQName, ListItem: NoType,
+		Facets: FacetText{Patterns: []*Pattern{pattern}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -157,7 +157,7 @@ func TestProgramNestedUnionEnumerationEnforcesNestedMemberFacets(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, inner, TypeText{
-		Union: []TypeID{qname, builtinString},
+		Union: []TypeID{qname, BuiltinString},
 		Base:  NoType, ListItem: NoType,
 	})
 	if err != nil {
@@ -203,7 +203,7 @@ func TestProgramUnionEnumerationRetainsListMemberItems(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, item, TypeText{
-		Base:     BuiltinType(PrimitiveDecimal),
+		Base:     BuiltinDecimal,
 		ListItem: NoType,
 	})
 	if err != nil {
@@ -225,7 +225,7 @@ func TestProgramUnionEnumerationRetainsListMemberItems(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, union, TypeText{
-		Union:    []TypeID{list, builtinInt},
+		Union:    []TypeID{list, BuiltinInt},
 		Base:     NoType,
 		ListItem: NoType,
 		Facets: FacetText{Enumeration: []LiteralText{{
@@ -279,7 +279,7 @@ func TestProgramInheritedUnionEnumerationRetainsNestedListItems(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, item, TypeText{
-		Base:     BuiltinType(PrimitiveDecimal),
+		Base:     BuiltinDecimal,
 		ListItem: NoType,
 	})
 	if err != nil {
@@ -301,7 +301,7 @@ func TestProgramInheritedUnionEnumerationRetainsNestedListItems(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, nested, TypeText{
-		Union:    []TypeID{list, builtinInt},
+		Union:    []TypeID{list, BuiltinInt},
 		Base:     NoType,
 		ListItem: NoType,
 	})
@@ -313,7 +313,7 @@ func TestProgramInheritedUnionEnumerationRetainsNestedListItems(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, baseUnion, TypeText{
-		Union:    []TypeID{nested, builtinString},
+		Union:    []TypeID{nested, BuiltinString},
 		Base:     NoType,
 		ListItem: NoType,
 	})

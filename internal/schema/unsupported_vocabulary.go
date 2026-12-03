@@ -32,17 +32,17 @@ import (
 // are checked in start-tag order.
 func rejectUnsupportedVocabulary(n *schemaSyntaxNode) error {
 	if n.Name.Local == vocab.XSDElemRedefine {
-		return unsupportedAtSchemaNode(n, xsderrors.CodeUnsupportedRedefine, "xs:redefine is not supported")
+		return schemaCompileAt(n, xsderrors.CodeUnsupportedRedefine, "xs:redefine is not supported")
 	}
 	if isXSD11Element(n.Name.Local) {
-		return unsupportedAtSchemaNode(n, xsderrors.CodeUnsupportedXSD11, "XSD 1.1 feature "+n.Name.Local+" is not supported")
+		return schemaCompileAt(n, xsderrors.CodeUnsupportedXSD11, "XSD 1.1 feature "+n.Name.Local+" is not supported")
 	}
 	for _, attr := range n.Attrs {
 		if attr.Name.Space != "" {
 			continue
 		}
 		if isXSD11Attribute(n.Name.Local, attr.Name.Local) {
-			return unsupportedAtSchemaNode(n, xsderrors.CodeUnsupportedXSD11, "XSD 1.1 attribute "+attr.Name.Local+" on xs:"+n.Name.Local+" is not supported")
+			return schemaCompileAt(n, xsderrors.CodeUnsupportedXSD11, "XSD 1.1 attribute "+attr.Name.Local+" on xs:"+n.Name.Local+" is not supported")
 		}
 	}
 	return nil

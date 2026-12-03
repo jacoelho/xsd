@@ -127,8 +127,8 @@ func TestATextEnumerationOfAUnionRejectsTheSameCharactersOfAnotherPrimitive(t *t
 		}
 		return id
 	}
-	oneCharacter := complete(TypeText{Base: builtinString, ListItem: NoType, Facets: FacetText{Length: CardinalityFacet{Value: 1, Present: true}}})
-	union := complete(TypeText{Union: []TypeID{oneCharacter, BuiltinType(PrimitiveAnyURI)}, Base: NoType, ListItem: NoType})
+	oneCharacter := complete(TypeText{Base: BuiltinString, ListItem: NoType, Facets: FacetText{Length: CardinalityFacet{Value: 1, Present: true}}})
+	union := complete(TypeText{Union: []TypeID{oneCharacter, BuiltinAnyURI}, Base: NoType, ListItem: NoType})
 	mixed := complete(TypeText{Base: union, ListItem: NoType, Facets: FacetText{Enumeration: testStringLiteralTexts([]string{"x", "yy"})}})
 	text := complete(TypeText{Base: mixed, ListItem: NoType, Facets: FacetText{Enumeration: testStringLiteralTexts([]string{"x"})}})
 	uri := complete(TypeText{Base: mixed, ListItem: NoType, Facets: FacetText{Enumeration: testStringLiteralTexts([]string{" yy "})}})

@@ -94,9 +94,9 @@ func TestSchemaTokenLimitBoundaries(t *testing.T) {
 		{"foreign element name",
 			open + `<xs:annotation><xs:appinfo><` + strings.Repeat("e", n) + ` xmlns="urn:foreign"/></xs:appinfo></xs:annotation>` + closing,
 			int64(n + len("xmlns") + len("urn:foreign")), 1},
-		{"processing instruction",
-			open + `<xs:annotation><?pi ` + strings.Repeat("d", n) + `?></xs:annotation>` + closing,
-			int64(len("pi") + n), 1},
+		{"processing instruction target",
+			open + `<xs:annotation><?` + strings.Repeat("p", n) + ` ` + strings.Repeat("d", 4*n) + `?></xs:annotation>` + closing,
+			n, 1},
 		{"text run",
 			open + `<xs:annotation><xs:documentation>` + strings.Repeat("t", n) + `</xs:documentation></xs:annotation>` + closing,
 			n, 1},
@@ -113,6 +113,18 @@ func TestSchemaTokenLimitBoundaries(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestSchemaTokenLimitDoesNotCountCommentOrProcessingInstructionText(t *testing.T) {
+	const open = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">`
+	const closing = `</xs:schema>`
+	const limit = 64
+	markup := `<!--` + strings.Repeat("c", 4*limit) + `--><?pi ` + strings.Repeat("d", 4*limit) + `?>`
+	if err := compileSchemaAt(open+markup+`<xs:element name="r"/>`+closing, limit); err != nil {
+		t.Fatalf("schema whose comment and processing instruction exceed the limit: %v", err)
+	}
+	err := compileSchemaAt(open+markup+`<xs:element name="`+strings.Repeat("a", limit)+`"/>`+closing, limit)
+	requireSchemaTokenLimit(t, err, limit)
 }
 
 func TestSchemaTokenLimitBoundsEachTextTokenNotTheirSum(t *testing.T) {

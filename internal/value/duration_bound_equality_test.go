@@ -47,7 +47,7 @@ func TestDurationExclusiveRestatementRequiresIdenticalValue(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if err = value.CompleteText(builder, base, atomicFacetType(value.PrimitiveDuration, orderedFacet(facet, tc.base, false))); err != nil {
+				if err = value.CompleteText(builder, base, atomicFacetType(value.BuiltinDuration, orderedFacet(facet, tc.base, false))); err != nil {
 					t.Fatal(err)
 				}
 				_, err = builder.AdmitBound(base, facet, tc.derived)
@@ -74,14 +74,14 @@ func TestDurationFixedBoundRequiresIdenticalValue(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if err = value.CompleteText(builder, base, atomicFacetType(value.PrimitiveDuration, orderedFacet(facet, tc.base, true))); err != nil {
+				if err = value.CompleteText(builder, base, atomicFacetType(value.BuiltinDuration, orderedFacet(facet, tc.base, true))); err != nil {
 					t.Fatal(err)
 				}
 				id, err := builder.Reserve()
 				if err != nil {
 					t.Fatal(err)
 				}
-				spec := atomicFacetType(value.PrimitiveDuration, orderedFacet(facet, tc.derived, false))
+				spec := atomicFacetType(value.BuiltinDuration, orderedFacet(facet, tc.derived, false))
 				spec.Base = base
 				err = value.CompleteText(builder, id, spec)
 				if tc.equal {

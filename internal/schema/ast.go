@@ -22,19 +22,23 @@ type schemaDocument struct {
 	defaults        schemaDefaults
 	references      []schemaReference
 	nodes           int
+	// valueDeclarations is the highest number of a namespace declaration in
+	// valueNamespaces (valueBinding).
+	valueDeclarations uint64
 }
 
-// schemaNodeKey identifies a source node in one target-context view. Views
-// share the nodes of a document instead of copying the source tree.
+// schemaNodeKey identifies a source node in one target-context view, by the
+// number of the view (schemaSetDocument.view), or in none, with view zero.
+// Views share the nodes of a document instead of copying the source tree.
 type schemaNodeKey struct {
 	node *schemaNode
-	view string
+	view int
 }
 
 func nodeKey(ctx *schemaSetDocument, n *schemaNode) schemaNodeKey {
-	view := ""
+	view := 0
 	if ctx != nil {
-		view = ctx.viewKey
+		view = ctx.view
 	}
 	return schemaNodeKey{node: n, view: view}
 }
@@ -68,16 +72,9 @@ type schemaAttribute struct {
 	Value string
 }
 
-// schemaAttrValue reads attr through reader. The schema reader never skips
-// values, so a failure is an invariant violation.
-func schemaAttrValue(reader *xmlstream.Reader, attr *xmlstream.Attr) (string, error) {
-	value, err := reader.AttrValue(attr)
-	if err != nil {
-		return "", xsderrors.InternalInvariant("schema reader skipped attribute value", err)
-	}
-	return value, nil
-}
-
+// schemaAttributesStream returns the attributes of element that schema
+// admission reads. Its only failure is a reader error from Reader.AttrValue,
+// which the caller maps with schemaStreamError.
 func schemaAttributesStream(reader *xmlstream.Reader, element xml.Name, attrs []xmlstream.Attr) ([]schemaAttribute, error) {
 	if len(attrs) == 0 {
 		return nil, nil
@@ -85,7 +82,7 @@ func schemaAttributesStream(reader *xmlstream.Reader, element xml.Name, attrs []
 	out := make([]schemaAttribute, 0, len(attrs))
 	for i := range attrs {
 		attr := &attrs[i]
-		value, err := schemaAttrValue(reader, attr)
+		value, err := reader.AttrValue(attr)
 		if err != nil {
 			return nil, err
 		}
@@ -99,7 +96,10 @@ func schemaAttributesStream(reader *xmlstream.Reader, element xml.Name, attrs []
 // normalizeSchemaAttribute returns the attribute schema admission reads, or
 // false for one it does not: a namespace declaration, which belongs to the
 // namespace frame of xmlstream.Reader.Start, and an attribute of a namespace
-// other than the XSD and XML ones, which no schema rule reads.
+// other than the XSD and XML ones, which no schema rule reads. It is the one
+// place white space is collapsed in a value whose type collapses it (I-033 in
+// docs/spec/INTERPRETATIONS.md): the unqualified attributes
+// schemaAttributeCollapses names, and xml:base, an anyURI.
 func normalizeSchemaAttribute(element, name xml.Name, value string) (schemaAttribute, bool) {
 	switch name.Space {
 	case "":
@@ -201,11 +201,11 @@ func schemaReaderLimitError(limit xmlstream.Limit, line, col int, err error, lim
 	var configured int64
 	switch limit {
 	case xmlstream.LimitTokenBytes:
-		option, configured = "MaxSchemaTokenBytes", limits.MaxSchemaTokenBytes
+		option, configured = optionMaxSchemaTokenBytes, limits.MaxSchemaTokenBytes
 	case xmlstream.LimitAttrs:
-		option, configured = "MaxSchemaAttributes", int64(limits.MaxSchemaAttributes)
+		option, configured = optionMaxSchemaAttributes, int64(limits.MaxSchemaAttributes)
 	case xmlstream.LimitDepth:
-		option, configured = "MaxSchemaDepth", int64(limits.MaxSchemaDepth)
+		option, configured = optionMaxSchemaDepth, int64(limits.MaxSchemaDepth)
 	case xmlstream.LimitInputBytes:
 		return xsderrors.InternalInvariant("schema reader has no input limit", err)
 	}
@@ -215,13 +215,13 @@ func schemaReaderLimitError(limit xmlstream.Limit, line, col int, err error, lim
 func unsupportedSchemaFeature(feature xmlstream.UnsupportedFeature, err error) error {
 	switch feature {
 	case xmlstream.UnsupportedDTD:
-		return xsderrors.Unsupported(xsderrors.CodeUnsupportedDTD, "", err)
+		return xsderrors.New(xsderrors.CodeUnsupportedDTD, "", err)
 	case xmlstream.UnsupportedNonUTF8:
-		return xsderrors.Unsupported(xsderrors.CodeUnsupportedNonUTF8, "schema documents must be UTF-8", err)
+		return xsderrors.New(xsderrors.CodeUnsupportedNonUTF8, "schema documents must be UTF-8", err)
 	case xmlstream.UnsupportedXMLVersion:
-		return xsderrors.Unsupported(xsderrors.CodeUnsupportedXMLVersion, err.Error(), nil)
+		return xsderrors.New(xsderrors.CodeUnsupportedXMLVersion, err.Error(), nil)
 	case xmlstream.UnsupportedEntityReference:
-		return xsderrors.Unsupported(xsderrors.CodeUnsupportedExternal, "schema documents cannot reference undeclared entities", err)
+		return xsderrors.New(xsderrors.CodeUnsupportedExternalEntity, "schema documents cannot reference undeclared entities", err)
 	}
 	return xsderrors.InternalInvariant("unknown xmlstream unsupported feature", err)
 }

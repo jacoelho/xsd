@@ -138,6 +138,11 @@ func (c *compiler) reachSimpleType(r *componentReach, id SimpleTypeID) error {
 	if err := c.reachSimpleType(r, view.Base); err != nil {
 		return err
 	}
+	// A restriction shares the list item or union members of its base, which
+	// reaches them.
+	if view.Base != value.AnySimpleTypeID {
+		return nil
+	}
 	for i := range uses.Len() {
 		use, _ := uses.At(i)
 		if err := c.reachSimpleType(r, use); err != nil {

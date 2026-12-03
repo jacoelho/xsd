@@ -14,7 +14,7 @@ func TestUnionUsesSelectedMemberWhitespace(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, union, TypeText{
-		Union:    []TypeID{builtinInt, builtinString},
+		Union:    []TypeID{BuiltinInt, BuiltinString},
 		Base:     NoType,
 		ListItem: NoType,
 	})
@@ -62,10 +62,10 @@ func TestUnionPatternUsesSelectedMemberWhitespaceWithoutProjection(t *testing.T)
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, union, TypeText{
-		Union:    []TypeID{builtinToken, builtinString},
+		Union:    []TypeID{BuiltinToken, BuiltinString},
 		Base:     NoType,
 		ListItem: NoType,
-		Facets:   FacetText{Patterns: [][]*Pattern{{pattern}}},
+		Facets:   FacetText{Patterns: []*Pattern{pattern}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -90,7 +90,7 @@ func TestUnionEnumerationUsesSelectedMemberValue(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, union, TypeText{
-		Union:    []TypeID{builtinString, builtinInt},
+		Union:    []TypeID{BuiltinString, BuiltinInt},
 		Base:     NoType,
 		ListItem: NoType,
 		Facets: FacetText{Enumeration: []LiteralText{{
@@ -142,28 +142,28 @@ func TestUnionPatternUsesSelectedMemberWhitespace(t *testing.T) {
 	}{
 		{
 			name:      "collapse before pattern",
-			members:   []TypeID{builtinToken, builtinString},
+			members:   []TypeID{BuiltinToken, BuiltinString},
 			pattern:   `\S+ \S+`,
 			lexical:   "a   b",
 			canonical: "a b",
 		},
 		{
 			name:      "pattern failure does not try later member",
-			members:   []TypeID{builtinToken, builtinString},
+			members:   []TypeID{BuiltinToken, BuiltinString},
 			pattern:   `\S+\s{2}\S+`,
 			lexical:   "a  b",
 			wantError: true,
 		},
 		{
 			name:      "replace before pattern",
-			members:   []TypeID{builtinNormalizedString, builtinString},
+			members:   []TypeID{BuiltinNormalizedString, BuiltinString},
 			pattern:   `[a-z ]+`,
 			lexical:   "hello\nworld",
 			canonical: "hello world",
 		},
 		{
 			name:      "preserve before pattern",
-			members:   []TypeID{builtinString},
+			members:   []TypeID{BuiltinString},
 			pattern:   `\S+`,
 			lexical:   "  a  ",
 			wantError: true,
@@ -191,7 +191,7 @@ func TestUnionPatternUsesSelectedMemberWhitespace(t *testing.T) {
 				}
 				listErr = CompleteText(b, list, TypeText{
 					Base:     NoType,
-					ListItem: builtinString,
+					ListItem: BuiltinString,
 				})
 				if listErr != nil {
 					t.Fatal(listErr)
@@ -206,7 +206,7 @@ func TestUnionPatternUsesSelectedMemberWhitespace(t *testing.T) {
 				Union:    test.members,
 				Base:     NoType,
 				ListItem: NoType,
-				Facets:   FacetText{Patterns: [][]*Pattern{{pattern}}},
+				Facets:   FacetText{Patterns: []*Pattern{pattern}},
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -258,7 +258,7 @@ func TestNestedUnionPatternUsesTerminalMemberWhitespace(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, inner, TypeText{
-		Union:    []TypeID{builtinToken, builtinString},
+		Union:    []TypeID{BuiltinToken, BuiltinString},
 		Base:     NoType,
 		ListItem: NoType,
 	})
@@ -270,10 +270,10 @@ func TestNestedUnionPatternUsesTerminalMemberWhitespace(t *testing.T) {
 		t.Fatalf("Reserve() error = %v", err)
 	}
 	err = CompleteText(b, outer, TypeText{
-		Union:    []TypeID{inner, builtinString},
+		Union:    []TypeID{inner, BuiltinString},
 		Base:     NoType,
 		ListItem: NoType,
-		Facets:   FacetText{Patterns: [][]*Pattern{{pattern}}},
+		Facets:   FacetText{Patterns: []*Pattern{pattern}},
 	})
 	if err != nil {
 		t.Fatal(err)

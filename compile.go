@@ -61,7 +61,7 @@ type CompileOptions struct {
 	// MaxSubstitutionClosureEntries caps aggregate transitive substitution-group relationships. Zero uses the default.
 	// See docs/RESOURCE_LIMITS.md#compilation.
 	MaxSubstitutionClosureEntries int
-	// MaxSimpleUnionMemberEntries caps aggregate flattened simple-union members. Zero uses the default.
+	// MaxSimpleUnionMemberEntries caps the aggregate flattened members of simple union definitions; a restriction of a union counts none. Zero uses the default.
 	// See docs/RESOURCE_LIMITS.md#compilation.
 	MaxSimpleUnionMemberEntries int
 	// MaxSchemaPatternWork caps regular-expression matching work for one schema literal. Zero uses the finite default.
@@ -73,12 +73,14 @@ type CompileOptions struct {
 	// MaxSchemaPatternRetainedBytes caps the estimated memory retained by compiled regular expressions. Zero uses the default.
 	// See docs/RESOURCE_LIMITS.md#compilation.
 	MaxSchemaPatternRetainedBytes int64
-	// MaxSchemaPatternAnalysisSteps caps the automaton-construction work of compiling regular expressions, summed over one compilation. Zero uses the default.
+	// MaxSchemaPatternAnalysisSteps caps the character-set and automaton-construction work of compiling regular expressions, summed over one compilation. Zero uses the default.
 	// See docs/RESOURCE_LIMITS.md#compilation.
 	MaxSchemaPatternAnalysisSteps int
 }
 
 // Compile compiles schema sources into a concurrently reusable validation engine.
+// It closes every reader an [Open] source returns to it, whether it returns or
+// a panic of that reader ends it.
 func Compile(sources ...SchemaSource) (*Engine, error) {
 	return CompileWithOptions(CompileOptions{}, sources...)
 }

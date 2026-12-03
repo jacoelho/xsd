@@ -9,8 +9,8 @@ func allReachable(n int) publishedElements {
 }
 
 func TestElementReadTableOwnsCanonicalFacts(t *testing.T) {
-	fixed := &valueConstraint{Lexical: "01", Canonical: "1", Value: builtinValueForTest(t, "integer", "01"), Fixed: true}
-	def := &valueConstraint{Lexical: "default", Canonical: "default", Value: builtinValueForTest(t, "string", "default")}
+	fixed := &valueConstraint{Lexical: "01", Value: builtinValueForTest(t, "integer", "01"), Fixed: true}
+	def := &valueConstraint{Lexical: "default", Value: builtinValueForTest(t, "string", "default")}
 	decls := []elementDecl{
 		{
 			Name:            QName{namespace: 1, local: 2},
@@ -54,7 +54,7 @@ func TestElementReadTableOwnsCanonicalFacts(t *testing.T) {
 
 	decls[0].Name = QName{}
 	decls[0].Identity[0] = 99
-	fixed.Canonical = "poison"
+	fixed.Value = builtinValueForTest(t, "integer", "7")
 	if name, _ := table.name(0); name != (QName{namespace: 1, local: 2}) {
 		t.Fatalf("retained declaration mutation changed name to %v", name)
 	}

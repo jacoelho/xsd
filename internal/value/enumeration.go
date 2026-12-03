@@ -21,11 +21,12 @@ const enumerationIndexMinLiterals = 8
 const enumerationKeyBuffer = 128
 
 // enumerationListKeyTag starts a list key. Atomic keys start with their
-// PrimitiveKind, which never takes this value.
+// primitiveKind, which never takes this value.
 const enumerationListKeyTag = 0xff
 
 // enumerationLiteral is what a sealed program keeps of an enumeration literal:
-// the key membership compares and the canonical text diagnostics list.
+// the key membership compares and the text diagnostics list, which is
+// EnumerationLiteral.canonical.
 type enumerationLiteral struct {
 	key       string
 	canonical string
@@ -47,18 +48,22 @@ type enumerationLiteral struct {
 //     past enumerationKeyBuffer (construction +222-261% B/op at 512-byte
 //     payloads; text keys cost +5-10% B/op and up to +17% time on 8-byte
 //     payloads, from building the index).
-//   - value-keyed: any other group; the key is appendEnumerationKey's
-//     encoding, which two values share exactly when they are equal.
+//   - value-keyed: any other group; the key is enumerationKey's
+//     encoding, which two values share exactly when they are equal. It names
+//     the namespace of a QName or NOTATION by its number in namespaces, the
+//     program's table when the group was made and so the table of every
+//     literal the group holds.
 //
 // A group of at least enumerationIndexMinLiterals literals has an index of its
 // keys; a smaller group compares the keys of its literals in turn.
 //
 // newEnumerationGroup is the only constructor.
 type enumerationGroup struct {
-	index    map[string]struct{}
-	literals []enumerationLiteral
-	textKind PrimitiveKind
-	text     bool
+	index      map[string]struct{}
+	namespaces *namespaceTable
+	literals   []enumerationLiteral
+	textKind   primitiveKind
+	text       bool
 }
 
 // scannedEnumerationGroup is a group too small to index and the array its
@@ -115,8 +120,9 @@ func allocateEnumerationGroup(count int) *enumerationGroup {
 // newEnumerationGroup returns the group of the admitted literals of one facet
 // set, which holds at least one. The keys the literals hold inline share one
 // string.
-func newEnumerationGroup(admitted []EnumerationLiteral) *enumerationGroup {
+func newEnumerationGroup(admitted []EnumerationLiteral, namespaces *namespaceTable) *enumerationGroup {
 	group := allocateEnumerationGroup(len(admitted))
+	group.namespaces = namespaces
 	group.textKind, group.text = enumerationTextKind(admitted)
 	var shortKeys strings.Builder
 	shortKeys.Grow(shortKeyBytes(admitted))
@@ -127,7 +133,7 @@ func newEnumerationGroup(admitted []EnumerationLiteral) *enumerationGroup {
 		case literal.text && group.text:
 			key = literal.canonical
 		case literal.text:
-			key = textLiteralValueKey(literal.textKind, literal.canonical)
+			key = textLiteralValueKey(literal.textKind, literal.canonical, namespaces)
 		case literal.shortKeyBytes != 0:
 			start := shortKeys.Len()
 			shortKeys.Write(literal.shortKey[:literal.shortKeyBytes])
@@ -156,11 +162,11 @@ func shortKeyBytes(literals []EnumerationLiteral) int {
 
 // textEnumerationKind reports whether the canonical text of a non-list value
 // of kind is its equality key.
-func textEnumerationKind(kind PrimitiveKind) bool {
-	return kind == PrimitiveString || kind == PrimitiveAnyURI || kind == PrimitiveBase64Binary
+func textEnumerationKind(kind primitiveKind) bool {
+	return kind == primitiveString || kind == primitiveAnyURI || kind == primitiveBase64Binary
 }
 
-func enumerationTextKind(literals []EnumerationLiteral) (PrimitiveKind, bool) {
+func enumerationTextKind(literals []EnumerationLiteral) (primitiveKind, bool) {
 	kind := literals[0].textKind
 	for i := range literals {
 		if !literals[i].text || literals[i].textKind != kind {
@@ -172,10 +178,10 @@ func enumerationTextKind(literals []EnumerationLiteral) (PrimitiveKind, bool) {
 
 // textLiteralValueKey returns the value key of a text literal that shares a
 // group with literals of another kind.
-func textLiteralValueKey(kind PrimitiveKind, canonical string) string {
+func textLiteralValueKey(kind primitiveKind, canonical string, namespaces *namespaceTable) string {
 	var buf [enumerationKeyBuffer]byte
 	atom := atomicValue{kind: kind, lexical: lexicalValue{canonical: canonical, canonicalReady: true}}
-	return string(appendAtomicEnumerationKey(buf[:0], &atom))
+	return string(appendAtomicEnumerationKey(buf[:0], &atom, namespaces))
 }
 
 // contains reports whether value equals a literal of the group.
@@ -186,7 +192,7 @@ func (g *enumerationGroup) contains(value *parsedValue) bool {
 	var buf [enumerationKeyBuffer]byte
 	// A value without an encoding has a nil key, which no group holds: every
 	// encoding is non-empty.
-	return g.containsBytes(appendEnumerationKey(buf[:0], value))
+	return g.containsBytes(enumerationKey(buf[:0], value, g.namespaces))
 }
 
 func (g *enumerationGroup) containsTextValue(value *parsedValue) bool {
@@ -221,56 +227,55 @@ func (g *enumerationGroup) containsBytes(key []byte) bool {
 	return false
 }
 
-// appendEnumerationKey appends a self-delimiting encoding of exactly the
+// enumerationKey returns a self-delimiting encoding of exactly the
 // value-space fields equalAtomic compares, item by item for a list, so two
-// values share an encoding exactly when they are equal. It reads only fields
-// every validation fills, never the canonical projections that depend on
-// requested needs. It returns nil for a value it cannot encode: a list that
-// retained fewer items than it holds, or an unknown primitive. b is not nil,
-// so every encoding is not nil either.
-func appendEnumerationKey(b []byte, v *parsedValue) []byte {
+// values share a key exactly when they are equal. It reads only fields every
+// validation fills, never the canonical projections that depend on requested
+// needs. An atomic value is encoded into buf, which is not nil. A list's key
+// is the one its builder encoded (newListValueBuilder). The key is nil for a
+// value without one: a list no enumeration can accept, a QName or NOTATION in
+// a namespace no literal of namespaces has, or an unknown primitive. Every
+// other key is not nil.
+func enumerationKey(buf []byte, v *parsedValue, namespaces *namespaceTable) []byte {
 	if !v.isList {
-		return appendAtomicEnumerationKey(b, &v.atom)
+		return appendAtomicEnumerationKey(buf, &v.atom, namespaces)
 	}
-	if uint64(len(v.items)) != uint64(v.count) {
-		return nil
-	}
-	// Item keys are self-delimiting and items are atomic, so the tag and
-	// the item sequence determine the list.
-	b = append(b, enumerationListKeyTag)
-	for i := range v.items {
-		if b = appendEnumerationKey(b, &v.items[i]); b == nil {
-			return nil
-		}
-	}
-	return b
+	return v.listKey
 }
 
-func appendAtomicEnumerationKey(b []byte, a *atomicValue) []byte {
+// emptyListEnumerationKey is the key of every list of no items. Nothing
+// writes it.
+var emptyListEnumerationKey = [1]byte{enumerationListKeyTag}
+
+func appendAtomicEnumerationKey(b []byte, a *atomicValue, namespaces *namespaceTable) []byte {
 	b = append(b, byte(a.kind))
 	switch a.kind {
-	case PrimitiveString, PrimitiveAnyURI:
+	case primitiveString, primitiveAnyURI:
 		return appendTextEnumerationKey(b, &a.lexical)
-	case PrimitiveBoolean:
+	case primitiveBoolean:
 		return appendKeyBool(b, a.boolean)
-	case PrimitiveDecimal:
+	case primitiveDecimal:
 		return appendDecimalEnumerationKey(b, &a.decimal)
-	case PrimitiveFloat, PrimitiveDouble:
+	case primitiveFloat, primitiveDouble:
 		return appendFloatEnumerationKey(b, a.float)
-	case PrimitiveDuration:
+	case primitiveDuration:
 		return appendDurationEnumerationKey(b, &a.duration)
-	case primitiveDate, PrimitiveDateTime:
+	case primitiveDate, primitiveDateTime:
 		return appendTemporalEnumerationKey(b, a.temporal)
 	case primitiveTime:
 		return appendTimeEnumerationKey(b, a.time)
 	case primitiveGYearMonth, primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth:
 		return appendTemporalEnumerationKey(b, a.g.temporal())
-	case PrimitiveHexBinary:
+	case primitiveHexBinary:
 		return appendHexBinaryEnumerationKey(b, &a.lexical)
-	case PrimitiveBase64Binary:
+	case primitiveBase64Binary:
 		return appendBase64BinaryEnumerationKey(b, &a.lexical)
-	case PrimitiveQName, PrimitiveNotation:
-		return appendExpandedNameEnumerationKey(b, a.expandedName)
+	case primitiveQName, primitiveNotation:
+		number, ok := namespaces.lookup(a.expandedName.Namespace, a.namespaceID)
+		if !ok {
+			return nil
+		}
+		return appendNameEnumerationKey(b, number, a.expandedName.Local)
 	default:
 		return nil
 	}

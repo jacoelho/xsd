@@ -37,22 +37,11 @@ func globalAttributeByName(reads map[QName]AttributeID, decls []AttributeDeclRea
 	return id, true, true
 }
 
-// newNotationReadMap returns the expanded-name read projection for notation
-// declarations.
-func newNotationReadMap(names *nameTable, notations map[QName]struct{}) map[ExpandedName]bool {
+// publishedNotations returns the notation declarations a published schema
+// reads, which it shares with the build: nil when the schema declares none.
+func publishedNotations(notations map[QName]struct{}) map[QName]struct{} {
 	if len(notations) == 0 {
 		return nil
 	}
-	out := make(map[ExpandedName]bool, len(notations))
-	for q := range notations {
-		out[notationReadName(names, q)] = true
-	}
-	return out
-}
-
-func notationReadName(names *nameTable, q QName) ExpandedName {
-	return ExpandedName{
-		Namespace: names.Namespace(q.namespace),
-		Local:     names.Local(q.local),
-	}
+	return notations
 }

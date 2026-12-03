@@ -135,7 +135,7 @@ func fixedElementMismatch(ctx startContext, result value.Value, fixed schema.Val
 	if !valid {
 		return xsderrors.InternalInvariant("fixed element value-space identity is missing", nil)
 	}
-	return validation(ctx, xsderrors.CodeValidationElement, fixedElementMessage(result.CanonicalText(), fixed.CanonicalText()))
+	return validation(ctx, xsderrors.CodeValidationElement, fixedElementMessage(result.DiagnosticText(), fixed.DiagnosticText()))
 }
 
 // validateNonSimpleFixedContent checks a fixed value on untyped mixed content
@@ -151,7 +151,7 @@ func (*session) validateNonSimpleFixedContent(
 		return nil
 	}
 	if f.HasChild {
-		return validation(ctx, xsderrors.CodeValidationElement, fixedChildContentMessage(fixed.CanonicalText()))
+		return validation(ctx, xsderrors.CodeValidationElement, fixedChildContentMessage(fixed.DiagnosticText()))
 	}
 	if len(rawText) != 0 && string(rawText) != fixed.ApplicationText() {
 		return validation(ctx, xsderrors.CodeValidationElement, fixedElementMessage(rawText, fixed.ApplicationText()))
