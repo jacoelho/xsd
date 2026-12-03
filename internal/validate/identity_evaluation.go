@@ -119,11 +119,28 @@ func newIdentityEvaluation(rt *schema.Schema) identityEvaluation {
 	}
 }
 
+// registerIdentityScope adds the scope to the activity of each of its
+// constraints and leaves in selectorHits a hit for each whose selector union
+// has a self branch ("." or an equivalent such as "./."). That branch matches
+// only at its scope's depth, at the element that opens the scope, and the
+// schema dispatch index carries no self branches, so the hits are made here,
+// where registration holds each activity, and startElement hands them to
+// advanceIdentitySelectors.
+//
+//nolint:gocognit // One pass reads each constraint of the scope once for its activity and for its self hit.
 func (e *identityEvaluation) registerIdentityScope(scopeIndex int) error {
 	if scopeIndex < 0 || scopeIndex >= len(e.scopes) {
 		return xsderrors.InternalInvariant("identity scope index is invalid", nil)
 	}
 	scope := e.scopes[scopeIndex]
+	if e.activityByConstraint == nil {
+		// A document's first scope uses every one of its constraints for the
+		// first time, so the storage starts at their number instead of
+		// growing to it.
+		e.activityByConstraint = make(map[schema.IdentityConstraintID]identityActivityIndex, scope.constraints.Len())
+		e.activities = slices.Grow(e.activities, scope.constraints.Len())
+	}
+	hits := e.selectorHits[:0]
 	for order := range scope.constraints.Len() {
 		id, ok := scope.constraints.At(order)
 		if !ok {
@@ -133,12 +150,17 @@ func (e *identityEvaluation) registerIdentityScope(scopeIndex int) error {
 		if !ok {
 			return xsderrors.InternalInvariant("identity constraint metadata is invalid", nil)
 		}
-		activity := &e.activities[e.constraintActivity(id)]
+		index := e.constraintActivity(id)
+		activity := &e.activities[index]
 		activity.scopes = append(activity.scopes, identityActiveScope{index: scopeIndex, order: order})
+		if program.SelectsSelf() {
+			hits = append(hits, identitySelectorHit{activity: index, scope: scopeIndex, order: order, constraint: id})
+		}
 		if program.Kind() == schema.IdentityKeyRef {
 			e.activities[e.constraintActivity(program.Refer())].referringScopes++
 		}
 	}
+	e.selectorHits = hits
 	return nil
 }
 
@@ -206,12 +228,14 @@ type identitySelectorHit struct {
 	activity   identityActivityIndex
 }
 
-func (e *identityEvaluation) advanceIdentitySelectors(ctx startContext) error {
+// advanceIdentitySelectors starts a selection for each of hits, the self hits
+// of a scope the element opens, and for each selector branch the element's
+// name selects from an open scope. hits is the storage of selectorHits.
+func (e *identityEvaluation) advanceIdentitySelectors(ctx startContext, hits []identitySelectorHit) error {
 	if len(e.scopes) == 0 || len(e.path) == 0 {
 		return nil
 	}
 	depth := len(e.path)
-	hits := e.selectorHits[:0]
 	name := e.path[len(e.path)-1]
 	q, known := name.QName()
 	if known {
@@ -219,54 +243,9 @@ func (e *identityEvaluation) advanceIdentitySelectors(ctx startContext) error {
 	}
 	hits = e.appendIdentitySelectorHits(hits, e.dispatch.SelectorNamespace(q), depth)
 	hits = e.appendIdentitySelectorHits(hits, e.dispatch.SelectorAny(), depth)
-	hits, err := e.appendSelfSelectorHits(hits, depth)
-	if err != nil {
-		e.selectorHits = hits[:0]
-		return err
-	}
-	if err := e.startSelectorHits(ctx, hits, depth); err != nil {
-		e.selectorHits = hits[:0]
-		return err
-	}
+	err := e.startSelectorHits(ctx, hits, depth)
 	e.selectorHits = hits[:0]
-	return nil
-}
-
-// appendSelfSelectorHits adds a hit for each constraint whose selector union
-// has a self branch ("." or an equivalent such as "./."). That branch matches only at its scope's depth, so
-// only scopes opened at this element are visited; the schema dispatch index
-// carries no self branches. Scopes are stacked by non-decreasing depth, so the
-// scan stops at the first shallower scope. A deeper scope remains only after a
-// failed close, which ends identity evaluation; it is skipped.
-func (e *identityEvaluation) appendSelfSelectorHits(hits []identitySelectorHit, depth int) ([]identitySelectorHit, error) {
-	for index := len(e.scopes) - 1; index >= 0 && e.scopes[index].depth >= depth; index-- {
-		if e.scopes[index].depth != depth {
-			continue
-		}
-		var err error
-		if hits, err = e.appendScopeSelfSelectorHits(hits, index); err != nil {
-			return hits, err
-		}
-	}
-	return hits, nil
-}
-
-func (e *identityEvaluation) appendScopeSelfSelectorHits(hits []identitySelectorHit, scope int) ([]identitySelectorHit, error) {
-	constraints := e.scopes[scope].constraints
-	for order := range constraints.Len() {
-		id, ok := constraints.At(order)
-		if !ok {
-			return hits, xsderrors.InternalInvariant("identity scope metadata is invalid", nil)
-		}
-		program, ok := e.dispatch.Program(id)
-		if !ok {
-			return hits, xsderrors.InternalInvariant("identity constraint metadata is invalid", nil)
-		}
-		if program.SelectsSelf() {
-			hits = append(hits, identitySelectorHit{activity: e.constraintActivity(id), scope: scope, order: order, constraint: id})
-		}
-	}
-	return hits, nil
+	return err
 }
 
 func (e *identityEvaluation) startSelectorHits(ctx startContext, hits []identitySelectorHit, depth int) error {
@@ -501,12 +480,14 @@ func (e *identityEvaluation) startElement(in identityElementStart) error {
 	if err := e.startElementScope(in.Context, e.rt, in.Element, depth, e.maxScopes); err != nil {
 		return err
 	}
+	selfHits := e.selectorHits[:0]
 	if len(e.scopes) != scopesBefore {
 		if err := e.registerIdentityScope(len(e.scopes) - 1); err != nil {
 			return err
 		}
+		selfHits = e.selectorHits
 	}
-	return e.advanceIdentitySelectors(in.Context)
+	return e.advanceIdentitySelectors(in.Context, selfHits)
 }
 
 // prepareElementValue returns the target of the element value at depth.
