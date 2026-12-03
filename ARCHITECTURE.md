@@ -1503,11 +1503,14 @@ Diagnostics flow:
    rendered per diagnostic. Retained diagnostic text stays bounded by
    `MaxErrors`. The path an ID, an IDREF or an identity tuple keeps for a
    later diagnostic is stored once for each open element
-   (`documentPathStore`). A segment written with its namespace, that of an
-   assessed element the schema does not know, holds the namespace by the
-   number of its declaration (`Reader.StartNamespaceDeclaration`), and the
-   store finds a namespace of a path and compares one with a sibling's by
-   that number, so keeping a path reads no namespace name.
+   (`documentPathStore`). For an open element whose segment is written
+   with its namespace, that of an assessed element the schema does not know,
+   the store holds the number of the namespace's declaration
+   (`Reader.StartNamespaceDeclaration`) and that of the child whose segment
+   was stored last (`expandedSegment`), 16 bytes for each element down to
+   the deepest such one. It finds a namespace of a path and compares one
+   with a sibling's by those numbers, so keeping a path reads no namespace
+   name, and a stored path holds names only.
 2. Public callers inspect `xsderrors.Error`, `xsderrors.Errors`,
    `xsderrors.Category`, and `xsderrors.Code`. A diagnostic and an aggregate
    are both returned as pointers, so both compare and hash by identity. One
@@ -3010,8 +3013,11 @@ condition on a job or step and no path filter on a trigger.
   in 16-byte ones. Two declarations of one name now store the name's string
   header twice in a path and do not share a sibling's segment. Rejected: the
   scoped number of the binding, which another name takes once the binding is
-  popped, where a stored segment outlives its element; and the namespace
-  symbol, which every namespace the schema lacks shares.
+  popped, where a stored segment outlives its element; the namespace
+  symbol, which every namespace the schema lacks shares; and the number
+  beside each stored name, which grows a stored namespace from 16 to 24
+  bytes, 36% more bytes for 32,000 kept paths in distinct namespaces, where
+  only the open elements need the numbers.
 - Finding duplicate attributes by comparing and hashing expanded names was
   replaced by local names and the bindings that supply the namespaces
   (`attributeNamespace`): two attributes of one local name in two

@@ -686,7 +686,8 @@ namespace finds it by the number of its declaration
 (`TestRetainedPathWorkDoesNotGrowWithNamespaceLength`). A session's reader
 holds eight bytes for each namespace declaration in scope below the root
 element once such an element, one the schema does not know in a namespace,
-is in a namespace declared there.
+is in a namespace declared there, and the session holds 16 bytes for each
+open element down to the deepest such one.
 
 The time to compile a default, fixed or enumeration value of QName or
 NOTATION items does not grow with the length of its namespace names for each

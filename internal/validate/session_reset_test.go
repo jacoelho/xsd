@@ -228,7 +228,7 @@ func TestSessionResetDropsOversizedDocumentState(t *testing.T) {
 	s.doc.elements = make([]xmlDocumentElement[frame], 1, maxRetainedSliceCap+1)
 	s.doc.elements[0].pathMode = xmlPathLexical
 	s.doc.retainedPaths.nodes = make([]documentPathNode, 1, maxRetainedSliceCap+1)
-	s.doc.retainedPaths.namespaces = make([]documentPathNamespace, 1, maxRetainedSliceCap+1)
+	s.doc.retainedPaths.namespaces = make([]string, 1, maxRetainedSliceCap+1)
 	s.doc.text = make([]byte, 1, maxRetainedBufferCap+1)
 	s.doc.identity.path = make([]schema.RuntimeName, 1, maxRetainedSliceCap+1)
 	s.doc.allBits = make([]uint64, 1, maxRetainedSliceCap+1)
@@ -418,8 +418,8 @@ func assertSessionDocumentStateReset(t *testing.T, s *session) {
 		}
 	}
 	for i, namespace := range s.doc.retainedPaths.namespaces[:cap(s.doc.retainedPaths.namespaces)] {
-		if namespace != (documentPathNamespace{}) {
-			t.Fatalf("retained-path namespace tail %d retains %+v", i, namespace)
+		if namespace != "" {
+			t.Fatalf("retained-path namespace tail %d retains %q", i, namespace)
 		}
 	}
 	if len(s.doc.elements) != 0 || len(s.doc.identity.path) != 0 {

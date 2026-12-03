@@ -35,13 +35,8 @@ type xmlDocumentElement[P any] struct {
 	childPathNode int
 	// pathEnd is this element's end offset in xmlDocument.pathText; valid only
 	// below pathTextDepth.
-	pathEnd int
-	// namespace is the number of the namespace declaration that binds
-	// name.Space, for an element whose path segment is expanded
-	// (xmlstream.Reader.NamespaceDeclaration). The path store tells the
-	// namespaces of segments apart by it and reads no namespace name.
-	namespace uint64
-	pathMode  xmlPathMode
+	pathEnd  int
+	pathMode xmlPathMode
 }
 
 // retainedPath preserves an exact diagnostic path within its validation call.
@@ -61,23 +56,32 @@ func (d *xmlDocument[P]) retainedPathString(p retainedPath) string {
 // that share live prefixes. Each live element is encoded at most once before
 // it is popped (its pathRef), consecutive equal siblings share
 // one node, and a suffix stores the namespace of its expanded segments once
-// for each namespace declaration, not per occurrence. The store finds a
-// namespace by the number of its declaration, so encoding a path and reusing
-// a sibling's node read no namespace name. References never outlive the
-// validation call: semantic discard releases all of them, and reset drops
-// capacity above the session high-water bound.
+// for each namespace declaration, not per occurrence. While it encodes a
+// suffix the store finds a namespace by the number of its declaration, which
+// the open elements hold, so encoding a path and reusing a sibling's node
+// read no namespace name. References never outlive the validation call:
+// semantic discard releases all of them, and reset drops capacity above the
+// session high-water bound.
 type documentPathStore struct {
 	namespaceScratch map[uint64]int
-	nodes            []documentPathNode
-	namespaces       []documentPathNamespace
+	// expanded holds, by the index of an open element, the declarations
+	// that tell expanded segments apart. It is empty until an element is
+	// committed with CommitExpandedStart, so a document without one holds
+	// nothing for its elements.
+	expanded   []expandedSegment
+	nodes      []documentPathNode
+	namespaces []string
 }
 
-// documentPathNamespace is the namespace of an expanded path segment: its
-// name, which a rendered path writes, and the number of its declaration,
-// which identifies it.
-type documentPathNamespace struct {
-	name        string
-	declaration uint64
+// expandedSegment is what the path store holds for an open element whose
+// path segment is written with its namespace, and for an element above one.
+type expandedSegment struct {
+	// namespace is the number of the namespace declaration that binds the
+	// namespace of the element (xmlstream.Reader.NamespaceDeclaration).
+	namespace uint64
+	// latestChild is the namespace of the element that childPathNode of
+	// this element was stored for, and zero for a lexical one.
+	latestChild uint64
 }
 
 type documentPathNode struct {
@@ -97,6 +101,9 @@ type documentPathRef struct {
 type documentPathNamespaceEncoder struct {
 	store *documentPathStore
 	ids   map[uint64]int
+	// first holds the declaration numbers of the namespaces the suffix has
+	// added, until there are more than it holds and ids indexes them all.
+	first [documentPathNamespaceLinearLimit]uint64
 	start int
 }
 
@@ -149,8 +156,21 @@ func (d *xmlDocument[P]) CommitStart(start preparedXMLStart) *P {
 // binds the namespace of the element.
 func (d *xmlDocument[P]) CommitExpandedStart(start preparedXMLStart, namespace uint64) *P {
 	payload := d.appendStart(start, xmlPathExpanded)
-	d.elements[len(d.elements)-1].namespace = namespace
+	index := len(d.elements) - 1
+	for len(d.retainedPaths.expanded) <= index {
+		d.retainedPaths.expanded = append(d.retainedPaths.expanded, expandedSegment{})
+	}
+	d.retainedPaths.expanded[index] = expandedSegment{namespace: namespace}
 	return payload
+}
+
+// segmentNamespace returns the declaration number of the namespace of the
+// element at index, and zero for an element whose path segment is lexical.
+func (d *xmlDocument[P]) segmentNamespace(index int) uint64 {
+	if d.elements[index].pathMode != xmlPathExpanded {
+		return 0
+	}
+	return d.retainedPaths.expanded[index].namespace
 }
 
 func (d *xmlDocument[P]) appendStart(start preparedXMLStart, pathMode xmlPathMode) *P {
@@ -368,6 +388,11 @@ func (d *xmlDocument[P]) retainPathSuffix(start, depth int, parent documentPathR
 	}
 	if start == depth-1 && start > 0 {
 		d.elements[start-1].childPathNode = node
+		// An expanded child has an entry of its own, so its parent has one;
+		// a lexical child overwrites what an earlier element left there.
+		if parent := start - 1; parent < len(d.retainedPaths.expanded) {
+			d.retainedPaths.expanded[parent].latestChild = d.segmentNamespace(start)
+		}
 	}
 	return retainedPath{ref: documentPathRef{node: node, end: position}}
 }
@@ -389,8 +414,7 @@ func (d *xmlDocument[P]) encodeOrReuseSibling(start, depth int, parent documentP
 		return d.encodePathSuffix(start, depth), retainedPath{}, false
 	}
 	encoding := d.encodePathSuffix(start, depth)
-	namespaces := d.retainedPaths.namespaces[encoding.namespaceStart : encoding.namespaceStart+encoding.namespaceCount]
-	if node.text != encoding.text || !slices.EqualFunc(d.retainedPaths.nodeNamespaces(node), namespaces, sameDocumentPathNamespace) {
+	if node.text != encoding.text || d.retainedPaths.expanded[start-1].latestChild != d.segmentNamespace(start) {
 		return encoding, retainedPath{}, false
 	}
 	d.retainedPaths.truncateNamespaces(encoding.namespaceStart)
@@ -423,7 +447,7 @@ func (d *xmlDocument[P]) encodePathSuffix(start, depth int) documentPathEncoding
 		element := d.elements[i]
 		switch element.pathMode {
 		case xmlPathExpanded:
-			namespaceID := namespaces.intern(documentPathNamespace{name: element.name.Space, declaration: element.namespace})
+			namespaceID := namespaces.intern(element.name.Space, d.retainedPaths.expanded[i].namespace)
 			encodedLength += documentPathNameReferenceLength(namespaceID, element.name.Local)
 		case xmlPathLexical:
 			encodedLength += 1 + len(element.name.Local)
@@ -440,7 +464,7 @@ func (d *xmlDocument[P]) encodePathSuffix(start, depth int) documentPathEncoding
 		element := d.elements[i]
 		switch element.pathMode {
 		case xmlPathExpanded:
-			namespaceID := namespaces.lookup(element.namespace)
+			namespaceID := namespaces.lookup(d.retainedPaths.expanded[i].namespace)
 			appendDocumentPathNameReference(&text, namespaceID, element.name.Local)
 		case xmlPathLexical:
 			appendEncodedLexicalSegment(&text, element.name.Local)
@@ -459,7 +483,7 @@ func (d *xmlDocument[P]) encodePathSuffix(start, depth int) documentPathEncoding
 	return encoding
 }
 
-func (d *xmlDocument[P]) encodedPathSegmentLength(index int, text string, namespaces []documentPathNamespace) int {
+func (d *xmlDocument[P]) encodedPathSegmentLength(index int, text string, namespaces []string) int {
 	element := d.elements[index]
 	switch element.pathMode {
 	case xmlPathExpanded:
@@ -477,60 +501,52 @@ func (d *xmlDocument[P]) encodedPathSegmentLength(index int, text string, namesp
 	}
 }
 
-// sameDocumentPathNamespace reports whether a and b are one namespace
-// declaration, which makes them one namespace without comparing the names.
-func sameDocumentPathNamespace(a, b documentPathNamespace) bool {
-	return a.declaration == b.declaration
-}
-
-// declarationIndex returns the position of declaration among namespaces.
-func declarationIndex(namespaces []documentPathNamespace, declaration uint64) int {
-	return slices.IndexFunc(namespaces, func(namespace documentPathNamespace) bool {
-		return namespace.declaration == declaration
-	})
-}
-
-func (e *documentPathNamespaceEncoder) intern(namespace documentPathNamespace) int {
-	if e.ids != nil {
-		if id, ok := e.ids[namespace.declaration]; ok {
-			return id
+// intern returns the position, among the namespaces of the suffix, of the
+// namespace that declaration binds, and adds name for a declaration the
+// suffix has not met.
+func (e *documentPathNamespaceEncoder) intern(name string, declaration uint64) int {
+	id, known := e.find(declaration)
+	if known {
+		return id
+	}
+	id = len(e.store.namespaces) - e.start
+	e.store.namespaces = append(e.store.namespaces, name)
+	switch {
+	case e.ids != nil:
+		e.ids[declaration] = id
+	case id < len(e.first):
+		e.first[id] = declaration
+	default:
+		if e.store.namespaceScratch == nil {
+			e.store.namespaceScratch = make(map[uint64]int, 2*len(e.first))
 		}
-		id := len(e.store.namespaces) - e.start
-		e.store.namespaces = append(e.store.namespaces, namespace)
-		e.ids[namespace.declaration] = id
-		return id
-	}
-	namespaces := e.store.namespaces[e.start:]
-	if id := declarationIndex(namespaces, namespace.declaration); id >= 0 {
-		return id
-	}
-	id := len(namespaces)
-	e.store.namespaces = append(e.store.namespaces, namespace)
-	if len(namespaces)+1 == documentPathNamespaceLinearLimit {
-		e.indexNamespaces()
+		e.ids = e.store.namespaceScratch
+		for known, first := range e.first {
+			e.ids[first] = known
+		}
+		e.ids[declaration] = id
 	}
 	return id
 }
 
-func (e *documentPathNamespaceEncoder) lookup(declaration uint64) int {
+// find returns the position of the namespace that declaration binds among
+// those the suffix has added.
+func (e *documentPathNamespaceEncoder) find(declaration uint64) (int, bool) {
 	if e.ids != nil {
-		if id, ok := e.ids[declaration]; ok {
-			return id
-		}
-	} else if id := declarationIndex(e.store.namespaces[e.start:], declaration); id >= 0 {
-		return id
+		id, known := e.ids[declaration]
+		return id, known
 	}
-	panic("expanded XML path namespace is not retained")
+	added := len(e.store.namespaces) - e.start
+	id := slices.Index(e.first[:added], declaration)
+	return id, id >= 0
 }
 
-func (e *documentPathNamespaceEncoder) indexNamespaces() {
-	if e.store.namespaceScratch == nil {
-		e.store.namespaceScratch = make(map[uint64]int, documentPathNamespaceLinearLimit)
+func (e *documentPathNamespaceEncoder) lookup(declaration uint64) int {
+	id, known := e.find(declaration)
+	if !known {
+		panic("expanded XML path namespace is not retained")
 	}
-	e.ids = e.store.namespaceScratch
-	for id, namespace := range e.store.namespaces[e.start:] {
-		e.ids[namespace.declaration] = id
-	}
+	return id
 }
 
 func (e *documentPathNamespaceEncoder) release() {
@@ -695,7 +711,7 @@ func (s *documentPathStore) referencedNode(ref documentPathRef) documentPathNode
 	return current
 }
 
-func (s *documentPathStore) nodeNamespaces(node documentPathNode) []documentPathNamespace {
+func (s *documentPathStore) nodeNamespaces(node documentPathNode) []string {
 	if node.namespaceStart < 0 || node.namespaceCount < 0 ||
 		node.namespaceStart > len(s.namespaces)-node.namespaceCount {
 		panic("retained XML path namespace range is invalid")
@@ -705,7 +721,7 @@ func (s *documentPathStore) nodeNamespaces(node documentPathNode) []documentPath
 
 // appendStoredPathSegments decodes stored path text: lexical segments are
 // "/local" runs and expanded segments start with the marker byte.
-func appendStoredPathSegments(segments []xmlPathSegment, text string, namespaces []documentPathNamespace) []xmlPathSegment {
+func appendStoredPathSegments(segments []xmlPathSegment, text string, namespaces []string) []xmlPathSegment {
 	for text != "" {
 		if text[0] == documentPathExpandedSegmentMarker {
 			name, consumed := decodeExpandedDocumentPathName(text[1:], namespaces)
@@ -726,7 +742,7 @@ func appendStoredPathSegments(segments []xmlPathSegment, text string, namespaces
 	return segments
 }
 
-func decodeExpandedDocumentPathName(text string, namespaces []documentPathNamespace) (xml.Name, int) {
+func decodeExpandedDocumentPathName(text string, namespaces []string) (xml.Name, int) {
 	namespaceID, namespaceBytes := decodeDocumentPathUint(text)
 	if namespaceID < 0 || namespaceID >= len(namespaces) {
 		panic("expanded XML path namespace is invalid")
@@ -737,7 +753,7 @@ func decodeExpandedDocumentPathName(text string, namespaces []documentPathNamesp
 		panic("expanded XML path local name is invalid")
 	}
 	localEnd := localStart + localLength
-	return xml.Name{Space: namespaces[namespaceID].name, Local: text[localStart:localEnd]}, localEnd
+	return xml.Name{Space: namespaces[namespaceID], Local: text[localStart:localEnd]}, localEnd
 }
 
 func decodeDocumentPathUint(text string) (decoded, consumed int) {
@@ -778,6 +794,11 @@ func (s *documentPathStore) reset(maxRetainedCap int) {
 		s.namespaceScratch = nil
 	} else {
 		clear(s.namespaceScratch)
+	}
+	if cap(s.expanded) > maxRetainedCap {
+		s.expanded = nil
+	} else {
+		s.expanded = s.expanded[:0]
 	}
 }
 
