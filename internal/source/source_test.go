@@ -1,11 +1,12 @@
 package source
 
 import (
+	"cmp"
 	"crypto/sha256"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
-	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -1493,44 +1494,76 @@ const (
 	compositionLongSecond
 )
 
-// compositionSeeds calls add with templates that reach each way a composition
-// is resolved: every value built from a head, a repeated unit and a tail,
-// under a source name, before a second value, as a source kind and at a size
-// that a fixed sequence draws.
+// compositionSeeds calls add with the compositions the fuzz target starts
+// from. Every value built from a head, a repeated unit and a tail is seeded
+// under one source name, before one second value, as one source kind and at
+// one size, and once for every set of those three texts that can be long.
+// The text of a value chooses its name, second value, kind and size, so a
+// part added to a list changes those of no other value. The compositions
+// that exceeded the bound at an earlier revision are seeded at every size.
 func compositionSeeds(add func(kind uint8, name, first, second string, textBytes uint32, long uint8)) {
 	names := []string{
 		"/d/r.xsd", "s/r.xsd", "r.xsd", "./r.xsd", "/./d/r.xsd", "../r.xsd", "s/", "./a:b/r.xsd", "/d/x/y/r.xsd",
 		"/|d/|r.xsd", "|d/|r.xsd", "/|d/./|r.xsd", "./a:b/|d/|r.xsd", "/|é|/r.xsd",
-		"http://h/a/r.xsd", "http://h/|a/../|r.xsd", "http://|é|/r.xsd", "http://|u^|@h/r.xsd", "http://h/r.xsd?|^",
+		"http://h/a/r.xsd", "http://h/|a/../|r.xsd", "http://|é|/r.xsd", "http://|^|/r.xsd", "http://|u^|@h/r.xsd", "http://h/r.xsd?|^",
 		"file:///d/r.xsd", "file:///|%41/./|r.xsd", "file:///d/r.xsd?q", "file://localhost/|é/|r.xsd?q",
 		"urn:x:r", "x:%zz|^", "",
 	}
-	heads := []string{"", "./", "../", "/", "//localhost/", "//h/", "http://h/", "HTTP://H/", "file:///", "a//", "%41/", "./a:b/", "?"}
+	heads := []string{"", "./", "../", "/", "//localhost/", "//h/", "//^/", "http://h/", "HTTP://H/", "file:///", "a//", "%41/", "./a:b/", "?"}
 	units := []string{"/", "a/", "ab/", "./", "../", "a/../", "x//../", "^/", "%5e/../", "%7e/", "é", "%2e%2e/", "x%2Fy/", "%41/./", "%41/%2e/", "%00/", "q"}
-	tails := []string{"", "a.xsd", "../a.xsd", "?q", "x%2Fy/", "sub/?q", "#f"}
+	tails := []string{"", "a.xsd", "../a.xsd", "..", "?q", "x%2Fy/", "sub/?q", "#f"}
 	seconds := []string{"b.xsd", "../a.xsd", "sub/", "./sub/?q", "?q", "../../", "x%2Fy/", "/abs/a.xsd", "|../|?q", "|d/|", "a//|%2e%2e/|../b.xsd"}
-	sizes := slices.Concat([]uint32{1100, 4 << 10, 64 << 10, 256 << 10}, slices.Repeat([]uint32{32 << 10}, 12))
+	sizes := slices.Concat(
+		slices.Repeat([]uint32{1100}, 12), slices.Repeat([]uint32{4 << 10}, 18), slices.Repeat([]uint32{32 << 10}, 30),
+		slices.Repeat([]uint32{64 << 10}, 3), []uint32{256 << 10},
+	)
 	kinds := []uint8{0, compositionKindFile, compositionKindResolver, compositionKindFile | compositionKindResolver}
-	longNames := []uint8{compositionLongFirst, compositionLongName, compositionLongName | compositionLongFirst}
-	draw := rand.New(rand.NewPCG(1, 2)) //nolint:gosec // A fixed sequence chooses test inputs; nothing is secret.
+	seed := func(kind uint8, name, first, second string, textBytes uint32) {
+		for long := range uint8(compositionLongSecond << 1) {
+			if long&compositionLongName != 0 && !strings.Contains(name, "|") ||
+				long&compositionLongFirst != 0 && !strings.Contains(first, "|") ||
+				long&compositionLongSecond != 0 && !strings.Contains(second, "|") {
+				continue
+			}
+			add(kind, name, first, second, textBytes, long)
+		}
+	}
 	for _, head := range heads {
 		for _, unit := range units {
 			for _, tail := range tails {
-				name := names[draw.IntN(len(names))]
-				long := uint8(compositionLongFirst)
-				if strings.Contains(name, "|") {
-					long = longNames[draw.IntN(len(longNames))]
-				}
-				if draw.IntN(4) == 0 {
-					long |= compositionLongSecond
-				}
-				add(kinds[draw.IntN(len(kinds))], name, head+"|"+unit+"|"+tail, seconds[draw.IntN(len(seconds))], sizes[draw.IntN(len(sizes))], long)
+				first := head + "|" + unit + "|" + tail
+				seed(
+					kinds[textRank(first, "kind")%uint64(len(kinds))],
+					preferredText(first, names), first, preferredText(first, seconds),
+					sizes[textRank(first, "size")%uint64(len(sizes))],
+				)
 			}
 		}
 	}
-	for _, textBytes := range []uint32{1100, 4 << 10, 32 << 10, 64 << 10, 256 << 10} {
-		add(0, "r.xsd", "./a:b/|x//../|", "b.xsd", textBytes, compositionLongFirst)
+	for _, exceeded := range []struct{ name, first, second string }{
+		{name: "r.xsd", first: "./a:b/|x//../|", second: "b.xsd"},
+		{name: "./a:b/r.xsd", first: "./a:b/a/?q", second: "|d/|"},
+	} {
+		for _, textBytes := range slices.Compact(slices.Clone(sizes)) {
+			seed(0, exceeded.name, exceeded.first, exceeded.second, textBytes)
+		}
 	}
+}
+
+// textRank returns the rank that text gives choice: a number that depends on
+// nothing but the two.
+func textRank(text, choice string) uint64 {
+	sum := sha256.Sum256([]byte(text + "\x00" + choice))
+	return binary.BigEndian.Uint64(sum[:])
+}
+
+// preferredText returns the item of list that text ranks highest, so an item
+// added to list changes the choice of the texts that rank it highest and of
+// no other.
+func preferredText(text string, list []string) string {
+	return slices.MaxFunc(list, func(a, b string) int {
+		return cmp.Compare(textRank(text, a), textRank(text, b))
+	})
 }
 
 // resolverSpellingBytes returns the part of the charge of composing value
