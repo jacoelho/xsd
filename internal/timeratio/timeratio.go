@@ -1,6 +1,9 @@
 // Package timeratio bounds the time of a workload by the time of control
 // workloads. A bound names no duration, so it holds on a machine of any speed:
-// what a test allows a workload is what its controls do.
+// what a test allows a workload is what its controls do. It holds only while
+// nothing else keeps every CPU of the machine busy: under constant saturation
+// the scheduler pauses a longer workload more often than its controls, so a
+// step that runs these tests does not share its machine with CPU-bound steps.
 package timeratio
 
 import (
