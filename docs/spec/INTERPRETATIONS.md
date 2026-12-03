@@ -3598,7 +3598,10 @@ base it leaves beside the file URI, whatever it holds: step 6a copies "all
 but the last segment of the base URI's path component", so a query of the
 base is not copied and the escapes of its path stay for step 6e to read. Under
 `xml:base="d/a//../?q"` the location `b.xsd` is therefore `d/a/b.xsd`,
-and under `xml:base="x%2Fy/"` the location `../b.xsd` is `b.xsd`.
+and under `xml:base="x%2Fy/"` the location `../b.xsd` is `b.xsd`. An
+empty segment that the base keeps is a segment like any other, which a parent
+segment of the location removes: under `xml:base="d/a//?q"` step 6a copies
+`d/a//`, and the location `../b.xsd` is `d/a/b.xsd`.
 
 **Why these repairs.** Walking the
 [processor tie-break](#processor-tie-break):
@@ -3697,6 +3700,9 @@ Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13:
   `b.xsd` under `xml:base="d/a//../?q"` it drops the empty segment first
   and loads `d/b.xsd`, so it accepts a value only that type admits
   (`project/composition/include-xml-base-query-empty-segment-parent`). For
+  `../b.xsd` under `xml:base="d/a//?q"` it drops the empty segment too and
+  loads `d/b.xsd`, with the same result
+  (`project/composition/include-xml-base-query-empty-segment-kept`). For
   `../b.xsd` under `xml:base="x%2Fy/"` it decodes the escape first and
   loads `x/b.xsd`, with the same result
   (`project/composition/include-xml-base-escaped-separator-left`).

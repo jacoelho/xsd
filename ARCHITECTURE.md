@@ -281,8 +281,8 @@ owns no XSD vocabulary or graph policy.
   directory its path reaches and the path under it, escaped and in normal
   form with its empty segments. It is the document of no reference, and a
   reference with a path composes with it through the same normal form, so
-  `b.xsd` under `a//../?q` is `a/b.xsd` and `../b.xsd` under `x%2Fy/`
-  is `b.xsd`. The spelling a custom resolver receives (`resolverBase`)
+  `b.xsd` under `a//../?q` is `a/b.xsd`, `../b.xsd` under `a//?q` is
+  `a/b.xsd` and `../b.xsd` under `x%2Fy/` is `b.xsd`. The spelling a custom resolver receives (`resolverBase`)
   decides no built-in target. An `xml:base` whose authority names another
   host, or has no path, leaves the built-in backends no base beside a local
   file (`TestAReferenceBesideALocalFileNamesWhatItNamesBesideTheFileURI`
