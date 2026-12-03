@@ -1506,7 +1506,7 @@ func compositionSeeds(add func(kind uint8, name, first, second string, textBytes
 		"urn:x:r", "x:%zz|^", "",
 	}
 	heads := []string{"", "./", "../", "/", "//localhost/", "//h/", "http://h/", "HTTP://H/", "file:///", "a//", "%41/", "./a:b/", "?"}
-	units := []string{"/", "a/", "ab/", "./", "../", "a/../", "^/", "%5e/../", "%7e/", "é", "%2e%2e/", "x%2Fy/", "%41/./", "%41/%2e/", "%00/", "q"}
+	units := []string{"/", "a/", "ab/", "./", "../", "a/../", "x//../", "^/", "%5e/../", "%7e/", "é", "%2e%2e/", "x%2Fy/", "%41/./", "%41/%2e/", "%00/", "q"}
 	tails := []string{"", "a.xsd", "../a.xsd", "?q", "x%2Fy/", "sub/?q", "#f"}
 	seconds := []string{"b.xsd", "../a.xsd", "sub/", "./sub/?q", "?q", "../../", "x%2Fy/", "/abs/a.xsd", "|../|?q", "|d/|", "a//|%2e%2e/|../b.xsd"}
 	sizes := slices.Concat([]uint32{1100, 4 << 10, 64 << 10, 256 << 10}, slices.Repeat([]uint32{32 << 10}, 12))
@@ -1526,6 +1526,78 @@ func compositionSeeds(add func(kind uint8, name, first, second string, textBytes
 				}
 				add(kinds[draw.IntN(len(kinds))], name, head+"|"+unit+"|"+tail, seconds[draw.IntN(len(seconds))], sizes[draw.IntN(len(sizes))], long)
 			}
+		}
+	}
+	for _, textBytes := range []uint32{1100, 4 << 10, 32 << 10, 64 << 10, 256 << 10} {
+		add(0, "r.xsd", "./a:b/|x//../|", "b.xsd", textBytes, compositionLongFirst)
+	}
+}
+
+// resolverSpellingBytes returns the part of the charge of composing value
+// with base that is the spelling a custom resolver receives.
+func resolverSpellingBytes(base ReferenceBase, value uriref.Reference) uint64 {
+	return uint64(len(base.resolver.value)) + uint64(len(value.Raw()))
+}
+
+func TestACompositionWritesEachSpellingAsOftenAsPublished(t *testing.T) {
+	const textBytes = 1 << 20
+	for _, tt := range []struct {
+		composition                   string
+		name, xmlBase, value          string
+		resolves                      bool
+		resolverWrites, builtinWrites uint64
+	}{
+		{composition: "location in normal form beside a name without a directory", name: "r.xsd", value: "|d/|b.xsd", resolves: true, builtinWrites: 1},
+		{composition: "location beside a local name", name: "/d/r.xsd", value: "|d/|b.xsd", resolves: true, builtinWrites: 2},
+		{composition: "location under a composed directory that reads as a URI", name: "r.xsd", xmlBase: "./a:b/|x//../|", value: "b.xsd", resolves: true, builtinWrites: 1},
+		{composition: "location beside a local name the path cleaner rewrites", name: "/d//|d/|r.xsd", value: "b.xsd", resolves: true, builtinWrites: 3},
+		{composition: "location with a query beside a local name", name: "/|d/|r.xsd", value: "b.xsd?q", resolves: true},
+		{composition: "location under a URI", name: "http://H/|a/|r.xsd", value: "../b.xsd", resolves: true, builtinWrites: 4},
+		{composition: "location with a scheme", name: "r.xsd", value: "HTTP://H/|a/|b.xsd", resolves: true, builtinWrites: 2},
+		{composition: "no location beside a local name the path cleaner rewrites", name: "./a:b//|d/|r.xsd", resolves: true, builtinWrites: 3},
+		{composition: "no location under a composed directory that reads as a URI", name: "r.xsd", xmlBase: "./a:b/|x//../|", resolves: true},
+		{composition: "no location beside a URI", name: "HTTP://H/|a/|r.xsd", resolves: true, builtinWrites: 2},
+		{composition: "xml:base in normal form", name: "/d/r.xsd", value: "|d/|", resolverWrites: 1, builtinWrites: 2},
+		{composition: "xml:base with a dot segment", name: "/d/r.xsd", value: "x/../|d/|", resolverWrites: 4, builtinWrites: 2},
+		{composition: "xml:base under a composed directory that reads as a URI", name: "r.xsd", xmlBase: "./a:b/", value: "|d/|", resolverWrites: 1, builtinWrites: 2},
+		{composition: "xml:base beside a local name the path cleaner rewrites", name: "/d//|d/|r.xsd", value: "sub/", resolverWrites: 4, builtinWrites: 3},
+		{composition: "xml:base with a query that climbs a local name", name: "/d/|d/|r.xsd", value: "../?q", resolverWrites: 2, builtinWrites: 1},
+		{composition: "xml:base with a query that climbs a local name the path cleaner rewrites", name: "/d//|d/|r.xsd", value: "../?q", resolverWrites: 4, builtinWrites: 3},
+		{composition: "xml:base with a query that climbs above a relative name the path cleaner rewrites", name: "..//|../|r.xsd", value: "../?q", resolverWrites: 4, builtinWrites: 4},
+		{composition: "xml:base under the rest of a base", name: "./a:b/r.xsd", xmlBase: "./a:b/a/?q", value: "|d/|", resolverWrites: 1, builtinWrites: 2},
+		{composition: "xml:base with a query under the rest of a base", name: "/d/r.xsd", xmlBase: "|d/|?q", value: "x.xsd?r", resolverWrites: 2, builtinWrites: 2},
+		{composition: "xml:base that is only a query", name: "/|d/|r.xsd", value: "?q", resolverWrites: 1, builtinWrites: 1},
+		{composition: "xml:base on another host", name: "/d/r.xsd", value: "//h/|a/|", builtinWrites: 1},
+		{composition: "xml:base with a scheme", name: "r.xsd", value: "HTTP://H/|a/|", builtinWrites: 2},
+		{composition: "xml:base under a URI", name: "http://H/|a/|r.xsd", value: "../b/", resolverWrites: 2, builtinWrites: 4},
+	} {
+		source := Bytes(repeatedText(tt.name, textBytes), nil)
+		base := source.ReferenceBase()
+		if tt.xmlBase != "" {
+			var err error
+			if base, err = base.WithXMLBase(mustURIReference(t, repeatedText(tt.xmlBase, textBytes))); err != nil {
+				t.Fatalf("%s: WithXMLBase(%q) error = %v", tt.composition, tt.xmlBase, err)
+			}
+		}
+		value := mustURIReference(t, repeatedText(tt.value, textBytes))
+		resolverBytes := resolverSpellingBytes(base, value)
+		builtinBytes := base.CompositionBytes(value) - resolverBytes
+		want := tt.resolverWrites*resolverBytes + tt.builtinWrites*builtinBytes
+		slack := want/16 + 256
+		allocated := allocatedBytesWithin(want+slack, func() {
+			var err error
+			if tt.resolves {
+				_, err = source.ResolveFrom(base, value)
+			} else {
+				_, err = base.WithXMLBase(value)
+			}
+			if err != nil {
+				t.Fatalf("%s: error = %v", tt.composition, err)
+			}
+		})
+		if allocated > want+slack || allocated+slack < want {
+			t.Errorf("%s allocated %d bytes, want %d: %d writes of the %d bytes of the resolver spelling and %d of the %d bytes of the built-in spelling",
+				tt.composition, allocated, want, tt.resolverWrites, resolverBytes, tt.builtinWrites, builtinBytes)
 		}
 	}
 }
@@ -1567,22 +1639,30 @@ func FuzzACompositionAllocatesInProportionToItsCharge(f *testing.F) {
 		compose := func(base ReferenceBase, value uriref.Reference) ReferenceBase {
 			var composed ReferenceBase
 			charge := base.CompositionBytes(value)
-			limit := bytesPerChargedByte*charge + fixedBytes
 			for _, composition := range []struct {
 				name    string
+				spelled string
+				charge  uint64
 				compose func() error
 			}{
-				{name: "WithXMLBase", compose: func() (err error) { composed, err = base.WithXMLBase(value); return err }},
-				{name: "ResolveFrom", compose: func() error { _, err := source.ResolveFrom(base, value); return err }},
+				{
+					name: "WithXMLBase", spelled: "both spellings", charge: charge,
+					compose: func() (err error) { composed, err = base.WithXMLBase(value); return err },
+				},
+				{
+					name: "ResolveFrom", spelled: "the built-in spelling", charge: charge - resolverSpellingBytes(base, value),
+					compose: func() error { _, err := source.ResolveFrom(base, value); return err },
+				},
 			} {
+				limit := bytesPerChargedByte*composition.charge + fixedBytes
 				allocated := allocatedBytesWithin(limit, func() {
 					if err := composition.compose(); err != nil {
 						t.Fatalf("%s() error = %v", composition.name, err)
 					}
 				})
 				if allocated > limit {
-					t.Errorf("%s(%.40q, %d bytes) under %.40q allocated %d bytes for a charge of %d, want at most %d, %d for each byte charged and %d",
-						composition.name, value.Raw(), len(value.Raw()), resolverBaseOf(t, base), allocated, charge, limit, bytesPerChargedByte, fixedBytes)
+					t.Errorf("%s(%.40q, %d bytes) under %.40q allocated %d bytes for a charge of %d for %s, want at most %d, %d for each byte charged and %d",
+						composition.name, value.Raw(), len(value.Raw()), resolverBaseOf(t, base), allocated, composition.charge, composition.spelled, limit, bytesPerChargedByte, fixedBytes)
 				}
 			}
 			return composed

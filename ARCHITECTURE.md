@@ -205,7 +205,14 @@ owns no XSD vocabulary or graph policy.
   The local path a custom resolver receives is joined as one string that the
   cleaner copies only when it changes it (`localReferenceUnder`). What
   follows a cleaned path, the separator of a directory, a query or the rest
-  of a base, is written with it in one write (`localPathText`).
+  of a base, is written with it in one write (`localPathText`). A canonical
+  local path is canonicalized again without a write
+  (`canonicalLocalName`): the cleaner is given a path without the `./`
+  that keeps it a local name, which it would copy the path to remove, and
+  the result is the text of the argument wherever the argument spells it.
+  So the key of a composed target is that target, the directory of a
+  composed base is read as it is (`directoryAbove`), and a join writes the
+  `./` its path needs in its own write (`joinedLocalPath`).
   `ReferenceBase.CompositionBytes` is the size of a base and a reference in
   the resolver spelling and again in the built-in one, as XLink escaping
   lengthens it, which the schema loader charges to its reference text budget
@@ -214,15 +221,21 @@ owns no XSD vocabulary or graph policy.
   composition and its charge both read, so a base is never read uncharged
   (`TestCompositionBytesCountBothSpellingsOfTheBaseAndTheReference`). The
   bytes a composition may allocate for each byte charged are published in
-  [Compilation](docs/RESOURCE_LIMITS.md#compilation)
-  (`FuzzACompositionAllocatesInProportionToItsCharge`, whose seeds are
-  generated from the parts of a source name and a value that reach each way
-  a composition is resolved). `ResolveFrom` hands
+  [Compilation](docs/RESOURCE_LIMITS.md#compilation), with the writes of
+  each spelling that each way of resolving a composition makes
+  (`TestACompositionWritesEachSpellingAsOftenAsPublished` holds each count;
+  `FuzzACompositionAllocatesInProportionToItsCharge` holds the bound, with
+  seeds generated from the parts of a source name and a value that reach
+  each way a composition is resolved). `ResolveFrom` hands
   the custom resolver the base and the location as they are and composes only
   the built-in spelling of the location, which is the key of the document it
   names and is not canonicalized again (`TestABuiltinTargetIsItsOwnKey`;
   `FuzzResolveFromAdmittedReferences` holds it, and that a key is its own
-  key, for the names and references it generates).
+  key, for the names and references it generates). What it allocates is
+  therefore bounded by the built-in part of the charge alone, which is how
+  the fuzz target measures it: the resolver spelling of a base can be a few
+  bytes beside a built-in spelling of any length, where the path cleaner
+  and the URI normal form remove different segments.
 - `Source.ResolveFrom` marks a failure of the custom resolver by its origin
   (`ResolverFailure`): the error the resolver returned, or its answer of a
   source without a name. The schema loader reports a marked failure as
@@ -1784,7 +1797,8 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `tests/root_public_shape_test.go` and the root `external_api_smoke_test.go` | External callers use only the supported public packages and interface. Root tests use `package xsd_test` and import no internal package, and a root test file that declares a test, example, fuzz target or benchmark is one of the listed facade files |
 | `tests/root_public_shape_test.go` (the file list of `tests/`) | Every file of `tests/` that declares a test, example, fuzz target or benchmark is listed with its class: corpus harness, module-wide guard or large-document benchmark. An unlisted file, a listed file that is missing or declares none, and a benchmark in a file not listed as a large-document benchmark each fail, so a test of one package added to `tests/` fails until a reviewer lists it. The guard checks the list and the benchmark rule; that a file fits its class is the reviewer's judgement |
 | `tests/fuzz_smoke_inventory_test.go` | Every fuzz target a test file of the module declares, under any build constraint, is run by exactly one line of the `fuzz-smoke` recipe of the `Makefile`, anchored to that one name in the target's package. A target with no line, a line for a target its package does not declare, which `go test` would pass while fuzzing nothing, a repeated line and a line of another shape each fail. It reads the recipe as text and does not run it |
-| `internal/source/source_test.go` (`FuzzACompositionAllocatesInProportionToItsCharge`) | `WithXMLBase` and `ResolveFrom` allocate at most the bytes that [Compilation](docs/RESOURCE_LIMITS.md#compilation) publishes for the charge `CompositionBytes` returns. The seeds are generated (`compositionSeeds`): every value made of a head, a repeated unit and a tail from its lists, under a source name, before a second value, as a source kind and at a size that a fixed sequence draws. A way of resolving a composition is reached by a part in those lists and not by a row for one shape, and `make fuzz-smoke` mutates the seeds |
+| `internal/source/source_test.go` (`TestACompositionWritesEachSpellingAsOftenAsPublished`) | Each way of resolving a composition writes the resolver spelling and the built-in spelling exactly as often as its row states, for a text of 1 MiB: the counts [Compilation](docs/RESOURCE_LIMITS.md#compilation) publishes and the smaller ones of cheaper compositions. A write added to a path fails its row, and so does one removed, until the row and the published count follow |
+| `internal/source/source_test.go` (`FuzzACompositionAllocatesInProportionToItsCharge`) | `WithXMLBase` allocates at most the bytes that [Compilation](docs/RESOURCE_LIMITS.md#compilation) publishes for the charge `CompositionBytes` returns, and `ResolveFrom` at most those bytes for the built-in part of that charge. The seeds are generated (`compositionSeeds`): every value made of a head, a repeated unit and a tail from its lists, under a source name, before a second value, as a source kind and at a size that a fixed sequence draws. A way of resolving a composition is reached by a part in those lists and not by a row for one shape, and `make fuzz-smoke` mutates the seeds |
 | `tests/ci_workflow_test.go` | `.github/workflows/test.yml` has no `if` key and no `paths` or `paths-ignore` filter, so a change to any file, a Markdown file included, runs every check of the workflow. It reads the keys as text and does not evaluate the workflow |
 | `tests/stream_boundary_test.go` | Structural borrowed-type restrictions and intraprocedural retention checks, including raw byte fields and aliases erased to interfaces |
 | `internal/schema/schema_private_state_external_test.go` | `schema.Schema` has no exported field, so code outside `internal/schema` reads a published schema only through that package's functions and cannot alter it |
@@ -2140,6 +2154,21 @@ condition on a job or step and no path filter on a trigger.
   compares it with the cleaner. A table of hand-picked shapes for the
   allocation bound was rejected: the bound was exceeded twice by a
   composition that no row reached.
+- Giving a canonical local path to the path cleaner as it is was rejected:
+  the cleaner removes the `./` that keeps a relative path a local name, so
+  it copied every such path twice and the `./` was written back with a
+  third copy. Under a base like `./a:b/` followed by `x//../`, of which the
+  cleaner keeps six bytes for the resolver and the URI normal form a third
+  of the text for the built-in backends, `ResolveFrom` wrote the built-in
+  spelling seven times and allocated up to 8.4 bytes for each byte charged.
+  Publishing nine bytes was rejected: the writes repeated what was already
+  canonical. Taking the key in `builtinTarget` from the path its
+  composition returned was rejected as the whole fix: the key of the base
+  itself, the directory of a composed base and the join for the resolver
+  would still have paid for the `./`, each reader for itself. Measuring
+  `ResolveFrom` against the whole charge was rejected: it composes one
+  spelling, and the length of the other hid seven writes wherever the two
+  were alike in length.
 - Listing the segments of a path to remove its dot segments was rejected: a
   list holds a string header for each segment, 16 bytes for a segment of one
   byte, and composing built two lists three times over, so a base of 256 KiB

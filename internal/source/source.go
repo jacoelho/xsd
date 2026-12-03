@@ -789,9 +789,9 @@ func resolveLocalBase(base fallbackBase, xmlBase uriref.Reference) fallbackBase 
 
 // localReferenceAbove returns the canonical local path that path, a decoded
 // relative path in normal form, names under the directory above levels over
-// dir. It writes that path once, behind the text directoryAbove keeps of dir,
-// and not at all where nothing is kept and the start of spelled, the
-// reference path, spells the parent segments and path.
+// dir. It writes that path once, behind the text directoryAbove keeps of dir
+// (joinedLocalPath), and not at all where nothing is kept and the start of
+// spelled, the reference path, spells the parent segments and path.
 func localReferenceAbove(dir string, above int, path []byte, spelled string) localPathText {
 	kept, parents := directoryAbove(dir, above)
 	if parents == 0 && len(path) == 0 {
@@ -804,30 +804,44 @@ func localReferenceAbove(dir string, above int, path []byte, spelled string) loc
 	if normal := levels + len(path); kept == "" && len(spelled) >= normal && spellsParentSegments(spelled[:levels]) && spelled[levels:normal] == string(path) {
 		return canonicalJoinedReference(spelled[:normal], 0)
 	}
-	separator := separatorAfter(kept)
-	start := len(kept) + len(separator)
-	var joined strings.Builder
-	joined.Grow(start + levels + len(path))
-	joined.WriteString(kept)
-	joined.WriteString(separator)
-	for i := range levels {
-		joined.WriteByte("../"[i%len("../")])
+	return canonicalJoinedReference(joinedLocalPath(kept, levels, path))
+}
+
+// joinedLocalPath returns, in one write, the text of path behind kept and
+// levels bytes of parent segments, and where what follows kept starts in it.
+// A path that needs the marker of a local name is written behind it, and so
+// not written again to get it.
+func joinedLocalPath(kept string, levels int, path []byte) (joined string, start int) {
+	marker := ""
+	if kept != "" && readsAsURI(kept) || kept == "" && levels == 0 && uriref.HasScheme(path) {
+		marker = localNameMarker
 	}
-	joined.Write(path)
-	return canonicalJoinedReference(joined.String(), start)
+	separator := separatorAfter(kept)
+	start = len(marker) + len(kept) + len(separator)
+	var text strings.Builder
+	text.Grow(start + levels + len(path))
+	text.WriteString(marker)
+	text.WriteString(kept)
+	text.WriteString(separator)
+	for i := range levels {
+		text.WriteByte("../"[i%len("../")])
+	}
+	text.Write(path)
+	return text.String(), start
 }
 
 // directoryAbove returns the directory above levels over dir, which is empty
 // or ends in a separator, as the path cleaner names it: the clean path kept
 // of dir, empty for the directory a relative path starts from, and the
 // parent segments that follow it, which only a relative path has where it
-// has no segment left to remove. It cleans dir alone and climbs by its
+// has no segment left to remove. It cleans dir alone, without the marker of a
+// local name, which the cleaner would copy dir to remove, and climbs by its
 // separators, so a level costs no write.
 func directoryAbove(dir string, above int) (kept string, parents int) {
 	if dir == "" {
 		return "", above
 	}
-	clean := filepath.Clean(dir)
+	clean := filepath.Clean(dir[localNameMarkerBytes(dir):])
 	if clean == "." {
 		return "", above
 	}
@@ -1240,35 +1254,69 @@ func hasEncodedPathSeparator(path []byte) bool {
 }
 
 func canonicalLocalPath(name string) string {
-	cleaned := filepath.Clean(name)
-	return localNamePrefix(cleaned) + cleaned
+	canonical, _ := canonicalLocalName(name)
+	return canonical.String()
 }
 
-// localNamePrefix returns the dot segment that keeps cleaned, a relative path
-// whose first segment reads as a scheme, a local name.
-func localNamePrefix(cleaned string) string {
-	if !filepath.IsAbs(cleaned) && uriref.HasScheme(filepath.ToSlash(cleaned)) {
-		return "." + string(filepath.Separator)
+// localNameMarker is the dot segment that keeps a relative path whose first
+// segment reads as a scheme a local name.
+const localNameMarker = "." + string(filepath.Separator)
+
+// readsAsURI reports whether cleaned, a clean local path, needs the marker of
+// a local name: it is relative and its first segment reads as a scheme.
+func readsAsURI(cleaned string) bool {
+	return !filepath.IsAbs(cleaned) && uriref.HasScheme(filepath.ToSlash(cleaned))
+}
+
+// localNameMarkerBytes returns the length of the marker name starts with, and
+// zero unless a relative path follows it: that path names what name names.
+func localNameMarkerBytes(name string) int {
+	rest, marked := strings.CutPrefix(name, localNameMarker)
+	if !marked || rest == "" || os.IsPathSeparator(rest[0]) || filepath.IsAbs(rest) {
+		return 0
 	}
-	return ""
+	return len(localNameMarker)
+}
+
+// canonicalLocalName returns the canonical local path of name, its clean path
+// behind the marker of a local name when it would read as a URI, and where
+// that path ends in name: zero when name does not spell it.
+//
+// A canonical path is canonicalized again without a write. The path cleaner
+// reads name without its marker, which it would copy name to remove, and the
+// result is the text of name where name spells it, the marker included.
+func canonicalLocalName(name string) (canonical localPathText, end int) {
+	start := localNameMarkerBytes(name)
+	canonical.path = filepath.Clean(name[start:])
+	if spelled := start + len(canonical.path); spelled <= len(name) && name[start:spelled] == canonical.path {
+		end = spelled
+	}
+	if readsAsURI(canonical.path) {
+		if start > 0 && end > 0 {
+			canonical.path = name[:end]
+		} else {
+			canonical.prefix = localNameMarker
+		}
+	}
+	return canonical, end
 }
 
 // canonicalLocalReference canonicalizes name, the path a reference spelled
-// spelling resolved to. A spelling that names a directory keeps a trailing
-// separator, which filepath.Clean removes, so a later relative reference
-// resolves inside it. It copies nothing to keep a separator that follows the
-// cleaned path in name, and leaves what it adds to the cleaned path to the
-// one write of its caller.
+// spelling resolved to (canonicalLocalName). A spelling that names a
+// directory keeps a trailing separator, which filepath.Clean removes, so a
+// later relative reference resolves inside it. It copies nothing to keep a
+// separator that follows the canonical path in name, and leaves what it adds
+// to that path to the one write of its caller.
 func canonicalLocalReference(name, spelling string) localPathText {
-	canonical := localPathText{path: filepath.Clean(name)}
-	if end := len(canonical.path); localPathNamesDirectory(spelling) && !os.IsPathSeparator(canonical.path[end-1]) {
-		if len(name) > end && os.IsPathSeparator(name[end]) && name[:end] == canonical.path {
-			canonical.path = name[:end+1]
-		} else {
-			canonical.directory = string(filepath.Separator)
-		}
+	canonical, end := canonicalLocalName(name)
+	if !localPathNamesDirectory(spelling) || os.IsPathSeparator(canonical.path[len(canonical.path)-1]) {
+		return canonical
 	}
-	canonical.prefix = localNamePrefix(canonical.path)
+	if 0 < end && end < len(name) && os.IsPathSeparator(name[end]) {
+		canonical.path = name[end-len(canonical.path) : end+1]
+	} else {
+		canonical.directory = string(filepath.Separator)
+	}
 	return canonical
 }
 

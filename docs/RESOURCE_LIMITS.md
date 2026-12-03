@@ -75,27 +75,53 @@ A name that a custom resolver returns is the caller's and is not charged.
 
 A composition does work linear in its charge, however its text divides into
 path segments, and allocates at most five bytes for each byte charged and 256
-bytes more, the base or identity it returns included. Composing an `xml:base`
-writes each byte of the two spellings at most four times. The local path a
-custom resolver receives is joined to its directory, written in the buffer
-the path cleaner removes its dot segments in, copied from that buffer, and
-copied once more with what follows the cleaned path: the separator of a
-directory, the `./` of a relative path that would read as a URI, or a query.
+bytes more, the base or identity it returns included: it writes each of the
+two spellings at most four times, and the Go allocator rounds each of those
+requests up by at most a quarter. Resolving a `schemaLocation` hands a custom
+resolver its spelling as it is and composes only the built-in one, so it
+allocates at most five bytes for each byte charged for the built-in spelling,
+however short the resolver spelling of the base is. Each way a composition is
+resolved writes a spelling at most this often:
+
+| Composition | Resolver spelling | Built-in spelling |
+| --- | ---: | ---: |
+| `xml:base` beside a local path | 4 | 3, and 4 where it leaves no local file |
+| `xml:base` beside a URI | 2 | 4 |
+| `xml:base` with a scheme | 0 | 2 |
+| `schemaLocation` beside a local path | 0 | 3 |
+| `schemaLocation` beside a URI | 0 | 4 |
+| `schemaLocation` with a scheme | 0 | 2 |
+| Empty `schemaLocation`, which names the base | 0 | 3 |
+
+The local path a custom resolver receives is joined to its directory, written
+in the buffer the path cleaner removes its dot segments in, copied from that
+buffer, and copied once more with what follows the cleaned path: the
+separator of a directory, the `./` of a relative path that would read as a
+URI, or a query. The cleaner copies a path only to change it, so a value in
+its normal form under a clean directory is written by the join alone.
 The value the built-in backends compose beside a local path is put in normal
-form in a buffer that is allocated only above 4 KiB of escaped text, written
-once behind its directory, and a second time only with that `./` or as the
-rest of a base that is no local file. The path cleaner reads the directory
-alone, which it copies twice when the directory is not clean, and a parent
-segment of the value climbs the cleaned directory without a write. A URI is
-composed in a buffer and copied, then canonicalized in a buffer and copied.
-Resolving a `schemaLocation` composes only the built-in spelling, and writes
-it at most three times more as the key of the document, which the charge of
-the resolver spelling covers. The Go allocator rounds each of those requests
-up by at most a quarter.
-`FuzzACompositionAllocatesInProportionToItsCharge` in `internal/source` holds
-that bound for source names and values built from the parts that reach each
-of those writes, filled to between 1,100 bytes and 256 KiB, as local, file
-URI and other URI names, for in-memory and file sources, and
+form in a buffer that is allocated only above 4 KiB of escaped text, and
+written once behind its directory, with that `./`. The path cleaner reads
+the directory alone, which it copies twice when the directory is not clean,
+as only the directory of a source name can be: a composed path is clean, and
+its `./` is not given to the cleaner, which would copy the path to remove
+it. A parent segment of the value climbs the cleaned directory without a
+write. A base that is no local file is written once with its rest, after the
+parent segments that remain above a relative directory were joined to that
+directory. A URI is composed in a buffer and copied, then canonicalized in a
+buffer and copied, and a value with a scheme is only canonicalized. A
+composed path is its own key, so resolving a `schemaLocation` writes nothing
+after the path, and an empty one writes only the key of a source name that
+is not canonical: the cleaner copies it twice, and the `./` is written with
+the third.
+`TestACompositionWritesEachSpellingAsOftenAsPublished` in `internal/source`
+holds each count of the table, and the smaller counts of the cheaper
+compositions beside it, for a text of 1 MiB.
+`FuzzACompositionAllocatesInProportionToItsCharge` holds the bound of five
+bytes, for both spellings of an `xml:base` and for the built-in spelling of a
+`schemaLocation`, for source names and values built from the parts that
+reach each of those writes, filled to between 1,100 bytes and 256 KiB, as
+local, file URI and other URI names, for in-memory and file sources, and
 `make fuzz-smoke` searches the values around them.
 A composed base is transient,
 except the one of each document and resolver context, which the document's

@@ -548,6 +548,9 @@ func TestHasSchemeReadsTheRFC2396SchemeGrammar(t *testing.T) {
 		if got := HasScheme(tc.text); got != tc.want {
 			t.Errorf("HasScheme(%q) = %v, want %v", tc.text, got, tc.want)
 		}
+		if got := HasScheme([]byte(tc.text)); got != tc.want {
+			t.Errorf("HasScheme([]byte(%q)) = %v, want %v", tc.text, got, tc.want)
+		}
 	}
 }
 

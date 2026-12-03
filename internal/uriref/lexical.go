@@ -1,9 +1,6 @@
 package uriref
 
-import (
-	"math"
-	"strings"
-)
+import "math"
 
 type byteText interface {
 	~string | ~[]byte
@@ -198,8 +195,8 @@ func validOpaque[T byteText](text T, start, end int) bool {
 // HasScheme reports whether text starts with an RFC 2396 scheme and its ":"
 // separator. It reads nothing after the separator, so it also classifies text
 // that Parse rejects.
-func HasScheme(text string) bool {
-	separator := strings.IndexByte(text, ':')
+func HasScheme[T byteText](text T) bool {
+	separator := schemeSeparator(text, len(text))
 	return separator > 0 && validScheme(text, 0, separator)
 }
 
