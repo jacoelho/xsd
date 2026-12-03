@@ -115,6 +115,12 @@ func (f valueFacts) withIdentity(kind primitiveKind, textBytes int) valueFacts {
 // enumeration can accept the list, and namespaces the namespace names of the
 // list's QName and NOTATION items (listNamespaces). The list builder owns
 // both.
+//
+// The blank word is padding. evalAtomic clears a parsedValue for every atom,
+// each item of a list included, and on arm64 the clear of a size that is a
+// multiple of 16 bytes measured 6 to 9% slower for each list item than one 8
+// bytes over a multiple (BenchmarkProgramListRetention, at 568 to 616
+// bytes), so the size is held 8 bytes over one.
 type parsedValue struct {
 	canonical          string
 	identity           string
@@ -123,6 +129,7 @@ type parsedValue struct {
 	listKey            []byte
 	namespaces         *valueNamespace
 	atom               atomicValue
+	_                  uint64
 	canonicalTextBytes int
 	typeID             TypeID
 	count              uint32
