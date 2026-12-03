@@ -46,7 +46,10 @@ type stack struct {
 	// apart by their bindings (sameNamespace, resolveWideAttributes).
 	scoped *scopedNamespaces
 	// declared is nil until a caller asks for the number of a declaration
-	// below the root element, which only a reader of a schema does.
+	// below the root element: the reader of a schema for a declaration one
+	// of its deferred values names, and the reader of a session for the
+	// declaration of an element whose path segment is written with its
+	// namespace.
 	declared    *declarationNumbers
 	bindings    []binding
 	frames      []stackFrame
