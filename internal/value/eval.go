@@ -1117,7 +1117,9 @@ type evaluationRequest struct {
 	needs    Needs
 }
 
-func (p *Program) validateValueWithBudget(id TypeID, lexical string, request *evaluationRequest) (Value, error) {
+// validateValueWithBudget names its result so that projectValue builds it
+// where it is returned from.
+func (p *Program) validateValueWithBudget(id TypeID, lexical string, request *evaluationRequest) (out Value, _ error) {
 	if id == NoType {
 		return Value{}, ErrMetadata
 	}
@@ -1125,8 +1127,8 @@ func (p *Program) validateValueWithBudget(id TypeID, lexical string, request *ev
 	if !ok {
 		return Value{}, ErrMetadata
 	}
-	if out, handled, err := validatePlainString(id, t, lexical, request); handled {
-		return out, err
+	if t.inputs.UnconstrainedString {
+		return validatePlainString(id, lexical, request)
 	}
 	if canValidateUnprojectedName(t, request.needs) {
 		return p.validateUnprojectedName(id, t, lexical, request)
@@ -1142,7 +1144,7 @@ func (p *Program) validateValueWithBudget(id TypeID, lexical string, request *ev
 	if err != nil {
 		return Value{}, describeValueFailure(p, id, lexical, &v, err)
 	}
-	out := projectValue(&v, request.needs)
+	projectValue(&out, &v, request.needs)
 	// A carrier-free type has no document-identity projection; skipping it
 	// keeps the common path cheap.
 	if t.carriers == 0 {
@@ -1169,12 +1171,11 @@ func projectDocumentIdentity(out *Value, value *parsedValue, t *typeDef) error {
 	return nil
 }
 
-func validatePlainString(id TypeID, t *typeDef, lexical string, request *evaluationRequest) (Value, bool, error) {
-	if !t.inputs.UnconstrainedString {
-		return Value{}, false, nil
-	}
+// validatePlainString validates lexical against a type whose value space is
+// every string (InputRequirements.UnconstrainedString).
+func validatePlainString(id TypeID, lexical string, request *evaluationRequest) (Value, error) {
 	if err := request.budget.charge(lexicalLength(len(lexical))); err != nil {
-		return Value{}, true, err
+		return Value{}, err
 	}
 	out := Value{typeID: id}
 	if request.needs.Has(NeedCanonical) {
@@ -1184,7 +1185,7 @@ func validatePlainString(id TypeID, t *typeDef, lexical string, request *evaluat
 		out.identity = lexical
 		out.facts = out.facts.withIdentity(primitiveString, len(lexical))
 	}
-	return out, true, nil
+	return out, nil
 }
 
 func canValidateUnprojectedName(t *typeDef, needs Needs) bool {
@@ -1207,8 +1208,13 @@ func (p *Program) validateUnprojectedName(id TypeID, t *typeDef, lexical string,
 	return Value{typeID: id, facts: valueFacts(valueQualifiedNames)}, nil
 }
 
-func projectValue(v *parsedValue, needs Needs) Value {
-	out := Value{typeID: v.typeID}
+// projectValue fills out, which must be the zero Value, with what needs
+// requests of v. It writes the caller's result in place because a Value is
+// built in memory: returning one from here copies it again for every
+// validation, and with that copy a short atomic value measured 10 to 25%
+// slower on arm64 (BenchmarkPaddedValue, BenchmarkAuditBase64NonEnumeration).
+func projectValue(out *Value, v *parsedValue, needs Needs) {
+	out.typeID = v.typeID
 	if needs.Has(NeedCanonical) {
 		out.canonical = v.canonical
 	}
@@ -1223,10 +1229,9 @@ func projectValue(v *parsedValue, needs Needs) Value {
 	if v.hasQualifiedNames() {
 		out.facts = out.facts.with(valueQualifiedNames)
 		if needs&(NeedCanonical|NeedIdentity) != 0 {
-			v.projectNamespaces(&out, needs)
+			v.projectNamespaces(out, needs)
 		}
 	}
-	return out
 }
 
 // projectNamespaces gives out, the projection of v with a requested text,
