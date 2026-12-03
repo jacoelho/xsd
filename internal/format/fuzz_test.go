@@ -92,7 +92,8 @@ func leadToSplitAt(split int) uint16 {
 	return uint16(inputWindow - len(leadOpen) - len(leadClose) - split) //nolint:gosec // The seeds are shorter than the window.
 }
 
-// tail drops the lead filler from a report of formatted text.
+// tail replaces the lead filler in a report of formatted text with its
+// length, so a failure report shows the text past the filler.
 func tail(text string, lead int) string {
 	if lead == 0 || len(text) < len(leadOpen)+lead {
 		return text
