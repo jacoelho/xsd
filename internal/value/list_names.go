@@ -49,7 +49,7 @@ func (n *listNamespaces) number(namespace string, id uint32) (number uint32, nam
 	if earlier, seen := n.earlier(namespace, id); seen {
 		return earlier, 0
 	}
-	// A list holds at most MaxUint32 items (evalListField), so its distinct
+	// A list holds at most MaxUint32 items (evalList), so its distinct
 	// namespaces fit.
 	n.count++
 	if id != 0 {

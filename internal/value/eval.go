@@ -1360,6 +1360,10 @@ func (p *Program) evalList(id TypeID, t *typeDef, normalized string, options eva
 	if err != nil {
 		return parsedValue{}, err
 	}
+	// Literal construction may skip the containing list's own facets, but an
+	// item is a value of its declared item type and must always satisfy that
+	// type's facets.
+	options.enforceFacets = true
 	// eval overwrites item whole, so one record serves every field.
 	var item parsedValue
 	for start := 0; ; {
@@ -1367,7 +1371,11 @@ func (p *Program) evalList(id TypeID, t *typeDef, normalized string, options eva
 		if !ok {
 			break
 		}
-		if err := p.evalListField(&builder.value, t, field, options, &item); err != nil {
+		if builder.value.count == ^uint32(0) {
+			return parsedValue{}, ErrLimit
+		}
+		builder.value.count++
+		if _, err := p.eval(t.listItem, field, options, &item); err != nil {
 			return parsedValue{}, err
 		}
 		builder.append(&item)
@@ -1451,19 +1459,6 @@ func (p *Program) newListValueBuilder(id TypeID, t *typeDef, normalized string, 
 func listKeyCapacity(textBytes int, count uint64) int {
 	//nolint:gosec // textBytes is a string length and never negative; the sum is clamped to int.
 	return int(min(uint64(textBytes)+8*count+2, math.MaxInt))
-}
-
-func (p *Program) evalListField(value *parsedValue, t *typeDef, field string, options evalOptions, item *parsedValue) error {
-	if value.count == ^uint32(0) {
-		return ErrLimit
-	}
-	value.count++
-	// Literal construction may skip the containing list's own facets, but an
-	// item is a value of its declared item type and must always satisfy that
-	// type's facets.
-	options.enforceFacets = true
-	_, err := p.eval(t.listItem, field, options, item)
-	return err
 }
 
 func (b *listValueBuilder) append(item *parsedValue) {
