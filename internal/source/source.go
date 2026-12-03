@@ -713,9 +713,6 @@ func (n localNormalForm) localPath(base fallbackBase, reference uriref.Reference
 	if !ok {
 		return "", false
 	}
-	if base.restDirectory() != "" {
-		spelled = ""
-	}
 	return localReferenceAbove(localDirectory(base.name()), n.above, local[len("/"):], spelled).String(), true
 }
 
