@@ -318,11 +318,7 @@ func loadShard(fsys fs.FS, name string) ([]Case, error) {
 }
 
 // validateCases checks the case invariants the tests/README.md Corpus Contract
-// states: unique case IDs prefixed by their expected source, known expected
-// values, an error code only on a phase expected invalid, every declared file
-// a path under corpus/, a schema phase with at least one root, unique schema
-// roots and instance names, well-formed provenance whose original expectation
-// differs from the effective one, and well-formed rules and differences.
+// states.
 func validateCases(cases []Case) error {
 	ids := make(map[string]bool, len(cases))
 	for i := range cases {
