@@ -118,6 +118,7 @@ var testsTestFiles = map[string]testsFileClass{
 	"stream_borrow_fixtures_test.go":    moduleWideGuard,
 	"stream_boundary_test.go":           moduleWideGuard,
 	"test_only_exports_test.go":         moduleWideGuard,
+	"text_reader_owners_test.go":        moduleWideGuard,
 }
 
 func TestTestsFilesHaveAListedClass(t *testing.T) {
