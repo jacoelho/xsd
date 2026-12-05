@@ -54,14 +54,10 @@ func (n *schemaNode) textLocation() (path string, line int, column int) {
 
 func (n *schemaNode) xsdChildren() iter.Seq[*schemaNode] {
 	return func(yield func(*schemaNode) bool) {
-		n.yieldXSDChildren(yield)
-	}
-}
-
-func (n *schemaNode) yieldXSDChildren(yield func(*schemaNode) bool) {
-	for _, child := range n.children {
-		if !yield(child) {
-			return
+		for _, child := range n.children {
+			if !yield(child) {
+				return
+			}
 		}
 	}
 }

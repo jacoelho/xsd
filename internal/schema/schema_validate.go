@@ -243,7 +243,16 @@ func validateRuntimeComponents(rt *schemaValidation) error {
 	if err := validateRuntimeSimpleComponents(rt); err != nil {
 		return err
 	}
-	if err := validateRuntimeDeclarationComponents(rt); err != nil {
+	if err := validateRuntimeElementAndAttributeRecords(rt); err != nil {
+		return err
+	}
+	if err := validateRuntimeWildcards(rt); err != nil {
+		return err
+	}
+	if err := validateRuntimeAttributeUseSets(rt); err != nil {
+		return err
+	}
+	if err := validateRuntimeContentModelComponents(rt); err != nil {
 		return err
 	}
 	return validateRuntimeComplexComponents(rt)
@@ -264,23 +273,6 @@ func validateRuntimeSimpleComponents(rt *schemaValidation) error {
 		}
 	}
 	return nil
-}
-
-func validateRuntimeDeclarationComponents(rt *schemaValidation) error {
-	if err := validateRuntimeElementAndAttributeComponents(rt); err != nil {
-		return err
-	}
-	return validateRuntimeContentModelComponents(rt)
-}
-
-func validateRuntimeElementAndAttributeComponents(rt *schemaValidation) error {
-	if err := validateRuntimeElementAndAttributeRecords(rt); err != nil {
-		return err
-	}
-	if err := validateRuntimeWildcards(rt); err != nil {
-		return err
-	}
-	return validateRuntimeAttributeUseSets(rt)
 }
 
 func validateRuntimeElementAndAttributeRecords(rt *schemaValidation) error {
