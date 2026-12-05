@@ -15977,6 +15977,10 @@ project/datatypes/regex/conformance-invalid-missing-property	schema	dotnet	schem
 project/datatypes/regex/conformance-invalid-missing-property	schema	libxml2	schema-invalid	regexp error : failed to compile: Unknown char property␊regexp error : failed to compile: internal: no atom generated␊regexp error : failed to compile: generate transition: atom == NULL
 project/datatypes/regex/conformance-invalid-missing-property	schema	xerces	schema-invalid	schema.xsd:3:70: InvalidRegex: Pattern value '\p{}' is not a valid regular expression. The reported error was: 'Unknown property.'.
 project/datatypes/regex/conformance-invalid-missing-property	schema	xmlschema	schema-invalid	'' doesn't match any Unicode category:␊␊Schema component:␊␊  <xs:pattern xmlns:xs="http://www.w3.org/2001/XMLSchema" value="\p{}" />␊␊Path: /xs:schema/xs:element/xs:simpleType/xs:restriction/xs:pattern␊␊Schema URL: schema.xsd
+project/datatypes/regex/conformance-invalid-negated-group-empty	schema	dotnet	schema-invalid	schema.xsd:3:71: The Pattern constraining facet is invalid - Invalid pattern '^([^])$' at offset 7. Unterminated [] set.
+project/datatypes/regex/conformance-invalid-negated-group-empty	schema	libxml2	schema-invalid	regexp error : failed to compile: Expecting a char range
+project/datatypes/regex/conformance-invalid-negated-group-empty	schema	xerces	schema-invalid	schema.xsd:3:70: InvalidRegex: Pattern value '[^]' is not a valid regular expression. The reported error was: '']' is invalid in a character class.  Write '\]'.'.
+project/datatypes/regex/conformance-invalid-negated-group-empty	schema	xmlschema	schema-invalid	empty character class at position 2: '[^]':␊␊Schema component:␊␊  <xs:pattern xmlns:xs="http://www.w3.org/2001/XMLSchema" value="[^]" />␊␊Path: /xs:schema/xs:element/xs:simpleType/xs:restriction/xs:pattern␊␊Schema URL: schema.xsd
 project/datatypes/regex/conformance-invalid-raw-nested-class	schema	dotnet	schema-valid	
 project/datatypes/regex/conformance-invalid-raw-nested-class	schema	libxml2	schema-invalid	regexp error : failed to compile: Expecting a char range␊regexp error : failed to compile: xmlFAParseCharClass: ']' expected␊regexp error : failed to compile: xmlFAParseRegExp: extra characters
 project/datatypes/regex/conformance-invalid-raw-nested-class	schema	xerces	schema-invalid	schema.xsd:3:70: InvalidRegex: Pattern value '[a[b]]' is not a valid regular expression. The reported error was: ''[' is invalid in a character class.  Write '\['.'.
@@ -16049,6 +16053,54 @@ project/datatypes/regex/conformance-invalid-unknown-escape	schema	dotnet	schema-
 project/datatypes/regex/conformance-invalid-unknown-escape	schema	libxml2	schema-invalid	regexp error : failed to compile: Wrong escape sequence, misuse of character '\'␊regexp error : failed to compile: internal: no atom generated␊regexp error : failed to compile: generate transition: atom == NULL␊regexp error : failed to compile: xmlFAParseRegExp: extra characters
 project/datatypes/regex/conformance-invalid-unknown-escape	schema	xerces	schema-valid	
 project/datatypes/regex/conformance-invalid-unknown-escape	schema	xmlschema	schema-invalid	bad escape \q at position 4:␊␊Schema component:␊␊  <xs:pattern xmlns:xs="http://www.w3.org/2001/XMLSchema" value="\q" />␊␊Path: /xs:schema/xs:element/xs:simpleType/xs:restriction/xs:pattern␊␊Schema URL: schema.xsd
+project/datatypes/regex/conformance-negated-group-caret-range	opponent-0	dotnet	invalid	opponent-0.xml:1:7: The 'r' element is invalid - The value '^' is invalid according to its datatype 'String' - The Pattern constraint failed.
+project/datatypes/regex/conformance-negated-group-caret-range	opponent-0	libxml2	invalid	opponent-0.xml:1: element r: Schemas validity error : Element 'r': [facet 'pattern'] The value '^' is not accepted by the pattern '[^^-a]'.
+project/datatypes/regex/conformance-negated-group-caret-range	opponent-0	xerces	invalid	opponent-0.xml:1:9: cvc-pattern-valid: Value '^' is not facet-valid with respect to pattern '[^^-a]' for type '#AnonType_r'.
+project/datatypes/regex/conformance-negated-group-caret-range	opponent-0	xmlschema	invalid	line None: value doesn't match any pattern of ['[^^-a]'] (path /r)
+project/datatypes/regex/conformance-negated-group-caret-range	opponent-1	dotnet	invalid	opponent-1.xml:1:7: The 'r' element is invalid - The value '_' is invalid according to its datatype 'String' - The Pattern constraint failed.
+project/datatypes/regex/conformance-negated-group-caret-range	opponent-1	libxml2	invalid	opponent-1.xml:1: element r: Schemas validity error : Element 'r': [facet 'pattern'] The value '_' is not accepted by the pattern '[^^-a]'.
+project/datatypes/regex/conformance-negated-group-caret-range	opponent-1	xerces	invalid	opponent-1.xml:1:9: cvc-pattern-valid: Value '_' is not facet-valid with respect to pattern '[^^-a]' for type '#AnonType_r'.
+project/datatypes/regex/conformance-negated-group-caret-range	opponent-1	xmlschema	invalid	line None: value doesn't match any pattern of ['[^^-a]'] (path /r)
+project/datatypes/regex/conformance-negated-group-caret-range	opponent-2	dotnet	invalid	opponent-2.xml:1:7: The 'r' element is invalid - The value 'a' is invalid according to its datatype 'String' - The Pattern constraint failed.
+project/datatypes/regex/conformance-negated-group-caret-range	opponent-2	libxml2	invalid	opponent-2.xml:1: element r: Schemas validity error : Element 'r': [facet 'pattern'] The value 'a' is not accepted by the pattern '[^^-a]'.
+project/datatypes/regex/conformance-negated-group-caret-range	opponent-2	xerces	invalid	opponent-2.xml:1:9: cvc-pattern-valid: Value 'a' is not facet-valid with respect to pattern '[^^-a]' for type '#AnonType_r'.
+project/datatypes/regex/conformance-negated-group-caret-range	opponent-2	xmlschema	invalid	line None: value doesn't match any pattern of ['[^^-a]'] (path /r)
+project/datatypes/regex/conformance-negated-group-caret-range	positive-0	dotnet	valid	
+project/datatypes/regex/conformance-negated-group-caret-range	positive-0	libxml2	valid	
+project/datatypes/regex/conformance-negated-group-caret-range	positive-0	xerces	valid	
+project/datatypes/regex/conformance-negated-group-caret-range	positive-0	xmlschema	valid	
+project/datatypes/regex/conformance-negated-group-caret-range	positive-1	dotnet	valid	
+project/datatypes/regex/conformance-negated-group-caret-range	positive-1	libxml2	valid	
+project/datatypes/regex/conformance-negated-group-caret-range	positive-1	xerces	valid	
+project/datatypes/regex/conformance-negated-group-caret-range	positive-1	xmlschema	valid	
+project/datatypes/regex/conformance-negated-group-caret-range	schema	dotnet	schema-valid	
+project/datatypes/regex/conformance-negated-group-caret-range	schema	libxml2	schema-valid	
+project/datatypes/regex/conformance-negated-group-caret-range	schema	xerces	schema-valid	
+project/datatypes/regex/conformance-negated-group-caret-range	schema	xmlschema	schema-valid	
+project/datatypes/regex/conformance-negated-group-leading-caret	opponent-0	dotnet	invalid	opponent-0.xml:1:7: The 'r' element is invalid - The value '^' is invalid according to its datatype 'String' - The Pattern constraint failed.
+project/datatypes/regex/conformance-negated-group-leading-caret	opponent-0	libxml2	invalid	opponent-0.xml:1: element r: Schemas validity error : Element 'r': [facet 'pattern'] The value '^' is not accepted by the pattern '[^^]'.
+project/datatypes/regex/conformance-negated-group-leading-caret	opponent-0	xerces	invalid	opponent-0.xml:1:9: cvc-pattern-valid: Value '^' is not facet-valid with respect to pattern '[^^]' for type '#AnonType_r'.
+project/datatypes/regex/conformance-negated-group-leading-caret	opponent-0	xmlschema	invalid	line None: value doesn't match any pattern of ['[^^]'] (path /r)
+project/datatypes/regex/conformance-negated-group-leading-caret	opponent-1	dotnet	invalid	opponent-1.xml:1:8: The 'r' element is invalid - The value '^^' is invalid according to its datatype 'String' - The Pattern constraint failed.
+project/datatypes/regex/conformance-negated-group-leading-caret	opponent-1	libxml2	invalid	opponent-1.xml:1: element r: Schemas validity error : Element 'r': [facet 'pattern'] The value '^^' is not accepted by the pattern '[^^]'.
+project/datatypes/regex/conformance-negated-group-leading-caret	opponent-1	xerces	invalid	opponent-1.xml:1:10: cvc-pattern-valid: Value '^^' is not facet-valid with respect to pattern '[^^]' for type '#AnonType_r'.
+project/datatypes/regex/conformance-negated-group-leading-caret	opponent-1	xmlschema	invalid	line None: value doesn't match any pattern of ['[^^]'] (path /r)
+project/datatypes/regex/conformance-negated-group-leading-caret	opponent-2	dotnet	invalid	opponent-2.xml:1:6: The 'r' element is invalid - The value '' is invalid according to its datatype 'String' - The Pattern constraint failed.
+project/datatypes/regex/conformance-negated-group-leading-caret	opponent-2	libxml2	invalid	opponent-2.xml:1: element r: Schemas validity error : Element 'r': [facet 'pattern'] The value '' is not accepted by the pattern '[^^]'.
+project/datatypes/regex/conformance-negated-group-leading-caret	opponent-2	xerces	invalid	opponent-2.xml:1:8: cvc-pattern-valid: Value '' is not facet-valid with respect to pattern '[^^]' for type '#AnonType_r'.
+project/datatypes/regex/conformance-negated-group-leading-caret	opponent-2	xmlschema	invalid	line None: value doesn't match any pattern of ['[^^]'] (path /r)
+project/datatypes/regex/conformance-negated-group-leading-caret	positive-0	dotnet	valid	
+project/datatypes/regex/conformance-negated-group-leading-caret	positive-0	libxml2	valid	
+project/datatypes/regex/conformance-negated-group-leading-caret	positive-0	xerces	valid	
+project/datatypes/regex/conformance-negated-group-leading-caret	positive-0	xmlschema	valid	
+project/datatypes/regex/conformance-negated-group-leading-caret	positive-1	dotnet	valid	
+project/datatypes/regex/conformance-negated-group-leading-caret	positive-1	libxml2	valid	
+project/datatypes/regex/conformance-negated-group-leading-caret	positive-1	xerces	valid	
+project/datatypes/regex/conformance-negated-group-leading-caret	positive-1	xmlschema	valid	
+project/datatypes/regex/conformance-negated-group-leading-caret	schema	dotnet	schema-valid	
+project/datatypes/regex/conformance-negated-group-leading-caret	schema	libxml2	schema-valid	
+project/datatypes/regex/conformance-negated-group-leading-caret	schema	xerces	schema-valid	
+project/datatypes/regex/conformance-negated-group-leading-caret	schema	xmlschema	schema-valid	
 project/datatypes/regex/conformance-repeat-closed-nonnullable	count-0	dotnet	invalid	count-0.xml:1:6: The 'r' element is invalid - The value '' is invalid according to its datatype 'String' - The Pattern constraint failed.
 project/datatypes/regex/conformance-repeat-closed-nonnullable	count-0	libxml2	invalid	count-0.xml:1: element r: Schemas validity error : Element 'r': [facet 'pattern'] The value '' is not accepted by the pattern 'a{2,3}'.
 project/datatypes/regex/conformance-repeat-closed-nonnullable	count-0	xerces	invalid	count-0.xml:1:8: cvc-pattern-valid: Value '' is not facet-valid with respect to pattern 'a{2,3}' for type '#AnonType_r'.
