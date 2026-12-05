@@ -126,7 +126,7 @@ func TestHarnessRunCoverageRequiresFullCorpus(t *testing.T) {
 
 func TestInvalidSchemaInstancesAreAccountedAsBlocked(t *testing.T) {
 	dir := t.TempDir()
-	writeHarnessTestFile(t, filepath.Join(dir, "schema.xsd"), `<xs:schema`)
+	writeTestFile(t, filepath.Join(dir, "schema.xsd"), `<xs:schema`)
 	tc := corpus.Case{
 		ID:             "invalid-schema",
 		ExpectedSource: corpus.SourceProject,

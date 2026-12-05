@@ -167,7 +167,7 @@ func (g *borrowGraph) file(file *ast.File) {
 // discarded. Treat that write like an indexed store; an allocation in the
 // destination expression has no preexisting alias, so only its result can escape.
 func (g *borrowGraph) mutatingCall(call *ast.CallExpr) {
-	builtin, ok := borrowCalledObject(g.info, call.Fun).(*types.Builtin)
+	builtin, ok := calledObject(g.info, call.Fun).(*types.Builtin)
 	if !ok || (builtin.Name() != "copy" && builtin.Name() != "append") || isByteSlice(g.info.TypeOf(call.Args[0])) {
 		return
 	}
@@ -190,7 +190,7 @@ func (g *borrowGraph) freshSlice(expression ast.Expr) bool {
 		if g.info.Types[expression.Fun].IsType() {
 			return len(expression.Args) == 1 && g.freshSlice(expression.Args[0])
 		}
-		if builtin, ok := borrowCalledObject(g.info, expression.Fun).(*types.Builtin); ok {
+		if builtin, ok := calledObject(g.info, expression.Fun).(*types.Builtin); ok {
 			return builtin.Name() == "make"
 		}
 	}
@@ -344,7 +344,7 @@ func (g *borrowGraph) call(call *ast.CallExpr, result, id int) {
 		}
 		return
 	}
-	function := borrowCalledObject(g.info, call.Fun)
+	function := calledObject(g.info, call.Fun)
 	if builtin, ok := function.(*types.Builtin); ok {
 		if builtin.Name() == "append" {
 			link(call.Args[0])
@@ -373,20 +373,6 @@ func (g *borrowGraph) call(call *ast.CallExpr, result, id int) {
 	// Calling a captured method or closure may return its captured reference.
 	// Ordinary helpers remain synchronous, reviewed non-retaining boundaries.
 	link(call.Fun)
-}
-
-func borrowCalledObject(info *types.Info, expression ast.Expr) types.Object {
-	switch expression := ast.Unparen(expression).(type) {
-	case *ast.Ident:
-		return info.ObjectOf(expression)
-	case *ast.SelectorExpr:
-		return info.ObjectOf(expression.Sel)
-	case *ast.IndexExpr:
-		return borrowCalledObject(info, expression.X)
-	case *ast.IndexListExpr:
-		return borrowCalledObject(info, expression.X)
-	}
-	return nil
 }
 
 // isAttrRawValue reports whether object is the Reader method whose first

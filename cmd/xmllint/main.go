@@ -18,7 +18,7 @@ type config struct {
 	doc                string
 	maxErrors          int
 	maxIdentityEntries int
-	maxBytes           int64
+	maxInstanceBytes   int64
 }
 
 // The exit status classifies the run, so a script can tell a document that
@@ -70,7 +70,7 @@ func runWithOpen(args []string, stdout, stderr io.Writer, openDoc func(string) (
 	validationErr := engine.ValidateWithOptions(f, xsd.ValidateOptions{
 		MaxErrors:          cfg.maxErrors,
 		MaxIdentityEntries: cfg.maxIdentityEntries,
-		MaxInstanceBytes:   cfg.maxBytes,
+		MaxInstanceBytes:   cfg.maxInstanceBytes,
 	})
 	return reportValidation(stderr, cfg.doc, validationErr, f.Close())
 }
@@ -108,7 +108,7 @@ func newFlags(cfg *config) *flag.FlagSet {
 	fs.SetOutput(io.Discard)
 	fs.IntVar(&cfg.maxErrors, "max-errors", 0, "maximum validation errors to collect")
 	fs.IntVar(&cfg.maxIdentityEntries, "max-identity-entries", 0, "maximum for stored identity entries, pending selector matches, and pending field values")
-	fs.Int64Var(&cfg.maxBytes, "max-instance-bytes", 0, "maximum raw XML bytes to read")
+	fs.Int64Var(&cfg.maxInstanceBytes, "max-instance-bytes", 0, "maximum raw XML bytes to read")
 	fs.StringVar(&cfg.schema, "schema", "", "schema path")
 	return fs
 }
@@ -137,7 +137,7 @@ func parseArgs(args []string) (config, error) {
 	if cfg.maxIdentityEntries < 0 {
 		return cfg, errors.New("--max-identity-entries cannot be negative")
 	}
-	if cfg.maxBytes < 0 {
+	if cfg.maxInstanceBytes < 0 {
 		return cfg, errors.New("--max-instance-bytes cannot be negative")
 	}
 	if fs.NArg() != 1 {

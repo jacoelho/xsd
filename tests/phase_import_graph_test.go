@@ -514,8 +514,8 @@ func sourceUseProblems(fset *token.FileSet, importPath string, builds []packageB
 				continue
 			}
 			name := fn.Name()
-			if receiver := methodReceiverName(fn); receiver != "" {
-				name = receiver + "." + name
+			if receiver, ok := receiverType(fn); ok {
+				name = receiver.Name() + "." + name
 			}
 			named[name] = true
 			if !slices.Contains(allowed, name) {
@@ -530,22 +530,6 @@ func sourceUseProblems(fset *token.FileSet, importPath string, builds []packageB
 	}
 	slices.Sort(problems)
 	return slices.Compact(problems), nil
-}
-
-func methodReceiverName(fn *types.Func) string {
-	signature, ok := fn.Type().(*types.Signature)
-	if !ok || signature.Recv() == nil {
-		return ""
-	}
-	receiver := signature.Recv().Type()
-	if pointer, pointerOK := receiver.(*types.Pointer); pointerOK {
-		receiver = pointer.Elem()
-	}
-	named, namedOK := receiver.(*types.Named)
-	if !namedOK {
-		return ""
-	}
-	return named.Obj().Name()
 }
 
 func isSchemaFileIOImport(path string) bool {

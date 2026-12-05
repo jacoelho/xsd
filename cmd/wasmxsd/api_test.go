@@ -66,7 +66,7 @@ func TestResponsesMarshalAsDiscriminatedStates(t *testing.T) {
 		{name: "valid", got: validateResponse{Status: statusValid}, want: `{"status":"valid"}`},
 		{
 			name: "invalid",
-			got:  validationInvalid([]errorOutput{{Message: "bad value"}}),
+			got:  validateResponse{Status: statusInvalid, Errors: []errorOutput{{Message: "bad value"}}},
 			want: `{"status":"invalid","errors":[{"message":"bad value"}]}`,
 		},
 		{
@@ -319,13 +319,6 @@ func TestValidationAdapterClassifiesConclusiveAssessmentCodes(t *testing.T) {
 				t.Fatalf("diagnostics = %+v, want one xml %s diagnostic", response.Errors, test.code)
 			}
 		})
-	}
-}
-
-func TestInvalidResponseRequiresDiagnostics(t *testing.T) {
-	resp := validationInvalid(nil)
-	if resp.Status != statusError || resp.Error == "" || len(resp.Errors) != 0 {
-		t.Fatalf("validationInvalid(nil) = %+v, want infrastructure error", resp)
 	}
 }
 

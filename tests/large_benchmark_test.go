@@ -123,7 +123,7 @@ func TestLargeXMLLintBenchmark(t *testing.T) {
 	var results []largeBenchmarkResult
 
 	streamingSchema := filepath.Join(cfg.dir, "streaming", "schema.xsd")
-	writeFileString(t, streamingSchema, largeStreamingSchema)
+	writeTestFile(t, streamingSchema, largeStreamingSchema)
 	for _, size := range cfg.sizes {
 		if !t.Run("streaming/"+size.name, func(t *testing.T) {
 			dir := filepath.Join(cfg.dir, "streaming", size.name)
@@ -758,7 +758,7 @@ func generateIdentityProfile(tb testing.TB, dir string, rows int) largeBenchmark
 		xml:                filepath.Join(dir, "document.xml"),
 		maxIdentityEntries: rows * 5,
 	}
-	writeFileString(tb, profile.schema, largeIdentitySchema)
+	writeTestFile(tb, profile.schema, largeIdentitySchema)
 	profile.bytes = writeLargeIdentityXML(tb, profile.xml, rows)
 	return profile
 }
@@ -786,16 +786,6 @@ func removeAll(t *testing.T, dir string) {
 	t.Helper()
 	if err := os.RemoveAll(dir); err != nil {
 		t.Fatalf("RemoveAll(%s) error = %v", dir, err)
-	}
-}
-
-func writeFileString(tb testing.TB, path, data string) {
-	tb.Helper()
-	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-		tb.Fatalf("MkdirAll(%s) error = %v", filepath.Dir(path), err)
-	}
-	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
-		tb.Fatalf("WriteFile(%s) error = %v", path, err)
 	}
 }
 

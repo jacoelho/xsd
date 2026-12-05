@@ -1,4 +1,7 @@
-// Package main exposes WASM bindings for browser XSD validation.
+// Package main exposes WASM bindings for browser XSD validation and XML
+// formatting. It translates the page's strings into library calls and the
+// results into tagged JSON responses; validation and formatting policy stay in
+// the library.
 package main
 
 import (
@@ -103,7 +106,7 @@ func (a *validationAdapter) validateXMLData(xmlText, xsdText string) validateRes
 	if err != nil {
 		diagnostics := collectErrors(err, sourceXML)
 		if xsderrors.IsConclusiveValidation(err) {
-			return validationInvalid(diagnostics)
+			return validateResponse{Status: statusInvalid, Errors: diagnostics}
 		}
 		return validationError(err, diagnostics)
 	}
@@ -142,22 +145,7 @@ func validationFailure(message string) validateResponse {
 }
 
 func validationError(err error, diagnostics []errorOutput) validateResponse {
-	message := "validation failed without diagnostics"
-	if err.Error() != "" {
-		message = err.Error()
-	}
-	response := validateResponse{Status: statusError, Error: message}
-	if len(diagnostics) != 0 {
-		response.Errors = diagnostics
-	}
-	return response
-}
-
-func validationInvalid(diagnostics []errorOutput) validateResponse {
-	if len(diagnostics) == 0 {
-		return validationFailure("validation failed without diagnostics")
-	}
-	return validateResponse{Status: statusInvalid, Errors: diagnostics}
+	return validateResponse{Status: statusError, Error: err.Error(), Errors: diagnostics}
 }
 
 func collectErrors(err error, source diagnosticSource) []errorOutput {

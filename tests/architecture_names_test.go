@@ -269,11 +269,11 @@ func TestGuardsReadEveryDirectoryOfTheModule(t *testing.T) {
 	for i, dir := range slices.Concat(built, ignored) {
 		name := fmt.Sprintf("Fixture%d", i)
 		dirOf[name] = dir
-		writeFixtureFile(t, root, dir+"/fixture.go", "package fixture\n\nimport (\n\t_ \""+xmlStreamImport+"\"\n\t_ \""+xsderrorsImport+"\"\n)\n\nfunc "+name+"() {}\n")
-		writeFixtureFile(t, root, dir+"/fixture_test.go", "package fixture\n\nimport \"testing\"\n\nfunc Fuzz"+name+"(*testing.F) {}\n")
-		writeFixtureFile(t, root, dir+"/notes.md", "notes\n")
+		writeTestFile(t, filepath.Join(root, dir, "fixture.go"), "package fixture\n\nimport (\n\t_ \""+xmlStreamImport+"\"\n\t_ \""+xsderrorsImport+"\"\n)\n\nfunc "+name+"() {}\n")
+		writeTestFile(t, filepath.Join(root, dir, "fixture_test.go"), "package fixture\n\nimport \"testing\"\n\nfunc Fuzz"+name+"(*testing.F) {}\n")
+		writeTestFile(t, filepath.Join(root, dir, "notes.md"), "notes\n")
 	}
-	writeFixtureFile(t, root, installedDependencies+"/dep/notes.md", "notes\n")
+	writeTestFile(t, filepath.Join(root, installedDependencies, "dep", "notes.md"), "notes\n")
 	for _, command := range testCommands {
 		if err := os.MkdirAll(filepath.Join(root, filepath.FromSlash(command)), 0o750); err != nil {
 			t.Fatal(err)
@@ -342,17 +342,6 @@ func TestGuardsReadEveryDirectoryOfTheModule(t *testing.T) {
 		if !slices.Equal(got, built) {
 			t.Errorf("%s read the directories %q, want %q", guard.name, got, built)
 		}
-	}
-}
-
-func writeFixtureFile(t *testing.T, root, name, content string) {
-	t.Helper()
-	path := filepath.Join(root, filepath.FromSlash(name))
-	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
-		t.Fatal(err)
 	}
 }
 
