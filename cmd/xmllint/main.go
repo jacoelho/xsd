@@ -26,12 +26,13 @@ type config struct {
 const (
 	statusValid = iota
 	// statusInvalid: the document was assessed and violates the schema
-	// (xsderrors.IsConclusiveValidation).
+	// (xsderrors.IsConclusiveValidation), even when closing it then failed.
 	statusInvalid
 	statusUsage
 	// statusNotAssessed: the schema did not compile, the document could not be
-	// opened, read or closed, a limit was reached, the document is not
-	// well-formed, or the result could not be written.
+	// opened or read, closing a document not found invalid failed, a limit was
+	// reached, the document is not well-formed, or the result could not be
+	// written.
 	statusNotAssessed
 )
 
