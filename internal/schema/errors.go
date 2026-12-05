@@ -13,9 +13,6 @@ type schemaLocated interface {
 }
 
 func schemaCompileAt(n schemaLocated, code xsderrors.Code, msg string) error {
-	if n == nil {
-		return xsderrors.New(code, msg, nil)
-	}
 	path, line, column := n.schemaLocation()
 	return xsderrors.WithLocation(path, line, column, xsderrors.New(code, msg, nil))
 }
@@ -107,9 +104,6 @@ func auditError(subject string, err error) error {
 }
 
 func withSchemaCompileLocation(n schemaLocated, err error) error {
-	if n == nil || err == nil {
-		return err
-	}
 	path, line, column := n.schemaLocation()
 	return xsderrors.WithLocation(path, line, column, err)
 }

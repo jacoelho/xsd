@@ -561,14 +561,11 @@ func (c *compiler) admitAttributeProhibition(ctx *schemaSetDocument, n *schemaNo
 	if err != nil {
 		return QName{}, err
 	}
-	if source.Ref.Lexical.Present {
-		if err = c.spendComponentDependency(n); err != nil {
-			return QName{}, err
-		}
-		return c.rt.internQName(effectiveReferenceNamespace(ctx, source.Ref.Name), source.Ref.Name.Local)
-	}
 	if err = c.spendComponentDependency(n); err != nil {
 		return QName{}, err
+	}
+	if source.Ref.Lexical.Present {
+		return c.rt.internQName(effectiveReferenceNamespace(ctx, source.Ref.Name), source.Ref.Name.Local)
 	}
 	scope, err := c.enterComponent(n)
 	if err != nil {
