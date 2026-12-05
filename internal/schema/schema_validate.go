@@ -31,7 +31,7 @@ func validateSchema(rt *publicationAudit) error {
 // validateSchemaBuildOwnership checks the compiler's reverse indexes before
 // publication. The publication program only retains forward read views, so a
 // missing or duplicate owner binding must be rejected while the mutable build
-// is still available and untouched for retry.
+// is still available.
 func validateSchemaBuildOwnership(build *schemaBuild) error {
 	if err := validateAttributeBuildOwnership(build); err != nil {
 		return err

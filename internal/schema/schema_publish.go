@@ -4,9 +4,10 @@ import "github.com/jacoelho/xsd/xsderrors"
 
 // publishSchema validates compiler-owned state, constructs one immutable
 // validation program, and seals the result. The caller must provide exclusive
-// access to build for the duration of the call. A rejected build is left
-// unchanged. On success, build is cleared and the returned schema owns all
-// validation-facing storage. The schema takes the global attribute and type
+// access to build for the duration of the call. A rejected build must be
+// discarded: a rejection after its value program is sealed leaves the value
+// builder sealed. On success, build is cleared and the returned schema owns
+// all validation-facing storage. The schema takes the global attribute and type
 // bindings, the notation declarations, the name indexes, the indexes of the
 // attribute-use sets and the compiled content tables, already over published
 // element IDs, without copying them, and copies the substitution table over
