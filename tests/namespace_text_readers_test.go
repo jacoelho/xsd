@@ -204,15 +204,16 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 		paid:    "copies a name once when the name table first holds it, after nameInterner charged the lookup",
 	},
 	"internal/schema: nameInterner.InternNamespace": {
-		reads:  map[string]int{"hashes text": 2},
+		reads:  map[string]int{"hashes text": 1, "calls internal/schema: nameInterner.addNamespace": 1},
 		charge: "internal/schema: nameInterner.chargeNamespaceLookup",
 		paid:   textCharged,
 	},
 	"internal/schema: nameInterner.InternQName": {
-		reads:  map[string]int{"hashes text": 2},
+		reads:  map[string]int{"hashes text": 1, "calls internal/schema: nameInterner.addNamespace": 1},
 		charge: "internal/schema: nameInterner.chargeNamespaceLookup",
 		paid:   textCharged,
 	},
+	"internal/schema: nameInterner.addNamespace":   {reads: map[string]int{"hashes text": 1}, callerPays: true},
 	"internal/schema: nameReadView.namespaceID":    {reads: map[string]int{"hashes text": 1}, callerPays: true},
 	"internal/schema: nameTable.Format":            {reads: map[string]int{"hands text to internal/diagnostictext.ExpandedName": 1}, callerPays: true},
 	"internal/schema: nameTable.LookupNamespace":   {reads: map[string]int{"hashes text": 1}, callerPays: true},

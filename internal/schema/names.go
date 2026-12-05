@@ -399,14 +399,7 @@ func (n nameInterner) InternNamespace(uri string) (namespaceID, error) {
 	if err := table.checkLimit(1); err != nil {
 		return noNamespace, err
 	}
-	id, err := nextNamespaceID(len(table.namespaces))
-	if err != nil {
-		return noNamespace, err
-	}
-	uri = n.own(uri)
-	table.namespaces = append(table.namespaces, uri)
-	table.nsIndex[uri] = id
-	return id, nil
+	return n.addNamespace(uri)
 }
 
 // InternQName interns ns and local and returns the corresponding QName.
@@ -428,14 +421,11 @@ func (n nameInterner) InternQName(ns, local string) (QName, error) {
 		return QName{}, err
 	}
 	if !nsOK {
-		next, err := nextNamespaceID(len(table.namespaces))
+		next, err := n.addNamespace(ns)
 		if err != nil {
 			return QName{}, err
 		}
 		nsID = next
-		ns = n.own(ns)
-		table.namespaces = append(table.namespaces, ns)
-		table.nsIndex[ns] = nsID
 	}
 	if !localOK {
 		next, err := n.addLocal(local)
@@ -463,6 +453,20 @@ func (n nameInterner) InternLocalName(namespace namespaceID, local string) (QNam
 		id = next
 	}
 	return QName{namespace: namespace, local: id}, nil
+}
+
+// addNamespace stores a namespace name the table does not hold, after
+// checkLimit admitted it.
+func (n nameInterner) addNamespace(uri string) (namespaceID, error) {
+	table := n.table
+	id, err := nextNamespaceID(len(table.namespaces))
+	if err != nil {
+		return noNamespace, err
+	}
+	uri = n.own(uri)
+	table.namespaces = append(table.namespaces, uri)
+	table.nsIndex[uri] = id
+	return id, nil
 }
 
 // addLocal stores a local name the table does not hold, after checkLimit
