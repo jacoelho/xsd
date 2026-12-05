@@ -102,7 +102,10 @@ func (s *session) validateDeclaredAttribute(ctx startContext, set *schema.Attrib
 		request: valueUse{target: identityTarget, input: input, fixed: use.HasFixedValue()}.attributeRequest(),
 	}
 	if use.HasFixedValue() {
-		fixed, _ := set.FixedValue(slot)
+		fixed, ok := set.FixedValue(slot)
+		if !ok {
+			return true, xsderrors.InternalInvariant("fixed attribute value is missing", nil)
+		}
 		plan.fixed = &fixed
 	}
 	return true, s.recoverAssessment(s.assessAttributeValue(ctx, &plan, attr, rn))
