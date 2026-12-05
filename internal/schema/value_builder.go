@@ -110,7 +110,7 @@ func schemaValueError(limits compileLimits, code xsderrors.Code, subject string,
 
 func (c *compiler) completeValueType(id SimpleTypeID, spec value.TypeSpec) error {
 	if id < value.BuiltinTypeCount {
-		return nil
+		return xsderrors.InternalInvariant("simple type completion targets a builtin type", nil)
 	}
 	if err := c.rt.valueBuilder.Complete(id, spec); err != nil {
 		return schemaValueError(c.limits, xsderrors.CodeSchemaFacet, "simple type", err)

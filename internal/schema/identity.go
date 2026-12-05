@@ -46,8 +46,8 @@ type identityPath struct {
 // identityStep is one interned identity XPath name test, of an element step
 // or of the attribute a field path ends in. A QName test holds its name in
 // Name. The test * sets Wildcard and holds no name. The test prefix:* sets
-// Wildcard and NamespaceSet and holds the namespace in Name.Namespace, with no
-// local name.
+// Wildcard and NamespaceSet and holds the namespace in Name, with no local
+// name.
 type identityStep struct {
 	Name         QName
 	Wildcard     bool

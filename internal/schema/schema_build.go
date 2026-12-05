@@ -15,8 +15,8 @@ type schemaBuild struct {
 	Notations        map[QName]struct{}
 	GlobalIdentities map[QName]IdentityConstraintID
 	GlobalTypes      map[QName]TypeID
-	// typeWork charges derivation traversals to the compiler's dependency
-	// budget while this mutable build is being compiled.
+	// typeWork is the compiler's dependency budget, which the build's reads
+	// charge while it is being compiled.
 	typeWork *workBudget
 	// valueBuilder owns canonical simple-type construction until publication.
 	// It is private compiler state and never escapes as a mutable object.
@@ -53,8 +53,8 @@ type schemaBuild struct {
 	AnyType            complexTypeID
 }
 
-// newSchemaBuild returns an empty build over names that charges derivation
-// traversals to typeWork and constructs simple types in values.
+// newSchemaBuild returns an empty build over names that charges its reads to
+// typeWork and constructs simple types in values.
 func newSchemaBuild(names nameTable, typeWork *workBudget, values *value.Builder) schemaBuild {
 	return schemaBuild{
 		Names:            names,
@@ -122,6 +122,7 @@ func (rt *schemaBuild) derivedSimpleType(id SimpleTypeID, name QName) (simpleTyp
 	decl := rt.SimpleTypes[id]
 	decl.Name = name
 	decl.Final = 0
+	decl.dependencyDepth = 0
 	return simpleTypeDraft{
 		decl:       decl,
 		restricted: view,
@@ -396,7 +397,7 @@ func (c *compiler) simpleTypeHasMissingDependency(draft simpleTypeDraft) bool {
 // particle appended to a content model costs one step, charged before the
 // append by appendModelParticles; admitting a model record costs one step,
 // an attribute-use set len(Uses) and a wildcard len(Namespaces). An admitted
-// model or wildcard is immutable and reads share it; a wildcard's namespace
+// wildcard is immutable and reads share it; a wildcard's namespace
 // list is stored clipped, so a reader's append copies it instead of writing
 // past it. A new retained table must charge in its admission function.
 // These functions return unlocated budget errors; componentScope.leave locates
@@ -459,8 +460,8 @@ func (c *compiler) appendModel(model contentModelNode, source *schemaNode, defin
 	return id, nil
 }
 
-// completeModel installs particles that appendModelParticles already charged;
-// with appendModel it is the only writer of the model table.
+// completeModel installs particles that appendModelParticles already charged
+// in the record appendModel admitted.
 func (c *compiler) completeModel(id contentModelID, model contentModelNode) {
 	model.Particles = slices.Clip(model.Particles)
 	c.rt.Models[id] = model

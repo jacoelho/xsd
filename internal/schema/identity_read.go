@@ -77,7 +77,7 @@ func (p IdentityPathProgramRead) selectsSelf() bool {
 }
 
 // BaseDepths returns the half-open range [from, to) of base depths from which
-// the path of rt matches the element at currentDepth of namePath. A path
+// the path p matches the element at currentDepth of namePath. A path
 // matches from one depth, or with a ".//" prefix from that depth and every
 // depth above it. The range is empty (from == to) when a name step fails or
 // the element has fewer ancestors than the path has steps. BaseDepths is the
