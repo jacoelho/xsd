@@ -46,10 +46,10 @@ func (s *session) validateAttributeSet(set *schema.AttributeUseSetRead, attrs []
 func (s *session) validateAttribute(ctx startContext, set *schema.AttributeUseSetRead, seen *attributeSeen, attr *xmlstream.Attr, line, col int) error {
 	if attr.Name.Space != "" {
 		handled, err := s.validateReservedAttribute(attr, line, col)
+		if err == nil && handled && set.RequiredSlots().Len() != 0 {
+			err = s.markIntrinsicAttributePresent(set, seen, attr)
+		}
 		if err != nil || handled {
-			if handled && set.RequiredSlots().Len() != 0 {
-				s.markIntrinsicAttributePresent(set, seen, attr)
-			}
 			return err
 		}
 	}
@@ -64,19 +64,22 @@ func (s *session) validateAttribute(ctx startContext, set *schema.AttributeUseSe
 }
 
 // Intrinsic XSI assessment bypasses declared value constraints, but physical
-// presence still satisfies required uses.
-func (s *session) markIntrinsicAttributePresent(set *schema.AttributeUseSetRead, seen *attributeSeen, attr *xmlstream.Attr) {
+// presence still satisfies required uses. Every schema interns the XSI
+// attribute names with their built-in declarations, so an unknown one is an
+// internal invariant.
+func (s *session) markIntrinsicAttributePresent(set *schema.AttributeUseSetRead, seen *attributeSeen, attr *xmlstream.Attr) error {
 	if xsiAttributeOf(attr.Name) == notXSIAttribute {
-		return
+		return nil
 	}
 	namespace, local := attr.Symbols()
 	q, known := s.rt.ResolveSymbols(namespace, local, attr.Name.Space, attr.Name.Local).QName()
 	if !known {
-		return
+		return xsderrors.InternalInvariant("XSI attribute name is missing", nil)
 	}
 	if _, slot, ok := set.DeclaredUse(q); ok {
 		seen.mark(slot)
 	}
+	return nil
 }
 
 func (s *session) validateDeclaredAttribute(ctx startContext, set *schema.AttributeUseSetRead, seen *attributeSeen, rn schema.RuntimeName, attr *xmlstream.Attr) (bool, error) {
