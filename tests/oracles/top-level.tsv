@@ -70,14 +70,14 @@ project/architecture-pattern-alternation-star	schema	dotnet	schema-valid
 project/architecture-pattern-alternation-star	schema	libxml2	schema-valid	
 project/architecture-pattern-alternation-star	schema	xerces	schema-valid	
 project/architecture-pattern-alternation-star	schema	xmlschema	schema-valid	
-project/architecture-pattern-linear-input-above-state-cap	runes-100001	dotnet	valid	
-project/architecture-pattern-linear-input-above-state-cap	runes-100001	libxml2	valid	
-project/architecture-pattern-linear-input-above-state-cap	runes-100001	xerces	valid	
-project/architecture-pattern-linear-input-above-state-cap	runes-100001	xmlschema	valid	
-project/architecture-pattern-linear-input-above-state-cap	schema	dotnet	schema-valid	
-project/architecture-pattern-linear-input-above-state-cap	schema	libxml2	schema-valid	
-project/architecture-pattern-linear-input-above-state-cap	schema	xerces	schema-valid	
-project/architecture-pattern-linear-input-above-state-cap	schema	xmlschema	schema-valid	
+project/architecture-pattern-run-length-input-above-state-cap	runes-100001	dotnet	valid	
+project/architecture-pattern-run-length-input-above-state-cap	runes-100001	libxml2	valid	
+project/architecture-pattern-run-length-input-above-state-cap	runes-100001	xerces	valid	
+project/architecture-pattern-run-length-input-above-state-cap	runes-100001	xmlschema	valid	
+project/architecture-pattern-run-length-input-above-state-cap	schema	dotnet	schema-valid	
+project/architecture-pattern-run-length-input-above-state-cap	schema	libxml2	schema-valid	
+project/architecture-pattern-run-length-input-above-state-cap	schema	xerces	schema-valid	
+project/architecture-pattern-run-length-input-above-state-cap	schema	xmlschema	schema-valid	
 project/architecture-repeated-choice-duplicate-optional-upa	schema	dotnet	schema-invalid	schema.xsd:6:10: Multiple definition of element 'a' causes the content model to become ambiguous. A content model must be formed such that during validation of an element information item sequence, the particle contained directly, indirectly or implicitly therein with which to attempt to validate each item in the sequence in turn can be uniquely determined without examining the content or attributes of that item, and without any information about the items in the remainder of the sequence.
 project/architecture-repeated-choice-duplicate-optional-upa	schema	libxml2	schema-valid	
 project/architecture-repeated-choice-duplicate-optional-upa	schema	xerces	schema-invalid	schema.xsd:3:21: cos-nonambig: a and a (or elements from their substitution group) violate "Unique Particle Attribution". During validation against this schema, ambiguity would be created for those two particles.
