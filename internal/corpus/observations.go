@@ -104,10 +104,9 @@ type Row struct {
 // Validate returns an error if r has no observation line: if it lacks a case
 // or a phase, has an unknown provider or verdict, has a verdict
 // tools/oracles/run.sh prints only for the other kind of phase, or holds a tab
-// or a line break in a field. A
-// message names files relative to the mounted root, so a file URI or a path
-// through tests/corpus, the root's parent in every machine's checkout, is
-// rejected as a leaked absolute path.
+// or a line break in a field. A message names files relative to the mounted
+// root, so a file URI or a path through tests/corpus, the root's parent in
+// every machine's checkout, is rejected as a leaked absolute path.
 func (r *Row) Validate() error {
 	switch {
 	case r.CaseID == "" || r.Phase == "":
@@ -171,7 +170,10 @@ func parseRows(name, data string) ([]Row, error) {
 	lines := strings.Split(strings.TrimSuffix(data, "\n"), "\n")
 	rows := make([]Row, 0, len(lines))
 	for i, line := range lines {
-		r, err := parseShardRow(name, line)
+		r, err := parseRow(line)
+		if err == nil {
+			err = checkRowFile(name, &r)
+		}
 		if err != nil {
 			return nil, fmt.Errorf("%s line %d: %w", name, i+1, err)
 		}
@@ -181,17 +183,6 @@ func parseRows(name, data string) ([]Row, error) {
 		rows = append(rows, r)
 	}
 	return rows, nil
-}
-
-func parseShardRow(name, line string) (Row, error) {
-	r, err := parseRow(line)
-	if err != nil {
-		return Row{}, err
-	}
-	if err := checkRowFile(name, &r); err != nil {
-		return Row{}, err
-	}
-	return r, nil
 }
 
 // parseRow parses one tab-separated observation line and validates the row
