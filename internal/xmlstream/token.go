@@ -22,8 +22,8 @@ const (
 )
 
 // Token is one borrowed parser token. Consumers must treat the token and its
-// fields as read-only. Byte slices in token fields are valid only until the
-// next parser call.
+// fields as read-only. The token and its byte slices are valid until the next
+// Reader.Next, Reader.Reset or Reader.Detach, or a document error.
 type Token struct {
 	end   endElement
 	Start StartElement
