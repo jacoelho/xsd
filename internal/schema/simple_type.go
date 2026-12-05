@@ -70,27 +70,6 @@ func missingValueTypeSpec() value.TypeSpec {
 	}
 }
 
-// orderedFacetStep only records duplicate/exclusive source facets. Typed
-// bound ordering and derivation are checked by value.Builder.
-type orderedFacetStep struct {
-	MinInclusive bool
-	MinExclusive bool
-	MaxInclusive bool
-	MaxExclusive bool
-}
-
-// validateOrderedFacetStep rejects duplicate inclusive/exclusive bounds in a
-// single source restriction step.
-func validateOrderedFacetStep(step orderedFacetStep) error {
-	if step.MinInclusive && step.MinExclusive {
-		return errors.New("minInclusive and minExclusive cannot both be specified")
-	}
-	if step.MaxInclusive && step.MaxExclusive {
-		return errors.New("maxInclusive and maxExclusive cannot both be specified")
-	}
-	return nil
-}
-
 // validateSimpleTypeFinalAllows checks whether derivation is allowed by final.
 func validateSimpleTypeFinalAllows(final, derivation DerivationMask) error {
 	if !validSimpleFinalMask(final) {

@@ -205,15 +205,7 @@ func (g *loadedSchemaGraph) instantiateTargetContexts() error {
 	if err := g.propagateTargetContexts(&contexts, references); err != nil {
 		return err
 	}
-	if err := g.seedUnassignedTargetContexts(&contexts); err != nil {
-		return err
-	}
-	if err := g.propagateTargetContexts(&contexts, references); err != nil {
-		return err
-	}
-
-	g.applyTargetContexts(contexts)
-	return nil
+	return g.applyTargetContexts(contexts)
 }
 
 func (g *loadedSchemaGraph) seedTargetContexts(contexts *schemaTargetContexts) error {
@@ -224,18 +216,6 @@ func (g *loadedSchemaGraph) seedTargetContexts(contexts *schemaTargetContexts) e
 		}
 		if err := contexts.add(i, target); err != nil {
 			return withSchemaCompileLocation(document.doc.root, err)
-		}
-	}
-	return nil
-}
-
-func (g *loadedSchemaGraph) seedUnassignedTargetContexts(contexts *schemaTargetContexts) error {
-	for i := range g.documents {
-		if contexts.documents[i].hasPrimary {
-			continue
-		}
-		if err := contexts.add(i, 0); err != nil {
-			return withSchemaCompileLocation(g.documents[i].doc.root, err)
 		}
 	}
 	return nil
@@ -313,12 +293,20 @@ func (g *loadedSchemaGraph) propagateTargetContext(contexts *schemaTargetContext
 	return nil
 }
 
-func (g *loadedSchemaGraph) applyTargetContexts(contexts schemaTargetContexts) {
+// applyTargetContexts gives every document its primary context and appends a
+// view for each additional one. Every loaded document is an explicit root, an
+// import target, declares its target namespace, or is included from a
+// document that has a context, so seeding and propagation give each one a
+// primary context.
+func (g *loadedSchemaGraph) applyTargetContexts(contexts schemaTargetContexts) error {
 	baseCount := len(g.documents)
 	var views []schemaSetDocument
 	for i := range baseCount {
 		document := &g.documents[i]
 		state := contexts.documents[i]
+		if !state.hasPrimary {
+			return withSchemaCompileLocation(document.doc.root, xsderrors.InternalInvariant("loaded schema document has no target context", nil))
+		}
 		document.target = state.primary
 		document.effectiveTargetNS = sourceNamespaceName(g.documents, state.primary)
 		document.adoptedTarget = document.declared == 0 && state.primary != 0
@@ -341,4 +329,5 @@ func (g *loadedSchemaGraph) applyTargetContexts(contexts schemaTargetContexts) {
 	for i := range g.documents {
 		g.documents[i].view = i + 1
 	}
+	return nil
 }

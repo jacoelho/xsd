@@ -500,7 +500,7 @@ func parseIdentityQNamePrefixWildcard(lexical string) (string, bool, error) {
 		return "", false, nil
 	}
 	if prefix == "" || !lex.IsNCName(prefix) {
-		return "", true, xsderrors.New(xsderrors.CodeSchemaReference, invalidQNameMessagePrefix+diagnostictext.Quote(lexical), nil)
+		return "", true, invalidQNameError(lexical)
 	}
 	return prefix, true, nil
 }

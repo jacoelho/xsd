@@ -12,7 +12,11 @@ const invalidQNameMessagePrefix = "invalid QName "
 func parseQNameParts(lexical string) (lex.QName, error) {
 	parts, ok := lex.SplitQName(lexical)
 	if !ok {
-		return lex.QName{}, xsderrors.New(xsderrors.CodeSchemaReference, invalidQNameMessagePrefix+diagnostictext.Quote(lexical), nil)
+		return lex.QName{}, invalidQNameError(lexical)
 	}
 	return parts, nil
+}
+
+func invalidQNameError(lexical string) error {
+	return xsderrors.New(xsderrors.CodeSchemaReference, invalidQNameMessagePrefix+diagnostictext.Quote(lexical), nil)
 }

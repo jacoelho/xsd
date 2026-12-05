@@ -703,11 +703,12 @@ func publishedContentSchema(s contentSchemaFixture) *Schema {
 	}
 
 	return &Schema{program: schemaProgram{
-		GlobalElements: s.globalElements,
-		Substitutions:  fixtureSubstitutions(elements, nil, s.substitutionLookup).substitutionTable,
-		ComplexTypes:   complexTypes,
-		CompiledModels: testCompiledModelReads(models),
-		Elements:       newElementReadTable(elements, allReachable(len(elements))),
-		Wildcards:      wildcards,
+		GlobalElements:   s.globalElements,
+		Substitutions:    fixtureSubstitutions(elements, nil, s.substitutionLookup).substitutionTable,
+		AttributeUseSets: []AttributeUseSetRead{{}},
+		ComplexTypes:     complexTypes,
+		CompiledModels:   testCompiledModelReads(models),
+		Elements:         newElementReadTable(elements, allReachable(len(elements))),
+		Wildcards:        wildcards,
 	}}
 }

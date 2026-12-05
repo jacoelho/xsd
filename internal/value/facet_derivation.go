@@ -19,7 +19,7 @@ func validateFacetSource(t typeDef, facets FacetSpec, declared FacetMask, own fa
 
 func validateFacetShape(t typeDef, f facetProgram) error {
 	if invalidBoundKinds(f) {
-		return errBoundKindsConflict
+		return ErrMetadata
 	}
 	if err := facetVarietyError(t, f); err != nil {
 		return err
@@ -30,6 +30,8 @@ func validateFacetShape(t typeDef, f facetProgram) error {
 	return facetCardinalityViolation(f)
 }
 
+// invalidBoundKinds reports a step that declares both bounds of one side,
+// which the schema compiler rejects before it hands the step over.
 func invalidBoundKinds(f facetProgram) bool {
 	return f.present&(FacetMinInclusive|FacetMinExclusive) == FacetMinInclusive|FacetMinExclusive || f.present&(FacetMaxInclusive|FacetMaxExclusive) == FacetMaxInclusive|FacetMaxExclusive
 }

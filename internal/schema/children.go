@@ -392,14 +392,12 @@ func (s *childOrderState) acceptFacet(n *schemaSyntaxNode) error {
 		return schemaCompileAt(n, xsderrors.CodeSchemaFacet, "duplicate "+facetLabel(n.Name.Local)+" facet")
 	}
 	s.facets |= mask
-	err := validateOrderedFacetStep(orderedFacetStep{
-		MinInclusive: s.facets&value.FacetMinInclusive != 0,
-		MinExclusive: s.facets&value.FacetMinExclusive != 0,
-		MaxInclusive: s.facets&value.FacetMaxInclusive != 0,
-		MaxExclusive: s.facets&value.FacetMaxExclusive != 0,
-	})
-	if err != nil {
-		return schemaCompileAt(n, xsderrors.CodeSchemaFacet, err.Error())
+	both := func(a, b value.FacetMask) bool { return s.facets&(a|b) == a|b }
+	if both(value.FacetMinInclusive, value.FacetMinExclusive) {
+		return schemaCompileAt(n, xsderrors.CodeSchemaFacet, "minInclusive and minExclusive cannot both be specified")
+	}
+	if both(value.FacetMaxInclusive, value.FacetMaxExclusive) {
+		return schemaCompileAt(n, xsderrors.CodeSchemaFacet, "maxInclusive and maxExclusive cannot both be specified")
 	}
 	return nil
 }

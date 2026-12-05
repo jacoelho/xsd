@@ -3,7 +3,6 @@ package schema
 import (
 	"cmp"
 	"errors"
-	"math"
 	"slices"
 
 	"github.com/jacoelho/xsd/xsderrors"
@@ -97,15 +96,12 @@ func buildSubstitutionTable(
 	if maxClosureEntries < 0 {
 		return compileSubstitutionTable{}, newBuildDefect("substitution closure entry limit must be non-negative")
 	}
-	forest, err := validateSubstitutionForest(names, elements, globals)
+	forest, err := validateSubstitutionForest(names, elements, globals, substitutionClosureLimit(maxClosureEntries))
 	if err != nil {
 		return compileSubstitutionTable{}, err
 	}
 	if forest.total == 0 {
 		return compileSubstitutionTable{}, nil
-	}
-	if limit := substitutionClosureLimit(maxClosureEntries); forest.total > limit {
-		return compileSubstitutionTable{}, substitutionClosureLimitError{Limit: limit}
 	}
 	edges, err := validateSubstitutionEdges(rt, elements, forest.affiliations, work)
 	if err != nil {
@@ -413,6 +409,7 @@ func validateSubstitutionForest(
 	names *nameTable,
 	elements []elementDecl,
 	globals map[QName]ElementID,
+	closureLimit int,
 ) (substitutionForest, error) {
 	affiliations, hasAffiliations, err := validateSubstitutionAffiliations(names, elements, globals)
 	if err != nil {
@@ -425,7 +422,7 @@ func validateSubstitutionForest(
 	if err != nil {
 		return substitutionForest{}, err
 	}
-	total, err := substitutionClosureSize(depth)
+	total, err := substitutionClosureSize(depth, closureLimit)
 	if err != nil {
 		return substitutionForest{}, err
 	}
@@ -533,11 +530,13 @@ func completeSubstitutionPath(path, affiliations []ElementID, state []uint8, dep
 	}
 }
 
-func substitutionClosureSize(depth []int) (int, error) {
+// substitutionClosureSize returns the number of raw head/member ancestor
+// pairs, which depth gives per member, or an error once it passes limit.
+func substitutionClosureSize(depth []int, limit int) (int, error) {
 	total := 0
 	for _, ancestors := range depth {
-		if ancestors > math.MaxInt-total {
-			return 0, substitutionClosureLimitError{Limit: math.MaxInt}
+		if ancestors > limit-total {
+			return 0, substitutionClosureLimitError{Limit: limit}
 		}
 		total += ancestors
 	}

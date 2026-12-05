@@ -11,7 +11,7 @@ import (
 
 // schemaNode is the compact immutable semantic source record consumed by the
 // compiler. XML syntax nodes are used only during admission. Children are
-// linked through document-local IDs; compiler bindings hold node pointers.
+// held as node pointers in document order.
 type schemaNode struct {
 	semantic schemaSemanticSource
 	doc      *schemaDocument
@@ -148,9 +148,11 @@ type schemaFacetSource struct {
 	Value  lexicalAttribute
 }
 
+//nolint:govet // The embedded particle leads (embeddedstructfieldcheck); the record keeps its 288-byte size class.
 type schemaElementSource struct {
 	schemaParticleSource
 
+	Ref               schemaQNameAttribute
 	Global            schemaGlobalSource
 	Default           lexicalAttribute
 	Fixed             lexicalAttribute
@@ -197,15 +199,13 @@ type schemaUnionDerivationSource struct {
 	MemberTypes schemaQNameListAttribute
 }
 
-// schemaParticleSource is shared by element/any and model-group particles. It stores only particle vocabulary; declaration-specific fields
-// stay in their owning records above.
-//
-//nolint:govet // Occurs leads so that the records embedding this one first keep their pointer data contiguous.
+// schemaParticleSource is shared by element/any and model-group particles. It
+// stores only particle vocabulary; declaration-specific fields stay in their
+// owning records.
 type schemaParticleSource struct {
 	// Occurs is the occurrence its start tag admitted; see
 	// occurrenceAdmission.
 	Occurs occurrence
-	Ref    schemaQNameAttribute
 }
 
 // schemaModelSource is the typed source record for sequence, choice, and all
@@ -228,6 +228,7 @@ type schemaIdentityXPathSource struct {
 	XPath identityXPathSyntax
 }
 
+//nolint:govet // The embedded particle leads (embeddedstructfieldcheck); the record keeps its 48-byte size class.
 type schemaWildcardSource struct {
 	schemaParticleSource
 
@@ -450,8 +451,8 @@ func buildSemanticKind(n *schemaSyntaxNode, values *admittedValues) schemaSemant
 		return &schemaElementSource{
 			schemaParticleSource: schemaParticleSource{
 				Occurs: values.occurs,
-				Ref:    values.ref,
 			},
+			Ref:               values.ref,
 			Global:            schemaGlobalSourceFor(n),
 			Type:              values.typeName,
 			SubstitutionGroup: values.substitutionGroup,
@@ -496,7 +497,6 @@ func buildSemanticKind(n *schemaSyntaxNode, values *admittedValues) schemaSemant
 			return &schemaModelSource{
 				schemaParticleSource: schemaParticleSource{
 					Occurs: values.occurs,
-					Ref:    values.ref,
 				},
 				Kind: kind,
 			}

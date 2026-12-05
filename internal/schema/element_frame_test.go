@@ -21,6 +21,7 @@ func TestElementFrameUsesEffectiveTypeAndDeclarationConstraint(t *testing.T) {
 	modelID := contentModelID(1)
 	rt := &Schema{program: schemaProgram{
 		Value:                 program,
+		AttributeUseSets:      []AttributeUseSetRead{{}},
 		SimpleTypeUnavailable: make([]bool, value.BuiltinTypeCount),
 		ComplexTypes: []complexTypeRead{
 			{},
@@ -82,6 +83,7 @@ func TestSchemaReadsRejectInvalidSimpleContent(t *testing.T) {
 	stringID := value.BuiltinString
 	rt := &Schema{program: schemaProgram{
 		Value:                 program,
+		AttributeUseSets:      []AttributeUseSetRead{{}},
 		SimpleTypeUnavailable: make([]bool, value.BuiltinTypeCount),
 		ComplexTypes: []complexTypeRead{
 			{textType: NoSimpleType, contentKind: contentSimple},
