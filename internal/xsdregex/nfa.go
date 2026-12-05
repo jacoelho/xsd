@@ -249,9 +249,6 @@ func (c *nfaCompiler) compileSet(set rangeSet) (fragment, error) {
 }
 
 func (c *nfaCompiler) compileConcat(children []*node) (fragment, error) {
-	if len(children) == 0 {
-		return c.compileEmpty()
-	}
 	result, err := c.compile(children[0])
 	if err != nil {
 		return fragment{}, err
@@ -270,9 +267,6 @@ func (c *nfaCompiler) compileConcat(children []*node) (fragment, error) {
 }
 
 func (c *nfaCompiler) compileAlt(children []*node) (fragment, error) {
-	if len(children) == 0 {
-		return c.compileEmpty()
-	}
 	result, err := c.compile(children[0])
 	if err != nil {
 		return fragment{}, err
@@ -292,7 +286,7 @@ func (c *nfaCompiler) compileAlt(children []*node) (fragment, error) {
 }
 
 func (c *nfaCompiler) compileRepeat(current *node) (fragment, error) {
-	child := current.children[0]
+	child := current.body
 	if bounds, ok := c.counted[current]; ok {
 		return c.compileCounter(bounds, child)
 	}

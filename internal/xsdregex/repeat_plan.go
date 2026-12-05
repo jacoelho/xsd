@@ -69,13 +69,11 @@ func (p *repeatPlan) measure(current *node) matchLength {
 	case nodeAlt:
 		length = p.measureAlt(current.children)
 	case nodeRepeat:
-		if len(current.children) == 1 {
-			body := p.measure(current.children[0])
-			length = matchLength{
-				min:       saturatingMul(current.min, body.min),
-				max:       saturatingMul(current.max, body.max),
-				unbounded: current.unbounded && body.max != 0 || body.unbounded && current.max != 0,
-			}
+		body := p.measure(current.body)
+		length = matchLength{
+			min:       saturatingMul(current.min, body.min),
+			max:       saturatingMul(current.max, body.max),
+			unbounded: current.unbounded && body.max != 0 || body.unbounded && current.max != 0,
 		}
 	case nodeEmpty:
 	}
@@ -137,9 +135,6 @@ func (p *repeatPlan) visit(current *node, entry entryPosition) planCost {
 }
 
 func (p *repeatPlan) visitConcat(children []*node, entry entryPosition) planCost {
-	if len(children) == 0 {
-		return planCost{unrolled: 1, planned: 1}
-	}
 	var total planCost
 	for _, child := range children {
 		cost := p.visit(child, entry)
@@ -152,9 +147,6 @@ func (p *repeatPlan) visitConcat(children []*node, entry entryPosition) planCost
 }
 
 func (p *repeatPlan) visitAlt(children []*node, entry entryPosition) planCost {
-	if len(children) == 0 {
-		return planCost{unrolled: 1, planned: 1}
-	}
 	splits := uint64(len(children)) - 1
 	total := planCost{unrolled: splits, planned: splits}
 	for _, child := range children {
@@ -164,7 +156,7 @@ func (p *repeatPlan) visitAlt(children []*node, entry entryPosition) planCost {
 }
 
 func (p *repeatPlan) visitRepeat(current *node, entry entryPosition) planCost {
-	child := current.children[0]
+	child := current.body
 	// Each unrolled copy of a fixed-length body starts at a fixed offset; a
 	// loop or a body of varying length is entered at many positions.
 	fixedBody := p.lengths[child].fixed()
