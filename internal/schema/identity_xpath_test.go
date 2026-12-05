@@ -313,7 +313,7 @@ func newIdentityXPathFixture(t *testing.T, prefixes map[string]string) *identity
 }
 
 func (f *identityXPathFixture) selector(xpath string) ([]identityPath, error) {
-	syntax, err := parseIdentityPaths(xpath, f.resolver)
+	syntax, err := parseIdentityXPath(xpath, f.resolver, identitySelectorXPath)
 	if err != nil {
 		return nil, err
 	}
@@ -321,7 +321,7 @@ func (f *identityXPathFixture) selector(xpath string) ([]identityPath, error) {
 }
 
 func (f *identityXPathFixture) field(xpath string) ([]identityFieldPath, error) {
-	syntax, err := parseIdentityFieldPaths(xpath, f.resolver)
+	syntax, err := parseIdentityXPath(xpath, f.resolver, identityFieldXPath)
 	if err != nil {
 		return nil, err
 	}
@@ -476,15 +476,15 @@ func TestMalformedIdentityPathIsRejectedWithoutAllocatingPerSeparator(t *testing
 		parse func() error
 	}{
 		{name: "selector branches", parse: func() error {
-			_, err := parseIdentityPaths(branches, resolver)
+			_, err := parseIdentityXPath(branches, resolver, identitySelectorXPath)
 			return err
 		}},
 		{name: "field branches", parse: func() error {
-			_, err := parseIdentityFieldPaths(branches, resolver)
+			_, err := parseIdentityXPath(branches, resolver, identityFieldXPath)
 			return err
 		}},
 		{name: "selector steps", parse: func() error {
-			_, err := parseIdentityPaths(steps, resolver)
+			_, err := parseIdentityXPath(steps, resolver, identitySelectorXPath)
 			return err
 		}},
 	}

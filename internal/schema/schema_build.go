@@ -84,7 +84,7 @@ func (rt *schemaBuild) notationDeclared(q QName) bool {
 }
 
 func sortedBuildQNames[T any](rt *schemaBuild, values map[QName]T) []QName {
-	return sortedQNames(values, rt.Names)
+	return sortedQNames(values, &rt.Names)
 }
 
 // nameInterner returns the interner of the names of the schema's sources,
