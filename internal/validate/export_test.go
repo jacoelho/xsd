@@ -1,12 +1,8 @@
 package validate
 
 import (
-	"encoding/xml"
-	"testing"
-
 	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/source"
-	"github.com/jacoelho/xsd/internal/value"
 )
 
 func compileSources(sources []source.Source) (*schema.Schema, error) {
@@ -27,81 +23,6 @@ func initializeSessionForTest(s *session, rt *schema.Schema, opts Options) error
 	// that normally resets the document account.
 	s.patternTotal.Reset(limits.InstanceTotalPatternWork)
 	return nil
-}
-
-// MaxRetainedBufferCapForTest exposes the retained byte-buffer cap to tests.
-func MaxRetainedBufferCapForTest() int {
-	return maxRetainedBufferCap
-}
-
-// MaxRetainedMapLenForTest exposes the retained map cap to benchmarks.
-func MaxRetainedMapLenForTest() int {
-	return maxRetainedMapLen
-}
-
-// MaxRetainedSliceCapForTest exposes the retained slice cap to benchmarks.
-func MaxRetainedSliceCapForTest() int {
-	return maxRetainedSliceCap
-}
-
-// SessionTextCapForTest returns the retained text buffer capacity.
-func SessionTextCapForTest(s *Session) int {
-	if s == nil {
-		return 0
-	}
-	return cap(s.session.doc.text)
-}
-
-// IdentityRecorderForTest exposes identity recording hot-path helpers to benchmarks.
-type IdentityRecorderForTest struct {
-	session session
-}
-
-// NewIdentityRecorderForTest creates a benchmark identity recorder.
-func NewIdentityRecorderForTest(tb testing.TB) *IdentityRecorderForTest {
-	tb.Helper()
-	rt, err := compileSources([]source.Source{source.Bytes("recorder.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`))})
-	if err != nil {
-		tb.Fatal(err)
-	}
-	recorder := &IdentityRecorderForTest{}
-	recorder.session.rt = rt
-	recorder.session.doc.identity.limits = identityLimits{
-		entries:    defaultMaxIdentityEntries,
-		tupleBytes: defaultMaxIdentityTupleBytes,
-	}
-	return recorder
-}
-
-// PushPath appends a path segment and its active identity frame.
-func (r *IdentityRecorderForTest) PushPath(local string) {
-	start := preparedXMLStart{name: xml.Name{Local: local}}
-	r.session.doc.commitStart(start)
-	if err := r.session.doc.identity.startElement(identityElementStart{
-		context: r.session.doc.context(1, 1),
-		name:    r.session.rt.ResolveName("", local),
-		element: schema.NoElement,
-		mode:    elementAssessed,
-	}); err != nil {
-		panic(err)
-	}
-}
-
-// PathString returns the current validation path.
-func (r *IdentityRecorderForTest) PathString() string {
-	return r.session.doc.pathString()
-}
-
-// ResetIdentity resets retained identity state.
-func (r *IdentityRecorderForTest) ResetIdentity() {
-	// Keep the active document fixture in place while resetting only the
-	// retained identity values measured by the benchmark.
-	r.session.doc.identity.identityState = r.session.doc.identity.recycled()
-}
-
-// RecordIdentityValue records one simple value identity payload.
-func (r *IdentityRecorderForTest) RecordIdentityValue(v value.Value, line, col int) error {
-	return r.session.doc.identity.recordIdentityFields(r.session.doc.context(line, col), r.session.doc.depth(), v.IDs(), v.IDRefs())
 }
 
 // testIdentityLimits admits everything the identity unit tests build.
