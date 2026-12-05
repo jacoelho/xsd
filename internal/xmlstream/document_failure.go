@@ -20,8 +20,8 @@ const (
 	DocumentTextOutsideRoot
 	// DocumentCDATAOutsideRoot is a CDATA section outside the root element.
 	DocumentCDATAOutsideRoot
-	// DocumentReferenceOutsideRoot is a character reference outside the root
-	// element.
+	// DocumentReferenceOutsideRoot is a character or entity reference outside
+	// the root element.
 	DocumentReferenceOutsideRoot
 )
 
@@ -52,5 +52,5 @@ var (
 	errUnclosedElements     = errors.New("XML document has unclosed elements")
 	errTextOutsideRoot      = errors.New("character data outside the document element")
 	errCDATAOutsideRoot     = errors.New("CDATA outside the document element")
-	errReferenceOutsideRoot = errors.New("character reference outside the document element")
+	errReferenceOutsideRoot = errors.New("reference outside the document element")
 )
