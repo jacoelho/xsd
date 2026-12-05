@@ -16,6 +16,8 @@ func TestQuote(t *testing.T) {
 		{strings.Repeat("a", 128), `"` + strings.Repeat("a", 128) + `"`},
 		{strings.Repeat("a", 127) + "éx", `"` + strings.Repeat("a", 127) + `"...`},
 		{"\xff", `"\xff"`},
+		{strings.Repeat("a", 128) + "\x80", `"` + strings.Repeat("a", 128) + `"...`},
+		{"a" + strings.Repeat("\x80", 200), `"a` + strings.Repeat(`\x80`, 127) + `"...`},
 	} {
 		if got := diagnostictext.Quote(test.input); got != test.want {
 			t.Errorf("Quote(%q) = %q, want %q", test.input, got, test.want)
@@ -105,6 +107,7 @@ func TestAppendEscaped(t *testing.T) {
 		{"double quote", `a"b`, `a"b`},
 		{"maximal expansion", strings.Repeat("\x01", 128), strings.Repeat(`\x01`, 128)},
 		{"over the bound", strings.Repeat("a", 129), strings.Repeat("a", 128) + "..."},
+		{"invalid bytes across the cut", "a" + strings.Repeat("\x80", 200), "a" + strings.Repeat(`\x80`, 127) + "..."},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			got := diagnostictext.AppendEscaped([]byte("prefix:"), test.input)
