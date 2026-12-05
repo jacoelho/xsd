@@ -52,7 +52,6 @@ func (v gValue) canonicalText() string {
 		primitiveDuration, primitiveDateTime, primitiveTime, primitiveDate,
 		primitiveHexBinary, primitiveBase64Binary, primitiveAnyURI, primitiveQName, primitiveNotation:
 		return ""
-	default:
 	}
 	return ""
 }

@@ -662,7 +662,6 @@ func derivationKindMask(kind derivationKind) DerivationMask {
 		return DerivationRestriction
 	case derivationKindNone:
 		return 0
-	default:
 	}
 	return 0
 }

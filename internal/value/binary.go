@@ -62,7 +62,6 @@ func parseBinaryValue(kind primitiveKind, normalized string, needs primitiveValu
 		primitiveGYearMonth, primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth,
 		primitiveAnyURI, primitiveQName, primitiveNotation:
 		return lexicalValue{}, errInvalidBinaryPrimitive
-	default:
 	}
 	return lexicalValue{}, errInvalidBinaryPrimitive
 }

@@ -29,7 +29,6 @@ func validateTemporalLexical[T byteText](kind primitiveKind, raw T) error {
 	case primitiveString, primitiveBoolean, primitiveDecimal, primitiveFloat, primitiveDouble, primitiveDuration,
 		primitiveHexBinary, primitiveBase64Binary, primitiveAnyURI, primitiveQName, primitiveNotation:
 		return errInvalidTemporalPrimitive
-	default:
 	}
 	return errInvalidTemporalPrimitive
 }
