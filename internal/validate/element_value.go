@@ -23,25 +23,12 @@ func (s *session) validateSimpleContent(f *frame, line, col int) (bool, error) {
 	}
 	typeID := f.simpleContent
 	rawText := s.doc.text[f.textStart:]
-	hasValueConstraint := f.textContent.HasValueConstraint()
+	constraint, constrained := f.textContent.ValueConstraint()
 	if typeID == schema.NoSimpleType {
-		if !hasValueConstraint {
+		if !constraint.Fixed() {
 			return false, nil
 		}
-		constraints, err := s.frameElementValueConstraints(f)
-		if err != nil {
-			return false, err
-		}
-		ctx := s.doc.context(line, col)
-		return false, validateNonSimpleFixedContent(ctx, f, constraints, rawText)
-	}
-	var constraints schema.ElementValueConstraints
-	if hasValueConstraint {
-		var err error
-		constraints, err = s.frameElementValueConstraints(f)
-		if err != nil {
-			return false, err
-		}
+		return false, validateNonSimpleFixedContent(s.doc.context(line, col), f, constraint.Value(), rawText)
 	}
 	identityTarget, identityErr := s.doc.identity.prepareElementValue(s.doc.depth())
 	if identityErr != nil {
@@ -53,42 +40,25 @@ func (s *session) validateSimpleContent(f *frame, line, col int) (bool, error) {
 	if !ok {
 		return false, xsderrors.InternalInvariant("simple content input metadata is invalid", nil)
 	}
-	if !needsIdentity && !hasValueConstraint {
+	if !needsIdentity && !constrained {
 		v, err := s.validateSimpleValueBytes(typeID, rawText, input, valueUse{target: identityTarget, input: input}.elementRequest())
 		if err != nil {
 			return false, simpleValueError(ctx, msgInvalidSimpleContent, err, s.limits.evaluation(&s.patternTotal))
 		}
 		return true, s.doc.identity.assessValue(ctx, identityTarget, v, nil)
 	}
-	if len(rawText) == 0 && hasValueConstraint {
-		constraint, present := constraints.FixedValue()
-		if !present {
-			constraint, present = constraints.DefaultValueConstraint()
-		}
-		if !present {
-			return false, xsderrors.InternalInvariant("element value constraint is missing", nil)
-		}
+	if len(rawText) == 0 && constrained {
 		// cvc-elt clause 5.1.2 validates the constraint against the actual
 		// type in the element's namespace scope, the reading recorded in
 		// docs/spec/INTERPRETATIONS.md. Only a value whose lexical mapping
 		// reads no namespace bindings can reuse the value compiled against
 		// the same type.
-		if constraints.OwnerType() == f.typ && !input.NeedsQName {
-			return true, s.doc.identity.assessValue(ctx, identityTarget, constraint.Value(), nil)
+		if constraint.OwnerType() == f.typ && !input.NeedsQName {
+			return true, s.doc.identity.assessValue(ctx, identityTarget, constraint.Value().Value(), nil)
 		}
-		return s.applyElementValueConstraint(ctx, typeID, constraint, identityTarget, input)
+		return s.applyElementValueConstraint(ctx, typeID, constraint.Value(), identityTarget, input)
 	}
-	return s.validateElementSimpleContentValue(ctx, typeID, rawText, constraints, identityTarget, input)
-}
-
-// frameElementValueConstraints reads the value constraints of the element of
-// f, whose text content has one.
-func (s *session) frameElementValueConstraints(f *frame) (schema.ElementValueConstraints, error) {
-	constraints, ok := s.rt.ElementValueConstraints(f.element)
-	if !ok {
-		return schema.ElementValueConstraints{}, xsderrors.InternalInvariant("element value constraint metadata is invalid", nil)
-	}
-	return constraints, nil
+	return s.validateElementSimpleContentValue(ctx, typeID, rawText, constraint, identityTarget, input)
 }
 
 func (s *session) applyElementValueConstraint(ctx startContext, typeID schema.SimpleTypeID, constraint schema.ValueConstraintRead, target identityValueTarget, input value.InputRequirements) (bool, error) {
@@ -101,13 +71,12 @@ func (s *session) applyElementValueConstraint(ctx startContext, typeID schema.Si
 	return true, s.doc.identity.assessValue(ctx, target, result, nil)
 }
 
-func (s *session) validateElementSimpleContentValue(ctx startContext, typeID schema.SimpleTypeID, rawText []byte, constraints schema.ElementValueConstraints, target identityValueTarget, input value.InputRequirements) (bool, error) {
-	_, fixed := constraints.FixedValue()
-	result, err := s.validateSimpleValueBytes(typeID, rawText, input, valueUse{target: target, input: input, fixed: fixed}.elementRequest())
+func (s *session) validateElementSimpleContentValue(ctx startContext, typeID schema.SimpleTypeID, rawText []byte, constraint schema.ElementValueConstraint, target identityValueTarget, input value.InputRequirements) (bool, error) {
+	result, err := s.validateSimpleValueBytes(typeID, rawText, input, valueUse{target: target, input: input, fixed: constraint.Fixed()}.elementRequest())
 	if err != nil {
 		return false, s.elementSimpleContentValueError(ctx, target, err)
 	}
-	return s.commitElementSimpleContentValue(ctx, result, constraints, target)
+	return s.commitElementSimpleContentValue(ctx, result, constraint, target)
 }
 
 func (s *session) elementSimpleContentValueError(ctx startContext, target identityValueTarget, err error) error {
@@ -117,10 +86,10 @@ func (s *session) elementSimpleContentValueError(ctx startContext, target identi
 	return simpleValueError(ctx, msgInvalidSimpleContent, err, s.limits.evaluation(&s.patternTotal))
 }
 
-func (s *session) commitElementSimpleContentValue(ctx startContext, result value.Value, constraints schema.ElementValueConstraints, target identityValueTarget) (bool, error) {
+func (s *session) commitElementSimpleContentValue(ctx startContext, result value.Value, constraint schema.ElementValueConstraint, target identityValueTarget) (bool, error) {
 	var mismatch error
-	if fixed, ok := constraints.FixedValue(); ok {
-		mismatch = fixedElementMismatch(ctx, result, fixed)
+	if constraint.Fixed() {
+		mismatch = fixedElementMismatch(ctx, result, constraint.Value())
 	}
 	return true, s.doc.identity.assessValue(ctx, target, result, mismatch)
 }
@@ -143,13 +112,9 @@ func fixedElementMismatch(ctx startContext, result value.Value, fixed schema.Val
 // children always conflict and empty text takes the constraint.
 func validateNonSimpleFixedContent(
 	ctx startContext, f *frame,
-	constraints schema.ElementValueConstraints,
+	fixed schema.ValueConstraintRead,
 	rawText []byte,
 ) error {
-	fixed, ok := constraints.FixedValue()
-	if !ok {
-		return nil
-	}
 	if f.hasChild {
 		return validation(ctx, xsderrors.CodeValidationElement, fixedChildContentMessage(fixed.DiagnosticText()))
 	}

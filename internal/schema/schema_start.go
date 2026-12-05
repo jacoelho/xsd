@@ -28,7 +28,7 @@ func (rt *Schema) ElementStart(id ElementID, start *TypeStart) (ElementStartInfo
 	if !ok {
 		return ElementStartInfo{}, false
 	}
-	return declaration, rt.startOfType(declaration.typ, declaration.Fixed, declaration.constrained, start)
+	return declaration, rt.startOfType(declaration.typ, declaration.constraint, start)
 }
 
 // TypeStart sets start to the start of an element assessed by typ, the
@@ -37,16 +37,16 @@ func (rt *Schema) ElementStart(id ElementID, start *TypeStart) (ElementStartInfo
 // governs. It reports false, leaving start unspecified, when typ or elem is
 // not published, or typ is a complex type without a published content model.
 func (rt *Schema) TypeStart(typ TypeID, elem ElementID, start *TypeStart) bool {
-	fixed, constrained, valid := rt.program.Elements.constraintFlags(elem)
+	constraint, valid := rt.program.Elements.valueConstraint(elem)
 	if !valid {
 		return false
 	}
-	return rt.startOfType(typ, fixed, constrained, start)
+	return rt.startOfType(typ, constraint, start)
 }
 
-func (rt *Schema) startOfType(typ TypeID, fixed, constrained bool, start *TypeStart) bool {
+func (rt *Schema) startOfType(typ TypeID, constraint *ElementValueConstraint, start *TypeStart) bool {
 	if id, ok := typ.simpleID(); ok {
-		return rt.simpleTypeStart(typ, id, fixed, constrained, start)
+		return rt.simpleTypeStart(typ, id, constraint, start)
 	}
 	id, ok := typ.complexID()
 	if !ok {
@@ -65,7 +65,7 @@ func (rt *Schema) startOfType(typ TypeID, fixed, constrained bool, start *TypeSt
 		Info: read.typeInfo(),
 		Frame: ElementFrameRead{
 			SimpleContent: NoSimpleType,
-			TextContent:   read.textContent(fixed, constrained),
+			TextContent:   read.textContent(constraint),
 			Content:       content,
 			AllWords:      allWords,
 		},
@@ -85,7 +85,7 @@ func (rt *Schema) startOfType(typ TypeID, fixed, constrained bool, start *TypeSt
 	return true
 }
 
-func (rt *Schema) simpleTypeStart(typ TypeID, id SimpleTypeID, fixed, constrained bool, start *TypeStart) bool {
+func (rt *Schema) simpleTypeStart(typ TypeID, id SimpleTypeID, constraint *ElementValueConstraint, start *TypeStart) bool {
 	unavailable, valid := rt.SimpleTypeUnavailable(id)
 	if !valid {
 		return false
@@ -95,7 +95,7 @@ func (rt *Schema) simpleTypeStart(typ TypeID, id SimpleTypeID, fixed, constraine
 		Info: TypeInfo{Unavailable: unavailable},
 		Frame: ElementFrameRead{
 			SimpleContent: id,
-			TextContent:   ElementTextContent{kind: contentSimple, fixed: fixed, constrained: constrained},
+			TextContent:   ElementTextContent{constraint: constraint, kind: contentSimple},
 		},
 		EmptyAttributesComplete: true,
 	}
@@ -115,12 +115,16 @@ func (rt *Schema) TypeDerivation(derived, base TypeID) (DerivationMask, bool) {
 // ElementStartInfo is the runtime-published data needed to start validating an
 // element declaration.
 type ElementStartInfo struct {
-	typ         TypeID
-	Block       DerivationMask
-	Abstract    bool
-	Nillable    bool
-	Fixed       bool
-	constrained bool
+	constraint *ElementValueConstraint
+	typ        TypeID
+	Block      DerivationMask
+	Abstract   bool
+	Nillable   bool
+}
+
+// HasFixedValue reports whether the declaration fixes the element's value.
+func (d ElementStartInfo) HasFixedValue() bool {
+	return d.constraint != nil && d.constraint.fixed
 }
 
 // TypeInfo is the runtime-published data needed to start validating a runtime
@@ -150,23 +154,22 @@ type TypeStart struct {
 // the Schema.
 //
 // SimpleContent is NoSimpleType when the effective type has no simple
-// content. TextContent carries the element declaration's default/fixed
-// constraint flags. Content is the initial child content-model state of a
+// content. TextContent carries the element declaration's value constraint.
+// Content is the initial child content-model state of a
 // complex type, which always has a content model, and zero for a simple type.
 // AllWords is the number of 64-bit all-group words Content needs.
 type ElementFrameRead struct {
-	SimpleContent SimpleTypeID
 	TextContent   ElementTextContent
+	SimpleContent SimpleTypeID
 	Content       ContentState
 	AllWords      int
 }
 
 // ElementTextContent summarizes whether character data is allowed in one
-// element frame.
+// element frame and the value constraint it is assessed against.
 type ElementTextContent struct {
-	kind        complexContentVariety
-	fixed       bool
-	constrained bool
+	constraint *ElementValueConstraint
+	kind       complexContentVariety
 }
 
 // AllowsMixedContent reports whether non-whitespace character data is allowed
@@ -185,10 +188,19 @@ func (c ElementTextContent) IsEmptyContent() bool {
 // HasFixedElementValue reports whether a fixed element constraint requires
 // retaining mixed character data for later comparison.
 func (c ElementTextContent) HasFixedElementValue() bool {
-	return c.fixed
+	return c.constraint != nil && c.constraint.fixed
 }
 
 // HasValueConstraint reports whether the element has a default or fixed value.
 func (c ElementTextContent) HasValueConstraint() bool {
-	return c.constrained
+	return c.constraint != nil
+}
+
+// ValueConstraint returns the value constraint of the element declaration
+// that governs the frame, if it has one.
+func (c ElementTextContent) ValueConstraint() (ElementValueConstraint, bool) {
+	if c.constraint == nil {
+		return ElementValueConstraint{}, false
+	}
+	return *c.constraint, true
 }

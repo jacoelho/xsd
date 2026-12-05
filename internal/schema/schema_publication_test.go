@@ -294,10 +294,10 @@ func TestComplexTypeReadDerivesValidationViews(t *testing.T) {
 	if typ, present := read.simpleContent(); typ != 5 || !present {
 		t.Fatalf("simpleContent() = %d, %v; want 5, true", typ, present)
 	}
-	for _, fixed := range []bool{false, true} {
-		wantText := ElementTextContent{kind: ct.ContentKind, fixed: fixed, constrained: fixed}
-		if got := read.textContent(fixed, fixed); got != wantText {
-			t.Fatalf("textContent(%v) = %+v, want %+v", fixed, got, wantText)
+	for _, constraint := range []*ElementValueConstraint{nil, {fixed: true}} {
+		wantText := ElementTextContent{constraint: constraint, kind: ct.ContentKind}
+		if got := read.textContent(constraint); got != wantText {
+			t.Fatalf("textContent(%+v) = %+v, want %+v", constraint, got, wantText)
 		}
 	}
 }

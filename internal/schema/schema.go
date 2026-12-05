@@ -127,10 +127,9 @@ func (r complexTypeRead) simpleContent() (SimpleTypeID, bool) {
 	return r.textType, true
 }
 
-func (r complexTypeRead) textContent(fixed, constrained bool) ElementTextContent {
+func (r complexTypeRead) textContent(constraint *ElementValueConstraint) ElementTextContent {
 	return ElementTextContent{
-		kind:        r.contentKind,
-		fixed:       fixed,
-		constrained: constrained,
+		constraint: constraint,
+		kind:       r.contentKind,
 	}
 }

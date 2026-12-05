@@ -94,8 +94,8 @@ func TestElementStartStartsTheDeclaredTypeUnderItsDeclaration(t *testing.T) {
 			t.Errorf("%s text content: fixed %v, constrained %v; want %v, %v",
 				test.local, text.HasFixedElementValue(), text.HasValueConstraint(), test.fixed, test.constrained)
 		}
-		if declaration.Fixed != test.fixed || declaration.constrained != test.constrained {
-			t.Errorf("%s declaration: fixed %v, constrained %v", test.local, declaration.Fixed, declaration.constrained)
+		if declaration.HasFixedValue() != test.fixed {
+			t.Errorf("%s declaration: fixed %v, want %v", test.local, declaration.HasFixedValue(), test.fixed)
 		}
 	}
 }

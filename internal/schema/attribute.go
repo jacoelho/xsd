@@ -170,7 +170,7 @@ func (u AttributeUseRead) slotKind(fields *attributeFieldObservers) attributeUse
 	switch {
 	case u.required:
 		return attributeSlotRequired
-	case !u.kind.present():
+	case u.constraint == nil:
 		return attributeSlotUnlisted
 	}
 	fieldObserves := fields.observe(u.name)
@@ -269,16 +269,11 @@ func (s *AttributeUseSetRead) DeclaredUse(name QName) (DeclaredAttributeUse, int
 	if use.name != name {
 		return DeclaredAttributeUse{}, -1, false
 	}
-	return DeclaredAttributeUse{typ: use.typ, facts: use.facts, fixed: use.kind == valueConstraintFixed}, int(slot), true
-}
-
-// FixedValue returns the fixed value of the declared use stored at slot, if
-// it has one.
-func (s *AttributeUseSetRead) FixedValue(slot int) (ValueConstraintRead, bool) {
-	if slot < 0 || slot >= len(s.uses) || s.uses[slot].kind != valueConstraintFixed {
-		return ValueConstraintRead{}, false
+	declared := DeclaredAttributeUse{typ: use.typ, facts: use.facts}
+	if use.fixed {
+		declared.fixed = use.constraint
 	}
-	return *s.uses[slot].constraint, true
+	return declared, int(slot), true
 }
 
 // Wildcard returns the attribute wildcard attached to the set.
@@ -328,13 +323,14 @@ func (s *AttributeUseSetRead) AbsentValueSlots(fieldsPending bool) AttributeUseS
 // use without exposing compiler-owned storage. A derived type holds a record
 // for every use it inherits, one MaxSchemaDependencySteps step each, so the
 // record holds what an attribute occurrence reads and a pointer to the rest:
-// constraint is nil exactly when kind is valueConstraintNone.
+// constraint is nil when the use has no value constraint, and fixed tells a
+// fixed constraint from a default.
 type AttributeUseRead struct {
 	constraint *ValueConstraintRead
 	name       QName
 	typ        SimpleTypeID
 	required   bool
-	kind       valueConstraintKind
+	fixed      bool
 	facts      attributeTypeFacts
 }
 
@@ -387,9 +383,9 @@ func newAttributeTypeFacts(input value.InputRequirements, unavailable bool) attr
 // for every occurrence of the attribute. AttributeUseSetRead reads the rest of
 // the use by its slot.
 type DeclaredAttributeUse struct {
+	fixed *ValueConstraintRead
 	typ   SimpleTypeID
 	facts attributeTypeFacts
-	fixed bool
 }
 
 // TypeID returns the simple type used to validate the attribute.
@@ -416,10 +412,12 @@ func (u DeclaredAttributeUse) InputRequirements() value.InputRequirements {
 	}
 }
 
-// HasFixedValue reports whether the use fixes the attribute's value;
-// AttributeUseSetRead.FixedValue returns it.
-func (u DeclaredAttributeUse) HasFixedValue() bool {
-	return u.fixed
+// FixedValue returns the value the use fixes, if it fixes one.
+func (u DeclaredAttributeUse) FixedValue() (ValueConstraintRead, bool) {
+	if u.fixed == nil {
+		return ValueConstraintRead{}, false
+	}
+	return *u.fixed, true
 }
 
 // newAttributeUseRead returns an immutable validation read projection for one
@@ -435,11 +433,11 @@ func newAttributeUseRead(names *nameTable, use attributeUse, constraints publish
 	read := AttributeUseRead{
 		name:     use.Name,
 		typ:      use.Type,
-		kind:     use.ValueConstraint.kind(),
 		required: use.Required,
 	}
 	if use.ValueConstraint != nil {
 		read.constraint = constraints.read(use.ValueConstraint)
+		read.fixed = use.ValueConstraint.Fixed
 	}
 	return read
 }
@@ -452,7 +450,7 @@ func (u AttributeUseRead) Name() QName {
 // AbsentValueConstraint returns the fixed/default value applied when the
 // attribute is absent.
 func (u AttributeUseRead) AbsentValueConstraint() (ValueConstraintRead, bool) {
-	if !u.kind.present() {
+	if u.constraint == nil {
 		return ValueConstraintRead{}, false
 	}
 	return *u.constraint, true

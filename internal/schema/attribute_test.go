@@ -178,19 +178,14 @@ func TestAttributeUseSetRead(t *testing.T) {
 			t.Fatalf("UseAt(%d) = %+v, %v; want zero, false", slot, got, ok)
 		}
 	}
-	if got, slot, found := set.DeclaredUse(firstName); !found || slot != 0 || got.HasFixedValue() {
+	if got, slot, found := set.DeclaredUse(firstName); !found || slot != 0 || hasFixedValue(got) {
 		t.Fatalf("DeclaredUse(first) = %+v slot %d %v, want first slot 0", got, slot, found)
 	}
-	if got, slot, found := set.DeclaredUse(secondName); !found || slot != 1 || got.HasFixedValue() {
+	if got, slot, found := set.DeclaredUse(secondName); !found || slot != 1 || hasFixedValue(got) {
 		t.Fatalf("DeclaredUse(second) = %+v slot %d %v, want second slot 1 without a fixed value", got, slot, found)
 	}
 	if got, slot, ok := set.DeclaredUse(QName{local: 99}); ok || slot != -1 || got != (DeclaredAttributeUse{}) {
 		t.Fatalf("DeclaredUse(missing) = %+v slot %d %v, want zero -1 false", got, slot, ok)
-	}
-	for _, slot := range []int{-1, 0, 1, 2} {
-		if got, ok := set.FixedValue(slot); ok || got != (ValueConstraintRead{}) {
-			t.Fatalf("FixedValue(%d) = %+v, %v; want zero, false", slot, got, ok)
-		}
 	}
 
 	requiredSlots := slices.Collect(set.RequiredSlots().All())
@@ -575,4 +570,9 @@ func validAttributeUseSet(first, second QName) attributeUseSet {
 		},
 		Wildcard: NoWildcard,
 	}
+}
+
+func hasFixedValue(use DeclaredAttributeUse) bool {
+	_, fixed := use.FixedValue()
+	return fixed
 }
