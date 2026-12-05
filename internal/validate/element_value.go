@@ -65,17 +65,18 @@ func (s *session) validateSimpleContent(f *frame, line, col int) (bool, error) {
 		if !present {
 			constraint, present = constraints.DefaultValueConstraint()
 		}
-		if present {
-			// cvc-elt clause 5.1.2 validates the constraint against the actual
-			// type in the element's namespace scope, the reading recorded in
-			// docs/spec/INTERPRETATIONS.md. Only a value whose lexical mapping
-			// reads no namespace bindings can reuse the value compiled against
-			// the same type.
-			if constraints.OwnerType() == f.typ && !input.NeedsQName {
-				return true, s.doc.identity.assessValue(ctx, identityTarget, constraint.Value(), nil)
-			}
-			return s.applyElementValueConstraint(ctx, typeID, constraint, identityTarget, input)
+		if !present {
+			return false, xsderrors.InternalInvariant("element value constraint is missing", nil)
 		}
+		// cvc-elt clause 5.1.2 validates the constraint against the actual
+		// type in the element's namespace scope, the reading recorded in
+		// docs/spec/INTERPRETATIONS.md. Only a value whose lexical mapping
+		// reads no namespace bindings can reuse the value compiled against
+		// the same type.
+		if constraints.OwnerType() == f.typ && !input.NeedsQName {
+			return true, s.doc.identity.assessValue(ctx, identityTarget, constraint.Value(), nil)
+		}
+		return s.applyElementValueConstraint(ctx, typeID, constraint, identityTarget, input)
 	}
 	return s.validateElementSimpleContentValue(ctx, typeID, rawText, constraints, identityTarget, input)
 }
