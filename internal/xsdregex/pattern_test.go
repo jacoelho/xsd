@@ -128,10 +128,10 @@ func TestMatchBytes(t *testing.T) {
 	}
 }
 
-func TestShortLinearMatchesDoNotAllocate(t *testing.T) {
+func TestShortRunLengthMatchesDoNotAllocate(t *testing.T) {
 	pattern := mustCompileWithoutDFA(t, `[A-Z]{2}\d{4}`)
-	if pattern.mode != modeLinear {
-		t.Fatalf("precondition: runner %s, want linear", modeName(pattern))
+	if pattern.mode != modeRunLength {
+		t.Fatalf("precondition: runner %s, want run-length", modeName(pattern))
 	}
 	for _, input := range []string{"AB1234", "AB12345"} {
 		t.Run(input, func(t *testing.T) {

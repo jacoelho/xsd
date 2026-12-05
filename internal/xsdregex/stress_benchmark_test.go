@@ -89,7 +89,7 @@ func TestStressCasesCoverEveryRunner(t *testing.T) {
 		}
 		covered[runner] = true
 	}
-	for _, runner := range []string{"dfa", "linear", "bitset", "general", "general with counters"} {
+	for _, runner := range []string{"dfa", "run-length", "bitset", "general", "general with counters"} {
 		if !covered[runner] {
 			t.Errorf("no stress case runs the %s runner", runner)
 		}

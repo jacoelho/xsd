@@ -17,7 +17,7 @@ type scratchCase struct {
 var scratchCases = []scratchCase{
 	{name: "general", source: `(a|b)*a(a|b){70}`, input: strings.Repeat("ab", 150), runner: "general"},
 	{name: "counted", source: `(a|ab){1,60}x`, input: strings.Repeat("a", 30) + "x", runner: "general", counted: true},
-	{name: "run-length", source: `[a-c]{1,9000}`, input: strings.Repeat("abc", 100), runner: "linear"},
+	{name: "run-length", source: `[a-c]{1,9000}`, input: strings.Repeat("abc", 100), runner: "run-length"},
 }
 
 func (c scratchCase) compile(tb testing.TB) *Pattern {
@@ -85,7 +85,7 @@ func TestScratchResetKeepsPatternSizedStorage(t *testing.T) {
 
 func TestScratchResetReleasesInputSizedStorageAboveItsBound(t *testing.T) {
 	for _, c := range scratchCases {
-		if c.runner != "linear" {
+		if c.runner != "run-length" {
 			continue
 		}
 		var scratch Scratch

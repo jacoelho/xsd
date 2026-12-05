@@ -5,8 +5,8 @@ package xsdregex
 // Pattern instances are immutable and can be matched concurrently when each
 // call has its own Scratch value.
 type Scratch struct {
-	linear linearScratch
-	nfa    nfaScratch
+	runLength runLengthScratch
+	nfa       nfaScratch
 }
 
 // Reset releases the storage sized by an input longer than maxRetainedRunes
@@ -21,5 +21,5 @@ type Scratch struct {
 // state and three thread lists of 8 bytes per tracked state, which grow by
 // appending). docs/RESOURCE_LIMITS.md publishes the bound.
 func (s *Scratch) Reset(maxRetainedRunes int) {
-	s.linear.reset(maxRetainedRunes)
+	s.runLength.reset(maxRetainedRunes)
 }

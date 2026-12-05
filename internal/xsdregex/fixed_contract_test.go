@@ -51,8 +51,8 @@ func TestFixedPatternLanguageAndReuse(t *testing.T) {
 func TestFixedPatternResourceBoundaries(t *testing.T) {
 	t.Parallel()
 	pattern := mustCompileWithoutDFA(t, `[A-Z]{2}\d{4}`)
-	if pattern.mode != modeLinear {
-		t.Fatalf("precondition: runner %s, want linear", modeName(pattern))
+	if pattern.mode != modeRunLength {
+		t.Fatalf("precondition: runner %s, want run-length", modeName(pattern))
 	}
 	for _, test := range []struct {
 		input, failure string
@@ -88,8 +88,8 @@ func TestFixedPatternResourceBoundaries(t *testing.T) {
 func TestFixedPatternLongScratchAndLiteralBudget(t *testing.T) {
 	t.Parallel()
 	pattern := mustCompileWithoutDFA(t, `[A-Z]{129}`)
-	if pattern.mode != modeLinear {
-		t.Fatalf("precondition: runner %s, want linear", modeName(pattern))
+	if pattern.mode != modeRunLength {
+		t.Fatalf("precondition: runner %s, want run-length", modeName(pattern))
 	}
 	input := strings.Repeat("A", 129)
 	var reused Scratch

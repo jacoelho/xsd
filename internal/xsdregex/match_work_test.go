@@ -8,7 +8,7 @@ import (
 )
 
 // The unit definition is documented on MatchOptions: one unit per input byte,
-// plus NFA transition, closure, and linear row work. These tests state the
+// plus NFA transition, closure, and run-length row work. These tests state the
 // observable contract of that definition; they do not pin exact NFA costs
 // except where a derivation is given.
 

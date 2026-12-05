@@ -1073,7 +1073,7 @@ building the pattern's sets and on its table attempt, kept or abandoned, and
 distinct pattern texts against `MaxSchemaPatternAnalysisSteps`.
 Per-pattern bounds do not bound aggregate memory either. `Pattern.RetainedBytes` is
 the admitted measure: an estimate covering the table and its alphabet, or
-instructions or linear atoms with their ASCII membership bits and the closure
+instructions or run-length atoms with their ASCII membership bits and the closure
 bitsets of the mode that retains them, the source and the character ranges, weighted by byte constants that tests keep at
 least `unsafe.Sizeof` of what they estimate. Every retained slice is charged by
 capacity and built at its length (`TestRetainedSlicesCarryNoAppendSlack`),
