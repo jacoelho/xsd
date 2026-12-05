@@ -74,7 +74,7 @@ func formatXMLData(input string) formatResponse {
 	}
 
 	var out strings.Builder
-	if err := format.XMLWithOptions(&out, input, format.Options{MaxOutputBytes: maxFormattedXMLBytes}); err != nil {
+	if err := format.XML(&out, input, format.Options{MaxOutputBytes: maxFormattedXMLBytes}); err != nil {
 		return formatFailure(err.Error())
 	}
 	return formatResponse{Status: statusOK, XML: out.String()}

@@ -189,9 +189,9 @@ func TestMaxBytesWriterAccountsActualBytesBeforeNextLimit(t *testing.T) {
 
 func TestFormatXMLIndentsElements(t *testing.T) {
 	var out strings.Builder
-	err := XMLWithOptions(&out, `<root><item id="1"><name>A &amp; B</name></item><empty/></root>`, Options{})
+	err := XML(&out, `<root><item id="1"><name>A &amp; B</name></item><empty/></root>`, Options{})
 	if err != nil {
-		t.Fatalf("XMLWithOptions() error = %v", err)
+		t.Fatalf("XML() error = %v", err)
 	}
 
 	const want = `<root>
@@ -201,22 +201,22 @@ func TestFormatXMLIndentsElements(t *testing.T) {
   <empty></empty>
 </root>`
 	if out.String() != want {
-		t.Fatalf("XMLWithOptions() =\n%s\nwant\n%s", out.String(), want)
+		t.Fatalf("XML() =\n%s\nwant\n%s", out.String(), want)
 	}
 }
 
 func TestFormatXMLPreservesWhitespaceOnlyText(t *testing.T) {
 	var out strings.Builder
-	err := XMLWithOptions(&out, `<root><v> </v></root>`, Options{})
+	err := XML(&out, `<root><v> </v></root>`, Options{})
 	if err != nil {
-		t.Fatalf("XMLWithOptions() error = %v", err)
+		t.Fatalf("XML() error = %v", err)
 	}
 
 	const want = `<root>
   <v> </v>
 </root>`
 	if out.String() != want {
-		t.Fatalf("XMLWithOptions() =\n%s\nwant\n%s", out.String(), want)
+		t.Fatalf("XML() =\n%s\nwant\n%s", out.String(), want)
 	}
 }
 
@@ -241,13 +241,13 @@ func TestFormatXMLReportsUnsupportedFeaturesWithTheReaderText(t *testing.T) {
 			t.Parallel()
 
 			var out strings.Builder
-			err := XMLWithOptions(&out, tt.input, Options{})
+			err := XML(&out, tt.input, Options{})
 			requireReaderText(t, err, tt.input)
 			if feature, ok := xmlstream.UnsupportedFeatureOf(err); !ok || feature != tt.feature {
-				t.Fatalf("XMLWithOptions() error = %v, unsupported feature = %v, %v; want %v", err, feature, ok, tt.feature)
+				t.Fatalf("XML() error = %v, unsupported feature = %v, %v; want %v", err, feature, ok, tt.feature)
 			}
 			if out.Len() != 0 {
-				t.Fatalf("XMLWithOptions() wrote %q before rejecting the input", out.String())
+				t.Fatalf("XML() wrote %q before rejecting the input", out.String())
 			}
 		})
 	}
@@ -257,42 +257,42 @@ func TestFormatXMLKeepsLineBreakOnlyLeafTextInline(t *testing.T) {
 	t.Parallel()
 
 	var out strings.Builder
-	if err := XMLWithOptions(&out, "<root><v>\n</v></root>", Options{}); err != nil {
-		t.Fatalf("XMLWithOptions() error = %v", err)
+	if err := XML(&out, "<root><v>\n</v></root>", Options{}); err != nil {
+		t.Fatalf("XML() error = %v", err)
 	}
 	const want = "<root>\n  <v>&#xA;</v>\n</root>"
 	if out.String() != want {
-		t.Fatalf("XMLWithOptions() = %q, want %q", out.String(), want)
+		t.Fatalf("XML() = %q, want %q", out.String(), want)
 	}
 }
 
 func TestFormatXMLDoesNotIndentMixedContent(t *testing.T) {
 	var out strings.Builder
-	err := XMLWithOptions(&out, `<p><b>bold</b>tail</p>`, Options{})
+	err := XML(&out, `<p><b>bold</b>tail</p>`, Options{})
 	if err != nil {
-		t.Fatalf("XMLWithOptions() error = %v", err)
+		t.Fatalf("XML() error = %v", err)
 	}
 	if out.String() != `<p><b>bold</b>tail</p>` {
-		t.Fatalf("XMLWithOptions() = %q", out.String())
+		t.Fatalf("XML() = %q", out.String())
 	}
 }
 
 func TestFormatXMLPreservesInlineWhitespaceBetweenElements(t *testing.T) {
 	var out strings.Builder
-	err := XMLWithOptions(&out, `<p><b>bold</b> <i>it</i></p>`, Options{})
+	err := XML(&out, `<p><b>bold</b> <i>it</i></p>`, Options{})
 	if err != nil {
-		t.Fatalf("XMLWithOptions() error = %v", err)
+		t.Fatalf("XML() error = %v", err)
 	}
 	if out.String() != `<p><b>bold</b> <i>it</i></p>` {
-		t.Fatalf("XMLWithOptions() = %q", out.String())
+		t.Fatalf("XML() = %q", out.String())
 	}
 }
 
 func TestFormatXMLReindentsLineBreakWhitespaceBetweenElements(t *testing.T) {
 	var out strings.Builder
-	err := XMLWithOptions(&out, "<root>\n<a></a>\n<b></b>\n</root>", Options{})
+	err := XML(&out, "<root>\n<a></a>\n<b></b>\n</root>", Options{})
 	if err != nil {
-		t.Fatalf("XMLWithOptions() error = %v", err)
+		t.Fatalf("XML() error = %v", err)
 	}
 
 	const want = `<root>
@@ -300,31 +300,31 @@ func TestFormatXMLReindentsLineBreakWhitespaceBetweenElements(t *testing.T) {
   <b></b>
 </root>`
 	if out.String() != want {
-		t.Fatalf("XMLWithOptions() =\n%s\nwant\n%s", out.String(), want)
+		t.Fatalf("XML() =\n%s\nwant\n%s", out.String(), want)
 	}
 }
 
 func TestFormatXMLPreservesSpaceWhitespaceBetweenElements(t *testing.T) {
 	var out strings.Builder
-	err := XMLWithOptions(&out, `<root> <a></a> </root>`, Options{})
+	err := XML(&out, `<root> <a></a> </root>`, Options{})
 	if err != nil {
-		t.Fatalf("XMLWithOptions() error = %v", err)
+		t.Fatalf("XML() error = %v", err)
 	}
 
 	const want = `<root> <a></a> </root>`
 	if out.String() != want {
-		t.Fatalf("XMLWithOptions() =\n%s\nwant\n%s", out.String(), want)
+		t.Fatalf("XML() =\n%s\nwant\n%s", out.String(), want)
 	}
 }
 
 func TestFormatXMLPreservesXMLSpace(t *testing.T) {
 	var out strings.Builder
-	err := XMLWithOptions(&out, `<root xml:space="preserve"> <a> x </a> </root>`, Options{})
+	err := XML(&out, `<root xml:space="preserve"> <a> x </a> </root>`, Options{})
 	if err != nil {
-		t.Fatalf("XMLWithOptions() error = %v", err)
+		t.Fatalf("XML() error = %v", err)
 	}
 	if out.String() != `<root xml:space="preserve"> <a> x </a> </root>` {
-		t.Fatalf("XMLWithOptions() = %q", out.String())
+		t.Fatalf("XML() = %q", out.String())
 	}
 }
 
@@ -362,11 +362,11 @@ func TestFormatXMLKeepsAPreservedSubtreeWhateverXMLSpaceItsDescendantsSay(t *tes
 			t.Parallel()
 
 			var out strings.Builder
-			if err := XMLWithOptions(&out, tt.input, Options{}); err != nil {
-				t.Fatalf("XMLWithOptions() error = %v", err)
+			if err := XML(&out, tt.input, Options{}); err != nil {
+				t.Fatalf("XML() error = %v", err)
 			}
 			if out.String() != tt.want {
-				t.Fatalf("XMLWithOptions() = %q, want %q", out.String(), tt.want)
+				t.Fatalf("XML() = %q, want %q", out.String(), tt.want)
 			}
 		})
 	}
@@ -374,35 +374,35 @@ func TestFormatXMLKeepsAPreservedSubtreeWhateverXMLSpaceItsDescendantsSay(t *tes
 
 func TestFormatXMLUsesLexicalXMLSpaceBeforeNamespaceAdmission(t *testing.T) {
 	var out strings.Builder
-	err := XMLWithOptions(&out, "<root xml:space=\"preserve\">\n  <a/>\n</root>", Options{})
+	err := XML(&out, "<root xml:space=\"preserve\">\n  <a/>\n</root>", Options{})
 	if err != nil {
-		t.Fatalf("XMLWithOptions() error = %v", err)
+		t.Fatalf("XML() error = %v", err)
 	}
 	const want = "<root xml:space=\"preserve\">&#xA;  <a></a>&#xA;</root>"
 	if out.String() != want {
-		t.Fatalf("XMLWithOptions() = %q, want %q", out.String(), want)
+		t.Fatalf("XML() = %q, want %q", out.String(), want)
 	}
 }
 
 func TestFormatXMLEscapesAttributeWhitespace(t *testing.T) {
 	var out strings.Builder
-	err := XMLWithOptions(&out, `<root a="x&#10;y&#13;z&#9;w"/>`, Options{})
+	err := XML(&out, `<root a="x&#10;y&#13;z&#9;w"/>`, Options{})
 	if err != nil {
-		t.Fatalf("XMLWithOptions() error = %v", err)
+		t.Fatalf("XML() error = %v", err)
 	}
 	if out.String() != `<root a="x&#10;y&#13;z&#9;w"></root>` {
-		t.Fatalf("XMLWithOptions() = %q", out.String())
+		t.Fatalf("XML() = %q", out.String())
 	}
 }
 
 func TestFormatXMLEscapesAttributePredefinedEntities(t *testing.T) {
 	var out strings.Builder
-	err := XMLWithOptions(&out, `<root a="&amp;&lt;&quot;"/>`, Options{})
+	err := XML(&out, `<root a="&amp;&lt;&quot;"/>`, Options{})
 	if err != nil {
-		t.Fatalf("XMLWithOptions() error = %v", err)
+		t.Fatalf("XML() error = %v", err)
 	}
 	if out.String() != `<root a="&amp;&lt;&quot;"></root>` {
-		t.Fatalf("XMLWithOptions() = %q", out.String())
+		t.Fatalf("XML() = %q", out.String())
 	}
 }
 
@@ -438,11 +438,11 @@ func TestFormatXMLNormalizesAttributeSourceSpans(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			var out strings.Builder
-			if err := XMLWithOptions(&out, tt.input, Options{}); err != nil {
-				t.Fatalf("XMLWithOptions() error = %v", err)
+			if err := XML(&out, tt.input, Options{}); err != nil {
+				t.Fatalf("XML() error = %v", err)
 			}
 			if out.String() != tt.want {
-				t.Fatalf("XMLWithOptions() = %q, want %q", out.String(), tt.want)
+				t.Fatalf("XML() = %q, want %q", out.String(), tt.want)
 			}
 		})
 	}
@@ -450,29 +450,29 @@ func TestFormatXMLNormalizesAttributeSourceSpans(t *testing.T) {
 
 func TestFormatXMLPreservesNamespaceDeclarations(t *testing.T) {
 	var out strings.Builder
-	err := XMLWithOptions(&out, `<?xml version="1.0"?>
+	err := XML(&out, `<?xml version="1.0"?>
 <x:books xmlns:x="urn:books"><book id="bk001"/></x:books>`, Options{})
 
 	if err != nil {
-		t.Fatalf("XMLWithOptions() error = %v", err)
+		t.Fatalf("XML() error = %v", err)
 	}
 
 	const want = `<x:books xmlns:x="urn:books">
   <book id="bk001"></book>
 </x:books>`
 	if out.String() != want {
-		t.Fatalf("XMLWithOptions() =\n%s\nwant\n%s", out.String(), want)
+		t.Fatalf("XML() =\n%s\nwant\n%s", out.String(), want)
 	}
 }
 
 func TestFormatXMLStripsUTF8BOM(t *testing.T) {
 	var out strings.Builder
-	err := XMLWithOptions(&out, "\xef\xbb\xbf<root/>", Options{})
+	err := XML(&out, "\xef\xbb\xbf<root/>", Options{})
 	if err != nil {
-		t.Fatalf("XMLWithOptions() error = %v", err)
+		t.Fatalf("XML() error = %v", err)
 	}
 	if out.String() != `<root></root>` {
-		t.Fatalf("XMLWithOptions() = %q", out.String())
+		t.Fatalf("XML() = %q", out.String())
 	}
 }
 
@@ -503,11 +503,11 @@ func TestFormatXMLEscapesTextCharactersWrittenLiterallyAndByReference(t *testing
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var out strings.Builder
-			if err := XMLWithOptions(&out, "<root>"+tt.text+"</root>", Options{}); err != nil {
-				t.Fatalf("XMLWithOptions() error = %v", err)
+			if err := XML(&out, "<root>"+tt.text+"</root>", Options{}); err != nil {
+				t.Fatalf("XML() error = %v", err)
 			}
 			if want := "<root>" + tt.want + "</root>"; out.String() != want {
-				t.Fatalf("XMLWithOptions() = %q, want %q", out.String(), want)
+				t.Fatalf("XML() = %q, want %q", out.String(), want)
 			}
 			var decoded struct {
 				Text string `xml:",chardata"`
@@ -547,12 +547,12 @@ func TestFormatXMLKeepsCDATASectionsAndNormalizesTheirLineEndings(t *testing.T) 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var out strings.Builder
-			err := XMLWithOptions(&out, "<root><![CDATA["+tt.content+"]]></root>", Options{})
+			err := XML(&out, "<root><![CDATA["+tt.content+"]]></root>", Options{})
 			if err != nil {
-				t.Fatalf("XMLWithOptions() error = %v", err)
+				t.Fatalf("XML() error = %v", err)
 			}
 			if want := "<root><![CDATA[" + tt.want + "]]></root>"; out.String() != want {
-				t.Fatalf("XMLWithOptions() wrote %d bytes, want %d; head %.40q", out.Len(), len(want), out.String())
+				t.Fatalf("XML() wrote %d bytes, want %d; head %.40q", out.Len(), len(want), out.String())
 			}
 		})
 	}
@@ -562,12 +562,12 @@ func TestFormatXMLPreservesLargeCDATASourceSpans(t *testing.T) {
 	content := strings.Repeat("x", 64*1024+17)
 	input := "<root><![CDATA[" + content + "]]></root>"
 	var out strings.Builder
-	if err := XMLWithOptions(&out, input, Options{}); err != nil {
-		t.Fatalf("XMLWithOptions() error = %v", err)
+	if err := XML(&out, input, Options{}); err != nil {
+		t.Fatalf("XML() error = %v", err)
 	}
 	want := "<root><![CDATA[" + content + "]]></root>"
 	if out.String() != want {
-		t.Fatalf("XMLWithOptions() length = %d, want %d", out.Len(), len(want))
+		t.Fatalf("XML() length = %d, want %d", out.Len(), len(want))
 	}
 }
 
@@ -575,31 +575,31 @@ func TestFormatXMLDecodesEntityAtInputBufferBoundary(t *testing.T) {
 	value := strings.Repeat("x", 64*1024-32) + "&amp;y"
 	input := `<root value="` + value + `"/>`
 	var out strings.Builder
-	if err := XMLWithOptions(&out, input, Options{}); err != nil {
-		t.Fatalf("XMLWithOptions() error = %v", err)
+	if err := XML(&out, input, Options{}); err != nil {
+		t.Fatalf("XML() error = %v", err)
 	}
 	want := `<root value="` + strings.Repeat("x", 64*1024-32) + `&amp;y"></root>`
 	if out.String() != want {
-		t.Fatalf("XMLWithOptions() output mismatch at entity boundary")
+		t.Fatalf("XML() output mismatch at entity boundary")
 	}
 }
 
 func TestFormatXMLNormalizesCommentAndProcessingInstructionLineEndings(t *testing.T) {
 	var out strings.Builder
-	err := XMLWithOptions(&out, "<root><!--a\rb--><?p a\r\nb?></root>", Options{})
+	err := XML(&out, "<root><!--a\rb--><?p a\r\nb?></root>", Options{})
 	if err != nil {
-		t.Fatalf("XMLWithOptions() error = %v", err)
+		t.Fatalf("XML() error = %v", err)
 	}
 	if out.String() != "<root><!--a\nb--><?p a\nb?></root>" {
-		t.Fatalf("XMLWithOptions() = %q", out.String())
+		t.Fatalf("XML() = %q", out.String())
 	}
 }
 
 func TestFormatXMLPreservesProcessingInstructions(t *testing.T) {
 	var out strings.Builder
-	err := XMLWithOptions(&out, `<?xml version="1.0"?><?xml-stylesheet type="text/xsl" href="style.xsl"?><root><?pi data?><v>1</v></root><?tail?>`, Options{})
+	err := XML(&out, `<?xml version="1.0"?><?xml-stylesheet type="text/xsl" href="style.xsl"?><root><?pi data?><v>1</v></root><?tail?>`, Options{})
 	if err != nil {
-		t.Fatalf("XMLWithOptions() error = %v", err)
+		t.Fatalf("XML() error = %v", err)
 	}
 
 	const want = `<?xml-stylesheet type="text/xsl" href="style.xsl"?>
@@ -609,7 +609,7 @@ func TestFormatXMLPreservesProcessingInstructions(t *testing.T) {
 </root>
 <?tail?>`
 	if out.String() != want {
-		t.Fatalf("XMLWithOptions() =\n%s\nwant\n%s", out.String(), want)
+		t.Fatalf("XML() =\n%s\nwant\n%s", out.String(), want)
 	}
 }
 
@@ -629,12 +629,12 @@ func TestFormatXMLRejectsMalformedProcessingInstructions(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var out strings.Builder
-			err := XMLWithOptions(&out, tt.input, Options{})
+			err := XML(&out, tt.input, Options{})
 			if err == nil {
-				t.Fatal("XMLWithOptions() succeeded")
+				t.Fatal("XML() succeeded")
 			}
 			if !strings.Contains(err.Error(), tt.want) {
-				t.Fatalf("XMLWithOptions() error = %v, want %q", err, tt.want)
+				t.Fatalf("XML() error = %v, want %q", err, tt.want)
 			}
 		})
 	}
@@ -642,46 +642,46 @@ func TestFormatXMLRejectsMalformedProcessingInstructions(t *testing.T) {
 
 func TestFormatXMLRejectsDuplicateAttributes(t *testing.T) {
 	var out strings.Builder
-	err := XMLWithOptions(&out, `<root a="1" a="2"/>`, Options{})
+	err := XML(&out, `<root a="1" a="2"/>`, Options{})
 	if err == nil {
-		t.Fatal("XMLWithOptions() succeeded")
+		t.Fatal("XML() succeeded")
 	}
 	if !strings.Contains(err.Error(), "duplicate attribute") {
-		t.Fatalf("XMLWithOptions() error = %v", err)
+		t.Fatalf("XML() error = %v", err)
 	}
 }
 
 func TestFormatXMLRejectsExpandedDuplicateAttributes(t *testing.T) {
 	var out strings.Builder
-	err := XMLWithOptions(&out, `<root xmlns:a="urn:x" xmlns:b="urn:x" a:id="1" b:id="2"/>`, Options{})
+	err := XML(&out, `<root xmlns:a="urn:x" xmlns:b="urn:x" a:id="1" b:id="2"/>`, Options{})
 	if err == nil {
-		t.Fatal("XMLWithOptions() succeeded")
+		t.Fatal("XML() succeeded")
 	}
 	if !strings.Contains(err.Error(), `duplicate attribute "{urn:x}id"`) {
-		t.Fatalf("XMLWithOptions() error = %v", err)
+		t.Fatalf("XML() error = %v", err)
 	}
 }
 
 func TestFormatXMLKeepsRelativeNamespaceAttributeDistinctFromDeclaration(t *testing.T) {
 	var out strings.Builder
-	err := XMLWithOptions(&out, `<root xmlns:p="xmlns" p:value="v"/>`, Options{})
+	err := XML(&out, `<root xmlns:p="xmlns" p:value="v"/>`, Options{})
 	if err != nil {
-		t.Fatalf("XMLWithOptions() error = %v", err)
+		t.Fatalf("XML() error = %v", err)
 	}
 	const want = `<root xmlns:p="xmlns" p:value="v"></root>`
 	if out.String() != want {
-		t.Fatalf("XMLWithOptions() = %q, want %q", out.String(), want)
+		t.Fatalf("XML() = %q, want %q", out.String(), want)
 	}
 }
 
 func TestFormatXMLRejectsDuplicateNamespaceDeclarations(t *testing.T) {
 	var out strings.Builder
-	err := XMLWithOptions(&out, `<root xmlns:a="urn:x" xmlns:a="urn:y"/>`, Options{})
+	err := XML(&out, `<root xmlns:a="urn:x" xmlns:a="urn:y"/>`, Options{})
 	if err == nil {
-		t.Fatal("XMLWithOptions() succeeded")
+		t.Fatal("XML() succeeded")
 	}
 	if !strings.Contains(err.Error(), "duplicate attribute") {
-		t.Fatalf("XMLWithOptions() error = %v", err)
+		t.Fatalf("XML() error = %v", err)
 	}
 }
 
@@ -697,23 +697,23 @@ func TestFormatXMLRejectsLargeDuplicateAttributes(t *testing.T) {
 	}
 	input.WriteString(` a39="dup"/>`)
 	var out strings.Builder
-	err := XMLWithOptions(&out, input.String(), Options{})
+	err := XML(&out, input.String(), Options{})
 	if err == nil {
-		t.Fatal("XMLWithOptions() succeeded")
+		t.Fatal("XML() succeeded")
 	}
 	if !strings.Contains(err.Error(), `duplicate attribute "a39"`) {
-		t.Fatalf("XMLWithOptions() error = %v", err)
+		t.Fatalf("XML() error = %v", err)
 	}
 }
 
 func TestFormatXMLRejectsUnboundAttributePrefix(t *testing.T) {
 	var out strings.Builder
-	err := XMLWithOptions(&out, `<root p:id="1"/>`, Options{})
+	err := XML(&out, `<root p:id="1"/>`, Options{})
 	if err == nil {
-		t.Fatal("XMLWithOptions() succeeded")
+		t.Fatal("XML() succeeded")
 	}
 	if !strings.Contains(err.Error(), `unbound namespace prefix "p"`) {
-		t.Fatalf("XMLWithOptions() error = %v", err)
+		t.Fatalf("XML() error = %v", err)
 	}
 }
 
@@ -725,7 +725,7 @@ func TestFormatXMLRejectsCDATAOutsideRoot(t *testing.T) {
 	} {
 		t.Run(input, func(t *testing.T) {
 			var out strings.Builder
-			requireDocumentFailure(t, XMLWithOptions(&out, input, Options{}), input, xmlstream.DocumentCDATAOutsideRoot)
+			requireDocumentFailure(t, XML(&out, input, Options{}), input, xmlstream.DocumentCDATAOutsideRoot)
 		})
 	}
 }
@@ -743,12 +743,12 @@ func TestFormatXMLRejectsMalformedComments(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var out strings.Builder
-			err := XMLWithOptions(&out, tt.input, Options{})
+			err := XML(&out, tt.input, Options{})
 			if err == nil {
-				t.Fatal("XMLWithOptions() succeeded")
+				t.Fatal("XML() succeeded")
 			}
 			if !strings.Contains(err.Error(), tt.want) {
-				t.Fatalf("XMLWithOptions() error = %v, want %q", err, tt.want)
+				t.Fatalf("XML() error = %v, want %q", err, tt.want)
 			}
 		})
 	}
@@ -767,7 +767,7 @@ func TestFormatXMLReportsDocumentFailuresWithTheReaderError(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var out strings.Builder
-			requireDocumentFailure(t, XMLWithOptions(&out, tt.input, Options{}), tt.input, tt.failure)
+			requireDocumentFailure(t, XML(&out, tt.input, Options{}), tt.input, tt.failure)
 		})
 	}
 }
@@ -778,7 +778,7 @@ func requireReaderText(t *testing.T, err error, input string) {
 	t.Helper()
 	want := readerFailure(t, input)
 	if err == nil || err.Error() != want.Error() {
-		t.Fatalf("XMLWithOptions() error = %v, want the reader's text %q", err, want)
+		t.Fatalf("XML() error = %v, want the reader's text %q", err, want)
 	}
 }
 
@@ -827,7 +827,7 @@ func requireDocumentFailure(t *testing.T, err error, input string, want xmlstrea
 	t.Helper()
 	requireReaderText(t, err, input)
 	if failure, ok := xmlstream.DocumentFailureOf(err); !ok || failure != want {
-		t.Fatalf("XMLWithOptions() error = %v, document failure = %v, %v; want %v", err, failure, ok, want)
+		t.Fatalf("XML() error = %v, document failure = %v, %v; want %v", err, failure, ok, want)
 	}
 }
 
@@ -837,17 +837,17 @@ func TestFormatXMLRejectsTruncatedTrailingMarkup(t *testing.T) {
 		t.Run(suffix, func(t *testing.T) {
 			t.Parallel()
 			var out strings.Builder
-			if err := XMLWithOptions(&out, `<root/>`+suffix, Options{}); err == nil {
-				t.Fatal("XMLWithOptions() accepted truncated markup after the root")
+			if err := XML(&out, `<root/>`+suffix, Options{}); err == nil {
+				t.Fatal("XML() accepted truncated markup after the root")
 			}
 			if out.Len() != 0 {
-				t.Fatalf("XMLWithOptions() wrote %q before rejecting input", out.String())
+				t.Fatalf("XML() wrote %q before rejecting input", out.String())
 			}
 		})
 	}
 }
 
-func TestFormatXMLWithOptionsLimitsNodes(t *testing.T) {
+func TestFormatLimitsNodes(t *testing.T) {
 	t.Parallel()
 	const input = `<?p?><r><!--c-->x<a/></r>`
 	t.Run("at limit", func(t *testing.T) {
@@ -873,34 +873,34 @@ func TestFormatXMLWithOptionsLimitsNodes(t *testing.T) {
 	})
 }
 
-func TestFormatXMLWithOptionsAllowsTokenAtLimit(t *testing.T) {
+func TestFormatAllowsATokenAtTheTokenLimit(t *testing.T) {
 	var out strings.Builder
 	err := formatWithin(&out, `<r>abcde</r>`, limitsWith(func(l *limits) { l.tokenBytes = 5 }))
 	if err != nil {
-		t.Fatalf("XMLWithOptions() error = %v", err)
+		t.Fatalf("XML() error = %v", err)
 	}
 	if out.String() != "<r>abcde</r>" {
-		t.Fatalf("XMLWithOptions() = %q", out.String())
+		t.Fatalf("XML() = %q", out.String())
 	}
 }
 
-func TestFormatXMLWithOptionsAllowsInputBytesAtLimit(t *testing.T) {
+func TestFormatAllowsInputAtTheInputLimit(t *testing.T) {
 	var out strings.Builder
 	input := `<r/>`
 	err := formatWithin(&out, input, limitsWith(func(l *limits) { l.inputBytes = int64(len(input)) }))
 	if err != nil {
-		t.Fatalf("XMLWithOptions() error = %v", err)
+		t.Fatalf("XML() error = %v", err)
 	}
 	if out.String() != "<r></r>" {
-		t.Fatalf("XMLWithOptions() = %q", out.String())
+		t.Fatalf("XML() = %q", out.String())
 	}
 }
 
-func TestFormatXMLWithOptionsRejectsOutputBytesAfterPartialWrite(t *testing.T) {
+func TestFormatRejectsOutputBytesAfterPartialWrite(t *testing.T) {
 	var out strings.Builder
-	err := XMLWithOptions(&out, `<root><item/></root>`, Options{MaxOutputBytes: 8})
+	err := XML(&out, `<root><item/></root>`, Options{MaxOutputBytes: 8})
 	if err == nil || err.Error() != outputLimitText(8) {
-		t.Fatalf("XMLWithOptions() error = %v, want %q", err, outputLimitText(8))
+		t.Fatalf("XML() error = %v, want %q", err, outputLimitText(8))
 	}
 	if out.Len() > 8 {
 		t.Fatalf("output len = %d, want <= 8", out.Len())
@@ -912,13 +912,13 @@ func TestFormatXMLReportsTheOutputLimitWhereverOutputIsCut(t *testing.T) {
 
 	const input = "<?pi data?>\n<root a=\"x &amp; y\">\n  <item>text &#x263A;</item>\n  <!-- c -->\n</root>"
 	var full strings.Builder
-	if err := XMLWithOptions(&full, input, Options{}); err != nil {
-		t.Fatalf("XMLWithOptions() error = %v", err)
+	if err := XML(&full, input, Options{}); err != nil {
+		t.Fatalf("XML() error = %v", err)
 	}
 	for limit := int64(1); limit < int64(full.Len()); limit++ {
 		var out strings.Builder
 		want := outputLimitText(limit)
-		if err := XMLWithOptions(&out, input, Options{MaxOutputBytes: limit}); err == nil || err.Error() != want {
+		if err := XML(&out, input, Options{MaxOutputBytes: limit}); err == nil || err.Error() != want {
 			t.Fatalf("MaxOutputBytes=%d: error = %v, want %q", limit, err, want)
 		}
 	}
@@ -953,9 +953,9 @@ func TestFormatRenderRejectsAnUnreadableTape(t *testing.T) {
 }
 
 func TestFormatXMLRejectsShortWriteWithoutWriterError(t *testing.T) {
-	err := XMLWithOptions(shortNilWriter{}, `<root/>`, Options{})
+	err := XML(shortNilWriter{}, `<root/>`, Options{})
 	if !errors.Is(err, io.ErrShortWrite) {
-		t.Fatalf("XMLWithOptions() error = %v, want %v", err, io.ErrShortWrite)
+		t.Fatalf("XML() error = %v, want %v", err, io.ErrShortWrite)
 	}
 }
 
@@ -987,12 +987,12 @@ func TestFormatXMLRejectsInvalidWriterCounts(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			err := XMLWithOptions(test.write, `<root/>`, Options{})
+			err := XML(test.write, `<root/>`, Options{})
 			if !errors.Is(err, io.ErrShortWrite) {
-				t.Fatalf("XMLWithOptions() error = %v, want %v", err, io.ErrShortWrite)
+				t.Fatalf("XML() error = %v, want %v", err, io.ErrShortWrite)
 			}
 			if errors.Is(err, writeErr) != test.wantCause {
-				t.Fatalf("XMLWithOptions() error = %v, write cause present = %t, want %t", err, errors.Is(err, writeErr), test.wantCause)
+				t.Fatalf("XML() error = %v, write cause present = %t, want %t", err, errors.Is(err, writeErr), test.wantCause)
 			}
 		})
 	}
@@ -1054,41 +1054,41 @@ func TestFormatXMLReturnsEveryWriterFailureUnchanged(t *testing.T) {
 			t.Parallel()
 
 			w, counter := shape.writer(0)
-			if err := XMLWithOptions(w, input, Options{}); err != nil {
-				t.Fatalf("XMLWithOptions() error = %v", err)
+			if err := XML(w, input, Options{}); err != nil {
+				t.Fatalf("XML() error = %v", err)
 			}
 			for n := 1; n <= counter.calls; n++ {
 				w, _ := shape.writer(n)
-				err := XMLWithOptions(w, input, Options{})
+				err := XML(w, input, Options{})
 				if err != writeErr { //nolint:errorlint // The contract is the writer's error itself, not a wrapper of it.
-					t.Fatalf("XMLWithOptions() failing write %d of %d: error = %v, want %v itself", n, counter.calls, err, writeErr)
+					t.Fatalf("XML() failing write %d of %d: error = %v, want %v itself", n, counter.calls, err, writeErr)
 				}
 			}
 		})
 	}
 }
 
-func TestFormatXMLWithOptionsRejectsInputBytesAfterSniff(t *testing.T) {
+func TestFormatRejectsInputBytesAfterSniff(t *testing.T) {
 	var out strings.Builder
 	input := `<r/>`
 	err := formatWithin(&out, input+"X", limitsWith(func(l *limits) { l.inputBytes = int64(len(input)) }))
 	if err == nil {
-		t.Fatal("XMLWithOptions() succeeded")
+		t.Fatal("XML() succeeded")
 	}
 	if limit, ok := xmlstream.LimitOf(err); !ok || limit != xmlstream.LimitInputBytes {
-		t.Fatalf("XMLWithOptions() error = %v, want input limit", err)
+		t.Fatalf("XML() error = %v, want input limit", err)
 	}
 }
 
 func TestFormatBoundsTheAttributesOfOneStartTagByTheTokenLimit(t *testing.T) {
 	var out strings.Builder
 	input := "<a" + strings.Repeat(` x=""`, 100_000) + "/>"
-	err := XMLWithOptions(&out, input, Options{})
+	err := XML(&out, input, Options{})
 	if limit, ok := xmlstream.LimitOf(err); !ok || limit != xmlstream.LimitTokenBytes {
-		t.Fatalf("XMLWithOptions() error = %v, want the token limit", err)
+		t.Fatalf("XML() error = %v, want the token limit", err)
 	}
 	if !strings.Contains(err.Error(), "MaxTokenBytes") {
-		t.Fatalf("XMLWithOptions() error = %v, want it to name MaxTokenBytes", err)
+		t.Fatalf("XML() error = %v, want it to name MaxTokenBytes", err)
 	}
 }
 
@@ -1114,21 +1114,21 @@ func TestFormatReaderLimitsNameOptions(t *testing.T) {
 	}
 }
 
-func TestFormatXMLWithOptionsRejectsANegativeOutputLimit(t *testing.T) {
+func TestFormatRejectsANegativeOutputLimit(t *testing.T) {
 	var out strings.Builder
-	err := XMLWithOptions(&out, `<root/>`, Options{MaxOutputBytes: -1})
+	err := XML(&out, `<root/>`, Options{MaxOutputBytes: -1})
 	if err == nil || err.Error() != "MaxOutputBytes cannot be negative" {
-		t.Fatalf("XMLWithOptions() error = %v, want %q", err, "MaxOutputBytes cannot be negative")
+		t.Fatalf("XML() error = %v, want %q", err, "MaxOutputBytes cannot be negative")
 	}
 	if out.Len() != 0 {
-		t.Fatalf("XMLWithOptions() wrote %q under a rejected option", out.String())
+		t.Fatalf("XML() wrote %q under a rejected option", out.String())
 	}
 }
 
 func TestFormatXMLRejectsEmptyInput(t *testing.T) {
 	var out strings.Builder
-	if err := XMLWithOptions(&out, "", Options{}); err == nil {
-		t.Fatal("XMLWithOptions() accepted empty input")
+	if err := XML(&out, "", Options{}); err == nil {
+		t.Fatal("XML() accepted empty input")
 	}
 }
 
@@ -1142,31 +1142,31 @@ func TestFormatXMLRejectsExcessiveDepth(t *testing.T) {
 	}
 
 	var out strings.Builder
-	err := XMLWithOptions(&out, input.String(), Options{})
+	err := XML(&out, input.String(), Options{})
 	if err == nil {
-		t.Fatal("XMLWithOptions() succeeded")
+		t.Fatal("XML() succeeded")
 	}
 	if !strings.Contains(err.Error(), "MaxDepth") {
-		t.Fatalf("XMLWithOptions() error = %v", err)
+		t.Fatalf("XML() error = %v", err)
 	}
 }
 
 func TestFormatXMLPreservesText(t *testing.T) {
 	var out strings.Builder
-	err := XMLWithOptions(&out, `<root>  keep  </root>`, Options{})
+	err := XML(&out, `<root>  keep  </root>`, Options{})
 	if err != nil {
-		t.Fatalf("XMLWithOptions() error = %v", err)
+		t.Fatalf("XML() error = %v", err)
 	}
 	if out.String() != `<root>  keep  </root>` {
-		t.Fatalf("XMLWithOptions() = %q", out.String())
+		t.Fatalf("XML() = %q", out.String())
 	}
 }
 
 func TestFormatXMLPreservesComments(t *testing.T) {
 	var out strings.Builder
-	err := XMLWithOptions(&out, `<root><!-- note --><v>1</v></root>`, Options{})
+	err := XML(&out, `<root><!-- note --><v>1</v></root>`, Options{})
 	if err != nil {
-		t.Fatalf("XMLWithOptions() error = %v", err)
+		t.Fatalf("XML() error = %v", err)
 	}
 
 	const want = `<root>
@@ -1174,7 +1174,7 @@ func TestFormatXMLPreservesComments(t *testing.T) {
   <v>1</v>
 </root>`
 	if out.String() != want {
-		t.Fatalf("XMLWithOptions() =\n%s\nwant\n%s", out.String(), want)
+		t.Fatalf("XML() =\n%s\nwant\n%s", out.String(), want)
 	}
 }
 
@@ -1187,12 +1187,12 @@ func TestFormatXMLKeepsCommentOnlyContentInline(t *testing.T) {
 	} {
 		t.Run(input, func(t *testing.T) {
 			var out strings.Builder
-			err := XMLWithOptions(&out, input, Options{})
+			err := XML(&out, input, Options{})
 			if err != nil {
-				t.Fatalf("XMLWithOptions() error = %v", err)
+				t.Fatalf("XML() error = %v", err)
 			}
 			if out.String() != input {
-				t.Fatalf("XMLWithOptions() = %q, want %q", out.String(), input)
+				t.Fatalf("XML() = %q, want %q", out.String(), input)
 			}
 		})
 	}
@@ -1201,7 +1201,7 @@ func TestFormatXMLKeepsCommentOnlyContentInline(t *testing.T) {
 func TestFormatXMLRejectsReferencesOutsideRoot(t *testing.T) {
 	for _, input := range []string{`&#32;<root/>`, `<root/>&#x20;`, " \t&#9;\n<root/>"} {
 		var out strings.Builder
-		err := XMLWithOptions(&out, input, Options{})
+		err := XML(&out, input, Options{})
 		requireDocumentFailure(t, err, input, xmlstream.DocumentReferenceOutsideRoot)
 		if out.Len() != 0 {
 			t.Fatalf("XML(%q) wrote %q before rejecting a reference outside the root", input, out.String())
@@ -1211,21 +1211,21 @@ func TestFormatXMLRejectsReferencesOutsideRoot(t *testing.T) {
 
 func TestFormatXMLPreservesInnerReferences(t *testing.T) {
 	var out strings.Builder
-	err := XMLWithOptions(&out, " \r\n<root>&#32;x&amp;y<![CDATA[&#32;]]></root>\t", Options{})
+	err := XML(&out, " \r\n<root>&#32;x&amp;y<![CDATA[&#32;]]></root>\t", Options{})
 	const want = `<root> x&amp;y<![CDATA[&#32;]]></root>`
 	if err != nil || out.String() != want {
-		t.Fatalf("XMLWithOptions() = %v, output %q; want %q", err, out.String(), want)
+		t.Fatalf("XML() = %v, output %q; want %q", err, out.String(), want)
 	}
 }
 
 func TestFormatXMLRejectsEmptyEntityReferenceWithoutOutput(t *testing.T) {
 	var out strings.Builder
-	err := XMLWithOptions(&out, `<r>&;</r>`, Options{})
+	err := XML(&out, `<r>&;</r>`, Options{})
 	if err == nil {
-		t.Fatal("XMLWithOptions() accepted empty entity reference")
+		t.Fatal("XML() accepted empty entity reference")
 	}
 	if out.Len() != 0 {
-		t.Fatalf("XMLWithOptions() wrote %q before rejecting malformed entity", out.String())
+		t.Fatalf("XML() wrote %q before rejecting malformed entity", out.String())
 	}
 }
 

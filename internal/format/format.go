@@ -23,7 +23,7 @@ const (
 	xmlEscapeLF                 = "&#xA;"
 )
 
-// Options sets the limit a caller of XMLWithOptions chooses.
+// Options sets the limit a caller of XML chooses.
 type Options struct {
 	// MaxOutputBytes limits the bytes written to w. Zero uses the default
 	// limit of 64 MiB.
@@ -49,7 +49,7 @@ func defaultLimits() limits {
 	}
 }
 
-// XMLWithOptions writes a consistently indented XML document from the
+// XML writes a consistently indented XML document from the
 // caller-owned input, within the resource limits opts sets.
 //
 // It validates the complete input into a flat source-span tape before writing,
@@ -64,7 +64,7 @@ func defaultLimits() limits {
 // failure is returned as the writer returned it, or as [io.ErrShortWrite] for
 // an incomplete write. The text of any other failure is the whole report: it
 // has no classification and no input position.
-func XMLWithOptions(w io.Writer, input string, opts Options) error {
+func XML(w io.Writer, input string, opts Options) error {
 	if opts.MaxOutputBytes < 0 {
 		return errors.New("MaxOutputBytes cannot be negative")
 	}

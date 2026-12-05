@@ -215,9 +215,9 @@ func TestFormatXMLDataReportsTheFormatterMessage(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			var formatted strings.Builder
-			formatErr := format.XMLWithOptions(&formatted, test.xml, format.Options{MaxOutputBytes: maxFormattedXMLBytes})
+			formatErr := format.XML(&formatted, test.xml, format.Options{MaxOutputBytes: maxFormattedXMLBytes})
 			if formatErr == nil {
-				t.Fatal("format.XMLWithOptions() succeeded")
+				t.Fatal("format.XML() succeeded")
 			}
 			got := formatXMLData(test.xml)
 			want := formatResponse{Status: statusError, Error: formatErr.Error()}

@@ -52,18 +52,18 @@ func FuzzFormatRoundTrip(f *testing.F) {
 		}
 		want, readErr := readDocument(input)
 		var out strings.Builder
-		err := XMLWithOptions(&out, input, Options{})
+		err := XML(&out, input, Options{})
 		if readErr != nil {
 			if err == nil || err.Error() != readErr.Error() {
-				t.Fatalf("XMLWithOptions() error = %v, want the reader's %q", err, readErr)
+				t.Fatalf("XML() error = %v, want the reader's %q", err, readErr)
 			}
 			if out.Len() != 0 {
-				t.Fatalf("XMLWithOptions() wrote %q before rejecting the input", out.String())
+				t.Fatalf("XML() wrote %q before rejecting the input", out.String())
 			}
 			return
 		}
 		if err != nil {
-			t.Fatalf("XMLWithOptions() error = %v for input a reader accepts", err)
+			t.Fatalf("XML() error = %v for input a reader accepts", err)
 		}
 		got, err := readDocument(out.String())
 		if err != nil {
@@ -74,7 +74,7 @@ func FuzzFormatRoundTrip(f *testing.F) {
 				i, len(want), j, len(got), describeItem(want, i), describeItem(got, j), tail(out.String(), int(lead)))
 		}
 		var again strings.Builder
-		if err := XMLWithOptions(&again, out.String(), Options{}); err != nil || again.String() != out.String() {
+		if err := XML(&again, out.String(), Options{}); err != nil || again.String() != out.String() {
 			t.Fatalf("formatting the output = %v, %q\nwant the output %q", err, tail(again.String(), int(lead)), tail(out.String(), int(lead)))
 		}
 	})
