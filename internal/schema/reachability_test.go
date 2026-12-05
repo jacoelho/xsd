@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/source"
+	"github.com/jacoelho/xsd/xsderrors"
 )
 
 const reachabilityFixture = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
@@ -56,6 +57,34 @@ func TestDetachingUnreachableComponentsSpendsNoBudget(t *testing.T) {
 		t.Fatalf("detachUnreachableComponents() spent %d dependency and %d content-model steps, want none",
 			dependency-c.dependencyWork.remaining, content-c.contentWork.remaining)
 	}
+}
+
+func TestDetachingUnreachableComponentsRejectsAnElementWithoutAType(t *testing.T) {
+	t.Parallel()
+
+	limits, err := normalizeOptions(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := NewCompilerForTest(limits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.LoadForTest([]source.Source{source.Bytes("schema.xsd", []byte(reachabilityFixture))}); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.IndexForTest(); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.CompileGlobalsForTest(); err != nil {
+		t.Fatal(err)
+	}
+	root, ok := c.rt.Names.LookupQName("", "root")
+	if !ok {
+		t.Fatal("fixture declares no root element")
+	}
+	c.rt.Elements[c.rt.GlobalElements[root]].Type = TypeID{}
+	expectDiagnostic(t, c.detachUnreachableComponents(), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 }
 
 func TestPublicationRejectsReachabilityCorruption(t *testing.T) {
