@@ -16,11 +16,6 @@ type elementReadMeta struct {
 	flags         elementReadFlags
 }
 
-type elementConstraintRead struct {
-	value ValueConstraintRead
-	kind  valueConstraintKind
-}
-
 // elementReadTable is the sole published owner of element declaration facts.
 // Names stay columnar because content-model matching reads them without the
 // colder start, identity, and value-constraint metadata.
@@ -32,7 +27,7 @@ type elementReadTable struct {
 	names       []QName
 	meta        []elementReadMeta
 	identities  []IdentityConstraintID
-	constraints []elementConstraintRead
+	constraints []ElementValueConstraint
 }
 
 // newElementReadTable publishes the declarations of decls that have a
@@ -44,7 +39,7 @@ func newElementReadTable(decls []elementDecl, published publishedElements) eleme
 		names:       make([]QName, published.count),
 		meta:        make([]elementReadMeta, published.count),
 		identities:  make([]IdentityConstraintID, 0, identityCount),
-		constraints: make([]elementConstraintRead, 0, constraintCount),
+		constraints: make([]ElementValueConstraint, 0, constraintCount),
 	}
 	for i := range decls {
 		if id, ok := published.id(ElementID(i)); ok { // #nosec G115 -- decls is an element-declaration table.
@@ -98,7 +93,7 @@ func (t *elementReadTable) addValueConstraint(decl elementDecl) int {
 	if !ok {
 		return -1
 	}
-	t.constraints = append(t.constraints, elementConstraintRead{value: value, kind: decl.ValueConstraint.kind()})
+	t.constraints = append(t.constraints, ElementValueConstraint{value: value, owner: decl.Type, fixed: decl.ValueConstraint.Fixed})
 	return len(t.constraints) - 1
 }
 
@@ -113,18 +108,17 @@ func (t *elementReadTable) start(id ElementID) (ElementStartInfo, bool) {
 	if !validElementID(id, len(t.meta)) {
 		return ElementStartInfo{}, false
 	}
-	fixed, constrained, valid := t.constraintFlags(id)
+	constraint, valid := t.valueConstraint(id)
 	if !valid {
 		return ElementStartInfo{}, false
 	}
 	meta := t.meta[id]
 	return ElementStartInfo{
-		typ:         meta.typ,
-		Block:       meta.block,
-		Abstract:    meta.flags&elementReadAbstract != 0,
-		Nillable:    meta.flags&elementReadNillable != 0,
-		Fixed:       fixed,
-		constrained: constrained,
+		typ:        meta.typ,
+		constraint: constraint,
+		Block:      meta.block,
+		Abstract:   meta.flags&elementReadAbstract != 0,
+		Nillable:   meta.flags&elementReadNillable != 0,
 	}, true
 }
 
@@ -140,25 +134,16 @@ func (t *elementReadTable) identityConstraints(id ElementID) (IdentityConstraint
 	return borrowedIdentityConstraintIDs(t.identities[meta.identityStart:end]), true
 }
 
-func (t *elementReadTable) valueConstraints(id ElementID) (constraints ElementValueConstraints, valid bool) {
+// valueConstraint returns the value constraint of declaration id, nil when it
+// has none. It is the one reading of that fact for element start.
+func (t *elementReadTable) valueConstraint(id ElementID) (constraint *ElementValueConstraint, valid bool) {
 	if id == NoElement {
-		return ElementValueConstraints{}, true
+		return nil, true
 	}
 	if !validElementID(id, len(t.meta)) {
-		return ElementValueConstraints{}, false
+		return nil, false
 	}
-	meta := t.meta[id]
-	constraint, ok := t.constraintAt(meta.constraint)
-	if !ok {
-		return ElementValueConstraints{}, false
-	}
-	if constraint == nil {
-		return ElementValueConstraints{owner: meta.typ}, true
-	}
-	return ElementValueConstraints{constraint: *constraint, owner: meta.typ}, true
-}
-
-func (t *elementReadTable) constraintAt(index int) (*elementConstraintRead, bool) {
+	index := t.meta[id].constraint
 	if index < 0 {
 		return nil, true
 	}
@@ -166,22 +151,4 @@ func (t *elementReadTable) constraintAt(index int) (*elementConstraintRead, bool
 		return nil, false
 	}
 	return &t.constraints[index], true
-}
-
-// constraintFlags reports whether declaration id has a fixed value and
-// whether it has a value constraint, fixed or default. It is the one reading
-// of those facts for element start.
-func (t *elementReadTable) constraintFlags(id ElementID) (fixed, present, valid bool) {
-	if id == NoElement {
-		return false, false, true
-	}
-	if !validElementID(id, len(t.meta)) {
-		return false, false, false
-	}
-	constraint, valid := t.constraintAt(t.meta[id].constraint)
-	if constraint == nil {
-		return false, false, valid
-	}
-	fixed = constraint.kind == valueConstraintFixed
-	return fixed, fixed || constraint.kind == valueConstraintDefault, true
 }

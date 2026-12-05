@@ -61,11 +61,6 @@ func (rt *Schema) AttributeUseSetForType(typ TypeID) (set AttributeUseSetRead, p
 	return set, true, valid
 }
 
-// ElementValueConstraints returns value constraints for an element declaration.
-func (rt *Schema) ElementValueConstraints(id ElementID) (constraints ElementValueConstraints, valid bool) {
-	return rt.program.Elements.valueConstraints(id)
-}
-
 // SimpleTypeUnavailable reports whether id contains an intentionally absent
 // schema subcomponent. ok is false only for invalid published metadata.
 func (rt *Schema) SimpleTypeUnavailable(id SimpleTypeID) (unavailable, ok bool) {

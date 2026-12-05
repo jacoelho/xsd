@@ -33,23 +33,20 @@ func TestElementReadTableOwnsCanonicalFacts(t *testing.T) {
 	}
 	start, ok := table.start(0)
 	if !ok || start.typ != decls[0].Type || start.Block != decls[0].Block ||
-		!start.Abstract || !start.Nillable || !start.Fixed || !start.constrained {
+		!start.Abstract || !start.Nillable || !start.HasFixedValue() || start.constraint == nil {
 		t.Fatalf("start(0) = %+v, %v", start, ok)
 	}
-	start, ok = table.start(1)
-	if !ok || start.Fixed || !start.constrained {
-		t.Fatalf("start(1) = %+v, %v", start, ok)
+	constraint := start.constraint
+	defaulted, ok := table.start(1)
+	if !ok || defaulted.HasFixedValue() || defaulted.constraint == nil {
+		t.Fatalf("start(1) = %+v, %v", defaulted, ok)
 	}
 	ids, ok := table.identityConstraints(0)
 	if !ok || ids.Len() != 2 {
 		t.Fatalf("identityConstraints(0).Len() = %d, %v", ids.Len(), ok)
 	}
-	constraints, valid := table.valueConstraints(0)
-	if !valid || constraints.OwnerType() != decls[0].Type {
-		t.Fatalf("valueConstraints(0) = %+v, %v", constraints, valid)
-	}
-	if value, present := constraints.FixedValue(); !present || value.CanonicalText() != "1" {
-		t.Fatalf("FixedValue() = %+v, %v", value, present)
+	if constraint.OwnerType() != decls[0].Type || !constraint.Fixed() || constraint.Value().CanonicalText() != "1" {
+		t.Fatalf("start(0).constraint = %+v", *constraint)
 	}
 
 	decls[0].Name = QName{}
@@ -64,12 +61,11 @@ func TestElementReadTableOwnsCanonicalFacts(t *testing.T) {
 			t.Fatalf("retained declaration mutation changed identity to %d", id)
 		}
 	}
-	updatedConstraints, updatedValid := table.valueConstraints(0)
-	if !updatedValid {
-		t.Fatal("valueConstraints(0) became invalid after source mutation")
+	updated, ok := table.valueConstraint(0)
+	if !ok || updated == nil {
+		t.Fatal("valueConstraint(0) became absent after source mutation")
 	}
-	constraints = updatedConstraints
-	if value, _ := constraints.FixedValue(); value.CanonicalText() != "1" {
-		t.Fatalf("retained constraint mutation changed canonical value to %q", value.CanonicalText())
+	if text := updated.Value().CanonicalText(); text != "1" {
+		t.Fatalf("retained constraint mutation changed canonical value to %q", text)
 	}
 }

@@ -61,14 +61,10 @@ func TestDeclaredAttributeUsePublishesTheFactsOfItsType(t *testing.T) {
 		if use.TypeUnavailable() {
 			unavailable++
 		}
-		constraint, hasFixed := set.FixedValue(slot)
-		if hasFixed != use.HasFixedValue() {
-			t.Errorf("%s: HasFixedValue() = %v, FixedValue(%d) present = %v", name, use.HasFixedValue(), slot, hasFixed)
-		}
-		if hasFixed {
+		if constraint, hasFixed := use.FixedValue(); hasFixed {
 			fixed++
 			if constraint.CanonicalText() != "1" || name != "fixed" {
-				t.Errorf("%s: FixedValue(%d) = %q; only \"fixed\" fixes a value, 1", name, slot, constraint.CanonicalText())
+				t.Errorf("%s: FixedValue() = %q; only \"fixed\" fixes a value, 1", name, constraint.CanonicalText())
 			}
 		}
 	}

@@ -623,7 +623,12 @@ Contracts `internal/validate` relies on:
   publication, so a start that falls back to `anyType` cannot fail.
 - `TypeStart.Frame` (`ElementFrameRead`): effective-type text policy, simple
   content and initial content state; the declaration, not the `xsi:type`, owns
-  default/fixed. A complex-type start always carries a content model: a
+  default/fixed. `ElementTextContent.ValueConstraint` is the one read of that
+  constraint: it returns an `ElementValueConstraint` (value, fixed or
+  default, and the declared type that validated it) exactly when the
+  declaration has one, because the frame points at the record
+  `elementReadTable` publishes, so no frame can claim a constraint the schema
+  does not hold. A complex-type start always carries a content model: a
   published complex type without one starts no frame, and validation reports
   the failed start as an internal invariant. A simple-type start carries none.
 - `TypeStart.EmptyAttributesComplete` owns the rule that an element with no
@@ -675,10 +680,12 @@ Contracts `internal/validate` relies on:
   the bullet above, and `HasIDUse`; XSI value constraints are omitted ([I-007](docs/spec/INTERPRETATIONS.md#i-007--xsi-attribute-uses-and-psvi-contributions)).
   `DeclaredUse` answers a name with the slot of its use and a
   `DeclaredAttributeUse`: the type, whether it is unavailable, its
-  `value.InputRequirements`, and whether the use fixes a value. Publication
-  packs those type facts into the padding of the use record, so an attribute
-  occurrence looks up no type and the schema retains nothing more. The fixed
-  value and the rest of a use are read by slot (`FixedValue`, `UseAt`). A
+  `value.InputRequirements`, and the value it fixes, if any
+  (`DeclaredAttributeUse.FixedValue`), read from the use's one constraint
+  pointer, so a use cannot be fixed without a value. Publication packs those
+  type facts into the padding of the use record, so an attribute occurrence
+  looks up no type and the schema retains nothing more. The rest of a use is
+  read by slot (`UseAt`). A
   derived type holds a record for every use it inherits, so the record holds
   what an occurrence reads and a pointer to the value constraint, of which
   the schema keeps one read for all the uses that share it; a use's name is
@@ -1926,7 +1933,7 @@ change-detector tests that mirror the implementation or assert their own setup.
 
 | `internal/validate/session_retention_test.go` | A session that has validated documents growing every structure the reset policy caps past its cap and up to it retains at most the per-session bytes `docs/RESOURCE_LIMITS.md` publishes |
 | `internal/validate/session_pool_test.go` | The engine session pool retains a session after overlapping validations of any width; a validation without overlap reuses it and allocates nothing, and an overlap of two allocates; a sequential call after a burst allocates nothing; a panicking validation leaves the pool without its session; a session from `NewSession` whose reader panics is reset and released, and then accepts a document that repeats the ID and key of the interrupted one; a session from `NewSession` never becomes idle in the pool; a document from a `*strings.Reader` or `*bytes.Reader` larger than the first input window of a reader that states no length arrives in one read |
-| `internal/schema/declared_attribute_use_external_test.go` | The type facts a declared attribute use publishes equal what the value program and `Schema.SimpleTypeUnavailable` report for its type, and `HasFixedValue` agrees with `FixedValue` by slot |
+| `internal/schema/declared_attribute_use_external_test.go` | The type facts a declared attribute use publishes equal what the value program and `Schema.SimpleTypeUnavailable` report for its type, and only a `fixed` use returns a `FixedValue` |
 | `internal/schema/xml_character_admission_external_test.go` | A character that XML 1.0 forbids, literal or by character reference, in a schema facet literal or value constraint, or in an instance XSI attribute, declared attribute or element text, is an XML diagnostic of the reader. `internal/value` checks no XML character and relies on it |
 | `internal/value/value_laws_contract_test.go` | For every primitive, one order and one equality: equality decides identity keys and enumeration membership, the bound facets agree on one order that never separates equal values and separates unequal ones outside the declared duration exception, and canonical text denotes its value; checked on declared pairs and on a generated grid of lexical forms |
 | `internal/value/lexical_scanner_test.go` | The borrowed-text check and the typed parser of `xs:date`, `xs:dateTime`, `xs:time`, the five g* types and `xs:duration` accept the same texts and reject the others with one error, over every text of up to six characters from an alphabet that spells each lexical space and over seeded random edits of valid and boundary forms |

@@ -162,7 +162,7 @@ func (s *session) declareStart(start *schemaStart, element schema.ElementID) boo
 		block:    declaration.Block,
 		abstract: declaration.Abstract,
 		nillable: declaration.Nillable,
-		fixed:    declaration.Fixed,
+		fixed:    declaration.HasFixedValue(),
 	}
 	start.mode = elementAssessed
 	start.typeOrigin = selectedTypeDefault

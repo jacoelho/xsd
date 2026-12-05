@@ -110,6 +110,7 @@ type documentState struct {
 }
 
 type frame struct {
+	textContent       schema.ElementTextContent
 	bitBase           int
 	allWords          int
 	textStart         int
@@ -117,7 +118,6 @@ type frame struct {
 	typ               schema.TypeID
 	simpleContent     schema.SimpleTypeID
 	element           schema.ElementID
-	textContent       schema.ElementTextContent
 	nilled            bool
 	nillable          bool
 	mode              elementMode

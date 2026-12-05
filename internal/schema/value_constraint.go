@@ -47,10 +47,6 @@ const (
 	valueConstraintFixed
 )
 
-func (k valueConstraintKind) present() bool {
-	return k != valueConstraintNone
-}
-
 // label names k in diagnostics.
 func (k valueConstraintKind) label() string {
 	switch k {
@@ -163,32 +159,29 @@ func (v ValueConstraintRead) Value() value.Value {
 	return v.value
 }
 
-// ElementValueConstraints exposes prevalidated default/fixed values attached to
-// one element declaration.
-type ElementValueConstraints struct {
-	constraint elementConstraintRead
-	owner      TypeID
+// ElementValueConstraint is the prevalidated {value constraint} of one element
+// declaration: a default or fixed value and the declared type that validated
+// it. ElementTextContent.ValueConstraint returns it exactly when the
+// declaration has one.
+type ElementValueConstraint struct {
+	value ValueConstraintRead
+	owner TypeID
+	fixed bool
 }
 
-// OwnerType returns the declaration type that validated the cached value.
-func (c ElementValueConstraints) OwnerType() TypeID {
+// Value returns the default or fixed value.
+func (c ElementValueConstraint) Value() ValueConstraintRead {
+	return c.value
+}
+
+// Fixed reports whether the value is fixed rather than a default.
+func (c ElementValueConstraint) Fixed() bool {
+	return c.fixed
+}
+
+// OwnerType returns the declared type that validated the value.
+func (c ElementValueConstraint) OwnerType() TypeID {
 	return c.owner
-}
-
-// FixedValue returns the fixed value, if present.
-func (c ElementValueConstraints) FixedValue() (ValueConstraintRead, bool) {
-	if c.constraint.kind != valueConstraintFixed {
-		return ValueConstraintRead{}, false
-	}
-	return c.constraint.value, true
-}
-
-// DefaultValueConstraint returns the default value, if present.
-func (c ElementValueConstraints) DefaultValueConstraint() (ValueConstraintRead, bool) {
-	if c.constraint.kind != valueConstraintDefault {
-		return ValueConstraintRead{}, false
-	}
-	return c.constraint.value, true
 }
 
 // fixedValueComparisonBytesPerStep is how much of the shorter of two fixed
