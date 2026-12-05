@@ -3660,6 +3660,8 @@ condition on a job or step and no path filter on a trigger.
   the other two were reachable only because an exported field had the
   unexported type. Interface methods such as `Error`, `Unwrap` and `String` must keep
   exported names, and renaming the rest is churn reviewers disagree about.
+  This covers renames package by package too: a review finding that asks for
+  one is decided, not material.
   Exposure is decided by reachability: an exported declaration that names an
   unexported type of its own package fails
   `tests/test_only_exports_test.go`, which owns that rule. revive's
