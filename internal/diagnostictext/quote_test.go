@@ -83,6 +83,16 @@ func TestQuoteParts(t *testing.T) {
 			`"` + strings.Repeat("a", 127) + `"...`,
 		},
 		{
+			"three-byte character straddles the cut",
+			[]string{strings.Repeat("a", 127), "€x"},
+			`"` + strings.Repeat("a", 127) + `"...`,
+		},
+		{
+			"four-byte character straddles the cut",
+			[]string{strings.Repeat("a", 126), "\U0001F600"},
+			`"` + strings.Repeat("a", 126) + `"...`,
+		},
+		{
 			"multi-byte character straddles two parts at the cut",
 			[]string{strings.Repeat("a", 127) + "\xc3", "\xa9"},
 			`"` + strings.Repeat("a", 127) + `"...`,
@@ -90,6 +100,25 @@ func TestQuoteParts(t *testing.T) {
 	} {
 		if got := diagnostictext.QuoteParts(test.parts...); got != test.want {
 			t.Errorf("%s: QuoteParts() = %s, want %s", test.name, got, test.want)
+		}
+	}
+}
+
+func TestQuotePartsMatchesQuoteOfTheConcatenation(t *testing.T) {
+	alphabet := []string{"a", "é", "€", "\U0001F600", "\xff", "\n", ":"}
+	rng := rand.New(rand.NewPCG(3, 4)) //nolint:gosec // Deterministic test input, not security-sensitive.
+	for range 2000 {
+		parts := make([]string, rng.IntN(4))
+		for i := range parts {
+			var part strings.Builder
+			for range rng.IntN(80) {
+				part.WriteString(alphabet[rng.IntN(len(alphabet))])
+			}
+			parts[i] = part.String()
+		}
+		joined := strings.Join(parts, "")
+		if got, want := diagnostictext.QuoteParts(parts...), diagnostictext.Quote(joined); got != want {
+			t.Fatalf("QuoteParts(%q) = %s, want %s", parts, got, want)
 		}
 	}
 }
