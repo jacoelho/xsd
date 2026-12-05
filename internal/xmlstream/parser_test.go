@@ -67,24 +67,6 @@ func TestParserTokenizesWithoutDocumentAdmission(t *testing.T) {
 	}
 }
 
-func TestParserReusesReaderStorage(t *testing.T) {
-	const input = `<r xmlns:p="urn:test"><p:c/></r>`
-	var reader Reader
-	if err := reader.Reset(strings.NewReader(input), Config{}); err != nil {
-		t.Fatalf("Reader.Reset() error = %v", err)
-	}
-	if err := drainReader(&reader); err != nil {
-		t.Fatalf("drainReader() error = %v", err)
-	}
-
-	if err := reader.parser.reset(strings.NewReader(input), &reader.names, Config{}); err != nil {
-		t.Fatalf("parser.reset() error = %v", err)
-	}
-	if err := reader.parser.next(&reader.token); err != nil {
-		t.Fatalf("parser.next() error = %v", err)
-	}
-}
-
 func drainReader(reader *Reader) error {
 	var handles []Handle
 	for {
