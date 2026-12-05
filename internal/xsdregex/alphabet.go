@@ -118,6 +118,7 @@ func newClasses(sets []rangeSet, budget *buildBudget) (classes, bool) {
 	if !sweep.run(changes, budget) || !sweep.alphabet.index() {
 		return classes{}, false
 	}
+	sweep.alphabet.runs = exactly(sweep.alphabet.runs)
 	return classes{alphabet: sweep.alphabet, bySet: sweep.bySet, count: len(sweep.signatures) / len(sweep.member)}, true
 }
 

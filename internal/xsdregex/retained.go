@@ -53,3 +53,15 @@ func (p *Pattern) RetainedBytes() uint64 {
 	}
 	return total
 }
+
+// exactly returns values in an array of its length. Every slice a Pattern
+// retains is built at its length or passes through here, because
+// RetainedBytes charges an array by capacity and append leaves slack.
+func exactly[T any](values []T) []T {
+	if len(values) == cap(values) {
+		return values
+	}
+	exact := make([]T, len(values))
+	copy(exact, values)
+	return exact
+}

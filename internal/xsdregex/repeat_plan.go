@@ -6,7 +6,8 @@ import (
 )
 
 // repeatPlan chooses which repeats compile to a counter. unrolled is the state
-// count of the machine with every repeat unrolled, accept state included.
+// count of the machine with every repeat unrolled, and planned the state count
+// of the machine the plan compiles to, accept state included in both.
 //
 // A repeat whose body has one non-zero length stays unrolled when its entry
 // position is fixed or its count is exact: input position then fixes the
@@ -35,6 +36,7 @@ type repeatPlan struct {
 	// repeat can unmark those in its body: counters do not nest.
 	marked   []*node
 	unrolled uint64
+	planned  uint64
 }
 
 // newRepeatPlan plans the repeats under root. nodes sizes lengths, which holds
@@ -44,8 +46,10 @@ func newRepeatPlan(root *node, nodes uint64) repeatPlan {
 	plan.measure(root)
 	cost := plan.visit(root, entryFixed)
 	plan.unrolled = saturatingAdd(cost.unrolled, 1)
+	plan.planned = saturatingAdd(cost.planned, 1)
 	if plan.unrolled <= compactStateLimit {
 		clear(plan.counted)
+		plan.planned = plan.unrolled
 	}
 	return plan
 }

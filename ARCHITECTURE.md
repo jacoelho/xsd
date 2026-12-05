@@ -1044,7 +1044,8 @@ the admitted measure: an estimate covering the table and its alphabet, or
 instructions or linear atoms with their ASCII membership bits and the closure
 bitsets of the mode that retains them, the source and the character ranges, weighted by byte constants that tests keep at
 least `unsafe.Sizeof` of what they estimate. Every retained slice is charged by
-capacity, and every retained derived structure must have a term there; a test
+capacity and built at its length (`TestRetainedSlicesCarryNoAppendSlack`),
+and every retained derived structure must have a term there; a test
 parses the package and fails on a slice field the estimate does not name. The
 `runnerMode` doc comment owns which runner a `Pattern` uses, and the `Pattern`
 doc comment owns which tables each mode retains.

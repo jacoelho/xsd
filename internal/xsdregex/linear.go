@@ -83,7 +83,7 @@ func linearLiteral(atoms []linearAtom) (string, bool) {
 // Compile calls it once it has selected the run-length matcher, so a pattern
 // that compiles to a table builds no ASCII sets.
 func newRunLengthPattern(atoms []linearAtom) *linearPattern {
-	return &linearPattern{atoms: atoms, fixed: linearFixed(atoms), ascii: newASCIISets(atoms)}
+	return &linearPattern{atoms: exactly(atoms), fixed: linearFixed(atoms), ascii: newASCIISets(atoms)}
 }
 
 // linearPattern matches a concatenation of character sets and their repeats
