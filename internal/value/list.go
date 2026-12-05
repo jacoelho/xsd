@@ -42,20 +42,19 @@ func (p *Program) evalList(id TypeID, t *typeDef, normalized string, options eva
 // gave it, with its number in the table (keyNumber) unless no literal has it
 // (keyUnknown).
 type listValueBuilder struct {
-	canonical      strings.Builder
-	identity       strings.Builder
-	ids            strings.Builder
-	idrefs         strings.Builder
-	namespaces     listNamespaces
-	enumerated     *namespaceTable
-	keyNamespace   string
-	value          parsedValue
-	keyNumber      uint32
-	keyID          uint32
-	identityLength [20]byte
-	needs          Needs
-	keyUnknown     bool
-	admitting      bool
+	canonical    strings.Builder
+	identity     ListIdentity
+	ids          strings.Builder
+	idrefs       strings.Builder
+	namespaces   listNamespaces
+	enumerated   *namespaceTable
+	keyNamespace string
+	value        parsedValue
+	keyNumber    uint32
+	keyID        uint32
+	needs        Needs
+	keyUnknown   bool
+	admitting    bool
 	// canonicalProjection is the carrier of an atomic item type: each item
 	// projects its canonical text, so the canonical list is the projection.
 	canonicalProjection identityCarriers
@@ -128,7 +127,7 @@ func (b *listValueBuilder) append(item *parsedValue) {
 		b.appendCanonical(item.canonical)
 	}
 	if b.needs.Has(NeedIdentity) {
-		b.appendIdentity(item)
+		b.identity.appendAtom(item.atom.kind, item.identity, item.textBytes())
 	}
 	if b.collectItemIDs {
 		appendProjection(&b.ids, item.ids)
@@ -167,12 +166,7 @@ func (b *listValueBuilder) appendName(atom *atomicValue) {
 		writeNameReference(&b.canonical, number, name.Local)
 	}
 	if identity {
-		if b.value.count > 1 {
-			b.value.canonicalTextBytes++
-		}
-		b.value.canonicalTextBytes += counted
-		appendPrimitiveIdentityItemFrame(&b.identity, kind, nameReferenceBytes(number, name.Local), &b.identityLength)
-		writeNameReference(&b.identity, number, name.Local)
+		b.identity.appendName(kind, number, name.Local, counted)
 	}
 }
 
@@ -225,14 +219,6 @@ func (b *listValueBuilder) appendCanonical(text string) {
 	b.canonical.WriteString(text)
 }
 
-func (b *listValueBuilder) appendIdentity(item *parsedValue) {
-	if b.value.count > 1 {
-		b.value.canonicalTextBytes++
-	}
-	b.value.canonicalTextBytes += item.textBytes()
-	appendPrimitiveIdentityItem(&b.identity, item.atom.kind, item.identity, &b.identityLength)
-}
-
 func appendProjection(out *strings.Builder, text string) {
 	if text == "" {
 		return
@@ -247,7 +233,8 @@ func (b *listValueBuilder) finish() parsedValue {
 	b.value.canonical = b.canonical.String()
 	b.value.namespaces = b.namespaces.first
 	if b.needs.Has(NeedIdentity) {
-		b.value.identity = b.identity.String()
+		b.value.identity = b.identity.framed.String()
+		b.value.canonicalTextBytes = b.identity.textBytes
 		b.value.identityReady = true
 	}
 	switch {

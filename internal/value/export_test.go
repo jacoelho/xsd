@@ -1,6 +1,9 @@
 package value
 
-import "sync"
+import (
+	"strconv"
+	"sync"
+)
 
 // Aliases expose unexported identifiers to the external value_test package.
 
@@ -30,6 +33,17 @@ var (
 	ParseDateTimeValue    = parseDateTimeValue
 	ParseTimeValue        = parseTimeValue
 )
+
+// ListIdentityKey returns the identity key of a list whose items have the
+// identity keys items: the list tag, then each item key after its decimal
+// byte length and a colon.
+func ListIdentityKey(items []string) string {
+	key := "\xff\x1e"
+	for _, item := range items {
+		key += strconv.Itoa(len(item)) + ":" + item
+	}
+	return key
+}
 
 var testNamespaceIDs = struct {
 	byName map[string]uint32
