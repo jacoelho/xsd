@@ -2,7 +2,6 @@ package value
 
 import (
 	"fmt"
-	"strings"
 )
 
 // gValue is the value-space projection for xs:gYearMonth, xs:gYear,
@@ -21,15 +20,35 @@ func parseGValue(kind primitiveKind, s string) (gValue, error) {
 	//nolint:exhaustive // Only the five g* primitives are valid; any other kind is a corrupt program.
 	switch kind {
 	case primitiveGYearMonth:
-		return parseGYearMonthValue(s)
+		year, month, tz, err := scanGYearMonth(s)
+		if err != nil {
+			return gValue{}, err
+		}
+		return newGValue(kind, year.in(s), month, 1, tz), nil
 	case primitiveGYear:
-		return parseGYearValue(s)
+		year, tz, err := scanGYear(s)
+		if err != nil {
+			return gValue{}, err
+		}
+		return newGValue(kind, year.in(s), 1, 1, tz), nil
 	case primitiveGMonthDay:
-		return parseGMonthDayValue(s)
+		month, day, tz, err := scanGMonthDay(s)
+		if err != nil {
+			return gValue{}, err
+		}
+		return newGValue(kind, xsdYear{digits: "2000"}, month, day, tz), nil
 	case primitiveGDay:
-		return parseGDayValue(s)
+		day, tz, err := scanGDay(s)
+		if err != nil {
+			return gValue{}, err
+		}
+		return newGValue(kind, xsdYear{digits: "2000"}, 1, day, tz), nil
 	case primitiveGMonth:
-		return parseGMonthValue(s)
+		month, tz, err := scanGMonth(s)
+		if err != nil {
+			return gValue{}, err
+		}
+		return newGValue(kind, xsdYear{digits: "2000"}, month, 1, tz), nil
 	default:
 		return gValue{}, ErrMetadata
 	}
@@ -76,86 +95,6 @@ func (v gValue) identityCanonical() string {
 // canonical text only.
 func (v gValue) temporal() temporalValue {
 	return temporalValue{instant: v.instant, hasTZ: v.tz.present}
-}
-
-func parseGYearMonthValue(s string) (gValue, error) {
-	year, next, err := parseXSDYear(s)
-	if err != nil || next >= len(s) || s[next] != '-' {
-		if err != nil {
-			return gValue{}, err
-		}
-		return gValue{}, errInvalidGYearMonth
-	}
-	month, next, ok := parseTwoDateDigits(s, next+1)
-	if !ok || month < 1 || month > 12 {
-		return gValue{}, errInvalidGYearMonth
-	}
-	tz, err := parseXSDTimezoneToEnd(s, next, errInvalidGYearMonth)
-	if err != nil {
-		return gValue{}, err
-	}
-	return newGValue(primitiveGYearMonth, year, month, 1, tz), nil
-}
-
-func parseGYearValue(s string) (gValue, error) {
-	year, next, err := parseXSDYear(s)
-	if err != nil {
-		return gValue{}, err
-	}
-	tz, err := parseXSDTimezoneToEnd(s, next, errInvalidGYear)
-	if err != nil {
-		return gValue{}, err
-	}
-	return newGValue(primitiveGYear, year, 1, 1, tz), nil
-}
-
-func parseGMonthDayValue(s string) (gValue, error) {
-	if !strings.HasPrefix(s, "--") {
-		return gValue{}, errInvalidGMonthDay
-	}
-	month, next, ok := parseTwoDateDigits(s, 2)
-	if !ok || next >= len(s) || s[next] != '-' {
-		return gValue{}, errInvalidGMonthDay
-	}
-	day, next, ok := parseTwoDateDigits(s, next+1)
-	if !ok || month < 1 || month > 12 || day < 1 || day > daysInMonthForLeap(month, true) {
-		return gValue{}, errInvalidGMonthDay
-	}
-	tz, err := parseXSDTimezoneToEnd(s, next, errInvalidGMonthDay)
-	if err != nil {
-		return gValue{}, err
-	}
-	return newGValue(primitiveGMonthDay, xsdYear{digits: "2000"}, month, day, tz), nil
-}
-
-func parseGDayValue(s string) (gValue, error) {
-	if !strings.HasPrefix(s, "---") {
-		return gValue{}, errInvalidGDay
-	}
-	day, next, ok := parseTwoDateDigits(s, 3)
-	if !ok || day < 1 || day > 31 {
-		return gValue{}, errInvalidGDay
-	}
-	tz, err := parseXSDTimezoneToEnd(s, next, errInvalidGDay)
-	if err != nil {
-		return gValue{}, err
-	}
-	return newGValue(primitiveGDay, xsdYear{digits: "2000"}, 1, day, tz), nil
-}
-
-func parseGMonthValue(s string) (gValue, error) {
-	if !strings.HasPrefix(s, "--") {
-		return gValue{}, errInvalidGMonth
-	}
-	month, next, ok := parseTwoDateDigits(s, 2)
-	if !ok || month < 1 || month > 12 {
-		return gValue{}, errInvalidGMonth
-	}
-	tz, err := parseXSDTimezoneToEnd(s, next, errInvalidGMonth)
-	if err != nil {
-		return gValue{}, err
-	}
-	return newGValue(primitiveGMonth, xsdYear{digits: "2000"}, month, 1, tz), nil
 }
 
 func newGValue(kind primitiveKind, year xsdYear, month, day int, tz xsdTimezone) gValue {

@@ -54,16 +54,12 @@ type timeValue struct {
 
 // parseDateValue parses s as an XML Schema xs:date value.
 func parseDateValue(s string) (dateValue, error) {
-	date, next, err := parseXSDDatePart(s)
-	if err != nil {
-		return dateValue{}, err
-	}
-	tz, err := parseXSDTimezoneToEnd(s, next, errInvalidDate)
+	date, tz, err := scanDate(s)
 	if err != nil {
 		return dateValue{}, err
 	}
 	point := xsdDateTimePoint{
-		year:  date.year,
+		year:  date.year.in(s),
 		month: date.month,
 		day:   date.day,
 	}
@@ -91,24 +87,17 @@ func (v dateValue) canonicalText() string {
 
 // parseDateTimeValue parses s as an XML Schema xs:dateTime value.
 func parseDateTimeValue(s string) (dateTimeValue, error) {
-	date, next, err := parseXSDDatePart(s)
+	date, tm, err := scanDateTime(s)
 	if err != nil {
 		return dateTimeValue{}, err
 	}
-	if next >= len(s) || s[next] != 'T' {
-		return dateTimeValue{}, errInvalidDateTime
-	}
-	tm, err := parseXSDTimeParts(s[next+1:])
-	if err != nil {
-		return dateTimeValue{}, errInvalidDateTime
-	}
 	dayOffset, second := divModDay(tm.rawSecond())
 	point := xsdDateTimePoint{
-		year:   date.year,
+		year:   date.year.in(s),
 		month:  date.month,
 		day:    date.day,
 		second: second,
-		frac:   tm.frac,
+		frac:   tm.fraction(s),
 	}
 	point = addDays(point, dayOffset)
 	return dateTimeValue{instant: point, hasTZ: tm.tz.present}, nil
@@ -180,12 +169,12 @@ func parseTimeValue(s string) (timeValue, error) {
 // part of the value; only the restriction order of bound facets reads it
 // (boundValue.timeDayOffset).
 func parseTimeOnDay(s string) (timeValue, int, error) {
-	tm, err := parseXSDTimeParts(s)
+	tm, err := scanTime(s, 0)
 	if err != nil {
 		return timeValue{}, 0, err
 	}
 	days, second := divModDay(tm.rawSecond())
-	return timeValue{second: second, frac: tm.frac, hasTZ: tm.tz.present}, days, nil
+	return timeValue{second: second, frac: tm.fraction(s), hasTZ: tm.tz.present}, days, nil
 }
 
 // canonicalText returns the XML Schema canonical lexical form for v.
@@ -231,36 +220,9 @@ func appendTimeEnumerationKey(b []byte, v timeValue) []byte {
 	return appendKeyText(b, v.frac)
 }
 
-type xsdDatePart struct {
-	year       xsdYear
-	month, day int
-}
-
-func parseXSDDatePart(s string) (xsdDatePart, int, error) {
-	year, next, err := parseXSDYear(s)
-	if err != nil {
-		return xsdDatePart{}, 0, err
-	}
-	if next >= len(s) || s[next] != '-' {
-		return xsdDatePart{}, 0, errInvalidDatePart
-	}
-	month, next, ok := parseTwoDateDigits(s, next+1)
-	if !ok || next >= len(s) || s[next] != '-' {
-		return xsdDatePart{}, 0, errInvalidDatePart
-	}
-	day, next, ok := parseTwoDateDigits(s, next+1)
-	if !ok || month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month) {
-		return xsdDatePart{}, 0, errInvalidDatePart
-	}
-	return xsdDatePart{year: year, month: month, day: day}, next, nil
-}
-
-func parseXSDYear(s string) (xsdYear, int, error) {
-	year, next, err := parseDateYear(s)
-	if err != nil {
-		return xsdYear{}, 0, err
-	}
-	return xsdYear{digits: canonicalYearDigits(s[year.digitsStart:year.digitsEnd]), neg: year.neg}, next, nil
+// in returns the year y locates in s.
+func (y dateYear) in(s string) xsdYear {
+	return xsdYear{digits: canonicalYearDigits(s[y.digitsStart:y.digitsEnd]), neg: y.neg}
 }
 
 func canonicalYearDigits(s string) string {
@@ -347,61 +309,8 @@ func subUnsignedDecimalOne(s string) string {
 }
 
 func daysInMonth(year xsdYear, month int) int {
-	leap := month == 2 && isLeapYear(year)
+	leap := month == 2 && isLeapYear(year.digits)
 	return daysInMonthForLeap(month, leap)
-}
-
-func isLeapYear(y xsdYear) bool {
-	return leapYearRule(yearMod(y, 400), yearMod(y, 100), yearMod(y, 4))
-}
-
-func yearMod(y xsdYear, m int) int {
-	out := 0
-	for i := range len(y.digits) {
-		out = (out*10 + int(y.digits[i]-'0')) % m
-	}
-	return out
-}
-
-type xsdTimezone struct {
-	minutes int
-	present bool
-}
-
-func parseXSDTimezone(s string, i int) (xsdTimezone, int, error) {
-	if i == len(s) {
-		return xsdTimezone{}, i, nil
-	}
-	if s[i] == 'Z' {
-		return xsdTimezone{present: true}, i + 1, nil
-	}
-	if s[i] != '+' && s[i] != '-' {
-		return xsdTimezone{}, i, errInvalidTimezone
-	}
-	if i+6 > len(s) || s[i+3] != ':' {
-		return xsdTimezone{}, i, errInvalidTimezone
-	}
-	hour, _, ok1 := parseTwoDateDigits(s, i+1)
-	minute, _, ok2 := parseTwoDateDigits(s, i+4)
-	if !ok1 || !ok2 || !validTimezoneFields(hour, minute) {
-		return xsdTimezone{}, i, errInvalidTimezone
-	}
-	offset := hour*60 + minute
-	if s[i] == '-' {
-		offset = -offset
-	}
-	return xsdTimezone{minutes: offset, present: true}, i + 6, nil
-}
-
-func parseXSDTimezoneToEnd(s string, i int, trailing error) (xsdTimezone, error) {
-	tz, next, err := parseXSDTimezone(s, i)
-	if err != nil {
-		return xsdTimezone{}, err
-	}
-	if next != len(s) {
-		return xsdTimezone{}, trailing
-	}
-	return tz, nil
 }
 
 // xsdDateTimePoint is the shared calendar point of date, dateTime and g*
@@ -537,55 +446,17 @@ func formatTimezone(minutes int) string {
 	return fmt.Sprintf("%c%02d:%02d", sign, minutes/60, minutes%60)
 }
 
-type xsdTimeParts struct {
-	frac   string
-	tz     xsdTimezone
-	hour   int
-	minute int
-	second int
-}
-
-func parseXSDTimeParts(s string) (xsdTimeParts, error) {
-	clock, err := parseTimeClock(s)
-	if err != nil {
-		return xsdTimeParts{}, err
-	}
-	frac, next, err := parseFraction(s, clock.next)
-	if err != nil {
-		return xsdTimeParts{}, err
-	}
-	tz, err := parseXSDTimezoneToEnd(s, next, errInvalidTime)
-	if err != nil {
-		return xsdTimeParts{}, err
-	}
-	if !validTimeClock(clock.hour, clock.minute, clock.second, frac != "") {
-		return xsdTimeParts{}, errInvalidTime
-	}
-	return xsdTimeParts{tz: tz, frac: frac, hour: clock.hour, minute: clock.minute, second: clock.second}, nil
-}
-
-func (t xsdTimeParts) rawSecond() int {
+func (t timeFields) rawSecond() int {
 	return ((t.hour*60+t.minute)*60 + t.second) - t.tz.minutes*60
 }
 
-func parseFraction(s string, i int) (string, int, error) {
-	if i == len(s) || s[i] != '.' {
-		return "", i, nil
+// fraction returns the fraction digits of t in s without trailing zeroes. A
+// zero fraction does not retain s.
+func (t timeFields) fraction(s string) string {
+	if t.fracEnd == t.fracStart {
+		return ""
 	}
-	i++
-	start := i
-	for i < len(s) && isASCIIDigit(s[i]) {
-		i++
-	}
-	if i == start {
-		return "", 0, errInvalidTime
-	}
-	frac := strings.TrimRight(s[start:i], "0")
-	if frac == "" {
-		// A literal empty fraction does not retain the input buffer.
-		return "", i, nil
-	}
-	return frac, i, nil
+	return s[t.fracStart:t.fracEnd]
 }
 
 func xsdTimeTemporalValue(t timeValue) temporalValue {
