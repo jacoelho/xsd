@@ -314,11 +314,11 @@ func validFacetSpec(f FacetSpec) bool {
 	return f.Fixed&^declaredFacets(f) == 0 && !slices.Contains(f.Patterns, nil) && (!f.Whitespace.Present || f.Whitespace.Mode.valid())
 }
 
-func validateFacetShape(spec typeDef, f facetProgram) error {
+func validateFacetShape(t typeDef, f facetProgram) error {
 	if invalidBoundKinds(f) {
 		return errBoundKindsConflict
 	}
-	if err := facetVarietyError(spec, f); err != nil {
+	if err := facetVarietyError(t, f); err != nil {
 		return err
 	}
 	if f.totalDigits.Present && f.totalDigits.Value == 0 {
@@ -334,18 +334,18 @@ func invalidBoundKinds(f facetProgram) bool {
 	return f.present&(FacetMinInclusive|FacetMinExclusive) == FacetMinInclusive|FacetMinExclusive || f.present&(FacetMaxInclusive|FacetMaxExclusive) == FacetMaxInclusive|FacetMaxExclusive
 }
 
-func facetVarietyError(spec typeDef, f facetProgram) error {
-	unsupported := f.present &^ allowedFacetMask(spec.variety, spec.primitive)
+func facetVarietyError(t typeDef, f facetProgram) error {
+	unsupported := f.present &^ allowedFacetMask(t.variety, t.primitive)
 	if unsupported&orderedFacetMask != 0 {
 		return errOrderedAtomicRequired
 	}
 	if unsupported&(FacetTotalDigits|FacetFractionDigits) != 0 {
 		return errAtomicDecimalRequired
 	}
-	if unsupported&lengthFacetMask != 0 && spec.variety == Atomic {
+	if unsupported&lengthFacetMask != 0 && t.variety == Atomic {
 		return errLengthCapableRequired
 	}
-	if unsupported&lengthFacetMask != 0 && spec.variety == Union {
+	if unsupported&lengthFacetMask != 0 && t.variety == Union {
 		return errUnionLengthForbidden
 	}
 	return nil
