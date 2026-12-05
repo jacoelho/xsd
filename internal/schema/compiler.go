@@ -481,5 +481,6 @@ func (c *compiler) referenceQName(ctx *schemaSetDocument, n *schemaNode, name xm
 	if err != nil {
 		return QName{}, err
 	}
-	return names.InternQName(namespace, name.Local)
+	q, err := names.InternQName(namespace, name.Local)
+	return q, withSchemaCompileLocation(n, err)
 }
