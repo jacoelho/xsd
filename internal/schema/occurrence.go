@@ -196,16 +196,16 @@ func parseMinOccursLexical(value string) (occurrenceCount, error) {
 // occurrenceCount is a finite occurrence count as written. value is exact
 // through uint32; above it value only signals the overflow
 // (parseSchemaNonNegativeInteger) and less compares the decimal digits of
-// text, the count's trimmed lexical form, so counts of any magnitude compare
+// text, the count's lexical form, so counts of any magnitude compare
 // exactly.
 type occurrenceCount struct {
 	text  string
 	value uint64
 }
 
-func parseOccurrenceCount(trimmed string) (occurrenceCount, error) {
-	value, err := parseSchemaNonNegativeInteger(trimmed)
-	return occurrenceCount{text: trimmed, value: value}, err
+func parseOccurrenceCount(lexical string) (occurrenceCount, error) {
+	value, err := parseSchemaNonNegativeInteger(lexical)
+	return occurrenceCount{text: lexical, value: value}, err
 }
 
 // less reports whether c is a smaller count than d.
