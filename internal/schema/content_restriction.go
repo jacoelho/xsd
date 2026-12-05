@@ -439,7 +439,7 @@ func (v contentRestrictionValidator) validateParticleRestrictsElement(base, deri
 	if err != nil {
 		return err
 	}
-	if baseDecl.Scope == declarationScopeGlobal && derivedDecl.Scope == declarationScopeGlobal {
+	if base.Element == derived.Element || baseDecl.Scope == declarationScopeGlobal && derivedDecl.Scope == declarationScopeGlobal {
 		return nil
 	}
 	if err := v.validateRestrictedElementType(baseDecl, derivedDecl); err != nil {
@@ -501,7 +501,10 @@ func validateRestrictedElementProperties(base, derived particleRestrictionElemen
 	if derived.Block&base.Block != base.Block {
 		return contentRestrictionMismatch("element restriction block is not subset of base")
 	}
-	if !derived.Identities.isSubsetOf(base.Identities) {
+	// Each identity constraint has one declarer
+	// (validateIdentityConstraintOwnership), so a declaration other than base
+	// holds none of base's constraints.
+	if derived.Identities.Len() != 0 {
 		return contentRestrictionMismatch("element restriction identity constraints are not subset of base")
 	}
 	if base.Fixed == nil {
