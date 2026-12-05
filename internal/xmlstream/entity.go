@@ -1,60 +1,35 @@
 package xmlstream
 
 import (
-	"errors"
 	"fmt"
 	"unicode/utf8"
 
 	"github.com/jacoelho/xsd/internal/lex"
 )
 
-func validXMLPrefix(data []byte) (int, error) {
-	for i := 0; i < len(data); {
-		size, err := validXMLRunePrefix(data[i:])
-		if err != nil {
-			return i, err
-		}
-		if size == 0 {
-			return i, nil
-		}
-		i += size
+// DecodeEntityReferenceString validates and decodes one XML entity body.
+func DecodeEntityReferenceString(entity string) (rune, error) {
+	// The rules below only read body, so the compiler converts without
+	// copying and the string is decoded by the reader's own byte rules.
+	body := []byte(entity)
+	if value, ok := predefinedEntityBytes(body); ok {
+		return rune(value), nil
 	}
-	return len(data), nil
+	if len(body) == 0 || body[0] != '#' {
+		return 0, namedEntityError(body)
+	}
+	r, ok := parseCharRef(body[1:])
+	if !ok {
+		return 0, fmt.Errorf("invalid character entity")
+	}
+	return r, nil
 }
 
-func validXMLRunePrefix(data []byte) (int, error) {
-	if data[0] < utf8.RuneSelf {
-		if !lex.IsXMLChar(rune(data[0])) {
-			return 0, fmt.Errorf("invalid XML character")
-		}
-		return 1, nil
+func (p *parser) appendEntityReference(dst *[]byte) error {
+	if value, ok := predefinedEntityBytes(p.entityBuf); ok {
+		return p.appendEntityByte(dst, value)
 	}
-	if !utf8.FullRune(data) {
-		return 0, nil
-	}
-	r, size := utf8.DecodeRune(data)
-	if r == utf8.RuneError && size == 1 {
-		return 0, fmt.Errorf("invalid UTF-8")
-	}
-	if !lex.IsXMLChar(r) {
-		return 0, fmt.Errorf("invalid XML character")
-	}
-	return size, nil
-}
-
-func (p *parser) consumeLineFeed() error {
-	b, err := p.br.peekByte()
-	if err != nil {
-		if IsEOF(err) {
-			return nil
-		}
-		return err
-	}
-	if b == '\n' {
-		_, err = p.br.readByte()
-		return err
-	}
-	return nil
+	return p.appendOtherEntityReference(dst)
 }
 
 func (p *parser) readEntity(dst *[]byte) error {
@@ -120,31 +95,6 @@ func validateCharacterEntity(entity []byte) (int, error) {
 		return 0, fmt.Errorf("invalid character entity")
 	}
 	return utf8.RuneLen(r), nil
-}
-
-func (p *parser) appendEntityReference(dst *[]byte) error {
-	if value, ok := predefinedEntityBytes(p.entityBuf); ok {
-		return p.appendEntityByte(dst, value)
-	}
-	return p.appendOtherEntityReference(dst)
-}
-
-// DecodeEntityReferenceString validates and decodes one XML entity body.
-func DecodeEntityReferenceString(entity string) (rune, error) {
-	// The rules below only read body, so the compiler converts without
-	// copying and the string is decoded by the reader's own byte rules.
-	body := []byte(entity)
-	if value, ok := predefinedEntityBytes(body); ok {
-		return rune(value), nil
-	}
-	if len(body) == 0 || body[0] != '#' {
-		return 0, namedEntityError(body)
-	}
-	r, ok := parseCharRef(body[1:])
-	if !ok {
-		return 0, fmt.Errorf("invalid character entity")
-	}
-	return r, nil
 }
 
 const (
@@ -289,112 +239,4 @@ func charRefDigit(b, base byte) (byte, bool) {
 	default:
 		return 0, false
 	}
-}
-
-func (p *parser) readPastSpace() (byte, bool, error) {
-	hadSpace := false
-	for {
-		b, err := p.br.readByte()
-		if err != nil {
-			return 0, hadSpace, streamSyntaxError("unexpected EOF in XML tag", err)
-		}
-		if !lex.IsXMLWhitespaceByte(b) {
-			return b, hadSpace, nil
-		}
-		hadSpace = true
-	}
-}
-
-// appendTokenByte and appendTokenBytes charge the token limit before
-// appending. A nil dst discards the payload but still charges it, so skipped
-// values keep the same limit outcome.
-func (p *parser) appendTokenByte(dst *[]byte, b byte) error {
-	if p.maxTokenBytes <= 0 {
-		if dst != nil {
-			*dst = append(*dst, b)
-		}
-		return nil
-	}
-	if err := p.reserveRetainedBytes(1); err != nil {
-		return err
-	}
-	if dst != nil {
-		*dst = append(*dst, b)
-	}
-	return nil
-}
-
-func (p *parser) appendTokenBytes(dst *[]byte, data []byte) error {
-	if p.maxTokenBytes <= 0 {
-		if dst != nil {
-			*dst = append(*dst, data...)
-		}
-		return nil
-	}
-	if err := p.reserveRetainedBytes(len(data)); err != nil {
-		return err
-	}
-	if dst != nil {
-		*dst = append(*dst, data...)
-	}
-	return nil
-}
-
-// chargeTokenBytes charges n token bytes that the caller retains outside a
-// parser buffer, as appendTokenBytes would.
-func (p *parser) chargeTokenBytes(n int) error {
-	if p.maxTokenBytes <= 0 {
-		return nil
-	}
-	return p.reserveRetainedBytes(n)
-}
-
-func (p *parser) checkTokenBytes(n int64) error {
-	if p.maxTokenBytes > 0 && n > p.maxTokenBytes {
-		return errXMLTokenLimit
-	}
-	return nil
-}
-
-func (p *parser) reserveRetainedBytes(n int) error {
-	next := p.retainedBytes + int64(n)
-	if next < p.retainedBytes {
-		return errXMLTokenLimit
-	}
-	if err := p.checkTokenBytes(next); err != nil {
-		return err
-	}
-	p.retainedBytes = next
-	return nil
-}
-
-func (p *parser) checkRetainedPeak(transient int) error {
-	if p.maxTokenBytes <= 0 {
-		return nil
-	}
-	peak := p.retainedBytes + int64(transient)
-	if peak < p.retainedBytes {
-		return errXMLTokenLimit
-	}
-	return p.checkTokenBytes(peak)
-}
-
-func (p *parser) expectString(s string) error {
-	for i := range len(s) {
-		b, err := p.br.readByte()
-		if err != nil {
-			return streamSyntaxError("unexpected EOF", err)
-		}
-		if b != s[i] {
-			return fmt.Errorf("invalid markup declaration")
-		}
-	}
-	return nil
-}
-
-func streamSyntaxError(msg string, err error) error {
-	if IsEOF(err) {
-		return errors.New(msg)
-	}
-	return err
 }
