@@ -1,6 +1,7 @@
 package validate
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -55,11 +56,11 @@ func TestCompiledIdentityAttributeFieldPathsMatchExactAndWildcardBranches(t *tes
 		"exact":     dispatch.AttributeExact(fixture.attrName),
 		"namespace": dispatch.AttributeNamespace(fixture.attrName),
 	} {
-		field, ok := fields.At(0)
-		if !ok || fields.Len() != 1 || field.Constraint() != fixture.constraintID || field.Field() != 0 {
-			t.Fatalf("%s attribute fields = %d, first %+v; want the one field of the key", name, fields.Len(), field)
+		published := slices.Collect(fields.All())
+		if len(published) != 1 || published[0].Constraint() != fixture.constraintID || published[0].Field() != 0 {
+			t.Fatalf("%s attribute fields = %+v; want the one field of the key", name, published)
 		}
-		path := field.Path()
+		path := published[0].Path()
 		if from, to := path.BaseDepths(nested, 1); from != 1 || to != 2 {
 			t.Fatalf("%s attribute path at depth 1 matches from [%d, %d), want [1, 2)", name, from, to)
 		}
@@ -122,10 +123,14 @@ func compiledIdentityRuntimeWithSelectorForTest(tb testing.TB, selector string) 
 	if !ok {
 		tb.Fatal("ElementIdentityConstraints(root) failed")
 	}
-	constraintID, ok := constraints.At(0)
-	if !ok {
+	var ids []schema.IdentityConstraintID
+	for _, id := range constraints.All() {
+		ids = append(ids, id)
+	}
+	if len(ids) == 0 {
 		tb.Fatal("root has no identity constraint")
 	}
+	constraintID := ids[0]
 	return compiledIdentityFixture{
 		rt:           rt,
 		elemID:       elemID,
@@ -138,11 +143,11 @@ func compiledIdentityRuntimeWithSelectorForTest(tb testing.TB, selector string) 
 
 func BenchmarkIdentityDirectFieldPath(b *testing.B) {
 	fixture := compiledIdentityRuntimeForTest(b)
-	field, ok := fixture.rt.IdentityDispatch().AttributeExact(fixture.attrName).At(0)
-	if !ok {
+	fields := slices.Collect(fixture.rt.IdentityDispatch().AttributeExact(fixture.attrName).All())
+	if len(fields) == 0 {
 		b.Fatal("IdentityDispatch().AttributeExact() returned no field")
 	}
-	program := field.Path()
+	program := fields[0].Path()
 	namePath := make([]schema.RuntimeName, 256)
 	for i := range namePath {
 		namePath[i] = fixture.elemName

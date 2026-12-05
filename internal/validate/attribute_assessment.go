@@ -391,20 +391,15 @@ func (s *session) validateAttributeTypeAvailable(ctx startContext, id schema.Sim
 }
 
 func (s *session) validateRequiredAttributes(ctx startContext, set *schema.AttributeUseSetRead, seen attributeSeen) error {
-	required := set.RequiredSlots()
-	for slotIndex := range required.Len() {
-		if err := s.recoverAssessment(requiredAttributeError(s.rt, ctx, set, seen, required, slotIndex)); err != nil {
+	for slot := range set.RequiredSlots().All() {
+		if err := s.recoverAssessment(requiredAttributeError(s.rt, ctx, set, seen, slot)); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func requiredAttributeError(rt *schema.Schema, ctx startContext, set *schema.AttributeUseSetRead, seen attributeSeen, required schema.AttributeUseSlots, slotIndex int) error {
-	slot, ok := required.At(slotIndex)
-	if !ok {
-		return xsderrors.InternalInvariant("required attribute slot is invalid", nil)
-	}
+func requiredAttributeError(rt *schema.Schema, ctx startContext, set *schema.AttributeUseSetRead, seen attributeSeen, slot uint32) error {
 	if seen.has(int(slot)) {
 		return nil
 	}
@@ -424,20 +419,15 @@ func (s *session) validateDefaultAttributes(ctx startContext, set *schema.Attrib
 	// only for a type with a default a field observes: a call here would cost
 	// every element start that reaches its attributes.
 	fieldsPending := len(s.doc.identity.selections) != 0 && set.FieldsObserveAbsentValues() && s.doc.identity.awaitsAttributeFields()
-	absent := set.AbsentValueSlots(fieldsPending)
-	for slotIndex := range absent.Len() {
-		if err := s.recoverAssessment(s.validateDefaultAttribute(ctx, set, seen, absent, slotIndex)); err != nil {
+	for slot := range set.AbsentValueSlots(fieldsPending).All() {
+		if err := s.recoverAssessment(s.validateDefaultAttribute(ctx, set, seen, slot)); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (s *session) validateDefaultAttribute(ctx startContext, set *schema.AttributeUseSetRead, seen attributeSeen, absent schema.AttributeUseSlots, slotIndex int) error {
-	slot, ok := absent.At(slotIndex)
-	if !ok {
-		return xsderrors.InternalInvariant("absent-value attribute slot is invalid", nil)
-	}
+func (s *session) validateDefaultAttribute(ctx startContext, set *schema.AttributeUseSetRead, seen attributeSeen, slot uint32) error {
 	if seen.has(int(slot)) {
 		return nil
 	}

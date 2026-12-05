@@ -59,8 +59,10 @@ func TestElementReadTableOwnsCanonicalFacts(t *testing.T) {
 		t.Fatalf("retained declaration mutation changed name to %v", name)
 	}
 	ids, _ = table.identityConstraints(0)
-	if id, _ := ids.At(0); id != 5 {
-		t.Fatalf("retained declaration mutation changed identity to %d", id)
+	for order, id := range ids.All() {
+		if order == 0 && id != 5 {
+			t.Fatalf("retained declaration mutation changed identity to %d", id)
+		}
 	}
 	updatedConstraints, updatedDeclared, updatedValid := table.valueConstraints(0)
 	if !updatedDeclared || !updatedValid {

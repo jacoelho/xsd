@@ -1,6 +1,7 @@
 package schema_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/schema"
@@ -44,12 +45,12 @@ func TestDetachedIdentityConstraintPublishesNoProgramOrSelectorBranch(t *testing
 	if !ok {
 		t.Fatal("LookupQName(k) failed")
 	}
-	branches := dispatch.SelectorExact(k)
-	if branches.Len() != 1 {
-		t.Fatalf("SelectorExact(k) = %d branches, want only the owned constraint's", branches.Len())
+	branches := slices.Collect(dispatch.SelectorExact(k).All())
+	if len(branches) != 1 {
+		t.Fatalf("SelectorExact(k) = %d branches, want only the owned constraint's", len(branches))
 	}
-	if branch, _ := branches.At(0); branch.Constraint() != owned {
-		t.Fatalf("SelectorExact(k) branch constraint = %d, want owned %d", branch.Constraint(), owned)
+	if branches[0].Constraint() != owned {
+		t.Fatalf("SelectorExact(k) branch constraint = %d, want owned %d", branches[0].Constraint(), owned)
 	}
 }
 

@@ -269,11 +269,7 @@ func TestAbsentValueSlotsFollowANamespaceWildcardField(t *testing.T) {
 func absentValueSlotNames(t *testing.T, rt *Schema, set *AttributeUseSetRead, slots AttributeUseSlots) []string {
 	t.Helper()
 	var names []string
-	for i := range slots.Len() {
-		slot, ok := slots.At(i)
-		if !ok {
-			t.Fatalf("slot %d of %d is missing", i, slots.Len())
-		}
+	for slot := range slots.All() {
 		use, ok := set.UseAt(int(slot))
 		if !ok {
 			t.Fatalf("UseAt(%d) is missing", slot)

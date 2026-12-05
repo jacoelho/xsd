@@ -2,6 +2,7 @@ package schema
 
 import (
 	"cmp"
+	"iter"
 	"math"
 	"slices"
 )
@@ -21,12 +22,15 @@ func (r IdentityConstraintIDs) Len() int {
 	return len(r.values)
 }
 
-// At returns the constraint handle at index.
-func (r IdentityConstraintIDs) At(index int) (IdentityConstraintID, bool) {
-	if index < 0 || index >= len(r.values) {
-		return noIdentityConstraint, false
-	}
-	return r.values[index], true
+// All returns the constraint handles in order, each with its position.
+func (r IdentityConstraintIDs) All() iter.Seq2[int, IdentityConstraintID] {
+	return slices.All(r.values)
+}
+
+// Backward returns the constraint handles in reverse order, each with its
+// position.
+func (r IdentityConstraintIDs) Backward() iter.Seq2[int, IdentityConstraintID] {
+	return slices.Backward(r.values)
 }
 
 // isSubsetOf reports whether every constraint handle in r occurs in base.
@@ -145,15 +149,9 @@ type IdentitySelectorDispatchReads struct {
 	values []IdentitySelectorDispatchRead
 }
 
-// Len returns the number of selector candidates.
-func (r IdentitySelectorDispatchReads) Len() int { return len(r.values) }
-
-// At returns a selector candidate by index.
-func (r IdentitySelectorDispatchReads) At(index int) (IdentitySelectorDispatchRead, bool) {
-	if index < 0 || index >= len(r.values) {
-		return IdentitySelectorDispatchRead{}, false
-	}
-	return r.values[index], true
+// All returns the selector candidates in order.
+func (r IdentitySelectorDispatchReads) All() iter.Seq[IdentitySelectorDispatchRead] {
+	return slices.Values(r.values)
 }
 
 // IdentityFieldDispatchRead is one immutable field dispatch candidate: a field
@@ -228,12 +226,9 @@ func (r IdentityFieldDispatchReads) WidestConstraintRun() int {
 // Len returns the number of field candidates.
 func (r IdentityFieldDispatchReads) Len() int { return len(r.values) }
 
-// At returns a field candidate by index.
-func (r IdentityFieldDispatchReads) At(index int) (IdentityFieldDispatchRead, bool) {
-	if index < 0 || index >= len(r.values) {
-		return IdentityFieldDispatchRead{}, false
-	}
-	return r.values[index], true
+// All returns the field candidates in the order the view documents.
+func (r IdentityFieldDispatchReads) All() iter.Seq[IdentityFieldDispatchRead] {
+	return slices.Values(r.values)
 }
 
 // identityDispatchIndex holds dispatch branches by the final name test of

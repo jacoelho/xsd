@@ -43,11 +43,7 @@ func TestIdentityFieldCandidatesOfANameTestAreOrderedByConstraintFieldAndSteps(t
 	}
 	fields := attribute("x")
 	var got []candidate
-	for index := range fields.Len() {
-		field, ok := fields.At(index)
-		if !ok {
-			t.Fatalf("candidate %d is missing", index)
-		}
+	for field := range fields.All() {
 		got = append(got, candidate{constraint: field.Constraint(), field: field.Field(), steps: len(field.Path().StepNamesForTest())})
 	}
 	want := []candidate{

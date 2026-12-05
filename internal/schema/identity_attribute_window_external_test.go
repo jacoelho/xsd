@@ -167,11 +167,7 @@ func publishedAttributeFieldPaths(t *testing.T, rt *schema.Schema) []schema.Iden
 	}
 	var paths []schema.IdentityPathProgramRead
 	appendFields := func(fields schema.IdentityFieldDispatchReads) {
-		for index := range fields.Len() {
-			field, ok := fields.At(index)
-			if !ok {
-				t.Fatalf("field %d is missing", index)
-			}
+		for field := range fields.All() {
 			paths = append(paths, field.Path())
 		}
 	}
