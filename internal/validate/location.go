@@ -50,3 +50,7 @@ func (ctx startContext) retainPathAtDepth(depth int) retainedPath {
 func (s *session) startContext(line, col int) startContext {
 	return s.doc.context(line, col)
 }
+
+func (d *xmlDocument[P]) context(line, col int) startContext {
+	return startContext{document: d, line: line, column: col}
+}
