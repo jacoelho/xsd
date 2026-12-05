@@ -42,25 +42,15 @@ type parser struct {
 
 // reset atomically prepares p to read r with one validated configuration.
 func (p *parser) reset(r io.Reader, names *nameCache, config Config) error {
-	limits := config.Limits
+	p.detach()
 	if r == nil {
-		p.detach()
 		return errNilReader()
 	}
+	limits := config.Limits
 	p.names = names
-	p.expectedEnd = lexicalName{}
-	p.pendingEnd = endElement{}
-	p.pendingEndOffset = 0
-	p.resetBuffers()
 	p.br.reset(r, limits.MaxInputBytes)
 	p.maxAttrs, p.tokenBoundsAttrs = attributeBound(limits)
 	p.maxTokenBytes = limits.MaxTokenBytes
-	p.retainedBytes = 0
-	p.cdataMatched = 0
-	p.cdataOffset = 0
-	p.cdataChunkOffset = 0
-	p.reference = referenceContent{}
-	p.inCDATA = false
 	p.atStart = true
 	p.emitCommentPI = config.EmitCommentPI
 	p.skipOrdinaryAttrValues = config.SkipOrdinaryAttrValues
@@ -72,7 +62,7 @@ func (p *parser) reset(r io.Reader, names *nameCache, config Config) error {
 }
 
 // detach drops references to the current input while retaining bounded parser
-// buffers for reuse.
+// buffers for reuse. It leaves p in the state reset configures an input from.
 func (p *parser) detach() {
 	p.br.detach()
 	p.resetBuffers()
@@ -95,9 +85,8 @@ func (p *parser) detach() {
 }
 
 // resetBuffers clears parser scratch and drops capacities above the bounded
-// reuse thresholds. Reset and detach share this owner so an idle reader does
-// not retain a large token indefinitely while ordinary small tokens remain
-// reusable across inputs.
+// reuse thresholds, so an idle or reset reader does not retain a large token
+// indefinitely while ordinary small tokens remain reusable across inputs.
 func (p *parser) resetBuffers() {
 	p.nameBuf = resetRetainedBytes(p.nameBuf)
 	p.attrValueBuf = resetRetainedBytes(p.attrValueBuf)
