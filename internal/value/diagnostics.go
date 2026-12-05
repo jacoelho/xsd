@@ -163,17 +163,13 @@ func facetDiagnostic[T byteText](t *typeDef, lexical T, parsed *parsedValue, cau
 		return digitDiagnostic(&t.facets, lexical, normal, parsed)
 	case errors.Is(cause, errPatternFacet):
 		return "value " + diagnostictext.Quote(lexical) + " does not satisfy pattern groups " + diagnosticPatternGroups(t.facets.patterns)
-	case errors.Is(cause, errMinInclusiveFacet):
+	case errors.Is(cause, errLowerBoundFacet):
 		if bound := t.facets.lower.effective; bound != nil {
-			return boundDiagnostic(t, lexical, "minInclusive", bound)
+			return boundDiagnostic(t, lexical, diagnosticBoundName(minBoundPrefix, bound), bound)
 		}
-	case errors.Is(cause, errMaxInclusiveFacet):
+	case errors.Is(cause, errUpperBoundFacet):
 		if bound := t.facets.upper.effective; bound != nil {
-			return boundDiagnostic(t, lexical, "maxInclusive", bound)
-		}
-	case errors.Is(cause, errLowerBoundFacet), errors.Is(cause, errUpperBoundFacet):
-		if parsed != nil {
-			return failedOrderedBoundDiagnostic(t, lexical, parsed)
+			return boundDiagnostic(t, lexical, diagnosticBoundName(maxBoundPrefix, bound), bound)
 		}
 	}
 	return ""
@@ -358,19 +354,6 @@ func writeEnumerationLiterals(text *strings.Builder, group *enumerationGroup) {
 	diagnostictext.WriteList(text, len(group.literals), func(index int) string {
 		return group.namespaces.quoteLiteral(group.literals[index].canonical)
 	})
-}
-
-// failedOrderedBoundDiagnostic names the effective bound that rejects parsed,
-// the lower one first, as applyBounds orders them.
-func failedOrderedBoundDiagnostic[T byteText](t *typeDef, lexical T, parsed *parsedValue) string {
-	lower, upper := t.facets.lower.effective, t.facets.upper.effective
-	if applyBounds(lower, nil, parsed) != nil {
-		return boundDiagnostic(t, lexical, diagnosticBoundName(minBoundPrefix, lower), lower)
-	}
-	if applyBounds(nil, upper, parsed) != nil {
-		return boundDiagnostic(t, lexical, diagnosticBoundName(maxBoundPrefix, upper), upper)
-	}
-	return ""
 }
 
 func boundDiagnostic[T byteText](t *typeDef, lexical T, name string, bound *boundValue) string {

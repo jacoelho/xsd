@@ -106,8 +106,6 @@ const (
 	errDigitFacet                     facetError = "digit facet failed"
 	errLowerBoundFacet                facetError = "lower bound facet failed"
 	errUpperBoundFacet                facetError = "upper bound facet failed"
-	errMinInclusiveFacet              facetError = "minInclusive facet failed"
-	errMaxInclusiveFacet              facetError = "maxInclusive facet failed"
 	errEnumerationFacet               facetError = "enumeration facet failed"
 	errFacetNotAllowed                facetError = "facet is not allowed for simple type"
 	errFixedPatternEnumeration        facetError = "pattern and enumeration facets cannot be fixed"
