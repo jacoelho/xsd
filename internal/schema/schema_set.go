@@ -599,7 +599,7 @@ func (l *schemaSetLoader) bindUnopenedReference(request schemaReferenceRequest, 
 	if target == "" || request.ref.target == target {
 		return nil
 	}
-	if loaded, ok := l.byKey[target]; ok && loaded.doc != nil {
+	if _, ok := l.byKey[target]; ok {
 		if request.ref.target != "" {
 			return request.locate(schemaReferenceIdentityConflict())
 		}
@@ -722,7 +722,7 @@ func (g *loadedSchemaGraph) validateViewReference(effectiveTarget sourceNamespac
 		return nil
 	}
 	loaded, ok := g.byKey[ref.target]
-	if !ok || loaded.doc == nil {
+	if !ok {
 		return nil
 	}
 	return validateReferenceTarget(effectiveTarget, ref, g.documents[loaded.index].declared)
