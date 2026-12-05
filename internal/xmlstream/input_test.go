@@ -41,9 +41,9 @@ func TestByteStreamOffsetExcludesOverflowProbe(t *testing.T) {
 	var stream byteStream
 	stream.reset(source, 4)
 
-	window, err := stream.ensure(1)
+	window, err := stream.peekByteOrderMark()
 	if err != nil {
-		t.Fatalf("ensure() error = %v, want deferred error", err)
+		t.Fatalf("peekByteOrderMark() error = %v, want deferred error", err)
 	}
 	if got := string(window); got != "1234" {
 		t.Fatalf("buffered bytes = %q, want %q", got, "1234")
@@ -72,9 +72,9 @@ func TestByteStreamShortReadsAtExactLimit(t *testing.T) {
 	var stream byteStream
 	stream.reset(source, 4)
 
-	window, err := stream.ensure(4)
+	window, err := stream.peekByteOrderMark()
 	if err != nil {
-		t.Fatalf("ensure() error = %v, want nil with four admitted bytes", err)
+		t.Fatalf("peekByteOrderMark() error = %v, want nil with four admitted bytes", err)
 	}
 	if got := string(window); got != "1234" {
 		t.Fatalf("buffered bytes = %q, want %q", got, "1234")

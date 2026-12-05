@@ -10,7 +10,9 @@ import (
 	"github.com/jacoelho/xsd/internal/vocab"
 )
 
-func (p *parser) prepareXMLProlog() error {
+// admitByteOrderMark discards a UTF-8 byte order mark and rejects a UTF-16
+// one. The XML declaration is left to the parser.
+func (p *parser) admitByteOrderMark() error {
 	peek, err := p.initialXMLBytes()
 	if err != nil {
 		return err
@@ -18,26 +20,11 @@ func (p *parser) prepareXMLProlog() error {
 	if startsUTF16(peek) {
 		return errUnsupportedNonUTF8
 	}
-	if !startsXMLDeclaration(peek) {
-		return nil
-	}
-	content, complete := bytes.CutSuffix(p.peekXMLDeclaration()[len("<?xml"):], []byte("?>"))
-	if !complete {
-		return nil
-	}
-	// Reset reports only version and encoding rejections early; grammar errors
-	// are left to the parser so they carry a position. Both read the
-	// declaration with one grammar that stops at its first defect in byte
-	// order, so they classify a declaration alike.
-	err = scanXMLDeclPreview(content)
-	if _, unsupported := UnsupportedFeatureOf(err); unsupported {
-		return err
-	}
 	return nil
 }
 
 func (p *parser) initialXMLBytes() ([]byte, error) {
-	peek, err := p.br.ensure(xmlDeclarationPrefixLen)
+	peek, err := p.br.peekByteOrderMark()
 	if err != nil && !IsEOF(err) {
 		return nil, err
 	}
@@ -45,7 +32,7 @@ func (p *parser) initialXMLBytes() ([]byte, error) {
 		return peek, nil
 	}
 	p.br.discardUTF8BOM()
-	peek, err = p.br.ensure(xmlDeclarationPrefixLen)
+	peek, err = p.br.peekByteOrderMark()
 	if err != nil && !IsEOF(err) {
 		return nil, err
 	}
@@ -62,57 +49,6 @@ func hasUTF8BOM(buf []byte) bool {
 func startsUTF16(peek []byte) bool {
 	return len(peek) >= 2 &&
 		(peek[0] == 0xFE && peek[1] == 0xFF || peek[0] == 0xFF && peek[1] == 0xFE)
-}
-
-// xmlDeclarationPrefixLen is the minimum bytes needed to recognize "<?xml ".
-const xmlDeclarationPrefixLen = len("<?xml ")
-
-// startsXMLDeclaration reports whether buf starts with an XML declaration.
-func startsXMLDeclaration(buf []byte) bool {
-	const declLen = len("<?xml")
-	return len(buf) > declLen &&
-		buf[0] == '<' &&
-		buf[1] == '?' &&
-		buf[2] == 'x' &&
-		buf[3] == 'm' &&
-		buf[4] == 'l' &&
-		lex.IsXMLWhitespaceByte(buf[declLen])
-}
-
-const maxXMLDeclarationPreviewBytes = xmlInputBufferSize
-
-func (p *parser) peekXMLDeclaration() []byte {
-	n := xmlDeclarationPrefixLen
-	for {
-		peek, err := p.br.ensure(n)
-		if end := bytes.Index(peek, []byte("?>")); end >= 0 {
-			return peek[:end+2]
-		}
-		if err != nil || n == maxXMLDeclarationPreviewBytes {
-			return peek
-		}
-		n *= 2
-		if n > maxXMLDeclarationPreviewBytes {
-			n = maxXMLDeclarationPreviewBytes
-		}
-	}
-}
-
-// scanXMLDeclPreview judges the bytes of a declaration after "<?xml", through
-// its "?>", and returns its first defect.
-func scanXMLDeclPreview(content []byte) error {
-	var scan xmlDeclScan
-	valueStart := 0
-	for i, b := range content {
-		step, err := scan.admit(b, content[valueStart:i])
-		if err != nil {
-			return err
-		}
-		if step == xmlDeclValueStart {
-			valueStart = i + 1
-		}
-	}
-	return nil
 }
 
 // readXMLDeclContent reads a declaration after "<?xml" and its first

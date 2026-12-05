@@ -209,10 +209,10 @@ func TestSchemaReaderFailuresAreLocatedLikeInstanceReaderFailures(t *testing.T) 
 		{"text outside root after crlf", root + "\r\n\tx", xsderrors.CodeSchemaXML, 2, 2},
 		{"unclosed root at end of input", "<xs:schema " + xsNS + ">\n", xsderrors.CodeSchemaXML, 2, 1},
 		{"unclosed child at end of input", "<xs:schema " + xsNS + ">\n<xs:annotation>\n", xsderrors.CodeSchemaXML, 3, 1},
-		{"declared ISO-8859-1 encoding", `<?xml version="1.0" encoding="ISO-8859-1"?>` + root, xsderrors.CodeUnsupportedNonUTF8, 1, 1},
+		{"declared ISO-8859-1 encoding", `<?xml version="1.0" encoding="ISO-8859-1"?>` + root, xsderrors.CodeUnsupportedNonUTF8, 1, len(`<?xml version="1.0" encoding="ISO-8859-1"`)},
 		{"UTF-16 big-endian byte order mark", "\xFE\xFF\x00<", xsderrors.CodeUnsupportedNonUTF8, 1, 1},
 		{"UTF-16 little-endian byte order mark", "\xFF\xFE<\x00", xsderrors.CodeUnsupportedNonUTF8, 1, 1},
-		{"XML version 1.1", `<?xml version="1.1"?>` + root, xsderrors.CodeUnsupportedXMLVersion, 1, 1},
+		{"XML version 1.1", `<?xml version="1.1"?>` + root, xsderrors.CodeUnsupportedXMLVersion, 1, len(`<?xml version="1.1"`)},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()

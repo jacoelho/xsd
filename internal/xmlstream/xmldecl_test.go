@@ -12,7 +12,7 @@ import (
 // XML 1.0 Second Edition [23]-[26], [32], [80]-[81]: a malformed declaration is
 // a syntax error; a well-formed version other than 1.0 or encoding other than
 // UTF-8 is unsupported. Classification must not depend on whether the whole
-// declaration fits in the Reset preview window.
+// declaration fits in one input window.
 func TestXMLDeclarationAdmission(t *testing.T) {
 	t.Parallel()
 
@@ -72,7 +72,7 @@ func TestXMLDeclarationAdmission(t *testing.T) {
 				t.Parallel()
 				padding := " "
 				if padded {
-					padding = strings.Repeat(" ", maxXMLDeclarationPreviewBytes+1024)
+					padding = strings.Repeat(" ", xmlInputBufferSize+1024)
 				}
 				err := readDocument(`<?xml` + padding + test.decl + `?><r/>`)
 				switch {
@@ -108,46 +108,56 @@ func readDocument(document string) error {
 	return drainReader(&reader)
 }
 
-// A non-UTF-8 declaration is rejected wherever its end falls. Which call
-// reports it, and where, characterizes the 64 KiB Reset preview window: a
-// declaration ending within the preview fails Reset at 1:0; one ending beyond
-// it passes Reset and fails the first Next after the declaration. Change these
-// rows only when deliberately changing the preview cap.
-func TestXMLDeclarationPreviewBoundary(t *testing.T) {
+func TestUnsupportedXMLDeclarationIsReportedByNextAtItsClosingQuote(t *testing.T) {
 	t.Parallel()
 
 	const prefix = `<?xml version="1.0" encoding="ISO-8859-1"`
 	for _, bom := range []string{"", "\uFEFF"} {
-		for _, test := range []struct {
-			end     int
-			atReset bool
-			column  int
-		}{
-			{end: 4096, atReset: true},
-			{end: 4097, atReset: true},
-			{end: 49152, atReset: true},
-			{end: 49153, atReset: true},
-			{end: 65535, atReset: true},
-			{end: 65536, atReset: true},
-			{end: 65537, column: len(prefix)},
-		} {
-			document := bom + prefix + strings.Repeat(" ", test.end-len(prefix)-len("?>")) + "?><r/>"
+		for _, end := range []int{len(prefix) + len("?>"), 4096, 65536, 65537, 3*xmlInputBufferSize + 1} {
+			document := bom + prefix + strings.Repeat(" ", end-len(prefix)-len("?>")) + "?><r/>"
 			for _, rc := range []readerCase{wholeInput, oneByteInput, dataErrInput, scratchInput} {
 				var reader Reader
-				err := reader.Reset(rc.open(document), Config{})
-				if !test.atReset {
-					if err != nil {
-						t.Fatalf("bom=%t end=%d %s: Reset() error = %v, want nil", bom != "", test.end, rc.name, err)
-					}
-					_, err = reader.Next()
+				if err := reader.Reset(rc.open(document), Config{}); err != nil {
+					t.Fatalf("bom=%t end=%d %s: Reset() error = %v, want nil", bom != "", end, rc.name, err)
 				}
+				_, err := reader.Next()
 				xerr, ok := errors.AsType[*boundaryError](err)
-				if !ok || !errors.Is(err, errUnsupportedNonUTF8) || classOf(xerr) != failureUnsupported || xerr.line != 1 || xerr.column != test.column {
-					t.Fatalf("bom=%t end=%d %s: error = %#v, want unsupported encoding at 1:%d", bom != "", test.end, rc.name, err, test.column)
+				if !ok || !errors.Is(err, errUnsupportedNonUTF8) || classOf(xerr) != failureUnsupported || xerr.line != 1 || xerr.column != len(prefix) {
+					t.Fatalf("bom=%t end=%d %s: error = %#v, want unsupported encoding at 1:%d", bom != "", end, rc.name, err, len(prefix))
 				}
 				reader.Detach()
 			}
 		}
+	}
+}
+
+func TestTokenLimitBeforeTheClosingQuoteWinsOverUnsupportedDeclaration(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		name     string
+		document string
+		feature  UnsupportedFeature
+	}{
+		{name: "version", document: `<?xml version="1.1"?><r/>`, feature: UnsupportedXMLVersion},
+		{name: "encoding", document: `<?xml version="1.0" encoding="ISO-8859-1"?><r/>`, feature: UnsupportedNonUTF8},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			var reader Reader
+			if err := reader.Reset(strings.NewReader(test.document), Config{Limits: Limits{MaxTokenBytes: 1}}); err != nil {
+				t.Fatalf("Reset() error = %v, want nil", err)
+			}
+			if err := drainReader(&reader); !isLimit(err, LimitTokenBytes) {
+				t.Fatalf("error under a one-byte token limit = %v, want the token limit", err)
+			}
+			if err := reader.Reset(strings.NewReader(test.document), Config{}); err != nil {
+				t.Fatalf("Reset() error = %v, want nil", err)
+			}
+			if err := drainReader(&reader); !unsupportedFeatureIs(err, test.feature) {
+				t.Fatalf("error without a token limit = %v, want unsupported feature %v", err, test.feature)
+			}
+		})
 	}
 }
 
