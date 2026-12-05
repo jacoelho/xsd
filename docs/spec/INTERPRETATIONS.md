@@ -3880,3 +3880,45 @@ Cases: `project/datatypes/uri/ipv6-group-separators` (instances
 `colon-after-eight-groups`, `colon-after-groups-after-compression`,
 `colon-after-embedded-ipv4` and `colon-before-groups-before-compression`
 invalid).
+
+## I-062 — an embedded IPv4 part is four octets of one to three digits
+
+**Status:** decided by the specification text, the first rank of the
+[processor tie-break](#processor-tie-break).
+
+An `IPv6address` of an anyURI authority may end in an IPv4 part
+([I-061](#i-061--an-ipv6-literal-ends-in-a-group) gives the route from the
+anyURI lexical space to RFC 2373). Each of its four dot-separated parts is
+one to three decimal digits whose value is at most 255, and a part may have
+leading zeros: `http://[::255.1.1.1]/` and `http://[::001.01.1.1]/` are
+anyURI literals, while `http://[::256.1.1.1]/`, `http://[::999.1.1.1]/`,
+`http://[::1000.1.1.1]/` and `http://[::0001.1.1.1]/` are not.
+
+[RFC 2373 §2.2](https://www.rfc-editor.org/rfc/rfc2373#section-2.2) defines
+the form `x:x:x:x:x:x:d.d.d.d`, where "the 'd's are the decimal values of
+the four low-order 8-bit pieces of the address (standard IPv4
+representation)". An 8-bit piece has no decimal value above 255. The
+[Appendix B](https://www.rfc-editor.org/rfc/rfc2373#appendix-B) grammar,
+given "for reference purposes", writes each part as `1*3DIGIT`, which bounds
+the digits but not the value; it does not widen the values §2.2 defines. Both
+admit leading zeros: `001` is three digits whose decimal value is 1. The
+dec-octet rule of RFC 3986, which forbids them, is not part of the anyURI
+grammar ([I-058](#i-058--uri-composition-is-rfc-2396-section-52-with-a-closed-list-of-repairs)).
+
+An unbracketed dotted host is outside this rule. RFC 2396 §3.2.2 writes its
+`IPv4address` as `1*digit "." 1*digit "." 1*digit "." 1*digit`, and
+`authority = server | reg_name` admits any string of digits and dots as a
+`reg_name`, so `http://256.1.1.1/` and `http://1000.1.1.1/` are anyURI
+literals.
+
+Xerces-J 2.12.2 agrees on every instance. .NET 10.0.14 agrees except that
+it rejects an embedded part with a leading zero (`01`, `001`). xmlschema
+4.3.2 and libxml2 2.9.13 accept every instance: neither checks the IPv6
+literal of an anyURI authority. All four accept the unbracketed hosts.
+
+Cases: `project/datatypes/uri/ipv6-embedded-ipv4-octets` (instances
+`octet-255`, `last-octet-255`, `octet-leading-zero`,
+`octet-three-digits-leading-zeros`, `host-octet-256` and
+`host-octet-four-digits` valid; `octet-256`, `last-octet-256`,
+`octet-999`, `octet-four-digits` and `octet-four-digits-leading-zeros`
+invalid).

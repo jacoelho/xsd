@@ -18733,6 +18733,54 @@ project/datatypes/uri/empty-authority	schema	dotnet	schema-valid
 project/datatypes/uri/empty-authority	schema	libxml2	schema-valid	
 project/datatypes/uri/empty-authority	schema	xerces	schema-valid	
 project/datatypes/uri/empty-authority	schema	xmlschema	schema-valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	host-octet-256	dotnet	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	host-octet-256	libxml2	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	host-octet-256	xerces	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	host-octet-256	xmlschema	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	host-octet-four-digits	dotnet	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	host-octet-four-digits	libxml2	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	host-octet-four-digits	xerces	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	host-octet-four-digits	xmlschema	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	last-octet-255	dotnet	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	last-octet-255	libxml2	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	last-octet-255	xerces	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	last-octet-255	xmlschema	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	last-octet-256	dotnet	invalid	last-octet-256.xml:1:30: The 'root' element is invalid - The value 'http://[::1.1.1.256]/' is invalid according to its datatype 'http://www.w3.org/2001/XMLSchema:anyURI' - The string 'http://[::1.1.1.256]/' is not a valid Uri value.
+project/datatypes/uri/ipv6-embedded-ipv4-octets	last-octet-256	libxml2	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	last-octet-256	xerces	invalid	last-octet-256.xml:1:35: cvc-datatype-valid.1.2.1: 'http://[::1.1.1.256]/' is not a valid value for 'anyURI'.
+project/datatypes/uri/ipv6-embedded-ipv4-octets	last-octet-256	xmlschema	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-255	dotnet	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-255	libxml2	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-255	xerces	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-255	xmlschema	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-256	dotnet	invalid	octet-256.xml:1:30: The 'root' element is invalid - The value 'http://[::256.1.1.1]/' is invalid according to its datatype 'http://www.w3.org/2001/XMLSchema:anyURI' - The string 'http://[::256.1.1.1]/' is not a valid Uri value.
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-256	libxml2	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-256	xerces	invalid	octet-256.xml:1:35: cvc-datatype-valid.1.2.1: 'http://[::256.1.1.1]/' is not a valid value for 'anyURI'.
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-256	xmlschema	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-999	dotnet	invalid	octet-999.xml:1:30: The 'root' element is invalid - The value 'http://[::999.1.1.1]/' is invalid according to its datatype 'http://www.w3.org/2001/XMLSchema:anyURI' - The string 'http://[::999.1.1.1]/' is not a valid Uri value.
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-999	libxml2	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-999	xerces	invalid	octet-999.xml:1:35: cvc-datatype-valid.1.2.1: 'http://[::999.1.1.1]/' is not a valid value for 'anyURI'.
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-999	xmlschema	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-four-digits	dotnet	invalid	octet-four-digits.xml:1:31: The 'root' element is invalid - The value 'http://[::1000.1.1.1]/' is invalid according to its datatype 'http://www.w3.org/2001/XMLSchema:anyURI' - The string 'http://[::1000.1.1.1]/' is not a valid Uri value.
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-four-digits	libxml2	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-four-digits	xerces	invalid	octet-four-digits.xml:1:36: cvc-datatype-valid.1.2.1: 'http://[::1000.1.1.1]/' is not a valid value for 'anyURI'.
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-four-digits	xmlschema	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-four-digits-leading-zeros	dotnet	invalid	octet-four-digits-leading-zeros.xml:1:31: The 'root' element is invalid - The value 'http://[::0001.1.1.1]/' is invalid according to its datatype 'http://www.w3.org/2001/XMLSchema:anyURI' - The string 'http://[::0001.1.1.1]/' is not a valid Uri value.
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-four-digits-leading-zeros	libxml2	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-four-digits-leading-zeros	xerces	invalid	octet-four-digits-leading-zeros.xml:1:36: cvc-datatype-valid.1.2.1: 'http://[::0001.1.1.1]/' is not a valid value for 'anyURI'.
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-four-digits-leading-zeros	xmlschema	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-leading-zero	dotnet	invalid	octet-leading-zero.xml:1:29: The 'root' element is invalid - The value 'http://[::01.1.1.1]/' is invalid according to its datatype 'http://www.w3.org/2001/XMLSchema:anyURI' - The string 'http://[::01.1.1.1]/' is not a valid Uri value.
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-leading-zero	libxml2	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-leading-zero	xerces	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-leading-zero	xmlschema	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-three-digits-leading-zeros	dotnet	invalid	octet-three-digits-leading-zeros.xml:1:30: The 'root' element is invalid - The value 'http://[::001.1.1.1]/' is invalid according to its datatype 'http://www.w3.org/2001/XMLSchema:anyURI' - The string 'http://[::001.1.1.1]/' is not a valid Uri value.
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-three-digits-leading-zeros	libxml2	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-three-digits-leading-zeros	xerces	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-three-digits-leading-zeros	xmlschema	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	schema	dotnet	schema-valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	schema	libxml2	schema-valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	schema	xerces	schema-valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	schema	xmlschema	schema-valid	
 project/datatypes/uri/ipv6-group-separators	colon-after-eight-groups	dotnet	invalid	colon-after-eight-groups.xml:1:35: The 'root' element is invalid - The value 'http://[1:2:3:4:5:6:7:8:]/' is invalid according to its datatype 'http://www.w3.org/2001/XMLSchema:anyURI' - The string 'http://[1:2:3:4:5:6:7:8:]/' is not a valid Uri value.
 project/datatypes/uri/ipv6-group-separators	colon-after-eight-groups	libxml2	valid	
 project/datatypes/uri/ipv6-group-separators	colon-after-eight-groups	xerces	invalid	colon-after-eight-groups.xml:1:40: cvc-datatype-valid.1.2.1: 'http://[1:2:3:4:5:6:7:8:]/' is not a valid value for 'anyURI'.

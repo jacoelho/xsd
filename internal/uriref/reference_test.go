@@ -79,6 +79,8 @@ func TestParseAndEscape(t *testing.T) {
 		{name: "embedded IPv4 with three parts", raw: "http://[::1.2.3]/"},
 		{name: "embedded IPv4 with five parts", raw: "http://[::1.2.3.4.5]/"},
 		{name: "embedded IPv4 octet above 255", raw: "http://[::256.1.1.1]/"},
+		{name: "embedded IPv4 octets with leading zeros", raw: "http://[::001.01.1.1]/", escaped: "http://[::001.01.1.1]/", valid: true, length: 22},
+		{name: "unbracketed host with an octet above 255 is a reg_name", raw: "http://256.1.1.1/", escaped: "http://256.1.1.1/", valid: true, length: 17},
 		{name: "embedded IPv4 octet of four digits", raw: "http://[::1234.1.1.1]/"},
 		{name: "embedded IPv4 octet of four digits with leading zeros", raw: "http://[::0001.1.1.1]/"},
 		{name: "embedded IPv4 trailing dot", raw: "http://[::1.2.3.]/"},

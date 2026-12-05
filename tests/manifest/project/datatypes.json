@@ -95413,6 +95413,231 @@
       ]
     },
     {
+      "id": "project/datatypes/uri/ipv6-embedded-ipv4-octets",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "value",
+        "sourceFile": "tests/corpus/project/datatypes/uri/ipv6-embedded-ipv4-octets",
+        "description": "The embedded IPv4 part of an IPv6 literal in an anyURI authority is four parts of one to three digits, each at most 255, leading zeros allowed; an unbracketed dotted host is a reg_name whatever its parts.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#anyURI",
+          "https://www.rfc-editor.org/rfc/rfc2732#section-3",
+          "https://www.rfc-editor.org/rfc/rfc2373#section-2.2"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/uri/ipv6-embedded-ipv4-octets/schema.xsd",
+            "role": "principal"
+          }
+        ]
+      },
+      "instances": [
+        {
+          "testName": "octet-255",
+          "file": "corpus/project/datatypes/uri/ipv6-embedded-ipv4-octets/octet-255.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-062--an-embedded-ipv4-part-is-four-octets-of-one-to-three-digits",
+            "clause": "I-062 in docs/spec/INTERPRETATIONS.md (the embedded IPv4 part of an RFC 2373 IPv6address is four 8-bit decimal values of one to three digits)"
+          }
+        },
+        {
+          "testName": "last-octet-255",
+          "file": "corpus/project/datatypes/uri/ipv6-embedded-ipv4-octets/last-octet-255.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-062--an-embedded-ipv4-part-is-four-octets-of-one-to-three-digits",
+            "clause": "I-062 in docs/spec/INTERPRETATIONS.md (the embedded IPv4 part of an RFC 2373 IPv6address is four 8-bit decimal values of one to three digits)"
+          }
+        },
+        {
+          "testName": "octet-256",
+          "file": "corpus/project/datatypes/uri/ipv6-embedded-ipv4-octets/octet-256.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-062--an-embedded-ipv4-part-is-four-octets-of-one-to-three-digits",
+            "clause": "I-062 in docs/spec/INTERPRETATIONS.md (the embedded IPv4 part of an RFC 2373 IPv6address is four 8-bit decimal values of one to three digits)"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "I-062"
+            },
+            "xmlschema": {
+              "record": "I-062"
+            }
+          }
+        },
+        {
+          "testName": "last-octet-256",
+          "file": "corpus/project/datatypes/uri/ipv6-embedded-ipv4-octets/last-octet-256.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-062--an-embedded-ipv4-part-is-four-octets-of-one-to-three-digits",
+            "clause": "I-062 in docs/spec/INTERPRETATIONS.md (the embedded IPv4 part of an RFC 2373 IPv6address is four 8-bit decimal values of one to three digits)"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "I-062"
+            },
+            "xmlschema": {
+              "record": "I-062"
+            }
+          }
+        },
+        {
+          "testName": "octet-999",
+          "file": "corpus/project/datatypes/uri/ipv6-embedded-ipv4-octets/octet-999.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-062--an-embedded-ipv4-part-is-four-octets-of-one-to-three-digits",
+            "clause": "I-062 in docs/spec/INTERPRETATIONS.md (the embedded IPv4 part of an RFC 2373 IPv6address is four 8-bit decimal values of one to three digits)"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "I-062"
+            },
+            "xmlschema": {
+              "record": "I-062"
+            }
+          }
+        },
+        {
+          "testName": "octet-leading-zero",
+          "file": "corpus/project/datatypes/uri/ipv6-embedded-ipv4-octets/octet-leading-zero.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-062--an-embedded-ipv4-part-is-four-octets-of-one-to-three-digits",
+            "clause": "I-062 in docs/spec/INTERPRETATIONS.md (the embedded IPv4 part of an RFC 2373 IPv6address is four 8-bit decimal values of one to three digits)"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-062"
+            }
+          }
+        },
+        {
+          "testName": "octet-three-digits-leading-zeros",
+          "file": "corpus/project/datatypes/uri/ipv6-embedded-ipv4-octets/octet-three-digits-leading-zeros.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-062--an-embedded-ipv4-part-is-four-octets-of-one-to-three-digits",
+            "clause": "I-062 in docs/spec/INTERPRETATIONS.md (the embedded IPv4 part of an RFC 2373 IPv6address is four 8-bit decimal values of one to three digits)"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-062"
+            }
+          }
+        },
+        {
+          "testName": "octet-four-digits",
+          "file": "corpus/project/datatypes/uri/ipv6-embedded-ipv4-octets/octet-four-digits.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-062--an-embedded-ipv4-part-is-four-octets-of-one-to-three-digits",
+            "clause": "I-062 in docs/spec/INTERPRETATIONS.md (the embedded IPv4 part of an RFC 2373 IPv6address is four 8-bit decimal values of one to three digits)"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "I-062"
+            },
+            "xmlschema": {
+              "record": "I-062"
+            }
+          }
+        },
+        {
+          "testName": "octet-four-digits-leading-zeros",
+          "file": "corpus/project/datatypes/uri/ipv6-embedded-ipv4-octets/octet-four-digits-leading-zeros.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-062--an-embedded-ipv4-part-is-four-octets-of-one-to-three-digits",
+            "clause": "I-062 in docs/spec/INTERPRETATIONS.md (the embedded IPv4 part of an RFC 2373 IPv6address is four 8-bit decimal values of one to three digits)"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "I-062"
+            },
+            "xmlschema": {
+              "record": "I-062"
+            }
+          }
+        },
+        {
+          "testName": "host-octet-256",
+          "file": "corpus/project/datatypes/uri/ipv6-embedded-ipv4-octets/host-octet-256.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-062--an-embedded-ipv4-part-is-four-octets-of-one-to-three-digits",
+            "clause": "I-062 in docs/spec/INTERPRETATIONS.md (the embedded IPv4 part of an RFC 2373 IPv6address is four 8-bit decimal values of one to three digits)"
+          }
+        },
+        {
+          "testName": "host-octet-four-digits",
+          "file": "corpus/project/datatypes/uri/ipv6-embedded-ipv4-octets/host-octet-four-digits.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-062--an-embedded-ipv4-part-is-four-octets-of-one-to-three-digits",
+            "clause": "I-062 in docs/spec/INTERPRETATIONS.md (the embedded IPv4 part of an RFC 2373 IPv6address is four 8-bit decimal values of one to three digits)"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/uri/ipv6-embedded-ipv4-octets/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/uri/ipv6-embedded-ipv4-octets/octet-255.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/uri/ipv6-embedded-ipv4-octets/last-octet-255.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/uri/ipv6-embedded-ipv4-octets/octet-256.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/uri/ipv6-embedded-ipv4-octets/last-octet-256.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/uri/ipv6-embedded-ipv4-octets/octet-999.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/uri/ipv6-embedded-ipv4-octets/octet-leading-zero.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/uri/ipv6-embedded-ipv4-octets/octet-three-digits-leading-zeros.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/uri/ipv6-embedded-ipv4-octets/octet-four-digits.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/uri/ipv6-embedded-ipv4-octets/octet-four-digits-leading-zeros.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/uri/ipv6-embedded-ipv4-octets/host-octet-256.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/uri/ipv6-embedded-ipv4-octets/host-octet-four-digits.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
       "id": "project/datatypes/uri/ipv6-group-separators",
       "expectedSource": "project",
       "source": {
