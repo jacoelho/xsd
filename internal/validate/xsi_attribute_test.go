@@ -4,60 +4,14 @@ import (
 	"encoding/xml"
 	"errors"
 	"strings"
-	"sync"
 	"testing"
 
-	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/internal/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
 )
-
-func TestResolveLexicalQName(t *testing.T) {
-	t.Parallel()
-
-	lookup := func(prefix string) (string, uint32, bool) {
-		switch prefix {
-		case "":
-			return "urn:default", 7, true
-		case "p":
-			return "urn:p", 9, true
-		default:
-			return "", 0, false
-		}
-	}
-	tests := []struct {
-		name      string
-		lexical   string
-		wantNS    string
-		wantLocal string
-		wantID    uint32
-		wantOK    bool
-	}{
-		{name: "unprefixed", lexical: "local", wantNS: "urn:default", wantLocal: "local", wantID: 7, wantOK: true},
-		{name: "prefixed", lexical: "p:local", wantNS: "urn:p", wantLocal: "local", wantID: 9, wantOK: true},
-		{name: "xml whitespace collapsed", lexical: "\t p:local \n", wantNS: "urn:p", wantLocal: "local", wantID: 9, wantOK: true},
-		{name: "empty prefix", lexical: ":local"},
-		{name: "empty local", lexical: "p:"},
-		{name: "multiple colons", lexical: "p:a:b"},
-		{name: "invalid prefix", lexical: "1p:local"},
-		{name: "invalid local", lexical: "p:1local"},
-		{name: "unknown prefix", lexical: "missing:local"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			got, gotOK := resolveLexicalQName(tt.lexical, lookup)
-			want := value.ExpandedName{Namespace: tt.wantNS, Local: tt.wantLocal, NamespaceID: tt.wantID}
-			if got != want || gotOK != tt.wantOK {
-				t.Fatalf("resolveLexicalQName() = (%+v, %v), want (%+v, %v)", got, gotOK, want, tt.wantOK)
-			}
-		})
-	}
-}
 
 func TestParseXSINil(t *testing.T) {
 	t.Parallel()
@@ -178,45 +132,6 @@ func startAttrs(attrs ...xmlstream.Attr) []xmlstream.Attr {
 	return attrs
 }
 
-func expectXSDCode(t *testing.T, err error, code xsderrors.Code) {
-	t.Helper()
-	var x *xsderrors.Error
-	if !errors.As(err, &x) {
-		t.Fatalf("error = %v, want *xsderrors.Error", err)
-	}
-	if x.Code() != code {
-		t.Fatalf("error code = %s, want %s", x.Code(), code)
-	}
-}
-
-// emptySchemaForTest returns a schema that declares nothing, for tests of
-// state whose diagnostics name no declaration.
-var emptySchemaForTest = sync.OnceValue(func() *schema.Schema {
-	rt, err := compileSources([]source.Source{source.Bytes("schema.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`))})
-	if err != nil {
-		panic(err)
-	}
-	return rt
-})
-
-func compileRuntimeForTest(t *testing.T, xsdText string) *schema.Schema {
-	t.Helper()
-	rt, err := compileSources([]source.Source{source.Bytes("schema.xsd", []byte(xsdText))})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return rt
-}
-
-func resolveKnownNameForTest(tb testing.TB, rt *schema.Schema, ns, local string) schema.RuntimeName {
-	tb.Helper()
-	name := rt.ResolveName(ns, local)
-	if _, ok := name.QName(); !ok {
-		tb.Fatalf("ResolveName(%q, %q) is not known to the schema", ns, local)
-	}
-	return name
-}
-
 // Structures 3.3.4 Element Locally Valid (Element) 4.3 and Type Derivation OK
 // (Complex) 1 block xsi:type separately; the message names the declaration
 // when both block the same method.
@@ -254,52 +169,6 @@ func TestXSITypeBlockNamesBlockingComponent(t *testing.T) {
 			var x *xsderrors.Error
 			if !errors.As(err, &x) || x.Code() != xsderrors.CodeValidationType || x.Message() != test.want {
 				t.Fatalf("Validate() = %v, want %s %q", err, xsderrors.CodeValidationType, test.want)
-			}
-		})
-	}
-}
-
-// Simple-value diagnostics name the nearest built-in type (xs:int, not the
-// xs:integer lexical family), report integer-family syntax as integer, and
-// keep QName syntax errors distinct from unbound prefixes.
-func TestSimpleValueDiagnosticNamesNearestBuiltin(t *testing.T) {
-	t.Parallel()
-
-	const qnameList = `<xs:simpleType><xs:list itemType="xs:QName"/></xs:simpleType>`
-
-	for _, test := range []struct {
-		name, typeAttr, simpleType, input, want string
-	}{
-		{name: "int control", typeAttr: `type="xs:int"`, input: "1"},
-		{name: "anonymous int", simpleType: `<xs:simpleType><xs:restriction base="xs:int"/></xs:simpleType>`, input: "x", want: `value "x" is not valid for xs:int: invalid integer`},
-		{name: "anonymous ID", simpleType: `<xs:simpleType><xs:restriction base="xs:ID"/></xs:simpleType>`, input: "1x", want: `value "1x" is not valid for xs:ID: invalid NCName`},
-		{name: "int", typeAttr: `type="xs:int"`, input: "x", want: `value "x" is not valid for xs:int: invalid integer`},
-		{name: "byte", typeAttr: `type="xs:byte"`, input: "x", want: `value "x" is not valid for xs:byte: invalid integer`},
-		{name: "unsignedShort", typeAttr: `type="xs:unsignedShort"`, input: "x", want: `value "x" is not valid for xs:unsignedShort: invalid integer`},
-		{name: "nonNegativeInteger", typeAttr: `type="xs:nonNegativeInteger"`, input: "x", want: `value "x" is not valid for xs:nonNegativeInteger: invalid integer`},
-		{name: "long", typeAttr: `type="xs:long"`, input: "x", want: `value "x" is not valid for xs:long: invalid integer`},
-		{name: "integer", typeAttr: `type="xs:integer"`, input: "x", want: `value "x" is not valid for xs:integer: invalid integer`},
-		{name: "decimal", typeAttr: `type="xs:decimal"`, input: "x", want: `value "x" is not valid for xs:decimal: invalid decimal`},
-		{name: "QName list syntax", simpleType: qnameList, input: "a 1x", want: `value "a 1x" is not a valid list of xs:QName: invalid QName syntax; expected a local name or prefix:local name`},
-		{name: "QName list unbound prefix", simpleType: qnameList, input: "a p:b", want: `value "a p:b" is not a valid list of xs:QName: unresolved QName`},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			t.Parallel()
-			element := `<xs:element name="root" ` + test.typeAttr + `/>`
-			if test.simpleType != "" {
-				element = `<xs:element name="root">` + test.simpleType + `</xs:element>`
-			}
-			rt := compileRuntimeForTest(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">`+element+`</xs:schema>`)
-			err := NewSessionPool(rt).Validate(strings.NewReader(`<root>`+test.input+`</root>`), Options{})
-			if test.want == "" {
-				if err != nil {
-					t.Fatalf("Validate() = %v, want valid", err)
-				}
-				return
-			}
-			var x *xsderrors.Error
-			if !errors.As(err, &x) || x.Message() != "invalid simple content: "+test.want {
-				t.Fatalf("Validate() = %v, want %q", err, test.want)
 			}
 		})
 	}

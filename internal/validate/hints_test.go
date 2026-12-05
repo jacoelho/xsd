@@ -108,14 +108,3 @@ func TestSchemaLocationHintItemsEachGetTheValueWorkBudget(t *testing.T) {
 	}
 	expectXSDCode(t, xsiEvaluationForTest(identityTestContext("", 0, 0), rt, name, nil, eval).checkSchemaLocationHint("a bc"), xsderrors.CodeValidationLimit)
 }
-
-func expectXSDMessage(t *testing.T, err error, message string) {
-	t.Helper()
-	var x *xsderrors.Error
-	if !errors.As(err, &x) {
-		t.Fatalf("error = %v, want *xsderrors.Error", err)
-	}
-	if x.Message() != message {
-		t.Fatalf("error message = %q, want %q", x.Message(), message)
-	}
-}
