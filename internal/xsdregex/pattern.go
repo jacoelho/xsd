@@ -207,7 +207,7 @@ type MatchOptions struct {
 // concurrent use by multiple goroutines.
 //
 // work is the number of units consumed, at most options.MaxWork, and is
-// meaningful only when err is nil. Equal inputs report equal work. Every
+// meaningful only when err is nil, which is a limit error otherwise. Equal inputs report equal work. Every
 // matcher pays one unit per input byte before it decodes or grows scratch.
 func (p *Pattern) MatchString(input string, options MatchOptions, scratch *Scratch) (matched bool, work uint64, err error) {
 	budget, err := admitMatch(options, uint64(len(input)))

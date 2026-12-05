@@ -138,16 +138,20 @@ func (c *nfaCompiler) compileRoot(root *node) (int, error) {
 	if err := c.patch(whole.exits, accept); err != nil {
 		return 0, err
 	}
-	if err := checkTransitions(c.states); err != nil {
+	if err := checkTransitions(c.states, whole.start); err != nil {
 		return 0, err
 	}
 	return whole.start, nil
 }
 
-// checkTransitions confirms that every transition of a finished machine names
-// one of its states, so the closure walks, the DFA builder and the matchers
-// index states without bounds checks of their own.
-func checkTransitions(states []instruction) error {
+// checkTransitions confirms that the start and every transition of a finished
+// machine name one of its states and that every state has a known kind. It is
+// the only check of these facts: the closure walks, the DFA builder and the
+// matchers index states without bounds checks of their own.
+func checkTransitions(states []instruction, start int) error {
+	if !namesState(start, states) {
+		return &patternError{kind: errorInternal, offset: -1, what: "NFA start names no state"}
+	}
 	for _, state := range states {
 		var named bool
 		switch state.kind {
