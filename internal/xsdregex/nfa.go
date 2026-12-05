@@ -532,57 +532,27 @@ type bitsetNFA struct {
 	enabled     bool
 }
 
+// buildBitsetNFA returns the tables of the bitset runner for a machine whose
+// closures precomputeClosures computed, and none when it computed none.
 func buildBitsetNFA(states []instruction, closures [][]int, startTargets []int) bitsetNFA {
-	if len(states) == 0 || len(states) > compactStateLimit || len(closures) == 0 || len(startTargets) == 0 {
+	if closures == nil {
 		return bitsetNFA{}
 	}
-	closureBits, ok := buildClosureBits(states, closures)
-	if !ok {
-		return bitsetNFA{}
-	}
-	startBits, ok := buildStartBits(startTargets, len(states))
-	if !ok {
-		return bitsetNFA{}
-	}
-	acceptBits := buildAcceptBits(states)
-	return bitsetNFA{enabled: true, closureBits: closureBits, startBits: startBits, acceptBits: acceptBits}
-}
-
-func buildClosureBits(states []instruction, closures [][]int) ([]uint64, bool) {
 	closureBits := make([]uint64, len(states))
-	for pc, instruction := range states {
-		if instruction.kind != instructionSet {
-			continue
-		}
-		if !appendClosureBits(closureBits, pc, closures[pc], len(states)) {
-			return nil, false
-		}
+	for pc, targets := range closures {
+		closureBits[pc] = targetBits(targets)
 	}
-	return closureBits, true
+	return bitsetNFA{enabled: true, closureBits: closureBits, startBits: targetBits(startTargets), acceptBits: buildAcceptBits(states)}
 }
 
-func appendClosureBits(closureBits []uint64, pc int, targets []int, stateCount int) bool {
-	if targets == nil {
-		return false
-	}
+// targetBits returns the bits of targets, states that epsilonTargets has
+// checked against a machine of at most compactStateLimit states.
+func targetBits(targets []int) uint64 {
+	var set uint64
 	for _, target := range targets {
-		if target < 0 || target >= stateCount {
-			return false
-		}
-		closureBits[pc] |= uint64(1) << uint(target)
+		set |= uint64(1) << uint(target)
 	}
-	return true
-}
-
-func buildStartBits(startTargets []int, stateCount int) (uint64, bool) {
-	var startBits uint64
-	for _, target := range startTargets {
-		if target < 0 || target >= stateCount {
-			return 0, false
-		}
-		startBits |= uint64(1) << uint(target)
-	}
-	return startBits, true
+	return set
 }
 
 func buildAcceptBits(states []instruction) uint64 {
