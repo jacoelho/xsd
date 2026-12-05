@@ -122,7 +122,6 @@ const (
 	errFixedWhitespaceChanges         facetError = "fixed whiteSpace facet cannot change"
 	errFixedCardinalityChanges        facetError = "fixed cardinality facet cannot change"
 	errFixedOrderedChanges            facetError = "fixed ordered facet cannot change"
-	errBoundKindsConflict             facetError = "inclusive and exclusive bounds cannot both be present"
 	errTotalDigitsPositive            facetError = "totalDigits must be positive"
 	errOrderedAtomicRequired          facetError = "ordered facets require an ordered atomic type"
 	errAtomicDecimalRequired          facetError = "digit facets require atomic decimal type"

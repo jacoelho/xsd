@@ -26,16 +26,24 @@ func (c *compiler) compileFacetChildren(parent *schemaNode, st *simpleTypeDraft,
 			return err
 		}
 	}
-	step := orderedFacetStep{
-		MinInclusive: state.stepFacets&value.FacetMinInclusive != 0,
-		MinExclusive: state.stepFacets&value.FacetMinExclusive != 0,
-		MaxInclusive: state.stepFacets&value.FacetMaxInclusive != 0,
-		MaxExclusive: state.stepFacets&value.FacetMaxExclusive != 0,
-	}
-	if err := validateOrderedFacetStep(step); err != nil {
-		return xsderrors.New(xsderrors.CodeSchemaFacet, err.Error(), nil)
+	if err := checkBoundKinds(state.stepFacets); err != nil {
+		return err
 	}
 	state.apply(st)
+	return nil
+}
+
+// checkBoundKinds rejects a restriction step that declares an inclusive and
+// an exclusive bound of one side (Datatypes minInclusive-minExclusive and
+// maxInclusive-maxExclusive). It reads only the facets the step declares, so
+// it also holds for a base lost to optional-import recovery.
+func checkBoundKinds(declared value.FacetMask) error {
+	if declared&(value.FacetMinInclusive|value.FacetMinExclusive) == value.FacetMinInclusive|value.FacetMinExclusive {
+		return xsderrors.New(xsderrors.CodeSchemaFacet, "minInclusive and minExclusive cannot both be specified", nil)
+	}
+	if declared&(value.FacetMaxInclusive|value.FacetMaxExclusive) == value.FacetMaxInclusive|value.FacetMaxExclusive {
+		return xsderrors.New(xsderrors.CodeSchemaFacet, "maxInclusive and maxExclusive cannot both be specified", nil)
+	}
 	return nil
 }
 
