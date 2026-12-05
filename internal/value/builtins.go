@@ -55,6 +55,14 @@ const (
 // BuiltinTypeCount is the fixed number of XSD simple types.
 const BuiltinTypeCount = BuiltinENTITIES + 1
 
+// BuiltinTypeName returns the fixed local name for id.
+func BuiltinTypeName(id TypeID) (string, bool) {
+	if id >= BuiltinTypeCount {
+		return "", false
+	}
+	return builtinMetadata[id].name, true
+}
+
 type builtinMeta struct {
 	name       string
 	min        string
@@ -194,10 +202,22 @@ func primitiveType(kind primitiveKind) TypeID {
 	return NoType
 }
 
-// BuiltinTypeName returns the fixed local name for id.
-func BuiltinTypeName(id TypeID) (string, bool) {
-	if id >= BuiltinTypeCount {
-		return "", false
-	}
-	return builtinMetadata[id].name, true
-}
+// builtinKind identifies lexical rules attached to XSD-derived built-ins.
+type builtinKind uint8
+
+const (
+	// builtinNoLexical indicates that no derived builtin lexical rule applies.
+	builtinNoLexical builtinKind = iota
+	// builtinIntegerLexical applies integer-family lexical rules.
+	builtinIntegerLexical
+	// builtinNameLexical applies xs:Name lexical rules.
+	builtinNameLexical
+	// builtinNCNameLexical applies xs:NCName lexical rules.
+	builtinNCNameLexical
+	// builtinNMTOKENLexical applies xs:NMTOKEN lexical rules.
+	builtinNMTOKENLexical
+	// builtinLanguageLexical applies xs:language lexical rules.
+	builtinLanguageLexical
+	// builtinEntity applies xs:ENTITY lexical rules.
+	builtinEntity
+)

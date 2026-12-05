@@ -5,13 +5,6 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-func skipLeadingZeros[T byteText](s T, start, end int) int {
-	for start < end && s[start] == '0' {
-		start++
-	}
-	return start
-}
-
 // validateBuiltinDerived validates normalized against the lexical rule that a
 // built-in simple type layers on its primitive.
 func validateBuiltinDerived(kind builtinKind, normalized string) error {
@@ -73,3 +66,8 @@ func validateEntityLexical(normalized string) error {
 // creates. It reaches union member selection unwrapped, which recognises it
 // by identity; the terminal boundaries classify with xsderrors.IsUnsupported.
 var errUnsupportedEntity = xsderrors.New(xsderrors.CodeUnsupportedEntity, "ENTITY requires DTD entity declarations, which are not supported", nil)
+
+// byteText lets lexical validators accept strings and borrowed byte slices.
+type byteText interface {
+	~string | ~[]byte
+}

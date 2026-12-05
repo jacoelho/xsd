@@ -114,7 +114,7 @@ func requireEnumerationMatch(t *testing.T, program *Program, id TypeID, input st
 func requireEnumerationRejection(t *testing.T, program *Program, id TypeID, input string) {
 	t.Helper()
 	for _, validator := range enumerationValidators {
-		if err := validator.validate(program, id, input); !errors.Is(err, ErrFacet) {
+		if err := validator.validate(program, id, input); !errors.Is(err, errFacet) {
 			t.Fatalf("%s(%q) error = %v, want ErrFacet", validator.name, input, err)
 		}
 	}
@@ -342,7 +342,7 @@ func TestEnumerationChainDiagnosticListsTheNearestEnumeration(t *testing.T) {
 	} {
 		for _, validator := range enumerationValidators {
 			err := validator.validate(program, leaf, test.input)
-			if !errors.Is(err, ErrFacet) || err.Error() != test.want {
+			if !errors.Is(err, errFacet) || err.Error() != test.want {
 				t.Fatalf("%s(%q) error = %v, want %s", validator.name, test.input, err, test.want)
 			}
 		}

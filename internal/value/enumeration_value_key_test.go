@@ -229,7 +229,7 @@ func TestEnumerationValueSpaceIndex(t *testing.T) {
 									switch {
 									case want && err != nil:
 										t.Errorf("%s %q: %s(%q) needs=%s error = %v, want match", placement, group.literals, validator.name, input, need.name, err)
-									case !want && !errors.Is(err, ErrFacet):
+									case !want && !errors.Is(err, errFacet):
 										t.Errorf("%s %q: %s(%q) needs=%s error = %v, want ErrFacet", placement, group.literals, validator.name, input, need.name, err)
 									}
 								}

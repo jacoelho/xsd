@@ -232,3 +232,12 @@ func checkedUint32(n int, exceeded error) (uint32, error) {
 	}
 	return uint32(n), nil
 }
+
+// compareFraction orders the fraction digits of decimal, temporal and duration
+// values; compareDecimalFractionText applies the same order to borrowed
+// decimal text. Fractions are normalized without trailing zeroes, and empty
+// means zero, so lexical order agrees with order after padding the shorter
+// fraction with zeroes.
+func compareFraction(a, b string) int {
+	return strings.Compare(a, b)
+}

@@ -44,7 +44,7 @@ func TestRawStringEnumerationMembershipAcrossShapes(t *testing.T) {
 						if (err == nil) != tc.valid {
 							t.Fatalf("ValidateBytes(%q) error = %v, valid = %t", tc.input, err, tc.valid)
 						}
-						if !tc.valid && !errors.Is(err, ErrFacet) {
+						if !tc.valid && !errors.Is(err, errFacet) {
 							t.Fatalf("ValidateBytes(%q) error = %v, want ErrFacet", tc.input, err)
 						}
 					})
@@ -97,7 +97,7 @@ func TestLargeRawStringEnumerationRetainsDuplicateAndEmpty(t *testing.T) {
 		if (err == nil) != tc.valid {
 			t.Fatalf("ValidateBytes(%q) error = %v, valid = %t", tc.input, err, tc.valid)
 		}
-		if !tc.valid && !errors.Is(err, ErrFacet) {
+		if !tc.valid && !errors.Is(err, errFacet) {
 			t.Fatalf("ValidateBytes(%q) error = %v, want ErrFacet", tc.input, err)
 		}
 	}
@@ -151,7 +151,7 @@ func TestLargeRawStringEnumerationOfAnEnumerationDecidesFromBorrowedBytes(t *tes
 			t.Fatalf("derived ValidateBytes(%q) error = %v", input, err)
 		}
 	}
-	if _, err := program.ValidateBytes(derived, []byte("v64"), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); !errors.Is(err, ErrFacet) {
+	if _, err := program.ValidateBytes(derived, []byte("v64"), Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); !errors.Is(err, errFacet) {
 		t.Fatalf("derived ValidateBytes(%q) error = %v, want ErrFacet", "v64", err)
 	}
 }
@@ -302,7 +302,7 @@ func TestBase64ListEnumerationComparesItemsByValue(t *testing.T) {
 		}
 	}
 	for _, lexical := range []string{"Yg== YQ==", "YQ== Zg==", "YQ=="} {
-		if _, err := program.Validate(listID, lexical, Resolver{}, 0, limits, new(Scratch)); !errors.Is(err, ErrFacet) {
+		if _, err := program.Validate(listID, lexical, Resolver{}, 0, limits, new(Scratch)); !errors.Is(err, errFacet) {
 			t.Fatalf("Validate(%q) error = %v, want ErrFacet", lexical, err)
 		}
 	}
@@ -375,7 +375,7 @@ func TestBase64EnumerationComparesSelectedNestedUnionListLeaves(t *testing.T) {
 	if got.CanonicalText() != "YQ== Zg==" {
 		t.Fatalf("public value canonical = %q, want compact list", got.CanonicalText())
 	}
-	if _, err := program.Validate(outerID, "YQ== nope", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); !errors.Is(err, ErrFacet) {
+	if _, err := program.Validate(outerID, "YQ== nope", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); !errors.Is(err, errFacet) {
 		t.Fatalf("mixed base64/string list error = %v, want ErrFacet", err)
 	}
 }
@@ -401,7 +401,7 @@ func TestInheritedBase64EnumerationKeepsLiteralsImmutable(t *testing.T) {
 		Base: baseID, ListItem: NoType,
 		Facets: FacetText{Whitespace: WhitespaceFacet{Mode: WhitespaceCollapse, Present: true}, Enumeration: []LiteralText{{Lexical: "Yg=="}}},
 	})
-	if want := `value "Yg==" is not one of ["YQ=="]`; !errors.Is(err, ErrFacet) || err.Error() != want {
+	if want := `value "Yg==" is not one of ["YQ=="]`; !errors.Is(err, errFacet) || err.Error() != want {
 		t.Fatalf("literal outside the base enumeration: error = %v, want ErrFacet %q", err, want)
 	}
 	err = CompleteText(builder, derivedID, TypeText{
@@ -507,7 +507,7 @@ func TestBase64EmptyEnumerationAndRecovery(t *testing.T) {
 				got, err = program.Validate(id, input, Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, &scratch)
 			}
 			if input == "YQ==" {
-				if !errors.Is(err, ErrFacet) {
+				if !errors.Is(err, errFacet) {
 					t.Fatalf("bytes=%t input=%q: error=%v, want enumeration rejection", bytes, input, err)
 				}
 			} else if err != nil || got.CanonicalText() != "" {
@@ -554,7 +554,7 @@ func TestBase64EnumerationFollowsUnionMemberSelection(t *testing.T) {
 					got, err = program.Validate(id, input, Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 				}
 				if !base64First && input != "YQ==" {
-					if !errors.Is(err, ErrFacet) {
+					if !errors.Is(err, errFacet) {
 						t.Fatalf("string-first bytes=%t input=%q: error=%v, want enumeration rejection", bytes, input, err)
 					}
 				} else if err != nil || got.CanonicalText() != "YQ==" {

@@ -1,7 +1,6 @@
 package valuebench
 
 import (
-	"errors"
 	"strings"
 	"testing"
 
@@ -183,7 +182,7 @@ func BenchmarkFacetPolicyRejectedAdmission(b *testing.B) {
 				b.Fatal(err)
 			}
 			err = completeText(builder, id, test.spec)
-			if !errors.Is(err, value.ErrFacet) || err.Error() != test.message {
+			if err == nil || err.Error() != test.message {
 				b.Fatalf("Complete() = %v; want %q", err, test.message)
 			}
 		}
@@ -491,8 +490,8 @@ func checkAdmittedOrderedRow(tb testing.TB, program *value.Program, row admitted
 func checkAdmittedOrderedOutcome(tb testing.TB, got value.Value, err error, row admittedOrderedRow) {
 	tb.Helper()
 	if row.message != "" {
-		if err == nil || err.Error() != row.message || !errors.Is(err, value.ErrFacet) {
-			tb.Fatalf("Validate(%q) = %v, want ErrFacet with %q", row.input, err, row.message)
+		if err == nil || err.Error() != row.message {
+			tb.Fatalf("Validate(%q) = %v, want %q", row.input, err, row.message)
 		}
 		return
 	}
@@ -545,8 +544,8 @@ func BenchmarkAdmittedOrderedBounds(b *testing.B) {
 
 //nolint:thelper // This helper runs inside measured construction without test-stack tracking.
 func checkAdmittedOrderedCompletionError(tb testing.TB, err error, message string) {
-	if err == nil || err.Error() != message || !errors.Is(err, value.ErrFacet) {
-		tb.Fatalf("admission and completion = %v, want ErrFacet with %q", err, message)
+	if err == nil || err.Error() != message {
+		tb.Fatalf("admission and completion = %v, want %q", err, message)
 	}
 }
 

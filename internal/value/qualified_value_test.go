@@ -139,7 +139,7 @@ func TestProgramQualifiedUnionEnumeration(t *testing.T) {
 		t.Fatalf("QName fallback = %#v", fallback)
 	}
 	_, err = p.Validate(restricted, "p:item", undeclared, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
-	if !errors.Is(err, ErrFacet) {
+	if !errors.Is(err, errFacet) {
 		t.Fatalf("cross-kind enumeration = %v, want enumeration facet failed", err)
 	}
 	accepted, err := p.Validate(restricted, "p:item", declared, NeedCanonical|NeedIdentity, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
