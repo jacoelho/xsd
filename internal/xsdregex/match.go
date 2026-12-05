@@ -181,6 +181,16 @@ func retainedStateLimit(maxRetainedRunes int) int {
 	return 2 * (maxRetainedRunes + 1)
 }
 
+// admitMatch starts the budget of one match. Zero work admits nothing, and
+// the input bytes are charged before any matcher decodes or grows scratch.
+func admitMatch(options MatchOptions, inputBytes int) (matchBudget, error) {
+	budget := matchBudget{limit: options.MaxWork}
+	if options.MaxWork == 0 {
+		return budget, &patternError{kind: errorLimit, offset: -1, what: matchWorkLimitError}
+	}
+	return budget, budget.step(uint64(inputBytes))
+}
+
 type matchBudget struct {
 	limit uint64
 	work  uint64
