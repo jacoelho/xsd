@@ -16,7 +16,7 @@ import (
 // record writes results as observation rows. With all set it also writes the
 // profile of the measurement, dated date; otherwise it keeps the rows of
 // unmeasured cases and the profile they share.
-func record(inv *corpus.Inventory, results map[string]caseResult, all bool, digest, date string) error { //nolint:revive // all selects between a full and a partial rewrite, a single decision.
+func record(inv *corpus.Inventory, results map[string]runResult, all bool, digest, date string) error { //nolint:revive // all selects between a full and a partial rewrite, a single decision.
 	versions, err := providerVersions(results)
 	if err != nil {
 		return err
@@ -35,7 +35,7 @@ func record(inv *corpus.Inventory, results map[string]caseResult, all bool, dige
 // providerVersions returns the one version each provider reported across
 // every run. A provider whose every run failed, which run.sh reports with
 // version "?", has none.
-func providerVersions(results map[string]caseResult) (map[corpus.Provider]string, error) {
+func providerVersions(results map[string]runResult) (map[corpus.Provider]string, error) {
 	versions := make(map[corpus.Provider]string)
 	for id, res := range results {
 		for p, v := range res.versions {
@@ -53,7 +53,7 @@ func providerVersions(results map[string]caseResult) (map[corpus.Provider]string
 // The profile they come from must name image digest and every version in
 // versions. It reads the tree without writing to it, so a refused run leaves it
 // unchanged.
-func unmeasuredRows(inv *corpus.Inventory, results map[string]caseResult, digest string, versions map[corpus.Provider]string) ([]corpus.Row, error) {
+func unmeasuredRows(inv *corpus.Inventory, results map[string]runResult, digest string, versions map[corpus.Provider]string) ([]corpus.Row, error) {
 	recorded, err := recordedObservations(inv)
 	if err != nil {
 		return nil, err
@@ -114,7 +114,7 @@ func recordedObservations(inv *corpus.Inventory) (fs.FS, error) {
 // whose rows break the measured-row rule, leaves the tree unchanged. It writes
 // the profile last: after a failed write the earlier profile remains, and its
 // image digest refuses a partial run of a new image.
-func write(inv *corpus.Inventory, results map[string]caseResult, kept []corpus.Row, profile *corpus.Profile) error {
+func write(inv *corpus.Inventory, results map[string]runResult, kept []corpus.Row, profile *corpus.Profile) error {
 	files, profileText, err := render(inv, results, kept, profile)
 	if err != nil {
 		return err
@@ -132,7 +132,7 @@ func write(inv *corpus.Inventory, results map[string]caseResult, kept []corpus.R
 
 // render returns the text of every observation file, keyed by path relative
 // to the tests directory, and of the profile unless profile is nil.
-func render(inv *corpus.Inventory, results map[string]caseResult, kept []corpus.Row, profile *corpus.Profile) (files map[string][]byte, profileText []byte, err error) {
+func render(inv *corpus.Inventory, results map[string]runResult, kept []corpus.Row, profile *corpus.Profile) (files map[string][]byte, profileText []byte, err error) {
 	measured, err := measuredRows(inv, results)
 	if err != nil {
 		return nil, nil, err
@@ -157,7 +157,7 @@ func render(inv *corpus.Inventory, results map[string]caseResult, kept []corpus.
 
 // measuredRows returns the rows of results, which obey the measured-row rule
 // of corpus.Case.CheckCoverage.
-func measuredRows(inv *corpus.Inventory, results map[string]caseResult) ([]corpus.Row, error) {
+func measuredRows(inv *corpus.Inventory, results map[string]runResult) ([]corpus.Row, error) {
 	var rows []corpus.Row
 	for i := range inv.Cases {
 		c := &inv.Cases[i]
