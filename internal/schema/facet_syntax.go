@@ -4,7 +4,6 @@ import (
 	"strconv"
 
 	"github.com/jacoelho/xsd/internal/diagnostictext"
-	"github.com/jacoelho/xsd/internal/lex"
 	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/xsdregex"
 
@@ -69,10 +68,22 @@ func admitFacetValue(element, lexical string, patterns *schemaPatterns) (facetVa
 	return facetValue{}, nil
 }
 
+// facetValueCollapses reports whether the value of the facet element local
+// has a type that collapses white space: the size facets, whose value is a
+// nonNegativeInteger, and xs:whiteSpace. The value of every other facet is
+// read under the white-space facet of the type it restricts.
+func facetValueCollapses(local string) bool {
+	switch local {
+	case vocab.XSDFacetLength, vocab.XSDFacetMinLength, vocab.XSDFacetMaxLength, vocab.XSDFacetTotalDigits, vocab.XSDFacetFractionDigits, vocab.XSDFacetWhiteSpace:
+		return true
+	default:
+		return false
+	}
+}
+
 // parseWhitespaceFacetValue parses an xs:whiteSpace facet value. Loosening the
 // base whiteSpace is rejected by value.Builder during derivation.
 func parseWhitespaceFacetValue(lexical string) (value.WhitespaceMode, error) {
-	lexical = lex.CollapseXMLWhitespace(lexical)
 	var mode value.WhitespaceMode
 	switch lexical {
 	case vocab.XSDWhitespacePreserve:
@@ -132,7 +143,6 @@ func facetLabel(name string) string {
 // parseSizeFacetValue parses length/minLength/maxLength/totalDigits/
 // fractionDigits facet values.
 func parseSizeFacetValue(name, lexical string) (uint32, error) {
-	lexical = lex.CollapseXMLWhitespace(lexical)
 	size, err := parseSchemaNonNegativeInteger(lexical)
 	if err != nil {
 		return 0, xsderrors.New(xsderrors.CodeSchemaFacet, "invalid "+facetLabel(name)+" facet "+diagnostictext.Quote(lexical), nil)

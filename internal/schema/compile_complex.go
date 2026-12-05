@@ -381,8 +381,8 @@ func (c *compiler) compileComplexContentDerivation(ctx *schemaSetDocument, owner
 		return complexTypeMetadata{}, err
 	}
 	extension := kind == derivationKindExtension
-	if err := validateMixedDerivationAt(child, base, kind, mixedKind); err != nil {
-		return complexTypeMetadata{}, err
+	if err := checkComplexContentMixedDerivationBase(base, kind, mixedKind); err != nil {
+		return complexTypeMetadata{}, withSchemaCompileLocation(child, err)
 	}
 	ct.Base = complexRef(baseID)
 	if extension {
@@ -515,13 +515,6 @@ func (c *compiler) extensionContentType(owner complexTypeID, base complexTypeMet
 		return effectiveContent{}, err
 	}
 	return effectiveContent{model: id, variety: effective.variety}, nil
-}
-
-func validateMixedDerivationAt(child *schemaNode, base complexTypeMetadata, derivation derivationKind, mixedKind complexContentVariety) error {
-	if err := checkComplexContentMixedDerivationBase(base, derivation, mixedKind); err != nil {
-		return withSchemaCompileLocation(child, err)
-	}
-	return nil
 }
 
 func (c *compiler) compileComplexContentRestriction(ctx *schemaSetDocument, owner complexTypeOwner, child *schemaNode, ct, base complexTypeMetadata, mixedKind complexContentVariety) (complexTypeMetadata, error) {

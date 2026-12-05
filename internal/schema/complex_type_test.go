@@ -3,6 +3,8 @@ package schema
 import (
 	"strings"
 	"testing"
+
+	"github.com/jacoelho/xsd/xsderrors"
 )
 
 func TestDerivationKindValidity(t *testing.T) {
@@ -472,77 +474,6 @@ func TestComplexTypeDerivationBaseID(t *testing.T) {
 	}
 }
 
-func TestValidateComplexTypeFinalAllows(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name       string
-		wantErr    string
-		final      DerivationMask
-		derivation DerivationMask
-	}{
-		{
-			name:       "extension allowed",
-			derivation: DerivationExtension,
-		},
-		{
-			name:       "restriction allowed",
-			derivation: DerivationRestriction,
-		},
-		{
-			name:       "extension blocked",
-			final:      DerivationExtension,
-			derivation: DerivationExtension,
-			wantErr:    "complex type extension is blocked by base final",
-		},
-		{
-			name:       "restriction blocked",
-			final:      DerivationRestriction,
-			derivation: DerivationRestriction,
-			wantErr:    "complex type restriction is blocked by base final",
-		},
-		{
-			name:       "invalid final mask",
-			final:      DerivationList,
-			derivation: DerivationExtension,
-			wantErr:    "complex type final mask contains invalid derivation",
-		},
-		{
-			name:       "invalid derivation",
-			derivation: DerivationList,
-			wantErr:    "complex type final derivation is invalid",
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			err := validateComplexTypeFinalAllows(tt.final, tt.derivation)
-			if tt.wantErr == "" {
-				if err != nil {
-					t.Fatalf("ValidateComplexTypeFinalAllows() error = %v", err)
-				}
-				return
-			}
-			if err == nil || err.Error() != tt.wantErr {
-				t.Fatalf("ValidateComplexTypeFinalAllows() error = %v, want %q", err, tt.wantErr)
-			}
-		})
-	}
-}
-
-func TestValidateSimpleBaseComplexExtensionFinalAllows(t *testing.T) {
-	t.Parallel()
-
-	if err := validateSimpleBaseComplexExtensionFinalAllows(0); err != nil {
-		t.Fatalf("ValidateSimpleBaseComplexExtensionFinalAllows() error = %v", err)
-	}
-	err := validateSimpleBaseComplexExtensionFinalAllows(DerivationExtension)
-	if err == nil || err.Error() != "complex type extension is blocked by simple base final" {
-		t.Fatalf("ValidateSimpleBaseComplexExtensionFinalAllows() error = %v, want blocked extension", err)
-	}
-}
-
 func TestValidateSimpleContentRestrictionTextType(t *testing.T) {
 	t.Parallel()
 
@@ -809,16 +740,14 @@ func TestValidateComplexContentMixedDerivationBase(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			err := validateComplexContentMixedDerivationBase(tt.base, tt.derivation, tt.content)
+			err := checkComplexContentMixedDerivationBase(tt.base, tt.derivation, tt.content)
 			if tt.wantErr == "" {
 				if err != nil {
-					t.Fatalf("ValidateComplexContentMixedDerivationBase() error = %v", err)
+					t.Fatalf("checkComplexContentMixedDerivationBase() error = %v", err)
 				}
 				return
 			}
-			if err == nil || err.Error() != tt.wantErr {
-				t.Fatalf("ValidateComplexContentMixedDerivationBase() error = %v, want %q", err, tt.wantErr)
-			}
+			expectCompileDiagnostic(t, err, xsderrors.CodeSchemaContentModel, tt.wantErr)
 		})
 	}
 }

@@ -53,6 +53,8 @@ var nilDependencies = map[string]string{
 	"newValueConstraintReadFromConstraint(vc)":              absentValueConstraint,
 	"fixedValueConstraintEqual(base)":                       absentValueConstraint,
 	"fixedValueConstraintEqual(derived)":                    absentValueConstraint,
+	"validateAttributeUseFixedValueAtNode(fixed)":           absentValueConstraint,
+	"validateAttributeUseFixedValueAtNode(refFixed)":        absentValueConstraint,
 }
 
 func TestSchemaFunctionsCompareOnlyListedDependenciesWithNil(t *testing.T) {

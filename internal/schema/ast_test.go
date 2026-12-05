@@ -58,6 +58,34 @@ func TestNormalizeSchemaAttributeKeepsOnlyAttributesSchemaAdmissionReads(t *test
 	}
 }
 
+func TestNormalizeSchemaAttributeCollapsesAFacetValueOnlyWhenItsTypeCollapses(t *testing.T) {
+	t.Parallel()
+
+	const lexical = " \t+07\n "
+	tests := []struct {
+		facet string
+		want  string
+	}{
+		{facet: vocab.XSDFacetLength, want: "+07"},
+		{facet: vocab.XSDFacetMinLength, want: "+07"},
+		{facet: vocab.XSDFacetMaxLength, want: "+07"},
+		{facet: vocab.XSDFacetTotalDigits, want: "+07"},
+		{facet: vocab.XSDFacetFractionDigits, want: "+07"},
+		{facet: vocab.XSDFacetWhiteSpace, want: "+07"},
+		{facet: vocab.XSDFacetPattern, want: lexical},
+		{facet: vocab.XSDFacetEnumeration, want: lexical},
+		{facet: vocab.XSDFacetMinInclusive, want: lexical},
+		{facet: vocab.XSDFacetMaxExclusive, want: lexical},
+	}
+	for _, tt := range tests {
+		element := xml.Name{Space: vocab.XSDNamespaceURI, Local: tt.facet}
+		got, ok := normalizeSchemaAttribute(element, xml.Name{Local: vocab.XSDAttrValue}, lexical)
+		if !ok || got.Value != tt.want {
+			t.Errorf("normalizeSchemaAttribute(%s value) = (%q, %v), want (%q, true)", tt.facet, got.Value, ok, tt.want)
+		}
+	}
+}
+
 func TestSchemaNodeResolvesADeferredQNameInItsRetainedScope(t *testing.T) {
 	t.Parallel()
 

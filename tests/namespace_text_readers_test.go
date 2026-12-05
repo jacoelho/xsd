@@ -151,7 +151,7 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 	"internal/schema: compiler.atGlobalElement":                      {},
 	"internal/schema: compiler.checkIdentityConstraintNameAvailable": {},
 	"internal/schema: compiler.compileAttributeByQName":              {},
-	"internal/schema: compiler.compileAttributeGroupByQNameID":       {},
+	"internal/schema: compiler.compileAttributeGroupByQName":         {},
 	"internal/schema: compiler.compileElementByQName":                {},
 	"internal/schema: compiler.compileModelGroupRef":                 {},
 	"internal/schema: compiler.compileSimpleByQName":                 {},

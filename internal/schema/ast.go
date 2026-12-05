@@ -119,8 +119,10 @@ func normalizeSchemaAttribute(element, name xml.Name, value string) (schemaAttri
 
 func schemaAttributeCollapses(element xml.Name, local string) bool {
 	switch local {
-	case vocab.XSDAttrDefault, vocab.XSDAttrValue:
+	case vocab.XSDAttrDefault:
 		return false
+	case vocab.XSDAttrValue:
+		return element.Space == vocab.XSDNamespaceURI && facetValueCollapses(element.Local)
 	case vocab.XSDAttrFixed:
 		return element.Space == vocab.XSDNamespaceURI &&
 			element.Local != vocab.XSDElemElement && element.Local != vocab.XSDElemAttribute

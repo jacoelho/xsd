@@ -378,7 +378,7 @@ func (c *compiler) compileGlobalAttributeAndModelGroups() error {
 		}
 	}
 	for _, q := range sortedBuildQNames(&c.rt, c.attributeGroupComponents) {
-		if _, _, err := c.compileAttributeGroupByQName(q); err != nil {
+		if _, err := c.compileAttributeGroupByQName(q); err != nil {
 			return err
 		}
 	}

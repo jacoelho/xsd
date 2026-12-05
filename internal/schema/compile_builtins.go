@@ -70,7 +70,7 @@ func (c *compiler) addBuiltinSimpleType(builder *value.Builder, id SimpleTypeID)
 	if _, ok := builder.TypeView(id); !ok {
 		return xsderrors.InternalInvariant("canonical builtin type has no value metadata: "+name, nil)
 	}
-	got, err := c.addSimpleType(simpleType{Name: q, Scope: declarationScopeGlobal})
+	got, err := c.addSimpleType(simpleType{Name: q})
 	if err != nil {
 		return err
 	}

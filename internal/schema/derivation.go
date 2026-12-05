@@ -57,8 +57,8 @@ func newComplexTypeDerivationForComplexType(ct complexTypeMetadata) complexTypeD
 	}
 }
 
-// typeDerivationRead is the published type-derivation index used by
-// validation-time derivation traversal. It retains only graph facts; value
+// typeDerivationRead is the published type-derivation index that
+// validation-time derivation checks read. It retains only graph facts; value
 // programs remain the authority for simple-type semantics and facets.
 type typeDerivationRead struct {
 	index *typeDerivationIndex
@@ -568,7 +568,7 @@ func (r typeDerivationRead) complexDerivation(derived, base complexTypeID) (Deri
 
 func (r typeDerivationRead) complexAnyTypeDerivation(derived complexTypeID) (DerivationMask, bool) {
 	index := r.index
-	if !validComplexTypeID(derived, len(index.complexIn)) || !validComplexTypeID(index.anyType, len(index.complexIn)) {
+	if !validComplexTypeID(derived, len(index.complexIn)) {
 		return 0, false
 	}
 	if derived == index.anyType {

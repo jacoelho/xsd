@@ -24,20 +24,6 @@ const (
 	attributeUseProhibitedLexical = "prohibited"
 )
 
-// attributeUseValueConstraintAdmission is the compile-time projection needed to
-// validate an attribute use's default against the declaration it references.
-type attributeUseValueConstraintAdmission struct {
-	HasDefault             bool
-	ReferencedDeclHasFixed bool
-}
-
-// attributeUseFixedValueAdmission is the compile-time projection needed to
-// validate fixed-value preservation against a referenced declaration.
-type attributeUseFixedValueAdmission struct {
-	Fixed               *valueConstraint
-	ReferencedDeclFixed *valueConstraint
-}
-
 // parseAttributeUseMode parses an xs:attribute use value.
 func parseAttributeUseMode(mode string) (attributeUseMode, error) {
 	switch mode {
@@ -65,30 +51,4 @@ func checkAttributeUseDefault(mode attributeUseMode) error {
 		return errors.New("prohibited attribute cannot have default")
 	}
 	return newBuildDefect("attribute use mode is invalid")
-}
-
-// validateAttributeUseValueConstraintAdmission rejects the default of an
-// attribute use whose referenced declaration is fixed.
-func validateAttributeUseValueConstraintAdmission(admission attributeUseValueConstraintAdmission) error {
-	if admission.HasDefault && admission.ReferencedDeclHasFixed {
-		return errors.New("attribute use default conflicts with fixed attribute declaration")
-	}
-	return nil
-}
-
-// validateAttributeUseFixedValueAdmission validates fixed-value preservation
-// for an attribute use that references a fixed declaration, charging the
-// comparison of two values to spend.
-func validateAttributeUseFixedValueAdmission(admission attributeUseFixedValueAdmission, spend func(steps int) error) error {
-	if admission.ReferencedDeclFixed == nil || admission.Fixed == nil {
-		return nil
-	}
-	preserved, err := fixedValueConstraintEqual(admission.ReferencedDeclFixed, admission.Fixed, spend)
-	if err != nil {
-		return err
-	}
-	if !preserved {
-		return errors.New("attribute use fixed value conflicts with fixed attribute declaration")
-	}
-	return nil
 }
