@@ -2,6 +2,7 @@ package xsdregex
 
 import (
 	"errors"
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -38,9 +39,22 @@ func TestClassConstructionIsChargedAndBounded(t *testing.T) {
 	}
 }
 
+func TestPositiveShorthandEscapesHoldOnlyXMLCharactersAndBuildNoSet(t *testing.T) {
+	t.Parallel()
+	for _, source := range []string{`\d`, `\s`, `\w`, `\i`, `\c`, `.`} {
+		budget := &buildBudget{remaining: math.MaxUint64}
+		if outside := mustSet(subtractSets(parsedSet(t, source), xmlCharacters, budget)); len(outside.ranges) != 0 {
+			t.Errorf("%s holds %d ranges of characters that are not XML characters", source, len(outside.ranges))
+		}
+		if got := setSteps(t, source); got != 0 {
+			t.Errorf("%s spends %d set steps, want 0: its set is fixed", source, got)
+		}
+	}
+}
+
 func TestSetStepBoundAdmitsExactlyTheStepsAPatternSpends(t *testing.T) {
 	t.Parallel()
-	for _, source := range []string{`\d`, `\P{L}`, `[abc]`, `[^a-z]`, `[\w\W]`, `[\p{L}-[a-z]]`, `[\d\d\s\d]`} {
+	for _, source := range []string{`\D`, `\P{L}`, `[abc]`, `[^a-z]`, `[\w\W]`, `[\p{L}-[a-z]]`, `[\d\d\s\d]`} {
 		limits := withoutDFA()
 		spent := mustCompileWithoutDFA(t, source).AnalysisSteps()
 		if spent == 0 {
