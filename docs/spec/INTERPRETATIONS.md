@@ -3854,3 +3854,29 @@ Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13:
   an invalid `xml:space`.
 
 Cases: `project/schema-syntax/xml-namespace-attributes/*`.
+
+## I-061 — an IPv6 literal ends in a group
+
+**Status:** decided by the specification text, the first rank of the
+[processor tie-break](#processor-tie-break).
+
+The [anyURI](https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#anyURI)
+lexical space follows RFC 2396 as amended by
+[RFC 2732](https://www.rfc-editor.org/rfc/rfc2732#section-3), whose
+`IPv6reference` brackets an `IPv6address` "as defined in RFC 2373". The
+[RFC 2373 Appendix B](https://www.rfc-editor.org/rfc/rfc2373#appendix-B)
+grammar separates groups by single colons and ends every group sequence in a
+group (`hexseq = hex4 *( ":" hex4)`), so a colon before the closing bracket,
+or before the first group, is outside the address: `http://[1:2:3:4:5:6:7:8:]/`,
+`http://[1::2:]/`, `http://[::1.2.3.4:]/` and `http://[:1::2]/` are not
+anyURI literals, while `http://[1::2]/` and `http://[::1.2.3.4]/` are.
+
+Xerces-J 2.12.2 and .NET 10.0.14 reject the four literals and accept the
+controls. xmlschema 4.3.2 and libxml2 2.9.13 accept all of them: neither
+checks the IPv6 literal of an anyURI authority.
+
+Cases: `project/datatypes/uri/ipv6-group-separators` (instances
+`eight-groups`, `groups-after-compression` and `embedded-ipv4` valid;
+`colon-after-eight-groups`, `colon-after-groups-after-compression`,
+`colon-after-embedded-ipv4` and `colon-before-groups-before-compression`
+invalid).

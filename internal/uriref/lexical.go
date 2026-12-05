@@ -287,21 +287,30 @@ func indexDoubleColon[T byteText](text T, start, end int) int {
 	return -1
 }
 
+// countIPv6Groups counts the groups of a colon-separated list, which is
+// empty only beside a "::"; every ':' in it, the last included, separates two
+// groups.
 func countIPv6Groups[T byteText](text T, start, end int, kind ipv6SideKind) (int, bool) {
+	if start == end {
+		return 0, true
+	}
 	groups := 0
-	for start < end {
+	for {
 		segmentEnd := indexByteRange(text, ':', start, end)
-		if segmentEnd < 0 {
+		last := segmentEnd < 0
+		if last {
 			segmentEnd = end
 		}
-		width, ok := ipv6SegmentWidth(text, start, segmentEnd, kind, segmentEnd == end)
+		width, ok := ipv6SegmentWidth(text, start, segmentEnd, kind, last)
 		if !ok {
 			return 0, false
 		}
 		groups += width
+		if last {
+			return groups, true
+		}
 		start = segmentEnd + 1
 	}
-	return groups, true
 }
 
 func ipv6SegmentWidth[T byteText](text T, start, end int, kind ipv6SideKind, last bool) (int, bool) {

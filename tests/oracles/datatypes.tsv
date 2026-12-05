@@ -18733,6 +18733,38 @@ project/datatypes/uri/empty-authority	schema	dotnet	schema-valid
 project/datatypes/uri/empty-authority	schema	libxml2	schema-valid	
 project/datatypes/uri/empty-authority	schema	xerces	schema-valid	
 project/datatypes/uri/empty-authority	schema	xmlschema	schema-valid	
+project/datatypes/uri/ipv6-group-separators	colon-after-eight-groups	dotnet	invalid	colon-after-eight-groups.xml:1:35: The 'root' element is invalid - The value 'http://[1:2:3:4:5:6:7:8:]/' is invalid according to its datatype 'http://www.w3.org/2001/XMLSchema:anyURI' - The string 'http://[1:2:3:4:5:6:7:8:]/' is not a valid Uri value.
+project/datatypes/uri/ipv6-group-separators	colon-after-eight-groups	libxml2	valid	
+project/datatypes/uri/ipv6-group-separators	colon-after-eight-groups	xerces	invalid	colon-after-eight-groups.xml:1:40: cvc-datatype-valid.1.2.1: 'http://[1:2:3:4:5:6:7:8:]/' is not a valid value for 'anyURI'.
+project/datatypes/uri/ipv6-group-separators	colon-after-eight-groups	xmlschema	valid	
+project/datatypes/uri/ipv6-group-separators	colon-after-embedded-ipv4	dotnet	invalid	colon-after-embedded-ipv4.xml:1:29: The 'root' element is invalid - The value 'http://[::1.2.3.4:]/' is invalid according to its datatype 'http://www.w3.org/2001/XMLSchema:anyURI' - The string 'http://[::1.2.3.4:]/' is not a valid Uri value.
+project/datatypes/uri/ipv6-group-separators	colon-after-embedded-ipv4	libxml2	valid	
+project/datatypes/uri/ipv6-group-separators	colon-after-embedded-ipv4	xerces	invalid	colon-after-embedded-ipv4.xml:1:34: cvc-datatype-valid.1.2.1: 'http://[::1.2.3.4:]/' is not a valid value for 'anyURI'.
+project/datatypes/uri/ipv6-group-separators	colon-after-embedded-ipv4	xmlschema	valid	
+project/datatypes/uri/ipv6-group-separators	colon-after-groups-after-compression	dotnet	invalid	colon-after-groups-after-compression.xml:1:24: The 'root' element is invalid - The value 'http://[1::2:]/' is invalid according to its datatype 'http://www.w3.org/2001/XMLSchema:anyURI' - The string 'http://[1::2:]/' is not a valid Uri value.
+project/datatypes/uri/ipv6-group-separators	colon-after-groups-after-compression	libxml2	valid	
+project/datatypes/uri/ipv6-group-separators	colon-after-groups-after-compression	xerces	invalid	colon-after-groups-after-compression.xml:1:29: cvc-datatype-valid.1.2.1: 'http://[1::2:]/' is not a valid value for 'anyURI'.
+project/datatypes/uri/ipv6-group-separators	colon-after-groups-after-compression	xmlschema	valid	
+project/datatypes/uri/ipv6-group-separators	colon-before-groups-before-compression	dotnet	invalid	colon-before-groups-before-compression.xml:1:24: The 'root' element is invalid - The value 'http://[:1::2]/' is invalid according to its datatype 'http://www.w3.org/2001/XMLSchema:anyURI' - The string 'http://[:1::2]/' is not a valid Uri value.
+project/datatypes/uri/ipv6-group-separators	colon-before-groups-before-compression	libxml2	valid	
+project/datatypes/uri/ipv6-group-separators	colon-before-groups-before-compression	xerces	invalid	colon-before-groups-before-compression.xml:1:29: cvc-datatype-valid.1.2.1: 'http://[:1::2]/' is not a valid value for 'anyURI'.
+project/datatypes/uri/ipv6-group-separators	colon-before-groups-before-compression	xmlschema	valid	
+project/datatypes/uri/ipv6-group-separators	eight-groups	dotnet	valid	
+project/datatypes/uri/ipv6-group-separators	eight-groups	libxml2	valid	
+project/datatypes/uri/ipv6-group-separators	eight-groups	xerces	valid	
+project/datatypes/uri/ipv6-group-separators	eight-groups	xmlschema	valid	
+project/datatypes/uri/ipv6-group-separators	embedded-ipv4	dotnet	valid	
+project/datatypes/uri/ipv6-group-separators	embedded-ipv4	libxml2	valid	
+project/datatypes/uri/ipv6-group-separators	embedded-ipv4	xerces	valid	
+project/datatypes/uri/ipv6-group-separators	embedded-ipv4	xmlschema	valid	
+project/datatypes/uri/ipv6-group-separators	groups-after-compression	dotnet	valid	
+project/datatypes/uri/ipv6-group-separators	groups-after-compression	libxml2	valid	
+project/datatypes/uri/ipv6-group-separators	groups-after-compression	xerces	valid	
+project/datatypes/uri/ipv6-group-separators	groups-after-compression	xmlschema	valid	
+project/datatypes/uri/ipv6-group-separators	schema	dotnet	schema-valid	
+project/datatypes/uri/ipv6-group-separators	schema	libxml2	schema-valid	
+project/datatypes/uri/ipv6-group-separators	schema	xerces	schema-valid	
+project/datatypes/uri/ipv6-group-separators	schema	xmlschema	schema-valid	
 project/datatypes/whitespace/conformance-collapse-before-digits	at-limits	dotnet	valid	
 project/datatypes/whitespace/conformance-collapse-before-digits	at-limits	libxml2	valid	
 project/datatypes/whitespace/conformance-collapse-before-digits	at-limits	xerces	valid	
