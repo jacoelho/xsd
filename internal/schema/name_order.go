@@ -7,9 +7,9 @@ import (
 )
 
 // sortedQNames returns map keys ordered by expanded name text.
-func sortedQNames[T any](m map[QName]T, names nameTable) []QName {
+func sortedQNames[T any](m map[QName]T, names *nameTable) []QName {
 	return slices.SortedFunc(maps.Keys(m), func(a, b QName) int {
-		return compareQNameText(&names, a, b)
+		return compareQNameText(names, a, b)
 	})
 }
 

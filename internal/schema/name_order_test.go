@@ -55,7 +55,7 @@ func TestSortedQNamesOrdersByExpandedName(t *testing.T) {
 		bBeta:  true,
 		aZulu:  true,
 		aAlpha: true,
-	}, names)
+	}, &names)
 	want := []QName{aAlpha, aZulu, bBeta}
 	if len(got) != len(want) {
 		t.Fatalf("len(SortedQNames()) = %d, want %d", len(got), len(want))

@@ -53,14 +53,14 @@ type facetValue struct {
 // compiled with it. A pattern is admitted through patterns, under the limits
 // schemaPatterns documents.
 func admitFacetValue(element, lexical string, patterns *schemaPatterns) (facetValue, error) {
-	switch element {
-	case vocab.XSDFacetPattern:
+	switch {
+	case element == vocab.XSDFacetPattern:
 		pattern, err := patterns.admit(lexical)
 		return facetValue{pattern: pattern}, err
-	case vocab.XSDFacetLength, vocab.XSDFacetMinLength, vocab.XSDFacetMaxLength, vocab.XSDFacetTotalDigits, vocab.XSDFacetFractionDigits:
+	case isSizeFacet(element):
 		size, err := parseSizeFacetValue(element, lexical)
 		return facetValue{size: size}, err
-	case vocab.XSDFacetWhiteSpace:
+	case element == vocab.XSDFacetWhiteSpace:
 		mode, err := parseWhitespaceFacetValue(lexical)
 		return facetValue{whitespace: mode}, err
 	}
@@ -72,8 +72,14 @@ func admitFacetValue(element, lexical string, patterns *schemaPatterns) (facetVa
 // nonNegativeInteger, and xs:whiteSpace. The value of every other facet is
 // read under the white-space facet of the type it restricts.
 func facetValueCollapses(local string) bool {
+	return isSizeFacet(local) || local == vocab.XSDFacetWhiteSpace
+}
+
+// isSizeFacet reports whether local names a facet whose value is a
+// nonNegativeInteger size.
+func isSizeFacet(local string) bool {
 	switch local {
-	case vocab.XSDFacetLength, vocab.XSDFacetMinLength, vocab.XSDFacetMaxLength, vocab.XSDFacetTotalDigits, vocab.XSDFacetFractionDigits, vocab.XSDFacetWhiteSpace:
+	case vocab.XSDFacetLength, vocab.XSDFacetMinLength, vocab.XSDFacetMaxLength, vocab.XSDFacetTotalDigits, vocab.XSDFacetFractionDigits:
 		return true
 	default:
 		return false

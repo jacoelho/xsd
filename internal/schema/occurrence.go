@@ -178,8 +178,12 @@ func (a *occurrenceAdmission) complete() (occurrence, error) {
 	if maximum.unbounded {
 		return occurrence{Min: uint32(minimum.value), Unbounded: true}, nil // #nosec G115 -- checked against the uint32 cap above.
 	}
-	if maxOccursLimitExceeded(maximum.count.value, a.limit) {
-		return occurrence{}, xsderrors.New(xsderrors.CodeSchemaLimit, maxOccursLimitMessage(a.limit), nil)
+	if limit, configured := maxOccursCap(a.limit); maximum.count.value > limit {
+		message := "maxOccurs exceeds uint32 limit"
+		if configured {
+			message = "maxOccurs exceeds " + optionMaxFiniteOccurs + "=" + strconv.FormatUint(limit, 10)
+		}
+		return occurrence{}, xsderrors.New(xsderrors.CodeSchemaLimit, message, nil)
 	}
 	return occurrence{Min: uint32(minimum.value), Max: uint32(maximum.count.value)}, nil // #nosec G115 -- checked against the uint32 caps above.
 }
@@ -258,17 +262,12 @@ func allGroupMaxAdmitted(maximum maxOccursValue) bool {
 	return !maximum.unbounded && maximum.count.value == 1
 }
 
-func maxOccursLimitExceeded(number, limit uint64) bool {
-	limitCap := maxUint32Value
-	if limit != 0 && limit < limitCap {
-		limitCap = limit
-	}
-	return number > limitCap
-}
-
-func maxOccursLimitMessage(limit uint64) string {
+// maxOccursCap returns the largest finite maxOccurs that limit, a
+// MaxFiniteOccurs value, admits: limit when it is set and below the uint32
+// cap, which configured then reports, and the uint32 cap otherwise.
+func maxOccursCap(limit uint64) (maximum uint64, configured bool) {
 	if limit != 0 && limit < maxUint32Value {
-		return "maxOccurs exceeds " + optionMaxFiniteOccurs + "=" + strconv.FormatUint(limit, 10)
+		return limit, true
 	}
-	return "maxOccurs exceeds uint32 limit"
+	return maxUint32Value, false
 }

@@ -26,9 +26,9 @@ func admitIdentityXPath(n *schemaSyntaxNode, value string, values *admittedValue
 	var err error
 	switch n.Name.Local {
 	case vocab.XSDElemSelector:
-		values.xpath, err = parseIdentityPaths(value, resolver)
+		values.xpath, err = parseIdentityXPath(value, resolver, identitySelectorXPath)
 	case vocab.XSDElemField:
-		values.xpath, err = parseIdentityFieldPaths(value, resolver)
+		values.xpath, err = parseIdentityXPath(value, resolver, identityFieldXPath)
 	default:
 		err = xsderrors.InternalInvariant("identity XPath admission of xs:"+diagnostictext.Quote(n.Name.Local), nil)
 	}
@@ -228,23 +228,41 @@ func startIdentityBranch(items []identityNameSyntax, start int, descendant, attr
 	return items
 }
 
-// parseIdentityPaths parses the branches of a selector XPath and their name
-// tests. Like the field parse, it reserves at most maxIdentityItemHint items
-// from the separator count before accepting any branch and grows only with
-// accepted branches and name tests. The items are collected on the stack when
-// they can be few and copied out at exactly their length, because the source
-// record keeps them, and otherwise in one reservation.
-func parseIdentityPaths(xpath string, resolver tagIdentityPrefixResolver) (identityXPathSyntax, error) {
+// identityXPathKind is the element whose xpath an identity XPath is: the
+// selector, whose branches select elements, or a field, whose branches can
+// end in an attribute.
+type identityXPathKind uint8
+
+const (
+	identitySelectorXPath identityXPathKind = iota
+	identityFieldXPath
+)
+
+// parseIdentityXPath parses the branches of an XPath of kind and their name
+// tests: in a field branch its attribute's, then its steps'. It reserves at
+// most maxIdentityItemHint items from the separator count before accepting
+// any branch and grows only with accepted branches and name tests. The items
+// are collected on the stack when they can be few and copied out at exactly
+// their length, because the source record keeps them, and otherwise in one
+// reservation.
+func parseIdentityXPath(xpath string, resolver tagIdentityPrefixResolver, kind identityXPathKind) (identityXPathSyntax, error) {
 	if hint := identityItemHint(xpath); hint > identityStackItems {
-		items, err := parseIdentityPathsInto(xpath, resolver, make([]identityNameSyntax, 0, hint))
+		items, err := parseIdentityXPathInto(xpath, resolver, kind, make([]identityNameSyntax, 0, hint))
 		return identityXPathSyntax{items: items}, err
 	}
 	var buffer [identityStackItems]identityNameSyntax
-	items, err := parseIdentityPathsInto(xpath, resolver, buffer[:0])
+	items, err := parseIdentityXPathInto(xpath, resolver, kind, buffer[:0])
 	if err != nil {
 		return identityXPathSyntax{}, err
 	}
 	return identityXPathSyntax{items: slices.Clone(items)}, nil
+}
+
+func parseIdentityXPathInto(xpath string, resolver tagIdentityPrefixResolver, kind identityXPathKind, items []identityNameSyntax) ([]identityNameSyntax, error) {
+	if kind == identityFieldXPath {
+		return parseIdentityFieldPathsInto(xpath, resolver, items)
+	}
+	return parseIdentityPathsInto(xpath, resolver, items)
 }
 
 // identityStackItems is the most items a path collects on the stack.
@@ -283,21 +301,6 @@ const maxIdentityItemHint = 256
 // separators, since an attribute ends the branch's last step.
 func identityItemHint(xpath string) int {
 	return min(strings.Count(xpath, "|")+strings.Count(xpath, "/")+1, maxIdentityItemHint)
-}
-
-// parseIdentityFieldPaths parses the branches of a field XPath and their name
-// tests: in each branch its attribute's, then its steps'.
-func parseIdentityFieldPaths(xpath string, resolver tagIdentityPrefixResolver) (identityXPathSyntax, error) {
-	if hint := identityItemHint(xpath); hint > identityStackItems {
-		items, err := parseIdentityFieldPathsInto(xpath, resolver, make([]identityNameSyntax, 0, hint))
-		return identityXPathSyntax{items: items}, err
-	}
-	var buffer [identityStackItems]identityNameSyntax
-	items, err := parseIdentityFieldPathsInto(xpath, resolver, buffer[:0])
-	if err != nil {
-		return identityXPathSyntax{}, err
-	}
-	return identityXPathSyntax{items: slices.Clone(items)}, nil
 }
 
 func parseIdentityFieldPathsInto(xpath string, resolver tagIdentityPrefixResolver, items []identityNameSyntax) ([]identityNameSyntax, error) {
