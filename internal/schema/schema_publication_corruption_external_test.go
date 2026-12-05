@@ -1185,14 +1185,14 @@ func TestPublishRejectsInvalidComplexTypeShape(t *testing.T) {
 			name: "invalid block mask",
 			mutate: func(t *testing.T, rt *schema.SchemaBuild, ct *schema.ComplexType) {
 				t.Helper()
-				ct.Block = schema.DerivationSubstitution
+				ct.Block = schema.DerivationSubstitutionForTest
 			},
 		},
 		{
 			name: "invalid final mask",
 			mutate: func(t *testing.T, rt *schema.SchemaBuild, ct *schema.ComplexType) {
 				t.Helper()
-				ct.Final = schema.DerivationSubstitution
+				ct.Final = schema.DerivationSubstitutionForTest
 			},
 		},
 	}
@@ -1259,13 +1259,13 @@ func TestPublishRejectsInvalidElementMasks(t *testing.T) {
 		{
 			name: "invalid block",
 			mutate: func(decl *schema.ElementDecl) {
-				decl.Block = schema.DerivationList
+				decl.Block = schema.DerivationListForTest
 			},
 		},
 		{
 			name: "invalid final",
 			mutate: func(decl *schema.ElementDecl) {
-				decl.Final = schema.DerivationSubstitution
+				decl.Final = schema.DerivationSubstitutionForTest
 			},
 		},
 	}

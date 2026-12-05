@@ -540,7 +540,7 @@ func (v contentRestrictionValidator) restrictedElementDeclarations(
 func (v contentRestrictionValidator) validateRestrictedElementType(
 	base, derived particleRestrictionElement,
 ) error {
-	const excluded = DerivationExtension | DerivationList | DerivationUnion
+	const excluded = DerivationExtension | derivationList | derivationUnion
 	mask, ok, err := deriveTypeMask(v.rt, derived.Type, base.Type, v.spend)
 	if err != nil {
 		return err

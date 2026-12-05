@@ -16,50 +16,55 @@ const (
 	DerivationExtension DerivationMask = 1 << iota
 	// DerivationRestriction blocks or records derivation by restriction.
 	DerivationRestriction
-	// DerivationSubstitution blocks element substitution.
-	DerivationSubstitution
-	// DerivationList is the list method of a final set or a simple-type
-	// derivation; no block set holds it.
-	DerivationList
-	// DerivationUnion is the union method of a final set or a simple-type
-	// derivation; no block set holds it.
-	DerivationUnion
 )
 
 const (
-	// derivationComplexMask is the derivation set allowed for complex-type block/final.
+	// derivationSubstitution blocks element substitution.
+	derivationSubstitution DerivationMask = DerivationRestriction << (iota + 1)
+	// derivationList is the list method of a final set or a simple-type
+	// derivation; no block set holds it.
+	derivationList
+	// derivationUnion is the union method of a final set or a simple-type
+	// derivation; no block set holds it.
+	derivationUnion
+)
+
+const (
+	// derivationComplexMask is the derivation set allowed for complex-type
+	// block and final and for element final.
 	derivationComplexMask = DerivationExtension | DerivationRestriction
-	// derivationBlockDefaultMask is the derivation set allowed for schema blockDefault.
-	derivationBlockDefaultMask = DerivationExtension | DerivationRestriction | DerivationSubstitution
+	// derivationBlockDefaultMask is the derivation set allowed for schema
+	// blockDefault and element block.
+	derivationBlockDefaultMask = DerivationExtension | DerivationRestriction | derivationSubstitution
 	// derivationFinalDefaultMask is the derivation set allowed for schema finalDefault.
-	derivationFinalDefaultMask = DerivationExtension | DerivationRestriction | DerivationList | DerivationUnion
+	derivationFinalDefaultMask = DerivationExtension | DerivationRestriction | derivationList | derivationUnion
 	// derivationSimpleFinalMask is the derivation set allowed for simple-type final.
-	derivationSimpleFinalMask = DerivationRestriction | DerivationList | DerivationUnion
+	derivationSimpleFinalMask = DerivationRestriction | derivationList | derivationUnion
 )
 
 // validElementBlockMask reports whether mask is valid for an element block.
 func validElementBlockMask(mask DerivationMask) bool {
-	return mask&^derivationBlockDefaultMask == 0
+	return mask&^elementBlockDerivation().Allowed == 0
 }
 
 // validElementFinalMask reports whether mask is valid for an element final.
 func validElementFinalMask(mask DerivationMask) bool {
-	return mask&^derivationComplexMask == 0
+	return mask&^elementFinalDerivation().Allowed == 0
 }
 
 // validComplexBlockMask reports whether mask is valid for a complex-type block.
 func validComplexBlockMask(mask DerivationMask) bool {
-	return mask&^derivationComplexMask == 0
+	return mask&^complexTypeBlockDerivation().Allowed == 0
 }
 
 // validComplexFinalMask reports whether mask is valid for a complex-type final.
 func validComplexFinalMask(mask DerivationMask) bool {
-	return mask&^derivationComplexMask == 0
+	return mask&^complexTypeFinalDerivation().Allowed == 0
 }
 
 // validSimpleFinalMask reports whether mask is valid for a simple-type final.
 func validSimpleFinalMask(mask DerivationMask) bool {
-	return mask&^derivationSimpleFinalMask == 0
+	return mask&^simpleTypeFinalDerivation().Allowed == 0
 }
 
 const derivationAll = "#all"
@@ -123,11 +128,11 @@ func compileDerivationToken(token string) (DerivationMask, bool) {
 	case vocab.XSDElemRestriction:
 		return DerivationRestriction, true
 	case "substitution":
-		return DerivationSubstitution, true
+		return derivationSubstitution, true
 	case vocab.XSDElemList:
-		return DerivationList, true
+		return derivationList, true
 	case vocab.XSDElemUnion:
-		return DerivationUnion, true
+		return derivationUnion, true
 	default:
 		return 0, false
 	}

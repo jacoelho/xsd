@@ -22,6 +22,11 @@ var PublishSchema = publishSchema
 
 var NormalizeOptionsForTest = normalizeOptions
 
+const (
+	DerivationSubstitutionForTest = derivationSubstitution
+	DerivationListForTest         = derivationList
+)
+
 // newTestSchemaBuild returns an empty build over names with an unlimited
 // dependency budget and a value builder at the default limits.
 func newTestSchemaBuild(names nameTable) schemaBuild {

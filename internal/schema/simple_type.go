@@ -77,7 +77,7 @@ func validateSimpleTypeFinalAllows(final, derivation DerivationMask) error {
 	}
 	//nolint:exhaustive // only simple-type derivation kinds are valid here.
 	switch derivation {
-	case DerivationRestriction, DerivationList, DerivationUnion:
+	case DerivationRestriction, derivationList, derivationUnion:
 	default:
 		return newBuildDefect("simple type final derivation is invalid")
 	}
@@ -92,9 +92,9 @@ func simpleTypeFinalDerivationName(derivation DerivationMask) string {
 	switch derivation {
 	case DerivationRestriction:
 		return vocab.XSDElemRestriction
-	case DerivationList:
+	case derivationList:
 		return vocab.XSDElemList
-	case DerivationUnion:
+	case derivationUnion:
 		return vocab.XSDElemUnion
 	default:
 		return "derivation"

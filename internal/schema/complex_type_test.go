@@ -183,7 +183,7 @@ func TestValidateComplexTypeRuntime(t *testing.T) {
 			id:   1,
 			ct: func() complexTypeMetadata {
 				ct := valid
-				ct.Block = DerivationSubstitution
+				ct.Block = derivationSubstitution
 				return ct
 			}(),
 			wantErr: "complex type block mask contains invalid derivation",
@@ -193,7 +193,7 @@ func TestValidateComplexTypeRuntime(t *testing.T) {
 			id:   1,
 			ct: func() complexTypeMetadata {
 				ct := valid
-				ct.Final = DerivationList
+				ct.Final = derivationList
 				return ct
 			}(),
 			wantErr: "complex type final mask contains invalid derivation",
