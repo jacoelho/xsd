@@ -44,7 +44,9 @@ type occurrence struct {
 // §3.3.2), xs:group (§3.7.2), xs:sequence and xs:choice (§3.8.2) map an item
 // with minOccurs and maxOccurs 0 to no component at all, so the item's own
 // references are neither resolved nor import-authorized. Every decision that
-// drops a particle source item, or the particle it lowers to, uses it.
+// drops a particle source item, or the particle it lowers to, uses it, except
+// for a model group reference, whose occurrence is decided before the group it
+// names resolves (occurrenceAdmission.referencesNothing).
 func (o occurrence) IsAbsent() bool {
 	return o.Max == 0 && !o.Unbounded
 }
