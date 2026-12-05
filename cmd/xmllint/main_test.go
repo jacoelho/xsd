@@ -158,6 +158,14 @@ func TestRunReportsAResultItCannotWriteAsNotAssessed(t *testing.T) {
 	}
 }
 
+func TestRunReportsHelpItCannotWriteAsNotAssessed(t *testing.T) {
+	t.Parallel()
+	var stderr bytes.Buffer
+	if code := runWithOpen([]string{"--help"}, errWriter{err: errors.New("write failed")}, &stderr, nil); code != 3 {
+		t.Fatalf("runWithOpen() code = %d, want 3", code)
+	}
+}
+
 func TestRunReportsDocumentCloseFailure(t *testing.T) {
 	dir := t.TempDir()
 	schema := writeXMLLintTestFile(t, dir, "schema.xsd", xmllintTestSchema)

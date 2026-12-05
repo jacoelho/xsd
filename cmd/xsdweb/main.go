@@ -49,7 +49,7 @@ func parseCommandOptions(args []string, output io.Writer) (commandOptions, error
 	if err := flags.Parse(args); err != nil {
 		return commandOptions{}, err
 	}
-	if options.publish != "" && flagIsSet(flags, addressFlag) {
+	if options.publish != "" && addressIsSet(flags) {
 		conflict := fmt.Errorf("-%s does not apply with -publish, which does not listen", addressFlag)
 		_, printErr := fmt.Fprintln(output, conflict)
 		return commandOptions{}, errors.Join(conflict, printErr)
@@ -57,9 +57,9 @@ func parseCommandOptions(args []string, output io.Writer) (commandOptions, error
 	return options, nil
 }
 
-func flagIsSet(flags *flag.FlagSet, name string) bool {
+func addressIsSet(flags *flag.FlagSet) bool {
 	set := false
-	flags.Visit(func(f *flag.Flag) { set = set || f.Name == name })
+	flags.Visit(func(f *flag.Flag) { set = set || f.Name == addressFlag })
 	return set
 }
 
