@@ -33,10 +33,6 @@ var ErrSchemaNotFound = errors.New("schema not found")
 
 // Error is an immutable structured diagnostic returned by compile and
 // validation operations.
-//
-// Rejected: compatibility fields, aliases, and parallel constructors, because
-// they would preserve two representations and two location paths for the
-// same fact.
 type Error struct {
 	cause   error
 	code    Code
@@ -50,11 +46,6 @@ type Error struct {
 // [Code.Category] of that code. A code the catalog does not list yields a
 // [CodeInternalInvariant] diagnostic whose message names the code before the
 // caller's message, and which keeps the caller's cause.
-//
-// Rejected: one constructor per category, because the caller then states the
-// category twice, by the function and by the code, and a pair that disagrees
-// is found only when it runs. Rejected: one code type per category, because
-// [Error.Code] would no longer compare with a code constant of any category.
 func New(code Code, msg string, cause error) error {
 	if isNilDiagnostic(cause) {
 		cause = nil

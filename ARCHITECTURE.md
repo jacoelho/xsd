@@ -2096,6 +2096,14 @@ condition on a job or step and no path filter on a trigger.
 - One location target for every diagnostic site was rejected: deferred
   identity diagnostics and parent-content diagnostics have a different,
   legitimate target than the element being started.
+- Aliases, parallel constructors, or a second set of location fields on
+  `xsderrors.Error` were rejected: each would keep two representations and
+  two location paths for one fact.
+- One `xsderrors` constructor per category was rejected: the caller would
+  state the category twice, by the function and by the code, and a pair that
+  disagrees would be found only when it runs. One code type per category was
+  rejected because `Error.Code` would no longer compare with a code constant
+  of every category.
 
 ### Sources And Schema Graph
 
