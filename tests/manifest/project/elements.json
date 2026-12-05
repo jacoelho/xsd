@@ -74738,6 +74738,481 @@
           "role": "instance"
         }
       ]
+    },
+    {
+      "id": "project/elements/fixed-value-space-duration",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/elements/fixed-value-space-duration/schema.xsd",
+        "description": "An element fixed duration compares by value identity on months and seconds: PT24H and PT86400S equal P1D and P12M equals P1Y, while a different value, a negated value and P146097D, equal to P400Y only in order, do not.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#duration"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/elements/fixed-value-space-duration/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "clause": "Element Locally Valid (Element) clause 5.2.2.2.2, under which the actual value of an element with a fixed value constraint must match the constraint value, with value equality as I-030 in docs/spec/INTERPRETATIONS.md defines it"
+        }
+      },
+      "instances": [
+        {
+          "testName": "day-same-spelling",
+          "file": "corpus/project/elements/fixed-value-space-duration/day-same-spelling.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "Element Locally Valid (Element) clause 5.2.2.2.2, under which the actual value of an element with a fixed value constraint must match the constraint value, with value equality as I-030 in docs/spec/INTERPRETATIONS.md defines it"
+          }
+        },
+        {
+          "testName": "day-empty",
+          "file": "corpus/project/elements/fixed-value-space-duration/day-empty.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "Element Locally Valid (Element) clause 5.2.2.2.2, under which the actual value of an element with a fixed value constraint must match the constraint value, with value equality as I-030 in docs/spec/INTERPRETATIONS.md defines it"
+          }
+        },
+        {
+          "testName": "day-hours",
+          "file": "corpus/project/elements/fixed-value-space-duration/day-hours.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "Element Locally Valid (Element) clause 5.2.2.2.2, under which the actual value of an element with a fixed value constraint must match the constraint value, with value equality as I-030 in docs/spec/INTERPRETATIONS.md defines it"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "duration-equality-and-order"
+            }
+          }
+        },
+        {
+          "testName": "day-seconds",
+          "file": "corpus/project/elements/fixed-value-space-duration/day-seconds.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "Element Locally Valid (Element) clause 5.2.2.2.2, under which the actual value of an element with a fixed value constraint must match the constraint value, with value equality as I-030 in docs/spec/INTERPRETATIONS.md defines it"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "duration-equality-and-order"
+            }
+          }
+        },
+        {
+          "testName": "day-padded",
+          "file": "corpus/project/elements/fixed-value-space-duration/day-padded.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "Element Locally Valid (Element) clause 5.2.2.2.2, under which the actual value of an element with a fixed value constraint must match the constraint value, with value equality as I-030 in docs/spec/INTERPRETATIONS.md defines it"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "duration-equality-and-order"
+            }
+          }
+        },
+        {
+          "testName": "day-other",
+          "file": "corpus/project/elements/fixed-value-space-duration/day-other.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "Element Locally Valid (Element) clause 5.2.2.2.2, under which the actual value of an element with a fixed value constraint must match the constraint value, with value equality as I-030 in docs/spec/INTERPRETATIONS.md defines it"
+          }
+        },
+        {
+          "testName": "day-negated",
+          "file": "corpus/project/elements/fixed-value-space-duration/day-negated.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "Element Locally Valid (Element) clause 5.2.2.2.2, under which the actual value of an element with a fixed value constraint must match the constraint value, with value equality as I-030 in docs/spec/INTERPRETATIONS.md defines it"
+          }
+        },
+        {
+          "testName": "year-months",
+          "file": "corpus/project/elements/fixed-value-space-duration/year-months.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "Element Locally Valid (Element) clause 5.2.2.2.2, under which the actual value of an element with a fixed value constraint must match the constraint value, with value equality as I-030 in docs/spec/INTERPRETATIONS.md defines it"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "duration-equality-and-order"
+            }
+          }
+        },
+        {
+          "testName": "year-days",
+          "file": "corpus/project/elements/fixed-value-space-duration/year-days.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "Element Locally Valid (Element) clause 5.2.2.2.2, under which the actual value of an element with a fixed value constraint must match the constraint value, with value equality as I-030 in docs/spec/INTERPRETATIONS.md defines it"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "duration-equality-and-order"
+            }
+          }
+        },
+        {
+          "testName": "centuries-order-equal-days",
+          "file": "corpus/project/elements/fixed-value-space-duration/centuries-order-equal-days.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "Element Locally Valid (Element) clause 5.2.2.2.2, under which the actual value of an element with a fixed value constraint must match the constraint value, with value equality as I-030 in docs/spec/INTERPRETATIONS.md defines it"
+          },
+          "differences": {
+            "xerces": {
+              "record": "duration-equality-and-order"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/elements/fixed-value-space-duration/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/elements/fixed-value-space-duration/day-same-spelling.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/elements/fixed-value-space-duration/day-empty.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/elements/fixed-value-space-duration/day-hours.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/elements/fixed-value-space-duration/day-seconds.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/elements/fixed-value-space-duration/day-padded.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/elements/fixed-value-space-duration/day-other.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/elements/fixed-value-space-duration/day-negated.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/elements/fixed-value-space-duration/year-months.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/elements/fixed-value-space-duration/year-days.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/elements/fixed-value-space-duration/centuries-order-equal-days.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/elements/fixed-value-space-duration-union",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/elements/fixed-value-space-duration-union/schema.xsd",
+        "description": "An element fixed value of a union type is the value of the first member that accepts the constraint: with duration first, P1D is a duration and PT24H equals it; with string first, P1D is a string and PT24H differs from it.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#union-datatypes",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#duration"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/elements/fixed-value-space-duration-union/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "clause": "Element Locally Valid (Element) clause 5.2.2.2.2, under which the actual value of an element with a fixed value constraint must match the constraint value, with value equality as I-030 in docs/spec/INTERPRETATIONS.md defines it"
+        }
+      },
+      "instances": [
+        {
+          "testName": "duration-first-same-spelling",
+          "file": "corpus/project/elements/fixed-value-space-duration-union/duration-first-same-spelling.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "Element Locally Valid (Element) clause 5.2.2.2.2, under which the actual value of an element with a fixed value constraint must match the constraint value, with value equality as I-030 in docs/spec/INTERPRETATIONS.md defines it"
+          }
+        },
+        {
+          "testName": "duration-first-equal-value",
+          "file": "corpus/project/elements/fixed-value-space-duration-union/duration-first-equal-value.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "Element Locally Valid (Element) clause 5.2.2.2.2, under which the actual value of an element with a fixed value constraint must match the constraint value, with value equality as I-030 in docs/spec/INTERPRETATIONS.md defines it"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "duration-equality-and-order"
+            }
+          }
+        },
+        {
+          "testName": "duration-first-other-value",
+          "file": "corpus/project/elements/fixed-value-space-duration-union/duration-first-other-value.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "Element Locally Valid (Element) clause 5.2.2.2.2, under which the actual value of an element with a fixed value constraint must match the constraint value, with value equality as I-030 in docs/spec/INTERPRETATIONS.md defines it"
+          }
+        },
+        {
+          "testName": "duration-first-string-member",
+          "file": "corpus/project/elements/fixed-value-space-duration-union/duration-first-string-member.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "Element Locally Valid (Element) clause 5.2.2.2.2, under which the actual value of an element with a fixed value constraint must match the constraint value, with value equality as I-030 in docs/spec/INTERPRETATIONS.md defines it"
+          }
+        },
+        {
+          "testName": "string-first-same-spelling",
+          "file": "corpus/project/elements/fixed-value-space-duration-union/string-first-same-spelling.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "Element Locally Valid (Element) clause 5.2.2.2.2, under which the actual value of an element with a fixed value constraint must match the constraint value, with value equality as I-030 in docs/spec/INTERPRETATIONS.md defines it"
+          }
+        },
+        {
+          "testName": "string-first-equal-duration",
+          "file": "corpus/project/elements/fixed-value-space-duration-union/string-first-equal-duration.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "Element Locally Valid (Element) clause 5.2.2.2.2, under which the actual value of an element with a fixed value constraint must match the constraint value, with value equality as I-030 in docs/spec/INTERPRETATIONS.md defines it"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/elements/fixed-value-space-duration-union/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/elements/fixed-value-space-duration-union/duration-first-same-spelling.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/elements/fixed-value-space-duration-union/duration-first-equal-value.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/elements/fixed-value-space-duration-union/duration-first-other-value.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/elements/fixed-value-space-duration-union/duration-first-string-member.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/elements/fixed-value-space-duration-union/string-first-same-spelling.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/elements/fixed-value-space-duration-union/string-first-equal-duration.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/elements/fixed-mixed-content-lexical",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/elements/fixed-mixed-content-lexical/schema.xsd",
+        "description": "A fixed value on an element of mixed content compares the initial value, the concatenated character children without whitespace normalization: comments, CDATA sections and character references do not change it, while collapsed or trimmed whitespace does.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/elements/fixed-mixed-content-lexical/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "clause": "Element Locally Valid (Element) clause 5.2.2.2.1, under which the initial value of an element with a mixed content type must match the fixed value constraint's string"
+        }
+      },
+      "instances": [
+        {
+          "testName": "same-text",
+          "file": "corpus/project/elements/fixed-mixed-content-lexical/same-text.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "Element Locally Valid (Element) clause 5.2.2.2.1, under which the initial value of an element with a mixed content type must match the fixed value constraint's string"
+          }
+        },
+        {
+          "testName": "empty",
+          "file": "corpus/project/elements/fixed-mixed-content-lexical/empty.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "Element Locally Valid (Element) clause 5.2.2.2.1, under which the initial value of an element with a mixed content type must match the fixed value constraint's string"
+          }
+        },
+        {
+          "testName": "comment-between",
+          "file": "corpus/project/elements/fixed-mixed-content-lexical/comment-between.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "Element Locally Valid (Element) clause 5.2.2.2.1, under which the initial value of an element with a mixed content type must match the fixed value constraint's string"
+          }
+        },
+        {
+          "testName": "cdata",
+          "file": "corpus/project/elements/fixed-mixed-content-lexical/cdata.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "Element Locally Valid (Element) clause 5.2.2.2.1, under which the initial value of an element with a mixed content type must match the fixed value constraint's string"
+          }
+        },
+        {
+          "testName": "character-reference",
+          "file": "corpus/project/elements/fixed-mixed-content-lexical/character-reference.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "Element Locally Valid (Element) clause 5.2.2.2.1, under which the initial value of an element with a mixed content type must match the fixed value constraint's string"
+          }
+        },
+        {
+          "testName": "collapsed-space",
+          "file": "corpus/project/elements/fixed-mixed-content-lexical/collapsed-space.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "Element Locally Valid (Element) clause 5.2.2.2.1, under which the initial value of an element with a mixed content type must match the fixed value constraint's string"
+          }
+        },
+        {
+          "testName": "trailing-space",
+          "file": "corpus/project/elements/fixed-mixed-content-lexical/trailing-space.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "Element Locally Valid (Element) clause 5.2.2.2.1, under which the initial value of an element with a mixed content type must match the fixed value constraint's string"
+          },
+          "differences": {
+            "xmlschema": {
+              "record": "I-030"
+            }
+          }
+        },
+        {
+          "testName": "leading-space",
+          "file": "corpus/project/elements/fixed-mixed-content-lexical/leading-space.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "Element Locally Valid (Element) clause 5.2.2.2.1, under which the initial value of an element with a mixed content type must match the fixed value constraint's string"
+          },
+          "differences": {
+            "xmlschema": {
+              "record": "I-030"
+            }
+          }
+        },
+        {
+          "testName": "tab-for-space",
+          "file": "corpus/project/elements/fixed-mixed-content-lexical/tab-for-space.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "Element Locally Valid (Element) clause 5.2.2.2.1, under which the initial value of an element with a mixed content type must match the fixed value constraint's string"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/elements/fixed-mixed-content-lexical/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/elements/fixed-mixed-content-lexical/same-text.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/elements/fixed-mixed-content-lexical/empty.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/elements/fixed-mixed-content-lexical/comment-between.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/elements/fixed-mixed-content-lexical/cdata.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/elements/fixed-mixed-content-lexical/character-reference.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/elements/fixed-mixed-content-lexical/collapsed-space.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/elements/fixed-mixed-content-lexical/trailing-space.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/elements/fixed-mixed-content-lexical/leading-space.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/elements/fixed-mixed-content-lexical/tab-for-space.xml",
+          "role": "instance"
+        }
+      ]
     }
   ]
 }

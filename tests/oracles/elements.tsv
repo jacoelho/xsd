@@ -17858,6 +17858,118 @@ project/elements/default-ignored-markup	space-suppresses-default	dotnet	valid
 project/elements/default-ignored-markup	space-suppresses-default	libxml2	valid	
 project/elements/default-ignored-markup	space-suppresses-default	xerces	valid	
 project/elements/default-ignored-markup	space-suppresses-default	xmlschema	valid	
+project/elements/fixed-mixed-content-lexical	cdata	dotnet	valid	
+project/elements/fixed-mixed-content-lexical	cdata	libxml2	valid	
+project/elements/fixed-mixed-content-lexical	cdata	xerces	valid	
+project/elements/fixed-mixed-content-lexical	cdata	xmlschema	valid	
+project/elements/fixed-mixed-content-lexical	character-reference	dotnet	valid	
+project/elements/fixed-mixed-content-lexical	character-reference	libxml2	valid	
+project/elements/fixed-mixed-content-lexical	character-reference	xerces	valid	
+project/elements/fixed-mixed-content-lexical	character-reference	xmlschema	valid	
+project/elements/fixed-mixed-content-lexical	collapsed-space	dotnet	invalid	collapsed-space.xml:1:12: The value of the 'root' element does not equal its fixed value.
+project/elements/fixed-mixed-content-lexical	collapsed-space	libxml2	invalid	collapsed-space.xml:1: element root: Schemas validity error : Element 'root': The initial value 'a b' does not match the fixed value constraint 'a  b'.
+project/elements/fixed-mixed-content-lexical	collapsed-space	xerces	invalid	collapsed-space.xml:1:17: cvc-elt.5.2.2.2.1: The value 'a b' of element 'root' does not match the fixed {value constraint} value 'a  b'.
+project/elements/fixed-mixed-content-lexical	collapsed-space	xmlschema	invalid	line None: must have the fixed value 'a  b' (path /root)
+project/elements/fixed-mixed-content-lexical	comment-between	dotnet	valid	
+project/elements/fixed-mixed-content-lexical	comment-between	libxml2	valid	
+project/elements/fixed-mixed-content-lexical	comment-between	xerces	valid	
+project/elements/fixed-mixed-content-lexical	comment-between	xmlschema	valid	
+project/elements/fixed-mixed-content-lexical	empty	dotnet	valid	
+project/elements/fixed-mixed-content-lexical	empty	libxml2	valid	
+project/elements/fixed-mixed-content-lexical	empty	xerces	valid	
+project/elements/fixed-mixed-content-lexical	empty	xmlschema	valid	
+project/elements/fixed-mixed-content-lexical	leading-space	dotnet	invalid	leading-space.xml:1:14: The value of the 'root' element does not equal its fixed value.
+project/elements/fixed-mixed-content-lexical	leading-space	libxml2	invalid	leading-space.xml:1: element root: Schemas validity error : Element 'root': The initial value ' a  b' does not match the fixed value constraint 'a  b'.
+project/elements/fixed-mixed-content-lexical	leading-space	xerces	invalid	leading-space.xml:1:19: cvc-elt.5.2.2.2.1: The value ' a  b' of element 'root' does not match the fixed {value constraint} value 'a  b'.
+project/elements/fixed-mixed-content-lexical	leading-space	xmlschema	valid	
+project/elements/fixed-mixed-content-lexical	same-text	dotnet	valid	
+project/elements/fixed-mixed-content-lexical	same-text	libxml2	valid	
+project/elements/fixed-mixed-content-lexical	same-text	xerces	valid	
+project/elements/fixed-mixed-content-lexical	same-text	xmlschema	valid	
+project/elements/fixed-mixed-content-lexical	schema	dotnet	schema-valid	
+project/elements/fixed-mixed-content-lexical	schema	libxml2	schema-valid	
+project/elements/fixed-mixed-content-lexical	schema	xerces	schema-valid	
+project/elements/fixed-mixed-content-lexical	schema	xmlschema	schema-valid	
+project/elements/fixed-mixed-content-lexical	tab-for-space	dotnet	invalid	tab-for-space.xml:1:16: The value of the 'root' element does not equal its fixed value.
+project/elements/fixed-mixed-content-lexical	tab-for-space	libxml2	invalid	tab-for-space.xml:1: element root: Schemas validity error : Element 'root': The initial value 'a␉ b' does not match the fixed value constraint 'a  b'.
+project/elements/fixed-mixed-content-lexical	tab-for-space	xerces	invalid	tab-for-space.xml:1:21: cvc-elt.5.2.2.2.1: The value 'a␉ b' of element 'root' does not match the fixed {value constraint} value 'a  b'.
+project/elements/fixed-mixed-content-lexical	tab-for-space	xmlschema	invalid	line None: must have the fixed value 'a  b' (path /root)
+project/elements/fixed-mixed-content-lexical	trailing-space	dotnet	invalid	trailing-space.xml:1:14: The value of the 'root' element does not equal its fixed value.
+project/elements/fixed-mixed-content-lexical	trailing-space	libxml2	invalid	trailing-space.xml:1: element root: Schemas validity error : Element 'root': The initial value 'a  b ' does not match the fixed value constraint 'a  b'.
+project/elements/fixed-mixed-content-lexical	trailing-space	xerces	invalid	trailing-space.xml:1:19: cvc-elt.5.2.2.2.1: The value 'a  b ' of element 'root' does not match the fixed {value constraint} value 'a  b'.
+project/elements/fixed-mixed-content-lexical	trailing-space	xmlschema	valid	
+project/elements/fixed-value-space-duration	centuries-order-equal-days	dotnet	invalid	centuries-order-equal-days.xml:1:22: The value of the 'centuries' element does not equal its fixed value.
+project/elements/fixed-value-space-duration	centuries-order-equal-days	libxml2	invalid	centuries-order-equal-days.xml:1: element centuries: Schemas validity error : Element 'centuries': The actual value 'P146097D' does not match the fixed value constraint 'P400Y'.
+project/elements/fixed-value-space-duration	centuries-order-equal-days	xerces	valid	
+project/elements/fixed-value-space-duration	centuries-order-equal-days	xmlschema	invalid	line None: must have the fixed value 'P400Y' (path /centuries)
+project/elements/fixed-value-space-duration	day-empty	dotnet	valid	
+project/elements/fixed-value-space-duration	day-empty	libxml2	valid	
+project/elements/fixed-value-space-duration	day-empty	xerces	valid	
+project/elements/fixed-value-space-duration	day-empty	xmlschema	valid	
+project/elements/fixed-value-space-duration	day-hours	dotnet	valid	
+project/elements/fixed-value-space-duration	day-hours	libxml2	invalid	day-hours.xml:1: element day: Schemas validity error : Element 'day': The actual value 'PT24H' does not match the fixed value constraint 'P1D'.
+project/elements/fixed-value-space-duration	day-hours	xerces	valid	
+project/elements/fixed-value-space-duration	day-hours	xmlschema	valid	
+project/elements/fixed-value-space-duration	day-negated	dotnet	invalid	day-negated.xml:1:12: The value of the 'day' element does not equal its fixed value.
+project/elements/fixed-value-space-duration	day-negated	libxml2	invalid	day-negated.xml:1: element day: Schemas validity error : Element 'day': The actual value '-P1D' does not match the fixed value constraint 'P1D'.
+project/elements/fixed-value-space-duration	day-negated	xerces	invalid	day-negated.xml:1:16: cvc-elt.5.2.2.2.2: The value '-P1D' of element 'day' does not match the {value constraint} value 'P0Y0M1DT0H0M0S'.
+project/elements/fixed-value-space-duration	day-negated	xmlschema	invalid	line None: must have the fixed value 'P1D' (path /day)
+project/elements/fixed-value-space-duration	day-other	dotnet	invalid	day-other.xml:1:11: The value of the 'day' element does not equal its fixed value.
+project/elements/fixed-value-space-duration	day-other	libxml2	invalid	day-other.xml:1: element day: Schemas validity error : Element 'day': The actual value 'P2D' does not match the fixed value constraint 'P1D'.
+project/elements/fixed-value-space-duration	day-other	xerces	invalid	day-other.xml:1:15: cvc-elt.5.2.2.2.2: The value 'P2D' of element 'day' does not match the {value constraint} value 'P0Y0M1DT0H0M0S'.
+project/elements/fixed-value-space-duration	day-other	xmlschema	invalid	line None: must have the fixed value 'P1D' (path /day)
+project/elements/fixed-value-space-duration	day-padded	dotnet	valid	
+project/elements/fixed-value-space-duration	day-padded	libxml2	invalid	day-padded.xml:1: element day: Schemas validity error : Element 'day': ' P1D ' is not a valid value of the atomic type 'xs:duration'.
+project/elements/fixed-value-space-duration	day-padded	xerces	valid	
+project/elements/fixed-value-space-duration	day-padded	xmlschema	valid	
+project/elements/fixed-value-space-duration	day-same-spelling	dotnet	valid	
+project/elements/fixed-value-space-duration	day-same-spelling	libxml2	valid	
+project/elements/fixed-value-space-duration	day-same-spelling	xerces	valid	
+project/elements/fixed-value-space-duration	day-same-spelling	xmlschema	valid	
+project/elements/fixed-value-space-duration	day-seconds	dotnet	valid	
+project/elements/fixed-value-space-duration	day-seconds	libxml2	invalid	day-seconds.xml:1: element day: Schemas validity error : Element 'day': The actual value 'PT86400S' does not match the fixed value constraint 'P1D'.
+project/elements/fixed-value-space-duration	day-seconds	xerces	valid	
+project/elements/fixed-value-space-duration	day-seconds	xmlschema	valid	
+project/elements/fixed-value-space-duration	schema	dotnet	schema-valid	
+project/elements/fixed-value-space-duration	schema	libxml2	schema-valid	
+project/elements/fixed-value-space-duration	schema	xerces	schema-valid	
+project/elements/fixed-value-space-duration	schema	xmlschema	schema-valid	
+project/elements/fixed-value-space-duration	year-days	dotnet	valid	
+project/elements/fixed-value-space-duration	year-days	libxml2	invalid	year-days.xml:1: element year: Schemas validity error : Element 'year': The actual value 'P365D' does not match the fixed value constraint 'P1Y'.
+project/elements/fixed-value-space-duration	year-days	xerces	invalid	year-days.xml:1:19: cvc-elt.5.2.2.2.2: The value 'P365D' of element 'year' does not match the {value constraint} value 'P1Y0M0DT0H0M0S'.
+project/elements/fixed-value-space-duration	year-days	xmlschema	invalid	line None: must have the fixed value 'P1Y' (path /year)
+project/elements/fixed-value-space-duration	year-months	dotnet	valid	
+project/elements/fixed-value-space-duration	year-months	libxml2	invalid	year-months.xml:1: element year: Schemas validity error : Element 'year': The actual value 'P12M' does not match the fixed value constraint 'P1Y'.
+project/elements/fixed-value-space-duration	year-months	xerces	valid	
+project/elements/fixed-value-space-duration	year-months	xmlschema	valid	
+project/elements/fixed-value-space-duration-union	duration-first-equal-value	dotnet	valid	
+project/elements/fixed-value-space-duration-union	duration-first-equal-value	libxml2	invalid	duration-first-equal-value.xml:1: element durationFirst: Schemas validity error : Element 'durationFirst': The actual value 'PT24H' does not match the fixed value constraint 'P1D'.
+project/elements/fixed-value-space-duration-union	duration-first-equal-value	xerces	valid	
+project/elements/fixed-value-space-duration-union	duration-first-equal-value	xmlschema	valid	
+project/elements/fixed-value-space-duration-union	duration-first-other-value	dotnet	invalid	duration-first-other-value.xml:1:21: The value of the 'durationFirst' element does not equal its fixed value.
+project/elements/fixed-value-space-duration-union	duration-first-other-value	libxml2	invalid	duration-first-other-value.xml:1: element durationFirst: Schemas validity error : Element 'durationFirst': The actual value 'P2D' does not match the fixed value constraint 'P1D'.
+project/elements/fixed-value-space-duration-union	duration-first-other-value	xerces	invalid	duration-first-other-value.xml:1:35: cvc-elt.5.2.2.2.2: The value 'P2D' of element 'durationFirst' does not match the {value constraint} value 'P0Y0M1DT0H0M0S'.
+project/elements/fixed-value-space-duration-union	duration-first-other-value	xmlschema	invalid	line None: must have the fixed value 'P1D' (path /durationFirst)
+project/elements/fixed-value-space-duration-union	duration-first-same-spelling	dotnet	valid	
+project/elements/fixed-value-space-duration-union	duration-first-same-spelling	libxml2	valid	
+project/elements/fixed-value-space-duration-union	duration-first-same-spelling	xerces	valid	
+project/elements/fixed-value-space-duration-union	duration-first-same-spelling	xmlschema	valid	
+project/elements/fixed-value-space-duration-union	duration-first-string-member	dotnet	invalid	duration-first-string-member.xml:1:25: The value of the 'durationFirst' element does not equal its fixed value.
+project/elements/fixed-value-space-duration-union	duration-first-string-member	libxml2	invalid	duration-first-string-member.xml:1: element durationFirst: Schemas validity error : Element 'durationFirst': The actual value 'one day' does not match the fixed value constraint 'P1D'.
+project/elements/fixed-value-space-duration-union	duration-first-string-member	xerces	invalid	duration-first-string-member.xml:1:39: cvc-elt.5.2.2.2.2: The value 'one day' of element 'durationFirst' does not match the {value constraint} value 'P0Y0M1DT0H0M0S'.
+project/elements/fixed-value-space-duration-union	duration-first-string-member	xmlschema	invalid	line None: must have the fixed value 'P1D' (path /durationFirst)
+project/elements/fixed-value-space-duration-union	schema	dotnet	schema-valid	
+project/elements/fixed-value-space-duration-union	schema	libxml2	schema-valid	
+project/elements/fixed-value-space-duration-union	schema	xerces	schema-valid	
+project/elements/fixed-value-space-duration-union	schema	xmlschema	schema-valid	
+project/elements/fixed-value-space-duration-union	string-first-equal-duration	dotnet	invalid	string-first-equal-duration.xml:1:21: The value of the 'stringFirst' element does not equal its fixed value.
+project/elements/fixed-value-space-duration-union	string-first-equal-duration	libxml2	invalid	string-first-equal-duration.xml:1: element stringFirst: Schemas validity error : Element 'stringFirst': The actual value 'PT24H' does not match the fixed value constraint 'P1D'.
+project/elements/fixed-value-space-duration-union	string-first-equal-duration	xerces	invalid	string-first-equal-duration.xml:1:33: cvc-elt.5.2.2.2.2: The value 'PT24H' of element 'stringFirst' does not match the {value constraint} value 'P1D'.
+project/elements/fixed-value-space-duration-union	string-first-equal-duration	xmlschema	invalid	line None: must have the fixed value 'P1D' (path /stringFirst)
+project/elements/fixed-value-space-duration-union	string-first-same-spelling	dotnet	valid	
+project/elements/fixed-value-space-duration-union	string-first-same-spelling	libxml2	valid	
+project/elements/fixed-value-space-duration-union	string-first-same-spelling	xerces	valid	
+project/elements/fixed-value-space-duration-union	string-first-same-spelling	xmlschema	valid	
 project/elements/handoffs-affiliation-integer-empty	declared-head	dotnet	valid	
 project/elements/handoffs-affiliation-integer-empty	declared-head	libxml2	valid	
 project/elements/handoffs-affiliation-integer-empty	declared-head	xerces	valid	
