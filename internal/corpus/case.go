@@ -11,14 +11,14 @@ import (
 )
 
 // Case is one corpus case: an optional schema phase and its instance phases.
-// Title, Source, DocRefs and Internal are provenance metadata that no
-// consumer interprets; Source and DocRefs keep their upstream shape.
+// Title, Upstream, DocRefs and Internal are provenance metadata that no
+// consumer interprets; Upstream and DocRefs keep their upstream shape.
 type Case struct {
 	Schema         *Schema         `json:"schema"`
 	ID             string          `json:"id"`
 	ExpectedSource Source          `json:"expectedSource"`
 	Title          string          `json:"title"`
-	Source         json.RawMessage `json:"source"`
+	Upstream       json.RawMessage `json:"source"`
 	DocRefs        json.RawMessage `json:"docRefs"`
 	Internal       json.RawMessage `json:"internal"`
 	Instances      []Instance      `json:"instances"`

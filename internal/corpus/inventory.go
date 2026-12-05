@@ -65,12 +65,12 @@ func (inv *Inventory) ShardPaths() []string {
 	return paths
 }
 
-// index is the IndexPath file; source records the upstream suites the
+// index is the IndexPath file; Upstream records the upstream suites the
 // inventory was extracted from, which no consumer interprets.
 type index struct {
 	Version       string          `json:"version"`
 	Specification string          `json:"specification"`
-	Source        json.RawMessage `json:"source"`
+	Upstream      json.RawMessage `json:"source"`
 	Shards        []string        `json:"shards"`
 }
 
