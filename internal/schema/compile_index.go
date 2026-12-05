@@ -36,11 +36,11 @@ func (c *compiler) indexTopLevelSchemaDeclaration(ctx *schemaSetDocument, name l
 	// Top-level shape and declaration attributes were validated before the
 	// immutable source node was published, so indexing only registers the
 	// declaration.
-	if child.local == vocab.XSDElemNotation {
-		return c.indexNotation(ctx, child, name.Value)
-	}
 	if !name.Present {
 		return withSchemaCompileLocation(child, xsderrors.InternalInvariant("top-level schema component has no name", nil))
+	}
+	if child.local == vocab.XSDElemNotation {
+		return c.indexNotation(ctx, child, name.Value)
 	}
 	q, err := c.rt.internQName(ctx.effectiveTargetNS, name.Value)
 	if err != nil {

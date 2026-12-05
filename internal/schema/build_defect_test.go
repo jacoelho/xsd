@@ -363,6 +363,19 @@ func TestComplexRestrictionCheckReportsASimpleBaseAsInternalInvariant(t *testing
 	expectDiagnostic(t, c.validateComplexRestrictionModel(derived), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 }
 
+func TestIndexingReportsAnUnnamedTopLevelComponentAsInternalInvariant(t *testing.T) {
+	t.Parallel()
+	for _, local := range []string{vocab.XSDElemNotation, vocab.XSDElemElement} {
+		t.Run(local, func(t *testing.T) {
+			t.Parallel()
+			c, _ := newEmptyComplexTypePublicationCompiler(t, buildDefectSchema)
+			child := &schemaNode{doc: c.plan.documents[0].doc, local: local}
+			err := c.indexTopLevelSchemaDeclaration(&c.plan.documents[0], lexicalAttribute{}, child)
+			expectDiagnostic(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
+		})
+	}
+}
+
 func buildDefectSimpleType(t *testing.T, rt *schemaBuild, local string) SimpleTypeID {
 	t.Helper()
 	name, ok := rt.Names.LookupQName("", local)

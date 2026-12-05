@@ -155,13 +155,13 @@ func TestParticleCountRange(t *testing.T) {
 		model contentModelID
 		want  countRange
 	}{
-		{name: "sequence sums particles", model: 0, want: countRange{counts: occurrence{Min: 2, Max: 4}}},
-		{name: "choice unions then multiplies", model: 1, want: countRange{counts: occurrence{Min: 2, Max: 6}}},
+		{name: "sequence sums particles", model: 0, want: countRange{counts: occurrenceRange{Min: 2, Max: 4}}},
+		{name: "choice unions then multiplies", model: 1, want: countRange{counts: occurrenceRange{Min: 2, Max: 6}}},
 		{name: "absent", model: noContentModel, want: countRange{}},
 		{name: "required empty choice matches nothing", model: 2, want: countRange{nothing: true}},
-		{name: "choice ignores a member matching nothing", model: 3, want: countRange{counts: repeat}},
+		{name: "choice ignores a member matching nothing", model: 3, want: countRange{counts: declaredRange(repeat)}},
 		{name: "sequence holding a term matching nothing matches nothing", model: 4, want: countRange{nothing: true}},
-		{name: "optional term matching nothing counts zero", model: 5, want: countRange{counts: one}},
+		{name: "optional term matching nothing counts zero", model: 5, want: countRange{counts: declaredRange(one)}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -180,7 +180,7 @@ func TestParticleCountRange(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ParticleCountRange() error = %v", err)
 	}
-	if want := (countRange{counts: occurrence{Min: 4, Max: 8}}); got != want {
+	if want := (countRange{counts: occurrenceRange{Min: 4, Max: 8}}); got != want {
 		t.Fatalf("ParticleCountRange() = %+v, want %+v", got, want)
 	}
 }
@@ -188,13 +188,13 @@ func TestParticleCountRange(t *testing.T) {
 func TestOccurrenceRangeSubset(t *testing.T) {
 	t.Parallel()
 
-	if !occurrenceRangeSubset(occurrence{Min: 2, Max: 3}, occurrence{Min: 1, Max: 5}) {
+	if !(occurrenceRange{Min: 2, Max: 3}).subsetOf(occurrenceRange{Min: 1, Max: 5}) {
 		t.Fatal("narrow finite range should be subset")
 	}
-	if occurrenceRangeSubset(occurrence{Min: 0, Max: 3}, occurrence{Min: 1, Max: 5}) {
+	if (occurrenceRange{Min: 0, Max: 3}).subsetOf(occurrenceRange{Min: 1, Max: 5}) {
 		t.Fatal("lower minimum should not be subset")
 	}
-	if occurrenceRangeSubset(occurrence{Min: 2, Unbounded: true}, occurrence{Min: 1, Max: 5}) {
+	if (occurrenceRange{Min: 2, Unbounded: true}).subsetOf(occurrenceRange{Min: 1, Max: 5}) {
 		t.Fatal("unbounded derived range should not be subset of finite base")
 	}
 }
@@ -350,33 +350,67 @@ func (f particleFixture) build() *schemaBuild {
 	return b
 }
 
-func TestOccurrenceProductRepresentableAtUint32Boundary(t *testing.T) {
+func TestOccurrenceProductAtUint32Boundary(t *testing.T) {
 	t.Parallel()
 
 	const maxUint32 = ^uint32(0)
 	for _, test := range []struct {
-		name string
-		a, b occurrence
-		want bool
+		name   string
+		a, b   occurrence
+		want   occurrence
+		wantOK bool
 	}{
-		{"max times one", occurrence{Min: maxUint32, Max: maxUint32}, occurrence{Min: 1, Max: 1}, true},
-		{"min product overflows", occurrence{Min: 1 << 16, Max: 1 << 16}, occurrence{Min: 1 << 16, Max: 1 << 16}, false},
-		{"largest min product", occurrence{Min: 65535, Unbounded: true}, occurrence{Min: 65537, Unbounded: true}, true},
-		{"max product overflows", occurrence{Min: 0, Max: 1 << 16}, occurrence{Min: 0, Max: 1 << 16}, false},
-		{"unbounded ignores max", occurrence{Min: 0, Unbounded: true}, occurrence{Min: 0, Max: maxUint32}, true},
-		{"zero max", occurrence{}, occurrence{Min: 0, Max: maxUint32}, true},
+		{"max times one", occurrence{Min: maxUint32, Max: maxUint32}, occurrence{Min: 1, Max: 1}, occurrence{Min: maxUint32, Max: maxUint32}, true},
+		{"min product overflows", occurrence{Min: 1 << 16, Max: 1 << 16}, occurrence{Min: 1 << 16, Max: 1 << 16}, occurrence{}, false},
+		{"largest min product", occurrence{Min: 65535, Unbounded: true}, occurrence{Min: 65537, Unbounded: true}, occurrence{Min: maxUint32, Unbounded: true}, true},
+		{"max product overflows", occurrence{Min: 0, Max: 1 << 16}, occurrence{Min: 0, Max: 1 << 16}, occurrence{}, false},
+		{"largest max product", occurrence{Min: 0, Max: 65535}, occurrence{Min: 1, Max: 65537}, occurrence{Min: 0, Max: maxUint32}, true},
+		{"unbounded ignores max", occurrence{Min: 0, Unbounded: true}, occurrence{Min: 0, Max: maxUint32}, occurrence{Min: 0, Unbounded: true}, true},
+		{"absent factor", occurrence{}, occurrence{Min: 0, Unbounded: true}, occurrence{}, true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			if got := occurrenceProductRepresentable(test.a, test.b); got != test.want {
-				t.Fatalf("occurrenceProductRepresentable(%+v, %+v) = %v, want %v", test.a, test.b, got, test.want)
+			got, ok := occurrenceProduct(test.a, test.b)
+			if ok != test.wantOK || ok && got != test.want {
+				t.Fatalf("occurrenceProduct(%+v, %+v) = %+v, %v, want %+v, %v", test.a, test.b, got, ok, test.want, test.wantOK)
 			}
 		})
 	}
-	if got := saturatingMul(1<<16, 1<<16); got != maxUint32 {
-		t.Fatalf("saturatingMul(2^16, 2^16) = %d, want %d", got, maxUint32)
+}
+
+func TestOccurrenceRangeAboveTheDeclaredCapIsNotSubsetOfIt(t *testing.T) {
+	t.Parallel()
+
+	const maxUint32 = ^uint32(0)
+	declaredMax := declaredRange(occurrence{Min: 0, Max: maxUint32})
+	for _, test := range []struct {
+		name    string
+		derived occurrenceRange
+		want    bool
+	}{
+		{"declared cap", declaredMax, true},
+		{"sum past the cap", declaredMax.plus(declaredRange(occurrence{Min: 0, Max: 1})), false},
+		{"sum of two caps", declaredMax.plus(declaredMax), false},
+		{"product past the cap", declaredMax.times(occurrence{Min: 1, Max: 2}), false},
+		{"product past uint64", declaredMax.times(occurrence{Max: maxUint32}).times(occurrence{Max: maxUint32}), false},
+		{"minimum past the cap", declaredRange(occurrence{Min: maxUint32, Unbounded: true}).times(occurrence{Min: 2, Max: 2}), false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			if got := test.derived.subsetOf(declaredMax); got != test.want {
+				t.Fatalf("%+v.subsetOf(%+v) = %v, want %v", test.derived, declaredMax, got, test.want)
+			}
+		})
 	}
-	if got := saturatingMul(65535, 65536); got != 4294901760 {
-		t.Fatalf("saturatingMul(65535, 65536) = %d, want 4294901760", got)
+	unbounded := occurrenceRange{Unbounded: true}
+	if overflowed := declaredMax.plus(declaredMax); !overflowed.subsetOf(unbounded) {
+		t.Fatalf("%+v.subsetOf(%+v) = false, want true", overflowed, unbounded)
+	}
+	pair := restrictionGroup{
+		model:  contentModelNode{Kind: modelSequence, Particles: []contentParticle{elementParticle(0, occurrence{Min: 1, Max: 1}), elementParticle(1, occurrence{Min: 1, Max: 1})}},
+		occurs: declaredRange(occurrence{Min: 1, Max: maxUint32}),
+	}
+	if got := mapAndSumRange(pair); got.subsetOf(declaredMax) {
+		t.Fatalf("mapAndSumRange() = %+v, want a range not subset of %+v", got, declaredMax)
 	}
 }

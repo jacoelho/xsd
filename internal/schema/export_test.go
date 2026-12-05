@@ -95,7 +95,7 @@ func (c *compiler) DocumentNamesForTest() []string {
 
 // ParseSchemaRootForTest parses a schema document and returns its root node.
 func ParseSchemaRootForTest(data []byte, limits compileLimits) (*SchemaNode, error) {
-	doc, err := parseTypedSchemaSourceDocument("test.xsd", "test.xsd", bytes.NewReader(data), limits, new(xmlstream.Reader), testSchemaPatterns(limits))
+	doc, err := parseSchemaDocument("test.xsd", "test.xsd", bytes.NewReader(data), limits, new(xmlstream.Reader), testSchemaPatterns(limits))
 	if err != nil {
 		return nil, err
 	}
