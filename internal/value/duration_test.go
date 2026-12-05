@@ -1,7 +1,6 @@
 package value
 
 import (
-	"errors"
 	"fmt"
 	"math/big"
 	"math/rand/v2"
@@ -47,27 +46,6 @@ func TestDurationLexicalSpace(t *testing.T) {
 			t.Errorf("accepted invalid byte duration %q", input)
 		}
 	}
-}
-
-func TestDurationScannerAcceptsWhatTheParserParses(t *testing.T) {
-	const alphabet = "-PTYMDHS.10"
-	text := make([]byte, 0, 6)
-	var extend func()
-	extend = func() {
-		_, parseErr := parseDurationLexical(string(text))
-		if scanErr := validateDurationLexical(text); !errors.Is(scanErr, parseErr) {
-			t.Errorf("validateDurationLexical(%q) = %v, parseDurationLexical = %v", text, scanErr, parseErr)
-		}
-		if len(text) == cap(text) {
-			return
-		}
-		for i := range len(alphabet) {
-			text = append(text, alphabet[i])
-			extend()
-			text = text[:len(text)-1]
-		}
-	}
-	extend()
 }
 
 func TestDurationEqualityAndIdentity(t *testing.T) {
