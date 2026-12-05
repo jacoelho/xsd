@@ -152,13 +152,8 @@ func identityReferenceMessage(rt *schema.Schema, id schema.IdentityConstraintID)
 	return "keyref value does not match any value of referenced " + identityConstraintLabel(rt, id)
 }
 
-func missingKeyFieldMessage(rt *schema.Schema, id schema.IdentityConstraintID, fields []identityFieldValue) string {
-	for index, field := range fields {
-		if field.state == identityFieldAbsent || field.state == identityFieldNilled {
-			return identityFieldMessage(rt, id, index, "a key requires a value, but the selected node is absent or nilled")
-		}
-	}
-	return identityConstraintLabel(rt, id) + ": a key field is missing"
+func missingKeyFieldMessage(rt *schema.Schema, id schema.IdentityConstraintID, index int) string {
+	return identityFieldMessage(rt, id, index, "a key requires a value, but the selected node is absent or nilled")
 }
 
 const (
