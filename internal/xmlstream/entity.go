@@ -15,10 +15,17 @@ func DecodeEntityReferenceString(entity string) (rune, error) {
 	if value, ok := predefinedEntityBytes(body); ok {
 		return rune(value), nil
 	}
-	if len(body) == 0 || body[0] != '#' {
-		return 0, namedEntityError(body)
+	return characterReference(body)
+}
+
+// characterReference decodes the body of a reference that names no
+// predefined entity: a character reference, or an error that classifies the
+// body as an undeclared entity or a malformed reference.
+func characterReference(entity []byte) (rune, error) {
+	if len(entity) == 0 || entity[0] != '#' {
+		return 0, namedEntityError(entity)
 	}
-	r, ok := parseCharRef(body[1:])
+	r, ok := parseCharRef(entity[1:])
 	if !ok {
 		return 0, fmt.Errorf("invalid character entity")
 	}
@@ -87,12 +94,9 @@ func namedEntityError(entity []byte) error {
 }
 
 func validateCharacterEntity(entity []byte) (int, error) {
-	if len(entity) == 0 || entity[0] != '#' {
-		return 0, namedEntityError(entity)
-	}
-	r, ok := parseCharRef(entity[1:])
-	if !ok {
-		return 0, fmt.Errorf("invalid character entity")
+	r, err := characterReference(entity)
+	if err != nil {
+		return 0, err
 	}
 	return utf8.RuneLen(r), nil
 }
@@ -131,12 +135,9 @@ func predefinedEntityBytes(entity []byte) (byte, bool) {
 }
 
 func (p *parser) appendOtherEntityReference(dst *[]byte) error {
-	if len(p.entityBuf) == 0 || p.entityBuf[0] != '#' {
-		return namedEntityError(p.entityBuf)
-	}
-	r, ok := parseCharRef(p.entityBuf[1:])
-	if !ok {
-		return fmt.Errorf("invalid character entity")
+	r, err := characterReference(p.entityBuf)
+	if err != nil {
+		return err
 	}
 	var buf [utf8.UTFMax]byte
 	n := utf8.EncodeRune(buf[:], r)
