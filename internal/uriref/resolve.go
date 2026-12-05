@@ -44,6 +44,26 @@ func Resolve(base, ref Reference) (Reference, error) {
 	return compose(r)
 }
 
+// IndexDotSegment returns the offset of the first "." or ".." segment of
+// path, or -1 when path has none.
+func IndexDotSegment[T byteText](path T) int {
+	for i := range len(path) {
+		if path[i] == '.' && (i == 0 || path[i-1] == '/') && endsSegment(path, i+1) {
+			return i
+		}
+	}
+	return -1
+}
+
+// endsSegment reports whether the segment of path that holds the offset i
+// ends there or after one more ".".
+func endsSegment[T byteText](path T, i int) bool {
+	if i < len(path) && path[i] == '.' {
+		i++
+	}
+	return i == len(path) || path[i] == '/'
+}
+
 func isSameDocumentReference(c Parts) bool {
 	return c.Path == "" && !c.HasScheme && !c.HasAuthority && !c.HasQuery
 }
@@ -161,26 +181,6 @@ func spellMerged(c Parts, dir string) string {
 func mergesAsSpelled(dir, ref string, hasAuthority bool) bool {
 	readsAsAuthority := !hasAuthority && (strings.HasPrefix(dir, "//") || dir == "/" && strings.HasPrefix(ref, "/"))
 	return strings.HasPrefix(dir, "/") && !readsAsAuthority && IndexDotSegment(dir) < 0 && IndexDotSegment(ref) < 0
-}
-
-// IndexDotSegment returns the offset of the first "." or ".." segment of
-// path, or -1 when path has none.
-func IndexDotSegment[T byteText](path T) int {
-	for i := range len(path) {
-		if path[i] == '.' && (i == 0 || path[i-1] == '/') && endsSegment(path, i+1) {
-			return i
-		}
-	}
-	return -1
-}
-
-// endsSegment reports whether the segment of path that holds the offset i
-// ends there or after one more ".".
-func endsSegment[T byteText](path T, i int) bool {
-	if i < len(path) && path[i] == '.' {
-		i++
-	}
-	return i == len(path) || path[i] == '/'
 }
 
 // appendMergedPath appends the path that ref has under dir, which is empty or
