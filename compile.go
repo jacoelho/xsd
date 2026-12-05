@@ -44,7 +44,7 @@ type CompileOptions struct {
 	// MaxFiniteOccurs caps finite maxOccurs values. Zero uses the uint32 runtime cap.
 	// See docs/RESOURCE_LIMITS.md#compilation.
 	MaxFiniteOccurs uint64
-	// MaxContentModelStates caps compiled content-model DFA states. Zero uses the default.
+	// MaxContentModelStates caps the DFA states of a compiled content model and the configurations one state holds. Zero uses the default.
 	// See docs/RESOURCE_LIMITS.md#compilation.
 	MaxContentModelStates int
 	// MaxContentModelAnalysisSteps caps content-model traversal, determinization and ambiguity-analysis work. Zero uses the default.
