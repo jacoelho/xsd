@@ -853,7 +853,7 @@ func TestFormatXMLWithOptionsLimitsNodes(t *testing.T) {
 	t.Run("at limit", func(t *testing.T) {
 		t.Parallel()
 		var out strings.Builder
-		if err := XMLWithOptions(&out, input, Options{maxNodes: 5}); err != nil {
+		if err := formatWithin(&out, input, limitsWith(func(l *limits) { l.nodes = 5 })); err != nil {
 			t.Fatal(err)
 		}
 		if got, want := out.String(), "<?p?>\n<r><!--c-->x<a></a></r>"; got != want {
@@ -863,7 +863,7 @@ func TestFormatXMLWithOptionsLimitsNodes(t *testing.T) {
 	t.Run("one below", func(t *testing.T) {
 		t.Parallel()
 		var out strings.Builder
-		err := XMLWithOptions(&out, input, Options{maxNodes: 4})
+		err := formatWithin(&out, input, limitsWith(func(l *limits) { l.nodes = 4 }))
 		if want := "MaxNodes=4 exceeded: XML node limit exceeded"; err == nil || err.Error() != want {
 			t.Fatalf("error = %v, want %q", err, want)
 		}
@@ -875,7 +875,7 @@ func TestFormatXMLWithOptionsLimitsNodes(t *testing.T) {
 
 func TestFormatXMLWithOptionsAllowsTokenAtLimit(t *testing.T) {
 	var out strings.Builder
-	err := XMLWithOptions(&out, `<r>abcde</r>`, Options{maxTokenBytes: 5})
+	err := formatWithin(&out, `<r>abcde</r>`, limitsWith(func(l *limits) { l.tokenBytes = 5 }))
 	if err != nil {
 		t.Fatalf("XMLWithOptions() error = %v", err)
 	}
@@ -887,7 +887,7 @@ func TestFormatXMLWithOptionsAllowsTokenAtLimit(t *testing.T) {
 func TestFormatXMLWithOptionsAllowsInputBytesAtLimit(t *testing.T) {
 	var out strings.Builder
 	input := `<r/>`
-	err := XMLWithOptions(&out, input, Options{maxInputBytes: int64(len(input))})
+	err := formatWithin(&out, input, limitsWith(func(l *limits) { l.inputBytes = int64(len(input)) }))
 	if err != nil {
 		t.Fatalf("XMLWithOptions() error = %v", err)
 	}
@@ -1071,7 +1071,7 @@ func TestFormatXMLReturnsEveryWriterFailureUnchanged(t *testing.T) {
 func TestFormatXMLWithOptionsRejectsInputBytesAfterSniff(t *testing.T) {
 	var out strings.Builder
 	input := `<r/>`
-	err := XMLWithOptions(&out, input+"X", Options{maxInputBytes: int64(len(input))})
+	err := formatWithin(&out, input+"X", limitsWith(func(l *limits) { l.inputBytes = int64(len(input)) }))
 	if err == nil {
 		t.Fatal("XMLWithOptions() succeeded")
 	}
@@ -1096,17 +1096,17 @@ func TestFormatReaderLimitsNameOptions(t *testing.T) {
 	tests := []struct {
 		name   string
 		input  string
-		opts   Options
+		limits limits
 		option string
 	}{
-		{name: "depth", input: `<a><b><c/></b></a>`, opts: Options{maxDepth: 2}, option: "MaxDepth=2 exceeded"},
-		{name: "input", input: `<a>xx</a>`, opts: Options{maxInputBytes: 4}, option: "MaxInputBytes=4 exceeded"},
-		{name: "token", input: `<a>` + strings.Repeat("x", 17) + `</a>`, opts: Options{maxTokenBytes: 16}, option: "MaxTokenBytes=16 exceeded"},
-		{name: "token default", input: `<a>` + strings.Repeat("x", int(defaultMaxFormatTokenBytes)+1) + `</a>`, opts: Options{}, option: "MaxTokenBytes=" + strconv.FormatInt(defaultMaxFormatTokenBytes, 10) + " exceeded"},
+		{name: "depth", input: `<a><b><c/></b></a>`, limits: limitsWith(func(l *limits) { l.depth = 2 }), option: "MaxDepth=2 exceeded"},
+		{name: "input", input: `<a>xx</a>`, limits: limitsWith(func(l *limits) { l.inputBytes = 4 }), option: "MaxInputBytes=4 exceeded"},
+		{name: "token", input: `<a>` + strings.Repeat("x", 17) + `</a>`, limits: limitsWith(func(l *limits) { l.tokenBytes = 16 }), option: "MaxTokenBytes=16 exceeded"},
+		{name: "token default", input: `<a>` + strings.Repeat("x", int(defaultMaxFormatTokenBytes)+1) + `</a>`, limits: defaultLimits(), option: "MaxTokenBytes=" + strconv.FormatInt(defaultMaxFormatTokenBytes, 10) + " exceeded"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := XMLWithOptions(io.Discard, tt.input, tt.opts)
+			err := formatWithin(io.Discard, tt.input, tt.limits)
 			if err == nil || !strings.Contains(err.Error(), tt.option) {
 				t.Fatalf("error %q does not name %s", err, tt.option)
 			}
@@ -1122,17 +1122,6 @@ func TestFormatXMLWithOptionsRejectsANegativeOutputLimit(t *testing.T) {
 	}
 	if out.Len() != 0 {
 		t.Fatalf("XMLWithOptions() wrote %q under a rejected option", out.String())
-	}
-}
-
-func TestZeroOptionsSelectAPositiveBoundForEveryLimit(t *testing.T) {
-	t.Parallel()
-	got, err := normalizeFormatOptions(Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.maxDepth <= 0 || got.maxNodes <= 0 || got.maxInputBytes <= 0 || got.MaxOutputBytes <= 0 || got.maxTokenBytes <= 0 {
-		t.Fatalf("normalizeFormatOptions(Options{}) = %+v, want every limit positive", got)
 	}
 }
 
@@ -1244,7 +1233,7 @@ func TestFormatReportsAnAttributeLimitAsItsOwnDefectAndKeepsTheReaderError(t *te
 	t.Parallel()
 
 	cause := errors.New("reader error")
-	err := formatReaderLimitErr(xmlstream.LimitAttrs, cause, Options{})
+	err := formatReaderLimitErr(xmlstream.LimitAttrs, cause, defaultLimits())
 	if err == nil || err.Error() != "format reader has no attribute limit: reader error" || !errors.Is(err, cause) {
 		t.Errorf("error = %v, want the missing attribute limit named and the reader error wrapped", err)
 	}
@@ -1253,8 +1242,14 @@ func TestFormatReportsAnAttributeLimitAsItsOwnDefectAndKeepsTheReaderError(t *te
 func TestReaderErrorReportsReaderMisuseAsMisuse(t *testing.T) {
 	var reader xmlstream.Reader
 	misuse := reader.Complete()
-	err := readerError(misuse, Options{})
+	err := readerError(misuse, defaultLimits())
 	if err == nil || !strings.HasPrefix(err.Error(), "xml reader lifecycle misuse: ") || !errors.Is(err, misuse) {
 		t.Fatalf("error = %v, want reader lifecycle misuse wrapping %v", err, misuse)
 	}
+}
+
+func limitsWith(set func(*limits)) limits {
+	within := defaultLimits()
+	set(&within)
+	return within
 }

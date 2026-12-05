@@ -23,19 +23,30 @@ const (
 	xmlEscapeLF                 = "&#xA;"
 )
 
-// Options controls XML formatting resource limits.
+// Options sets the limit a caller of XMLWithOptions chooses.
 type Options struct {
-	// maxDepth limits nested XML elements. Zero uses the default formatter limit.
-	maxDepth int
-	// maxNodes limits logical XML items processed by the formatter. Zero uses
-	// the default formatter limit.
-	maxNodes int
-	// maxInputBytes limits bytes read from input. Zero uses the default formatter limit.
-	maxInputBytes int64
-	// MaxOutputBytes limits bytes written to w. Zero uses the default formatter limit.
+	// MaxOutputBytes limits the bytes written to w. Zero uses the default
+	// limit of 64 MiB.
 	MaxOutputBytes int64
-	// maxTokenBytes limits retained XML token payload bytes. Zero uses the default formatter limit.
-	maxTokenBytes int64
+}
+
+// limits are the bounds of one formatting, each positive.
+type limits struct {
+	depth       int
+	nodes       int
+	inputBytes  int64
+	outputBytes int64
+	tokenBytes  int64
+}
+
+func defaultLimits() limits {
+	return limits{
+		depth:       maxFormatDepth,
+		nodes:       defaultMaxFormatNodes,
+		inputBytes:  defaultMaxFormatInputBytes,
+		outputBytes: defaultMaxFormatOutputBytes,
+		tokenBytes:  defaultMaxFormatTokenBytes,
+	}
 }
 
 // XMLWithOptions writes a consistently indented XML document from the
@@ -54,16 +65,23 @@ type Options struct {
 // an incomplete write. The text of any other failure is the whole report: it
 // has no classification and no input position.
 func XMLWithOptions(w io.Writer, input string, opts Options) error {
-	limits, err := normalizeFormatOptions(opts)
-	if err != nil {
-		return err
+	if opts.MaxOutputBytes < 0 {
+		return errors.New("MaxOutputBytes cannot be negative")
 	}
-	tape, err := analyze(input, limits)
+	within := defaultLimits()
+	if opts.MaxOutputBytes != 0 {
+		within.outputBytes = opts.MaxOutputBytes
+	}
+	return formatWithin(w, input, within)
+}
+
+func formatWithin(w io.Writer, input string, within limits) error {
+	tape, err := analyze(input, within)
 	if err != nil {
 		return err
 	}
 	f := xmlFormatter{
-		w:     newMaxBytesWriter(w, limits.MaxOutputBytes),
+		w:     newMaxBytesWriter(w, within.outputBytes),
 		input: input,
 		tape:  tape,
 	}
@@ -72,36 +90,14 @@ func XMLWithOptions(w io.Writer, input string, opts Options) error {
 
 // readerError is the one mapping of xmlstream reader failures, on both the
 // Reset and token paths.
-func readerError(err error, limits Options) error {
+func readerError(err error, within limits) error {
 	if xmlstream.IsMisuse(err) {
 		return fmt.Errorf("xml reader lifecycle misuse: %w", err)
 	}
 	if limit, ok := xmlstream.LimitOf(err); ok {
-		return formatReaderLimitErr(limit, err, limits)
+		return formatReaderLimitErr(limit, err, within)
 	}
 	return err
-}
-
-func normalizeFormatOptions(opts Options) (Options, error) {
-	if opts.MaxOutputBytes < 0 {
-		return Options{}, errors.New("MaxOutputBytes cannot be negative")
-	}
-	if opts.maxDepth == 0 {
-		opts.maxDepth = maxFormatDepth
-	}
-	if opts.maxNodes == 0 {
-		opts.maxNodes = defaultMaxFormatNodes
-	}
-	if opts.maxInputBytes == 0 {
-		opts.maxInputBytes = defaultMaxFormatInputBytes
-	}
-	if opts.MaxOutputBytes == 0 {
-		opts.MaxOutputBytes = defaultMaxFormatOutputBytes
-	}
-	if opts.maxTokenBytes == 0 {
-		opts.maxTokenBytes = defaultMaxFormatTokenBytes
-	}
-	return opts, nil
 }
 
 // maxBytesWriter is the single owner of output accounting and of the output
@@ -177,7 +173,7 @@ type formatAnalysis struct {
 	stack  []analysisFrame
 	tape   []formatEvent
 	nodes  int
-	limits Options
+	limits limits
 }
 
 type formatEvent struct {
@@ -214,14 +210,14 @@ type formatFrame struct {
 	wroteChild bool
 }
 
-func analyze(input string, limits Options) ([]formatEvent, error) {
+func analyze(input string, within limits) ([]formatEvent, error) {
 	reader := new(xmlstream.Reader)
 	defer reader.Detach()
 	err := reader.Reset(strings.NewReader(input), xmlstream.Config{
 		Limits: xmlstream.Limits{
-			MaxInputBytes: limits.maxInputBytes,
-			MaxTokenBytes: limits.maxTokenBytes,
-			MaxDepth:      limits.maxDepth,
+			MaxInputBytes: within.inputBytes,
+			MaxTokenBytes: within.tokenBytes,
+			MaxDepth:      within.depth,
 		},
 		EmitCommentPI: true,
 		// Ordinary attribute values are decoded from their source spans only
@@ -230,9 +226,9 @@ func analyze(input string, limits Options) ([]formatEvent, error) {
 		SkipOrdinaryAttrValues: true,
 	})
 	if err != nil {
-		return nil, readerError(err, limits)
+		return nil, readerError(err, within)
 	}
-	a := formatAnalysis{reader: reader, limits: limits}
+	a := formatAnalysis{reader: reader, limits: within}
 	if err := a.format(); err != nil {
 		return nil, err
 	}
@@ -352,8 +348,8 @@ func (a *formatAnalysis) collectChars(tok *xmlstream.Token) (layout bool, err er
 }
 
 func (a *formatAnalysis) appendNode() error {
-	if a.nodes+1 > a.limits.maxNodes {
-		return fmt.Errorf("MaxNodes=%d exceeded: XML node limit exceeded", a.limits.maxNodes)
+	if a.nodes+1 > a.limits.nodes {
+		return fmt.Errorf("MaxNodes=%d exceeded: XML node limit exceeded", a.limits.nodes)
 	}
 	a.nodes++
 	return nil
@@ -504,16 +500,16 @@ func hasXMLLineBreak(data []byte) bool {
 // formatReaderLimitErr names the formatter option behind every reader limit.
 // The formatter configures no attribute limit, so LimitAttrs is an invariant
 // violation.
-func formatReaderLimitErr(limit xmlstream.Limit, err error, opts Options) error {
+func formatReaderLimitErr(limit xmlstream.Limit, err error, within limits) error {
 	var option string
 	var configured int64
 	switch limit {
 	case xmlstream.LimitInputBytes:
-		option, configured = "MaxInputBytes", opts.maxInputBytes
+		option, configured = "MaxInputBytes", within.inputBytes
 	case xmlstream.LimitTokenBytes:
-		option, configured = "MaxTokenBytes", opts.maxTokenBytes
+		option, configured = "MaxTokenBytes", within.tokenBytes
 	case xmlstream.LimitDepth:
-		option, configured = "MaxDepth", int64(opts.maxDepth)
+		option, configured = "MaxDepth", int64(within.depth)
 	case xmlstream.LimitAttrs:
 		return fmt.Errorf("format reader has no attribute limit: %w", err)
 	}
