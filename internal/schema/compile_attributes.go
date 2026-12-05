@@ -685,3 +685,41 @@ func (c *compiler) compileAttributeGroupByQNameID(q QName) (result attributeUseS
 	c.attrGroupDone[q] = compiledAttributeGroup{uses: id, dependencyDepth: scope.dependencyDepth()}
 	return id, nil
 }
+
+func (c *compiler) validateAttributeDeclName(n *schemaNode, q QName) error {
+	if err := validateAttributeDeclName(&c.rt.Names, q); err != nil {
+		return withSchemaCompileLocation(n, invalidAttributeError(err))
+	}
+	return nil
+}
+
+func validateAttributeUseValueConstraintAtNode(n *schemaNode, hasDefault, refHasFixed bool) error {
+	if err := validateAttributeUseValueConstraintAdmission(attributeUseValueConstraintAdmission{
+		HasDefault:             hasDefault,
+		ReferencedDeclHasFixed: refHasFixed,
+	}); err != nil {
+		return withSchemaCompileLocation(n, invalidAttributeError(err))
+	}
+	return nil
+}
+
+func validateAttributeUseFixedValueAtNode(
+	n *schemaNode,
+	fixed, refFixed *valueConstraint,
+	spend func(steps int) error,
+) error {
+	if err := validateAttributeUseFixedValueAdmission(attributeUseFixedValueAdmission{
+		Fixed:               fixed,
+		ReferencedDeclFixed: refFixed,
+	}, spend); err != nil {
+		return withSchemaCompileLocation(n, invalidAttributeError(err))
+	}
+	return nil
+}
+
+func (c *compiler) validateAttributeUseSet(set attributeUseSet) error {
+	if err := checkAttributeUseSetIdentity(&c.rt, set); err != nil {
+		return invalidAttributeError(err)
+	}
+	return nil
+}

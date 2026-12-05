@@ -618,3 +618,54 @@ func matchChildLocal(locals ...string) func(string) bool {
 		return slices.Contains(locals, local)
 	}
 }
+
+type contentDerivationSource struct {
+	node *schemaNode
+	kind derivationKind
+}
+
+// contentDerivationOf selects the extension or restriction child of n, an
+// xs:simpleContent or xs:complexContent named container, whose child order
+// admitted exactly one.
+func contentDerivationOf(n *schemaNode, container string) (contentDerivationSource, error) {
+	for child := range n.xsdChildren() {
+		switch child.local {
+		case vocab.XSDElemExtension:
+			return contentDerivationSource{node: child, kind: derivationKindExtension}, nil
+		case vocab.XSDElemRestriction:
+			return contentDerivationSource{node: child, kind: derivationKindRestriction}, nil
+		}
+	}
+	return contentDerivationSource{}, withSchemaCompileLocation(n, xsderrors.InternalInvariant(container+" child order admitted no derivation", nil))
+}
+
+// topLevelGroupModel selects the model group of n, a top-level xs:group,
+// whose child order admitted exactly one.
+func topLevelGroupModel(n *schemaNode) (*schemaNode, error) {
+	for child := range n.xsdChildren() {
+		switch child.local {
+		case vocab.XSDElemSequence, vocab.XSDElemChoice, vocab.XSDElemAll:
+			return child, nil
+		}
+	}
+	return nil, withSchemaCompileLocation(n, xsderrors.InternalInvariant("top-level group child order admitted no model group", nil))
+}
+
+// identityConstraintChildren selects the selector and fields of n, an
+// identity constraint whose child order admitted one selector and at least one
+// field.
+func identityConstraintChildren(n *schemaNode) (identityConstraintSyntax, error) {
+	var syntax identityConstraintSyntax
+	for child := range n.xsdChildren() {
+		switch child.local {
+		case vocab.XSDElemSelector:
+			syntax.selector = child
+		case vocab.XSDElemField:
+			syntax.fields = append(syntax.fields, child)
+		}
+	}
+	if syntax.selector == nil || len(syntax.fields) == 0 {
+		return identityConstraintSyntax{}, withSchemaCompileLocation(n, xsderrors.InternalInvariant("identity constraint child order admitted no selector or field", nil))
+	}
+	return syntax, nil
+}

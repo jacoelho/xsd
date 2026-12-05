@@ -163,7 +163,7 @@ func diagnosticCodes(err error) []xsderrors.Code {
 
 func isLimit(err error) bool {
 	return slices.ContainsFunc(xsderrors.Flatten(err), func(err error) bool {
-		var diagnostic *xsderrors.Error
-		return errors.As(err, &diagnostic) && diagnostic.Code() == xsderrors.CodeSchemaLimit
+		diagnostic, ok := errors.AsType[*xsderrors.Error](err)
+		return ok && diagnostic.Code() == xsderrors.CodeSchemaLimit
 	})
 }

@@ -8,6 +8,58 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
+// DerivationMask stores XSD block/final derivation set bits.
+type DerivationMask uint8
+
+const (
+	// DerivationExtension blocks or records derivation by extension.
+	DerivationExtension DerivationMask = 1 << iota
+	// DerivationRestriction blocks or records derivation by restriction.
+	DerivationRestriction
+	// DerivationSubstitution blocks element substitution.
+	DerivationSubstitution
+	// DerivationList blocks derivation by list.
+	DerivationList
+	// DerivationUnion blocks derivation by union.
+	DerivationUnion
+)
+
+const (
+	// derivationComplexMask is the derivation set allowed for complex-type block/final.
+	derivationComplexMask = DerivationExtension | DerivationRestriction
+	// derivationBlockDefaultMask is the derivation set allowed for schema blockDefault.
+	derivationBlockDefaultMask = DerivationExtension | DerivationRestriction | DerivationSubstitution
+	// derivationFinalDefaultMask is the derivation set allowed for schema finalDefault.
+	derivationFinalDefaultMask = DerivationExtension | DerivationRestriction | DerivationList | DerivationUnion
+	// derivationSimpleFinalMask is the derivation set allowed for simple-type final.
+	derivationSimpleFinalMask = DerivationRestriction | DerivationList | DerivationUnion
+)
+
+// validElementBlockMask reports whether mask is valid for an element block.
+func validElementBlockMask(mask DerivationMask) bool {
+	return mask&^derivationBlockDefaultMask == 0
+}
+
+// validElementFinalMask reports whether mask is valid for an element final.
+func validElementFinalMask(mask DerivationMask) bool {
+	return mask&^derivationComplexMask == 0
+}
+
+// validComplexBlockMask reports whether mask is valid for a complex-type block.
+func validComplexBlockMask(mask DerivationMask) bool {
+	return mask&^derivationComplexMask == 0
+}
+
+// validComplexFinalMask reports whether mask is valid for a complex-type final.
+func validComplexFinalMask(mask DerivationMask) bool {
+	return mask&^derivationComplexMask == 0
+}
+
+// validSimpleFinalMask reports whether mask is valid for a simple-type final.
+func validSimpleFinalMask(mask DerivationMask) bool {
+	return mask&^derivationSimpleFinalMask == 0
+}
+
 const derivationAll = "#all"
 
 // parseDerivationSet parses an XSD block/final derivation set and returns
@@ -77,4 +129,84 @@ func compileDerivationToken(token string) (DerivationMask, bool) {
 	default:
 		return 0, false
 	}
+}
+
+// derivationAttrRule identifies one XSD derivation-set attribute and the mask
+// allowed for that attribute.
+type derivationAttrRule struct {
+	Name    string
+	Label   string
+	Allowed DerivationMask
+}
+
+const (
+	schemaBlockDefaultLabel = "schema blockDefault"
+	schemaFinalDefaultLabel = "schema finalDefault"
+
+	complexTypeBlockLabel = "complexType block"
+	complexTypeFinalLabel = "complexType final"
+	simpleTypeFinalLabel  = "simpleType final"
+	elementBlockLabel     = "element block"
+	elementFinalLabel     = "element final"
+)
+
+func schemaBlockDefaultDerivation() derivationAttrRule {
+	return derivationAttrRule{Name: vocab.XSDAttrBlockDefault, Label: schemaBlockDefaultLabel, Allowed: derivationBlockDefaultMask}
+}
+
+func schemaFinalDefaultDerivation() derivationAttrRule {
+	return derivationAttrRule{Name: vocab.XSDAttrFinalDefault, Label: schemaFinalDefaultLabel, Allowed: derivationFinalDefaultMask}
+}
+
+func complexTypeBlockDerivation() derivationAttrRule {
+	return derivationAttrRule{Name: vocab.XSDAttrBlock, Label: complexTypeBlockLabel, Allowed: derivationComplexMask}
+}
+
+func complexTypeFinalDerivation() derivationAttrRule {
+	return derivationAttrRule{Name: vocab.XSDAttrFinal, Label: complexTypeFinalLabel, Allowed: derivationComplexMask}
+}
+
+func simpleTypeFinalDerivation() derivationAttrRule {
+	return derivationAttrRule{Name: vocab.XSDAttrFinal, Label: simpleTypeFinalLabel, Allowed: derivationSimpleFinalMask}
+}
+
+func elementBlockDerivation() derivationAttrRule {
+	return derivationAttrRule{Name: vocab.XSDAttrBlock, Label: elementBlockLabel, Allowed: derivationBlockDefaultMask}
+}
+
+func elementFinalDerivation() derivationAttrRule {
+	return derivationAttrRule{Name: vocab.XSDAttrFinal, Label: elementFinalLabel, Allowed: derivationComplexMask}
+}
+
+// derivationAttrRuleOf returns the rule of attr, a derivation-set attribute of
+// the XSD element named element, and reports whether attr is one.
+func derivationAttrRuleOf(element, attr string) (derivationAttrRule, bool) {
+	switch element {
+	case vocab.XSDElemSchema:
+		switch attr {
+		case vocab.XSDAttrBlockDefault:
+			return schemaBlockDefaultDerivation(), true
+		case vocab.XSDAttrFinalDefault:
+			return schemaFinalDefaultDerivation(), true
+		}
+	case vocab.XSDElemElement:
+		switch attr {
+		case vocab.XSDAttrBlock:
+			return elementBlockDerivation(), true
+		case vocab.XSDAttrFinal:
+			return elementFinalDerivation(), true
+		}
+	case vocab.XSDElemComplexType:
+		switch attr {
+		case vocab.XSDAttrBlock:
+			return complexTypeBlockDerivation(), true
+		case vocab.XSDAttrFinal:
+			return complexTypeFinalDerivation(), true
+		}
+	case vocab.XSDElemSimpleType:
+		if attr == vocab.XSDAttrFinal {
+			return simpleTypeFinalDerivation(), true
+		}
+	}
+	return derivationAttrRule{}, false
 }

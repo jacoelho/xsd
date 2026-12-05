@@ -117,3 +117,7 @@ func withSchemaCompileLocation(n schemaLocated, err error) error {
 func schemaParseAt(line, col int, code xsderrors.Code, msg string, cause error) error {
 	return xsderrors.WithLocation("", line, col, xsderrors.New(code, msg, cause))
 }
+
+func invalidAttributeError(err error) error {
+	return compileRuleError(xsderrors.CodeSchemaInvalidAttribute, "", err)
+}

@@ -1,4 +1,3 @@
-// Package schema compiles streamed XSD declarations into immutable validation programs.
 package schema
 
 import "github.com/jacoelho/xsd/xsderrors"

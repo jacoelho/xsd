@@ -129,3 +129,82 @@ func (rt *Schema) GlobalAttribute(name QName) (id AttributeID, present, valid bo
 func (rt *Schema) WildcardView(id WildcardID) (WildcardView, bool) {
 	return wildcardViewByID(rt.program.Wildcards, id)
 }
+
+// ElementStartInfo is the runtime-published data needed to start validating an
+// element declaration.
+type ElementStartInfo struct {
+	typ        TypeID
+	Block      DerivationMask
+	Abstract   bool
+	Nillable   bool
+	Fixed      bool
+	hasDefault bool
+}
+
+// TypeInfo is the runtime-published data needed to start validating a runtime
+// type.
+type TypeInfo struct {
+	Block       DerivationMask
+	Abstract    bool
+	Unavailable bool
+}
+
+// TypeStart is the runtime-published data that starts an element assessed by
+// Type: how the type restricts the start, and the initial state of the
+// element frame.
+type TypeStart struct {
+	Frame ElementFrameRead
+	Type  TypeID
+	Info  TypeInfo
+	// EmptyAttributesComplete reports that an element with no attributes
+	// satisfies the type's attribute uses and receives no default or fixed
+	// attribute value that validation can observe.
+	EmptyAttributesComplete bool
+}
+
+// ElementFrameRead is the immutable schema projection needed to initialize
+// one validation element frame, the Frame of a TypeStart. The fields are
+// values copied from published schema tables, so changing one cannot mutate
+// the Schema.
+//
+// SimpleContent is NoSimpleType when the effective type has no simple
+// content. TextContent carries the element declaration's default/fixed
+// constraint flags. Content is the initial child content-model state of a
+// complex type, which always has a content model, and zero for a simple type.
+type ElementFrameRead struct {
+	SimpleContent SimpleTypeID
+	TextContent   ElementTextContent
+	Content       contentFrame
+}
+
+// ElementTextContent summarizes whether character data is allowed in one
+// element frame.
+type ElementTextContent struct {
+	kind        complexContentVariety
+	fixed       bool
+	constrained bool
+}
+
+// AllowsMixedContent reports whether non-whitespace character data is allowed
+// alongside child elements.
+func (c ElementTextContent) AllowsMixedContent() bool {
+	return c.kind.Mixed()
+}
+
+// IsEmptyContent reports whether the effective complex content is the XSD
+// empty variety. Empty content rejects every non-empty character information
+// item, including XML whitespace; zero-length CDATA has no such item.
+func (c ElementTextContent) IsEmptyContent() bool {
+	return c.kind == contentEmpty
+}
+
+// HasFixedElementValue reports whether a fixed element constraint requires
+// retaining mixed character data for later comparison.
+func (c ElementTextContent) HasFixedElementValue() bool {
+	return c.fixed
+}
+
+// HasValueConstraint reports whether the element has a default or fixed value.
+func (c ElementTextContent) HasValueConstraint() bool {
+	return c.constrained
+}
