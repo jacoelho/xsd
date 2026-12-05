@@ -69,10 +69,6 @@ func (n *restrictionNormalizer) element(p contentParticle) (contentParticle, err
 	if !v.rt.Substitutions.HasMembers(p.Element) {
 		return p, nil
 	}
-	decl := v.rt.Elements[p.Element]
-	if decl.Scope != declarationScopeGlobal {
-		return p, nil
-	}
 	var members []contentParticle
 	var err error
 	v.rt.Substitutions.forEachEntryByName(p.Element, func(entry rawSubstitutionEntry) bool {

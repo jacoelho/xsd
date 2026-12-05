@@ -44,8 +44,8 @@ type contentModelWorkState struct {
 // range rule; no rule compares aggregate ranges. RecurseLax waives
 // order only inside generated substitution choices or their flattened spans
 // (I-005); explicit siblings keep their order. Matching is bounded and
-// functional, with no permutation search. Comparison never mutates build
-// models, execution limits or reusable analysis caches, and a failure discards
+// functional, with no permutation search. Comparison writes no replacement ID
+// into build models or the caller's analysis caches, and a failure discards
 // the temporary comparison view. Restriction never rewrites the derived
 // particle; runtime cardinality comes from the admitted occurrence ranges.
 func validateContentRestriction(
@@ -165,19 +165,6 @@ func (v contentRestrictionValidator) validateKnownGroupRestriction(base, derived
 	}
 }
 
-func (v contentRestrictionValidator) choiceRestrictionBranchAllowed(base []contentParticle, derived contentParticle) (bool, error) {
-	for _, b := range base {
-		allowed, err := v.choiceBranchRestricts(b, derived)
-		if err != nil {
-			return false, err
-		}
-		if allowed {
-			return true, nil
-		}
-	}
-	return false, nil
-}
-
 func (v contentRestrictionValidator) validateChoiceRestriction(base, derived contentModelNode, baseOrder, derivedOrder restrictionChoiceOrder) error {
 	if !occurrenceRangeSubset(derived.Occurs, base.Occurs) {
 		return contentRestrictionMismatch("choice restriction occurrence is not subset of base")
@@ -185,36 +172,34 @@ func (v contentRestrictionValidator) validateChoiceRestriction(base, derived con
 	if !baseOrder.ordered() || !derivedOrder.ordered() {
 		return v.validateChoiceSpans(base.Particles, derived.Particles, baseOrder, derivedOrder)
 	}
-	baseIndex := 0
+	// RecurseLax requires each target to follow the preceding target.
+	start := 0
 	for _, derivedParticle := range derived.Particles {
-		matched, err := v.matchChoiceRestrictionBranch(base.Particles, &baseIndex, derivedParticle)
+		target, matched, err := v.firstRestrictedBranch(base.Particles, start, derivedParticle)
 		if err != nil {
 			return err
 		}
 		if !matched {
 			return contentRestrictionMismatch("choice restriction branch is not subset of base")
 		}
+		start = target + 1
 	}
 	return nil
 }
 
-func (v contentRestrictionValidator) matchChoiceRestrictionBranch(
-	base []contentParticle,
-	baseIndex *int,
-	derived contentParticle,
-) (bool, error) {
-	for *baseIndex < len(base) {
-		allowed, err := v.choiceBranchRestricts(base[*baseIndex], derived)
+// firstRestrictedBranch returns the first branch of base at or after start
+// that derived restricts: the RecurseLax mapping of one derived particle.
+func (v contentRestrictionValidator) firstRestrictedBranch(base []contentParticle, start int, derived contentParticle) (int, bool, error) {
+	for i := start; i < len(base); i++ {
+		restricts, err := v.choiceBranchRestricts(base[i], derived)
 		if err != nil {
-			return allowed, err
+			return 0, false, err
 		}
-		// RecurseLax requires each target to follow the preceding target.
-		*baseIndex++
-		if allowed {
-			return true, nil
+		if restricts {
+			return i, true, nil
 		}
 	}
-	return false, nil
+	return 0, false, nil
 }
 
 func (v contentRestrictionValidator) choiceBranchRestricts(base, derived contentParticle) (bool, error) {
@@ -367,7 +352,7 @@ func (v contentRestrictionValidator) validateSequenceRestrictsChoice(base, deriv
 		return contentRestrictionMismatch("sequence restriction occurrence is not subset of choice")
 	}
 	for _, derivedParticle := range derived.Particles {
-		allowed, err := v.choiceRestrictionBranchAllowed(base.Particles, derivedParticle)
+		_, allowed, err := v.firstRestrictedBranch(base.Particles, 0, derivedParticle)
 		if err != nil {
 			return err
 		}
