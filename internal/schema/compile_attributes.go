@@ -12,29 +12,29 @@ import (
 func (c *compiler) compileAttributeByQName(q QName) (result AttributeID, err error) {
 	raw, exists := c.attributeComponents[q]
 	if err = c.spendComponentDependency(raw.sourceNode()); err != nil {
-		return 0, err
+		return noAttribute, err
 	}
 	if id, ok := c.rt.GlobalAttributes[q]; ok {
 		if err = c.reuseComponent(c.rt.Attributes[id].dependencyDepth); err != nil {
-			return 0, err
+			return noAttribute, err
 		}
 		return id, nil
 	}
 	if !exists {
-		return 0, schemaComponentMissingError(schemaComponentAttribute, c.rt.formatName(q))
+		return noAttribute, schemaComponentMissingError(schemaComponentAttribute, c.rt.formatName(q))
 	}
 	scope, err := c.enterComponent(raw.sourceNode())
 	if err != nil {
-		return 0, err
+		return noAttribute, err
 	}
 	defer scope.leave(&err)
 	decl, err := c.compileAttributeDecl(raw.ctx, raw.sourceNode(), q)
 	if err != nil {
-		return 0, err
+		return noAttribute, err
 	}
 	id, err := c.registerGlobalAttribute(q, decl)
 	if err != nil {
-		return 0, err
+		return noAttribute, err
 	}
 	c.rt.Attributes[id].dependencyDepth = scope.dependencyDepth()
 	return id, nil

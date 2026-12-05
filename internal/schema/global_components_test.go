@@ -27,11 +27,11 @@ func TestGlobalLookupHelpers(t *testing.T) {
 	if id, ok, valid := globalAttributeByName(attributes, attributeDecls, qnames["attr"]); !ok || !valid || id != 0 {
 		t.Fatalf("GlobalAttributeByName() = %v, %v, %v; want 0, true, true", id, ok, valid)
 	}
-	if id, ok, valid := globalAttributeByName(attributes, attributeDecls, qnames["other"]); ok || !valid || id != 0 {
-		t.Fatalf("GlobalAttributeByName(missing) = %v, %v, %v; want 0, false, true", id, ok, valid)
+	if id, ok, valid := globalAttributeByName(attributes, attributeDecls, qnames["other"]); ok || !valid || id != noAttribute {
+		t.Fatalf("GlobalAttributeByName(missing) = %v, %v, %v; want noAttribute, false, true", id, ok, valid)
 	}
-	if id, ok, valid := globalAttributeByName(map[QName]AttributeID{qnames["attr"]: 99}, attributeDecls, qnames["attr"]); ok || valid || id != 0 {
-		t.Fatalf("GlobalAttributeByName(invalid) = %v, %v, %v; want 0, false, false", id, ok, valid)
+	if id, ok, valid := globalAttributeByName(map[QName]AttributeID{qnames["attr"]: 99}, attributeDecls, qnames["attr"]); ok || valid || id != noAttribute {
+		t.Fatalf("GlobalAttributeByName(invalid) = %v, %v, %v; want noAttribute, false, false", id, ok, valid)
 	}
 	if got, ok := typeNameByID([]simpleType{{Name: qnames["simple"]}}, nil, simpleRef(0)); !ok || got != qnames["simple"] {
 		t.Fatalf("TypeNameByID(simple) = %v, %v; want simple name, true", got, ok)

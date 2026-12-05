@@ -24,7 +24,7 @@ func (r IdentityConstraintIDs) Len() int {
 // At returns the constraint handle at index.
 func (r IdentityConstraintIDs) At(index int) (IdentityConstraintID, bool) {
 	if index < 0 || index >= len(r.values) {
-		return 0, false
+		return noIdentityConstraint, false
 	}
 	return r.values[index], true
 }

@@ -237,7 +237,7 @@ func (c *compiler) registerGlobalElement(q QName, decl elementDecl) (ElementID, 
 func (c *compiler) registerGlobalAttribute(q QName, decl attributeDecl) (AttributeID, error) {
 	id, err := nextAttributeID(len(c.rt.Attributes))
 	if err != nil {
-		return 0, err
+		return noAttribute, err
 	}
 	c.rt.Attributes = append(c.rt.Attributes, decl)
 	c.rt.GlobalAttributes[q] = id

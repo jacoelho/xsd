@@ -29,10 +29,10 @@ func globalTypeByName(reads map[QName]TypeID, derivations typeDerivationRead, na
 func globalAttributeByName(reads map[QName]AttributeID, decls []AttributeDeclRead, name QName) (id AttributeID, present, valid bool) {
 	id, ok := reads[name]
 	if !ok {
-		return 0, false, true
+		return noAttribute, false, true
 	}
 	if !validAttributeID(id, len(decls)) {
-		return 0, false, false
+		return noAttribute, false, false
 	}
 	return id, true, true
 }
