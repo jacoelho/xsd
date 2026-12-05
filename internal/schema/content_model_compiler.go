@@ -1330,3 +1330,20 @@ func occurrenceProductRepresentable(a, b occurrence) bool {
 	_, ok := checkedMul(a.Max, b.Max)
 	return ok
 }
+
+// compiledCountingException reports whether overlapping counted-row edges are
+// the one deterministic loop/exit pair produced for a fixed repeated particle.
+func compiledCountingException(index uint32, row compiledModelRow, a, b compiledModelEdge) bool {
+	if !row.Counted || row.Unbounded || row.Min != row.Max {
+		return false
+	}
+	aLoop := a.To == index && sameCompiledParticle(a.Particle, row.CountParticle)
+	bLoop := b.To == index && sameCompiledParticle(b.Particle, row.CountParticle)
+	return (aLoop && b.To != index) || (bLoop && a.To != index)
+}
+
+// sameCompiledParticle reports whether two compiled particles reference the
+// same term. The occurrence range is not part of the term.
+func sameCompiledParticle(a, b contentParticle) bool {
+	return a.Kind == b.Kind && a.Element == b.Element && a.Wildcard == b.Wildcard && a.Model == b.Model
+}

@@ -251,3 +251,110 @@ func complexContentMixedDerivationBaseAllowed(base complexTypeMetadata, derivati
 	}
 	return derivation == derivationKindExtension && base.ContentKind == contentEmpty
 }
+
+// validateAttributeUseRestriction validates one derived attribute use against
+// its base use. Attached constraints remain immutable during derivation calls.
+func validateAttributeUseRestriction(
+	rt *schemaBuild,
+	base, derived attributeUse,
+) error {
+	if base.Required && !derived.Required {
+		return errors.New("required attribute cannot become optional by restriction")
+	}
+	typeDerived := derived.Type == base.Type
+	var err error
+	if typeDerived {
+		err = rt.typeWork.spend(1)
+	} else {
+		_, typeDerived, err = deriveTypeMask(rt, simpleRef(derived.Type), simpleRef(base.Type), rt.typeWork.spend)
+	}
+	if err != nil {
+		return err
+	}
+	if !typeDerived {
+		return errors.New("restricted attribute type is not derived from base")
+	}
+	baseFixed := base.ValueConstraint.fixedConstraint()
+	if baseFixed == nil {
+		return nil
+	}
+	preserved, err := fixedValueConstraintEqual(baseFixed, derived.ValueConstraint.fixedConstraint(), rt.typeWork.spend)
+	if err != nil {
+		return err
+	}
+	if !preserved {
+		return errors.New("fixed attribute constraint must be preserved by restriction")
+	}
+	return nil
+}
+
+// addContentModelFunc appends a generated content model to the compiler's
+// mutable runtime model table.
+type addContentModelFunc func(contentModelNode) (contentModelID, error)
+
+// contentTypeParticle returns the particle of the {content type} whose model
+// is id, as Structures §3.4.2 complex content clause 3.2.3 composes it: the
+// first particle of an extension's content sequence. Mixed empty content is
+// stored as an empty model, and noContentModel is the effective content of
+// mixed empty explicit content; both stand for the synthetic 1..1 empty
+// sequence of clause 2.1.4. Any other root carries its occurrence on its
+// record and is shared with the base type, so a repeated root moves its
+// occurrence onto the particle and names a generated exactly-one model that
+// shares its particles.
+func contentTypeParticle(rt *schemaBuild, add addContentModelFunc, id contentModelID) (contentParticle, error) {
+	one := occurrence{Min: 1, Max: 1}
+	if id == noContentModel {
+		sequence, err := add(contentModelNode{Kind: modelSequence, Occurs: one})
+		return modelParticle(sequence, one), err
+	}
+	model, ok := contentModelByID(rt.Models, id)
+	if !ok {
+		return contentParticle{}, xsderrors.InternalInvariant("content type particle references missing content model", nil)
+	}
+	if model.Kind == modelEmpty {
+		sequence, err := add(contentModelNode{Kind: modelSequence, Occurs: one})
+		return modelParticle(sequence, one), err
+	}
+	occurs := model.Occurs
+	if occurs.IsAbsent() {
+		return contentParticle{}, xsderrors.InternalInvariant("content type particle has no occurrence", nil)
+	}
+	if occurs.IsExactlyOne() {
+		return modelParticle(id, occurs), nil
+	}
+	normalized := model
+	normalized.Occurs = one
+	normalizedID, err := add(normalized)
+	if err != nil {
+		return contentParticle{}, err
+	}
+	return modelParticle(normalizedID, occurs), nil
+}
+
+// validateExtensionSequenceTerms rejects an all group in the sequence clause
+// 3.2.3 builds from the base content model and the effective content: All
+// Group Limited admits an all group only as the whole {content type} particle.
+// Effective content with no model is mixed empty content, whose particle is
+// the synthetic empty sequence of clause 2.1.4.
+func validateExtensionSequenceTerms(rt *schemaBuild, base contentModelID, effective effectiveContent) error {
+	if effective.model != noContentModel {
+		model, ok := contentModelByID(rt.Models, effective.model)
+		if !ok {
+			return xsderrors.InternalInvariant("complex extension effective content references missing content model", nil)
+		}
+		if model.Kind == modelAll {
+			return xsderrors.New(xsderrors.CodeSchemaContentModel, "complexContent extension cannot use xs:all", nil)
+		}
+	}
+	baseModel, ok := contentModelByID(rt.Models, base)
+	if !ok {
+		return xsderrors.InternalInvariant("complex extension base content references missing content model", nil)
+	}
+	if baseModel.Kind != modelAll {
+		return nil
+	}
+	if effective.model == noContentModel {
+		return xsderrors.New(xsderrors.CodeSchemaContentModel, "mixed complexContent extension with empty content cannot extend an xs:all base: its content type is a sequence of the xs:all group and an empty sequence", nil)
+	}
+	return xsderrors.New(xsderrors.CodeSchemaContentModel, "complexContent extension cannot add particles to xs:all base", nil)
+}

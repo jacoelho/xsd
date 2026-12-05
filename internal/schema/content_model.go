@@ -125,17 +125,6 @@ type contentModelRefLimits struct {
 	WildcardCount int
 }
 
-// particleRestrictionElement is the element-declaration projection needed to
-// evaluate particle restriction.
-type particleRestrictionElement struct {
-	Fixed      *valueConstraint
-	Identities IdentityConstraintIDs
-	Type       TypeID
-	Block      DerivationMask
-	Scope      declarationScope
-	Nillable   bool
-}
-
 // elementParticle returns an element particle with inactive fields pinned.
 func elementParticle(id ElementID, occurs occurrence) contentParticle {
 	return contentParticle{Kind: particleElement, Occurs: occurs, Element: id, Model: noContentModel, Wildcard: NoWildcard}

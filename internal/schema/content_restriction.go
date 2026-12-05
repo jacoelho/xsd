@@ -26,9 +26,6 @@ type contentRestrictionValidator struct {
 	work      *contentModelWorkState
 }
 
-// contentModelWork charges bounded content-model analysis work.
-type contentModelWork func(steps int) error
-
 type contentModelWorkState struct {
 	spend contentModelWork
 	err   error
@@ -678,4 +675,15 @@ func (v contentRestrictionValidator) requireWildcard(id WildcardID) (wildcardCom
 		return wildcardComponent{}, newBuildDefect("content restriction references missing wildcard")
 	}
 	return wildcard, nil
+}
+
+// particleRestrictionElement is the element-declaration projection needed to
+// evaluate particle restriction.
+type particleRestrictionElement struct {
+	Fixed      *valueConstraint
+	Identities IdentityConstraintIDs
+	Type       TypeID
+	Block      DerivationMask
+	Scope      declarationScope
+	Nillable   bool
 }

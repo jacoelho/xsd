@@ -551,42 +551,6 @@ func checkAttributeUseSetIdentity(rt *schemaBuild, set attributeUseSet) error {
 	return nil
 }
 
-// validateAttributeUseRestriction validates one derived attribute use against
-// its base use. Attached constraints remain immutable during derivation calls.
-func validateAttributeUseRestriction(
-	rt *schemaBuild,
-	base, derived attributeUse,
-) error {
-	if base.Required && !derived.Required {
-		return errors.New("required attribute cannot become optional by restriction")
-	}
-	typeDerived := derived.Type == base.Type
-	var err error
-	if typeDerived {
-		err = rt.typeWork.spend(1)
-	} else {
-		_, typeDerived, err = deriveTypeMask(rt, simpleRef(derived.Type), simpleRef(base.Type), rt.typeWork.spend)
-	}
-	if err != nil {
-		return err
-	}
-	if !typeDerived {
-		return errors.New("restricted attribute type is not derived from base")
-	}
-	baseFixed := base.ValueConstraint.fixedConstraint()
-	if baseFixed == nil {
-		return nil
-	}
-	preserved, err := fixedValueConstraintEqual(baseFixed, derived.ValueConstraint.fixedConstraint(), rt.typeWork.spend)
-	if err != nil {
-		return err
-	}
-	if !preserved {
-		return errors.New("fixed attribute constraint must be preserved by restriction")
-	}
-	return nil
-}
-
 func validateAttributeUseRuntime(
 	names *nameTable,
 	simpleTypeCount int,

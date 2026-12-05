@@ -76,3 +76,6 @@ func (b *workBudget) exceeded() error {
 		nil,
 	)
 }
+
+// contentModelWork charges bounded content-model analysis work.
+type contentModelWork func(steps int) error
