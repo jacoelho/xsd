@@ -494,8 +494,8 @@ one step per distinct escape the class already names. `[a-z]` spends 7 steps,
 `\D` 26, `[\s\S]` 39, `\p{L}` 689, `[\p{L}\p{N} ]` 4,121 and `[\w\W]` 5,900.
 A pattern over the bound cannot fall back to another matcher, so it reports
 `schema.limit`. Sets the compiled pattern keeps do not reach the bound: about
-850 classes `[\p{L}\p{N} ]` or `[^\p{L}]` in one pattern exceed the retained
-character-range bound first. The step bound stops a pattern that builds sets
+1,280 classes `[\p{L}\p{N} ]` or 1,450 classes `[^\p{L}]` in one pattern exceed
+the retained character-range bound first. The step bound stops a pattern that builds sets
 only to merge or subtract them away, such as more than about 830 classes
 `[\w\W]` or one class of more than about 210,000 single characters.
 

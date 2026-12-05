@@ -72,6 +72,15 @@ func TestSetStepBoundAdmitsExactlyTheStepsAPatternSpends(t *testing.T) {
 	}
 }
 
+func TestBuiltSetsCarryNoAppendSlack(t *testing.T) {
+	t.Parallel()
+	for _, source := range []string{`[a-z]`, `\p{L}`, `\P{L}`, `[^\p{L}]`, `[\p{L}\p{N} ]`, `[\w-[a-z]]`, `\D`, `\W`} {
+		if set := parsedSet(t, source); cap(set.ranges) != len(set.ranges) {
+			t.Errorf("%s holds %d ranges in an array of %d", source, len(set.ranges), cap(set.ranges))
+		}
+	}
+}
+
 func TestEveryDotOfAPatternIsOneSet(t *testing.T) {
 	t.Parallel()
 	const dots = 1_000
