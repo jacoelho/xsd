@@ -221,8 +221,8 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 	"internal/schema: nameTable.compareNamespaces": {reads: map[string]int{"hands text to cmp.Compare": 1}, callerPays: true},
 	"internal/schema: nameTable.namespaceRanks": {
 		reads:   map[string]int{"calls internal/schema: nameTable.compareNamespaces": 1},
-		callers: []string{"internal/schema: buildSubstitutionTable"},
-		paid:    "sorts the interned namespaces once for the substitution table of a compilation, which then orders its heads and members by rank",
+		callers: []string{"internal/schema: buildSubstitutionTable", "internal/schema: newNameReadView"},
+		paid:    "sorts the interned namespaces once for the substitution table of a compilation and once when the names are published, and each then orders by rank",
 	},
 	"internal/schema: nameTable.validateNamespaceIndex": {
 		reads:   map[string]int{"compares text": 1, "hashes text": 1},
@@ -238,11 +238,6 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 		reads:   map[string]int{"compares text": 1},
 		callers: []string{"internal/schema: nameTable.Validate"},
 		paid:    textPublication,
-	},
-	"internal/schema: newNameReadView": {
-		reads:   map[string]int{"hands text to cmp.Compare": 1},
-		callers: []string{"internal/schema: newSchemaProgram"},
-		paid:    "sorts the interned namespace names once when the names are published, to rank them",
 	},
 	"internal/schema: newWildcardRuntime": {
 		reads:   map[string]int{"hands text to internal/lex.XMLFieldsSeq": 1},
