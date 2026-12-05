@@ -53,8 +53,8 @@ const (
 func (m WhitespaceMode) valid() bool { return m <= WhitespaceCollapse }
 
 // userTypeID returns the ID of the user type at index. Reserve admits index
-// only while BuiltinTypeCount+index+1 <= maxTypes, a uint32 count, so the ID
-// is below NoType.
+// only below userTypeCapacity, maxTypes less the builtins, and maxTypes is a
+// uint32 count, so the ID is below NoType.
 func userTypeID(index int) TypeID {
 	//nolint:gosec // Reserve's maxTypes bound keeps BuiltinTypeCount+index within TypeID.
 	return BuiltinTypeCount + TypeID(index)
