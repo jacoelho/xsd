@@ -526,19 +526,6 @@ func (f derivationFixture) build() *schemaBuild {
 	}
 }
 
-func TestMarkSimpleTypeSeenMarksAnIDOnce(t *testing.T) {
-	seen := make([]uint64, 2)
-	if !markSimpleTypeSeen(seen, 127) {
-		t.Fatal("first markSimpleTypeSeen(127) = false, want true")
-	}
-	if markSimpleTypeSeen(seen, 127) {
-		t.Fatal("second markSimpleTypeSeen(127) = true, want false")
-	}
-	if seen[0] != 0 || seen[1] != 1<<63 {
-		t.Fatalf("seen = %#x, want only bit 63 of word 1", seen)
-	}
-}
-
 // buildWithUncompletedSimpleType returns a build of restrictionFixtureTypes
 // that also declares a simple type its value builder never completed.
 func buildWithUncompletedSimpleType() (*schemaBuild, SimpleTypeID) {
@@ -578,7 +565,7 @@ func TestSimpleDerivationWalksReportATypeWithoutAValueDefinitionAsAnInternalInva
 			return err
 		},
 		"union membership of a base without a value definition": func(rt *schemaBuild, uncompleted SimpleTypeID) error {
-			_, err := new(unionMemberWalk).reaches(rt, fixtureRoot, uncompleted, unboundedTypeDerivationWork)
+			_, err := unionMembership(rt, fixtureRoot, uncompleted, unboundedTypeDerivationWork)
 			return err
 		},
 		"union flattening of a member without a value definition": func(rt *schemaBuild, uncompleted SimpleTypeID) error {

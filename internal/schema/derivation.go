@@ -451,12 +451,11 @@ type substitutionDerivation struct {
 // membership-only path exists: it explores one member's whole subtree, base
 // steps included, before trying the next member, and stops at the first path
 // it finds. A type that is both a member and a restriction of an earlier member
-// is first found through the restriction, so memberWalk walks the member
-// edges separately, once, and only when the simple part has a method to remove.
+// is first found through the restriction, so membership is tested
+// separately, and only when the simple part has a method to remove.
 func deriveSubstitution(
 	rt *schemaBuild,
 	member, head TypeID,
-	memberWalk *unionMemberWalk,
 	work func(int) error,
 ) (substitutionDerivation, bool, error) {
 	headID, ok := head.simpleID()
@@ -472,7 +471,7 @@ func deriveSubstitution(
 	if d.simple == 0 {
 		return derivation, true, nil
 	}
-	membership, err := memberWalk.reaches(rt, d.core, headID, work)
+	membership, err := unionMembership(rt, d.core, headID, work)
 	if err != nil {
 		return substitutionDerivation{}, false, err
 	}
@@ -1005,97 +1004,26 @@ func (s *simpleTypeUnionDerivationSearch) pop(last int) {
 	s.stack = s.stack[:last]
 }
 
-// unionMemberWalk is the scratch state of union membership walks, reused
-// across the substitution edges of one compile. Between walks seen is empty:
-// each walk clears exactly the bits it set, so a walk costs what it visits,
-// not the number of simple types.
-type unionMemberWalk struct {
-	seen    []uint64
-	marked  []SimpleTypeID
-	pending []SimpleTypeID
-}
-
-// reaches reports whether derived equals base or is reached from base through
-// {member type definitions} alone, descending into members that are
-// themselves unions, along the edges unionMembers gives. Such a derivation
-// takes no base-chain step.
-func (w *unionMemberWalk) reaches(
-	rt *schemaBuild,
-	derived, base SimpleTypeID,
-	work func(int) error,
-) (bool, error) {
+// unionMembership reports whether derived equals base or is one of the
+// {member type definitions} of base, along the edges unionMembers gives. No
+// such member is itself a union without facets (appendFlattenedUnionMember),
+// so membership is one level deep and takes no base-chain step.
+func unionMembership(rt *schemaBuild, derived, base SimpleTypeID, work func(int) error) (bool, error) {
 	if derived == base {
 		return true, nil
 	}
 	typ, ok, err := rt.SimpleTypeDerivation(base)
-	if err != nil || !ok || len(unionMembers(typ)) == 0 {
+	if err != nil || !ok {
 		return false, err
 	}
-	if words := (len(rt.SimpleTypes) + 63) / 64; len(w.seen) != words {
-		w.seen = make([]uint64, words)
-	}
-	defer w.reset()
-	w.mark(base)
-	w.pending = append(w.pending, base)
-	for len(w.pending) != 0 {
-		last := len(w.pending) - 1
-		current := w.pending[last]
-		w.pending = w.pending[:last]
-		if current == derived {
-			return true, nil
-		}
-		if err := w.pushUnseenMembers(rt, current, work); err != nil {
-			return false, err
-		}
-	}
-	return false, nil
-}
-
-func (w *unionMemberWalk) pushUnseenMembers(rt *schemaBuild, current SimpleTypeID, work func(int) error) error {
-	typ, ok, err := rt.SimpleTypeDerivation(current)
-	if err != nil || !ok {
-		return err
-	}
 	members := unionMembers(typ)
+	if len(members) == 0 {
+		return false, nil
+	}
 	if err := work(1 + len(members)); err != nil {
-		return err
+		return false, err
 	}
-	for _, id := range members {
-		if !validSimpleTypeID(id, len(rt.SimpleTypes)) {
-			return errSimpleDerivationTypeInvalid
-		}
-		if w.mark(id) {
-			w.pending = append(w.pending, id)
-		}
-	}
-	return nil
-}
-
-func (w *unionMemberWalk) mark(id SimpleTypeID) bool {
-	if !markSimpleTypeSeen(w.seen, id) {
-		return false
-	}
-	w.marked = append(w.marked, id)
-	return true
-}
-
-func (w *unionMemberWalk) reset() {
-	for _, id := range w.marked {
-		w.seen[uint64(id)/64] &^= uint64(1) << (uint64(id) % 64)
-	}
-	w.marked = w.marked[:0]
-	w.pending = w.pending[:0]
-}
-
-// markSimpleTypeSeen sets id, a simple type of the set seen covers, in seen
-// and reports whether it was unset.
-func markSimpleTypeSeen(seen []uint64, id SimpleTypeID) bool {
-	word, bit := uint64(id)/64, uint64(1)<<(uint64(id)%64)
-	if seen[word]&bit != 0 {
-		return false
-	}
-	seen[word] |= bit
-	return true
+	return slices.Contains(members, derived), nil
 }
 
 func simpleTypeDerivationPairLimit(count int) int {

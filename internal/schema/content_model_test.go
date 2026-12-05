@@ -355,8 +355,8 @@ func TestContentRestrictionUsesFixedValueIdentity(t *testing.T) {
 		},
 		elements: []QName{name, name},
 		elementRestrictions: []particleRestrictionElement{
-			{Type: simpleRef(baseType), Fixed: fixedConstraintForTest(t, "decimal", "5.0"), Scope: declarationScopeNonGlobal},
-			{Type: simpleRef(derivedType), Fixed: fixedConstraintForTest(t, "integer", "5"), Scope: declarationScopeNonGlobal},
+			{Type: simpleRef(baseType), Fixed: fixedConstraintForTest(t, "decimal", "5.0")},
+			{Type: simpleRef(derivedType), Fixed: fixedConstraintForTest(t, "integer", "5")},
 		},
 		simpleDerivations: restrictionFixtureTypes(),
 	}
@@ -383,8 +383,8 @@ func TestContentRestrictionAdmitsIdentityConstraintsOnlyOfTheBaseDeclaration(t *
 		},
 		elements: []QName{name, name},
 		elementRestrictions: []particleRestrictionElement{
-			{Type: simpleRef(fixtureRoot), Scope: declarationScopeNonGlobal, Identities: borrowedIdentityConstraintIDs([]IdentityConstraintID{0, 1})},
-			{Type: simpleRef(fixtureRoot), Scope: declarationScopeNonGlobal},
+			{Type: simpleRef(fixtureRoot), Identities: borrowedIdentityConstraintIDs([]IdentityConstraintID{0, 1})},
+			{Type: simpleRef(fixtureRoot)},
 		},
 		simpleDerivations: restrictionFixtureTypes(),
 	}
@@ -412,8 +412,8 @@ func TestContentRestrictionHonorsWorkBudget(t *testing.T) {
 		},
 		elements: []QName{name, name},
 		elementRestrictions: []particleRestrictionElement{
-			{Type: simpleRef(fixtureRoot), Scope: declarationScopeNonGlobal},
-			{Type: simpleRef(fixtureRoot), Scope: declarationScopeNonGlobal},
+			{Type: simpleRef(fixtureRoot)},
+			{Type: simpleRef(fixtureRoot)},
 		},
 		simpleDerivations: restrictionFixtureTypes(),
 	}
@@ -445,8 +445,8 @@ func TestContentRestrictionChargesTypeDerivation(t *testing.T) {
 	rt := contentRestrictionFixture{
 		elements: []QName{name, name},
 		elementRestrictions: []particleRestrictionElement{
-			{Type: simpleRef(userSimpleType(0)), Scope: declarationScopeNonGlobal},
-			{Type: simpleRef(userSimpleType(depth - 1)), Scope: declarationScopeNonGlobal},
+			{Type: simpleRef(userSimpleType(0))},
+			{Type: simpleRef(userSimpleType(depth - 1))},
 		},
 		simpleDerivations: derivations,
 	}
@@ -465,29 +465,6 @@ func TestContentRestrictionChargesTypeDerivation(t *testing.T) {
 	err := validator.validateParticleRestrictsElement(elementParticle(0, one), elementParticle(1, one))
 	if !errors.Is(err, budgetExceeded) {
 		t.Fatalf("validateParticleRestrictsElement() error = %v, want budget error", err)
-	}
-}
-
-func TestContentRestrictionRejectsInvalidElementScope(t *testing.T) {
-	t.Parallel()
-
-	one := occurrence{Min: 1, Max: 1}
-	name := QName{namespace: emptyNamespaceID, local: 1}
-	rt := contentRestrictionFixture{
-		models: []contentModelNode{
-			{Kind: modelSequence, Occurs: one, Particles: []contentParticle{elementParticle(0, one)}},
-			{Kind: modelSequence, Occurs: one, Particles: []contentParticle{elementParticle(1, one)}},
-		},
-		elements: []QName{name, name},
-		elementRestrictions: []particleRestrictionElement{
-			{Type: simpleRef(fixtureRoot), Scope: declarationScopeNonGlobal},
-			{Type: simpleRef(fixtureRoot), Scope: declarationScopeInvalid},
-		},
-		simpleDerivations: restrictionFixtureTypes(),
-	}
-	err := validateContentRestriction(rt.build(), 0, 1, unlimitedContentModelWork, unlimitedContentModelAnalysis(rt.build()))
-	if !isBuildDefect(err) || !strings.Contains(err.Error(), "invalid scope") {
-		t.Fatalf("ValidateContentRestriction() error = %v, want invalid-scope invariant", err)
 	}
 }
 
@@ -645,8 +622,8 @@ func contentRestrictionRuntimeWith(models []contentModelNode) contentRestriction
 		elements: []QName{{}, nameA, nameB},
 		elementRestrictions: []particleRestrictionElement{
 			{},
-			{Type: complexRef(0), Scope: declarationScopeNonGlobal},
-			{Type: complexRef(0), Scope: declarationScopeNonGlobal},
+			{Type: complexRef(0)},
+			{Type: complexRef(0)},
 		},
 		anyType: 0,
 	}

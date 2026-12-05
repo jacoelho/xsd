@@ -333,7 +333,7 @@ func fixtureElements(names []QName, restrictions []particleRestrictionElement) [
 	}
 	for i, r := range restrictions {
 		out[i].Type = r.Type
-		out[i].Scope = r.Scope
+		out[i].Scope = declarationScopeNonGlobal
 		out[i].Nillable = r.Nillable
 		out[i].Block = r.Block
 		out[i].Identity = slices.Clone(r.Identities.values)

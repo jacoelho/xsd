@@ -109,7 +109,7 @@ func TestContentRestrictionChoiceWorkFailureAllowsRetry(t *testing.T) {
 	for i := range 5 {
 		fixture.elements = append(fixture.elements, QName{namespace: emptyNamespaceID, local: localNameID(i + 1)})
 		fixture.elementRestrictions = append(fixture.elementRestrictions, particleRestrictionElement{
-			Type: complexRef(0), Scope: declarationScopeNonGlobal,
+			Type: complexRef(0),
 		})
 	}
 	assertRestrictionWorkFailureAllowsRetry(t, fixture.build(), 0, 1)
@@ -128,7 +128,7 @@ func TestContentRestrictionRecursiveChoiceWorkFailureAllowsRetry(t *testing.T) {
 	})
 	for i := 3; i <= 4; i++ {
 		fixture.elements = append(fixture.elements, QName{namespace: emptyNamespaceID, local: localNameID(i)})
-		fixture.elementRestrictions = append(fixture.elementRestrictions, particleRestrictionElement{Type: complexRef(0), Scope: declarationScopeNonGlobal})
+		fixture.elementRestrictions = append(fixture.elementRestrictions, particleRestrictionElement{Type: complexRef(0)})
 	}
 	assertRestrictionWorkFailureAllowsRetry(t, fixture.build(), 4, 5)
 }
@@ -207,7 +207,7 @@ func TestContentRestrictionGroupParticleOccurrences(t *testing.T) {
 					{Kind: kind, Occurs: one, Particles: []contentParticle{modelParticle(1, test.derived), elementParticle(3, one)}},
 				})
 				fixture.elements = append(fixture.elements, QName{namespace: emptyNamespaceID, local: 3})
-				fixture.elementRestrictions = append(fixture.elementRestrictions, particleRestrictionElement{Type: complexRef(0), Scope: declarationScopeNonGlobal})
+				fixture.elementRestrictions = append(fixture.elementRestrictions, particleRestrictionElement{Type: complexRef(0)})
 				rt := fixture.build()
 				err := validateContentRestriction(rt, 2, 3, unlimitedContentModelWork, unlimitedContentModelAnalysis(rt))
 				if test.invalid {
