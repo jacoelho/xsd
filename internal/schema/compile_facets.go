@@ -151,7 +151,6 @@ type facetInput struct {
 	value  string
 	parsed facetValue
 	flag   value.FacetMask
-	fixed  bool
 }
 
 func facetAttrs(n *schemaNode, flag value.FacetMask) (facetInput, error) {
@@ -160,12 +159,12 @@ func facetAttrs(n *schemaNode, flag value.FacetMask) (facetInput, error) {
 		return facetInput{}, err
 	}
 	lexical := source.Value.Value
-	return facetInput{value: lexical, parsed: source.Parsed, flag: flag, fixed: source.Parsed.fixed}, nil
+	return facetInput{value: lexical, parsed: source.Parsed, flag: flag}, nil
 }
 
 func compileSizeFacet(st *simpleTypeDraft, facet facetInput) {
 	setValueCardinalityFacet(&st.spec.Facets, facet.flag, facet.parsed.size)
-	if facet.fixed {
+	if facet.parsed.fixed {
 		st.spec.Facets.Fixed |= facet.flag
 	}
 }
@@ -184,7 +183,7 @@ func (c *compiler) compileBoundFacet(child *schemaNode, st *simpleTypeDraft, bas
 
 func compileWhitespaceFacet(st *simpleTypeDraft, facet facetInput) {
 	st.spec.Facets.Whitespace = value.WhitespaceFacet{Mode: facet.parsed.whitespace, Present: true}
-	if facet.fixed {
+	if facet.parsed.fixed {
 		st.spec.Facets.Fixed |= value.FacetWhiteSpace
 	}
 }
@@ -220,7 +219,7 @@ func setValueBoundFacet(f *value.FacetSpec, facet facetInput, bound value.BoundL
 	case value.FacetLength, value.FacetMinLength, value.FacetMaxLength, value.FacetTotalDigits, value.FacetFractionDigits,
 		value.FacetEnumeration, value.FacetPattern, value.FacetWhiteSpace:
 	}
-	if facet.fixed {
+	if facet.parsed.fixed {
 		f.Fixed |= facet.flag
 	}
 }

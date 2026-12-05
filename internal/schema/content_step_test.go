@@ -102,7 +102,7 @@ func TestPublishedContentModelsKeepsEnteredOrder(t *testing.T) {
 	models := make([]compiledModelRead, 5)
 	for i := range models {
 		models[i] = testProjectedModel(compiledModel{
-			Rows: []compiledModelRow{{Edges: []compiledModelEdge{{To: uint32(10 + i)}}}},
+			Rows: []compiledModelRow{{Min: uint32(10 + i), Edges: []compiledModelEdge{{}}}},
 			All:  []compiledAllTerm{{Required: i%2 == 0}},
 		})
 	}
@@ -116,7 +116,7 @@ func TestPublishedContentModelsKeepsEnteredOrder(t *testing.T) {
 		t.Fatalf("published %d models, want %d", len(reads), len(entered))
 	}
 	for i, id := range entered {
-		if int(reads[i].Rows[0].Edges[0].To) != 10+id || reads[i].All[0].Required != (id%2 == 0) {
+		if int(reads[i].Rows[0].Min) != 10+id || reads[i].All[0].Required != (id%2 == 0) {
 			t.Fatalf("published model %d = %+v, want source model %d", i, reads[i], id)
 		}
 	}

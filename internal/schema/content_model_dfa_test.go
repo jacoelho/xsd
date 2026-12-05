@@ -161,7 +161,7 @@ func TestCheckContentModelsUPARejectsChoiceOverlap(t *testing.T) {
 	}
 	work := newWorkBudget(contentModelWorkBudget, 1_000_000)
 	analysis := newContentModelAnalysis(rt.build(), work.spend)
-	err = newContentModelUPACheck(rt.build(), 1, &work, analysis).checkModel(0, namedComplexTypeLabel(name))
+	err = newContentModelUPACheck(rt.build(), &work, analysis).checkModel(0, namedComplexTypeLabel(name))
 	expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaContentModel)
 }
 
@@ -171,22 +171,12 @@ func TestCheckContentModelsUPARejectsCorruptRuntimeSplitInputs(t *testing.T) {
 	one := occurrence{Min: 1, Max: 1}
 	twice := occurrence{Min: 1, Max: 2}
 	for _, tt := range []struct {
-		name    string
-		models  map[contentModelID]contentModelNode
-		visited int
+		name   string
+		models map[contentModelID]contentModelNode
 	}{
 		{
-			name:    "particle names a missing model",
-			models:  map[contentModelID]contentModelNode{0: {Kind: modelSequence, Occurs: one, Particles: []contentParticle{modelParticle(5, twice)}}},
-			visited: 1,
-		},
-		{
-			name: "model outside the visit table",
-			models: map[contentModelID]contentModelNode{
-				0: {Kind: modelSequence, Occurs: one, Particles: []contentParticle{modelParticle(1, twice)}},
-				1: {Kind: modelChoice, Occurs: one, Particles: []contentParticle{elementParticle(0, one)}},
-			},
-			visited: 1,
+			name:   "particle names a missing model",
+			models: map[contentModelID]contentModelNode{0: {Kind: modelSequence, Occurs: one, Particles: []contentParticle{modelParticle(5, twice)}}},
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -194,7 +184,7 @@ func TestCheckContentModelsUPARejectsCorruptRuntimeSplitInputs(t *testing.T) {
 			rt := compiledModelFixture{models: tt.models}
 			work := newWorkBudget(contentModelWorkBudget, 1_000_000)
 			analysis := newContentModelAnalysis(rt.build(), work.spend)
-			err := newContentModelUPACheck(rt.build(), tt.visited, &work, analysis).checkModel(0, namedComplexTypeLabel(QName{}))
+			err := newContentModelUPACheck(rt.build(), &work, analysis).checkModel(0, namedComplexTypeLabel(QName{}))
 			expectDiagnostic(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 		})
 	}

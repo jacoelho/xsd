@@ -50,7 +50,7 @@ func (c *compiler) reserveNamedComplexType(q QName) (complexTypeID, error) {
 		return id, nil
 	}
 	if !exists {
-		return noComplexType, schemaComponentMissingError(schemaComponentComplexType, c.rt.formatName(q))
+		return noComplexType, schemaComponentMissingError(schemaComponentComplexType, c.rt.Names.Format(q))
 	}
 	id, err := c.registerGlobalComplexType(q, c.complexTypePlaceholder(q))
 	if err != nil {
@@ -676,7 +676,7 @@ func (c *compiler) compileSimpleContentRestrictionType(ctx *schemaSetDocument, c
 		return NoSimpleType, err
 	}
 	textType = simpleID
-	if err := checkSimpleContentRestrictionTextType(&c.rt, textType, baseTextType, c.rt.spendTypeDerivationWork); err != nil {
+	if err := checkSimpleContentRestrictionTextType(&c.rt, textType, baseTextType, c.rt.typeWork.spend); err != nil {
 		return NoSimpleType, withSchemaCompileLocation(child, err)
 	}
 	return textType, nil

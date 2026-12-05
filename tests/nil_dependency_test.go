@@ -94,11 +94,11 @@ var nilDependencies = map[string]map[string]string{
 		"compiler.spendComponentDependency(n)": "a reference is charged before the lookup reports that the schema declares no such component",
 		"compiler.addModel(source)":            "the model table holds a nil source for a builtin model; canonicalComplexContentModel passes a source it reads from that table",
 
-		"typedParentName(parent)":                       rootParseFrame,
-		"typedStartOpaque(parent)":                      rootParseFrame,
-		"typedOpaqueDescendant(parent)":                 rootParseFrame,
-		"typedSchemaParseState.attachTypedNode(parent)": rootParseFrame,
-		"admitStart(parent)":                            rootParseFrame,
+		"typedParentName(parent)":                      rootParseFrame,
+		"typedStartOpaque(parent)":                     rootParseFrame,
+		"typedOpaqueDescendant(parent)":                rootParseFrame,
+		"typedSchemaParseState.admitTypedNode(parent)": rootParseFrame,
+		"admitStart(parent)":                           rootParseFrame,
 
 		"explicitContentEmpty(modelNode)":            absentModelGroup,
 		"compiler.compileExplicitContent(modelNode)": absentModelGroup,

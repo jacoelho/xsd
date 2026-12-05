@@ -563,9 +563,9 @@ func validateAttributeUseRestriction(
 	typeDerived := derived.Type == base.Type
 	var err error
 	if typeDerived {
-		err = rt.spendTypeDerivationWork(1)
+		err = rt.typeWork.spend(1)
 	} else {
-		_, typeDerived, err = deriveTypeMask(rt, simpleRef(derived.Type), simpleRef(base.Type), rt.spendTypeDerivationWork)
+		_, typeDerived, err = deriveTypeMask(rt, simpleRef(derived.Type), simpleRef(base.Type), rt.typeWork.spend)
 	}
 	if err != nil {
 		return err
@@ -577,7 +577,7 @@ func validateAttributeUseRestriction(
 	if baseFixed == nil {
 		return nil
 	}
-	preserved, err := fixedValueConstraintEqual(baseFixed, derived.ValueConstraint.fixedConstraint(), rt.spendTypeDerivationWork)
+	preserved, err := fixedValueConstraintEqual(baseFixed, derived.ValueConstraint.fixedConstraint(), rt.typeWork.spend)
 	if err != nil {
 		return err
 	}

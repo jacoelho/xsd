@@ -26,7 +26,7 @@ func (c *compiler) compileSubstitutions() error {
 	if err := compilation.finalizeElementConstraints(); err != nil {
 		return err
 	}
-	table, err := buildSubstitutionTable(&c.rt, &c.rt.Names, compilation.elements, c.rt.GlobalElements, c.limits.MaxSubstitutionClosureEntries, c.rt.spendTypeDerivationWork)
+	table, err := buildSubstitutionTable(&c.rt, &c.rt.Names, compilation.elements, c.rt.GlobalElements, c.limits.MaxSubstitutionClosureEntries, c.rt.typeWork.spend)
 	if err != nil {
 		return c.substitutionTableError(err, compilation.elements)
 	}
@@ -130,7 +130,7 @@ func (s *substitutionCompilation) cycleError(member ElementID) error {
 		return err
 	}
 	name := s.elements[cycle].Name
-	return s.compiler.atGlobalElement(name, xsderrors.New(xsderrors.CodeSchemaReference, "cyclic substitution group "+s.compiler.rt.formatName(name), nil))
+	return s.compiler.atGlobalElement(name, xsderrors.New(xsderrors.CodeSchemaReference, "cyclic substitution group "+s.compiler.rt.Names.Format(name), nil))
 }
 
 // atGlobalElement locates diagnostic at the declaration of the global element
@@ -139,7 +139,7 @@ func (s *substitutionCompilation) cycleError(member ElementID) error {
 func (c *compiler) atGlobalElement(name QName, diagnostic error) error {
 	raw, exists := c.elementComponents[name]
 	if !exists {
-		return xsderrors.InternalInvariant("substitution group element "+c.rt.formatName(name)+" has no global declaration", nil)
+		return xsderrors.InternalInvariant("substitution group element "+c.rt.Names.Format(name)+" has no global declaration", nil)
 	}
 	return withSchemaCompileLocation(raw.sourceNode(), diagnostic)
 }
@@ -195,9 +195,9 @@ func (c *compiler) substitutionMembershipError(membership substitutionMembership
 		return err
 	}
 	diagnostic := substitutionMembershipDiagnostic(membership.Cause, substitutionMembershipLabels{
-		MemberName: c.rt.formatName(member.Name),
+		MemberName: c.rt.Names.Format(member.Name),
 		MemberType: memberType,
-		HeadName:   c.rt.formatName(head.Name),
+		HeadName:   c.rt.Names.Format(head.Name),
 		HeadType:   headType,
 	})
 	return c.atGlobalElement(member.Name, diagnostic)
@@ -238,8 +238,6 @@ type substitutionMembershipLabels struct {
 
 func substitutionMembershipDiagnostic(err error, labels substitutionMembershipLabels) error {
 	switch {
-	case err == nil:
-		return nil
 	case errors.Is(err, errSubstitutionMemberTypeNotDerived):
 		return xsderrors.New(
 			xsderrors.CodeSchemaReference,
@@ -250,6 +248,6 @@ func substitutionMembershipDiagnostic(err error, labels substitutionMembershipLa
 	case errors.Is(err, errSubstitutionMemberTypeExcludedDerivation):
 		return xsderrors.New(xsderrors.CodeSchemaReference, "substitution group member type uses excluded derivation", nil)
 	default:
-		return compileRuleError(xsderrors.CodeSchemaReference, "", err)
+		return xsderrors.InternalInvariant("unknown substitution membership cause", err)
 	}
 }

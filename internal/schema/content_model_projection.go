@@ -122,7 +122,8 @@ func foldEmptyRoots(roots []int, models []compiledModelRead) {
 
 // publishedContentModels returns the entered tables in entered order,
 // sharing their storage with content, once each element particle they hold is
-// checked to name one of count published declarations. A row of a run model
+// checked to name one of count published declarations and each edge to target
+// one of its model's rows. A row of a run model
 // is checked to be a window of its run, which is read once, so the check reads
 // each edge, row and xs:all term once and charges nothing: projection charged
 // them.
@@ -141,11 +142,12 @@ func validatePublishedModel(model *compiledModelRead, run []compiledModelEdgeRea
 	if model.tablesDropped {
 		return xsderrors.InternalInvariant("published content model has no tables", nil)
 	}
-	if err := validatePublishedEdges(run, count); err != nil {
+	rows := len(model.Rows)
+	if err := validatePublishedEdges(run, count, rows); err != nil {
 		return err
 	}
 	for i := range model.Rows {
-		if err := validatePublishedRow(&model.Rows[i], run, count); err != nil {
+		if err := validatePublishedRow(&model.Rows[i], run, count, rows); err != nil {
 			return err
 		}
 	}
@@ -157,12 +159,12 @@ func validatePublishedModel(model *compiledModelRead, run []compiledModelEdgeRea
 	return nil
 }
 
-func validatePublishedRow(row *compiledModelRowRead, run []compiledModelEdgeRead, count int) error {
+func validatePublishedRow(row *compiledModelRowRead, run []compiledModelEdgeRead, count, rows int) error {
 	if run != nil && !isRunWindow(row.Edges, run) {
 		return xsderrors.InternalInvariant("published content-model row edges are not a window of the model's edge run", nil)
 	}
 	if run == nil {
-		if err := validatePublishedEdges(row.Edges, count); err != nil {
+		if err := validatePublishedEdges(row.Edges, count, rows); err != nil {
 			return err
 		}
 	}
@@ -172,8 +174,13 @@ func validatePublishedRow(row *compiledModelRowRead, run []compiledModelEdgeRead
 	return validatePublishedParticle(row.CountParticle, count)
 }
 
-func validatePublishedEdges(edges []compiledModelEdgeRead, count int) error {
+// validatePublishedEdges checks that each of edges targets a row below rows and
+// that its particle names one of count published declarations.
+func validatePublishedEdges(edges []compiledModelEdgeRead, count, rows int) error {
 	for _, edge := range edges {
+		if !validUint32Index(edge.To, rows) {
+			return xsderrors.InternalInvariant("published content-model edge targets an invalid row", nil)
+		}
 		if err := validatePublishedParticle(edge.Particle, count); err != nil {
 			return err
 		}

@@ -79,13 +79,12 @@ type contentModelUPACheck struct {
 
 func newContentModelUPACheck(
 	rt *schemaBuild,
-	count int,
 	work *workBudget,
 	analysis *contentModelAnalysis,
 ) *contentModelUPACheck {
 	return &contentModelUPACheck{
 		compiler: contentModelCompiler{rt: rt, work: work, analysis: analysis},
-		seen:     make([]uint64, count),
+		seen:     make([]uint64, len(rt.Models)),
 	}
 }
 

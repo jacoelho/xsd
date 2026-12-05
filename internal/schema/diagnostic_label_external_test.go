@@ -9,7 +9,7 @@ import (
 // TestDiagnosticLabelsAreNotBoundToVariables requires the non-test files of
 // internal/schema to format a name for a diagnostic where the diagnostic is
 // built: no assignment or variable declaration binds the result of
-// schemaBuild.formatName or nameTable.Format. A label bound at the top of a
+// nameTable.Format. A label bound at the top of a
 // function is formatted, one string allocation, for every reference and
 // declaration that reports nothing. The guard does not see a label formatted
 // as the argument of a call that reports only on some path.
@@ -41,8 +41,7 @@ func TestDiagnosticLabelsAreNotBoundToVariables(t *testing.T) {
 		if !ok {
 			return false
 		}
-		owner := named.Obj().Name()
-		return owner == "schemaBuild" && method.Name() == "formatName" || owner == "nameTable" && method.Name() == "Format"
+		return named.Obj().Name() == "nameTable" && method.Name() == "Format"
 	}
 	found := false
 	for _, file := range schema.files {
@@ -66,6 +65,6 @@ func TestDiagnosticLabelsAreNotBoundToVariables(t *testing.T) {
 		})
 	}
 	if !found {
-		t.Error("no call of schemaBuild.formatName or nameTable.Format found; the guard no longer recognises them")
+		t.Error("no call of nameTable.Format found; the guard no longer recognises it")
 	}
 }

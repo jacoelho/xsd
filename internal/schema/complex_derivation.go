@@ -130,7 +130,7 @@ func retainedAncestorAttributeUses(rt *schemaBuild, base TypeID) ([]attributeUse
 		if !ok {
 			return nil, nil
 		}
-		if err := rt.spendTypeDerivationWork(1); err != nil {
+		if err := rt.typeWork.spend(1); err != nil {
 			return nil, err
 		}
 		// Base references are admitted before derivation checks.
@@ -158,7 +158,7 @@ func derivedComplexType(rt *schemaBuild, t TypeID) (complexTypeID, bool) {
 func validateRetainedAncestorAttributes(rt *schemaBuild, retained []attributeUse, derivedID attributeUseSetID) error {
 	derived := rt.AttributeUseSets[derivedID]
 	for _, use := range retained {
-		if err := rt.spendTypeDerivationWork(1); err != nil {
+		if err := rt.typeWork.spend(1); err != nil {
 			return err
 		}
 		slot, present := derived.Index[use.Name]
@@ -169,7 +169,7 @@ func validateRetainedAncestorAttributes(rt *schemaBuild, retained []attributeUse
 			continue
 		}
 		if err := validateAttributeUseRestriction(rt, use, derived.Uses[slot]); err != nil {
-			return wrapUnlessLimit(err, fmt.Sprintf("extension attribute %s violates original ancestor", rt.formatName(use.Name)))
+			return wrapUnlessLimit(err, fmt.Sprintf("extension attribute %s violates original ancestor", rt.Names.Format(use.Name)))
 		}
 	}
 	return nil

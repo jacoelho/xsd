@@ -142,10 +142,20 @@ func contentTypeParticle(rt *schemaBuild, add addContentModelFunc, id contentMod
 // Effective content with no model is mixed empty content, whose particle is
 // the synthetic empty sequence of clause 2.1.4.
 func validateExtensionSequenceTerms(rt *schemaBuild, base contentModelID, effective effectiveContent) error {
-	if effective.model != noContentModel && rt.Models[effective.model].Kind == modelAll {
-		return xsderrors.New(xsderrors.CodeSchemaContentModel, "complexContent extension cannot use xs:all", nil)
+	if effective.model != noContentModel {
+		model, ok := contentModelByID(rt.Models, effective.model)
+		if !ok {
+			return xsderrors.InternalInvariant("complex extension effective content references missing content model", nil)
+		}
+		if model.Kind == modelAll {
+			return xsderrors.New(xsderrors.CodeSchemaContentModel, "complexContent extension cannot use xs:all", nil)
+		}
 	}
-	if rt.Models[base].Kind != modelAll {
+	baseModel, ok := contentModelByID(rt.Models, base)
+	if !ok {
+		return xsderrors.InternalInvariant("complex extension base content references missing content model", nil)
+	}
+	if baseModel.Kind != modelAll {
 		return nil
 	}
 	if effective.model == noContentModel {

@@ -333,7 +333,7 @@ func (rt *Schema) nextPublishedDFAContent(st ContentState, model *compiledModelR
 	edges := row.Edges
 	switch row.indexKind {
 	case publishedDFAMap:
-		return rt.nextPublishedIndexedDFAContent(st, model, row, row.index, in)
+		return rt.nextPublishedIndexedDFAContent(st, model, row, in)
 	case publishedDFARun:
 		return rt.nextPublishedRunDFAContent(st, model, row, in)
 	case publishedDFARunDense:
@@ -369,8 +369,8 @@ func completePublishedDFAContent(st ContentState, model *compiledModelRead) Cont
 	return ContentCompletionIncomplete
 }
 
-func (rt *Schema) nextPublishedIndexedDFAContent(st ContentState, model *compiledModelRead, row *compiledModelRowRead, idx publishedDFAIndex, in ContentInput) (ContentState, contentMatch) {
-	candidates := newPublishedDFACandidates(idx, in)
+func (rt *Schema) nextPublishedIndexedDFAContent(st ContentState, model *compiledModelRead, row *compiledModelRowRead, in ContentInput) (ContentState, contentMatch) {
+	candidates := newPublishedDFACandidates(row.index, in)
 	for {
 		pos, ok := candidates.next()
 		if !ok {

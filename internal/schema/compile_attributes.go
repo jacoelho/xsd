@@ -21,7 +21,7 @@ func (c *compiler) compileAttributeByQName(q QName) (result AttributeID, err err
 		return id, nil
 	}
 	if !exists {
-		return noAttribute, schemaComponentMissingError(schemaComponentAttribute, c.rt.formatName(q))
+		return noAttribute, schemaComponentMissingError(schemaComponentAttribute, c.rt.Names.Format(q))
 	}
 	scope, err := c.enterComponent(raw.sourceNode())
 	if err != nil {
@@ -118,7 +118,7 @@ func (c *compiler) validateValueConstraint(id SimpleTypeID, constraint *valueCon
 		return nil, failure
 	}
 	if err != nil {
-		return nil, schemaValueError(c.limits, xsderrors.CodeSchemaFacet, "invalid "+kind+" "+constraint.kind().label()+" value for "+c.rt.formatName(owner), err)
+		return nil, schemaValueError(c.limits, xsderrors.CodeSchemaFacet, "invalid "+kind+" "+constraint.kind().label()+" value for "+c.rt.Names.Format(owner), err)
 	}
 	return &valueConstraint{
 		Lexical: constraint.Lexical,
@@ -638,7 +638,7 @@ type compiledAttributeGroup struct {
 func (c *compiler) compileAttributeGroupByQName(q QName) (result attributeUseSetID, err error) {
 	raw, exists := c.attributeGroupComponents[q]
 	if c.compilingAttrGrp[q] {
-		err = schemaComponentRecursionError(schemaComponentAttributeGroup, c.rt.formatName(q))
+		err = schemaComponentRecursionError(schemaComponentAttributeGroup, c.rt.Names.Format(q))
 		return noAttributeUseSet, withSchemaCompileLocation(raw.sourceNode(), err)
 	}
 	if err = c.spendComponentDependency(raw.sourceNode()); err != nil {
@@ -651,7 +651,7 @@ func (c *compiler) compileAttributeGroupByQName(q QName) (result attributeUseSet
 		return done.uses, nil
 	}
 	if !exists {
-		return noAttributeUseSet, schemaComponentMissingError(schemaComponentAttributeGroup, c.rt.formatName(q))
+		return noAttributeUseSet, schemaComponentMissingError(schemaComponentAttributeGroup, c.rt.Names.Format(q))
 	}
 	scope, err := c.enterComponent(raw.sourceNode())
 	if err != nil {

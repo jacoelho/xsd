@@ -74,10 +74,6 @@ func newSchemaBuild(names nameTable, typeWork *workBudget, values *value.Builder
 	}
 }
 
-func (rt *schemaBuild) formatName(q QName) string {
-	return rt.Names.Format(q)
-}
-
 func (rt *schemaBuild) complexType(id complexTypeID) complexTypeMetadata {
 	return rt.ComplexTypes[id]
 }
@@ -490,10 +486,6 @@ func (c *compiler) registerBuiltinAnyType(q QName, typ complexTypeMetadata) (com
 	c.rt.AnyType = id
 	c.complexDefinitions[id].state = complexTypeComplete
 	return id, nil
-}
-
-func (rt *schemaBuild) spendTypeDerivationWork(steps int) error {
-	return rt.typeWork.spend(steps)
 }
 
 // SimpleTypeDerivation returns the derivation of the simple type id, and
