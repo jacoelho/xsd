@@ -596,6 +596,9 @@ func (c *contentModelCompiler) compileDirectModel(model contentModelNode) (compi
 	if err != nil || !admission.supported {
 		return compiledModel{}, false, err
 	}
+	if admission.rows > c.maxContentModelStates {
+		return compiledModel{}, false, errContentModelStateLimit
+	}
 	walkBudget := newWorkBudget(contentModelWorkBudget, before-c.work.remaining)
 	walk := contentModelCompiler{rt: c.rt, work: &walkBudget, analysis: c.analysis}
 	var compiled compiledModel
@@ -639,9 +642,11 @@ func (c *contentModelCompiler) directParticles(model contentModelNode, add func(
 }
 
 // admitDirectModel walks model and admits it to direct compilation when every
-// execution particle is an element, a wildcard or a choice without branches.
-// It rejects a model whose direct table would exceed MaxContentModelStates at
-// the particle that would add the excess row.
+// execution particle is an element, a wildcard or a choice without branches,
+// counting the rows its direct table holds. It walks every particle before
+// compileDirectModel compares the rows with MaxContentModelStates, so a model
+// that automaton construction compiles is never rejected for the rows of a
+// direct table, whatever the order of its particles.
 func (c *contentModelCompiler) admitDirectModel(model contentModelNode) (directModelAdmission, error) {
 	admission := directModelAdmission{compiler: c, rows: 1, supported: true}
 	err := c.executionParticles(model, admission.admit)
@@ -675,13 +680,9 @@ func (a *directModelAdmission) admit(particle contentParticle) (bool, error) {
 		a.supported = false
 		return false, nil
 	}
-	if particle.Occurs.IsAbsent() {
-		return true, nil
+	if !particle.Occurs.IsAbsent() {
+		a.rows++
 	}
-	if a.rows >= c.maxContentModelStates {
-		return false, errContentModelStateLimit
-	}
-	a.rows++
 	return true, nil
 }
 
