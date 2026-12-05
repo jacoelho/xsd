@@ -781,6 +781,56 @@ func TestFixedWhitespaceRejectsStrengtheningAndCompletionCanRetry(t *testing.T) 
 	}
 }
 
+func TestDeclaredCardinalityConflictNamesTheRelationship(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		name      string
+		primitive value.TypeID
+		own       value.FacetText
+		wantError string
+	}{
+		{
+			name:      "length below minLength",
+			primitive: value.BuiltinString,
+			own:       value.FacetText{Length: value.CardinalityFacet{Value: 3, Present: true}, MinLength: value.CardinalityFacet{Value: 4, Present: true}},
+			wantError: "length cannot be less than minLength",
+		},
+		{
+			name:      "length above maxLength",
+			primitive: value.BuiltinString,
+			own:       value.FacetText{Length: value.CardinalityFacet{Value: 3, Present: true}, MaxLength: value.CardinalityFacet{Value: 2, Present: true}},
+			wantError: "length cannot exceed maxLength",
+		},
+		{
+			name:      "minLength above maxLength",
+			primitive: value.BuiltinString,
+			own:       value.FacetText{MinLength: value.CardinalityFacet{Value: 3, Present: true}, MaxLength: value.CardinalityFacet{Value: 2, Present: true}},
+			wantError: "minLength cannot exceed maxLength",
+		},
+		{
+			name:      "fractionDigits above totalDigits",
+			primitive: value.BuiltinDecimal,
+			own:       value.FacetText{TotalDigits: value.CardinalityFacet{Value: 3, Present: true}, FractionDigits: value.CardinalityFacet{Value: 4, Present: true}},
+			wantError: "fractionDigits cannot exceed totalDigits",
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
+			id, err := builder.Reserve()
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = value.CompleteText(builder, id, atomicFacetType(test.primitive, test.own))
+			if !errors.Is(err, value.ErrFacet) || err.Error() != test.wantError {
+				t.Fatalf("Complete() = %v; want ErrFacet with %q", err, test.wantError)
+			}
+		})
+	}
+}
+
 func TestInheritedCardinalityConflictsAndRetry(t *testing.T) {
 	t.Parallel()
 
