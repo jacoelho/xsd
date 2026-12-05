@@ -89,7 +89,7 @@ func (v contentRestrictionValidator) finish(err error) error {
 
 func (v contentRestrictionValidator) validateContentRestriction(baseID, derivedID contentModelID) error {
 	if baseID == noContentModel || derivedID == noContentModel {
-		return nil
+		return newBuildDefect("content restriction references absent content model")
 	}
 	derived, err := v.requireContentModel(derivedID)
 	if err != nil {

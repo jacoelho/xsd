@@ -332,6 +332,9 @@ func (c *compiler) compileGlobals() error {
 	if err := c.compileGlobalAttributeAndModelGroups(); err != nil {
 		return err
 	}
+	if err := c.nameAllIdentityConstraints(); err != nil {
+		return err
+	}
 	if err := c.compileGlobalElements(); err != nil {
 		return err
 	}
@@ -389,7 +392,7 @@ func (c *compiler) compileGlobalAttributeAndModelGroups() error {
 			return err
 		}
 	}
-	return c.nameAllIdentityConstraints()
+	return nil
 }
 
 func (c *compiler) compileGlobalElements() error {

@@ -2,6 +2,7 @@ package schema
 
 import (
 	"github.com/jacoelho/xsd/internal/vocab"
+	"github.com/jacoelho/xsd/xsderrors"
 )
 
 // index scans each plan document once per effective-namespace context, so a
@@ -39,7 +40,7 @@ func (c *compiler) indexTopLevelSchemaDeclaration(ctx *schemaSetDocument, name l
 		return c.indexNotation(ctx, child, name.Value)
 	}
 	if !name.Present {
-		return nil
+		return withSchemaCompileLocation(child, xsderrors.InternalInvariant("top-level schema component has no name", nil))
 	}
 	q, err := c.rt.internQName(ctx.effectiveTargetNS, name.Value)
 	if err != nil {

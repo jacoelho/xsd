@@ -118,8 +118,7 @@ func (c *compiler) existingModel(ctx *schemaSetDocument, n *schemaNode, use mode
 		}
 		return done.id, true, nil
 	}
-	err := schemaComponentRecursionError(schemaComponentModelGroup, "")
-	return noContentModel, true, withSchemaCompileLocation(n, err)
+	return noContentModel, true, withSchemaCompileLocation(n, xsderrors.InternalInvariant("model group reentered while it compiles", nil))
 }
 
 func (c *compiler) compileModelValue(ctx *schemaSetDocument, n *schemaNode, m contentModelNode, owner complexTypeID) (contentModelNode, error) {

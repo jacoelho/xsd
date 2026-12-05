@@ -527,9 +527,10 @@ func validateAttributeUseSetRecord(names *nameTable, simpleTypeCount int, set at
 	return nil
 }
 
-// checkAttributeUseSetIdentity checks the xs:ID rules of an attribute-use
-// set: a use whose type is or derives from xs:ID carries no value constraint,
-// and the set holds at most one such use.
+// checkAttributeUseSetIdentity checks that an attribute-use set holds at most
+// one use whose type is or derives from xs:ID. Each use's value constraint is
+// checked against its type when the use is compiled
+// (validateValueConstraintIdentity).
 func checkAttributeUseSetIdentity(rt *schemaBuild, set attributeUseSet) error {
 	idAttrs := 0
 	for _, use := range set.Uses {
@@ -539,9 +540,6 @@ func checkAttributeUseSetIdentity(rt *schemaBuild, set attributeUseSet) error {
 		}
 		if !carriesID {
 			continue
-		}
-		if use.ValueConstraint != nil {
-			return errors.New("ID-typed attribute use stores value constraint")
 		}
 		idAttrs++
 		if idAttrs > 1 {

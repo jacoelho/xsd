@@ -625,9 +625,9 @@ type contentDerivationSource struct {
 }
 
 // contentDerivationOf selects the extension or restriction child of n, an
-// xs:simpleContent or xs:complexContent named container, whose child order
-// admitted exactly one.
-func contentDerivationOf(n *schemaNode, container string) (contentDerivationSource, error) {
+// xs:simpleContent or xs:complexContent whose child order admitted exactly
+// one.
+func contentDerivationOf(n *schemaNode) (contentDerivationSource, error) {
 	for child := range n.xsdChildren() {
 		switch child.local {
 		case vocab.XSDElemExtension:
@@ -636,7 +636,7 @@ func contentDerivationOf(n *schemaNode, container string) (contentDerivationSour
 			return contentDerivationSource{node: child, kind: derivationKindRestriction}, nil
 		}
 	}
-	return contentDerivationSource{}, withSchemaCompileLocation(n, xsderrors.InternalInvariant(container+" child order admitted no derivation", nil))
+	return contentDerivationSource{}, withSchemaCompileLocation(n, xsderrors.InternalInvariant(n.local+" child order admitted no derivation", nil))
 }
 
 // topLevelGroupModel selects the model group of n, a top-level xs:group,

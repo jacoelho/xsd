@@ -23,15 +23,6 @@ func checkComplexTypeFinalAllows(final DerivationMask, derivation derivationKind
 	return xsderrors.New(xsderrors.CodeSchemaReference, message, nil)
 }
 
-// checkSimpleBaseComplexExtensionFinalAllows reports a simple base type whose
-// final blocks the extension of a complex type with simple content.
-func checkSimpleBaseComplexExtensionFinalAllows(final DerivationMask) error {
-	if final&DerivationExtension != 0 {
-		return xsderrors.New(xsderrors.CodeSchemaReference, "base simple type final blocks extension", nil)
-	}
-	return nil
-}
-
 // checkComplexContentRestrictionBase rejects complexContent restriction from a
 // simple-content complex base.
 func checkComplexContentRestrictionBase(base complexTypeMetadata) error {
