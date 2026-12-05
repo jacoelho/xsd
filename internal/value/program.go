@@ -98,12 +98,12 @@ func (p *Program) typeDef(id TypeID) (*typeDef, bool) {
 	return &p.types[i], true
 }
 
-// normalize returns the definition spec describes. A list or union is a
+// definition returns the definition spec describes. A list or union is a
 // restriction of anySimpleType that chooses its variety; any other
 // restriction keeps the value structure of its base and shares its base's
 // union members, which no type writes once it is committed. A restriction
 // reads its base alone, never the members it shares.
-func (p *Program) normalize(spec TypeSpec) (typeDef, bool) {
+func (p *Program) definition(spec TypeSpec) (typeDef, bool) {
 	var d typeDef
 	switch {
 	case spec.ListItem != NoType:

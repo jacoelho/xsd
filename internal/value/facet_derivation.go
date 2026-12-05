@@ -27,10 +27,7 @@ func validateFacetShape(t typeDef, f facetProgram) error {
 	if f.totalDigits.Present && f.totalDigits.Value == 0 {
 		return errTotalDigitsPositive
 	}
-	if facetCardinalityViolation(f) != nil {
-		return errFacetCardinality
-	}
-	return nil
+	return facetCardinalityViolation(f)
 }
 
 func invalidBoundKinds(f facetProgram) bool {

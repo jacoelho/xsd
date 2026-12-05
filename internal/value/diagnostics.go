@@ -39,11 +39,6 @@ func (e *valueDiagnosticError) Error() string { return e.message }
 
 func (e *valueDiagnosticError) Unwrap() error { return e.cause }
 
-func (e *valueDiagnosticError) Is(target error) bool {
-	_, rawBound := e.cause.(rawBoundError)
-	return target == errFacet && rawBound
-}
-
 func enumerationDiagnostic[T byteText](lexical T, group *enumerationGroup) string {
 	var message strings.Builder
 	message.WriteString("value ")

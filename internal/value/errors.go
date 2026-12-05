@@ -40,12 +40,6 @@ func (e facetError) Error() string { return string(e) }
 
 func (facetError) Unwrap() error { return errFacet }
 
-// Raw numeric rejection can be speculative inside a successful union. Keep its
-// marker unwrapped; errFacet classification is added at the terminal boundary.
-type rawBoundError string
-
-func (e rawBoundError) Error() string { return string(e) }
-
 // lexicalError rejects a value outside the lexical space of its type or
 // beyond a checked representation limit. It wraps no sentinel, so errors.Is
 // matches none of errFacet, ErrLimit and ErrMetadata.
@@ -107,39 +101,38 @@ const msgTypeMetadata = "type %d: %w"
 
 // Effective facets and restrictions retain errFacet classification.
 const (
-	errLengthFacet                    facetError    = "length facet failed"
-	errPatternFacet                   facetError    = "pattern facet failed"
-	errDigitFacet                     facetError    = "digit facet failed"
-	errLowerBoundFacet                facetError    = "lower bound facet failed"
-	errUpperBoundFacet                facetError    = "upper bound facet failed"
-	errMinInclusiveFacet              rawBoundError = "minInclusive facet failed"
-	errMaxInclusiveFacet              rawBoundError = "maxInclusive facet failed"
-	errEnumerationFacet               facetError    = "enumeration facet failed"
-	errFacetNotAllowed                facetError    = "facet is not allowed for simple type"
-	errFixedPatternEnumeration        facetError    = "pattern and enumeration facets cannot be fixed"
-	errWhitespaceLoosensBase          facetError    = "whiteSpace cannot loosen base restriction"
-	errLengthBelowMinLength           facetError    = "length cannot be less than minLength"
-	errLengthAboveMaxLength           facetError    = "length cannot exceed maxLength"
-	errMinLengthAboveMaxLength        facetError    = "minLength cannot exceed maxLength"
-	errFractionDigitsAboveTotalDigits facetError    = "fractionDigits cannot exceed totalDigits"
-	errLengthChangesBase              facetError    = "length must equal base length"
-	errMinLengthLoosensBase           facetError    = "minLength cannot be less than base minLength"
-	errMaxLengthLoosensBase           facetError    = "maxLength cannot exceed base maxLength"
-	errTotalDigitsLoosensBase         facetError    = "totalDigits cannot exceed base totalDigits"
-	errFractionDigitsLoosensBase      facetError    = "fractionDigits cannot exceed base fractionDigits"
-	errLengthRequiresBaseMinLength    facetError    = "length requires an inherited minLength with the same value"
-	errLengthRequiresBaseMaxLength    facetError    = "length requires an inherited maxLength with the same value"
-	errLowerBoundLoosensBase          facetError    = "lower ordered facet cannot loosen base restriction"
-	errUpperBoundLoosensBase          facetError    = "upper ordered facet cannot loosen base restriction"
-	errFixedWhitespaceChanges         facetError    = "fixed whiteSpace facet cannot change"
-	errFixedCardinalityChanges        facetError    = "fixed cardinality facet cannot change"
-	errFixedOrderedChanges            facetError    = "fixed ordered facet cannot change"
-	errBoundKindsConflict             facetError    = "inclusive and exclusive bounds cannot both be present"
-	errTotalDigitsPositive            facetError    = "totalDigits must be positive"
-	errFacetCardinality               facetError    = "facet cardinality relationship is invalid"
-	errOrderedAtomicRequired          facetError    = "ordered facets require an ordered atomic type"
-	errAtomicDecimalRequired          facetError    = "digit facets require atomic decimal type"
-	errLengthCapableRequired          facetError    = "length facets require a length-capable type"
-	errUnionLengthForbidden           facetError    = "length facets are not valid on union types"
-	errInvalidOrderedBounds           facetError    = "ordered facet bounds are invalid"
+	errLengthFacet                    facetError = "length facet failed"
+	errPatternFacet                   facetError = "pattern facet failed"
+	errDigitFacet                     facetError = "digit facet failed"
+	errLowerBoundFacet                facetError = "lower bound facet failed"
+	errUpperBoundFacet                facetError = "upper bound facet failed"
+	errMinInclusiveFacet              facetError = "minInclusive facet failed"
+	errMaxInclusiveFacet              facetError = "maxInclusive facet failed"
+	errEnumerationFacet               facetError = "enumeration facet failed"
+	errFacetNotAllowed                facetError = "facet is not allowed for simple type"
+	errFixedPatternEnumeration        facetError = "pattern and enumeration facets cannot be fixed"
+	errWhitespaceLoosensBase          facetError = "whiteSpace cannot loosen base restriction"
+	errLengthBelowMinLength           facetError = "length cannot be less than minLength"
+	errLengthAboveMaxLength           facetError = "length cannot exceed maxLength"
+	errMinLengthAboveMaxLength        facetError = "minLength cannot exceed maxLength"
+	errFractionDigitsAboveTotalDigits facetError = "fractionDigits cannot exceed totalDigits"
+	errLengthChangesBase              facetError = "length must equal base length"
+	errMinLengthLoosensBase           facetError = "minLength cannot be less than base minLength"
+	errMaxLengthLoosensBase           facetError = "maxLength cannot exceed base maxLength"
+	errTotalDigitsLoosensBase         facetError = "totalDigits cannot exceed base totalDigits"
+	errFractionDigitsLoosensBase      facetError = "fractionDigits cannot exceed base fractionDigits"
+	errLengthRequiresBaseMinLength    facetError = "length requires an inherited minLength with the same value"
+	errLengthRequiresBaseMaxLength    facetError = "length requires an inherited maxLength with the same value"
+	errLowerBoundLoosensBase          facetError = "lower ordered facet cannot loosen base restriction"
+	errUpperBoundLoosensBase          facetError = "upper ordered facet cannot loosen base restriction"
+	errFixedWhitespaceChanges         facetError = "fixed whiteSpace facet cannot change"
+	errFixedCardinalityChanges        facetError = "fixed cardinality facet cannot change"
+	errFixedOrderedChanges            facetError = "fixed ordered facet cannot change"
+	errBoundKindsConflict             facetError = "inclusive and exclusive bounds cannot both be present"
+	errTotalDigitsPositive            facetError = "totalDigits must be positive"
+	errOrderedAtomicRequired          facetError = "ordered facets require an ordered atomic type"
+	errAtomicDecimalRequired          facetError = "digit facets require atomic decimal type"
+	errLengthCapableRequired          facetError = "length facets require a length-capable type"
+	errUnionLengthForbidden           facetError = "length facets are not valid on union types"
+	errInvalidOrderedBounds           facetError = "ordered facet bounds are invalid"
 )
