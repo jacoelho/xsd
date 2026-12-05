@@ -11,19 +11,16 @@ import (
 // and ';': a predefined entity name or a character reference. A well-formed
 // name of any other entity fails as [UnsupportedEntityReference].
 func DecodeReference(body string) (rune, error) {
-	// The rules below only read b, so the compiler converts without copying
-	// and the string is decoded by the reader's own byte rules.
-	b := []byte(body)
-	if value, ok := predefinedEntityBytes(b); ok {
-		return rune(value), nil
-	}
-	return characterReference(b)
+	// decodeReferenceBytes only reads its argument, so the compiler converts
+	// without copying and the string is decoded by the reader's own rules.
+	return decodeReferenceBytes([]byte(body))
 }
 
-// characterReference decodes the body of a reference that names no
-// predefined entity: a character reference, or an error that classifies the
-// body as an undeclared entity or a malformed reference.
-func characterReference(entity []byte) (rune, error) {
+// decodeReferenceBytes decodes a reference body, as DecodeReference does.
+func decodeReferenceBytes(entity []byte) (rune, error) {
+	if value, ok := predefinedEntityBytes(entity); ok {
+		return rune(value), nil
+	}
 	if len(entity) == 0 || entity[0] != '#' {
 		return 0, namedEntityError(entity)
 	}
@@ -34,13 +31,9 @@ func characterReference(entity []byte) (rune, error) {
 	return r, nil
 }
 
-func (p *parser) appendEntityReference(dst *[]byte) error {
-	if value, ok := predefinedEntityBytes(p.entityBuf); ok {
-		return p.appendEntityByte(dst, value)
-	}
-	return p.appendOtherEntityReference(dst)
-}
-
+// readEntity reads a reference after its '&' and appends the decoded
+// character to dst, or only checks and charges it when dst is nil, as for a
+// skipped attribute value.
 func (p *parser) readEntity(dst *[]byte) error {
 	p.entityBuf = p.entityBuf[:0]
 	for {
@@ -56,32 +49,18 @@ func (p *parser) readEntity(dst *[]byte) error {
 		}
 		p.entityBuf = append(p.entityBuf, b)
 	}
-	if dst == nil {
-		return p.validateEntityReference()
+	r, err := decodeReferenceBytes(p.entityBuf)
+	if err != nil {
+		return err
 	}
-	return p.appendEntityReference(dst)
-}
-
-// validateEntityReference checks a reference in a skipped attribute value,
-// which is held to the lexical rules and token limit of a retained one without
-// decoding its bytes.
-func (p *parser) validateEntityReference() error {
-	decodedLen := predefinedEntityLength(p.entityBuf)
-	if decodedLen == 0 {
-		var err error
-		decodedLen, err = validateCharacterEntity(p.entityBuf)
-		if err != nil {
-			return err
-		}
+	var buf [utf8.UTFMax]byte
+	n := utf8.EncodeRune(buf[:], r)
+	// The decoded bytes are charged at the peak they reach beside the
+	// reference name, which the token held until it was decoded.
+	if err := p.checkRetainedPeak(len(p.entityBuf) + n); err != nil {
+		return err
 	}
-	return p.reserveEntityBytes(decodedLen)
-}
-
-func predefinedEntityLength(entity []byte) int {
-	if _, ok := predefinedEntityBytes(entity); ok {
-		return 1
-	}
-	return 0
+	return p.appendTokenBytes(dst, buf[:n])
 }
 
 // namedEntityError classifies a non-character entity reference. Entity names
@@ -95,14 +74,6 @@ func namedEntityError(entity []byte) error {
 }
 
 var errInvalidCharacterEntity = errors.New("invalid character entity")
-
-func validateCharacterEntity(entity []byte) (int, error) {
-	r, err := characterReference(entity)
-	if err != nil {
-		return 0, err
-	}
-	return utf8.RuneLen(r), nil
-}
 
 const (
 	predefinedLT   uint32 = 'l'<<8 | 't'
@@ -135,45 +106,6 @@ func predefinedEntityBytes(entity []byte) (byte, bool) {
 	default:
 		return 0, false
 	}
-}
-
-func (p *parser) appendOtherEntityReference(dst *[]byte) error {
-	r, err := characterReference(p.entityBuf)
-	if err != nil {
-		return err
-	}
-	var buf [utf8.UTFMax]byte
-	n := utf8.EncodeRune(buf[:], r)
-	return p.appendEntityBytes(dst, buf[:n])
-}
-
-func (p *parser) appendEntityBytes(dst *[]byte, data []byte) error {
-	if err := p.reserveEntityBytes(len(data)); err != nil {
-		return err
-	}
-	if dst != nil {
-		*dst = append(*dst, data...)
-	}
-	return nil
-}
-
-func (p *parser) appendEntityByte(dst *[]byte, value byte) error {
-	if err := p.reserveEntityBytes(1); err != nil {
-		return err
-	}
-	if dst != nil {
-		*dst = append(*dst, value)
-	}
-	return nil
-}
-
-// reserveEntityBytes charges n decoded bytes of the reference in entityBuf,
-// whose name bytes the token held until it was decoded.
-func (p *parser) reserveEntityBytes(n int) error {
-	if err := p.checkRetainedPeak(len(p.entityBuf) + n); err != nil {
-		return err
-	}
-	return p.chargeTokenBytes(n)
 }
 
 func parseCharRef(s []byte) (rune, bool) {
