@@ -243,7 +243,7 @@ func admitEvaluation(id TypeID, lexical string, work *evaluationBudget) error {
 
 func finishEvaluation(t *typeDef, value *parsedValue, normalized string, options evalOptions) error {
 	if options.enforceFacets && t.facets.present != 0 {
-		if err := applyFacets(t, value, normalized, options.scratch, options.work); err != nil {
+		if err := applyFacets(&t.facets, value, normalized, options.scratch, options.work); err != nil {
 			return err
 		}
 	}
@@ -327,8 +327,7 @@ func valueIdentityCanonical(v *parsedValue) string {
 	return v.canonical
 }
 
-func applyFacets(t *typeDef, value *parsedValue, normalized string, scratch *Scratch, budget *evaluationBudget) error {
-	f := &t.facets
+func applyFacets(f *facetProgram, value *parsedValue, normalized string, scratch *Scratch, budget *evaluationBudget) error {
 	if err := applyLengthFacet(f, value); err != nil {
 		return err
 	}
@@ -336,21 +335,6 @@ func applyFacets(t *typeDef, value *parsedValue, normalized string, scratch *Scr
 		return err
 	}
 	if err := applyBounds(f.lower.effective, f.upper.effective, value); err != nil {
-		return err
-	}
-	if err := applyPatternFacets(f.patterns, normalized, scratch, budget); err != nil {
-		return err
-	}
-	return applyEnumerationFacets(f, value)
-}
-
-// applyNonBoundFacets applies the facets of f other than its ordered bounds,
-// in the order applyFacets applies them.
-func applyNonBoundFacets(f *facetProgram, value *parsedValue, normalized string, scratch *Scratch, budget *evaluationBudget) error {
-	if err := applyLengthFacet(f, value); err != nil {
-		return err
-	}
-	if err := applyDigitFacets(f, value); err != nil {
 		return err
 	}
 	if err := applyPatternFacets(f.patterns, normalized, scratch, budget); err != nil {

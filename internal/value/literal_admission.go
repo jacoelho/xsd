@@ -189,12 +189,14 @@ func (b *Builder) AdmitBound(base TypeID, facet FacetMask, lexical string) (Boun
 		return BoundLiteral{}, describeValueFailure(p, base, lexical, &v, err)
 	}
 	admission := newBoundAdmission(&t.facets, facet, &v.atom)
-	if err = admission.applyNonBound(&v, normalized, b.scratch, &budget); err != nil {
-		checked := typeWithFacets(t, admission.nonBoundFacets())
+	nonBound := admission.nonBoundFacets()
+	if err = applyFacets(&nonBound, &v, normalized, b.scratch, &budget); err != nil {
+		checked := typeWithFacets(t, nonBound)
 		return BoundLiteral{}, describeTypeValueFailure(p, base, &checked, lexical, &v, err)
 	}
-	if err = admission.applyBounds(&v); err != nil {
-		checked := typeWithFacets(t, admission.boundFacets())
+	bounds := admission.boundFacets()
+	if err = applyBounds(bounds.lower.effective, bounds.upper.effective, &v); err != nil {
+		checked := typeWithFacets(t, bounds)
 		return BoundLiteral{}, describeTypeValueFailure(p, base, &checked, lexical, &v, err)
 	}
 	bound, err := newBoundValue(v.atom, normalized)
@@ -237,32 +239,6 @@ func newBoundAdmission(base *facetProgram, facet FacetMask, literal *atomicValue
 	return admission
 }
 
-func (a boundAdmission) applyNonBound(v *parsedValue, normalized string, scratch *Scratch, budget *evaluationBudget) error {
-	if a.restated != noBoundSide {
-		return applyPatternFacets(a.base.patterns, normalized, scratch, budget)
-	}
-	return applyNonBoundFacets(a.base, v, normalized, scratch, budget)
-}
-
-func (a boundAdmission) applyBounds(v *parsedValue) error {
-	lower, upper := a.checkedBounds()
-	return applyBounds(lower.effective, upper.effective, v)
-}
-
-// checkedBounds returns the sides of the base that the literal is ordered
-// against: the restated side holds only its inclusive bound.
-func (a boundAdmission) checkedBounds() (lower, upper sideBounds) {
-	lower, upper = a.base.lower, a.base.upper
-	switch a.restated {
-	case lowerBoundSide:
-		lower = sideBounds{effective: lower.ofKind(false)}
-	case upperBoundSide:
-		upper = sideBounds{effective: upper.ofKind(false)}
-	case noBoundSide:
-	}
-	return lower, upper
-}
-
 func (a boundAdmission) nonBoundFacets() facetProgram {
 	if a.restated != noBoundSide {
 		return facetProgram{patterns: a.base.patterns}
@@ -272,9 +248,18 @@ func (a boundAdmission) nonBoundFacets() facetProgram {
 	return nonBound
 }
 
+// boundFacets returns the bounds of the base that the literal is ordered
+// against: the restated side holds only its inclusive bound.
 func (a boundAdmission) boundFacets() facetProgram {
-	lower, upper := a.checkedBounds()
-	return facetProgram{lower: lower, upper: upper}
+	bounds := facetProgram{lower: a.base.lower, upper: a.base.upper}
+	switch a.restated {
+	case lowerBoundSide:
+		bounds.lower = sideBounds{effective: bounds.lower.ofKind(false)}
+	case upperBoundSide:
+		bounds.upper = sideBounds{effective: bounds.upper.ofKind(false)}
+	case noBoundSide:
+	}
+	return bounds
 }
 
 // typeWithFacets returns t restricted to checked, the facets a rejected
