@@ -75,14 +75,14 @@ func validateIntegerLowerBound(raw []byte, digitsStart, digitsEnd int, negative 
 	if bound == nil || compareIntegerBytesToBound(raw, digitsStart, digitsEnd, negative, bound) >= 0 {
 		return nil
 	}
-	return errMinInclusiveFacet
+	return errLowerBoundFacet
 }
 
 func validateIntegerUpperBound(raw []byte, digitsStart, digitsEnd int, negative integerSign, bound *decimalValue) error {
 	if bound == nil || compareIntegerBytesToBound(raw, digitsStart, digitsEnd, negative, bound) <= 0 {
 		return nil
 	}
-	return errMaxInclusiveFacet
+	return errUpperBoundFacet
 }
 
 func compareIntegerBytesToBound(raw []byte, digitsStart, digitsEnd int, negative integerSign, bound *decimalValue) int {
@@ -202,15 +202,15 @@ func scanDecimalBody[T byteText](raw T, start int) (dot, digits int, err error) 
 func validateDecimalTextNonNegativeBounds(raw []byte, scan decimalTextScan, digits decimalDigits, minBound, maxBound *decimalValue) error {
 	if scan.negative && digits.nonZero(scan) {
 		if minBound != nil {
-			return errMinInclusiveFacet
+			return errLowerBoundFacet
 		}
 		return nil
 	}
 	if minBound != nil && comparePositiveDecimalTextToBound(raw, digits.intTrimStart, scan.intEnd, scan.fracStart, digits.fracTrimEnd, minBound) < 0 {
-		return errMinInclusiveFacet
+		return errLowerBoundFacet
 	}
 	if maxBound != nil && comparePositiveDecimalTextToBound(raw, digits.intTrimStart, scan.intEnd, scan.fracStart, digits.fracTrimEnd, maxBound) > 0 {
-		return errMaxInclusiveFacet
+		return errUpperBoundFacet
 	}
 	return nil
 }

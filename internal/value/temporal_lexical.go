@@ -28,9 +28,9 @@ func validateTemporalLexical[T byteText](kind primitiveKind, raw T) error {
 		return validateGMonthLexical(raw)
 	case primitiveString, primitiveBoolean, primitiveDecimal, primitiveFloat, primitiveDouble, primitiveDuration,
 		primitiveHexBinary, primitiveBase64Binary, primitiveAnyURI, primitiveQName, primitiveNotation:
-		return errInvalidTemporalPrimitive
+		return ErrMetadata
 	}
-	return errInvalidTemporalPrimitive
+	return ErrMetadata
 }
 
 func validateDateTimeLexical[T byteText](raw T) error {
