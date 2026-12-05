@@ -408,7 +408,7 @@ func (s *runLengthMatchState) chargeAtom(rowSize int) error {
 
 func runLengthRepeatBounds(atom runLengthAtom, runeCount int) (minCount, maxCount int, ok bool) {
 	runes := uint64(runeCount) //nolint:gosec // runeCount is a slice length, never negative.
-	if atom.max == 0 || atom.min > runes {
+	if atom.min > runes {
 		return 0, 0, false
 	}
 	minRepeat := atom.min
