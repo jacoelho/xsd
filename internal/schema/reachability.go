@@ -254,11 +254,8 @@ func (r *componentReach) reachModel(id contentModelID) error {
 }
 
 func (c *compiler) reachParticleElements(r *componentReach, id contentModelID) error {
-	particles, err := chargedParticles(uncharged, c.rt.Models[id])
-	if err != nil {
-		return err
-	}
-	for _, particle := range particles {
+	var err error
+	for _, particle := range c.rt.Models[id].Particles {
 		switch particle.Kind { //nolint:exhaustive // a wildcard reaches only global declarations, which are roots.
 		case particleElement:
 			if !validElementID(particle.Element, len(r.elements)) {
@@ -568,5 +565,3 @@ func (r reachedSimpleTypes) keepGlobalTypes(types map[QName]TypeID) bool {
 	}
 	return true
 }
-
-func uncharged(int) error { return nil }
