@@ -210,9 +210,7 @@ func (s *session) finishValidation() error {
 }
 
 func (s *session) checkIDRefs() error {
-	return s.doc.identity.checkIDRefs(&s.doc.xmlDocument, func(err error) error {
-		return s.recover(err)
-	})
+	return s.doc.identity.checkIDRefs(&s.doc.xmlDocument, s.recover)
 }
 
 // reset rebuilds document state after validate detaches the XML reader.

@@ -33,7 +33,7 @@ func (s *session) validateSimpleContent(f *frame, line, col int) (bool, error) {
 			return false, err
 		}
 		ctx := s.startContext(line, col)
-		return false, s.validateNonSimpleFixedContent(ctx, f, constraints, rawText)
+		return false, validateNonSimpleFixedContent(ctx, f, constraints, rawText)
 	}
 	var constraints schema.ElementValueConstraints
 	if hasValueConstraint {
@@ -140,7 +140,7 @@ func fixedElementMismatch(ctx startContext, result value.Value, fixed schema.Val
 // validateNonSimpleFixedContent checks a fixed value on untyped mixed content
 // by lexical equality with the constraint's application text; element
 // children always conflict and empty text takes the constraint.
-func (*session) validateNonSimpleFixedContent(
+func validateNonSimpleFixedContent(
 	ctx startContext, f *frame,
 	constraints schema.ElementValueConstraints,
 	rawText []byte,
