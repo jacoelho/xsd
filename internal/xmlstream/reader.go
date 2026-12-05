@@ -131,9 +131,9 @@ func (r *Reader) resetDocument() {
 // be admitted with Start, and an end token must pass MatchEnd followed by
 // CommitEnd, before the next token can be acquired. On error or EOF, Next
 // returns a nil token. A rejected Next while a start or end admission is
-// pending leaves the current token available for the required retry. io.EOF itself is
-// returned only at a token boundary, and by every Next after it; call Complete
-// after EOF to validate root state.
+// pending leaves the current token available for the required retry. io.EOF
+// itself is returned only at a token boundary, and by every Next after it;
+// call Complete after EOF to validate root state.
 func (r *Reader) Next() (*Token, error) {
 	if r.phase != readerActive {
 		return nil, r.inactiveNextError()
@@ -250,8 +250,9 @@ type StartLocation struct {
 	Column int
 }
 
-// StartLocation reads the current admitted start without changing reader state.
-// It is available after Start succeeds and until Next, Reset, or Detach. Namespace expansion uses the still-active admitted frame.
+// StartLocation reads the current admitted start without changing reader
+// state. It is available after Start succeeds and until Next, Reset, or
+// Detach.
 func (r *Reader) StartLocation() (StartLocation, error) {
 	if r.phase != readerActive {
 		return StartLocation{}, &boundaryError{misuse: true, cause: errReaderState}

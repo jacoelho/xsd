@@ -4,7 +4,7 @@ import (
 	"encoding/binary"
 )
 
-// Cache interns short parser strings per validation session. Each cache keeps
+// cache interns short strings for one Reader. Each cache keeps
 // at most maxByteStringCacheEntries strings no longer than
 // maxByteStringCacheLen bytes in its map, the first it sees, and the recent
 // ones in front of the map, and survives Reader.Reset within that bound.
