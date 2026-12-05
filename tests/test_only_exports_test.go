@@ -134,6 +134,13 @@ var testPackageConsumers = map[string]string{
 // without a conversion, and a read by a map keyed on the struct or by
 // reflection other than the two encoders, are not recognised, which can only
 // report a field, never hide one.
+//
+// No exported package-level declaration of a package of the module other than
+// a command names an unexported named type of its own package, in any build
+// the module supports, as unexportedSurfaceTypes reads it: another package would
+// hold values of a type it cannot name and call that type's exported members.
+// The members of an unexported type that no such declaration names are not
+// read, since no other package reaches them, whatever their spelling.
 func TestInternalExportsHaveProductionUses(t *testing.T) {
 	t.Parallel()
 	root := repoRoot(t)
@@ -144,7 +151,7 @@ func TestInternalExportsHaveProductionUses(t *testing.T) {
 	uses := newExportUses(testPackageConsumers, commands)
 	fset := token.NewFileSet()
 	imp := importer.ForCompiler(fset, "source", nil)
-	var imported []string
+	var imported, surface []string
 	for _, dir := range moduleGoPackageDirs(t, root) {
 		rel, err := filepath.Rel(root, dir)
 		if err != nil {
@@ -155,7 +162,8 @@ func TestInternalExportsHaveProductionUses(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", dir, err)
 		}
-		uses.checkStrict(t, fset, imp, packageVariant{importPath: importPath, dir: dir, files: host.GoFiles})
+		plain := uses.checkStrict(t, fset, imp, packageVariant{importPath: importPath, dir: dir, files: host.GoFiles})
+		surface = append(surface, unexportedSurfaceTypes(fset, plain)...)
 		underTest := uses.checkStrict(t, fset, imp, packageVariant{importPath: importPath, dir: dir, files: slices.Concat(host.GoFiles, host.TestGoFiles)})
 		// An external test package sees the helpers of the package's own test
 		// files (export_test.go), so it imports that variant. Packages it
@@ -183,7 +191,8 @@ func TestInternalExportsHaveProductionUses(t *testing.T) {
 			// The source importer resolves imports for the host build, so an
 			// import only another build has, such as syscall/js, does not
 			// type-check; the uses it leaves resolvable still count.
-			uses.checkLenient(t, fset, imp, packageVariant{importPath: importPath, dir: dir, files: built.GoFiles})
+			crossPkg := uses.checkLenient(t, fset, imp, packageVariant{importPath: importPath, dir: dir, files: built.GoFiles})
+			surface = append(surface, unexportedSurfaceTypes(fset, crossPkg)...)
 			imported = append(imported, built.Imports...)
 		}
 	}
@@ -198,6 +207,10 @@ func TestInternalExportsHaveProductionUses(t *testing.T) {
 		t.Error(line)
 	}
 	for _, line := range uses.reportMixedConstantBlocks(constantBlockAllowlist) {
+		t.Error(line)
+	}
+	slices.Sort(surface)
+	for _, line := range slices.Compact(surface) {
 		t.Error(line)
 	}
 }

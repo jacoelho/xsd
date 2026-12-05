@@ -7,6 +7,7 @@ import (
 	"go/parser"
 	"go/token"
 	"go/types"
+	"iter"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -160,20 +161,23 @@ func (u *exportUses) checkStrict(t *testing.T, fset *token.FileSet, imp types.Im
 	return pkg
 }
 
-// checkLenient type-checks v, logging rather than failing on type errors, and
-// records the declarations and uses that still resolve.
-func (u *exportUses) checkLenient(t *testing.T, fset *token.FileSet, imp types.Importer, v packageVariant) {
+// checkLenient type-checks v, logging rather than failing on type errors,
+// records the declarations and uses that still resolve, and returns the
+// package.
+func (u *exportUses) checkLenient(t *testing.T, fset *token.FileSet, imp types.Importer, v packageVariant) *types.Package {
 	t.Helper()
 	if len(v.files) == 0 {
-		return
+		return nil
 	}
 	info := newExportUseInfo()
 	files := parseVariant(t, fset, v)
 	conf := types.Config{Importer: imp, Error: func(error) {}}
-	if _, err := conf.Check(v.importPath, fset, files, info); err != nil {
+	pkg, err := conf.Check(v.importPath, fset, files, info)
+	if err != nil {
 		t.Logf("type-check %s leniently, first ignored error: %v", v.importPath, err)
 	}
 	u.record(fset, files, info, strings.TrimSuffix(v.importPath, "_test"))
+	return pkg
 }
 
 func parseVariant(t *testing.T, fset *token.FileSet, v packageVariant) []*ast.File {
@@ -1381,4 +1385,187 @@ func methodOfUnexportedType(obj types.Object) bool {
 	}
 	recv, named := receiverType(f)
 	return named && !recv.Exported()
+}
+
+// unexportedSurfaceTypes reports each exported package-level declaration of
+// pkg that names an unexported named type of pkg, so that another package
+// holds values of a type it cannot name: the parameters, results and type
+// parameter constraints of an exported function, the type of an exported
+// variable or constant, the target of an exported alias, and, for an exported
+// type definition, its underlying type with the exported fields of a struct,
+// fields promoted through an unexported embedded field included, and the
+// exported methods of its method set that it declares or promotes from an
+// unexported type, interface methods included. Type arguments
+// count. An unexported field and the members of an unexported type are not
+// reached from another package, so they are not read.
+func unexportedSurfaceTypes(fset *token.FileSet, pkg *types.Package) []string {
+	if pkg == nil || pkg.Name() == "main" {
+		return nil
+	}
+	var found []string
+	report := func(member types.Object, label string, t types.Type) {
+		for _, name := range unexportedTypesIn(pkg, t) {
+			found = append(found, fmt.Sprintf("%s: %s.%s names unexported type %s.%s", fset.Position(member.Pos()), pkg.Path(), label, pkg.Path(), name))
+		}
+	}
+	scope := pkg.Scope()
+	for _, name := range scope.Names() {
+		obj := scope.Lookup(name)
+		if !obj.Exported() {
+			continue
+		}
+		switch obj := obj.(type) {
+		case *types.Func:
+			report(obj, name, obj.Type())
+		case *types.Var, *types.Const:
+			report(obj, name, obj.Type())
+		case *types.TypeName:
+			if alias, ok := obj.Type().(*types.Alias); ok {
+				report(obj, name, alias.Rhs())
+				continue
+			}
+			named, ok := obj.Type().(*types.Named)
+			if !ok {
+				continue
+			}
+			for tp := range named.TypeParams().TypeParams() {
+				report(obj, name, constraintTypeSet(pkg, tp.Constraint()))
+			}
+			switch underlying := named.Underlying().(type) {
+			case *types.Struct:
+				for field := range promotedFields(underlying, map[*types.Struct]bool{}) {
+					report(field, name+"."+field.Name(), field.Type())
+				}
+			case *types.Interface:
+				for embedded := range underlying.EmbeddedTypes() {
+					report(obj, name, embedded)
+				}
+			default:
+				report(obj, name, underlying)
+			}
+			var receiver types.Type = types.NewPointer(named)
+			if types.IsInterface(named) {
+				receiver = named
+			}
+			for selection := range types.NewMethodSet(receiver).Methods() {
+				if method, ok := selection.Obj().(*types.Func); ok && method.Exported() && declaredOn(method, named) {
+					report(method, name+"."+method.Name(), method.Type())
+				}
+			}
+		}
+	}
+	return found
+}
+
+// promotedFields yields the exported fields a value of st offers to another
+// package: its own, and those promoted through an unexported embedded field.
+// The fields an exported embedded field promotes are its type's to answer for.
+func promotedFields(st *types.Struct, seen map[*types.Struct]bool) iter.Seq[*types.Var] {
+	return func(yield func(*types.Var) bool) {
+		if seen[st] {
+			return
+		}
+		seen[st] = true
+		for field := range st.Fields() {
+			if field.Exported() && !yield(field) {
+				return
+			}
+			if !field.Embedded() || field.Exported() {
+				continue
+			}
+			if inner := structOf(field.Type()); inner != nil {
+				for promoted := range promotedFields(inner, seen) {
+					if !yield(promoted) {
+						return
+					}
+				}
+			}
+		}
+	}
+}
+
+// declaredOn reports whether method belongs to the surface of named: declared
+// on it, or promoted from an unexported type, whose own declaration no check
+// reads.
+func declaredOn(method *types.Func, named *types.Named) bool {
+	recv := types.Unalias(method.Signature().Recv().Type())
+	if pointer, ok := recv.(*types.Pointer); ok {
+		recv = types.Unalias(pointer.Elem())
+	}
+	owner, ok := recv.(*types.Named)
+	if !ok {
+		return true
+	}
+	return owner.Origin() == named.Origin() || !owner.Obj().Exported()
+}
+
+// constraintTypeSet returns the interface a type parameter constraint of pkg
+// names when it is unexported: a constraint holds no value, so a caller holds
+// only the types its type set admits and the methods it requires mention.
+func constraintTypeSet(pkg *types.Package, constraint types.Type) types.Type {
+	if named, ok := types.Unalias(constraint).(*types.Named); ok && named.Obj().Pkg() == pkg && !named.Obj().Exported() {
+		return named.Underlying()
+	}
+	return constraint
+}
+
+// unexportedTypesIn returns the names of the unexported named types of pkg
+// that t mentions without passing through the underlying type of another
+// named type, which is that type's own declaration to answer for.
+func unexportedTypesIn(pkg *types.Package, t types.Type) []string {
+	var names []string
+	var walk func(types.Type)
+	walk = func(t types.Type) {
+		switch t := types.Unalias(t).(type) {
+		case *types.Named:
+			if obj := t.Obj(); obj.Pkg() == pkg && !obj.Exported() {
+				names = append(names, obj.Name())
+				return
+			}
+			for arg := range t.TypeArgs().Types() {
+				walk(arg)
+			}
+		case *types.Pointer:
+			walk(t.Elem())
+		case *types.Slice:
+			walk(t.Elem())
+		case *types.Array:
+			walk(t.Elem())
+		case *types.Chan:
+			walk(t.Elem())
+		case *types.Map:
+			walk(t.Key())
+			walk(t.Elem())
+		case *types.Signature:
+			for tp := range t.TypeParams().TypeParams() {
+				walk(constraintTypeSet(pkg, tp.Constraint()))
+			}
+			for v := range t.Params().Variables() {
+				walk(v.Type())
+			}
+			for v := range t.Results().Variables() {
+				walk(v.Type())
+			}
+		case *types.Struct:
+			for field := range promotedFields(t, map[*types.Struct]bool{}) {
+				walk(field.Type())
+			}
+		case *types.Interface:
+			for method := range t.ExplicitMethods() {
+				if method.Exported() {
+					walk(method.Type())
+				}
+			}
+			for embedded := range t.EmbeddedTypes() {
+				walk(embedded)
+			}
+		case *types.Union:
+			for term := range t.Terms() {
+				walk(term.Type())
+			}
+		}
+	}
+	walk(t)
+	slices.Sort(names)
+	return slices.Compact(names)
 }

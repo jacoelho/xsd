@@ -495,6 +495,136 @@ func main() { _ = c.CommandOnly() }
 	}
 }
 
+func TestUnexportedSurfaceTypeClassification(t *testing.T) {
+	t.Parallel()
+	const src = `package p
+
+type ElementFrameRead struct {
+	Content contentState
+	width   widthState
+}
+
+type contentState int
+
+type widthState int
+
+func (ElementFrameRead) State() methodState { return 0 }
+
+type methodState int
+
+type Outer struct {
+	promoted
+	Named
+}
+
+type promoted struct{ Inner innerState }
+
+func (promoted) Via() viaState { return 0 }
+
+type innerState int
+
+type viaState int
+
+type Named struct{ Own int }
+
+func New() result { return 0 }
+
+type result int
+
+func Take(argument) {}
+
+type argument int
+
+var Default varState
+
+type varState int
+
+const Typed constState = 1
+
+type constState int
+
+type Alias = aliased
+
+type aliased int
+
+type Defined []element
+
+type element int
+
+type Reader interface{ Read() readState }
+
+type readState int
+
+type Generic[T any] struct{ Value T }
+
+func Wrap() Generic[typeArgument] { return Generic[typeArgument]{} }
+
+type typeArgument int
+
+type Pair map[string]*[]chan pairState
+
+type pairState int
+
+type Sealed interface{ sealed() sealedState }
+
+type sealedState int
+
+func (hiddenReceiver) Exposed() hiddenResult { return 0 }
+
+type hiddenReceiver struct{ Field hiddenField }
+
+type hiddenResult int
+
+type hiddenField int
+
+func Text[T byteText](T) bool { return false }
+
+type byteText interface{ ~string | ~[]byte }
+
+func Admits[T admitted](T) {}
+
+type admitted interface{ ~string | admittedState }
+
+type admittedState int
+
+func internal() result { return 0 }
+
+func Body() int {
+	var r result
+	return int(r)
+}
+`
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, "p.go", src, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pkg, err := (&types.Config{}).Check("m/internal/p", fset, []*ast.File{file}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := unexportedSurfaceTypes(fset, pkg)
+	want := []string{
+		"p.go:85:6: m/internal/p.Admits names unexported type m/internal/p.admittedState",
+		"p.go:47:6: m/internal/p.Alias names unexported type m/internal/p.aliased",
+		"p.go:39:5: m/internal/p.Default names unexported type m/internal/p.varState",
+		"p.go:51:6: m/internal/p.Defined names unexported type m/internal/p.element",
+		"p.go:4:2: m/internal/p.ElementFrameRead.Content names unexported type m/internal/p.contentState",
+		"p.go:12:25: m/internal/p.ElementFrameRead.State names unexported type m/internal/p.methodState",
+		"p.go:31:6: m/internal/p.New names unexported type m/internal/p.result",
+		"p.go:21:23: m/internal/p.Outer.Inner names unexported type m/internal/p.innerState",
+		"p.go:23:17: m/internal/p.Outer.Via names unexported type m/internal/p.viaState",
+		"p.go:65:6: m/internal/p.Pair names unexported type m/internal/p.pairState",
+		"p.go:55:24: m/internal/p.Reader.Read names unexported type m/internal/p.readState",
+		"p.go:35:6: m/internal/p.Take names unexported type m/internal/p.argument",
+		"p.go:43:7: m/internal/p.Typed names unexported type m/internal/p.constState",
+		"p.go:61:6: m/internal/p.Wrap names unexported type m/internal/p.typeArgument",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("report =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
 // fixtureImporter imports the packages a fixture has type-checked, and every
 // other path from the standard library.
 type fixtureImporter struct {
