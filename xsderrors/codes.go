@@ -63,8 +63,9 @@ const (
 	CodeUnsupportedXSD11 Code = "unsupported.xsd_1_1"
 	CodeValidationXML    Code = "validation.xml"
 	// CodeValidationRead reports that the caller's instance reader returned an
-	// error other than io.EOF itself or was nil; the document was not assessed. Cause errors from the reader are
-	// preserved for errors.Is. It is inconclusive, never a validity result.
+	// error other than io.EOF itself or was nil; the document was not assessed.
+	// Cause errors from the reader are preserved for errors.Is. It is
+	// inconclusive, never a validity result.
 	CodeValidationRead      Code = "validation.read"
 	CodeValidationRoot      Code = "validation.root"
 	CodeValidationElement   Code = "validation.element"
@@ -78,8 +79,8 @@ const (
 	CodeValidationOption    Code = "validation.option"
 	// CodeValidationSession reports a receiver that cannot run the call: a
 	// Session already validating another document, or an Engine or Session
-	// that Compile, CompileWithOptions or Engine.NewSession did not create. The document was not
-	// read. It is inconclusive, never a validity result.
+	// that Compile, CompileWithOptions or Engine.NewSession did not create. The
+	// document was not read. It is inconclusive, never a validity result.
 	CodeValidationSession Code = "validation.session"
 	CodeValidationLimit   Code = "validation.limit"
 	CodeInternalInvariant Code = "internal.invariant"

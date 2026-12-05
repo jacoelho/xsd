@@ -72,14 +72,16 @@ type Session struct {
 
 // Validate validates one XML instance document.
 // A nil r, and an error returned by r other than io.EOF itself (an error
-// wrapping io.EOF included), are reported as [xsderrors.CodeValidationRead], with the cause preserved for errors.Is.
+// wrapping io.EOF included), are reported as [xsderrors.CodeValidationRead],
+// with the cause preserved for errors.Is.
 func (e *Engine) Validate(r io.Reader) error {
 	return e.ValidateWithOptions(r, ValidateOptions{})
 }
 
 // ValidateWithOptions validates one XML instance document with options.
 // A nil r, and an error returned by r other than io.EOF itself (an error
-// wrapping io.EOF included), are reported as [xsderrors.CodeValidationRead], with the cause preserved for errors.Is.
+// wrapping io.EOF included), are reported as [xsderrors.CodeValidationRead],
+// with the cause preserved for errors.Is.
 func (e *Engine) ValidateWithOptions(r io.Reader, opts ValidateOptions) error {
 	var pool *validate.SessionPool
 	if e != nil {
@@ -107,7 +109,8 @@ func (e *Engine) NewSession(opts ValidateOptions) (*Session, error) {
 // before returning and may retain bounded scratch buffers and string caches for
 // reuse.
 // A nil r, and an error returned by r other than io.EOF itself (an error
-// wrapping io.EOF included), are reported as [xsderrors.CodeValidationRead], with the cause preserved for errors.Is.
+// wrapping io.EOF included), are reported as [xsderrors.CodeValidationRead],
+// with the cause preserved for errors.Is.
 func (s *Session) Validate(r io.Reader) error {
 	if s == nil {
 		return (*validate.Session)(nil).Validate(r)
