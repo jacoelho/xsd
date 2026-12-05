@@ -117,10 +117,12 @@ func parseScalarAtomic(out *parsedValue, kind primitiveKind, normalized string, 
 		out.atom.boolean = v
 		return err
 	case primitiveDecimal:
-		v, err := parseDecimalValue(normalized)
-		if needs.has(primitiveNeedCanonical) && err == nil {
-			v.canonical = v.canonicalText()
-			v.integerCanonical = v.integerCanonicalText()
+		var v decimalValue
+		var err error
+		if needs.has(primitiveNeedCanonical) {
+			v, err = parseDecimalCanonical(normalized)
+		} else {
+			v, err = parseDecimalValue(normalized)
 		}
 		out.atom.decimal = v
 		return err
