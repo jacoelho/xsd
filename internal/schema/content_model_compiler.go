@@ -440,7 +440,7 @@ func (c *contentModelCompiler) executionGroup(parent modelKind, p contentParticl
 	if !ok {
 		return contentModelNode{}, false, xsderrors.InternalInvariant("execution particle references missing content model", nil)
 	}
-	return child, child.Occurs.IsExactlyOne() && child.Kind == parent, nil
+	return child, child.Kind == parent, nil
 }
 
 // executionParticle collapses representable singleton repetitions only in the
@@ -1071,7 +1071,7 @@ func (c *contentModelCompiler) choiceWithoutBranches(p contentParticle) (empty, 
 	if model.Kind != modelChoice || len(model.Particles) != 0 {
 		return false, false, nil
 	}
-	return true, p.Occurs.Min == 0 || model.Occurs.Min == 0, nil
+	return true, p.Occurs.Min == 0, nil
 }
 
 // withoutEmptyChoices returns the edges of s whose particles are not choices
