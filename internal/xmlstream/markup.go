@@ -93,26 +93,26 @@ func (p *parser) scanMarkupRuneSlow(first byte) error {
 }
 
 func (p *parser) readDirectiveMarkup(first byte, line, col int) (bool, error) {
-	p.directive = p.directive[:0]
-	if err := p.appendTokenByte(&p.directive, first); err != nil {
+	p.declaration = p.declaration[:0]
+	if err := p.appendTokenByte(&p.declaration, first); err != nil {
 		return false, err
 	}
 	if err := p.readDirectivePrefix(); err != nil {
 		return false, err
 	}
-	if !isDOCTYPEDeclaration(p.directive) {
+	if !isDOCTYPEDeclaration(p.declaration) {
 		return false, errInvalidMarkupDeclaration
 	}
 	return false, positionedParserError(errUnsupportedDTD, line, col)
 }
 
 func (p *parser) readDirectivePrefix() error {
-	for len(p.directive) <= len(doctypeDirective) {
+	for len(p.declaration) <= len(doctypeDirective) {
 		next, err := p.br.readByte()
 		if err != nil {
 			return streamSyntaxError("unexpected EOF in markup declaration", err)
 		}
-		if err := p.appendTokenByte(&p.directive, next); err != nil {
+		if err := p.appendTokenByte(&p.declaration, next); err != nil {
 			return err
 		}
 	}

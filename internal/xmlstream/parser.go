@@ -18,7 +18,7 @@ type parser struct {
 	attrValueBuf     []byte
 	entityBuf        []byte
 	textBuf          []byte
-	directive        []byte
+	declaration      []byte
 	br               byteStream
 	cdataChunkOffset int
 	// maxAttrs is the attribute bound of one start tag, from attributeBound.
@@ -103,7 +103,7 @@ func (p *parser) resetBuffers() {
 	p.attrValueBuf = resetRetainedBytes(p.attrValueBuf)
 	p.entityBuf = resetRetainedBytes(p.entityBuf)
 	p.textBuf = resetRetainedBytes(p.textBuf)
-	p.directive = resetRetainedBytes(p.directive)
+	p.declaration = resetRetainedBytes(p.declaration)
 	p.attrs = resetRetainedSlice(p.attrs)
 }
 
