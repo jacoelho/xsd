@@ -59,9 +59,9 @@ func (s Source) openSourceInput(maxBytes int64) (*Input, ReadResult) {
 // maxBytes. An in-memory source longer than maxBytes is refused unread:
 // LimitExceeded is set and Bytes is zero. Together Bytes and Digest are the
 // content identity callers compare across reopenings; equality relies on
-// SHA-256 collision resistance, not an exact byte comparison. Err holds only what the source's opener,
-// reader and closer returned; crossing maxBytes sets LimitExceeded and is not
-// an error of the source.
+// SHA-256 collision resistance, not an exact byte comparison. Err holds only
+// what the source's opener, reader and closer returned; crossing maxBytes sets
+// LimitExceeded and is not an error of the source.
 type ReadResult struct {
 	Err           error
 	Bytes         int64
