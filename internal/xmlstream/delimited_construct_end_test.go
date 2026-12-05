@@ -29,6 +29,8 @@ func TestDelimitedConstructsFailAtTheirFirstImpossibleByte(t *testing.T) {
 		{construct: "character reference", input: "<r>&#65<" + filler, column: 8},
 		{construct: "comment opening", input: "<r><!-" + filler, column: 7},
 		{construct: "CDATA section keyword", input: "<r><![CDATA" + filler, column: 12},
+		{construct: "markup declaration keyword", input: "<!X" + filler, column: 3},
+		{construct: "DOCTYPE keyword", input: "<!DOCX" + filler, column: 6},
 		{construct: "processing instruction target", input: "<r><?p<" + filler, column: 7},
 		{construct: "XML declaration", input: "<?xml version=\"1.0\"><r>" + filler, column: 20},
 	} {
