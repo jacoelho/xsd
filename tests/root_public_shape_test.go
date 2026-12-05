@@ -19,7 +19,7 @@ var rootFacadeTestFiles = []string{
 	"compile_test.go",
 	"engine_benchmark_test.go",
 	"external_api_smoke_test.go",
-	"public_api_test.go",
+	"public_diagnostic_types_test.go",
 	"session_ownership_benchmark_test.go",
 	"session_test.go",
 	"source_test.go",
