@@ -1377,8 +1377,9 @@ instance validation, and formatting share one `Reader` contract:
   The token carries its kind, position and source span and no payload; the
   formatter renders it from the span.
 - A construct ends at the first byte it cannot hold. A name, a reference, a
-  processing instruction target, the XML declaration, a tag after its name,
-  and an attribute value fail at the first byte that cannot be in them, and
+  processing instruction target, the XML declaration, the keyword of a
+  markup declaration or CDATA section, a tag after its name, and an
+  attribute value fail at the first byte that cannot be in them, and
   the reader consumes that byte so the failure is positioned at it; a missing
   closing delimiter never makes the reader read on into the document and
   report a limit far from the defect. The failure first in byte order wins:

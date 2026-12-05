@@ -55,3 +55,44 @@ func TestDOCTYPERejectionReturnsNoToken(t *testing.T) {
 		t.Fatalf("Next() = %v, %v; want no token and an error", tok, err)
 	}
 }
+
+func TestDOCTYPEIsUnsupportedWhateverTheTokenLimit(t *testing.T) {
+	t.Parallel()
+	var reader Reader
+	defer reader.Detach()
+	if err := reader.Reset(strings.NewReader("<!DOCTYPE r><r/>"), Config{Limits: Limits{MaxTokenBytes: 1}}); err != nil {
+		t.Fatal(err)
+	}
+	err := drainReader(&reader)
+	if feature, ok := UnsupportedFeatureOf(err); !ok || feature != UnsupportedDTD {
+		t.Fatalf("UnsupportedFeatureOf(%v) = %v, %t; want UnsupportedDTD", err, feature, ok)
+	}
+}
+
+func TestMarkupDeclarationEndsAtFirstByteNoDOCTYPEHolds(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		name, input  string
+		line, column int
+	}{
+		{name: "first byte", input: "<r/><!X", line: 1, column: 7},
+		{name: "inside the keyword", input: "<r/><!DOCX r>", line: 1, column: 10},
+		{name: "after the keyword", input: "<r/><!DOCTYPEr>", line: 1, column: 14},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			var reader Reader
+			defer reader.Detach()
+			if err := reader.Reset(strings.NewReader(test.input), Config{}); err != nil {
+				t.Fatal(err)
+			}
+			err := drainReader(&reader)
+			if !errors.Is(err, errInvalidMarkupDeclaration) {
+				t.Fatalf("error = %v, want an invalid markup declaration", err)
+			}
+			if line, column := reader.ErrorPos(err); line != test.line || column != test.column {
+				t.Errorf("ErrorPos = %d:%d, want %d:%d", line, column, test.line, test.column)
+			}
+		})
+	}
+}
