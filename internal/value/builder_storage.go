@@ -30,17 +30,6 @@ func typeSpecStorage(spec TypeSpec) (uint64, bool) {
 	return estimate.total, true
 }
 
-func typeSlotStorage(slots int) (uint64, bool) {
-	if slots < 0 {
-		return 0, false
-	}
-	count := uint64(slots)
-	if count != 0 && typeStorageBase > ^uint64(0)/count {
-		return 0, false
-	}
-	return count * typeStorageBase, true
-}
-
 type storageEstimate struct {
 	total uint64
 }
