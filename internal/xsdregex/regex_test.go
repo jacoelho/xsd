@@ -564,8 +564,8 @@ func TestParserCachesRepeatedSetEscapes(t *testing.T) {
 	if !sharesRangeStorage(root.children[2].set, root.children[3].set) {
 		t.Fatal("repeated shorthand escapes did not share immutable ranges")
 	}
-	if len(p.categorySets.values) != 1 || len(p.simpleSets) != 1 {
-		t.Fatalf("cache entries = categories %d, shorthands %d; want one each", len(p.categorySets.values), len(p.simpleSets))
+	if len(p.escapeSets) != 2 {
+		t.Fatalf("escape cache entries = %d, want one category and one shorthand", len(p.escapeSets))
 	}
 }
 
@@ -608,8 +608,8 @@ func TestParserCategoryCacheCoversClosedVocabulary(t *testing.T) {
 	if !sharesRangeStorage(root.children[firstPositiveL].set, root.children[len(names)+2].set) {
 		t.Fatal("positive category cache evicted a valid key")
 	}
-	if len(p.categorySets.values) != len(names)+1 {
-		t.Fatalf("category cache entries = %d, want %d", len(p.categorySets.values), len(names)+1)
+	if len(p.escapeSets) != len(names)+1 {
+		t.Fatalf("escape cache entries = %d, want %d", len(p.escapeSets), len(names)+1)
 	}
 }
 
