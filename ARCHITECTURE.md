@@ -703,7 +703,9 @@ evaluates facets, or defines value equality. `internal/validate` evaluates an
 XSI attribute through the simple type its intrinsic declaration carries; it
 splits a schema-location hint into items itself, because each item is a
 separate evaluation with its own work budget and diagnostic, and composes the
-list key with `ListIdentityKey`. Fixed-grammar boolean syntax in
+list's identity key and identity text length from the item values with
+`ListIdentity`, the one owner of list identity composition, which list
+evaluation uses too. Fixed-grammar boolean syntax in
 schema documents and `xsi:nil` is parsed with `ParseBooleanValue`; only
 `minOccurs`/`maxOccurs` and facet integer arguments are parsed by their syntax
 owner, `internal/schema`, because no value-owned parser exists for them.

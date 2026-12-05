@@ -216,41 +216,12 @@ func (e *xsiEvaluation) checkSchemaLocationHint(lexical string) error {
 // with its own work budget: no limit counts hint items, and
 // MaxInstanceTokenBytes bounds the attribute.
 func (e *xsiEvaluation) value(typ schema.SimpleTypeID, lexical string, needs value.Needs) (xsiValue, error) {
-	item, isList := e.rt.ValueProgram().ListItem(typ)
-	if !isList {
-		return e.atom(typ, lexical, needs)
+	if item, isList := e.rt.ValueProgram().ListItem(typ); isList {
+		return e.list(item, lexical, needs)
 	}
-	var (
-		keys      []string
-		textBytes int
-	)
-	for field := range lex.XMLFieldsSeq(lexical) {
-		v, err := e.atom(item, field, needs)
-		if err != nil || v.invalid {
-			return v, err
-		}
-		if !needs.Has(value.NeedIdentity) {
-			continue
-		}
-		if len(keys) != 0 {
-			textBytes++
-		}
-		textBytes += v.textBytes
-		keys = append(keys, v.key)
-	}
-	if !needs.Has(value.NeedIdentity) {
-		return xsiValue{}, nil
-	}
-	return xsiValue{key: value.ListIdentityKey(keys), textBytes: textBytes}, nil
-}
-
-func (e *xsiEvaluation) atom(typ schema.SimpleTypeID, lexical string, needs value.Needs) (xsiValue, error) {
-	v, err := e.rt.ValueProgram().Validate(typ, lexical, e.resolver, needs, e.eval, e.scratch)
-	if err != nil {
-		if terminalErr := terminalValueError(e.ctx, err, e.eval); terminalErr != nil {
-			return xsiValue{}, terminalErr
-		}
-		return xsiValue{invalidItem: lexical, invalid: true}, nil
+	v, valid, err := e.evaluate(typ, lexical, needs)
+	if err != nil || !valid {
+		return invalidXSIValue(lexical, err)
 	}
 	if !needs.Has(value.NeedIdentity) {
 		return xsiValue{}, nil
@@ -259,4 +230,44 @@ func (e *xsiEvaluation) atom(typ schema.SimpleTypeID, lexical string, needs valu
 		return xsiValue{}, xsderrors.InternalInvariant("XSI attribute value has no identity", nil)
 	}
 	return xsiValue{key: v.IdentityKey(), textBytes: v.IdentityTextBytes()}, nil
+}
+
+func (e *xsiEvaluation) list(item schema.SimpleTypeID, lexical string, needs value.Needs) (xsiValue, error) {
+	var identity value.ListIdentity
+	for field := range lex.XMLFieldsSeq(lexical) {
+		v, valid, err := e.evaluate(item, field, needs)
+		if err != nil || !valid {
+			return invalidXSIValue(field, err)
+		}
+		if !needs.Has(value.NeedIdentity) {
+			continue
+		}
+		if err := identity.Append(v); err != nil {
+			return xsiValue{}, err
+		}
+	}
+	if !needs.Has(value.NeedIdentity) {
+		return xsiValue{}, nil
+	}
+	return xsiValue{key: identity.Key(), textBytes: identity.TextBytes()}, nil
+}
+
+// invalidXSIValue returns the verdict on an item that failed evaluation:
+// not valid, or err when the failure ends the document.
+func invalidXSIValue(item string, err error) (xsiValue, error) {
+	if err != nil {
+		return xsiValue{}, err
+	}
+	return xsiValue{invalidItem: item, invalid: true}, nil
+}
+
+// evaluate validates lexical in typ. valid is false, with no error, for a
+// value that is not valid; the error reports a failure that ends the
+// document.
+func (e *xsiEvaluation) evaluate(typ schema.SimpleTypeID, lexical string, needs value.Needs) (v value.Value, valid bool, err error) {
+	v, err = e.rt.ValueProgram().Validate(typ, lexical, e.resolver, needs, e.eval, e.scratch)
+	if err != nil {
+		return value.Value{}, false, terminalValueError(e.ctx, err, e.eval)
+	}
+	return v, true, nil
 }

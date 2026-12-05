@@ -249,7 +249,7 @@ func floatPolicyFixtures(tb testing.TB) []floatPolicyFixture {
 		item := entry.kind
 		list := completeFloatPolicyType(tb, builder, typeText{Base: value.NoType, ListItem: item})
 		union := completeFloatPolicyType(tb, builder, typeText{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{decimal, item}})
-		lists = append(lists, floatPolicyRow{id: list, input: "1 1.5", canonical: "1.0E0 1.5E0", identity: value.ListIdentityKey([]string{entry.prefix + "1.0E0", entry.prefix + "1.5E0"})})
+		lists = append(lists, floatPolicyRow{id: list, input: "1 1.5", canonical: "1.0E0 1.5E0", identity: "\xff\x1e7:" + entry.prefix + "1.0E0" + "7:" + entry.prefix + "1.5E0"})
 		unions = append(unions, floatPolicyRow{id: union, input: "1.5", canonical: "1.5E0", identity: entry.prefix + "1.5E0"})
 	}
 	composed, err := sealAll(builder)

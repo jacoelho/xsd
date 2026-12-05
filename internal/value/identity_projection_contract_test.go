@@ -2,10 +2,12 @@ package value_test
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/xsdregex"
+	"github.com/jacoelho/xsd/xsderrors"
 )
 
 func TestCompositeValueIdentityProjections(t *testing.T) {
@@ -45,13 +47,71 @@ func TestCompositeValueIdentityProjections(t *testing.T) {
 	}
 }
 
-func TestListIdentityUsesSharedFraming(t *testing.T) {
+func TestListIdentityComposesTheListOfItsItems(t *testing.T) {
+	limits := value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-	id, err := builder.Reserve()
+	integer, _ := value.BuiltinTypeByName("int")
+	list := func(item value.TypeID) value.TypeID {
+		t.Helper()
+		id, err := builder.Reserve()
+		if err != nil {
+			t.Fatalf("Reserve() error = %v", err)
+		}
+		if err := value.CompleteText(builder, id, value.TypeText{Base: value.NoType, ListItem: item}); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	uris, integers := list(value.BuiltinAnyURI), list(integer)
+	program, err := value.SealAll(builder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name      string
+		list      value.TypeID
+		item      value.TypeID
+		items     []string
+		textBytes int
+	}{
+		{name: "no items", list: uris, item: value.BuiltinAnyURI, textBytes: 0},
+		{name: "one item", list: uris, item: value.BuiltinAnyURI, items: []string{"urn:first"}, textBytes: 9},
+		{name: "two items", list: uris, item: value.BuiltinAnyURI, items: []string{"urn:first", "urn:second"}, textBytes: 20},
+		{name: "canonical items", list: integers, item: integer, items: []string{"+01", "-0", "300"}, textBytes: 7},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var composed value.ListIdentity
+			for _, lexical := range tc.items {
+				item, err := program.Validate(tc.item, lexical, value.Resolver{}, value.NeedIdentity, limits, new(value.Scratch))
+				if err != nil {
+					t.Fatalf("Validate(item %q) error = %v", lexical, err)
+				}
+				if err := composed.Append(item); err != nil {
+					t.Fatalf("Append(%q) error = %v", lexical, err)
+				}
+			}
+			whole, err := program.Validate(tc.list, strings.Join(tc.items, " "), value.Resolver{}, value.NeedIdentity, limits, new(value.Scratch))
+			if err != nil {
+				t.Fatalf("Validate(list) error = %v", err)
+			}
+			if composed.Key() != whole.IdentityKey() {
+				t.Errorf("Key() = %q, want the list value's IdentityKey %q", composed.Key(), whole.IdentityKey())
+			}
+			if composed.TextBytes() != tc.textBytes || whole.IdentityTextBytes() != tc.textBytes {
+				t.Errorf("TextBytes() = %d, list IdentityTextBytes = %d; want %d", composed.TextBytes(), whole.IdentityTextBytes(), tc.textBytes)
+			}
+		})
+	}
+}
+
+func TestListIdentityRejectsItemsAListDoesNotFrameAsAtoms(t *testing.T) {
+	limits := value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}
+	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
+	uris, err := builder.Reserve()
 	if err != nil {
 		t.Fatalf("Reserve() error = %v", err)
 	}
-	err = value.CompleteText(builder, id, value.TypeText{Base: value.NoType, ListItem: value.BuiltinAnyURI})
+	err = value.CompleteText(builder, uris, value.TypeText{Base: value.NoType, ListItem: value.BuiltinAnyURI})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,13 +119,32 @@ func TestListIdentityUsesSharedFraming(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := program.Validate(id, "urn:first urn:second", value.Resolver{}, value.NeedIdentity, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch))
-	if err != nil {
-		t.Fatal(err)
+	qname, _ := value.BuiltinTypeByName("QName")
+	resolve := value.Resolver{QName: func(string) (value.ExpandedName, bool) { return value.ExpandedName{Local: "local"}, true }}
+	validate := func(id value.TypeID, lexical string, resolver value.Resolver, needs value.Needs) value.Value {
+		t.Helper()
+		v, err := program.Validate(id, lexical, resolver, needs, limits, new(value.Scratch))
+		if err != nil {
+			t.Fatalf("Validate(%q) error = %v", lexical, err)
+		}
+		return v
 	}
-	want := value.ListIdentityKey([]string{value.PrimitiveIdentityKey(value.PrimitiveAnyURI, "urn:first"), value.PrimitiveIdentityKey(value.PrimitiveAnyURI, "urn:second")})
-	if got.IdentityKey() != want {
-		t.Fatalf("list identity=%q, want same framing as XSI list %q", got.IdentityKey(), want)
+	for _, tc := range []struct {
+		name string
+		item value.Value
+	}{
+		{name: "no identity", item: validate(value.BuiltinAnyURI, "urn:a", value.Resolver{}, 0)},
+		{name: "list", item: validate(uris, "urn:a", value.Resolver{}, value.NeedIdentity)},
+		{name: "QName", item: validate(qname, "local", resolve, value.NeedIdentity)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var composed value.ListIdentity
+			err := composed.Append(tc.item)
+			var xsdErr *xsderrors.Error
+			if !errors.As(err, &xsdErr) || xsdErr.Code() != xsderrors.CodeInternalInvariant {
+				t.Fatalf("Append() error = %v, want an internal invariant", err)
+			}
+		})
 	}
 }
 
