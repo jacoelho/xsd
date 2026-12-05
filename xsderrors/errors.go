@@ -12,9 +12,9 @@
 // chain; they are never unwrapped or replaced.
 //
 // A code decides its category: [Code.Category] reads the public catalog, and
-// [New] builds a diagnostic of that category. Both constructors take a message
-// and a cause, and the diagnostic they return unwraps to that cause, so
-// [errors.Is] and [errors.As] reach it.
+// [New] builds a diagnostic of that category. [New] and [InternalInvariant]
+// take a message and a cause, and the diagnostic they return unwraps to that
+// cause, so [errors.Is] and [errors.As] reach it.
 package xsderrors
 
 import (
