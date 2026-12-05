@@ -296,11 +296,17 @@ func (s *session) recoverAssessment(err error) error {
 	return s.recoverFailedAssessment(err)
 }
 
+// recoverFailedAssessment marks the current element invalid for an
+// assessment failure. Every caller assesses an open element: its character
+// data, its attributes after the start is committed, or its end before it is
+// popped.
 func (s *session) recoverFailedAssessment(err error) error {
 	if assessmentFailure(err) {
-		if current, ok := s.doc.current(); ok && current.mode == elementAssessed {
-			current.assessmentInvalid = true
+		current, ok := s.doc.current()
+		if !ok {
+			return xsderrors.InternalInvariant("element assessment failed with no open element", nil)
 		}
+		current.assessmentInvalid = true
 	}
 	return s.recover(err)
 }
