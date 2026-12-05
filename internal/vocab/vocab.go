@@ -22,6 +22,7 @@ const (
 	XMLAttrSpace = "space"
 	XMLNSPrefix  = "xmlns"
 
+	XMLValueDefault  = "default"
 	XMLValuePreserve = "preserve"
 )
 
@@ -85,7 +86,7 @@ const (
 	XSDAttrBase                 = "base" //nolint:goconst // XML and XSD names are separate namespace vocabulary.
 	XSDAttrBlock                = "block"
 	XSDAttrBlockDefault         = "blockDefault"
-	XSDAttrDefault              = "default"
+	XSDAttrDefault              = "default" //nolint:goconst // XML and XSD values are separate namespace vocabulary.
 	XSDAttrElementFormDefault   = "elementFormDefault"
 	XSDAttrFinal                = "final"
 	XSDAttrFinalDefault         = "finalDefault"

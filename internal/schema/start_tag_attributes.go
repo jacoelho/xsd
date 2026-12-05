@@ -59,14 +59,12 @@ func admitXMLAttribute(n *schemaSyntaxNode, attr schemaAttribute, values *admitt
 			return schemaCompileAt(n, xsderrors.CodeSchemaInvalidAttribute, "invalid xml:lang "+diagnostictext.Quote(attr.Value))
 		}
 	case vocab.XMLAttrSpace:
-		if attr.Value != xmlSpaceDefault && attr.Value != vocab.XMLValuePreserve {
+		if attr.Value != vocab.XMLValueDefault && attr.Value != vocab.XMLValuePreserve {
 			return schemaCompileAt(n, xsderrors.CodeSchemaInvalidAttribute, "invalid xml:space "+diagnostictext.Quote(attr.Value))
 		}
 	}
 	return nil
 }
-
-const xmlSpaceDefault = "default"
 
 func checkSchemaAttributeSyntax(n *schemaSyntaxNode, attr schemaAttribute, placement schemaElementPlacement, admitted startTagAttributes) error {
 	if !schemaElementAttributeAllowed(n.Name.Local, attr.Name.Local) {
