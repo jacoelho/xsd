@@ -61,13 +61,6 @@ type errorOutput struct {
 	Column  int              `json:"column,omitempty"`
 }
 
-// validationAdapter owns the worker-local schema cache. A cached engine is
-// valid only for the exact admitted XSD spelling used to compile it.
-type validationAdapter struct {
-	engine  *xsd.Engine
-	xsdText string
-}
-
 func formatXMLData(input string) formatResponse {
 	if input == "" {
 		return formatFailure("XML cannot be empty")
@@ -81,6 +74,13 @@ func formatXMLData(input string) formatResponse {
 		return formatFailure(err.Error())
 	}
 	return formatResponse{Status: statusOK, XML: out.String()}
+}
+
+// validationAdapter owns the worker-local schema cache. A cached engine is
+// valid only for the exact admitted XSD spelling used to compile it.
+type validationAdapter struct {
+	engine  *xsd.Engine
+	xsdText string
 }
 
 func (a *validationAdapter) validateXMLData(xmlText, xsdText string) validateResponse {

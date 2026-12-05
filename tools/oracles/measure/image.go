@@ -24,6 +24,20 @@ const dockerCleanupTimeout = 30 * time.Second
 // a tag whose image a container still uses.
 const dockerForce = "--force"
 
+// printImage builds the image and prints its ID.
+func printImage(ctx context.Context) error {
+	inputs, err := readImageInputs(ctx, imageDir)
+	if err != nil {
+		return err
+	}
+	imageID, err := buildImage(ctx, imageDir, inputs)
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Println(imageID)
+	return err
+}
+
 // imageInput is one file of the oracle image's build context: its path as git
 // lists it and its bytes.
 type imageInput struct {
@@ -78,6 +92,27 @@ func imageDigest(inputs []imageInput) string {
 	return "sha256:" + hex.EncodeToString(h.Sum(nil))
 }
 
+// imageTag is the tag every build of the oracle image carries.
+const imageTag = "xsd-oracles:local"
+
+// buildImage builds the image from exactly inputs, sent as the build context
+// on standard input, tags it imageTag and returns its ID.
+func buildImage(ctx context.Context, dir string, inputs []imageInput) (string, error) {
+	buildCtx, err := buildContext(dir, inputs)
+	if err != nil {
+		return "", err
+	}
+	cmd := exec.CommandContext(ctx, "docker", "build", "--quiet", "--tag", imageTag, "-")
+	cmd.Stdin = bytes.NewReader(buildCtx)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		return "", fmt.Errorf("docker build: %w: %s", err, stderr.String())
+	}
+	return strings.TrimSuffix(string(out), "\n"), nil
+}
+
 // contextFileMode is the mode of every build context file. One fixed mode keeps
 // the image a function of the paths and bytes imageDigest covers; it is
 // executable so scripts run whatever their checkout mode.
@@ -104,41 +139,6 @@ func buildContext(dir string, inputs []imageInput) ([]byte, error) {
 		return nil, err
 	}
 	return buf.Bytes(), nil
-}
-
-// printImage builds the image and prints its ID.
-func printImage(ctx context.Context) error {
-	inputs, err := readImageInputs(ctx, imageDir)
-	if err != nil {
-		return err
-	}
-	imageID, err := buildImage(ctx, imageDir, inputs)
-	if err != nil {
-		return err
-	}
-	_, err = fmt.Println(imageID)
-	return err
-}
-
-// imageTag is the tag every build of the oracle image carries.
-const imageTag = "xsd-oracles:local"
-
-// buildImage builds the image from exactly inputs, sent as the build context
-// on standard input, tags it imageTag and returns its ID.
-func buildImage(ctx context.Context, dir string, inputs []imageInput) (string, error) {
-	buildCtx, err := buildContext(dir, inputs)
-	if err != nil {
-		return "", err
-	}
-	cmd := exec.CommandContext(ctx, "docker", "build", "--quiet", "--tag", imageTag, "-")
-	cmd.Stdin = bytes.NewReader(buildCtx)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
-	if err != nil {
-		return "", fmt.Errorf("docker build: %w: %s", err, stderr.String())
-	}
-	return strings.TrimSuffix(string(out), "\n"), nil
 }
 
 // tagSlots gives imageID one private tag per concurrent run. A container

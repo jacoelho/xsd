@@ -204,6 +204,32 @@ type Errors struct {
 	children []error
 }
 
+// NewErrors returns nil, the sole non-nil error, or an immutable [*Errors]
+// aggregate.
+func NewErrors(children ...error) error {
+	count := 0
+	var sole error
+	for _, child := range children {
+		if !isNilDiagnostic(child) {
+			count++
+			sole = child
+		}
+	}
+	switch count {
+	case 0:
+		return nil
+	case 1:
+		return sole
+	}
+	owned := make([]error, 0, count)
+	for _, child := range children {
+		if !isNilDiagnostic(child) {
+			owned = append(owned, child)
+		}
+	}
+	return &Errors{children: owned}
+}
+
 func (e *Errors) Error() string {
 	switch e.Len() {
 	case 0:
@@ -231,38 +257,12 @@ func (e *Errors) Len() int {
 	return len(e.children)
 }
 
-// At returns diagnostic index, or nil when index is out of range.
+// At returns the diagnostic at index, or nil when index is out of range.
 func (e *Errors) At(index int) error {
 	if index < 0 || index >= e.Len() {
 		return nil
 	}
 	return e.children[index]
-}
-
-// NewErrors returns nil, the sole non-nil error, or an immutable [*Errors]
-// aggregate.
-func NewErrors(children ...error) error {
-	count := 0
-	var sole error
-	for _, child := range children {
-		if !isNilDiagnostic(child) {
-			count++
-			sole = child
-		}
-	}
-	switch count {
-	case 0:
-		return nil
-	case 1:
-		return sole
-	}
-	owned := make([]error, 0, count)
-	for _, child := range children {
-		if !isNilDiagnostic(child) {
-			owned = append(owned, child)
-		}
-	}
-	return &Errors{children: owned}
 }
 
 // isNilDiagnostic is the single definition of an absent diagnostic described
