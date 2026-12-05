@@ -116,9 +116,6 @@ func (p *parser) readXMLDeclText(dst []byte) ([]byte, error) {
 			return nil, err
 		}
 		if done {
-			if err := validateXMLChars(dst); err != nil {
-				return nil, err
-			}
 			return dst, nil
 		}
 	}
