@@ -10,47 +10,6 @@ import (
 	"github.com/jacoelho/xsd/internal/vocab"
 )
 
-// admitByteOrderMark discards a UTF-8 byte order mark and rejects a UTF-16
-// one. The XML declaration is left to the parser.
-func (p *parser) admitByteOrderMark() error {
-	peek, err := p.initialXMLBytes()
-	if err != nil {
-		return err
-	}
-	if startsUTF16(peek) {
-		return errUnsupportedNonUTF8
-	}
-	return nil
-}
-
-func (p *parser) initialXMLBytes() ([]byte, error) {
-	peek, err := p.br.peekByteOrderMark()
-	if err != nil && !IsEOF(err) {
-		return nil, err
-	}
-	if !hasUTF8BOM(peek) {
-		return peek, nil
-	}
-	p.br.discardUTF8BOM()
-	peek, err = p.br.peekByteOrderMark()
-	if err != nil && !IsEOF(err) {
-		return nil, err
-	}
-	return peek, nil
-}
-
-const utf8BOMLen = 3
-
-// hasUTF8BOM reports whether buf begins with the UTF-8 byte order mark.
-func hasUTF8BOM(buf []byte) bool {
-	return len(buf) >= utf8BOMLen && buf[0] == 0xEF && buf[1] == 0xBB && buf[2] == 0xBF
-}
-
-func startsUTF16(peek []byte) bool {
-	return len(peek) >= 2 &&
-		(peek[0] == 0xFE && peek[1] == 0xFF || peek[0] == 0xFF && peek[1] == 0xFE)
-}
-
 // readXMLDeclContent reads a declaration after "<?xml" and its first
 // whitespace, through its "?>", failing at the first byte the declaration's
 // grammar does not admit. Only pseudo-attribute values are retained and

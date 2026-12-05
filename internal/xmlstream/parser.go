@@ -58,7 +58,7 @@ func (p *parser) reset(r io.Reader, names *nameCache, config Config) error {
 	p.atStart = true
 	p.emitCommentPI = config.EmitCommentPI
 	p.skipOrdinaryAttrValues = config.SkipOrdinaryAttrValues
-	if err := p.admitByteOrderMark(); err != nil {
+	if err := p.br.admitByteOrderMark(); err != nil {
 		p.detach()
 		return err
 	}

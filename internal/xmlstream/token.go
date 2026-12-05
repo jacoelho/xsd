@@ -32,7 +32,7 @@ type Token struct {
 	Data []byte
 	// StartOffset and EndOffset delimit the token's source bytes in the
 	// parser input: the bytes from StartOffset up to, not including,
-	// EndOffset.
+	// EndOffset. The end token of an empty element spans the element's tag.
 	StartOffset int
 	EndOffset   int
 	// Line and Column locate the token's first byte, both starting at 1;
