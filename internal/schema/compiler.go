@@ -487,7 +487,7 @@ func (c *compiler) validateComplexRestrictionModel(id complexTypeID) (err error)
 	}
 	baseID, ok := ct.Base.complexID()
 	if !ok {
-		return nil
+		return xsderrors.InternalInvariant("restricted complex type has a simple base", nil)
 	}
 	n := c.complexDefinitions[id].source.sourceNode()
 	if n == nil {

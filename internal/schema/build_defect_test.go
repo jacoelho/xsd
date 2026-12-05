@@ -354,6 +354,15 @@ func TestDerivationWalksReportMissingTypesAndCyclesAsInternalInvariants(t *testi
 	})
 }
 
+func TestComplexRestrictionCheckReportsASimpleBaseAsInternalInvariant(t *testing.T) {
+	t.Parallel()
+	c, _ := newEmptyComplexTypePublicationCompiler(t, buildDefectSchema)
+	derived := buildDefectComplexType(t, &c.rt, "Derived")
+	c.rt.ComplexTypes[derived].Derivation = derivationKindRestriction
+	c.rt.ComplexTypes[derived].Base = simpleRef(buildDefectSimpleType(t, &c.rt, "Code"))
+	expectDiagnostic(t, c.validateComplexRestrictionModel(derived), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
+}
+
 func buildDefectSimpleType(t *testing.T, rt *schemaBuild, local string) SimpleTypeID {
 	t.Helper()
 	name, ok := rt.Names.LookupQName("", local)
