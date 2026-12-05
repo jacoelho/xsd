@@ -1,0 +1,77 @@
+package lex
+
+import "testing"
+
+func TestXMLWhitespaceHelpers(t *testing.T) {
+	t.Parallel()
+
+	if got := TrimXMLWhitespace("\t\r a \n"); got != "a" {
+		t.Fatalf("TrimXMLWhitespace(string) = %q, want %q", got, "a")
+	}
+	if got := TrimXMLWhitespace("\u00a0a\u00a0"); got != "\u00a0a\u00a0" {
+		t.Fatalf("TrimXMLWhitespace(string) = %q, want NBSPs preserved", got)
+	}
+	if got := string(TrimXMLWhitespace([]byte("\t\r a \n"))); got != "a" {
+		t.Fatalf("TrimXMLWhitespace([]byte) = %q, want %q", got, "a")
+	}
+	byteTests := []struct {
+		name string
+		in   []byte
+		want bool
+	}{
+		{name: "empty", in: nil, want: true},
+		{name: "xml whitespace", in: []byte(" \t\r\n"), want: true},
+		{name: "text", in: []byte(" a "), want: false},
+		{name: "unicode space", in: []byte("\u00a0"), want: false},
+	}
+	for _, tt := range byteTests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := IsXMLWhitespaceBytes(tt.in); got != tt.want {
+				t.Fatalf("IsXMLWhitespaceBytes() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestXMLWhitespaceNormalization(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		in       string
+		replace  string
+		collapse string
+	}{
+		{name: "plain", in: "abc", replace: "abc", collapse: "abc"},
+		{name: "replace", in: "a\tb\nc\rd", replace: "a b c d", collapse: "a b c d"},
+		{name: "collapse", in: " \ta  b\n ", replace: "  a  b  ", collapse: "a b"},
+		{name: "unicode space", in: "a\u00a0 b", replace: "a\u00a0 b", collapse: "a\u00a0 b"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := ReplaceXMLWhitespace(tt.in); got != tt.replace {
+				t.Fatalf("ReplaceXMLWhitespace() = %q, want %q", got, tt.replace)
+			}
+			if got := CollapseXMLWhitespace(tt.in); got != tt.collapse {
+				t.Fatalf("CollapseXMLWhitespace() = %q, want %q", got, tt.collapse)
+			}
+		})
+	}
+}
+
+var collapsedSink string
+
+func TestCollapseXMLWhitespaceDoesNotCopyCollapsedInput(t *testing.T) {
+	for _, in := range []string{"a b", "a b c", "a\u00a0 b"} {
+		allocs := testing.AllocsPerRun(10, func() {
+			collapsedSink = CollapseXMLWhitespace(in)
+		})
+		if allocs != 0 || collapsedSink != in {
+			t.Fatalf("CollapseXMLWhitespace(%q) = %q with %v allocations, want the input with 0", in, collapsedSink, allocs)
+		}
+	}
+}

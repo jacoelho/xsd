@@ -1762,7 +1762,11 @@ Every packet follows these design rules:
   capabilities lives with the concept it operates on. A review finding on file
   layout is a file whose declarations serve two capabilities under this axis,
   or a file named for something it does not hold. Helper placement within a
-  capability and declaration order within a file are not findings.
+  capability and declaration order within a file are not findings. Test files
+  are named for the behavior or contract they exercise, not mirrored from
+  source files; a test file named for its package or a generic component that
+  holds several unrelated behaviors, or named for something it does not test,
+  is a finding.
 - Bound work, retained memory, queues, batches, recursion, retries,
   concurrency, and I/O at the admitting owner. Caches and projections remain
   reproducible from an explicit source and have bounded retention.
