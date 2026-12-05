@@ -120,14 +120,14 @@ func write(inv *corpus.Inventory, results map[string]runResult, kept []corpus.Ro
 		return err
 	}
 	for _, name := range slices.Sorted(maps.Keys(files)) {
-		if err := writeFile(filepath.Join("tests", filepath.FromSlash(name)), files[name]); err != nil {
+		if err := writeFile(filepath.Join("tests", name), files[name]); err != nil {
 			return err
 		}
 	}
 	if profileText == nil {
 		return nil
 	}
-	return writeFile(filepath.Join("tests", filepath.FromSlash(corpus.ProfilePath)), profileText)
+	return writeFile(filepath.Join("tests", corpus.ProfilePath), profileText)
 }
 
 // render returns the text of every observation file, keyed by path relative

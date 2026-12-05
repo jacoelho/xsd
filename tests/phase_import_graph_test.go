@@ -570,8 +570,8 @@ func productionLibraryGoFiles(t *testing.T, root string) []string {
 				if relErr != nil {
 					return relErr
 				}
-				if slices.Contains(testCommands, filepath.ToSlash(rel)) {
-					skipped[filepath.ToSlash(rel)] = true
+				if slices.Contains(testCommands, rel) {
+					skipped[rel] = true
 					return filepath.SkipDir
 				}
 				return nil

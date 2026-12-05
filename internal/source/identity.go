@@ -151,7 +151,7 @@ func absoluteLocalPath(path []byte, spelled string) (string, bool) {
 	if string(local) != name {
 		name = string(local)
 	}
-	return canonicalJoinedReference(name, 0).String(), true
+	return canonicalLocalReference(name, name).String(), true
 }
 
 // decodedLocalPath decodes path, a path in normal form, in place into the

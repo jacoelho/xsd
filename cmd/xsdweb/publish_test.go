@@ -47,7 +47,7 @@ func TestPublishWritesExactlyTheSite(t *testing.T) {
 			return err
 		}
 		data, err := os.ReadFile(path) //nolint:gosec // The path is under the test's own directory.
-		got[filepath.ToSlash(rel)] = string(data)
+		got[rel] = string(data)
 		return err
 	})
 	if err != nil {

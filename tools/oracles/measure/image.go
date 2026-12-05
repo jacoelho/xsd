@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"time"
 )
@@ -69,14 +68,14 @@ func readImageInputs(ctx context.Context) ([]imageInput, error) {
 }
 
 func readImageInput(name string) (imageInput, error) {
-	info, err := os.Lstat(filepath.FromSlash(name))
+	info, err := os.Lstat(name)
 	if err != nil {
 		return imageInput{}, err
 	}
 	if !info.Mode().IsRegular() {
 		return imageInput{}, fmt.Errorf("image input %s is not a regular file", name)
 	}
-	data, err := os.ReadFile(filepath.FromSlash(name))
+	data, err := os.ReadFile(name) //nolint:gosec // name is a file git tracks under imageDir.
 	if err != nil {
 		return imageInput{}, err
 	}

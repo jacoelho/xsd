@@ -335,7 +335,7 @@ func TestSchemaGraphXMLBaseAppliesAnyURIWhitespace(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			wantBase := filepath.Join("schemas", "sub") + string(filepath.Separator)
+			wantBase := filepath.Join("schemas", "sub") + "/"
 			var gotBase string
 			resolver := source.Resolver(func(base, location string) (source.Source, error) {
 				gotBase = base

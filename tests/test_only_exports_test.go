@@ -157,7 +157,7 @@ func TestInternalExportsHaveProductionUses(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		importPath := path.Join("github.com/jacoelho/xsd", filepath.ToSlash(rel))
+		importPath := path.Join("github.com/jacoelho/xsd", rel)
 		host, err := build.Default.ImportDir(dir, 0)
 		if err != nil {
 			t.Fatalf("%s: %v", dir, err)

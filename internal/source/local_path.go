@@ -2,7 +2,6 @@ package source
 
 import (
 	"bytes"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -137,7 +136,7 @@ func (n localNormalForm) unspelledBase(base fallbackBase, query string) fallback
 	name := localPathText{path: localDirectory(base.name())}
 	switch {
 	case n.absolute:
-		name = canonicalJoinedReference("/", 0)
+		name = canonicalLocalReference("/", "/")
 	case n.above > 0:
 		name = localReferenceAbove(name.path, n.above, nil, "")
 	}
@@ -167,9 +166,10 @@ func localReferenceAbove(dir string, above int, path []byte, spelled string) loc
 	}
 	levels := parents * len("../")
 	if normal := levels + len(path); kept == "" && len(spelled) >= normal && spellsParentSegments(spelled[:levels]) && spelled[levels:normal] == string(path) {
-		return canonicalJoinedReference(spelled[:normal], 0)
+		return canonicalLocalReference(spelled[:normal], spelled[:normal])
 	}
-	return canonicalJoinedReference(joinedLocalPath(kept, levels, path))
+	joined, start := joinedLocalPath(kept, levels, path)
+	return canonicalLocalReference(joined, joined[start:])
 }
 
 // joinedLocalPath returns, in one write, the text of path behind kept and
@@ -211,7 +211,7 @@ func directoryAbove(dir string, above int) (kept string, parents int) {
 		return "", above
 	}
 	root := 0
-	if os.IsPathSeparator(clean[0]) {
+	if clean[0] == '/' {
 		root = 1
 	}
 	end := len(clean)
@@ -243,41 +243,33 @@ func spellsParentSegments(text string) bool {
 // is empty when name holds no directory.
 func localDirectory(name string) string {
 	end := len(name)
-	for end > 0 && !os.IsPathSeparator(name[end-1]) {
+	for end > 0 && name[end-1] != '/' {
 		end--
 	}
 	return name[:end]
 }
 
-// localReferenceUnder returns the canonical local path that ref, a
-// slash-separated path that is not empty, names under dir as it is spelled.
+// localReferenceUnder returns the canonical local path that ref, a path that
+// is not empty, names under dir as it is spelled.
 // An absolute ref names itself.
 //
 // It joins into one string, which filepath.Clean copies only when it changes
 // it, so with what the caller writes of the result it allocates at most four
 // times the bytes of dir and ref, and once when they are clean.
 func localReferenceUnder(dir, ref string) localPathText {
-	if dir == "" || filepath.IsAbs(filepath.FromSlash(ref)) {
-		return canonicalJoinedReference(ref, 0)
+	if dir == "" || filepath.IsAbs(ref) {
+		return canonicalLocalReference(ref, ref)
 	}
-	separator := separatorAfter(dir)
-	return canonicalJoinedReference(dir+separator+ref, len(dir)+len(separator))
+	return canonicalLocalReference(dir+separatorAfter(dir)+ref, ref)
 }
 
 // separatorAfter returns the separator that joins a path to dir, which is
 // none when dir is empty or ends in one.
 func separatorAfter(dir string) string {
-	if dir == "" || os.IsPathSeparator(dir[len(dir)-1]) {
+	if dir == "" || dir[len(dir)-1] == '/' {
 		return ""
 	}
-	return string(filepath.Separator)
-}
-
-// canonicalJoinedReference canonicalizes joined, a slash-separated path whose
-// text from start is the reference that names it.
-func canonicalJoinedReference(joined string, start int) localPathText {
-	joined = filepath.FromSlash(joined)
-	return canonicalLocalReference(joined, joined[start:])
+	return "/"
 }
 
 // localPathText is a local path as the texts that spell it in order. They
@@ -304,19 +296,19 @@ func canonicalLocalPath(name string) string {
 
 // localNameMarker is the dot segment that keeps a relative path whose first
 // segment reads as a scheme a local name.
-const localNameMarker = "." + string(filepath.Separator)
+const localNameMarker = "./"
 
 // readsAsURI reports whether cleaned, a clean local path, needs the marker of
 // a local name: it is relative and its first segment reads as a scheme.
 func readsAsURI(cleaned string) bool {
-	return !filepath.IsAbs(cleaned) && uriref.HasScheme(filepath.ToSlash(cleaned))
+	return !filepath.IsAbs(cleaned) && uriref.HasScheme(cleaned)
 }
 
 // localNameMarkerBytes returns the length of the marker name starts with, and
 // zero unless a relative path follows it: that path names what name names.
 func localNameMarkerBytes(name string) int {
 	rest, marked := strings.CutPrefix(name, localNameMarker)
-	if !marked || rest == "" || os.IsPathSeparator(rest[0]) || filepath.IsAbs(rest) {
+	if !marked || rest == "" || rest[0] == '/' || filepath.IsAbs(rest) {
 		return 0
 	}
 	return len(localNameMarker)
@@ -353,13 +345,13 @@ func canonicalLocalName(name string) (canonical localPathText, end int) {
 // to that path to the one write of its caller.
 func canonicalLocalReference(name, spelling string) localPathText {
 	canonical, end := canonicalLocalName(name)
-	if !localPathNamesDirectory(spelling) || os.IsPathSeparator(canonical.path[len(canonical.path)-1]) {
+	if !localPathNamesDirectory(spelling) || canonical.path[len(canonical.path)-1] == '/' {
 		return canonical
 	}
-	if 0 < end && end < len(name) && os.IsPathSeparator(name[end]) {
+	if 0 < end && end < len(name) && name[end] == '/' {
 		canonical.path = name[end-len(canonical.path) : end+1]
 	} else {
-		canonical.directory = string(filepath.Separator)
+		canonical.directory = "/"
 	}
 	return canonical
 }
@@ -370,7 +362,7 @@ func localPathNamesDirectory(name string) bool {
 	if name == "" {
 		return false
 	}
-	if os.IsPathSeparator(name[len(name)-1]) {
+	if name[len(name)-1] == '/' {
 		return true
 	}
 	last := name[len(localDirectory(name)):]

@@ -126,7 +126,7 @@ func TestLoadObservationsRejectsBadRows(t *testing.T) {
 		{name: "schema verdict in an instance phase", rows: "project/a\ti\txerces\tschema-invalid\t\n", want: `schema verdict "schema-invalid" in instance phase "i"`},
 		{name: "field count", rows: "project/a\tschema\txerces\tvalid\n", want: "row has 4 fields, want 5"},
 		{name: "encoded file URI", rows: "project/a\tschema\txmlschema\tschema-invalid\tSchema URL: file:///home/u/xsd/tests/corpus/project/a%23b/schema.xsd\n", want: "an absolute path in its message"},
-		{name: "absolute corpus path", rows: "project/a\tschema\txerces\tschema-invalid\tC:\\src\\xsd/tests/corpus/project/a/schema.xsd: bad\n", want: "an absolute path in its message"},
+		{name: "absolute corpus path", rows: "project/a\tschema\txerces\tschema-invalid\t/src/xsd/tests/corpus/project/a/schema.xsd: bad\n", want: "an absolute path in its message"},
 		{name: "no final line break", rows: "project/a\tschema\txerces\tvalid\t", want: "does not end with a line break"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

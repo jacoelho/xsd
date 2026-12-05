@@ -8,7 +8,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"path/filepath"
 	"time"
 )
 
@@ -91,7 +90,7 @@ func (h assetHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	file, err := h.assets.Open(filepath.FromSlash(asset.name))
+	file, err := h.assets.Open(asset.name)
 	if err != nil {
 		http.NotFound(w, r)
 		return

@@ -93,7 +93,7 @@ func (w failingWriter) Write([]byte) (int, error) {
 func writeFiles(t *testing.T, dir string, files map[string]string) {
 	t.Helper()
 	for name, content := range files {
-		path := filepath.Join(dir, filepath.FromSlash(name))
+		path := filepath.Join(dir, name)
 		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 			t.Fatalf("MkdirAll(%s) error = %v", path, err)
 		}

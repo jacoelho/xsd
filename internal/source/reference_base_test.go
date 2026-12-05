@@ -143,7 +143,7 @@ func TestReferenceBasePreservesFallbackBackendSemantics(t *testing.T) {
 	t.Run("network authority does not recover local path", func(t *testing.T) {
 		t.Parallel()
 
-		root := filepath.Join(string(filepath.Separator), "tmp", "root.xsd")
+		root := filepath.Join("/", "tmp", "root.xsd")
 		base, err := Bytes(root, nil).ReferenceBase().WithXMLBase(mustURIReference(t, "//cdn.example/schemas/"))
 		if err != nil {
 			t.Fatal(err)
@@ -224,29 +224,29 @@ func TestReferenceBasePreservesChainedLocalDirectoryBase(t *testing.T) {
 	}{
 		{
 			name:      "empty reference",
-			base:      filepath.Join("schemas", "sub") + string(filepath.Separator),
-			wantBase:  filepath.Clean("schemas/sub") + string(filepath.Separator),
+			base:      filepath.Join("schemas", "sub") + "/",
+			wantBase:  filepath.Clean("schemas/sub") + "/",
 			wantChild: filepath.Clean("schemas/sub/child.xsd"),
 		},
 		{
 			name:      "trailing separator",
 			base:      "schemas/root.xsd",
 			reference: "sub/",
-			wantBase:  filepath.Clean("schemas/sub") + string(filepath.Separator),
+			wantBase:  filepath.Clean("schemas/sub") + "/",
 			wantChild: filepath.Clean("schemas/sub/child.xsd"),
 		},
 		{
 			name:      "terminal dot",
 			base:      "schemas/root.xsd",
 			reference: "sub/.",
-			wantBase:  filepath.Clean("schemas/sub") + string(filepath.Separator),
+			wantBase:  filepath.Clean("schemas/sub") + "/",
 			wantChild: filepath.Clean("schemas/sub/child.xsd"),
 		},
 		{
 			name:      "terminal parent",
 			base:      "schemas/sub/root.xsd",
 			reference: "..",
-			wantBase:  filepath.Clean("schemas") + string(filepath.Separator),
+			wantBase:  filepath.Clean("schemas") + "/",
 			wantChild: filepath.Clean("schemas/child.xsd"),
 		},
 	} {
@@ -274,11 +274,11 @@ func TestANestedXMLBaseComposesWithTheLocalPathOfItsResolverBase(t *testing.T) {
 		xmlBases []string
 		want     string
 	}{
-		{name: "schemas/root.xsd", xmlBases: []string{"./sub/", "x/"}, want: filepath.FromSlash("schemas/sub/x/")},
-		{name: "schemas/root.xsd", xmlBases: []string{"./sub/?q", "x/"}, want: filepath.FromSlash("schemas/sub/x/")},
-		{name: "schemas/root.xsd", xmlBases: []string{"./sub/.?q", "x.xsd?r"}, want: filepath.FromSlash("schemas/sub/x.xsd") + "?r"},
-		{name: "./a:b/root.xsd", xmlBases: []string{"sub/?q", "x/"}, want: filepath.FromSlash("./a:b/sub/x/")},
-		{name: "root.xsd", xmlBases: []string{"./a:b/..?q", "x/"}, want: filepath.FromSlash("x/")},
+		{name: "schemas/root.xsd", xmlBases: []string{"./sub/", "x/"}, want: "schemas/sub/x/"},
+		{name: "schemas/root.xsd", xmlBases: []string{"./sub/?q", "x/"}, want: "schemas/sub/x/"},
+		{name: "schemas/root.xsd", xmlBases: []string{"./sub/.?q", "x.xsd?r"}, want: "schemas/sub/x.xsd?r"},
+		{name: "./a:b/root.xsd", xmlBases: []string{"sub/?q", "x/"}, want: "./a:b/sub/x/"},
+		{name: "root.xsd", xmlBases: []string{"./a:b/..?q", "x/"}, want: "x/"},
 	} {
 		base := Bytes(tt.name, nil).ReferenceBase()
 		for _, xmlBase := range tt.xmlBases {

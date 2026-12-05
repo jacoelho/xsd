@@ -510,5 +510,5 @@ func schemaDocumentFiles(tc corpus.Case) []string {
 }
 
 func harnessFile(dir, name string) string {
-	return filepath.Join(dir, filepath.FromSlash(name))
+	return filepath.Join(dir, name)
 }

@@ -25,7 +25,7 @@ func TestValidateManifestCorpus(t *testing.T) {
 	t.Run("duplicate reference", func(t *testing.T) {
 		dir := t.TempDir()
 		name := "corpus/schema.xsd"
-		writeTestFile(t, filepath.Join(dir, filepath.FromSlash(name)), `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`)
+		writeTestFile(t, filepath.Join(dir, name), `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`)
 		m := corpus.Inventory{Cases: []corpus.Case{{
 			Schema: &corpus.Schema{Documents: []corpus.Document{{File: name}, {File: name}}},
 		}}}
@@ -49,7 +49,7 @@ func TestValidateManifestCorpus(t *testing.T) {
 				t.Fatal(err)
 			}
 			if tt.file != "" {
-				writeTestFile(t, filepath.Join(dir, filepath.FromSlash(tt.file)), "fixture")
+				writeTestFile(t, filepath.Join(dir, tt.file), "fixture")
 			}
 			var m corpus.Inventory
 			if tt.reference != "" {
@@ -106,7 +106,7 @@ func TestSchemaSourcesPreserveManifestRootOrder(t *testing.T) {
 func validateManifestCorpus(dir string, m corpus.Inventory) error {
 	references := make(map[string]struct{})
 	for _, name := range manifestFileNames(m) {
-		info, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(name)))
+		info, err := os.Lstat(filepath.Join(dir, name))
 		if err != nil {
 			return fmt.Errorf("manifest referenced file %q: %w", name, err)
 		}
@@ -128,7 +128,7 @@ func validateManifestCorpus(dir string, m corpus.Inventory) error {
 		if err != nil {
 			return err
 		}
-		name := filepath.ToSlash(rel)
+		name := rel
 		if _, ok := references[name]; !ok {
 			return fmt.Errorf("unreferenced corpus file %q", name)
 		}

@@ -45,9 +45,9 @@ func TestALocalReferenceNamesItsNormalFormUnderTheDirectoryOfItsBase(t *testing.
 
 func TestDirectoryAboveIsTheCleanPathOfADirectoryUnderItsParentSegments(t *testing.T) {
 	t.Parallel()
-	separator := string(filepath.Separator)
+	separator := "/"
 	for _, path := range absoluteSegmentPaths([]string{"a", "b", ".", "..", ""}, 4) {
-		for _, dir := range []string{filepath.FromSlash(path + "/"), filepath.FromSlash(path[len("/"):] + "/")} {
+		for _, dir := range []string{path + "/", path[len("/"):] + "/"} {
 			for above := range 6 {
 				want := filepath.Clean(dir + strings.Repeat(".."+separator, above))
 				kept, parents := directoryAbove(dir, above)

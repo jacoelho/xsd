@@ -50,8 +50,8 @@ func openSite(dir string) (*os.Root, error) {
 
 func validateAssets(assets *os.Root) error {
 	for _, asset := range webAssets {
-		path := filepath.Join(assets.Name(), filepath.FromSlash(asset.name))
-		info, err := assets.Lstat(filepath.FromSlash(asset.name))
+		path := filepath.Join(assets.Name(), asset.name)
+		info, err := assets.Lstat(asset.name)
 		if err != nil {
 			return fmt.Errorf("web asset %s is unavailable; run `make wasm`: %w", path, err)
 		}
