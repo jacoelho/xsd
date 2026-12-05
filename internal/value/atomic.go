@@ -307,3 +307,47 @@ func prepareBase64Canonical(binary *lexicalValue) {
 	binary.canonical = removeXMLWhitespace(binary.canonical)
 	binary.canonicalReady = true
 }
+
+// primitiveKind identifies one of the XSD 1.0 primitive datatype families.
+type primitiveKind uint8
+
+const (
+	// primitiveString is the xs:string primitive value space.
+	primitiveString primitiveKind = iota
+	// primitiveBoolean is the xs:boolean primitive value space.
+	primitiveBoolean
+	// primitiveDecimal is the xs:decimal primitive value space.
+	primitiveDecimal
+	// primitiveFloat is the xs:float primitive value space.
+	primitiveFloat
+	// primitiveDouble is the xs:double primitive value space.
+	primitiveDouble
+	// primitiveDuration is the xs:duration primitive value space.
+	primitiveDuration
+	// primitiveDateTime is the xs:dateTime primitive value space.
+	primitiveDateTime
+	// primitiveTime is the xs:time primitive value space.
+	primitiveTime
+	// primitiveDate is the xs:date primitive value space.
+	primitiveDate
+	// primitiveGYearMonth is the xs:gYearMonth primitive value space.
+	primitiveGYearMonth
+	// primitiveGYear is the xs:gYear primitive value space.
+	primitiveGYear
+	// primitiveGMonthDay is the xs:gMonthDay primitive value space.
+	primitiveGMonthDay
+	// primitiveGDay is the xs:gDay primitive value space.
+	primitiveGDay
+	// primitiveGMonth is the xs:gMonth primitive value space.
+	primitiveGMonth
+	// primitiveHexBinary is the xs:hexBinary primitive value space.
+	primitiveHexBinary
+	// primitiveBase64Binary is the xs:base64Binary primitive value space.
+	primitiveBase64Binary
+	// primitiveAnyURI is the xs:anyURI primitive value space.
+	primitiveAnyURI
+	// primitiveQName is the xs:QName primitive value space.
+	primitiveQName
+	// primitiveNotation is the xs:NOTATION primitive value space.
+	primitiveNotation
+)

@@ -1553,8 +1553,9 @@ Diagnostics flow:
    storage, and `xsderrors.Flatten` is the sole top-level presentation
    projection.
 
-   `internal/value/errors.go` owns value-validation message text, error
-   identities, and diagnostic formatting. Evaluators return cheap failure
+   `internal/value/errors.go` owns value-validation error identities and
+   failure text, and `internal/value/diagnostics.go` their diagnostic
+   formatting. Evaluators return cheap failure
    identities, and diagnostics are enriched only after the complete value has
    failed, because a rejected union member can be part of a successful path.
    Enrichment never replays QName/NOTATION resolvers or resets evaluation work.

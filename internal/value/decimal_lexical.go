@@ -4,23 +4,6 @@ import (
 	"cmp"
 )
 
-// rawEvaluationKind names the scanner that admits a type's values from
-// borrowed text. rawPlanNone leaves the type to the typed evaluator.
-type rawEvaluationKind uint8
-
-const (
-	rawPlanNone rawEvaluationKind = iota
-	rawPlanString
-	// rawPlanName scans a string type by its built-in name rule
-	// (validateNameLexicalBytes).
-	rawPlanName
-	rawPlanAnyURI
-	rawPlanPrimitive
-	rawPlanDecimal
-	rawPlanInteger
-	rawPlanNMTokens
-)
-
 const (
 	lowerBoundFacets = FacetMinInclusive | FacetMinExclusive
 	upperBoundFacets = FacetMaxInclusive | FacetMaxExclusive
@@ -277,4 +260,11 @@ func trimTrailingZeros[T byteText](raw T, start, end int) int {
 		end--
 	}
 	return end
+}
+
+func skipLeadingZeros[T byteText](s T, start, end int) int {
+	for start < end && s[start] == '0' {
+		start++
+	}
+	return start
 }

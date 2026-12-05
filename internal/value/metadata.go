@@ -77,32 +77,6 @@ func inputRequirements(t *typeDef, borrowedText bool) InputRequirements {
 	}
 }
 
-// scansBorrowedText reports whether evalBytes decides a value of t, an atomic
-// or list type, without the typed evaluator.
-func scansBorrowedText(t *typeDef) bool {
-	return t.facets.raw != rawPlanNone
-}
-
-// probesBorrowedText reports whether evalUnionBytes tries the members of
-// union t on borrowed text. A union that projects identity or carries a
-// facet goes to the typed evaluator, which keeps the selected member's value.
-func probesBorrowedText(t *typeDef) bool {
-	return t.carriers == 0 && t.facets.present == 0
-}
-
-// readsBorrowedText reports whether evalBytes decides a value of t, the type
-// being completed, without the typed evaluator. evalUnionBytes leaves a value
-// to the typed evaluator as soon as a member it tries does, and it tries the
-// first member for every value. That member is committed, so its answer is
-// stored.
-func (p *Program) readsBorrowedText(t *typeDef) bool {
-	if t.variety != Union {
-		return scansBorrowedText(t)
-	}
-	first, ok := p.typeDef(t.union[0])
-	return ok && probesBorrowedText(t) && first.inputs.BorrowedText
-}
-
 // TypeView returns the metadata of a completed builder type.
 func (b *Builder) TypeView(id TypeID) (TypeView, bool) {
 	t, ok := b.completedTypeDef(id)

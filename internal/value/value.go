@@ -120,6 +120,19 @@ func (v Value) Equal(other Value) bool {
 		v.namespaces.equal(other.namespaces)
 }
 
+// Needs selects optional projections in a validation result.
+type Needs uint8
+
+const (
+	// NeedCanonical requests the canonical lexical projection in a validation result.
+	NeedCanonical Needs = 1 << iota
+	// NeedIdentity requests the value-space identity projection.
+	NeedIdentity
+)
+
+// Has reports whether n includes any bit of want.
+func (n Needs) Has(want Needs) bool { return n&want != 0 }
+
 type valueFlags uint8
 
 const (
@@ -178,3 +191,19 @@ func (f valueFacts) withIdentity(kind primitiveKind, textBytes int) valueFacts {
 	length := min(uint64(textBytes), maxIdentityTextBytes)
 	return f | valueFacts(valueHasIdentity) | valueFacts(kind)<<valueFactsKindShift | valueFacts(length)<<valueFactsTextShift
 }
+
+// primitiveValueNeed reports which projections a primitive parser must
+// retain for the enclosing value evaluation.
+type primitiveValueNeed uint8
+
+const (
+	// primitiveNeedCanonical asks a primitive parser to retain canonical text.
+	primitiveNeedCanonical primitiveValueNeed = 1 << iota
+	// primitiveNeedLength asks a primitive parser to retain its length.
+	primitiveNeedLength
+	// primitiveNeedIdentity asks a primitive parser to retain identity data.
+	primitiveNeedIdentity
+)
+
+// has reports whether n includes any primitive projection of want.
+func (n primitiveValueNeed) has(want primitiveValueNeed) bool { return n&want != 0 }

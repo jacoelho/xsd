@@ -1,5 +1,46 @@
 package value
 
+// EnumerationLiteral is an enumeration facet value that a Builder admitted
+// against a restriction base (Builder.AdmitEnumeration). Only Complete of a
+// restriction of that base, on that builder, accepts it, in any number of
+// restrictions. The zero value was admitted against nothing.
+type EnumerationLiteral struct {
+	// canonical is the literal's canonical text, except that it names the
+	// namespace of a QName or NOTATION by reference (writeNameReference). It
+	// is also the equality key of a text literal: a non-list string, anyURI
+	// or base64Binary value.
+	canonical string
+	// longKey is enumerationKey's encoding of any other literal when it
+	// does not fit shortKey.
+	longKey      string
+	admission    literalAdmission
+	lexicalBytes int
+	listItems    uint32
+	// shortKey holds an encoding of at most enumerationInlineKeyBytes bytes,
+	// shortKeyBytes of them, so admitting such a literal allocates no key.
+	// newEnumerationGroup copies the short keys of a group into one string.
+	shortKey       [enumerationInlineKeyBytes]byte
+	shortKeyBytes  uint8
+	textKind       primitiveKind
+	text           bool
+	containsBase64 bool
+}
+
+// BoundLiteral is an ordered-bound facet value that a Builder admitted
+// against a restriction base for one facet (Builder.AdmitBound). Only
+// Complete of a restriction of that base, on that builder, accepts it, in any
+// number of restrictions and only in the field of that facet. The zero value
+// is an absent bound.
+type BoundLiteral struct {
+	// bound is the compiled bound, the record a completed type keeps as the
+	// effective bound of that side (compileBounds). Nothing writes it after
+	// admission, so every type that holds it shares it.
+	bound        *boundValue
+	admission    literalAdmission
+	lexicalBytes int
+	facet        FacetMask
+}
+
 // Validate parses one value against the completed portion of an incremental
 // builder. It is intended for compiler constraints before SealKeeping;
 // published callers use Program.Validate. Every call charges the builder's
@@ -249,4 +290,51 @@ func typeWithFacets(t *typeDef, checked facetProgram) typeDef {
 func restatesExclusiveBound(side sideBounds, literal *atomicValue) bool {
 	exclusive := side.ofKind(true)
 	return exclusive != nil && equalAtomic(literal, &exclusive.value)
+}
+
+// enumerationInlineKeyBytes is the longest value key an EnumerationLiteral
+// holds inline. It fits a decimal of 19 digits and a dateTime with a timezone
+// and microseconds.
+const enumerationInlineKeyBytes = 23
+
+// valueKeyBytes returns the length of the value key of a literal that is not
+// a text literal.
+func (l *EnumerationLiteral) valueKeyBytes() int {
+	return len(l.longKey) + int(l.shortKeyBytes)
+}
+
+// literalAdmission records which builder admitted a facet literal, against
+// which base, and how many Truncate calls the builder had run: a later
+// Truncate may have given the ID of a user base to another type.
+type literalAdmission struct {
+	builder     *Builder
+	base        TypeID
+	truncations uint32
+}
+
+// admission returns the record of a literal that b admits against base.
+func (b *Builder) admission(base TypeID) literalAdmission {
+	return literalAdmission{builder: b, base: base, truncations: b.truncations}
+}
+
+// admitted reports whether a is an admission by b against base that still
+// names the type it was admitted against.
+func (b *Builder) admitted(a literalAdmission, base TypeID) bool {
+	return a.builder == b && a.base == base && (base < BuiltinTypeCount || a.truncations == b.truncations)
+}
+
+// admittedLiterals reports whether b admitted every literal of spec against
+// spec.Base, each bound for the facet that holds it.
+func (b *Builder) admittedLiterals(spec TypeSpec) bool {
+	for _, bound := range spec.Facets.bounds() {
+		if bound.literal.bound != nil && (bound.literal.facet != bound.facet || !b.admitted(bound.literal.admission, spec.Base)) {
+			return false
+		}
+	}
+	for i := range spec.Facets.Enumeration {
+		if !b.admitted(spec.Facets.Enumeration[i].admission, spec.Base) {
+			return false
+		}
+	}
+	return true
 }

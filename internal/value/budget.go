@@ -7,6 +7,44 @@ import (
 	"github.com/jacoelho/xsd/internal/xsdregex"
 )
 
+// EvaluationLimits bound one top-level value evaluation. Every field must be
+// positive and PatternTotal must be non-nil with a positive limit; otherwise
+// evaluation returns ErrMetadata, even for programs without patterns.
+//
+// Work bounds type-graph traversal: each visited lexical value costs its byte
+// length plus one. PatternWork bounds regular-expression matching across all
+// pattern facets, list items and union attempts of the evaluation, in the
+// units documented on xsdregex.MatchOptions. Exhausting it yields
+// ErrPatternLimit. PatternTotal additionally bounds pattern work summed over
+// every evaluation that shares the account; exhausting it yields
+// ErrPatternTotalLimit.
+type EvaluationLimits struct {
+	PatternTotal *PatternAccount
+	Work         uint64
+	PatternWork  uint64
+}
+
+// PatternAccount is caller-owned pattern work shared by many top-level
+// evaluations. Program.Validate mutates it through the pointer in
+// EvaluationLimits; one account must not be used by concurrent evaluations,
+// and it must be passed by pointer from its owner at each call, never
+// snapshotted. A zero account has a zero limit and makes evaluation return
+// ErrMetadata.
+type PatternAccount struct{ limit, used uint64 }
+
+// Reset sets the account's limit and clears its usage.
+func (a *PatternAccount) Reset(limit uint64) {
+	a.limit, a.used = limit, 0
+}
+
+// Limit returns the account's limit; a nil account has none.
+func (a *PatternAccount) Limit() uint64 {
+	if a == nil {
+		return 0
+	}
+	return a.limit
+}
+
 // evaluationBudget is private to one top-level value evaluation. Its limits are
 // selected by the caller, while every nested visit shares the same usage.
 // Each visit charges its lexical byte length plus one against the traversal
