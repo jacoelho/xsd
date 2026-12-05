@@ -264,7 +264,7 @@ func (c *compiler) compileElementTypeAttribute(ctx *schemaSetDocument, n *schema
 	return simpleRef(missing), nil
 }
 
-func (c *compiler) validateElementValueConstraints(decl *elementDecl, n *schemaNode, unavailable []bool) error {
+func (c *compiler) validateElementValueConstraints(decl *elementDecl, n *schemaNode) error {
 	constraint := decl.ValueConstraint
 	if constraint == nil {
 		return nil
@@ -277,10 +277,11 @@ func (c *compiler) validateElementValueConstraints(decl *elementDecl, n *schemaN
 		decl.ValueConstraint = mixedContentConstraint(constraint)
 		return nil
 	}
-	if !validSimpleTypeID(simpleID, len(unavailable)) {
+	unavailable, ok := c.rt.unavailableSimpleType(simpleID)
+	if !ok {
 		return xsderrors.InternalInvariant("element value constraint references invalid simple type", nil)
 	}
-	if unavailable[simpleID] {
+	if unavailable {
 		decl.ValueConstraint = nil
 		return nil
 	}

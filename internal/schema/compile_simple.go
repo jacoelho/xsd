@@ -145,7 +145,7 @@ func (c *compiler) compileRestriction(ctx *schemaSetDocument, n *schemaNode, nam
 // restrictSimpleType derives a restriction step of baseID named name with the
 // facet children of parent. Errors are located at at.
 func (c *compiler) restrictSimpleType(parent, at *schemaNode, baseID SimpleTypeID, name QName) (simpleTypeDraft, error) {
-	if err := checkSimpleRestrictionBase(baseID, value.AnySimpleTypeID); err != nil {
+	if err := checkSimpleRestrictionBase(baseID); err != nil {
 		return simpleTypeDraft{}, withSchemaCompileLocation(at, err)
 	}
 	if err := checkSimpleTypeFinalAllows(c.rt.simpleTypeFinalMask(baseID), DerivationRestriction); err != nil {
@@ -446,8 +446,8 @@ func (c *compiler) chargeSimpleUnionMemberEntries(node *schemaNode, count int) e
 }
 
 // checkSimpleRestrictionBase rejects direct restriction of xs:anySimpleType.
-func checkSimpleRestrictionBase(baseID, anySimpleType SimpleTypeID) error {
-	if baseID == anySimpleType {
+func checkSimpleRestrictionBase(baseID SimpleTypeID) error {
+	if baseID == value.AnySimpleTypeID {
 		return xsderrors.New(xsderrors.CodeSchemaReference, "simple type cannot restrict xs:anySimpleType", nil)
 	}
 	return nil

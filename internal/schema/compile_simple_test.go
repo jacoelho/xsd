@@ -19,10 +19,10 @@ func testSimpleType(variety value.Variety, base SimpleTypeID, members ...SimpleT
 func TestCheckSimpleRestrictionBase(t *testing.T) {
 	t.Parallel()
 
-	if err := checkSimpleRestrictionBase(1, 0); err != nil {
+	if err := checkSimpleRestrictionBase(value.AnySimpleTypeID + 1); err != nil {
 		t.Fatalf("CheckSimpleRestrictionBase(non-anySimpleType) error = %v", err)
 	}
-	err := checkSimpleRestrictionBase(1, 1)
+	err := checkSimpleRestrictionBase(value.AnySimpleTypeID)
 	expectCompileDiagnostic(t, err, xsderrors.CodeSchemaReference, "simple type cannot restrict xs:anySimpleType")
 }
 
