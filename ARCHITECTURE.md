@@ -1244,12 +1244,6 @@ instance validation, and formatting share one `Reader` contract:
   exhaustive switch and own only the message text, so a new feature fails the
   `exhaustive` lint in each consumer instead of degrading to a syntax error.
   Format returns the reader's text.
-- Explicit no-op arms on closed enums are required by `exhaustive`
-  (`default-signifies-exhaustive: false`), in this package and every other;
-  a non-empty unknown-kind default returns a build defect or an internal
-  invariant, as a check that only corrupt build state can fail does
-  (`internal/schema`). An empty default in a switch is a no-op, and
-  `tests/empty_switch_default_test.go` rejects one.
 - The reader owns the closed limit classification (`Limit`, `LimitOf`:
   input bytes, token bytes, attributes, depth); there is no separate
   depth kind. The reader bounds the attribute records of one start tag by
@@ -1736,6 +1730,12 @@ Every packet follows these design rules:
 - Choose the smallest design satisfying current constraints. An abstraction
   must delete more complexity than it adds. Prefer small syntax duplication to
   false coupling; centralize duplicated policy and invariants.
+- Explicit no-op arms on closed enums are required by `exhaustive`
+  (`default-signifies-exhaustive: false`) in every package; a non-empty
+  unknown-kind default returns a build defect or an internal invariant, as a
+  check that only corrupt build state can fail does (`internal/schema`). An
+  empty default in a switch is a no-op, and
+  `tests/empty_switch_default_test.go` rejects one.
 - A function is a finding when its body is one return or expression statement
   that calls one function with exactly its own parameters in order and adds
   no conversion, location or error translation; how many callers a function
