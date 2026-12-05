@@ -73,7 +73,6 @@ const (
 	errInvalidQName        lexicalError = "invalid QName syntax; expected a local name or prefix:local name"
 	errUnresolvedQName     lexicalError = "unresolved QName"
 	errUndeclaredNotation  lexicalError = "undeclared notation"
-	errNoUnionMember       lexicalError = "value does not match any union member"
 )
 
 // Checked representation limits.

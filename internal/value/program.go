@@ -108,13 +108,17 @@ func (p *Program) definition(spec TypeSpec) (typeDef, bool) {
 	switch {
 	case spec.ListItem != NoType:
 		d = typeDef{variety: List, primitive: primitiveString, whitespace: WhitespaceCollapse, base: AnySimpleTypeID, listItem: spec.ListItem}
-		d.carriers, d.needsQName = p.constituentFacts(spec.ListItem)
+		if !p.constituentFacts(&d, spec.ListItem) {
+			return typeDef{}, false
+		}
 	case len(spec.Union) != 0:
 		d = typeDef{
 			variety: Union, primitive: primitiveString, whitespace: WhitespaceCollapse,
 			base: AnySimpleTypeID, listItem: NoType, union: slices.Clone(spec.Union),
 		}
-		d.carriers, d.needsQName = p.constituentFacts(spec.Union...)
+		if !p.constituentFacts(&d, spec.Union...) {
+			return typeDef{}, false
+		}
 	default:
 		base, ok := p.typeDef(spec.Base)
 		if !ok {
@@ -143,17 +147,20 @@ const (
 	carriesIDREF
 )
 
-// constituentFacts returns what a list or union takes from the item or member
-// types it is built from: the identity it carries, and whether evaluating it
-// needs a QName resolver. It reads only these direct dependencies: admission
-// completes item and member types before their dependents, so each already
-// holds its own transitive result.
-func (p *Program) constituentFacts(constituents ...TypeID) (carriers identityCarriers, needsQName bool) {
+// constituentFacts gives d, a list or union, what it takes from the item or
+// member types it is built from: the identity it carries, and whether
+// evaluating it needs a QName resolver. It reads only these direct
+// dependencies: admission completes item and member types before their
+// dependents, so each already holds its own transitive result. It reports
+// false when a constituent is not a completed type.
+func (p *Program) constituentFacts(d *typeDef, constituents ...TypeID) bool {
 	for _, id := range constituents {
-		if t, ok := p.typeDef(id); ok {
-			carriers |= t.carriers
-			needsQName = needsQName || t.needsQName
+		t, ok := p.typeDef(id)
+		if !ok {
+			return false
 		}
+		d.carriers |= t.carriers
+		d.needsQName = d.needsQName || t.needsQName
 	}
-	return carriers, needsQName
+	return true
 }

@@ -192,16 +192,6 @@ func builtinBound(text string) *boundValue {
 	return &boundValue{value: atomicValue{kind: primitiveDecimal, decimal: d}}
 }
 
-// primitiveType returns the canonical builtin ID for a primitive family.
-func primitiveType(kind primitiveKind) TypeID {
-	for id := BuiltinString; id < BuiltinTypeCount; id++ {
-		if builtinMetadata[id].primitive == kind {
-			return id
-		}
-	}
-	return NoType
-}
-
 // builtinKind identifies lexical rules attached to XSD-derived built-ins.
 type builtinKind uint8
 

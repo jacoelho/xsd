@@ -101,36 +101,15 @@ func diagnosticTypeName(program *Program, id TypeID) string {
 	}
 	// An atomic restriction names its nearest built-in ancestor (xs:int, not
 	// the xs:integer lexical family); user QNames are not program vocabulary.
-	// Admission completes bases first, so the walk ends within len(types).
-	for range len(program.types) + 1 {
+	// Complete commits a base before the types that restrict it and
+	// SealKeeping keeps the base of every kept type, so the walk reaches a
+	// builtin.
+	for {
 		if name, ok := BuiltinTypeName(t.base); ok {
 			return "xs:" + name
 		}
-		next, ok := program.typeDef(t.base)
-		if !ok {
-			break
-		}
-		t = next
+		t, _ = program.typeDef(t.base)
 	}
-	// A base-less atomic type names its lexical family.
-	builtin := primitiveType(t.primitive)
-	switch t.builtin {
-	case builtinIntegerLexical:
-		builtin = BuiltinInteger
-	case builtinNameLexical:
-		builtin = BuiltinName
-	case builtinNCNameLexical:
-		builtin = BuiltinNCName
-	case builtinNMTOKENLexical:
-		builtin = BuiltinNMTOKEN
-	case builtinLanguageLexical:
-		builtin = BuiltinLanguage
-	case builtinEntity:
-		builtin = BuiltinENTITY
-	case builtinNoLexical:
-	}
-	name, _ := BuiltinTypeName(builtin)
-	return "xs:" + name
 }
 
 func unionDiagnostic[T byteText](program *Program, t *typeDef, lexical T) string {
