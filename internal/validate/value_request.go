@@ -1,6 +1,9 @@
 package validate
 
-import "github.com/jacoelho/xsd/internal/value"
+import (
+	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/value"
+)
 
 // valueRequest is how the session asks the value program for one simple
 // value: the projections the session reads from the result, whether the
@@ -74,4 +77,26 @@ func (u valueUse) elementRequest() valueRequest {
 // an ID or IDREF, which it does from an owned spelling.
 func (u valueUse) retainsSpelling() bool {
 	return u.input.NeedsQName || u.input.DocumentIdentity
+}
+
+func (s *session) validateSimpleValueBytes(id schema.SimpleTypeID, lexical []byte, input value.InputRequirements, request valueRequest) (value.Value, error) {
+	program := s.rt.ValueProgram()
+	resolve := s.simpleValueQNameResolver(input)
+	if request.owned {
+		return program.Validate(id, s.reader.InternBytes(lexical), resolve, request.needs, s.limits.evaluation(&s.patternTotal), &s.valueScratch)
+	}
+	return program.ValidateBytes(id, lexical, resolve, request.needs, s.limits.evaluation(&s.patternTotal), &s.valueScratch)
+}
+
+func (s *session) validateOwnedSimpleValue(id schema.SimpleTypeID, lexical string, input value.InputRequirements, needs value.Needs) (value.Value, error) {
+	return s.rt.ValueProgram().Validate(id, lexical, s.simpleValueQNameResolver(input), needs, s.limits.evaluation(&s.patternTotal), &s.valueScratch)
+}
+
+// fixedValueEqual compares in value space; valid is false when either side
+// lacks identity. Validation owns this policy for attribute and element paths.
+func fixedValueEqual(actual, fixed value.Value) (equal, valid bool) {
+	if !actual.HasIdentity() || !fixed.HasIdentity() {
+		return false, false
+	}
+	return actual.Equal(fixed), true
 }

@@ -69,8 +69,6 @@ func (s *attributeSeen) has(slot int) bool {
 	return s.mask&(uint64(1)<<slot) != 0
 }
 
-type attributeWildcardDisposition uint8
-
 const (
 	attributeWildcardNoMatch attributeWildcardDisposition = iota
 	attributeWildcardSkip
@@ -78,45 +76,3 @@ const (
 	attributeWildcardLaxMissing
 	attributeWildcardStrictMissing
 )
-
-type attributeWildcardMatch struct {
-	attribute   schema.AttributeID
-	disposition attributeWildcardDisposition
-}
-
-func matchAttributeWildcard(rt *schema.Schema, wildcard schema.WildcardID, name schema.RuntimeName) (attributeWildcardMatch, bool) {
-	if wildcard == schema.NoWildcard {
-		return attributeWildcardMatch{}, true
-	}
-	w, ok := rt.WildcardView(wildcard)
-	if !ok {
-		return attributeWildcardMatch{}, false
-	}
-	if !w.Allows(name) {
-		return attributeWildcardMatch{}, true
-	}
-	var missing attributeWildcardDisposition
-	switch w.Process() {
-	case schema.ProcessSkip:
-		return attributeWildcardMatch{disposition: attributeWildcardSkip}, true
-	case schema.ProcessStrict:
-		missing = attributeWildcardStrictMissing
-	case schema.ProcessLax:
-		missing = attributeWildcardLaxMissing
-	default:
-		return attributeWildcardMatch{}, false
-	}
-	if q, known := name.QName(); known {
-		attribute, found, valid := rt.GlobalAttribute(q)
-		if !valid {
-			return attributeWildcardMatch{}, false
-		}
-		if found {
-			return attributeWildcardMatch{
-				attribute:   attribute,
-				disposition: attributeWildcardDeclared,
-			}, true
-		}
-	}
-	return attributeWildcardMatch{disposition: missing}, true
-}

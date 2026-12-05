@@ -29,19 +29,6 @@ func (s *session) attributeValue(attr *xmlstream.Attr) (string, error) {
 	return lexical, nil
 }
 
-func (s *session) validateSimpleValueBytes(id schema.SimpleTypeID, lexical []byte, input value.InputRequirements, request valueRequest) (value.Value, error) {
-	program := s.rt.ValueProgram()
-	resolve := s.simpleValueQNameResolver(input)
-	if request.owned {
-		return program.Validate(id, s.reader.InternBytes(lexical), resolve, request.needs, s.limits.evaluation(&s.patternTotal), &s.valueScratch)
-	}
-	return program.ValidateBytes(id, lexical, resolve, request.needs, s.limits.evaluation(&s.patternTotal), &s.valueScratch)
-}
-
-func (s *session) validateOwnedSimpleValue(id schema.SimpleTypeID, lexical string, input value.InputRequirements, needs value.Needs) (value.Value, error) {
-	return s.rt.ValueProgram().Validate(id, lexical, s.simpleValueQNameResolver(input), needs, s.limits.evaluation(&s.patternTotal), &s.valueScratch)
-}
-
 func (s *session) validateAttributeSet(set *schema.AttributeUseSetRead, attrs []xmlstream.Attr, line, col int) error {
 	seen := s.attributePresence.begin(set)
 	ctx := s.startContext(line, col)
@@ -288,6 +275,50 @@ func (s *session) validateWildcardAttribute(
 	return xsderrors.InternalInvariant("attribute wildcard match disposition is invalid", nil)
 }
 
+type attributeWildcardDisposition uint8
+
+type attributeWildcardMatch struct {
+	attribute   schema.AttributeID
+	disposition attributeWildcardDisposition
+}
+
+func matchAttributeWildcard(rt *schema.Schema, wildcard schema.WildcardID, name schema.RuntimeName) (attributeWildcardMatch, bool) {
+	if wildcard == schema.NoWildcard {
+		return attributeWildcardMatch{}, true
+	}
+	w, ok := rt.WildcardView(wildcard)
+	if !ok {
+		return attributeWildcardMatch{}, false
+	}
+	if !w.Allows(name) {
+		return attributeWildcardMatch{}, true
+	}
+	var missing attributeWildcardDisposition
+	switch w.Process() {
+	case schema.ProcessSkip:
+		return attributeWildcardMatch{disposition: attributeWildcardSkip}, true
+	case schema.ProcessStrict:
+		missing = attributeWildcardStrictMissing
+	case schema.ProcessLax:
+		missing = attributeWildcardLaxMissing
+	default:
+		return attributeWildcardMatch{}, false
+	}
+	if q, known := name.QName(); known {
+		attribute, found, valid := rt.GlobalAttribute(q)
+		if !valid {
+			return attributeWildcardMatch{}, false
+		}
+		if found {
+			return attributeWildcardMatch{
+				attribute:   attribute,
+				disposition: attributeWildcardDeclared,
+			}, true
+		}
+	}
+	return attributeWildcardMatch{disposition: missing}, true
+}
+
 // captureUnknownIdentityAttribute records an attribute that a lax wildcard
 // admitted without a declaration; identity fields see it as an unknown value.
 func (s *session) captureUnknownIdentityAttribute(ctx startContext, rn schema.RuntimeName) error {
@@ -428,13 +459,4 @@ func (s *session) captureXSIAttributeIdentity(evaluation *xsiEvaluation, lexical
 		return err
 	}
 	return s.recover(s.doc.identity.captureXSIAttribute(target, evaluation, lexical))
-}
-
-// fixedValueEqual compares in value space; valid is false when either side
-// lacks identity. Validation owns this policy for attribute and element paths.
-func fixedValueEqual(actual, fixed value.Value) (equal, valid bool) {
-	if !actual.HasIdentity() || !fixed.HasIdentity() {
-		return false, false
-	}
-	return actual.Equal(fixed), true
 }
