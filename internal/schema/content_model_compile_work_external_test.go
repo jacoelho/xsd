@@ -178,6 +178,24 @@ var contentModelWorkFamilies = []contentModelWorkFamily{
 		growthLimit: 1.25,
 	},
 	{
+		name: "repeated groups of wildcards in sequence",
+		schema: func(components, size int) string {
+			var b strings.Builder
+			b.WriteString(workSchemaOpen)
+			for c := range components {
+				fmt.Fprintf(&b, `<xs:complexType name="T%d"><xs:sequence>`, c)
+				for i := range size {
+					fmt.Fprintf(&b, `<xs:sequence maxOccurs="2"><xs:sequence><xs:any namespace="urn:n%d"/></xs:sequence></xs:sequence>`, i)
+				}
+				b.WriteString(`</xs:sequence></xs:complexType>`)
+			}
+			return b.String() + `</xs:schema>`
+		},
+		small: 32, large: 512,
+		// Measured growth 0.99.
+		growthLimit: 1.25,
+	},
+	{
 		name: "group references",
 		schema: func(components, size int) string {
 			var b strings.Builder

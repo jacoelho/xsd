@@ -78,6 +78,7 @@ var particleListReaders = map[string]string{
 	"contentModelAnalysis.ParticleWildcardContinuations":         "returns the sets memberContinuations charges",
 	"contentModelAnalysis.memberContinuations":                   "charges the one particle it reads; a group's sets are charged by startParticles, ModelContinuations or wildcardsOf",
 	"contentModelAnalysis.wildcardsOf":                           "charges the whole set, once per model through its caches",
+	"contentModelAnalysis.appendStartWildcards":                  "charges each start particle it reads, once per model through the caches of its caller wildcardsOf",
 	"contentModelAnalysis.sequenceStart":                         "charges each particle it reads",
 	"contentModelAnalysis.sequenceCountRange":                    "callee ParticleCountRange charges each particle",
 	"contentModelAnalysis.choiceCountRange":                      "callee ParticleCountRange charges each particle",

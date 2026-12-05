@@ -14,8 +14,10 @@ type continuationSets [2][]contentParticle
 
 // continuationView selects the particles of a member's continuation sets a
 // check reads: all of them for Unique Particle Attribution, or only the
-// wildcards for the wildcard-overlap pass. Both views follow one rule for
-// which sets a member has, so the two checks cannot disagree on them.
+// wildcards, a group's start wildcards included, for the wildcard-overlap
+// pass. Both views follow one rule for which sets a member has, and a group
+// in a set stands for its start particles in both, so the two checks cannot
+// disagree on them.
 type continuationView uint8
 
 const (
@@ -112,14 +114,46 @@ func (a *contentModelAnalysis) groupModelContinuations(id contentModelID, view c
 	return wildcards, nil
 }
 
+// wildcardsOf returns the wildcards set can match with. A group in set
+// matches with its start particles (modelStarts), as Overlap reads it, so its
+// wildcards are among them.
 func (a *contentModelAnalysis) wildcardsOf(set []contentParticle) ([]contentParticle, error) {
 	if err := a.work(len(set)); err != nil {
 		return nil, err
 	}
 	var wildcards []contentParticle
 	for _, p := range set {
-		if p.Kind == particleWildcard {
+		switch p.Kind {
+		case particleWildcard:
 			wildcards = append(wildcards, p)
+		case particleModel:
+			var err error
+			if wildcards, err = a.appendStartWildcards(wildcards, p.Model); err != nil {
+				return nil, err
+			}
+		case particleElement:
+		}
+	}
+	return wildcards, nil
+}
+
+// appendStartWildcards appends the wildcards among the start particles of
+// model id to wildcards.
+func (a *contentModelAnalysis) appendStartWildcards(wildcards []contentParticle, id contentModelID) ([]contentParticle, error) {
+	model, ok := a.contentModel(id)
+	if !ok {
+		return nil, xsderrors.InternalInvariant("content model continuation analysis references missing content model", nil)
+	}
+	starts, err := a.modelStarts(id, model)
+	if err != nil {
+		return nil, err
+	}
+	if err := a.work(len(starts)); err != nil {
+		return nil, err
+	}
+	for _, start := range starts {
+		if start.Kind == particleWildcard {
+			wildcards = append(wildcards, start)
 		}
 	}
 	return wildcards, nil
