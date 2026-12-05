@@ -6,8 +6,10 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-// validateComplexRestrictionModels checks each complex restriction against
-// its base in the scope of the derived type's definition. The content models
+// validateComplexRestrictionModels checks each complexContent restriction
+// against its base in the scope of the derived type's definition. A
+// simpleContent restriction is not checked here: its base is decided while it
+// compiles (checkSimpleContentDerivationBase). The content models
 // may be shared groups declared in other documents, so the derived type, not
 // a model, names the violation.
 func (c *compiler) validateComplexRestrictionModels() error {
@@ -21,7 +23,7 @@ func (c *compiler) validateComplexRestrictionModels() error {
 
 func (c *compiler) validateComplexRestrictionModel(id complexTypeID) (err error) {
 	ct := c.rt.complexType(id)
-	if ct.Derivation != derivationKindRestriction || baseIsUrType(&c.rt, ct) {
+	if ct.Derivation != derivationKindRestriction || ct.ContentKind.Simple() || baseIsUrType(&c.rt, ct) {
 		return nil
 	}
 	baseID, ok := ct.Base.complexID()

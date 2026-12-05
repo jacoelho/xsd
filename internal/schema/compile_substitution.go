@@ -117,10 +117,12 @@ func (s *substitutionCompilation) propagateInheritedTypes() {
 func (s *substitutionCompilation) rejectCycles() error {
 	for _, memberQName := range s.elementNames {
 		member, ok := s.compiler.rt.GlobalElements[memberQName]
-		if !ok || s.indegree[member] == 0 {
-			continue
+		if !ok {
+			return xsderrors.InternalInvariant("global element was not compiled", nil)
 		}
-		return s.cycleError(member)
+		if s.indegree[member] != 0 {
+			return s.cycleError(member)
+		}
 	}
 	return nil
 }
@@ -178,7 +180,7 @@ func (c *compiler) substitutionTableError(err error, elements []elementDecl) err
 		validElementID(membership.Member, len(elements)) && validElementID(membership.Head, len(elements)) {
 		return c.substitutionMembershipError(membership, elements[membership.Member], elements[membership.Head])
 	}
-	if diagnostic, ok := errors.AsType[*xsderrors.Error](err); ok && diagnostic != nil {
+	if _, ok := errors.AsType[*xsderrors.Error](err); ok {
 		return err
 	}
 	return xsderrors.InternalInvariant("", err)

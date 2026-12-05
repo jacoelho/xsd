@@ -132,15 +132,6 @@ func (r countRange) repeated(occurs occurrence) countRange {
 	return countRange{counts: r.counts.times(occurs)}
 }
 
-// ModelCountRange derives the number of elements a model can consume,
-// charging and memoizing every nested-model derivation.
-func (a *contentModelAnalysis) ModelCountRange(id contentModelID) (countRange, error) {
-	if id == noContentModel {
-		return countRange{}, nil
-	}
-	return a.cachedModelCountRange(id)
-}
-
 // ParticleCountRange derives the number of elements p can consume, charging
 // and memoizing every nested-model derivation.
 func (a *contentModelAnalysis) ParticleCountRange(p contentParticle) (countRange, error) {
@@ -163,7 +154,9 @@ func (a *contentModelAnalysis) ParticleCountRange(p contentParticle) (countRange
 	return term.repeated(p.Occurs), nil
 }
 
-func (a *contentModelAnalysis) cachedModelCountRange(id contentModelID) (countRange, error) {
+// ModelCountRange derives the number of elements a model can consume,
+// charging and memoizing every nested-model derivation.
+func (a *contentModelAnalysis) ModelCountRange(id contentModelID) (countRange, error) {
 	if result, ok := a.ranges[id]; ok {
 		return result, nil
 	}
@@ -323,9 +316,8 @@ func (a *contentModelAnalysis) wildcardOverlap(left, right contentParticle) (par
 
 func (a *contentModelAnalysis) elementParticleOverlap(left, right contentParticle) (particleOverlap, bool, error) {
 	if left.Kind == particleElement {
-		if name, ok, err := a.elementOverlap(left.Element, right); ok || err != nil {
-			return particleOverlap{left: left, right: right, name: name}, ok, err
-		}
+		name, ok, err := a.elementOverlap(left.Element, right)
+		return particleOverlap{left: left, right: right, name: name}, ok, err
 	}
 	if right.Kind == particleElement {
 		name, ok, err := a.elementOverlap(right.Element, left)

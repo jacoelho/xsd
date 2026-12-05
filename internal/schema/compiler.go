@@ -40,14 +40,14 @@ func Compile(opts Options, sources []source.Source) (*Schema, error) {
 	if len(sources) > limits.MaxSchemaSources {
 		return nil, xsderrors.New(xsderrors.CodeSchemaLimit, "schema source count exceeds "+optionMaxSchemaSources, nil)
 	}
-	c, err := newCompiler(limits)
-	if err != nil {
-		return nil, err
-	}
 	for _, src := range sources {
 		if src.Name() == "" {
 			return nil, xsderrors.New(xsderrors.CodeSchemaRead, "schema source name is required", nil)
 		}
+	}
+	c, err := newCompiler(limits)
+	if err != nil {
+		return nil, err
 	}
 	return c.compileSources(sources)
 }
@@ -209,10 +209,7 @@ type compiler struct {
 // charged and repeated references cannot evade the dependency budget.
 func (c *compiler) spendComponentDependency(n *schemaNode) error {
 	if err := c.dependencyWork.spend(1); err != nil {
-		if n != nil {
-			return withSchemaCompileLocation(n, err)
-		}
-		return err
+		return withSchemaCompileLocation(n, err)
 	}
 	return nil
 }

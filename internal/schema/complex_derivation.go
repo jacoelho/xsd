@@ -101,7 +101,7 @@ func checkComplexContentExtensionMixed(base, effective complexContentVariety) er
 
 // checkComplexContentRestrictionMixedBase rejects a mixed xs:complexContent
 // restriction of a base that is not mixed (Derivation Valid (Restriction,
-// Complex) clause 5.4.1.1).
+// Complex) clause 5.4.1.2).
 func checkComplexContentRestrictionMixedBase(base complexTypeMetadata, content complexContentVariety) error {
 	if content.Mixed() && !base.ContentKind.Mixed() {
 		return xsderrors.New(xsderrors.CodeSchemaContentModel, "complexContent mixed derivation requires mixed base", nil)

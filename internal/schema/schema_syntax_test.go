@@ -48,6 +48,7 @@ func testRawNode(name xml.Name, attrs []testSchemaAttr) *schemaSyntaxNode {
 		panic(err)
 	}
 	return &schemaSyntaxNode{
+		doc:   &schemaDocument{},
 		Name:  name,
 		scope: reader,
 		Attrs: normalized,

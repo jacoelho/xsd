@@ -81,9 +81,6 @@ type schemaSyntaxNode struct {
 }
 
 func (n *schemaSyntaxNode) schemaLocation() (path string, line int, column int) {
-	if n.doc == nil {
-		return "", 0, 0
-	}
 	return n.doc.name, n.Line, n.Column
 }
 

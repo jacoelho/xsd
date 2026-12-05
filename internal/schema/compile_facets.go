@@ -232,9 +232,6 @@ func (c *compiler) facetValueError(lexical string, err error) error {
 // fixed compile limit, a defect of the pattern compiler, or else the pattern's
 // syntax.
 func schemaRegexError(err error) error {
-	if err == nil {
-		return nil
-	}
 	if xsdregex.IsLimit(err) {
 		return xsderrors.New(xsderrors.CodeSchemaLimit, "pattern exceeds fixed compile limit: "+err.Error(), nil)
 	}

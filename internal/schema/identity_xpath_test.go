@@ -309,7 +309,7 @@ func newIdentityXPathFixture(t *testing.T, prefixes map[string]string) *identity
 	if _, _, err := reader.Start(); err != nil {
 		t.Fatal(err)
 	}
-	return &identityXPathFixture{resolver: tagIdentityPrefixResolver{node: &schemaSyntaxNode{scope: reader}}, names: names}
+	return &identityXPathFixture{resolver: tagIdentityPrefixResolver{node: &schemaSyntaxNode{doc: &schemaDocument{}, scope: reader}}, names: names}
 }
 
 func (f *identityXPathFixture) selector(xpath string) ([]identityPath, error) {

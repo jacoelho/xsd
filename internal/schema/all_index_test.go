@@ -3,6 +3,8 @@ package schema
 import (
 	"errors"
 	"testing"
+
+	"github.com/jacoelho/xsd/xsderrors"
 )
 
 func largeAllModel(first ElementID) compiledModel {
@@ -62,10 +64,6 @@ func TestAllContentIndexBoundsSubstitutionWork(t *testing.T) {
 
 func TestAllContentIndexMapsEachTermOfAnIndexableModel(t *testing.T) {
 	t.Parallel()
-	// unindexable repeats one element at two positions, so its names cannot
-	// be indexed although it is large enough.
-	unindexable := largeAllModel(41)
-	unindexable.All[1].Particle.Element = unindexable.All[0].Particle.Element
 	small := compiledModel{Kind: compiledModelAll, All: largeAllModel(61).All[:compiledDFARowIndexMinEdges-1]}
 	for _, tt := range []struct {
 		name    string
@@ -74,7 +72,6 @@ func TestAllContentIndexMapsEachTermOfAnIndexableModel(t *testing.T) {
 	}{
 		{name: "large", model: largeAllModel(1), indexed: true},
 		{name: "below the index threshold", model: small},
-		{name: "repeated element", model: unindexable},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -99,4 +96,13 @@ func TestAllContentIndexMapsEachTermOfAnIndexableModel(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestAllContentIndexRejectsTwoTermsAcceptingOneName(t *testing.T) {
+	t.Parallel()
+	model := largeAllModel(41)
+	model.All[1].Particle.Element = model.All[0].Particle.Element
+	read := testProjectedModel(model)
+	err := newBuildNumberedDFARowIndexAnalysis((dfaRowIndexFixture{elementNames: allTermNames(model)}).build(), unlimitedContentModelWork, testDependencyWork()).indexModel(&read, nil)
+	expectDiagnostic(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 }
