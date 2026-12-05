@@ -63,6 +63,16 @@ func xsiStartAttributeFlagsFor(attrs []xmlstream.Attr) xsiStartAttributeFlags {
 	return flags
 }
 
+// xsiTypeIndex returns the index of the xsi:type attribute, or -1.
+func xsiTypeIndex(attrs []xmlstream.Attr) int {
+	for i := range attrs {
+		if xsiAttributeOf(attrs[i].Name) == xsiTypeAttribute {
+			return i
+		}
+	}
+	return -1
+}
+
 // parseXSINil parses an xsi:nil attribute value after XML whitespace collapse.
 func parseXSINil(lexical string) (isNil, valid bool) {
 	parsed, err := value.ParseBooleanValue(lex.CollapseXMLWhitespace(lexical))
@@ -249,14 +259,4 @@ func (e *xsiEvaluation) atom(typ schema.SimpleTypeID, lexical string, needs valu
 		return xsiValue{}, xsderrors.InternalInvariant("XSI attribute value has no identity", nil)
 	}
 	return xsiValue{key: v.IdentityKey(), textBytes: v.IdentityTextBytes()}, nil
-}
-
-// xsiTypeIndex returns the index of the xsi:type attribute, or -1.
-func xsiTypeIndex(attrs []xmlstream.Attr) int {
-	for i := range attrs {
-		if xsiAttributeOf(attrs[i].Name) == xsiTypeAttribute {
-			return i
-		}
-	}
-	return -1
 }
