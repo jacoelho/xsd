@@ -89,10 +89,9 @@ var nilDependencies = map[string]map[string]string{
 		"Errors.Len(e)":     nilPublicDiagnostic,
 	},
 	module + "/internal/schema": {
-		"nodeKey(ctx)":                         "identityPaths keys the paths of a constraint without a document context",
-		"schemaNode.schemaLocation(n)":         "withSchemaCompileLocation reaches it through schemaLocated, whose nil test does not see a nil *schemaNode, and a caller may hold the node of a component the schema does not declare",
-		"compiler.spendComponentDependency(n)": "a reference is charged before the lookup reports that the schema declares no such component",
-		"compiler.addModel(source)":            "the model table holds a nil source for a builtin model; canonicalComplexContentModel passes a source it reads from that table",
+		"nodeKey(ctx)":                 "identityPaths keys the paths of a constraint without a document context",
+		"schemaNode.schemaLocation(n)": "withSchemaCompileLocation reaches it through schemaLocated, whose nil test does not see a nil *schemaNode, and a caller may hold the node of a component the schema does not declare",
+		"compiler.addModel(source)":    "the model table holds a nil source for a builtin model; canonicalComplexContentModel passes a source it reads from that table",
 
 		"typedParentName(parent)":                      rootParseFrame,
 		"typedStartOpaque(parent)":                     rootParseFrame,
