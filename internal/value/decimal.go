@@ -97,9 +97,6 @@ func (d decimalValue) canonicalText() string {
 	if d.canonical != "" {
 		return d.canonical
 	}
-	if d.text == "" {
-		return decimalZeroCanonical
-	}
 	intDigits := d.intDigits()
 	fracDigits := d.fracDigits()
 	if intDigits == 0 && fracDigits == 0 {
@@ -154,9 +151,6 @@ func (d decimalValue) canonicalTextWithZeroPart(intDigits, fracDigits int) strin
 func (d decimalValue) integerCanonicalText() string {
 	if d.integerCanonical != "" {
 		return d.integerCanonical
-	}
-	if d.text == "" {
-		return "0"
 	}
 	intDigits := d.intDigits()
 	if intDigits == 0 {
