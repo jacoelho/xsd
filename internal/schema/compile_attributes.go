@@ -108,7 +108,7 @@ func (c *compiler) compileAttributeUses(ctx *schemaSetDocument, parent *schemaNo
 }
 
 func (c *compiler) inheritsAttributeUseSet(parent *schemaNode, base attributeUseSetID, mode derivationKind) bool {
-	if base == noAttributeUseSet || (mode != derivationKindExtension && mode != derivationKindRestriction) {
+	if base == noAttributeUseSet {
 		return false
 	}
 	if mode == derivationKindRestriction && c.rt.AttributeUseSets[base].Wildcard != NoWildcard {
