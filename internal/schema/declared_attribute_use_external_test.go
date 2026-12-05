@@ -41,9 +41,9 @@ func TestDeclaredAttributeUsePublishesTheFactsOfItsType(t *testing.T) {
 		if !ok {
 			t.Fatalf("UseAt(%d) is absent", slot)
 		}
-		expanded, ok := rt.DiagnosticAttributeName(stored.Name())
+		expanded, ok := rt.DiagnosticName(stored.Name())
 		if !ok {
-			t.Fatalf("DiagnosticAttributeName(slot %d) is absent", slot)
+			t.Fatalf("DiagnosticName(slot %d) is absent", slot)
 		}
 		name := expanded.Local
 		use, found, ok := set.DeclaredUse(stored.Name())

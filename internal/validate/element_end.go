@@ -19,7 +19,7 @@ func (s *session) end(line, col int) error {
 	contentCaptured, stop := s.validateFrameEnd(f, line, col)
 	if stop == nil && s.doc.identity.hasConstraints() {
 		stop = s.doc.identity.endElement(identityElementEnd{
-			context:           s.startContext(line, col),
+			context:           s.doc.context(line, col),
 			element:           f.element,
 			mode:              f.mode,
 			nilled:            f.nilled,

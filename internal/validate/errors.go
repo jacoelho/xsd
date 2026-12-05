@@ -41,7 +41,7 @@ const (
 )
 
 func validation(ctx startContext, code xsderrors.Code, msg string) error {
-	return locatedValidation(ctx.pathString(), ctx.line, ctx.column, code, msg)
+	return locatedValidation(ctx.document.pathString(), ctx.line, ctx.column, code, msg)
 }
 
 func locatedValidation(path string, line, column int, code xsderrors.Code, msg string) error {
@@ -213,7 +213,7 @@ func terminalValueError(ctx startContext, err error, eval value.EvaluationLimits
 	if xsderrors.IsUnsupported(err) {
 		// WithLocation fills a direct diagnostic only, so a wrapper or
 		// join keeps its structure and causes.
-		return xsderrors.WithLocation(ctx.pathString(), ctx.line, ctx.column, err)
+		return xsderrors.WithLocation(ctx.document.pathString(), ctx.line, ctx.column, err)
 	}
 	return nil
 }

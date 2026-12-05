@@ -124,11 +124,11 @@ func (s identitySelection) fieldSlot(field int) int {
 // identityError returns an identity diagnostic located on the element sel
 // selected, at the position of ctx.
 func (s identitySelection) identityError(ctx startContext, message string) error {
-	return locatedValidation(ctx.pathStringAtDepth(s.depth), ctx.line, ctx.column, xsderrors.CodeValidationIdentity, message)
+	return locatedValidation(ctx.document.pathStringAtDepth(s.depth), ctx.line, ctx.column, xsderrors.CodeValidationIdentity, message)
 }
 
 func (s identitySelection) retainedPath(ctx startContext) retainedPath {
-	return ctx.retainPathAtDepth(s.depth)
+	return ctx.document.retainPathAtDepth(s.depth)
 }
 
 type identityFieldState uint8
@@ -588,7 +588,7 @@ func (s *identityState) publishIdentityKey(ctx startContext, rt *schema.Schema, 
 	table := scope.tables[sel.constraint]
 	prev, stored := table[key]
 	if stored && prev.originDepth == scope.depth {
-		return sel.identityError(ctx, identityDuplicateMessage(rt, sel.constraint, ctx.retainedPathString(prev.path)))
+		return sel.identityError(ctx, identityDuplicateMessage(rt, sel.constraint, ctx.document.retainedPathString(prev.path)))
 	}
 	// A local row that replaces an inherited one stores no further entry.
 	if !stored {

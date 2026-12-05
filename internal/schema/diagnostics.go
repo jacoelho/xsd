@@ -40,7 +40,9 @@ func newDiagnosticNames(build *schemaBuild, published nameReadView) diagnosticNa
 	return names
 }
 
-func (rt *Schema) diagnosticName(name QName) (ExpandedName, bool) {
+// DiagnosticName returns the expanded form of name on failure, such as the
+// name of a declared attribute use.
+func (rt *Schema) DiagnosticName(name QName) (ExpandedName, bool) {
 	if !validRuntimeID(uint32(name.local), len(rt.program.DiagnosticNames.locals)) || !validRuntimeID(uint32(name.namespace), len(rt.program.Names.namespaces)) {
 		return ExpandedName{}, false
 	}
@@ -53,13 +55,7 @@ func (rt *Schema) DiagnosticElementName(id ElementID) (ExpandedName, bool) {
 	if !ok {
 		return ExpandedName{}, false
 	}
-	return rt.diagnosticName(name)
-}
-
-// DiagnosticAttributeName returns the expanded name of a declared attribute
-// use on failure.
-func (rt *Schema) DiagnosticAttributeName(name QName) (ExpandedName, bool) {
-	return rt.diagnosticName(name)
+	return rt.DiagnosticName(name)
 }
 
 // DiagnosticIdentityName returns the expanded declaration name on failure.
@@ -67,7 +63,7 @@ func (rt *Schema) DiagnosticIdentityName(id IdentityConstraintID) (ExpandedName,
 	if !validIdentityConstraintID(id, len(rt.program.DiagnosticNames.identities)) {
 		return ExpandedName{}, false
 	}
-	return rt.diagnosticName(rt.program.DiagnosticNames.identities[id])
+	return rt.DiagnosticName(rt.program.DiagnosticNames.identities[id])
 }
 
 // DiagnosticTypeName returns a global type's expanded name. A non-global type,
@@ -77,13 +73,13 @@ func (rt *Schema) DiagnosticTypeName(id TypeID) (ExpandedName, bool) {
 		if !validSimpleTypeID(simple, len(rt.program.DiagnosticNames.simpleTypes)) {
 			return ExpandedName{}, false
 		}
-		return rt.diagnosticName(rt.program.DiagnosticNames.simpleTypes[simple])
+		return rt.DiagnosticName(rt.program.DiagnosticNames.simpleTypes[simple])
 	}
 	if complexID, ok := id.complexID(); ok {
 		if !validComplexTypeID(complexID, len(rt.program.DiagnosticNames.complexTypes)) {
 			return ExpandedName{}, false
 		}
-		return rt.diagnosticName(rt.program.DiagnosticNames.complexTypes[complexID])
+		return rt.DiagnosticName(rt.program.DiagnosticNames.complexTypes[complexID])
 	}
 	return ExpandedName{}, false
 }
@@ -367,7 +363,7 @@ func (p *contentExpectationProjection) element(id ElementID) bool {
 }
 
 func (p *contentExpectationProjection) namedElement(name QName) bool {
-	expanded, valid := p.schema.diagnosticName(name)
+	expanded, valid := p.schema.DiagnosticName(name)
 	if !valid {
 		return false
 	}
@@ -388,7 +384,7 @@ func (p *contentExpectationProjection) substitutionMembers(id ElementID) bool {
 		if !entry.effective {
 			return true
 		}
-		name, ok := p.schema.diagnosticName(entry.name)
+		name, ok := p.schema.DiagnosticName(entry.name)
 		if !ok {
 			valid = false
 			return false

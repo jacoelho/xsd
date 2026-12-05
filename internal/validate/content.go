@@ -67,7 +67,7 @@ func (s *session) recoverableChildIssue(rn schema.RuntimeName, line, col int, is
 	if err := s.laxSchemaStart(rn, start); err != nil {
 		return err
 	}
-	return validation(s.startContext(line, col), issue.code, issue.message)
+	return validation(s.doc.context(line, col), issue.code, issue.message)
 }
 
 func (s *session) unexpectedContentIssue(parent *frame, name schema.RuntimeName) (validationIssue, error) {
@@ -108,7 +108,7 @@ func (s *session) chars(tok *xmlstream.Token) error {
 		return nil
 	}
 	if f.nilled {
-		return validation(s.startContext(tok.Line, tok.Column), xsderrors.CodeValidationNil, msgNilledContent)
+		return validation(s.doc.context(tok.Line, tok.Column), xsderrors.CodeValidationNil, msgNilledContent)
 	}
 	if f.simpleContent == schema.NoSimpleType {
 		keep, err := s.validateComplexCharacterData(f.textContent, tok)
@@ -117,7 +117,7 @@ func (s *session) chars(tok *xmlstream.Token) error {
 		}
 	}
 	if int64(len(s.doc.text)) > s.limits.InstanceTextBytes-int64(len(tok.Data)) {
-		return validation(s.startContext(tok.Line, tok.Column), xsderrors.CodeValidationLimit, limitMessage("instance text byte", optionMaxInstanceTextBytes, int64(len(s.doc.text))+int64(len(tok.Data)), s.limits.InstanceTextBytes))
+		return validation(s.doc.context(tok.Line, tok.Column), xsderrors.CodeValidationLimit, limitMessage("instance text byte", optionMaxInstanceTextBytes, int64(len(s.doc.text))+int64(len(tok.Data)), s.limits.InstanceTextBytes))
 	}
 	s.doc.text = append(s.doc.text, tok.Data...)
 	return nil
@@ -131,13 +131,13 @@ func (s *session) chars(tok *xmlstream.Token) error {
 // zero-length CDATA never reach here, so they add no character content.
 func (s *session) validateComplexCharacterData(content schema.ElementTextContent, tok *xmlstream.Token) (keep bool, err error) {
 	if content.IsEmptyContent() {
-		return false, validation(s.startContext(tok.Line, tok.Column), xsderrors.CodeValidationText, msgEmptyText)
+		return false, validation(s.doc.context(tok.Line, tok.Column), xsderrors.CodeValidationText, msgEmptyText)
 	}
 	if content.AllowsMixedContent() {
 		return content.HasFixedElementValue(), nil
 	}
 	if !lex.IsXMLWhitespaceBytes(tok.Data) {
-		return false, validation(s.startContext(s.reader.ContentPos()), xsderrors.CodeValidationText, msgElementOnlyText)
+		return false, validation(s.doc.context(s.reader.ContentPos()), xsderrors.CodeValidationText, msgElementOnlyText)
 	}
 	return false, nil
 }
@@ -159,7 +159,7 @@ func (s *session) completeFrame(f *frame, line, col int) error {
 	case schema.ContentCompletionComplete:
 		return nil
 	case schema.ContentCompletionIncomplete:
-		return s.incompleteContentError(s.startContext(line, col), f)
+		return s.incompleteContentError(s.doc.context(line, col), f)
 	case schema.ContentCompletionInvalid:
 	}
 	return xsderrors.InternalInvariant("content model state is invalid", nil)

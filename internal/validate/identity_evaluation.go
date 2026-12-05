@@ -380,7 +380,7 @@ func (e *identityEvaluation) recordIdentityFields(ctx startContext, depth int, i
 	if len(pendingIDs) == 0 && len(pendingRefs) == 0 {
 		return nil
 	}
-	path := ctx.retainPathAtDepth(depth)
+	path := ctx.document.retainPathAtDepth(depth)
 	e.commitIdentityFields(ctx, pendingIDs, pendingRefs, path)
 	return nil
 }
@@ -388,10 +388,10 @@ func (e *identityEvaluation) recordIdentityFields(ctx startContext, depth int, i
 func (e *identityEvaluation) stageIdentityIDs(ctx startContext, ids string) (int, error) {
 	for canonical := range lex.XMLFieldsSeq(ids) {
 		if prev, exists := e.ids[canonical]; exists {
-			return 0, validation(ctx, xsderrors.CodeValidationType, duplicateIDMessage(canonical, ctx.retainedPathString(prev)))
+			return 0, validation(ctx, xsderrors.CodeValidationType, duplicateIDMessage(canonical, ctx.document.retainedPathString(prev)))
 		}
 		if _, exists := e.fieldStaging.ids[canonical]; exists {
-			return 0, validation(ctx, xsderrors.CodeValidationType, duplicateIDMessage(canonical, ctx.pathString()))
+			return 0, validation(ctx, xsderrors.CodeValidationType, duplicateIDMessage(canonical, ctx.document.pathString()))
 		}
 		if err := e.stageIdentityField(ctx, canonical); err != nil {
 			return 0, err

@@ -8,6 +8,7 @@ import (
 	"go/token"
 	"go/types"
 	"maps"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -28,19 +29,26 @@ func TestModuleHasNoForwardingFunctions(t *testing.T) {
 	fset := token.NewFileSet()
 	sources := loadModuleBuilds(t, fset, "./...")
 	dirs := modulePackageDirs(sources)
+	reach := newInterfaceReach()
+	found := map[string]map[forwarder]bool{}
 	for _, importPath := range slices.Sorted(maps.Keys(dirs)) {
-		found := map[forwarder]bool{}
+		found[importPath] = map[forwarder]bool{}
 		for _, build := range parsePackageBuilds(t, fset, sources, importPath, dirs[importPath]) {
 			info := newForwarderInfo()
-			pkg, err := build.config.Check(importPath, fset, build.files, info)
-			if err != nil {
+			if _, err := build.config.Check(importPath, fset, build.files, info); err != nil {
 				t.Fatalf("type-check %s for %s: %v", importPath, build.name, err)
 			}
-			for _, f := range forwarders(fset, pkg, info, build.files) {
-				found[f] = true
+			reach.record(info, build.files)
+			for _, f := range forwarders(fset, info, build.files) {
+				found[importPath][f] = true
 			}
 		}
-		for _, problem := range forwarderProblems(importPath, slices.Collect(maps.Keys(found)), forwarderSpecRules[importPath]) {
+	}
+	recordStandardAssertions(t, fset, sources[0], dirs, reach)
+	reached := reach.methods()
+	for _, importPath := range slices.Sorted(maps.Keys(found)) {
+		unreached := unreachedForwarders(slices.Collect(maps.Keys(found[importPath])), reached)
+		for _, problem := range forwarderProblems(importPath, unreached, forwarderSpecRules[importPath]) {
 			t.Error(problem)
 		}
 	}
@@ -51,11 +59,59 @@ func TestModuleHasNoForwardingFunctions(t *testing.T) {
 	}
 }
 
-// forwarder is a function or method that only forwards its parameters.
+// forwarder is a function or method that only forwards its parameters. A
+// method carries its key, the one interfaceReach records it under.
 type forwarder struct {
 	position string
 	name     string
 	target   string
+	method   string
+}
+
+// recordStandardAssertions records the interfaces that the standard-library
+// packages the module's packages import, in the host build, assert interface
+// values to, the way fmt reaches String and errors reaches Unwrap.
+func recordStandardAssertions(t *testing.T, fset *token.FileSet, host *buildSource, dirs map[string]string, reach *interfaceReach) {
+	t.Helper()
+	var imported []string
+	for importPath := range dirs {
+		for _, dep := range host.listed[importPath].Imports {
+			if dep != module && !strings.HasPrefix(dep, module+"/") {
+				imported = append(imported, dep)
+			}
+		}
+	}
+	slices.Sort(imported)
+	for _, importPath := range slices.Compact(imported) {
+		listed, ok := host.listed[importPath]
+		if !ok || len(listed.GoFiles) == 0 {
+			continue
+		}
+		files := make([]*ast.File, 0, len(listed.GoFiles))
+		for _, name := range listed.GoFiles {
+			file, err := parser.ParseFile(fset, filepath.Join(listed.Dir, name), nil, parser.SkipObjectResolution)
+			if err != nil {
+				t.Fatal(err)
+			}
+			files = append(files, file)
+		}
+		info := &types.Info{Types: map[ast.Expr]types.TypeAndValue{}}
+		conf := host.config(listed)
+		conf.FakeImportC = true
+		conf.Error = func(error) {}
+		if _, err := conf.Check(importPath, fset, files, info); err != nil {
+			t.Logf("type-check %s leniently, first ignored error: %v", importPath, err)
+		}
+		for _, file := range files {
+			assertedInterfaceTypes(info, file, reach.assert)
+		}
+	}
+}
+
+// unreachedForwarders returns each of found but the methods reached holds:
+// production code calls those through an interface, which fixes their name.
+func unreachedForwarders(found []forwarder, reached map[string]bool) []forwarder {
+	return slices.DeleteFunc(found, func(f forwarder) bool { return f.method != "" && reached[f.method] })
 }
 
 // forwarderProblems reports each of found that exempt does not list, and each
@@ -99,22 +155,20 @@ func newForwarderInfo() *types.Info {
 		Defs:       map[*ast.Ident]types.Object{},
 		Uses:       map[*ast.Ident]types.Object{},
 		Selections: map[*ast.SelectorExpr]*types.Selection{},
+		Instances:  map[*ast.Ident]types.Instance{},
 	}
 }
 
-// forwarders reports each unexported function or method of files whose body
+// forwarders reports each function or method of files whose body
 // is one return or expression statement that calls one function with exactly
 // the function's own parameters in order: a receiver the body uses counts as
 // the first parameter, and a method value's receiver as the first argument.
-// A method that satisfies an interface is not reported, since the interface
-// fixes its name.
-func forwarders(fset *token.FileSet, pkg *types.Package, info *types.Info, files []*ast.File) []forwarder {
-	interfaces := reachableInterfaces(pkg, info)
+func forwarders(fset *token.FileSet, info *types.Info, files []*ast.File) []forwarder {
 	var found []forwarder
 	for _, file := range files {
 		for _, decl := range file.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
-			if !ok || fn.Body == nil || fn.Name.IsExported() {
+			if !ok || fn.Body == nil {
 				continue
 			}
 			call, ok := soleCall(fn.Body)
@@ -132,10 +186,14 @@ func forwarders(fset *token.FileSet, pkg *types.Package, info *types.Info, files
 				continue
 			}
 			obj, ok := info.Defs[fn.Name].(*types.Func)
-			if !ok || satisfiesInterface(obj, interfaces) {
+			if !ok {
 				continue
 			}
-			found = append(found, forwarder{position: fset.Position(fn.Name.Pos()).String(), name: forwarderName(obj), target: target.Name()})
+			f := forwarder{position: fset.Position(fn.Name.Pos()).String(), name: forwarderName(obj), target: target.Name()}
+			if fn.Recv != nil {
+				f.method = methodKey(obj)
+			}
+			found = append(found, f)
 		}
 	}
 	return found
@@ -231,68 +289,145 @@ func variableOf(info *types.Info, expr ast.Expr) types.Object {
 	return info.Uses[id]
 }
 
-// reachableInterfaces returns the interface types pkg's code can satisfy: the
-// non-generic named interfaces of the universe, of pkg and of every package
-// it imports, directly or not, and each interface type pkg's code spells.
-func reachableInterfaces(pkg *types.Package, info *types.Info) []*types.Interface {
-	interfaces := namedInterfaces(nil, types.Universe)
-	seen := map[*types.Package]bool{}
-	var visit func(*types.Package)
-	visit = func(p *types.Package) {
-		if seen[p] {
-			return
-		}
-		seen[p] = true
-		interfaces = namedInterfaces(interfaces, p.Scope())
-		for _, imported := range p.Imports() {
-			visit(imported)
-		}
-	}
-	visit(pkg)
-	for _, tv := range info.Types {
-		if iface, ok := tv.Type.Underlying().(*types.Interface); ok && tv.IsType() {
-			interfaces = append(interfaces, iface)
-		}
-	}
-	return interfaces
+// interfaceReach records the methods production code calls through an
+// interface: each method of an interface it converts a concrete value to, or
+// that constrains a type parameter it instantiates with a concrete type, that
+// the value's type supplies; and each method of an interface it asserts an
+// interface value to, supplied by a type it converts to any interface that
+// implements that interface, whether the module's code or a standard-library
+// package asserts it. Each package is type-checked on its own, so types and
+// methods are keyed by strings.
+type interfaceReach struct {
+	reached  map[string]bool
+	boxed    map[string]map[requiredMethod]string
+	asserted [][]requiredMethod
 }
 
-// namedInterfaces appends to interfaces the non-generic interface types that
-// scope declares by name.
-func namedInterfaces(interfaces []*types.Interface, scope *types.Scope) []*types.Interface {
-	for _, name := range scope.Names() {
-		named, ok := scope.Lookup(name).(*types.TypeName)
-		if !ok || named.IsAlias() {
-			continue
-		}
-		if generic, ok := named.Type().(*types.Named); ok && generic.TypeParams().Len() > 0 {
-			continue
-		}
-		if iface, ok := named.Type().Underlying().(*types.Interface); ok {
-			interfaces = append(interfaces, iface)
-		}
-	}
-	return interfaces
+// requiredMethod identifies a method an interface can require: its
+// package-qualified name and its shape.
+type requiredMethod struct {
+	id    string
+	shape string
 }
 
-// satisfiesInterface reports whether method f is a method of one of
-// interfaces that f's receiver type, or a pointer to it, implements.
-func satisfiesInterface(f *types.Func, interfaces []*types.Interface) bool {
-	recv, ok := receiverType(f)
+func newInterfaceReach() *interfaceReach {
+	return &interfaceReach{reached: map[string]bool{}, boxed: map[string]map[requiredMethod]string{}}
+}
+
+// record records the conversions, instantiations and assertions files make.
+func (r *interfaceReach) record(info *types.Info, files []*ast.File) {
+	for _, file := range files {
+		interfaceConversions(info, file, r.convert)
+		assertedInterfaceTypes(info, file, r.assert)
+	}
+	for id, instance := range info.Instances {
+		params := typeParamsOf(info.Uses[id])
+		for i := range instance.TypeArgs.Len() {
+			if params != nil && i < params.Len() {
+				r.reach(instance.TypeArgs.At(i), params.At(i).Constraint())
+			}
+		}
+	}
+}
+
+func typeParamsOf(obj types.Object) *types.TypeParamList {
+	switch obj := obj.(type) {
+	case *types.Func:
+		return obj.Signature().TypeParams()
+	case *types.TypeName:
+		if named, ok := obj.Type().(*types.Named); ok {
+			return named.TypeParams()
+		}
+	}
+	return nil
+}
+
+// convert records a conversion of a value of type from to type to.
+func (r *interfaceReach) convert(from, to types.Type) {
+	if r.reach(from, to) {
+		r.box(from)
+	}
+}
+
+// reach records each method of the interface to that the concrete type from
+// supplies, and reports whether from is concrete and to an interface.
+func (r *interfaceReach) reach(from, to types.Type) bool {
+	if from == nil || to == nil || types.IsInterface(from) {
+		return false
+	}
+	if _, param := types.Unalias(to).(*types.TypeParam); param {
+		return false
+	}
+	iface, ok := to.Underlying().(*types.Interface)
 	if !ok {
 		return false
 	}
-	for _, iface := range interfaces {
-		for method := range iface.Methods() {
-			if method.Id() != f.Id() {
-				continue
-			}
-			if types.Implements(recv.Type(), iface) || types.Implements(types.NewPointer(recv.Type()), iface) {
-				return true
+	methods := types.NewMethodSet(from)
+	for required := range iface.Methods() {
+		if sel := methods.Lookup(required.Pkg(), required.Name()); sel != nil {
+			if method, ok := sel.Obj().(*types.Func); ok {
+				r.reached[methodKey(method)] = true
 			}
 		}
 	}
-	return false
+	return true
+}
+
+func (r *interfaceReach) box(t types.Type) {
+	id := types.TypeString(t, nil)
+	if _, ok := r.boxed[id]; ok {
+		return
+	}
+	methods := map[requiredMethod]string{}
+	for sel := range types.NewMethodSet(t).Methods() {
+		if method, ok := sel.Obj().(*types.Func); ok {
+			methods[requiredMethod{id: method.Id(), shape: methodShape(method)}] = methodKey(method)
+		}
+	}
+	r.boxed[id] = methods
+}
+
+func (r *interfaceReach) assert(t types.Type) {
+	if t == nil {
+		return
+	}
+	if _, param := types.Unalias(t).(*types.TypeParam); param {
+		return
+	}
+	iface, ok := t.Underlying().(*types.Interface)
+	if !ok || iface.NumMethods() == 0 {
+		return
+	}
+	var required []requiredMethod
+	for method := range iface.Methods() {
+		required = append(required, requiredMethod{id: method.Id(), shape: methodShape(method)})
+	}
+	r.asserted = append(r.asserted, required)
+}
+
+// methods returns the key of every method production code calls through an
+// interface.
+func (r *interfaceReach) methods() map[string]bool {
+	reached := maps.Clone(r.reached)
+	for _, boxed := range r.boxed {
+		for _, required := range r.asserted {
+			if !slices.ContainsFunc(required, func(m requiredMethod) bool { _, ok := boxed[m]; return !ok }) {
+				for _, m := range required {
+					reached[boxed[m]] = true
+				}
+			}
+		}
+	}
+	return reached
+}
+
+// methodKey identifies a method across type-checks: its package, receiver
+// type and name.
+func methodKey(f *types.Func) string {
+	if f.Pkg() == nil {
+		return forwarderName(f)
+	}
+	return f.Pkg().Path() + "." + forwarderName(f)
 }
 
 func forwarderName(f *types.Func) string {
@@ -364,6 +499,31 @@ func unnamed(*store, int) int { return lookup(nil, 0) }
 func Exported(s *store, i int) int { return lookup(s, i) }
 
 func called(f func(int) int, i int) int { return f(i) }
+
+type spanner interface{ span() int }
+
+func (s *store) span() int { return length(s) }
+
+type widther interface{ width() int }
+
+func (s *store) width() int { return length(s) }
+
+var boxed any = &store{}
+
+func widthOf(v any) int {
+	if w, ok := v.(widther); ok {
+		return w.width() + 1
+	}
+	return 0
+}
+
+type depther interface{ depth() int }
+
+func (s *store) depth() int { return length(s) }
+
+func depthOf[T depther](v T) int { return v.depth() + 1 }
+
+var storeDepth = depthOf(&store{})
 `
 
 func TestForwarderProblemsReportUnlistedForwardersAndStaleRules(t *testing.T) {
@@ -388,9 +548,14 @@ func TestForwarderProblemsReportUnlistedForwardersAndStaleRules(t *testing.T) {
 		"fixture.go:31:6: fixture.count forwards its parameters to len; delete it and call the target",
 		"fixture.go:33:6: fixture.first forwards its parameters to head; delete it and call the target",
 		"fixture.go:37:15: fixture.store.double forwards its parameters to twice; delete it and call the target",
+		"fixture.go:60:6: fixture.Exported forwards its parameters to lookup; delete it and call the target",
+		"fixture.go:66:17: fixture.store.span forwards its parameters to length; delete it and call the target",
 		"forwarderSpecRules lists fixture.gone, which forwards nothing",
 	}
-	if got := forwarderProblems(pkg.Path(), forwarders(fset, pkg, info, []*ast.File{file}), exempt); !slices.Equal(got, want) {
+	reach := newInterfaceReach()
+	reach.record(info, []*ast.File{file})
+	found := unreachedForwarders(forwarders(fset, info, []*ast.File{file}), reach.methods())
+	if got := forwarderProblems(pkg.Path(), found, exempt); !slices.Equal(got, want) {
 		t.Errorf("forwarders =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }

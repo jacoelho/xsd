@@ -260,8 +260,8 @@ func (u *exportUses) record(fset *token.FileSet, files []*ast.File, info *types.
 			u.declareConstants(fset, file, info)
 			u.declareForeignFields(fset, file, info)
 			u.readForeignFields(fset, info, file, stored)
-			u.useAsInterfaces(info, file)
-			u.useAssertions(info, file, user)
+			interfaceConversions(info, file, u.useAsInterface)
+			assertedInterfaceTypes(info, file, func(t types.Type) { u.assert(t, user) })
 		}
 		ast.Inspect(file, func(n ast.Node) bool {
 			switch n := n.(type) {
@@ -348,18 +348,18 @@ func (u *exportUses) checkStandardAssertions(t *testing.T, fset *token.FileSet, 
 		t.Logf("type-check %s leniently, first ignored error: %v", importPath, err)
 	}
 	for _, file := range files {
-		u.useAssertions(info, file, importPath)
+		assertedInterfaceTypes(info, file, func(t types.Type) { u.assert(t, importPath) })
 	}
 }
 
-// useAssertions records every interface type that file, of package user,
-// asserts an interface value to by a type assertion or a type switch.
-func (u *exportUses) useAssertions(info *types.Info, file *ast.File, user string) {
+// assertedInterfaceTypes calls use with every type that file asserts an
+// interface value to by a type assertion or a type switch.
+func assertedInterfaceTypes(info *types.Info, file *ast.File, use func(types.Type)) {
 	ast.Inspect(file, func(n ast.Node) bool {
 		switch n := n.(type) {
 		case *ast.TypeAssertExpr:
 			if n.Type != nil {
-				u.assert(info.TypeOf(n.Type), user)
+				use(info.TypeOf(n.Type))
 			}
 		case *ast.TypeSwitchStmt:
 			for _, stmt := range n.Body.List {
@@ -368,7 +368,7 @@ func (u *exportUses) useAssertions(info *types.Info, file *ast.File, user string
 					continue
 				}
 				for _, expr := range clause.List {
-					u.assert(info.TypeOf(expr), user)
+					use(info.TypeOf(expr))
 				}
 			}
 		}
@@ -422,25 +422,26 @@ func methodShape(method *types.Func) string {
 	return b.String()
 }
 
-// useAsInterfaces records every conversion of a value to an interface type
-// that file makes: a call argument, an assigned or declared value, a result,
-// an element of a composite literal, a sent value, and a conversion.
-func (u *exportUses) useAsInterfaces(info *types.Info, file *ast.File) {
+// interfaceConversions calls use with the type of every value file converts
+// to an interface type, and that type: a call argument, an assigned or
+// declared value, a result, an element of a composite literal, a sent value,
+// and a conversion.
+func interfaceConversions(info *types.Info, file *ast.File, use func(from, to types.Type)) {
 	ast.PreorderStack(file, nil, func(n ast.Node, stack []ast.Node) bool {
 		switch n := n.(type) {
 		case *ast.CallExpr:
 			fun := info.Types[n.Fun]
 			if fun.IsType() {
 				if len(n.Args) == 1 {
-					u.useAsInterface(info.TypeOf(n.Args[0]), fun.Type)
+					use(info.TypeOf(n.Args[0]), fun.Type)
 				}
 				break
 			}
 			if sig, ok := fun.Type.(*types.Signature); ok && !n.Ellipsis.IsValid() {
-				u.useEachAsInterface(info, n.Args, func(i int) types.Type { return parameterType(sig, i) })
+				eachConversion(info, n.Args, use, func(i int) types.Type { return parameterType(sig, i) })
 			}
 		case *ast.AssignStmt:
-			u.useEachAsInterface(info, n.Rhs, func(i int) types.Type {
+			eachConversion(info, n.Rhs, use, func(i int) types.Type {
 				if i < len(n.Lhs) {
 					return info.TypeOf(n.Lhs[i])
 				}
@@ -449,11 +450,11 @@ func (u *exportUses) useAsInterfaces(info *types.Info, file *ast.File) {
 		case *ast.ValueSpec:
 			if n.Type != nil {
 				declared := info.TypeOf(n.Type)
-				u.useEachAsInterface(info, n.Values, func(int) types.Type { return declared })
+				eachConversion(info, n.Values, use, func(int) types.Type { return declared })
 			}
 		case *ast.ReturnStmt:
 			if results := enclosingResults(info, stack); results != nil {
-				u.useEachAsInterface(info, n.Results, func(i int) types.Type {
+				eachConversion(info, n.Results, use, func(i int) types.Type {
 					if i < results.Len() {
 						return results.At(i).Type()
 					}
@@ -461,36 +462,35 @@ func (u *exportUses) useAsInterfaces(info *types.Info, file *ast.File) {
 				})
 			}
 		case *ast.CompositeLit:
-			u.useElementsAsInterfaces(info, n)
+			elementConversions(info, n, use)
 		case *ast.SendStmt:
 			if ch, ok := underlyingOf[*types.Chan](info.TypeOf(n.Chan)); ok {
-				u.useAsInterface(info.TypeOf(n.Value), ch.Elem())
+				use(info.TypeOf(n.Value), ch.Elem())
 			}
 		}
 		return true
 	})
 }
 
-// useEachAsInterface records the conversion of each value to the type its
-// position is assigned to; one value of several results is spread over the
-// positions.
-func (u *exportUses) useEachAsInterface(info *types.Info, values []ast.Expr, to func(int) types.Type) {
+// eachConversion calls use with each value's type and the type its position
+// is assigned to; one value of several results is spread over the positions.
+func eachConversion(info *types.Info, values []ast.Expr, use func(from, to types.Type), to func(int) types.Type) {
 	if len(values) == 1 {
 		if tuple, ok := info.TypeOf(values[0]).(*types.Tuple); ok {
 			for i := range tuple.Len() {
-				u.useAsInterface(tuple.At(i).Type(), to(i))
+				use(tuple.At(i).Type(), to(i))
 			}
 			return
 		}
 	}
 	for i, value := range values {
-		u.useAsInterface(info.TypeOf(value), to(i))
+		use(info.TypeOf(value), to(i))
 	}
 }
 
-// useElementsAsInterfaces records the conversion of each element of a
-// composite literal to the field, element or key type it initialises.
-func (u *exportUses) useElementsAsInterfaces(info *types.Info, lit *ast.CompositeLit) {
+// elementConversions calls use with the type of each element of a composite
+// literal and the field, element or key type it initialises.
+func elementConversions(info *types.Info, lit *ast.CompositeLit, use func(from, to types.Type)) {
 	t := info.TypeOf(lit)
 	if t == nil {
 		return
@@ -500,28 +500,28 @@ func (u *exportUses) useElementsAsInterfaces(info *types.Info, lit *ast.Composit
 		for i, elt := range lit.Elts {
 			if kv, ok := elt.(*ast.KeyValueExpr); ok {
 				if key, ok := kv.Key.(*ast.Ident); ok && info.Uses[key] != nil {
-					u.useAsInterface(info.TypeOf(kv.Value), info.Uses[key].Type())
+					use(info.TypeOf(kv.Value), info.Uses[key].Type())
 				}
 			} else if i < t.NumFields() {
-				u.useAsInterface(info.TypeOf(elt), t.Field(i).Type())
+				use(info.TypeOf(elt), t.Field(i).Type())
 			}
 		}
 	case *types.Slice:
-		u.useKeyedElementsAsInterfaces(info, lit, nil, t.Elem())
+		keyedElementConversions(info, lit, nil, t.Elem(), use)
 	case *types.Array:
-		u.useKeyedElementsAsInterfaces(info, lit, nil, t.Elem())
+		keyedElementConversions(info, lit, nil, t.Elem(), use)
 	case *types.Map:
-		u.useKeyedElementsAsInterfaces(info, lit, t.Key(), t.Elem())
+		keyedElementConversions(info, lit, t.Key(), t.Elem(), use)
 	}
 }
 
-func (u *exportUses) useKeyedElementsAsInterfaces(info *types.Info, lit *ast.CompositeLit, key, elem types.Type) {
+func keyedElementConversions(info *types.Info, lit *ast.CompositeLit, key, elem types.Type, use func(from, to types.Type)) {
 	for _, elt := range lit.Elts {
 		if kv, ok := elt.(*ast.KeyValueExpr); ok {
-			u.useAsInterface(info.TypeOf(kv.Key), key)
+			use(info.TypeOf(kv.Key), key)
 			elt = kv.Value
 		}
-		u.useAsInterface(info.TypeOf(elt), elem)
+		use(info.TypeOf(elt), elem)
 	}
 }
 
