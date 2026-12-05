@@ -290,3 +290,39 @@ func TestCompileOptionsContentModelAnalysisLimit(t *testing.T) {
 		t.Fatalf("Compile() error = %v, want content-model analysis limit", err)
 	}
 }
+
+func TestNameLimitBreachAtATopLevelDeclarationIsLocatedAtTheDeclaration(t *testing.T) {
+	t.Parallel()
+
+	sources := func() []source.Source {
+		return []source.Source{
+			source.Bytes("a.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:a"/>`)),
+			source.Bytes("b.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:a">
+  <xs:simpleType name="t1"><xs:restriction base="xs:string"/></xs:simpleType>
+  <xs:notation name="n1" public="p"/>
+</xs:schema>`)),
+		}
+	}
+	type location struct {
+		path string
+		line int
+	}
+	var located []location
+	for limit := 1; ; limit++ {
+		_, err := schema.Compile(schema.Options{MaxSchemaNames: limit}, sources())
+		if err == nil {
+			break
+		}
+		if limit > 10_000 {
+			t.Fatalf("Compile(MaxSchemaNames: %d) error = %v, want success below 10000 names", limit, err)
+		}
+		expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
+		if d, _ := errors.AsType[*xsderrors.Error](err); d.Line() != 0 {
+			located = append(located, location{d.Path(), d.Line()})
+		}
+	}
+	simpleType, notation := location{"b.xsd", 2}, location{"b.xsd", 3}
+	if len(located) < 2 || !slices.Equal(located[len(located)-2:], []location{simpleType, notation}) {
+		t.Fatalf("located name-limit breaches in increasing limit order = %v, want them to end with the xs:simpleType (%v) and then the xs:notation (%v)", located, simpleType, notation)
+	}
+}

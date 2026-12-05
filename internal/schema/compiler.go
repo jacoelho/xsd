@@ -79,9 +79,9 @@ func (c *compiler) compileLoaded() (*Schema, error) {
 }
 
 // locateSetWideLimit locates a schema.limit failure that no component scope
-// located. Name indexing, substitution closure, the checks of the builtin
-// anyType content model and the publication audit work on the whole schema
-// set, so locateSetWide places their limit failures.
+// located. Substitution closure, the checks of the builtin anyType content
+// model and the publication audit work on the whole schema set, so
+// locateSetWide places their limit failures.
 // Other diagnostics are returned unchanged.
 func (c *compiler) locateSetWideLimit(err error) error {
 	if !isSchemaLimit(err) {
