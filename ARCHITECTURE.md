@@ -1376,6 +1376,19 @@ instance validation, and formatting share one `Reader` contract:
   token for each: formatting sets it, validation and schema parsing do not.
   The token carries its kind, position and source span and no payload; the
   formatter renders it from the span.
+- A construct ends at the first byte it cannot hold. A name, a reference, a
+  processing instruction target, the XML declaration, a tag after its name,
+  and an attribute value fail at the first byte that cannot be in them, and
+  the reader consumes that byte so the failure is positioned at it; a missing
+  closing delimiter never makes the reader read on into the document and
+  report a limit far from the defect. The failure first in byte order wins:
+  the token limit applies to the bytes before the impossible byte, so a valid
+  name prefix longer than the limit fails on the limit. A name's colon
+  placement and its non-ASCII characters are judged when the name ends, so a
+  limit or read failure before its end wins over them. Comments, CDATA
+  sections, processing instruction content, and character data hold any XML
+  character up to their delimiter and end early only at a byte that is no XML
+  character.
 - `Reader.ScopedNamespace` numbers, on request, the namespace names of the
   bindings in scope: bindings with equal names share a number, which holds
   while one of them is in scope and is then free for another name. The reader
@@ -1855,7 +1868,8 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `internal/validate/fuzz_test.go` | `FuzzValidateNeverPanics`: over a schema with key, unique and keyref constraints (self, descendant, attribute, wildcard-attribute and `xsi:type` fields), substitution, `xsi:type`, `xsi:nil`, default and fixed values, an all group, the three wildcard modes, ID and IDREFS, every result of a reused session and of the pool, at the default error limit and at each limit from 1 to 7, is made only of diagnostics, none internal, each validation or unsupported one located, and the two routes agree |
 | `internal/format/fuzz_test.go` | `FuzzFormatRoundTrip`, through `XML`, for a document placed anywhere across the reader's input window: the formatter fails exactly when a reader fails, with the reader's text and no output; its output reads to the same element names, attribute names and values, comments, processing instructions and character data as the input, apart from whitespace outside the root and whitespace with a line break that is outside every CDATA section and every element that says `xml:space="preserve"`; and formatting the output returns it unchanged. It is the proof that rendering reads every source span analysis accepted |
 | `internal/validate/identity_field_join_work_test.go`, `internal/validate/identity_dispatch_test.go` and `internal/schema/identity_field_order_external_test.go` | Field dispatch counted in candidates, not time: with up to 435 selections of each constraint pending below a chain of up to 30 elements, `joinsFieldsBySelection` chooses a join by selection only where it reads at most eight candidates for each field path under the name of the node, for one constraint of 100 paths, three of 30, forty of one, and one of 60 beside twenty of one, and where every selection reads the widest run it chooses that join whenever it is within that bound; both joins return the same matches at every depth of a chain of 40 elements that declare five constraints, one with four overlapping paths in a field; and the candidates of a name test are published by constraint, field and steps with the widest run of one constraint |
-| `internal/validate/identity_work_external_test.go` and `internal/validate/identity_pending_scan_test.go` | Elements and attributes that no selection captures, below 250 open elements that hold up to 93,375 selections pending, validate within the controls (`timeratio.WithinControls`) of the chain alone and the same leaves below two elements, and so do elements named by a hundred field paths of one constraint below 40 open elements, where 780 pending selections are fewer than eight for each path; one value that 31,125 pending selections capture through a field of 10,000 paths validates within the control of the same document under a field of one path, so a selection that several paths of a field match from is walked once; no function of `internal/validate` outside the listed ones ranges over the pending selections or field slots, or loops to their length; and only methods of `identityState` write the stored-entry count |
+| `internal/validate/identity_work_external_test.go` and `internal/validate/identity_pending_scan_test.go` | Elements and attributes that no selection captures, below 250 open elements that hold up to 93,375 selections pending, validate within the controls (`timeratio.WithinControls`) of the chain alone and the same leaves below two elements, and so do elements named by a hundred field paths of one constraint below 40 open elements, where 780 pending selections are fewer than eight for each path; one value that 31,125 pending selections capture through a field of 10,000 paths validates within the control of the same document under a field of one path, so a selection that several paths of a field match from is walked once; no function of `internal/validate` outside the listed ones ranges over the pending selections or field slots, or loops to their length; and only methods of `identityState` write the stored-entry count || `internal/xmlstream/delimited_construct_end_test.go` | A construct ends at the first byte it cannot hold: every construct the reader reads up to a closing delimiter (start-tag, end-tag and attribute names, a tag after its name, an attribute value, references in text and attribute values, the comment opening, the CDATA keyword, a processing instruction target, the XML declaration), with that delimiter missing and more than the token limit of filler after it, fails with a syntax error, not a limit, positioned at its first impossible byte. The constructs that hold any XML character up to their delimiter (comments, CDATA sections, processing instruction content, character data) have their own table, in which the filler is read as content. A new delimited construct gets a row in one of the two tables |
+
 | `internal/validate/session_retention_test.go` | A session that has validated documents growing every structure the reset policy caps past its cap and up to it retains at most the per-session bytes `docs/RESOURCE_LIMITS.md` publishes |
 | `internal/validate/session_pool_test.go` | The engine session pool retains a session after overlapping validations of any width; a validation without overlap reuses it and allocates nothing, and an overlap of two allocates; a sequential call after a burst allocates nothing; a panicking validation leaves the pool without its session; a session from `NewSession` whose reader panics is reset and released, and then accepts a document that repeats the ID and key of the interrupted one; a session from `NewSession` never becomes idle in the pool; a document from a `*strings.Reader` or `*bytes.Reader` larger than the first input window of a reader that states no length arrives in one read |
 | `internal/schema/declared_attribute_use_external_test.go` | The type facts a declared attribute use publishes equal what the value program and `Schema.SimpleTypeUnavailable` report for its type, and `HasFixedValue` agrees with `FixedValue` by slot |
@@ -3259,6 +3273,11 @@ condition on a job or step and no path filter on a trigger.
   be its only reader, and every element start would pay the store. The timed
   loops of the namespace admission benchmarks, which admit the same start
   element again, would also have to restore its name.
+- Reading a construct up to its closing delimiter and judging its syntax
+  afterwards was rejected: one missing delimiter made the reader take the rest
+  of the document as that construct, and the failure surfaced as
+  `LimitTokenBytes` far from the defect, misclassifying malformed input as a
+  resource limit.
 - Charging the text of a comment or a processing instruction to the token
   limit was rejected: the reader holds none of it, so a limit defined by held
   bytes refused a schema or a formatter input for a long comment, while

@@ -3,16 +3,19 @@ package xmlstream
 import (
 	"bytes"
 	"encoding/xml"
-	"fmt"
+	"errors"
 	"unicode/utf8"
 
 	"github.com/jacoelho/xsd/internal/lex"
 )
 
-// Name byte classes let one pass find a name's terminator and judge its ASCII
-// QName syntax. Bytes at or above utf8.RuneSelf have no class.
+// Name byte classes let one pass find where a name ends and judge its ASCII
+// QName syntax. A name ends at the first ASCII byte that cannot continue it,
+// its terminator; only a delimiter terminator may follow a well-formed name.
+// Bytes at or above utf8.RuneSelf have no class.
 const (
 	nameByteTerminator uint8 = 1 << iota
+	nameByteDelimiter
 	nameByteColon
 	nameByteChar
 	nameByteStart
@@ -24,14 +27,16 @@ var nameByteClasses = func() (classes [256]uint8) {
 	for i := range classes {
 		b := byte(i)
 		switch {
-		case lex.IsNameTerminator(b):
-			classes[i] = nameByteTerminator
+		case lex.IsNameDelimiter(b):
+			classes[i] = nameByteTerminator | nameByteDelimiter
 		case b == ':':
 			classes[i] = nameByteColon
 		case lex.IsASCIINCNameStart(b):
 			classes[i] = nameByteStart | nameByteChar
 		case lex.IsASCIINCNameChar(b):
 			classes[i] = nameByteChar
+		case b < utf8.RuneSelf:
+			classes[i] = nameByteTerminator
 		}
 	}
 	return classes
@@ -44,10 +49,23 @@ func continuesName(b byte) bool {
 	return b >= utf8.RuneSelf || nameByteClasses[b]&(nameByteChar|nameByteColon) != 0
 }
 
+// readName reads a name whose first byte the caller has consumed. The name
+// fails at the first byte it cannot hold: an ASCII first byte that cannot start
+// a name, or a terminator that is not a delimiter. Bytes are charged in order
+// before that judgement, so a valid name prefix longer than the token limit
+// fails on the limit.
 func (p *parser) readName(first byte) (xml.Name, error) {
+	if first < utf8.RuneSelf && nameByteClasses[first]&nameByteStart == 0 {
+		return xml.Name{}, p.rejectNameStart()
+	}
 	if name, ok, err := p.readWindowName(first); ok {
 		return name, err
 	}
+	return p.readChunkedName(first)
+}
+
+// readChunkedName reads a name into nameBuf one buffered chunk at a time.
+func (p *parser) readChunkedName(first byte) (xml.Name, error) {
 	p.nameBuf = p.nameBuf[:0]
 	if err := p.appendTokenByte(&p.nameBuf, first); err != nil {
 		return xml.Name{}, err
@@ -63,20 +81,43 @@ func (p *parser) readName(first byte) (xml.Name, error) {
 			p.br.consumeBuffered(n)
 		}
 		if n < len(chunk) {
-			return p.internQName(p.nameBuf, scan)
+			return p.endName(p.nameBuf, scan, chunk[n])
 		}
 		chunk, err = p.br.buffered()
 	}
 	return xml.Name{}, streamSyntaxError("unexpected EOF in XML name", err)
 }
 
+// rejectNameStart fails a name whose consumed first byte cannot start one,
+// after charging that byte.
+func (p *parser) rejectNameStart() error {
+	if err := p.chargeTokenBytes(1); err != nil {
+		return err
+	}
+	return errInvalidQName
+}
+
+// endName ends name at terminator, the next buffered byte. After a delimiter
+// it interns the name if its QName verdict admits it; any other terminator is
+// consumed and fails the name, so the failure is positioned at that byte.
+func (p *parser) endName(name []byte, scan qnameScan, terminator byte) (xml.Name, error) {
+	if nameByteClasses[terminator]&nameByteDelimiter == 0 {
+		p.br.consumeBuffered(1)
+		return xml.Name{}, errInvalidQName
+	}
+	prefix, local, ok := scan.split(name)
+	if !ok {
+		return xml.Name{}, errInvalidQName
+	}
+	return p.internQNameParts(prefix, local), nil
+}
+
 // readWindowName admits a name whose first byte, remaining bytes, and
 // terminator are all in the read window, interning it from the window instead
 // of copying it to nameBuf. ok is false, with nothing charged or consumed, when
 // first is no longer the window byte before off or the name may continue past
-// the window; readName then takes the chunked path. The first byte and the rest
-// are charged in the chunked path's order before syntax is judged, so a token
-// limit keeps precedence over an invalid name.
+// the window; readName then takes the chunked path. It charges and judges in
+// the chunked path's order, so both paths report the same failure.
 func (p *parser) readWindowName(first byte) (name xml.Name, ok bool, err error) {
 	b := &p.br
 	off, end := b.off, b.end
@@ -93,31 +134,25 @@ func (p *parser) readWindowName(first byte) (name xml.Name, ok bool, err error) 
 			return xml.Name{}, false, nil
 		}
 	}
-	if err = p.chargeTokenBytes(1); err != nil {
+	if err = p.chargeTokenBytes(1 + n); err != nil {
 		return xml.Name{}, true, err
 	}
-	if n == 0 {
+	if n == 0 && scan.bad == 0 && nameByteClasses[window[0]]&nameByteDelimiter != 0 {
 		// Only an ASCII start byte leaves bad clear, and alone it is a valid
 		// unprefixed name; split is skipped because it does not inline.
-		if scan.bad == 0 {
-			local, symbol := p.names.intern(b.buf[off-1 : off])
-			p.nameSymbol = symbol
-			return xml.Name{Local: local}, true, nil
-		}
-		name, err = p.internQName(b.buf[off-1:off], scan)
-		return name, true, err
-	}
-	if err = p.chargeTokenBytes(n); err != nil {
-		return xml.Name{}, true, err
+		local, symbol := p.names.intern(b.buf[off-1 : off])
+		p.nameSymbol = symbol
+		return xml.Name{Local: local}, true, nil
 	}
 	b.consumeBuffered(n)
-	name, err = p.internQName(b.buf[off-1:off+n], scan)
+	name, err = p.endName(b.buf[off-1:off+n], scan, window[n])
 	return name, true, err
 }
 
 // qnameScan carries the ASCII QName verdict of a name read in chunks. The
 // verdict is consulted only at the terminator, so token-limit and read errors
-// before it keep precedence over invalid syntax.
+// before it keep precedence over a misplaced colon or an invalid non-ASCII
+// character.
 type qnameScan struct {
 	// colon is the name index of the last colon; zero means none, because a
 	// leading colon already fails the start-byte rule. A second colon sets
@@ -185,13 +220,7 @@ func (s *qnameScan) split(name []byte) (prefix, local []byte, valid bool) {
 	return name[:s.colon], name[s.colon+1:], true
 }
 
-func (p *parser) internQName(name []byte, scan qnameScan) (xml.Name, error) {
-	prefix, local, ok := scan.split(name)
-	if !ok {
-		return xml.Name{}, fmt.Errorf("invalid XML qualified name")
-	}
-	return p.internQNameParts(prefix, local), nil
-}
+var errInvalidQName = errors.New("invalid XML qualified name")
 
 // splitUnicodeQName splits and judges a name containing non-ASCII bytes,
 // rescanning for colons. It does not reuse qnameScan's colon index and

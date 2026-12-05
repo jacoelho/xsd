@@ -196,8 +196,9 @@ func isXMLNameChar(r rune) bool {
 		(r >= 0x203F && r <= 0x2040)
 }
 
-// IsNameTerminator reports whether b ends an XML name in a tag context.
-func IsNameTerminator(b byte) bool {
+// IsNameDelimiter reports whether b can follow an XML name in a well-formed
+// tag: XML whitespace, '/', '>', or '='.
+func IsNameDelimiter(b byte) bool {
 	switch b {
 	case ' ', '\t', '\n', '\r', '/', '>', '=':
 		return true

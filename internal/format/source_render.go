@@ -26,7 +26,7 @@ func sourceNameSpan(input string, start, end int) (nameStart, nameEnd int) {
 		i++
 	}
 	nameStart = i
-	for i < end && !lex.IsNameTerminator(input[i]) {
+	for i < end && !lex.IsNameDelimiter(input[i]) {
 		i++
 	}
 	nameEnd = i
@@ -69,7 +69,7 @@ func writeSourceStart(w io.Writer, input string, end, nameStart, nameEnd int) er
 		}
 
 		attrStart := i
-		for i < end && !lex.IsNameTerminator(input[i]) {
+		for i < end && !lex.IsNameDelimiter(input[i]) {
 			i++
 		}
 		attrEnd := i

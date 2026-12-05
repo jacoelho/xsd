@@ -6,8 +6,9 @@ import (
 	"testing"
 )
 
-// A malformed qualified name is reported after the whole name, with a
-// byte-based column, regardless of how the input is split into reads.
+// A malformed qualified name is reported at the first byte it cannot hold, or
+// after the whole name when only the whole name decides, with a byte-based
+// column, regardless of how the input is split into reads.
 func TestQualifiedNameErrorPosition(t *testing.T) {
 	t.Parallel()
 
@@ -18,25 +19,28 @@ func TestQualifiedNameErrorPosition(t *testing.T) {
 		column int
 	}{
 		{name: "start_two_colons", input: `<a:b:c/>`, line: 1, column: 6},
-		{name: "start_digit", input: `<1a/>`, line: 1, column: 3},
+		{name: "start_digit", input: `<1a/>`, line: 1, column: 2},
+		{name: "start_quote", input: `<ab"/>`, line: 1, column: 4},
 		{name: "after_lf", input: "<r>\n<a:b:c/></r>", line: 2, column: 6},
 		{name: "after_crlf", input: "<r>\r\n<a:b:c/></r>", line: 2, column: 6},
 		{name: "after_cr", input: "<r>\r<a:b:c/></r>", line: 2, column: 6},
-		{name: "after_two_crlf", input: "<r>\r\n\r\n<1a/></r>", line: 3, column: 3},
+		{name: "after_two_crlf", input: "<r>\r\n\r\n<1a/></r>", line: 3, column: 2},
 		{name: "after_two_byte_rune", input: `<r>é<a:b:c/></r>`, line: 1, column: 11},
 		{name: "after_four_byte_rune", input: `<r>😀<a:b:c/></r>`, line: 1, column: 13},
 		{name: "non_ascii_prefix", input: `<r><π:1/></r>`, line: 1, column: 8},
 		{name: "end_two_colons", input: `<r></a:b:c></r>`, line: 1, column: 10},
-		{name: "end_digit", input: `<r></1a></r>`, line: 1, column: 7},
+		{name: "end_digit", input: `<r></1a></r>`, line: 1, column: 6},
+		{name: "end_at_sign", input: `<r></r@></r>`, line: 1, column: 7},
 		{name: "end_non_ascii_prefix", input: `<r></π:1></r>`, line: 1, column: 9},
 		{name: "attr_two_colons", input: `<r a:b:c="v"/>`, line: 1, column: 8},
-		{name: "attr_digit", input: `<r 1a="v"/>`, line: 1, column: 5},
+		{name: "attr_digit", input: `<r 1a="v"/>`, line: 1, column: 4},
+		{name: "attr_at_sign", input: `<r a@b="v"/>`, line: 1, column: 5},
 		{name: "attr_after_crlf", input: "<r\r\n  a:b:c='v'/>", line: 2, column: 7},
-		{name: "after_bom", input: "\ufeff<1a/>", line: 1, column: 3},
-		{name: "after_bom_and_lf", input: "\ufeff<r>\n<1a/></r>", line: 2, column: 3},
+		{name: "after_bom", input: "\ufeff<1a/>", line: 1, column: 2},
+		{name: "after_bom_and_lf", input: "\ufeff<r>\n<1a/></r>", line: 2, column: 2},
 		{name: "after_bom_on_first_line", input: "\ufeff<r><a:b:c/></r>", line: 1, column: 9},
 		{name: "attr_after_mixed_space", input: "<r \t\r\n\t a:b:c='v'/>", line: 2, column: 7},
-		{name: "after_end_tag_mixed_space", input: "<r><a></a \t\r\n\t ><1a/></r>", line: 2, column: 6},
+		{name: "after_end_tag_mixed_space", input: "<r><a></a \t\r\n\t ><1a/></r>", line: 2, column: 5},
 		{name: "attr_two_colons_after_cr_lf", input: "<r\r\n\n\r a:b:c='v'/>", line: 4, column: 6},
 		{name: "attr_after_two_byte_rune", input: `<r é='1' a:b:c='v'/>`, line: 1, column: 15},
 		{name: "long_name", input: `<r>pad<abcdef:ghi:jkl/></r>`, line: 1, column: 21},
