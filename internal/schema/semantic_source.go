@@ -490,17 +490,13 @@ func buildSemanticKind(n *schemaSyntaxNode, values *admittedValues) schemaSemant
 		return &schemaListDerivationSource{ItemType: values.itemType}
 	case vocab.XSDElemUnion:
 		return &schemaUnionDerivationSource{MemberTypes: values.memberTypes}
-	case vocab.XSDElemSequence, vocab.XSDElemChoice, vocab.XSDElemAll, vocab.XSDElemGroup:
-		if n.Name.Local != vocab.XSDElemGroup {
-			kind := mustModelKindForLocal(n.Name.Local)
-			//nolint:modernize // Keep the embedded particle owner explicit at construction.
-			return &schemaModelSource{
-				schemaParticleSource: schemaParticleSource{
-					Occurs: values.occurs,
-				},
-				Kind: kind,
-			}
-		}
+	case vocab.XSDElemSequence:
+		return newSchemaModelSource(modelSequence, values.occurs)
+	case vocab.XSDElemChoice:
+		return newSchemaModelSource(modelChoice, values.occurs)
+	case vocab.XSDElemAll:
+		return newSchemaModelSource(modelAll, values.occurs)
+	case vocab.XSDElemGroup:
 		return &schemaGroupSource{
 			Ref:        values.ref,
 			Occurrence: values.occurrence,
@@ -534,12 +530,14 @@ func buildSemanticKind(n *schemaSyntaxNode, values *admittedValues) schemaSemant
 	return nil
 }
 
-func mustModelKindForLocal(local string) modelKind {
-	kind, err := modelKindForLocal(local)
-	if err != nil {
-		panic(err)
+func newSchemaModelSource(kind modelKind, occurs occurrence) *schemaModelSource {
+	//nolint:modernize // Keep the embedded particle owner explicit at construction.
+	return &schemaModelSource{
+		schemaParticleSource: schemaParticleSource{
+			Occurs: occurs,
+		},
+		Kind: kind,
 	}
-	return kind
 }
 
 func schemaNodeHasQNameAttr(n *schemaSyntaxNode, local string) bool {

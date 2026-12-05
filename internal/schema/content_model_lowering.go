@@ -3,8 +3,6 @@ package schema
 import (
 	"slices"
 
-	"github.com/jacoelho/xsd/internal/diagnostictext"
-	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -13,20 +11,6 @@ import (
 type modelChildAdmission struct {
 	Kind      particleKind
 	ModelKind modelKind
-}
-
-// modelKindForLocal classifies an XSD model-group element local name.
-func modelKindForLocal(local string) (modelKind, error) {
-	switch local {
-	case vocab.XSDElemSequence:
-		return modelSequence, nil
-	case vocab.XSDElemChoice:
-		return modelChoice, nil
-	case vocab.XSDElemAll:
-		return modelAll, nil
-	default:
-		return 0, xsderrors.New(xsderrors.CodeSchemaContentModel, "unsupported model "+diagnostictext.Quote(local), nil)
-	}
 }
 
 // modelChildAdmissionForModelKind classifies a compiled nested model group.

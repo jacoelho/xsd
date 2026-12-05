@@ -6,7 +6,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -155,49 +154,6 @@ func TestValidateModelGroupChildAdmission(t *testing.T) {
 				t.Fatalf("ValidateModelGroupChildAdmission() error = %v", err)
 			}
 		})
-	}
-}
-
-func TestModelKindForLocal(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		local       string
-		want        modelKind
-		wantMessage string
-	}{
-		{local: vocab.XSDElemSequence, want: modelSequence},
-		{local: vocab.XSDElemChoice, want: modelChoice},
-		{local: vocab.XSDElemAll, want: modelAll},
-		{local: vocab.XSDElemElement, wantMessage: "unsupported model \"element\""},
-	}
-	for _, tt := range tests {
-		t.Run(tt.local, func(t *testing.T) {
-			t.Parallel()
-
-			got, err := modelKindForLocal(tt.local)
-			if tt.wantMessage != "" {
-				expectSchemaContentModelMessage(t, err, tt.wantMessage)
-				return
-			}
-			if err != nil {
-				t.Fatalf("ModelKindForLocal() error = %v", err)
-			}
-			if got != tt.want {
-				t.Fatalf("ModelKindForLocal() = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
-func expectSchemaContentModelMessage(t *testing.T, err error, message string) {
-	t.Helper()
-	diag, ok := errors.AsType[*xsderrors.Error](err)
-	if !ok {
-		t.Fatalf("error = %T %[1]v, want xsderrors.Error", err)
-	}
-	if diag.Category() != xsderrors.CategorySchema || diag.Code() != xsderrors.CodeSchemaContentModel || diag.Message() != message {
-		t.Fatalf("diagnostic = (%s, %s, %q), want (%s, %s, %q)", diag.Category(), diag.Code(), diag.Message(), xsderrors.CategorySchema, xsderrors.CodeSchemaContentModel, message)
 	}
 }
 
