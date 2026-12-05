@@ -1,4 +1,8 @@
-// Package xsderrors defines structured XSD diagnostics.
+// Package xsderrors defines structured XSD diagnostics: the code catalog, the
+// diagnostic and aggregate types, location decoration, the [Flatten]
+// presentation projection and the [IsConclusiveValidation] and [IsUnsupported]
+// classifiers. It decides no validity and writes no message: the operation that
+// reports a diagnostic chooses its code and its text.
 //
 // A nil error, a nil [*Error], and an [*Errors] that is nil or has no children
 // all mean "no diagnostic". Every function in this package treats them alike:
@@ -27,91 +31,6 @@ const nilErrorString = "<nil>"
 // joined error containing any other cause is a fatal resolver failure.
 var ErrSchemaNotFound = errors.New("schema not found")
 
-// Category identifies the operation class that produced an error.
-type Category string
-
-// Error categories.
-const (
-	CategorySchema      Category = "schema"
-	CategoryUnsupported Category = "unsupported"
-	CategoryValidation  Category = "validation"
-	CategoryInternal    Category = "internal"
-)
-
-// Code is a stable machine-readable error code.
-type Code string
-
-// Category returns the category code belongs to in the public diagnostic
-// catalog, or "" for a code the catalog does not list. Every listed code
-// belongs to exactly one category.
-func (c Code) Category() Category {
-	return catalogEntry(c).category
-}
-
-// Error codes.
-const (
-	CodeSchemaRead             Code = "schema.read"
-	CodeSchemaXML              Code = "schema.xml"
-	CodeSchemaRoot             Code = "schema.root"
-	CodeSchemaDuplicate        Code = "schema.duplicate"
-	CodeSchemaReference        Code = "schema.reference"
-	CodeSchemaFacet            Code = "schema.facet"
-	CodeSchemaOccurrence       Code = "schema.occurrence"
-	CodeSchemaContentModel     Code = "schema.content_model"
-	CodeSchemaNoSources        Code = "schema.no_sources"
-	CodeSchemaInvalidAttribute Code = "schema.invalid_attribute"
-	CodeSchemaIdentity         Code = "schema.identity"
-	CodeSchemaLimit            Code = "schema.limit"
-	// CodeSchemaOption reports a compile option that is not a legal value,
-	// such as a negative limit. No source was opened; it says nothing about
-	// the schema.
-	CodeSchemaOption              Code = "schema.option"
-	CodeUnsupportedDTD            Code = "unsupported.dtd"
-	CodeUnsupportedExternalEntity Code = "unsupported.external_entity"
-	CodeUnsupportedEntity         Code = "unsupported.entity"
-	CodeUnsupportedNonUTF8        Code = "unsupported.non_utf8"
-	// CodeUnsupportedRedefine reports an xs:redefine element. Like
-	// CodeUnsupportedXSD11 it is an opt-out by vocabulary: it is reported
-	// wherever the element appears outside xs:appinfo and xs:documentation,
-	// whatever its placement, attributes or content.
-	CodeUnsupportedRedefine Code = "unsupported.xs_redefine"
-	// CodeUnsupportedXMLVersion reports an XML declaration whose well-formed
-	// version is not "1.0". A malformed version is an XML well-formedness error.
-	CodeUnsupportedXMLVersion Code = "unsupported.xml_version"
-	// CodeUnsupportedXSD11 reports that a schema document uses XSD 1.1
-	// syntax: an XSD-namespace element, or an unqualified attribute of an
-	// XSD-namespace element, that the XSD 1.1 schema for schemas adds over
-	// XSD 1.0. It is reported wherever the name appears and whatever its value,
-	// so it does not mean the use is valid XSD 1.1. Content of xs:appinfo and
-	// xs:documentation is never inspected, and a root element other than
-	// xs:schema is CodeSchemaRoot whatever it carries. XSD 1.1 relaxations of XSD 1.0
-	// constraints and references to XSD 1.1 built-in types keep their XSD 1.0
-	// schema diagnostics.
-	CodeUnsupportedXSD11 Code = "unsupported.xsd_1_1"
-	CodeValidationXML    Code = "validation.xml"
-	// CodeValidationRead reports that the caller's instance reader returned an
-	// error other than io.EOF itself or was nil; the document was not assessed. Cause errors from the reader are
-	// preserved for errors.Is. It is inconclusive, never a validity result.
-	CodeValidationRead      Code = "validation.read"
-	CodeValidationRoot      Code = "validation.root"
-	CodeValidationElement   Code = "validation.element"
-	CodeValidationAttribute Code = "validation.attribute"
-	CodeValidationText      Code = "validation.text"
-	CodeValidationType      Code = "validation.type"
-	CodeValidationFacet     Code = "validation.facet"
-	CodeValidationContent   Code = "validation.content"
-	CodeValidationNil       Code = "validation.nil"
-	CodeValidationIdentity  Code = "validation.identity"
-	CodeValidationOption    Code = "validation.option"
-	// CodeValidationSession reports a receiver that cannot run the call: a
-	// Session already validating another document, or an Engine or Session
-	// that Compile, CompileWithOptions or Engine.NewSession did not create. The document was not
-	// read. It is inconclusive, never a validity result.
-	CodeValidationSession Code = "validation.session"
-	CodeValidationLimit   Code = "validation.limit"
-	CodeInternalInvariant Code = "internal.invariant"
-)
-
 // Error is an immutable structured diagnostic returned by compile and
 // validation operations.
 //
@@ -127,13 +46,61 @@ type Error struct {
 	column  int
 }
 
-// Errors is an immutable aggregate returned for multiple recoverable errors.
-// The error is a [*Errors], so an aggregate compares and hashes by identity
-// like a single diagnostic.
+// New returns a diagnostic with the given code, whose category is
+// [Code.Category] of that code. A code the catalog does not list yields a
+// [CodeInternalInvariant] diagnostic whose message names the code before the
+// caller's message, and which keeps the caller's cause.
 //
-//nolint:errname // Errors is the established public aggregate name.
-type Errors struct {
-	children []error
+// Rejected: one constructor per category, because the caller then states the
+// category twice, by the function and by the code, and a pair that disagrees
+// is found only when it runs. Rejected: one code type per category, because
+// [Error.Code] would no longer compare with a code constant of any category.
+func New(code Code, msg string, cause error) error {
+	if isNilDiagnostic(cause) {
+		cause = nil
+	}
+	if code.Category() == "" {
+		unlisted := fmt.Sprintf("diagnostic code %q is not in the catalog", code)
+		if msg != "" {
+			unlisted += ": " + msg
+		}
+		return &Error{cause: cause, code: CodeInternalInvariant, message: unlisted}
+	}
+	return &Error{cause: cause, code: code, message: msg}
+}
+
+// InternalInvariant returns a [CodeInternalInvariant] diagnostic, which
+// reports a defect of this module.
+func InternalInvariant(msg string, cause error) error {
+	return New(CodeInternalInvariant, msg, cause)
+}
+
+// WithLocation attaches missing source location fields to a direct diagnostic.
+// It never unwraps or replaces an aggregate or wrapper.
+func WithLocation(path string, line, column int, err error) error {
+	if isNilDiagnostic(err) {
+		return nil
+	}
+	x, ok := directDiagnostic(err)
+	if !ok {
+		return err
+	}
+	if (path == "" || x.path != "") && (line <= 0 || x.line > 0) {
+		return err
+	}
+	y := *x
+	if y.path == "" {
+		y.path = path
+	}
+	if y.line == 0 && line > 0 {
+		y.line, y.column = line, column
+	}
+	return &y
+}
+
+func directDiagnostic(err error) (*Error, bool) {
+	x, ok := err.(*Error) //nolint:errorlint // Decoration must preserve wrapper and aggregate structure.
+	return x, ok && x != nil
 }
 
 // Category returns the operation class that produced the diagnostic.
@@ -228,6 +195,15 @@ func (e *Error) Unwrap() error {
 	return e.cause
 }
 
+// Errors is an immutable aggregate returned for multiple recoverable errors.
+// The error is a [*Errors], so an aggregate compares and hashes by identity
+// like a single diagnostic.
+//
+//nolint:errname // Errors is the established public aggregate name.
+type Errors struct {
+	children []error
+}
+
 func (e *Errors) Error() string {
 	switch e.Len() {
 	case 0:
@@ -289,157 +265,6 @@ func NewErrors(children ...error) error {
 	return &Errors{children: owned}
 }
 
-// Flatten returns an owned top-level diagnostic list for presentation. It
-// expands [Errors] aggregates and joined errors recursively and keeps each
-// [*Error] intact with its causes. A wrapper around an aggregate is replaced by
-// the aggregate's flattened children; any other error is kept as one entry.
-// Flatten does not classify diagnostics; use [IsConclusiveValidation] for that.
-func Flatten(err error) []error {
-	flat, _ := appendFlattened(nil, err)
-	return flat
-}
-
-// IsConclusiveValidation reports whether err contains only conclusive schema
-// validation failures. A conclusive result has at least one semantic
-// validation diagnostic and no independent branch or nested structured
-// diagnostic that prevents assessment. False includes insufficient evidence
-// and does not imply that the document is valid.
-//
-// Plain causes may explain a semantic diagnostic along a single cause chain.
-// Aggregate causes are assessed branch by branch, so every non-empty branch
-// must independently contain a semantic validation diagnostic. Presentation
-// projection is intentionally separate; use Flatten when diagnostics need to
-// be rendered.
-func IsConclusiveValidation(err error) bool {
-	return assessConclusiveValidation(err) == validationConclusive
-}
-
-type validationAssessment uint8
-
-const (
-	validationAbsent validationAssessment = iota
-	validationInconclusive
-	validationConclusive
-)
-
-func assessConclusiveValidation(err error) validationAssessment {
-	if isNilDiagnostic(err) {
-		return validationAbsent
-	}
-	switch direct := err.(type) { //nolint:errorlint // Classification depends on canonical public shapes.
-	case *Error:
-		if !isConclusiveValidationDiagnostic(direct) || !conclusiveDiagnosticCause(direct.cause) {
-			return validationInconclusive
-		}
-		return validationConclusive
-	case *Errors:
-		return assessConclusiveValidationAggregate(direct.children)
-	case interface{ Unwrap() []error }:
-		return assessConclusiveValidationAggregate(direct.Unwrap())
-	case interface{ Unwrap() error }:
-		return assessConclusiveValidation(direct.Unwrap())
-	default:
-		return validationInconclusive
-	}
-}
-
-// assessConclusiveValidationAggregate is the one branch-by-branch rule for an
-// aggregate, at the root and as a cause.
-//
-// Rejected: a second fold for aggregate causes with a smaller frame, because
-// it restated the branch rule to save 16 bytes of stack per nested aggregate
-// cause on a failure path.
-func assessConclusiveValidationAggregate(children []error) validationAssessment {
-	result := validationAbsent
-	for _, child := range children {
-		if isNilDiagnostic(child) {
-			continue
-		}
-		branch := assessConclusiveValidation(child)
-		if branch == validationAbsent {
-			continue
-		}
-		if branch != validationConclusive {
-			return validationInconclusive
-		}
-		result = validationConclusive
-	}
-	return result
-}
-
-// conclusiveDiagnosticCause reports whether cause leaves its enclosing
-// semantic diagnostic conclusive.
-//
-// Rejected: moving the cause-only custom-As check into the root type switch
-// of assessConclusiveValidation, because first use of a plain root type can
-// allocate an additional persistent runtime interface-table entry; reopen
-// only with evidence of equal first-use cache retention, which warm allocation
-// counters do not establish.
-func conclusiveDiagnosticCause(cause error) bool {
-	if isNilDiagnostic(cause) {
-		return true
-	}
-	switch direct := cause.(type) { //nolint:errorlint // Cause policy distinguishes aggregate and canonical diagnostics.
-	case *Error:
-		return assessConclusiveValidation(direct) == validationConclusive
-	case *Errors:
-		return assessConclusiveValidationAggregate(direct.children) != validationInconclusive
-	case interface{ Unwrap() []error }:
-		return assessConclusiveValidationAggregate(direct.Unwrap()) != validationInconclusive
-	case interface{ Unwrap() error }:
-		return conclusiveDiagnosticCause(direct.Unwrap())
-	default:
-		// An opaque As-only wrapper cannot establish semantic evidence or
-		// safely explain a structured diagnostic hidden behind it.
-		if _, ok := cause.(interface{ As(target any) bool }); ok {
-			return false
-		}
-		return true
-	}
-}
-
-// isConclusiveValidationDiagnostic reads the disposition from the catalog,
-// which the code alone selects.
-func isConclusiveValidationDiagnostic(err *Error) bool {
-	return err != nil && catalogEntry(err.code).conclusive
-}
-
-// appendFlattened reports whether err contains an aggregate that replaced its
-// wrapper in the presentation projection.
-func appendFlattened(dst []error, err error) ([]error, bool) {
-	if isNilDiagnostic(err) {
-		return dst, false
-	}
-	switch direct := err.(type) { //nolint:errorlint // Projection policy depends on direct public shapes.
-	case *Error:
-		return append(dst, direct), false
-	case *Errors:
-		return appendFlattenedChildren(dst, direct.children), true
-	case interface{ Unwrap() []error }:
-		return appendFlattenedChildren(dst, direct.Unwrap()), true
-	case interface{ Unwrap() error }:
-		return appendFlattenedWrapper(dst, err, direct.Unwrap())
-	default:
-		return append(dst, err), false
-	}
-}
-
-func appendFlattenedChildren(dst, children []error) []error {
-	for _, child := range children {
-		dst, _ = appendFlattened(dst, child)
-	}
-	return dst
-}
-
-func appendFlattenedWrapper(dst []error, wrapper, child error) ([]error, bool) {
-	mark := len(dst)
-	dst, expanded := appendFlattened(dst, child)
-	if expanded {
-		return dst, true
-	}
-	return append(dst[:mark], wrapper), false
-}
-
 // isNilDiagnostic is the single definition of an absent diagnostic described
 // in the package comment.
 func isNilDiagnostic(err error) bool {
@@ -453,159 +278,4 @@ func isNilDiagnostic(err error) bool {
 		return aggregate == nil || len(aggregate.children) == 0
 	}
 	return false
-}
-
-// IsUnsupported reports whether err represents an unsupported feature: whether
-// a diagnostic whose own category is [CategoryUnsupported] is reachable through
-// aggregates, joined errors and wrappers of other packages. The cause of a
-// diagnostic is never searched, because a cause explains its diagnostic and
-// does not reclassify it: a read failure whose reader returned an unsupported
-// diagnostic stays a read failure.
-func IsUnsupported(err error) bool {
-	if isNilDiagnostic(err) {
-		return false
-	}
-	switch x := any(err).(type) {
-	case *Error:
-		return x.Category() == CategoryUnsupported
-	case *Errors:
-		return slices.ContainsFunc(x.children, IsUnsupported)
-	}
-	if x, ok := asDiagnostic(err); ok && x.Category() == CategoryUnsupported {
-		return true
-	}
-	return isUnsupportedWrapper(err)
-}
-
-func asDiagnostic(err error) (*Error, bool) {
-	if as, ok := err.(interface{ As(target any) bool }); ok {
-		var diagnostic *Error
-		if as.As(&diagnostic) {
-			return diagnostic, true
-		}
-	}
-	return nil, false
-}
-
-func isUnsupportedWrapper(err error) bool {
-	if x, ok := err.(interface{ Unwrap() []error }); ok {
-		return slices.ContainsFunc(x.Unwrap(), IsUnsupported)
-	}
-	if x, ok := err.(interface{ Unwrap() error }); ok {
-		return IsUnsupported(x.Unwrap())
-	}
-	return false
-}
-
-// codeEntry is the catalog row of one code: its category and whether it is
-// semantic evidence of document invalidity.
-type codeEntry struct {
-	category   Category
-	conclusive bool
-}
-
-// catalogEntry is the only list of codes besides their declarations, so a
-// code cannot be added without its category and disposition. An unknown code
-// belongs to no category.
-func catalogEntry(code Code) codeEntry {
-	switch code {
-	case CodeSchemaRead,
-		CodeSchemaRoot,
-		CodeSchemaLimit,
-		CodeSchemaOption,
-		CodeSchemaXML,
-		CodeSchemaDuplicate,
-		CodeSchemaReference,
-		CodeSchemaFacet,
-		CodeSchemaOccurrence,
-		CodeSchemaContentModel,
-		CodeSchemaNoSources,
-		CodeSchemaInvalidAttribute,
-		CodeSchemaIdentity:
-		return codeEntry{category: CategorySchema}
-	case CodeUnsupportedDTD,
-		CodeUnsupportedExternalEntity,
-		CodeUnsupportedEntity,
-		CodeUnsupportedNonUTF8,
-		CodeUnsupportedRedefine,
-		CodeUnsupportedXMLVersion,
-		CodeUnsupportedXSD11:
-		return codeEntry{category: CategoryUnsupported}
-	case CodeValidationRoot,
-		CodeValidationElement,
-		CodeValidationAttribute,
-		CodeValidationText,
-		CodeValidationType,
-		CodeValidationFacet,
-		CodeValidationContent,
-		CodeValidationNil,
-		CodeValidationIdentity:
-		return codeEntry{category: CategoryValidation, conclusive: true}
-	case CodeValidationXML,
-		CodeValidationRead,
-		CodeValidationOption,
-		CodeValidationSession,
-		CodeValidationLimit:
-		return codeEntry{category: CategoryValidation}
-	case CodeInternalInvariant:
-		return codeEntry{category: CategoryInternal}
-	}
-	return codeEntry{}
-}
-
-// New returns a diagnostic with the given code, whose category is
-// [Code.Category] of that code. A code the catalog does not list yields a
-// [CodeInternalInvariant] diagnostic whose message names the code before the
-// caller's message, and which keeps the caller's cause.
-//
-// Rejected: one constructor per category, because the caller then states the
-// category twice, by the function and by the code, and a pair that disagrees
-// is found only when it runs. Rejected: one code type per category, because
-// [Error.Code] would no longer compare with a code constant of any category.
-func New(code Code, msg string, cause error) error {
-	if isNilDiagnostic(cause) {
-		cause = nil
-	}
-	if code.Category() == "" {
-		unlisted := fmt.Sprintf("diagnostic code %q is not in the catalog", code)
-		if msg != "" {
-			unlisted += ": " + msg
-		}
-		return &Error{cause: cause, code: CodeInternalInvariant, message: unlisted}
-	}
-	return &Error{cause: cause, code: code, message: msg}
-}
-
-// WithLocation attaches missing source location fields to a direct diagnostic.
-// It never unwraps or replaces an aggregate or wrapper.
-func WithLocation(path string, line, column int, err error) error {
-	if isNilDiagnostic(err) {
-		return nil
-	}
-	x, ok := directDiagnostic(err)
-	if !ok {
-		return err
-	}
-	if (path == "" || x.path != "") && (line <= 0 || x.line > 0) {
-		return err
-	}
-	y := *x
-	if y.path == "" {
-		y.path = path
-	}
-	if y.line == 0 && line > 0 {
-		y.line, y.column = line, column
-	}
-	return &y
-}
-
-func directDiagnostic(err error) (*Error, bool) {
-	x, ok := err.(*Error) //nolint:errorlint // Decoration must preserve wrapper and aggregate structure.
-	return x, ok && x != nil
-}
-
-// InternalInvariant returns a [CodeInternalInvariant] diagnostic, which
-// reports a defect of this module.
-func InternalInvariant(msg string, cause error) error {
-	return New(CodeInternalInvariant, msg, cause)
 }

@@ -130,7 +130,7 @@ only the detailed module and flow sections reached by that route.
 | Change concerns | Start at | Authoritative owner | Required adjacent inspection |
 | --- | --- | --- | --- |
 | Public compile, validation, source, option, or session behavior | root `compile.go`, `session.go`, `source.go` | root `xsd` interface; delegated policy remains internal | Public examples/tests, `xsderrors`, option normalization, affected capability |
-| Diagnostic category, code, aggregation, location, or presentation | `xsderrors/errors.go` | `xsderrors` | Every constructor caller and public diagnostic tests |
+| Diagnostic category, code, aggregation, location, or presentation | `xsderrors/codes.go`, `xsderrors/errors.go` | `xsderrors` | Every constructor caller and public diagnostic tests |
 | Source opening, closing, resolution, identity, URI composition, or byte accounting | `internal/source`, `internal/uriref` | `internal/source` for acquisition; `internal/uriref` for valid references | Compiler graph loading, source tests, import-graph enforcement |
 | XML syntax, positions, buffering, borrowed data, or declaration policy | `internal/xmlstream` | `internal/xmlstream` | Compile, validate, format consumers; stream boundary tests; parser fuzz/benchmarks |
 | XML name, character, or whitespace classes; whitespace normalization, list fields, or QName splitting | `internal/lex` | `internal/lex` | Stream name scanning (`internal/xmlstream`), value lexical admission (`internal/value`), regex name escapes and character admission (`internal/xsdregex`), schema, validate, and format callers; name-class and datatype corpus; `internal/lex` benchmarks |
