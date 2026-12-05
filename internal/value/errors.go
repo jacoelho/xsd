@@ -96,6 +96,13 @@ const (
 	errFractionDigitsLimit     lexicalError = "decimal fractionDigits exceeds uint32 limit"
 )
 
+func checkedUint32(n int, exceeded error) (uint32, error) {
+	if n < 0 || uint64(n) > uint64(^uint32(0)) {
+		return 0, exceeded
+	}
+	return uint32(n), nil
+}
+
 const msgTypeMetadata = "type %d: %w"
 
 // Effective facets and restrictions retain errFacet classification.

@@ -256,33 +256,6 @@ func compileEnumeration(source FacetSpec, own *facetProgram, namespaces *namespa
 	own.enumeration = newEnumerationGroup(source.Enumeration, namespaces)
 }
 
-func mergeFacetPrograms(base, own facetProgram) facetProgram {
-	if own.present == 0 && own.fixed == 0 {
-		return base
-	}
-	out := base
-	out.length = overrideCardinality(base.length, own.length)
-	out.minLength = overrideCardinality(base.minLength, own.minLength)
-	out.maxLength = overrideCardinality(base.maxLength, own.maxLength)
-	out.totalDigits = overrideCardinality(base.totalDigits, own.totalDigits)
-	out.fractionDigits = overrideCardinality(base.fractionDigits, own.fractionDigits)
-	out.present |= own.present
-	out.fixed |= own.fixed
-	out.lower = base.lower.restrictedBy(own.lower.effective)
-	out.upper = base.upper.restrictedBy(own.upper.effective)
-	if own.enumeration != nil {
-		out.enumeration, out.enumItemLimit, out.enumBase64 = own.enumeration, own.enumItemLimit, own.enumBase64
-	}
-	return out
-}
-
-func overrideCardinality(base, own CardinalityFacet) CardinalityFacet {
-	if own.Present {
-		return own
-	}
-	return base
-}
-
 // declaredFacets returns the facets f declares.
 func declaredFacets(f FacetSpec) FacetMask {
 	var declared FacetMask
@@ -312,41 +285,4 @@ func declaredFacets(f FacetSpec) FacetMask {
 
 func validFacetSpec(f FacetSpec) bool {
 	return f.Fixed&^declaredFacets(f) == 0 && !slices.Contains(f.Patterns, nil) && (!f.Whitespace.Present || f.Whitespace.Mode.valid())
-}
-
-func validateFacetShape(t typeDef, f facetProgram) error {
-	if invalidBoundKinds(f) {
-		return errBoundKindsConflict
-	}
-	if err := facetVarietyError(t, f); err != nil {
-		return err
-	}
-	if f.totalDigits.Present && f.totalDigits.Value == 0 {
-		return errTotalDigitsPositive
-	}
-	if facetCardinalityViolation(f) != nil {
-		return errFacetCardinality
-	}
-	return nil
-}
-
-func invalidBoundKinds(f facetProgram) bool {
-	return f.present&(FacetMinInclusive|FacetMinExclusive) == FacetMinInclusive|FacetMinExclusive || f.present&(FacetMaxInclusive|FacetMaxExclusive) == FacetMaxInclusive|FacetMaxExclusive
-}
-
-func facetVarietyError(t typeDef, f facetProgram) error {
-	unsupported := f.present &^ allowedFacetMask(t.variety, t.primitive)
-	if unsupported&orderedFacetMask != 0 {
-		return errOrderedAtomicRequired
-	}
-	if unsupported&(FacetTotalDigits|FacetFractionDigits) != 0 {
-		return errAtomicDecimalRequired
-	}
-	if unsupported&lengthFacetMask != 0 && t.variety == Atomic {
-		return errLengthCapableRequired
-	}
-	if unsupported&lengthFacetMask != 0 && t.variety == Union {
-		return errUnionLengthForbidden
-	}
-	return nil
 }
