@@ -810,7 +810,9 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   schema reader. `internal/xmlstream` owns XML character admission;
   `internal/value` checks no XML character. `Validate` and `ValidateBytes`
   share value semantics and work accounting; a projection of `Validate` may
-  retain its string. `ValidateBytes` decides a value from the borrowed bytes when
+  retain its string. `ValidateBytes` charges a visit only when it scans the
+  borrowed bytes, so a value it leaves to the typed evaluator unscanned costs
+  the work `Validate` charges. `ValidateBytes` decides a value from the borrowed bytes when
   its type's lexical space and every facet the type carries have a check on
   text (`prepareRawValuePlan`), and from a copy through the typed evaluator
   otherwise. Each date, time and g* lexical space has one scanner over

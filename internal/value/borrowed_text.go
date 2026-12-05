@@ -44,13 +44,13 @@ func (p *Program) validateBorrowedBytes(id TypeID, lexical []byte, resolver Reso
 	})
 }
 
+// evalBytes decides a value of type id from the borrowed bytes, or reports
+// false to leave it to the typed evaluator. It charges the budget only for a
+// visit it makes, so a value it leaves untried costs what Validate charges.
 func (p *Program) evalBytes(id TypeID, lexical []byte, scratch *Scratch, budget *evaluationBudget) (bool, error) {
 	t, ok := p.typeDef(id)
 	if !ok {
 		return true, ErrMetadata
-	}
-	if err := budget.charge(lexicalLength(len(lexical))); err != nil {
-		return true, err
 	}
 	switch t.variety { //nolint:exhaustive // default rejects varietyDiscarded.
 	case Atomic:
@@ -68,12 +68,18 @@ func evalListBytes(t *typeDef, lexical []byte, budget *evaluationBudget) (bool, 
 	if t.facets.raw != rawPlanNMTokens {
 		return false, nil
 	}
+	if err := budget.charge(lexicalLength(len(lexical))); err != nil {
+		return true, err
+	}
 	return true, scanNMTokensListBytes(t, lexical, budget)
 }
 
 func (p *Program) evalUnionBytes(t *typeDef, lexical []byte, scratch *Scratch, budget *evaluationBudget) (bool, error) {
 	if !probesBorrowedText(t) || hasXMLWhitespaceBytes(lexical) {
 		return false, nil
+	}
+	if err := budget.charge(lexicalLength(len(lexical))); err != nil {
+		return true, err
 	}
 	var last, unsupported error
 	for _, member := range t.union {
@@ -104,16 +110,19 @@ func (p *Program) evalUnionBytes(t *typeDef, lexical []byte, scratch *Scratch, b
 // for long string attributes.
 func validateAtomicBytesFast(t *typeDef, lexical []byte, scratch *Scratch, budget *evaluationBudget) (bool, error) {
 	f := &t.facets
-	text := trimCollapsedBytes(t.whitespace, lexical)
-	if f.raw.scansWhitespaceFreeText() && hasXMLWhitespaceBytes(text) {
+	if f.raw == rawPlanNone || f.raw == rawPlanNMTokens {
 		return false, nil
 	}
+	text := trimCollapsedBytes(t.whitespace, lexical)
+	if f.raw.scansWhitespaceFreeText(t.whitespace) && hasXMLWhitespaceBytes(text) {
+		return false, nil
+	}
+	if err := budget.charge(lexicalLength(len(lexical))); err != nil {
+		return true, err
+	}
 	var err error
-	switch f.raw {
+	switch f.raw { //nolint:exhaustive // rawPlanNone and rawPlanNMTokens returned above.
 	case rawPlanString:
-		if t.whitespace != WhitespacePreserve && hasXMLWhitespaceBytes(text) {
-			return false, nil
-		}
 		if f.present&(FacetLength|FacetMinLength|FacetMaxLength) != 0 {
 			err = validateTextLengthBytes(f, text)
 		}
@@ -125,8 +134,6 @@ func validateAtomicBytesFast(t *typeDef, lexical []byte, scratch *Scratch, budge
 		err = validateDecimalText(f, text)
 	case rawPlanInteger:
 		err = validateIntegerText(f, text)
-	case rawPlanNone, rawPlanNMTokens:
-		return false, nil
 	}
 	if err != nil {
 		return true, err
@@ -144,6 +151,18 @@ func trimCollapsedBytes(mode WhitespaceMode, lexical []byte) []byte {
 		return lexical
 	}
 	return lex.TrimXMLWhitespace(lexical)
+}
+
+// scansWhitespaceFreeText reports a plan whose scanner, for a type of
+// whitespace mode, reads text with no whitespace inside, so text that has
+// some is the typed evaluator's to decide. base64Binary admits whitespace
+// between its characters and anyURI admits spaces, so the normal form of such
+// a value need not lie within the borrowed bytes; a name with whitespace
+// inside is invalid; and a string that normalization changes inside has no
+// normal form within the borrowed bytes.
+func (k rawEvaluationKind) scansWhitespaceFreeText(mode WhitespaceMode) bool {
+	return k == rawPlanName || k == rawPlanAnyURI || k == rawPlanPrimitive ||
+		k == rawPlanString && mode != WhitespacePreserve
 }
 
 func applyTextFacetsBytes(f *facetProgram, text []byte, scratch *Scratch, budget *evaluationBudget) error {
@@ -185,15 +204,6 @@ func validateTextLengthBytes(f *facetProgram, lexical []byte) error {
 		return errLengthFacet
 	}
 	return nil
-}
-
-// scansWhitespaceFreeText reports a plan whose scanner reads text with no
-// whitespace inside, so text that has some is the typed evaluator's to
-// decide. base64Binary admits whitespace between its characters and anyURI
-// admits spaces, so the normal form of such a value need not lie within the
-// borrowed bytes; a name with whitespace inside is invalid.
-func (k rawEvaluationKind) scansWhitespaceFreeText() bool {
-	return k == rawPlanName || k == rawPlanAnyURI || k == rawPlanPrimitive
 }
 
 // validateNameOrAnyURIText admits text, free of XML whitespace, to the lexical
