@@ -104,11 +104,11 @@ const (
 )
 
 type compiledModelRead struct {
-	allNames  map[QName]uint32
-	Rows      []compiledModelRowRead
-	All       []compiledAllTermRead
-	Start     uint32
-	AllBitLen uint32
+	allNames map[QName]uint32
+	Rows     []compiledModelRowRead
+	All      []compiledAllTermRead
+	Start    uint32
+	AllWords uint32
 	// AllRequired is the number of required terms in All.
 	AllRequired uint32
 	Kind        compiledModelKind
@@ -124,7 +124,7 @@ type compiledModelRead struct {
 func (m compiledModelRead) withoutTables() compiledModelRead {
 	return compiledModelRead{
 		Start:         m.Start,
-		AllBitLen:     m.AllBitLen,
+		AllWords:      m.AllWords,
 		Kind:          m.Kind,
 		Empty:         m.Empty,
 		tablesDropped: len(m.Rows) != 0 || len(m.All) != 0,
@@ -195,7 +195,7 @@ func (rt *Schema) contentStartOfModel(modelID contentModelID) (ContentState, int
 		return ContentState{}, 0, false
 	}
 	model := &rt.program.CompiledModels[modelID]
-	return ContentState{model: modelID, state: model.Start, present: true}, int(model.AllBitLen), true
+	return ContentState{model: modelID, state: model.Start, present: true}, int(model.AllWords), true
 }
 
 // NextContent offers the child in to the content model st is in and returns

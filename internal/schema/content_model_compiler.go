@@ -1148,15 +1148,15 @@ func (c *contentModelCompiler) compileAllModel(model contentModelNode) (compiled
 			Required: p.Occurs.Min > 0,
 		})
 	}
-	allBitLen, err := checkedUint32Index((len(terms)+63)/64, "xs:all term limit exceeded")
+	allWords, err := checkedUint32Index((len(terms)+63)/64, "xs:all term limit exceeded")
 	if err != nil {
 		return compiledModel{}, err
 	}
 	return compiledModel{
-		Kind:      compiledModelAll,
-		All:       terms,
-		AllBitLen: allBitLen,
-		Empty:     model.Occurs.Min == 0 || !required,
+		Kind:     compiledModelAll,
+		All:      terms,
+		AllWords: allWords,
+		Empty:    model.Occurs.Min == 0 || !required,
 	}, nil
 }
 

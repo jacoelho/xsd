@@ -111,7 +111,7 @@ type documentState struct {
 
 type frame struct {
 	bitBase           int
-	bitLen            int
+	allWords          int
 	textStart         int
 	content           schema.ContentState
 	typ               schema.TypeID

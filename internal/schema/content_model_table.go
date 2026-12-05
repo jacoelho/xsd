@@ -22,12 +22,12 @@ type compiledModel struct {
 	Rows []compiledModelRow
 	// Run, when set, is the edge array every row's Edges is a window of; edge
 	// k targets row k+1. Only a direct sequence has one.
-	Run       []compiledModelEdge
-	All       []compiledAllTerm
-	Start     uint32
-	AllBitLen uint32
-	Kind      compiledModelKind
-	Empty     bool
+	Run      []compiledModelEdge
+	All      []compiledAllTerm
+	Start    uint32
+	AllWords uint32
+	Kind     compiledModelKind
+	Empty    bool
 }
 
 // compiledContent holds one record for each content model that

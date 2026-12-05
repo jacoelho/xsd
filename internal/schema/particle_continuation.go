@@ -22,7 +22,7 @@ func (a *contentModelAnalysis) ParticleContinuations(particles []contentParticle
 	p := particles[i]
 	switch {
 	case p.Occurs.IsAbsent():
-		return continuationSets{}, nil
+		return continuationSets{}, xsderrors.InternalInvariant("content model continuation analysis reads a particle with no occurrence", nil)
 	case p.Kind != particleModel:
 		return a.leafContinuations(particles[i : i+1])
 	}
@@ -120,7 +120,7 @@ func (a *contentModelAnalysis) continuationsOf(model contentModelNode) ([]conten
 // its whole duration.
 func (a *contentModelAnalysis) nestedContinuations(particles []contentParticle) error {
 	for _, p := range particles {
-		if p.Kind != particleModel || p.Occurs.IsAbsent() {
+		if p.Kind != particleModel {
 			continue
 		}
 		if _, err := a.ModelContinuations(p.Model); err != nil {

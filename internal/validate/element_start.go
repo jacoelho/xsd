@@ -419,11 +419,11 @@ func (s *session) fillSchemaFrame(f *frame, start *schemaStart, nilled bool) {
 		return
 	}
 	read := &start.selected.Frame
-	if bitLen := read.AllBitLen; bitLen > 0 {
-		s.doc.allBits = slices.Grow(s.doc.allBits, bitLen)
-		s.doc.allBits = s.doc.allBits[:bitBase+bitLen]
+	if words := read.AllWords; words > 0 {
+		s.doc.allBits = slices.Grow(s.doc.allBits, words)
+		s.doc.allBits = s.doc.allBits[:bitBase+words]
 		clear(s.doc.allBits[bitBase:])
-		f.bitLen = bitLen
+		f.allWords = words
 	}
 	f.element = start.element
 	f.typ = start.selected.Type
