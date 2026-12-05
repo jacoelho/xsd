@@ -143,7 +143,7 @@ func (b *attributeWildcardBuilder) finishRestriction(c *compiler) (WildcardID, e
 // wildcardOperationError reports an inexpressible union or intersection as a
 // schema error and returns a budget failure unchanged.
 func wildcardOperationError(err error) error {
-	return compileRuleError(xsderrors.CodeSchemaContentModel, "", err)
+	return compileRuleError(xsderrors.CodeSchemaInvalidAttribute, "", err)
 }
 
 func requiredAttributeWildcard(c *compiler, id WildcardID) (wildcardComponent, error) {

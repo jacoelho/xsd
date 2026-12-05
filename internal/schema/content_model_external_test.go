@@ -2223,7 +2223,7 @@ func TestAttributeWildcardUnionMustBeExpressible(t *testing.T) {
   </xs:complexType>
 </xs:schema>`))})
 
-	expectCode(t, err, xsderrors.CodeSchemaContentModel)
+	expectCode(t, err, xsderrors.CodeSchemaInvalidAttribute)
 }
 
 func wideChoiceSchema(width int, extraParticles string) string {

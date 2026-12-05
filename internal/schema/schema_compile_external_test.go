@@ -452,7 +452,7 @@ func TestSchemaCompileErrorsIncludeLocation(t *testing.T) {
       <xs:attributeGroup ref="b:G"/>
     </xs:complexType>
   </xs:element>
-</xs:schema>`, code: xsderrors.CodeSchemaContentModel, line: 7, column: 7, dependencies: []source.Source{source.Bytes("a.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:a">
+</xs:schema>`, code: xsderrors.CodeSchemaInvalidAttribute, line: 7, column: 7, dependencies: []source.Source{source.Bytes("a.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:a">
   <xs:attributeGroup name="G"><xs:anyAttribute namespace="##other" processContents="lax"/></xs:attributeGroup>
 </xs:schema>`)), source.Bytes("b.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:b">
   <xs:attributeGroup name="G"><xs:anyAttribute namespace="##other" processContents="lax"/></xs:attributeGroup>
@@ -472,7 +472,7 @@ func TestSchemaCompileErrorsIncludeLocation(t *testing.T) {
       <xs:anyAttribute namespace="##other" processContents="lax"/>
     </xs:complexType>
   </xs:element>
-</xs:schema>`, code: xsderrors.CodeSchemaContentModel, line: 6, column: 7, dependencies: []source.Source{source.Bytes("a.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:a">
+</xs:schema>`, code: xsderrors.CodeSchemaInvalidAttribute, line: 6, column: 7, dependencies: []source.Source{source.Bytes("a.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:a">
   <xs:attributeGroup name="G"><xs:anyAttribute namespace="##other" processContents="lax"/></xs:attributeGroup>
 </xs:schema>`))}},
 		{name: "deferred completion default", schema: `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
