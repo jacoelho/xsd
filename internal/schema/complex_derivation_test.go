@@ -99,13 +99,3 @@ func TestCheckSimpleContentRestrictionTextType(t *testing.T) {
 	err := checkSimpleContentRestrictionTextType(&c.rt, booleanType, stringType, unboundedTypeDerivationWork)
 	expectCompileDiagnostic(t, err, xsderrors.CodeSchemaContentModel, "simpleContent restriction type is not derived from base")
 }
-
-func TestCheckComplexContentMixedDerivationBase(t *testing.T) {
-	t.Parallel()
-
-	if err := checkComplexContentMixedDerivationBase(complexTypeMetadata{ContentKind: contentMixed}, derivationKindExtension, contentMixed); err != nil {
-		t.Fatalf("CheckComplexContentMixedDerivationBase(mixed base) error = %v", err)
-	}
-	err := checkComplexContentMixedDerivationBase(complexTypeMetadata{ContentKind: contentElementOnly}, derivationKindRestriction, contentMixed)
-	expectCompileDiagnostic(t, err, xsderrors.CodeSchemaContentModel, "complexContent mixed derivation requires mixed base")
-}

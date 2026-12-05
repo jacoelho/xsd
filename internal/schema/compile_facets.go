@@ -26,15 +26,6 @@ func (c *compiler) compileFacetChildren(parent *schemaNode, st *simpleTypeDraft,
 			return err
 		}
 	}
-	step := orderedFacetStep{
-		MinInclusive: state.stepFacets&value.FacetMinInclusive != 0,
-		MinExclusive: state.stepFacets&value.FacetMinExclusive != 0,
-		MaxInclusive: state.stepFacets&value.FacetMaxInclusive != 0,
-		MaxExclusive: state.stepFacets&value.FacetMaxExclusive != 0,
-	}
-	if err := validateOrderedFacetStep(step); err != nil {
-		return xsderrors.New(xsderrors.CodeSchemaFacet, err.Error(), nil)
-	}
 	state.apply(st)
 	return nil
 }
@@ -44,7 +35,6 @@ type compiledFacetState struct {
 	restriction      *schemaNode
 	valueEnumeration []value.EnumerationLiteral
 	valuePatterns    []*value.Pattern
-	stepFacets       value.FacetMask
 	// unavailable marks a base lost to optional-import recovery. Bound and
 	// enumeration literals are then skipped rather than evaluated, while
 	// source checks and facets decidable without the base still run.
@@ -65,7 +55,6 @@ func (c *compiler) compileFacetChild(child *schemaNode, st *simpleTypeDraft, bas
 	if err != nil {
 		return err
 	}
-	state.stepFacets |= flag
 	facet, err := facetAttrs(child, flag)
 	if err != nil {
 		return err

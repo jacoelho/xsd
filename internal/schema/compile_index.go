@@ -93,10 +93,6 @@ func (c *compiler) typeQNameKnown(q QName) bool {
 	return c.simpleTypeQNameKnown(q) || c.complexTypeQNameKnown(q)
 }
 
-func (c *compiler) typeQNameMayBeUnavailable(q QName) bool {
-	return c.rt.Names.Namespace(q.namespace) != vocab.XSDNamespaceURI
-}
-
 func (c *compiler) simpleTypeQNameKnown(q QName) bool {
 	if c.rt.GlobalTypes[q].isSimple() {
 		return true

@@ -86,10 +86,24 @@ func checkSimpleContentRestrictionTextType(
 	return nil
 }
 
-// checkComplexContentMixedDerivationBase rejects a mixed xs:complexContent
-// derivation from a base that does not admit it.
-func checkComplexContentMixedDerivationBase(base complexTypeMetadata, derivation derivationKind, content complexContentVariety) error {
-	if content.Mixed() && !complexContentMixedDerivationBaseAllowed(base, derivation) {
+// checkComplexContentExtensionMixed rejects an extension whose base content
+// and effective content are not both mixed or both element-only (Derivation
+// Valid (Extension) clause 1.4.3.2.2.1).
+func checkComplexContentExtensionMixed(base, effective complexContentVariety) error {
+	switch {
+	case base.Mixed() && !effective.Mixed():
+		return xsderrors.New(xsderrors.CodeSchemaContentModel, "complexContent extension cannot drop mixed base content", nil)
+	case !base.Mixed() && effective.Mixed():
+		return xsderrors.New(xsderrors.CodeSchemaContentModel, "complexContent mixed derivation requires mixed base", nil)
+	}
+	return nil
+}
+
+// checkComplexContentRestrictionMixedBase rejects a mixed xs:complexContent
+// restriction of a base that is not mixed (Derivation Valid (Restriction,
+// Complex) clause 5.4.1.1).
+func checkComplexContentRestrictionMixedBase(base complexTypeMetadata, content complexContentVariety) error {
+	if content.Mixed() && !base.ContentKind.Mixed() {
 		return xsderrors.New(xsderrors.CodeSchemaContentModel, "complexContent mixed derivation requires mixed base", nil)
 	}
 	return nil
@@ -232,15 +246,6 @@ func simpleContentDerivationBaseAllowed(analysis *contentModelAnalysis, base com
 		return false, nil
 	}
 	return analysis.ModelEmptiable(base.Content)
-}
-
-// complexContentMixedDerivationBaseAllowed reports whether a complexContent
-// derivation with mixed=true may derive from base.
-func complexContentMixedDerivationBaseAllowed(base complexTypeMetadata, derivation derivationKind) bool {
-	if base.ContentKind.Mixed() {
-		return true
-	}
-	return derivation == derivationKindExtension && base.ContentKind == contentEmpty
 }
 
 // validateAttributeUseRestriction validates one derived attribute use against

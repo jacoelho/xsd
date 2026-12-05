@@ -108,23 +108,3 @@ func (c *compiler) addBuiltinAnyType() error {
 	_, err = c.registerBuiltinAnyType(q, builtinAnyTypeComplexType(q, modelID, attrSet))
 	return err
 }
-
-func (c *compiler) missingSimpleType() (SimpleTypeID, error) {
-	if c.missingSimple != NoSimpleType {
-		return c.missingSimple, nil
-	}
-	q, err := c.rt.internQName(vocab.EmptyNamespaceURI, missingSimpleTypeLocalName)
-	if err != nil {
-		return NoSimpleType, err
-	}
-	typ := missingSimpleType(q)
-	id, err := c.addSimpleType(typ.decl)
-	if err != nil {
-		return NoSimpleType, err
-	}
-	if err := c.completeSimpleType(id, typ); err != nil {
-		return NoSimpleType, err
-	}
-	c.missingSimple = id
-	return id, nil
-}

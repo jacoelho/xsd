@@ -480,7 +480,9 @@ At a start tag:
 4. the parent's content admits the child: no foreign element, the annotation
    rules, then the parent's child order (`childOrderState.accept`), which also
    rejects a facet the restriction already holds (src-single-facet-value;
-   `xs:pattern` and `xs:enumeration` may repeat);
+   `xs:pattern` and `xs:enumeration` may repeat) and an inclusive bound
+   beside the exclusive bound of its side (the constraints minInclusive and
+   minExclusive, maxInclusive and maxExclusive);
 5. the element's own attributes in the order written. For each attribute:
    that the element may have it in this placement (`schemaElementAttributeAllowed`,
    `misplacedSchemaAttributeError`), then its value: the name syntax of `name`

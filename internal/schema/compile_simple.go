@@ -263,6 +263,30 @@ func (c *compiler) unresolvedTypeReference(n *schemaNode, q QName, kind schemaCo
 	return c.missingSimpleType()
 }
 
+func (c *compiler) typeQNameMayBeUnavailable(q QName) bool {
+	return c.rt.Names.Namespace(q.namespace) != vocab.XSDNamespaceURI
+}
+
+func (c *compiler) missingSimpleType() (SimpleTypeID, error) {
+	if c.missingSimple != NoSimpleType {
+		return c.missingSimple, nil
+	}
+	q, err := c.rt.internQName(vocab.EmptyNamespaceURI, missingSimpleTypeLocalName)
+	if err != nil {
+		return NoSimpleType, err
+	}
+	typ := missingSimpleType(q)
+	id, err := c.addSimpleType(typ.decl)
+	if err != nil {
+		return NoSimpleType, err
+	}
+	if err := c.completeSimpleType(id, typ); err != nil {
+		return NoSimpleType, err
+	}
+	c.missingSimple = id
+	return id, nil
+}
+
 func (c *compiler) compileUnion(ctx *schemaSetDocument, n *schemaNode, name QName) (simpleTypeDraft, error) {
 	union, err := requiredSemanticSource[*schemaUnionDerivationSource](n)
 	if err != nil {
