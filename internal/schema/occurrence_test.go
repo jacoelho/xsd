@@ -51,8 +51,8 @@ func TestOccurrenceAdmissionOfParticle(t *testing.T) {
 			want: occurrence{Min: 1, Max: 1},
 		},
 		{
-			name:  "trims XML whitespace and plus",
-			attrs: occurrenceTag{MinOccurs: "\t+0002\n", MaxOccurs: "\r0003 ", HasMinOccurs: true, HasMaxOccurs: true},
+			name:  "leading plus and zeros",
+			attrs: occurrenceTag{MinOccurs: "+0002", MaxOccurs: "0003", HasMinOccurs: true, HasMaxOccurs: true},
 			want:  occurrence{Min: 2, Max: 3},
 		},
 		{
@@ -62,7 +62,7 @@ func TestOccurrenceAdmissionOfParticle(t *testing.T) {
 		},
 		{
 			name:  "unbounded",
-			attrs: occurrenceTag{MinOccurs: "2", MaxOccurs: " unbounded\t", HasMinOccurs: true, HasMaxOccurs: true},
+			attrs: occurrenceTag{MinOccurs: "2", MaxOccurs: "unbounded", HasMinOccurs: true, HasMaxOccurs: true},
 			want:  occurrence{Min: 2, Unbounded: true},
 		},
 		{
@@ -112,7 +112,7 @@ func TestOccurrenceAdmissionOfParticle(t *testing.T) {
 		{name: "negative zero min", attrs: occurrenceTag{MinOccurs: "-0", HasMinOccurs: true}, want: occurrence{Max: 1}},
 		{name: "negative zero max below default min", attrs: occurrenceTag{MaxOccurs: "-0", HasMaxOccurs: true}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: "maxOccurs is less than minOccurs"},
 		{name: "negative zero bounds", attrs: occurrenceTag{MinOccurs: "-0", MaxOccurs: "-0", HasMinOccurs: true, HasMaxOccurs: true}},
-		{name: "long negative zero with whitespace", attrs: occurrenceTag{MinOccurs: "\t-" + strings.Repeat("0", 1024) + "\n", MaxOccurs: "\r-" + strings.Repeat("0", 1024) + " ", HasMinOccurs: true, HasMaxOccurs: true}},
+		{name: "long negative zero", attrs: occurrenceTag{MinOccurs: "-" + strings.Repeat("0", 1024), MaxOccurs: "-" + strings.Repeat("0", 1024), HasMinOccurs: true, HasMaxOccurs: true}},
 		{name: "huge magnitude", attrs: occurrenceTag{MaxOccurs: strings.Repeat("9", 256), HasMaxOccurs: true}, wantCode: xsderrors.CodeSchemaLimit, wantText: "maxOccurs exceeds uint32 limit"},
 		{name: "minimum limit error first", attrs: occurrenceTag{MinOccurs: "4294967296", MaxOccurs: "4294967297", HasMinOccurs: true, HasMaxOccurs: true}, wantCode: xsderrors.CodeSchemaLimit, wantText: "minOccurs exceeds uint32 limit"},
 		{name: "ordering before configured cap", attrs: occurrenceTag{MinOccurs: "12", MaxOccurs: "11", HasMinOccurs: true, HasMaxOccurs: true}, limits: compileLimits{MaxFiniteOccurs: 10}, wantCode: xsderrors.CodeSchemaOccurrence, wantText: "maxOccurs is less than minOccurs"},
@@ -299,7 +299,7 @@ func TestOccurrenceLexicalForm(t *testing.T) {
 		wantUnbounded bool
 		wantInvalid   bool
 	}{
-		{name: "minOccurs count", attr: "minOccurs", value: "\t+0002\n", wantCount: 2},
+		{name: "minOccurs count", attr: "minOccurs", value: "+0002", wantCount: 2},
 		{name: "minOccurs negative zero", attr: "minOccurs", value: "-0"},
 		{name: "minOccurs word", attr: "minOccurs", value: "x", wantInvalid: true},
 		{name: "minOccurs unbounded", attr: "minOccurs", value: "unbounded", wantInvalid: true},
@@ -307,8 +307,8 @@ func TestOccurrenceLexicalForm(t *testing.T) {
 		{name: "minOccurs negative zero with suffix", attr: "minOccurs", value: "-0x", wantInvalid: true},
 		{name: "minOccurs sign only", attr: "minOccurs", value: "-", wantInvalid: true},
 		{name: "minOccurs empty", attr: "minOccurs", value: "", wantInvalid: true},
-		{name: "maxOccurs count", attr: "maxOccurs", value: "\r0003 ", wantCount: 3},
-		{name: "maxOccurs unbounded", attr: "maxOccurs", value: " unbounded\t", wantUnbounded: true},
+		{name: "maxOccurs count", attr: "maxOccurs", value: "0003", wantCount: 3},
+		{name: "maxOccurs unbounded", attr: "maxOccurs", value: "unbounded", wantUnbounded: true},
 		{name: "maxOccurs decimal", attr: "maxOccurs", value: "1.5", wantInvalid: true},
 		{name: "maxOccurs negative", attr: "maxOccurs", value: "-1", wantInvalid: true},
 		{name: "maxOccurs negative zero decimal", attr: "maxOccurs", value: "-0.0", wantInvalid: true},

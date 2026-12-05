@@ -87,7 +87,7 @@ func internIdentityName(interner nameInterner, syntax identityNameSyntax) (ident
 		if err != nil {
 			return identityStep{}, err
 		}
-		return identityStep{Name: QName{namespace: ns, local: localNameID(invalidID)}, Wildcard: true, NamespaceSet: true}, nil
+		return identityStep{Name: QName{namespace: ns, local: noLocalName}, Wildcard: true, NamespaceSet: true}, nil
 	case identityNameQName:
 		q, err := interner.InternQName(syntax.namespace, syntax.local)
 		if err != nil {
@@ -375,7 +375,7 @@ func splitIdentityLastStep(path string) (elementPath, lastStep string) {
 	if !found {
 		return "", path
 	}
-	return elementPath, lastStep
+	return elementPath, lex.TrimXMLWhitespaceString(lastStep)
 }
 
 func parseIdentityDescendantPrefix(path string) (string, bool) {
@@ -492,7 +492,6 @@ func parseIdentityAxisStep(part, axis string) (string, bool) {
 }
 
 func parseIdentityQNamePrefixWildcard(lexical string) (string, bool, error) {
-	lexical = lex.TrimXMLWhitespaceString(lexical)
 	prefix, local, ok := strings.Cut(lexical, ":")
 	if !ok || local != "*" {
 		return "", false, nil

@@ -91,7 +91,7 @@ func admitSchemaAttributeValue(n *schemaSyntaxNode, attr schemaAttribute, admitt
 }
 
 func admitXPathAttribute(n *schemaSyntaxNode, lexical string, admitted startTagAttributes) error {
-	if lex.TrimXMLWhitespaceString(lexical) == "" {
+	if lexical == "" {
 		return schemaCompileAt(n, xsderrors.CodeSchemaIdentity, diagnostictext.Quote(n.Name.Local)+" xpath is empty")
 	}
 	return admitIdentityXPath(n, lexical, admitted.values)
@@ -295,7 +295,7 @@ type optionalURI struct {
 // parseBooleanValue parses the value of the XML Schema boolean attribute
 // name.
 func parseBooleanValue(name, lexical string) (bool, error) {
-	parsed, err := value.ParseBooleanValue(lex.TrimXMLWhitespaceString(lexical))
+	parsed, err := value.ParseBooleanValue(lexical)
 	if err != nil {
 		return false, xsderrors.New(xsderrors.CodeSchemaInvalidAttribute, "invalid boolean attribute "+diagnostictext.Quote(name), nil)
 	}

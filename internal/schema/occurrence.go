@@ -6,16 +6,11 @@ import (
 	"strings"
 
 	"github.com/jacoelho/xsd/internal/diagnostictext"
-	"github.com/jacoelho/xsd/internal/lex"
 	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-const (
-	// maxUint32Text is the decimal text form of math.MaxUint32.
-	maxUint32Text              = "4294967295"
-	occurrenceUnboundedLexical = "unbounded"
-)
+const occurrenceUnboundedLexical = "unbounded"
 
 // occurrenceScope is what the parent of a particle adds to the occurrence
 // range of that particle's start tag (cos-all-limited).
@@ -191,7 +186,7 @@ func (a *occurrenceAdmission) complete() (occurrence, error) {
 
 // parseMinOccursLexical parses the lexical form of minOccurs.
 func parseMinOccursLexical(value string) (occurrenceCount, error) {
-	count, err := parseOccurrenceCount(lex.TrimXMLWhitespaceString(value))
+	count, err := parseOccurrenceCount(value)
 	if err != nil {
 		return occurrenceCount{}, xsderrors.New(xsderrors.CodeSchemaOccurrence, "invalid minOccurs "+diagnostictext.Quote(value), nil)
 	}
@@ -201,16 +196,16 @@ func parseMinOccursLexical(value string) (occurrenceCount, error) {
 // occurrenceCount is a finite occurrence count as written. value is exact
 // through uint32; above it value only signals the overflow
 // (parseSchemaNonNegativeInteger) and less compares the decimal digits of
-// text, the count's trimmed lexical form, so counts of any magnitude compare
+// text, the count's lexical form, so counts of any magnitude compare
 // exactly.
 type occurrenceCount struct {
 	text  string
 	value uint64
 }
 
-func parseOccurrenceCount(trimmed string) (occurrenceCount, error) {
-	value, err := parseSchemaNonNegativeInteger(trimmed)
-	return occurrenceCount{text: trimmed, value: value}, err
+func parseOccurrenceCount(lexical string) (occurrenceCount, error) {
+	value, err := parseSchemaNonNegativeInteger(lexical)
+	return occurrenceCount{text: lexical, value: value}, err
 }
 
 // less reports whether c is a smaller count than d.
@@ -241,11 +236,10 @@ type maxOccursValue struct {
 
 // parseMaxOccursLexical parses the lexical form of maxOccurs.
 func parseMaxOccursLexical(value string) (maxOccursValue, error) {
-	trimmed := lex.TrimXMLWhitespaceString(value)
-	if trimmed == occurrenceUnboundedLexical {
+	if value == occurrenceUnboundedLexical {
 		return maxOccursValue{unbounded: true}, nil
 	}
-	count, err := parseOccurrenceCount(trimmed)
+	count, err := parseOccurrenceCount(value)
 	if err != nil {
 		return maxOccursValue{}, xsderrors.New(xsderrors.CodeSchemaOccurrence, "invalid maxOccurs "+diagnostictext.Quote(value), nil)
 	}

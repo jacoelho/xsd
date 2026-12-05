@@ -124,7 +124,7 @@ func normalizeOptions(opts Options) (compileLimits, error) {
 	}
 	limits.MaxFiniteOccurs = opts.MaxFiniteOccurs
 	var err error
-	if limits.MaxSchemaPatternRetainedBytes, err = byteLimitOrDefault(optionMaxSchemaPatternRetainedBytes, opts.MaxSchemaPatternRetainedBytes, defaultMaxSchemaPatternRetainedBytes); err != nil {
+	if limits.MaxSchemaPatternRetainedBytes, err = limitOrDefault(optionMaxSchemaPatternRetainedBytes, opts.MaxSchemaPatternRetainedBytes, defaultMaxSchemaPatternRetainedBytes); err != nil {
 		return compileLimits{}, err
 	}
 	if limits.MaxSchemaPatternAnalysisSteps, err = limitOrDefault(optionMaxSchemaPatternAnalysisSteps, opts.MaxSchemaPatternAnalysisSteps, defaultMaxSchemaPatternAnalysisSteps); err != nil {
@@ -141,16 +141,16 @@ func normalizeSchemaSourceLimits(opts Options, limits *compileLimits) error {
 	if limits.MaxSchemaAttributes, err = limitOrDefault(optionMaxSchemaAttributes, opts.MaxSchemaAttributes, defaultMaxSchemaAttributes); err != nil {
 		return err
 	}
-	if limits.MaxSchemaTokenBytes, err = byteLimitOrDefault(optionMaxSchemaTokenBytes, opts.MaxSchemaTokenBytes, defaultMaxSchemaTokenBytes); err != nil {
+	if limits.MaxSchemaTokenBytes, err = limitOrDefault(optionMaxSchemaTokenBytes, opts.MaxSchemaTokenBytes, defaultMaxSchemaTokenBytes); err != nil {
 		return err
 	}
-	if limits.MaxSchemaSourceBytes, err = byteLimitOrDefault(optionMaxSchemaSourceBytes, opts.MaxSchemaSourceBytes, defaultMaxSchemaSourceBytes); err != nil {
+	if limits.MaxSchemaSourceBytes, err = limitOrDefault(optionMaxSchemaSourceBytes, opts.MaxSchemaSourceBytes, defaultMaxSchemaSourceBytes); err != nil {
 		return err
 	}
 	if limits.MaxSchemaSources, err = limitOrDefault(optionMaxSchemaSources, opts.MaxSchemaSources, defaultMaxSchemaSources); err != nil {
 		return err
 	}
-	if limits.MaxSchemaTotalBytes, err = byteLimitOrDefault(optionMaxSchemaTotalBytes, opts.MaxSchemaTotalBytes, defaultMaxSchemaTotalBytes); err != nil {
+	if limits.MaxSchemaTotalBytes, err = limitOrDefault(optionMaxSchemaTotalBytes, opts.MaxSchemaTotalBytes, defaultMaxSchemaTotalBytes); err != nil {
 		return err
 	}
 	return nil
@@ -196,7 +196,7 @@ func normalizeCompilationLimits(opts Options, limits *compileLimits) error {
 	return nil
 }
 
-func limitOrDefault(name string, value, def int) (int, error) {
+func limitOrDefault[T int | int64](name string, value, def T) (T, error) {
 	if value < 0 {
 		return 0, negativeOptionError(name)
 	}
@@ -211,16 +211,6 @@ func uintLimitOrDefault(value, def uint64) uint64 {
 		return def
 	}
 	return value
-}
-
-func byteLimitOrDefault(name string, value, def int64) (int64, error) {
-	if value < 0 {
-		return 0, negativeOptionError(name)
-	}
-	if value == 0 {
-		return def, nil
-	}
-	return value, nil
 }
 
 func negativeOptionError(option string) error {

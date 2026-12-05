@@ -19,7 +19,7 @@ func TestParseQNameParts(t *testing.T) {
 	}{
 		{
 			name:    "unprefixed",
-			lexical: " name ",
+			lexical: "name",
 			want:    lex.QName{Local: "name"},
 		},
 		{
@@ -27,7 +27,7 @@ func TestParseQNameParts(t *testing.T) {
 			lexical: "p:name",
 			want:    lex.QName{Prefix: "p", Local: "name"},
 		},
-		{name: "empty", lexical: " ", wantMsg: invalidQNameMessagePrefix + `""`},
+		{name: "empty", lexical: "", wantMsg: invalidQNameMessagePrefix + `""`},
 		{name: "bad unprefixed", lexical: "1bad", wantMsg: invalidQNameMessagePrefix + "\"1bad\""},
 		{name: "bad prefixed", lexical: "p:1bad", wantMsg: invalidQNameMessagePrefix + "\"p:1bad\""},
 		{name: "missing prefix", lexical: ":name", wantMsg: invalidQNameMessagePrefix + "\":name\""},

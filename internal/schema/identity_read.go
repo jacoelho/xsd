@@ -420,16 +420,16 @@ func newIdentityDispatchRead(identities []identityConstraintSpec) IdentityDispat
 	// Sized for every owned program, so appending never moves one that
 	// dispatch.programs already points to.
 	programs := make([]IdentityConstraintProgramRead, 0, owned)
-	constraint := IdentityConstraintID(0)
 	for i, identity := range identities {
-		if !identity.Detached {
-			programs = append(programs, newIdentityConstraintProgramRead(identity))
-			program := &programs[len(programs)-1]
-			dispatch.programs[i] = program
-			addIdentitySelectorDispatchBranches(&dispatch, constraint, program.selectors)
-			addIdentityFieldDispatchBranches(&dispatch, constraint, identity.Fields)
+		if identity.Detached {
+			continue
 		}
-		constraint++
+		constraint := IdentityConstraintID(i)
+		programs = append(programs, newIdentityConstraintProgramRead(identity))
+		program := &programs[len(programs)-1]
+		dispatch.programs[i] = program
+		addIdentitySelectorDispatchBranches(&dispatch, constraint, program.selectors)
+		addIdentityFieldDispatchBranches(&dispatch, constraint, identity.Fields)
 	}
 	sealIdentityFieldCandidates(dispatch.elementSelf)
 	dispatch.elements.each(sealIdentityFieldCandidates)
