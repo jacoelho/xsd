@@ -14,9 +14,9 @@ import (
 )
 
 // OpenInput opens s for bounded streaming. A non-nil Input owns the opened
-// source until Finish or Discard is called. The returned result is non-zero only when
-// opening or source admission fails before an Input can be returned. maxBytes
-// is a normalized limit and is never negative.
+// source until Finish or Discard is called. The returned result is non-zero
+// only when opening or source admission fails before an Input can be returned.
+// maxBytes is a normalized limit and is never negative.
 func (s Source) OpenInput(maxBytes int64) (*Input, ReadResult) {
 	switch s.kind {
 	case sourceBytes:
@@ -56,11 +56,10 @@ func (s Source) openSourceInput(maxBytes int64) (*Input, ReadResult) {
 // ReadResult reports a bounded source acquisition. Bytes and Digest describe
 // the raw source bytes consumed, including a first byte beyond maxBytes when
 // a streamed source exceeds the limit, the only case in which Bytes exceeds
-// maxBytes. An in-memory source longer than
-// maxBytes is refused unread: LimitExceeded is set and Bytes is zero.
-// Together Bytes and Digest are the content identity callers
-// compare across reopenings; equality relies on SHA-256 collision resistance,
-// not an exact byte comparison. Err holds only what the source's opener,
+// maxBytes. An in-memory source longer than maxBytes is refused unread:
+// LimitExceeded is set and Bytes is zero. Together Bytes and Digest are the
+// content identity callers compare across reopenings; equality relies on
+// SHA-256 collision resistance, not an exact byte comparison. Err holds only what the source's opener,
 // reader and closer returned; crossing maxBytes sets LimitExceeded and is not
 // an error of the source.
 type ReadResult struct {

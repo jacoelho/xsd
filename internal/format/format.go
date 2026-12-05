@@ -8,10 +8,7 @@ package format
 
 import (
 	"errors"
-	"fmt"
 	"io"
-
-	"github.com/jacoelho/xsd/internal/xmlstream"
 )
 
 // Options sets the limit a caller of XML chooses.
@@ -81,34 +78,3 @@ const (
 	defaultMaxFormatOutputBytes = int64(64 << 20)
 	defaultMaxFormatTokenBytes  = int64(4 << 20)
 )
-
-// readerError is the one mapping of xmlstream reader failures, on both the
-// Reset and token paths.
-func readerError(err error, within limits) error {
-	if xmlstream.IsMisuse(err) {
-		return fmt.Errorf("xml reader lifecycle misuse: %w", err)
-	}
-	if limit, ok := xmlstream.LimitOf(err); ok {
-		return formatReaderLimitErr(limit, err, within)
-	}
-	return err
-}
-
-// formatReaderLimitErr names the formatter option behind every reader limit.
-// The formatter configures no attribute limit, so LimitAttrs is an invariant
-// violation.
-func formatReaderLimitErr(limit xmlstream.Limit, err error, within limits) error {
-	var option string
-	var configured int64
-	switch limit {
-	case xmlstream.LimitInputBytes:
-		option, configured = "MaxInputBytes", within.inputBytes
-	case xmlstream.LimitTokenBytes:
-		option, configured = "MaxTokenBytes", within.tokenBytes
-	case xmlstream.LimitDepth:
-		option, configured = "MaxDepth", int64(within.depth)
-	case xmlstream.LimitAttrs:
-		return fmt.Errorf("format reader has no attribute limit: %w", err)
-	}
-	return fmt.Errorf("%s=%d exceeded: %w", option, configured, err)
-}

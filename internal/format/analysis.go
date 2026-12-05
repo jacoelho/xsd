@@ -29,7 +29,7 @@ func analyze(input string, within limits) ([]formatEvent, error) {
 		return nil, readerError(err, within)
 	}
 	a := formatAnalysis{reader: reader, limits: within}
-	if err := a.format(); err != nil {
+	if err := a.collect(); err != nil {
 		return nil, err
 	}
 	return a.tape, nil
@@ -68,7 +68,7 @@ type analysisFrame struct {
 	hasInlineContent    bool
 }
 
-func (a *formatAnalysis) format() error {
+func (a *formatAnalysis) collect() error {
 	for {
 		tok, err := a.reader.Next()
 		if xmlstream.IsEOF(err) {
@@ -208,6 +208,37 @@ func (a *formatAnalysis) xmlSpacePreserve(attrs []xmlstream.Attr) (bool, error) 
 
 func (a *formatAnalysis) readerError(err error) error {
 	return readerError(err, a.limits)
+}
+
+// readerError is the one mapping of xmlstream reader failures, on both the
+// Reset and token paths.
+func readerError(err error, within limits) error {
+	if xmlstream.IsMisuse(err) {
+		return fmt.Errorf("xml reader lifecycle misuse: %w", err)
+	}
+	if limit, ok := xmlstream.LimitOf(err); ok {
+		return formatReaderLimitErr(limit, err, within)
+	}
+	return err
+}
+
+// formatReaderLimitErr names the formatter option behind every reader limit.
+// The formatter configures no attribute limit, so LimitAttrs is an invariant
+// violation.
+func formatReaderLimitErr(limit xmlstream.Limit, err error, within limits) error {
+	var option string
+	var configured int64
+	switch limit {
+	case xmlstream.LimitInputBytes:
+		option, configured = "MaxInputBytes", within.inputBytes
+	case xmlstream.LimitTokenBytes:
+		option, configured = "MaxTokenBytes", within.tokenBytes
+	case xmlstream.LimitDepth:
+		option, configured = "MaxDepth", int64(within.depth)
+	case xmlstream.LimitAttrs:
+		return fmt.Errorf("format reader has no attribute limit: %w", err)
+	}
+	return fmt.Errorf("%s=%d exceeded: %w", option, configured, err)
 }
 
 func (f analysisFrame) inline() bool {

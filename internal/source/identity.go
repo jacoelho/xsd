@@ -114,16 +114,6 @@ func appendCanonicalPath(dst []byte, path string) []byte {
 	return dst[:start+len(normal)]
 }
 
-// namesLocalHost reports whether prefix, the scheme and the authority of an
-// identity, is that of a file on this host: no host, or localhost.
-func namesLocalHost(prefix []byte) bool {
-	switch string(prefix) {
-	case "file:", "file://", "file://localhost":
-		return true
-	}
-	return false
-}
-
 // localFilePath returns the canonical local path of the file that an
 // identity names, and false when it names none. prefix and path are the
 // identity in its normal form, up to its path and that path, and uri is the
@@ -137,6 +127,16 @@ func localFilePath(prefix, path []byte, uri uriref.Parts) (string, bool) {
 		return "", false
 	}
 	return absoluteLocalPath(path, uri.Path)
+}
+
+// namesLocalHost reports whether prefix, the scheme and the authority of an
+// identity, is that of a file on this host: no host, or localhost.
+func namesLocalHost(prefix []byte) bool {
+	switch string(prefix) {
+	case "file:", "file://", "file://localhost":
+		return true
+	}
+	return false
 }
 
 // absoluteLocalPath returns the canonical local path that path, an absolute

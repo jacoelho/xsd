@@ -111,9 +111,9 @@ func (s Source) SharesContent(other Source) bool {
 // name alone for the duration of one compilation. It is true only for built-in
 // File sources: two of them with the same name open the same file, and File
 // names each by its Key, so content read through one need not be reread
-// through another with that key. It is false for Bytes
-// sources (SharesContent is their proof) and for Opener sources, whose
-// content is whatever the opener returns. The resolution context is
+// through another with that key. It is false for Bytes sources
+// (SharesContent is their proof) and for Opener sources, whose content is
+// whatever the opener returns. The resolution context is
 // irrelevant: WithResolver does not change what a File source opens.
 func (s Source) ContentFixedByName() bool { return s.kind == sourceFile }
 

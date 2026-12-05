@@ -373,11 +373,7 @@ func localPathNamesDirectory(name string) bool {
 	if os.IsPathSeparator(name[len(name)-1]) {
 		return true
 	}
-	start := len(name)
-	for start > 0 && !os.IsPathSeparator(name[start-1]) {
-		start--
-	}
-	last := name[start:]
+	last := name[len(localDirectory(name)):]
 	return last == "." || last == ".."
 }
 
