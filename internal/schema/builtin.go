@@ -8,6 +8,10 @@ import (
 const (
 	builtinSchemaLocationTypeID  = value.BuiltinTypeCount
 	builtinSchemaSimpleTypeCount = value.BuiltinTypeCount + 1
+	// builtinSchemaLocationTypeLocal is the local name of the intrinsic
+	// xsi:schemaLocation list type, in the XSI namespace; the leading "$" is
+	// not an NCName character, so no schema type can take it.
+	builtinSchemaLocationTypeLocal = "$schemaLocation"
 )
 
 type builtinAttributeDefinition struct {

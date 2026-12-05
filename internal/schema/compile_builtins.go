@@ -21,7 +21,7 @@ func (c *compiler) addBuiltins() error {
 }
 
 func (c *compiler) addBuiltinXSIAttributes() error {
-	name, err := c.rt.internQName(vocab.XSINamespaceURI, "$schemaLocation")
+	name, err := c.rt.internQName(vocab.XSINamespaceURI, builtinSchemaLocationTypeLocal)
 	if err != nil {
 		return err
 	}
