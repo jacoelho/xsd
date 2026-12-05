@@ -131,11 +131,11 @@ func facetLabel(name string) string {
 
 // parseSizeFacetValue parses length/minLength/maxLength/totalDigits/
 // fractionDigits facet values.
-func parseSizeFacetValue(name, value string) (uint32, error) {
-	value = lex.CollapseXMLWhitespace(value)
-	size, err := parseSchemaNonNegativeInteger(value)
+func parseSizeFacetValue(name, lexical string) (uint32, error) {
+	lexical = lex.CollapseXMLWhitespace(lexical)
+	size, err := parseSchemaNonNegativeInteger(lexical)
 	if err != nil {
-		return 0, xsderrors.New(xsderrors.CodeSchemaFacet, "invalid "+facetLabel(name)+" facet "+diagnostictext.Quote(value), nil)
+		return 0, xsderrors.New(xsderrors.CodeSchemaFacet, "invalid "+facetLabel(name)+" facet "+diagnostictext.Quote(lexical), nil)
 	}
 	if name == vocab.XSDFacetTotalDigits && size == 0 {
 		return 0, xsderrors.New(xsderrors.CodeSchemaFacet, "totalDigits must be positive", nil)
@@ -148,41 +148,41 @@ func parseSizeFacetValue(name, value string) (uint32, error) {
 
 // parseSchemaNonNegativeInteger is exact through uint32. Larger results signal
 // overflow; every remaining byte is still checked for valid integer syntax.
-func parseSchemaNonNegativeInteger(value string) (uint64, error) {
-	start, negative, err := parseSizeFacetSign(value)
+func parseSchemaNonNegativeInteger(lexical string) (uint64, error) {
+	start, negative, err := parseSizeFacetSign(lexical)
 	if err != nil {
 		return 0, err
 	}
-	if start == len(value) {
+	if start == len(lexical) {
 		return 0, strconv.ErrSyntax
 	}
-	digitStart := skipSchemaLeadingZeros(value, start, len(value))
-	if negative && digitStart != len(value) {
+	digitStart := skipSchemaLeadingZeros(lexical, start, len(lexical))
+	if negative && digitStart != len(lexical) {
 		return 0, strconv.ErrSyntax
 	}
-	if digitStart == len(value) {
+	if digitStart == len(lexical) {
 		return 0, nil
 	}
-	return parseSizeFacetDigits(value, digitStart)
+	return parseSizeFacetDigits(lexical, digitStart)
 }
 
-func parseSizeFacetSign(value string) (int, bool, error) {
-	if value == "" {
+func parseSizeFacetSign(lexical string) (int, bool, error) {
+	if lexical == "" {
 		return 0, false, strconv.ErrSyntax
 	}
-	if value[0] == '+' {
+	if lexical[0] == '+' {
 		return 1, false, nil
 	}
-	if value[0] == '-' {
+	if lexical[0] == '-' {
 		return 1, true, nil
 	}
 	return 0, false, nil
 }
 
-func parseSizeFacetDigits(value string, start int) (uint64, error) {
+func parseSizeFacetDigits(lexical string, start int) (uint64, error) {
 	var n uint64
-	for i := start; i < len(value); i++ {
-		b := value[i]
+	for i := start; i < len(lexical); i++ {
+		b := lexical[i]
 		if b < '0' || b > '9' {
 			return 0, strconv.ErrSyntax
 		}
