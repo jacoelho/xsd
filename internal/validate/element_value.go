@@ -83,7 +83,7 @@ func (s *session) validateSimpleContent(f *frame, line, col int) (bool, error) {
 // frameElementValueConstraints reads the value constraints of the element of
 // f, whose text content has one.
 func (s *session) frameElementValueConstraints(f *frame) (schema.ElementValueConstraints, error) {
-	constraints, _, ok := s.rt.ElementValueConstraints(f.element)
+	constraints, ok := s.rt.ElementValueConstraints(f.element)
 	if !ok {
 		return schema.ElementValueConstraints{}, xsderrors.InternalInvariant("element value constraint metadata is invalid", nil)
 	}

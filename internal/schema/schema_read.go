@@ -62,7 +62,7 @@ func (rt *Schema) AttributeUseSetForType(typ TypeID) (set AttributeUseSetRead, p
 }
 
 // ElementValueConstraints returns value constraints for an element declaration.
-func (rt *Schema) ElementValueConstraints(id ElementID) (constraints ElementValueConstraints, present, valid bool) {
+func (rt *Schema) ElementValueConstraints(id ElementID) (constraints ElementValueConstraints, valid bool) {
 	return rt.program.Elements.valueConstraints(id)
 }
 

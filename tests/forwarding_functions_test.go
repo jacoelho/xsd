@@ -18,11 +18,7 @@ import (
 // specification rule that their target computes only under an invariant of
 // the arguments, each with that rule. Inlining one would leave each caller
 // with a bare comparison whose agreement with the rule no name states.
-var forwarderSpecRules = map[string]map[string]string{
-	module + "/internal/value": {
-		"compareFraction": "the XSD 1.0 order of decimal, dateTime and duration values compares fraction digits as numbers, which text comparison matches only because fractions are normalized without trailing zeros",
-	},
-}
+var forwarderSpecRules = map[string]map[string]string{}
 
 func TestModuleHasNoForwardingFunctions(t *testing.T) {
 	t.Parallel()

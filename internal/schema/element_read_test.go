@@ -44,9 +44,9 @@ func TestElementReadTableOwnsCanonicalFacts(t *testing.T) {
 	if !ok || ids.Len() != 2 {
 		t.Fatalf("identityConstraints(0).Len() = %d, %v", ids.Len(), ok)
 	}
-	constraints, declared, valid := table.valueConstraints(0)
-	if !valid || !declared || constraints.OwnerType() != decls[0].Type {
-		t.Fatalf("valueConstraints(0) = %+v, %v, %v", constraints, declared, valid)
+	constraints, valid := table.valueConstraints(0)
+	if !valid || constraints.OwnerType() != decls[0].Type {
+		t.Fatalf("valueConstraints(0) = %+v, %v", constraints, valid)
 	}
 	if value, present := constraints.FixedValue(); !present || value.CanonicalText() != "1" {
 		t.Fatalf("FixedValue() = %+v, %v", value, present)
@@ -64,8 +64,8 @@ func TestElementReadTableOwnsCanonicalFacts(t *testing.T) {
 			t.Fatalf("retained declaration mutation changed identity to %d", id)
 		}
 	}
-	updatedConstraints, updatedDeclared, updatedValid := table.valueConstraints(0)
-	if !updatedDeclared || !updatedValid {
+	updatedConstraints, updatedValid := table.valueConstraints(0)
+	if !updatedValid {
 		t.Fatal("valueConstraints(0) became invalid after source mutation")
 	}
 	constraints = updatedConstraints

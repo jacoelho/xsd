@@ -140,22 +140,22 @@ func (t *elementReadTable) identityConstraints(id ElementID) (IdentityConstraint
 	return borrowedIdentityConstraintIDs(t.identities[meta.identityStart:end]), true
 }
 
-func (t *elementReadTable) valueConstraints(id ElementID) (constraints ElementValueConstraints, present, valid bool) {
+func (t *elementReadTable) valueConstraints(id ElementID) (constraints ElementValueConstraints, valid bool) {
 	if id == NoElement {
-		return ElementValueConstraints{}, false, true
+		return ElementValueConstraints{}, true
 	}
 	if !validElementID(id, len(t.meta)) {
-		return ElementValueConstraints{}, false, false
+		return ElementValueConstraints{}, false
 	}
 	meta := t.meta[id]
 	constraint, ok := t.constraintAt(meta.constraint)
 	if !ok {
-		return ElementValueConstraints{}, false, false
+		return ElementValueConstraints{}, false
 	}
 	if constraint == nil {
-		return ElementValueConstraints{owner: meta.typ}, true, true
+		return ElementValueConstraints{owner: meta.typ}, true
 	}
-	return ElementValueConstraints{constraint: *constraint, owner: meta.typ}, true, true
+	return ElementValueConstraints{constraint: *constraint, owner: meta.typ}, true
 }
 
 func (t *elementReadTable) constraintAt(index int) (*elementConstraintRead, bool) {

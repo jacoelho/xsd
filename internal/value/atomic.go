@@ -185,25 +185,34 @@ func parseBinaryAtomic(out *atomicValue, kind primitiveKind, normalized string, 
 // only an unprefixed NCName resolves, and a nil Notation callback declares no
 // notation, so absent context cannot bypass the declaration check.
 func parseNameAtomic(out *atomName, namespaceID *uint32, kind primitiveKind, normalized string, resolver Resolver) error {
-	var name ExpandedName
-	if resolver.QName == nil {
-		if !lex.IsNCName(normalized) {
-			return qnameFailure(normalized)
-		}
-		name = ExpandedName{Local: normalized}
-	} else {
-		resolved, ok := resolver.QName(normalized)
-		if !ok || !lex.IsNCName(resolved.Local) {
-			return qnameFailure(normalized)
-		}
-		name = resolved
+	notation := kind == primitiveNotation
+	if !notation && kind != primitiveQName {
+		return ErrMetadata
 	}
-	if kind == primitiveNotation && (resolver.Notation == nil || !resolver.Notation(name)) {
+	name, err := resolveAtomicName(normalized, resolver)
+	if err != nil {
+		return err
+	}
+	if notation && (resolver.Notation == nil || !resolver.Notation(name)) {
 		return errUndeclaredNotation
 	}
 	*out = atomName{Namespace: name.Namespace, Local: name.Local}
 	*namespaceID = name.NamespaceID
 	return nil
+}
+
+func resolveAtomicName(normalized string, resolver Resolver) (ExpandedName, error) {
+	if resolver.QName == nil {
+		if !lex.IsNCName(normalized) {
+			return ExpandedName{}, qnameFailure(normalized)
+		}
+		return ExpandedName{Local: normalized}, nil
+	}
+	resolved, ok := resolver.QName(normalized)
+	if !ok || !lex.IsNCName(resolved.Local) {
+		return ExpandedName{}, qnameFailure(normalized)
+	}
+	return resolved, nil
 }
 
 // qnameFailure separates a lexical QName syntax error from a well-formed name

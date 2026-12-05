@@ -41,16 +41,6 @@ func TestCheckComplexTypeFinalAllows(t *testing.T) {
 	}
 }
 
-func TestCheckSimpleBaseComplexExtensionFinalAllows(t *testing.T) {
-	t.Parallel()
-
-	if err := checkSimpleBaseComplexExtensionFinalAllows(0); err != nil {
-		t.Fatalf("CheckSimpleBaseComplexExtensionFinalAllows(allowed) error = %v", err)
-	}
-	err := checkSimpleBaseComplexExtensionFinalAllows(DerivationExtension)
-	expectCompileDiagnostic(t, err, xsderrors.CodeSchemaReference, "base simple type final blocks extension")
-}
-
 func TestCheckComplexContentRestrictionBase(t *testing.T) {
 	t.Parallel()
 

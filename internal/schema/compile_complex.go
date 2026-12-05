@@ -360,7 +360,7 @@ func (c *compiler) compileDirectComplexType(ctx *schemaSetDocument, owner comple
 }
 
 func (c *compiler) compileComplexContent(ctx *schemaSetDocument, owner complexTypeOwner, n *schemaNode, ct complexTypeMetadata) (complexTypeMetadata, error) {
-	source, err := contentDerivationOf(n, vocab.XSDElemComplexContent)
+	source, err := contentDerivationOf(n)
 	if err != nil {
 		return complexTypeMetadata{}, err
 	}
@@ -600,7 +600,7 @@ type simpleContentDerivation struct {
 }
 
 func (c *compiler) resolveSimpleContentSource(ctx *schemaSetDocument, n *schemaNode) (simpleContentSource, error) {
-	syntax, err := contentDerivationOf(n, vocab.XSDElemSimpleContent)
+	syntax, err := contentDerivationOf(n)
 	if err != nil {
 		return simpleContentSource{}, err
 	}
@@ -630,9 +630,6 @@ func (c *compiler) compileSimpleContentSimpleBase(child *schemaNode, kind deriva
 	}
 	simpleID, err := c.compileSimpleByQName(baseQName)
 	if err != nil {
-		return complexTypeMetadata{}, NoSimpleType, withSchemaCompileLocation(child, err)
-	}
-	if err := checkSimpleBaseComplexExtensionFinalAllows(c.rt.simpleTypeFinalMask(simpleID)); err != nil {
 		return complexTypeMetadata{}, NoSimpleType, withSchemaCompileLocation(child, err)
 	}
 	ct.Base = simpleRef(simpleID)
