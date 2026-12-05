@@ -22,8 +22,8 @@ type declRefLimits struct {
 type declarationScope uint8
 
 const (
-	// declarationScopeInvalid is the unset construction-provenance state.
-	declarationScopeInvalid declarationScope = iota
+	// The zero scope is unset; publication rejects a declaration that has it.
+	_ declarationScope = iota
 	// declarationScopeNonGlobal identifies local, anonymous, sentinel, or
 	// compiler-synthetic declarations without a global registry binding. A
 	// non-global type is named noQName, except the intrinsics

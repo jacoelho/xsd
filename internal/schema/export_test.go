@@ -190,7 +190,7 @@ const (
 	ContentElementOnly        = contentElementOnly
 	ContentMixed              = contentMixed
 	DeclarationScopeGlobal    = declarationScopeGlobal
-	DeclarationScopeInvalid   = declarationScopeInvalid
+	DeclarationScopeInvalid   = declarationScope(0)
 	DeclarationScopeNonGlobal = declarationScopeNonGlobal
 	ModelChoice               = modelChoice
 	ModelSequence             = modelSequence

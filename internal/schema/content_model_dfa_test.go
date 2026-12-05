@@ -274,8 +274,8 @@ func TestValidateContentRestrictionRejectsElementNillableLoosening(t *testing.T)
 			2: name,
 		},
 		elementRestrictions: map[ElementID]particleRestrictionElement{
-			1: {Type: simpleRef(1), Scope: declarationScopeNonGlobal},
-			2: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Nillable: true},
+			1: {Type: simpleRef(1)},
+			2: {Type: simpleRef(1), Nillable: true},
 		},
 	}
 	err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, newContentModelAnalysis(rt.build(), unlimitedCompileContentModelWork))
@@ -300,8 +300,8 @@ func TestValidateContentRestrictionAllowsSubstitutionMemberName(t *testing.T) {
 			2: memberName,
 		},
 		elementRestrictions: map[ElementID]particleRestrictionElement{
-			1: {Type: simpleRef(1), Scope: declarationScopeGlobal},
-			2: {Type: simpleRef(2), Scope: declarationScopeGlobal, Nillable: true},
+			1: {Type: simpleRef(1)},
+			2: {Type: simpleRef(2), Nillable: true},
 		},
 		substitutions: map[ElementID]map[QName]ElementID{
 			1: {memberName: 2},
@@ -327,8 +327,8 @@ func TestValidateContentRestrictionRejectsFixedValueMismatch(t *testing.T) {
 			2: name,
 		},
 		elementRestrictions: map[ElementID]particleRestrictionElement{
-			1: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Fixed: fixedConstraintForTest(t, "string", "base")},
-			2: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Fixed: fixedConstraintForTest(t, "string", "derived")},
+			1: {Type: simpleRef(1), Fixed: fixedConstraintForTest(t, "string", "base")},
+			2: {Type: simpleRef(1), Fixed: fixedConstraintForTest(t, "string", "derived")},
 		},
 	}
 	err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, newContentModelAnalysis(rt.build(), unlimitedCompileContentModelWork))
@@ -352,8 +352,8 @@ func TestValidateContentRestrictionAllowsFixedCanonicalMatch(t *testing.T) {
 			2: name,
 		},
 		elementRestrictions: map[ElementID]particleRestrictionElement{
-			1: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Fixed: fixedConstraintForTest(t, "token", "1 2 3")},
-			2: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Fixed: fixedConstraintForTest(t, "token", "1   2   3")},
+			1: {Type: simpleRef(1), Fixed: fixedConstraintForTest(t, "token", "1 2 3")},
+			2: {Type: simpleRef(1), Fixed: fixedConstraintForTest(t, "token", "1   2   3")},
 		},
 	}
 	if err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, newContentModelAnalysis(rt.build(), unlimitedCompileContentModelWork)); err != nil {
@@ -376,8 +376,8 @@ func TestValidateContentRestrictionAllowsFixedValueIdentityMatch(t *testing.T) {
 			2: name,
 		},
 		elementRestrictions: map[ElementID]particleRestrictionElement{
-			1: {Type: simpleRef(fixtureRoot), Scope: declarationScopeNonGlobal, Fixed: fixedConstraintForTest(t, "decimal", "5.0")},
-			2: {Type: simpleRef(fixtureRestriction), Scope: declarationScopeNonGlobal, Fixed: fixedConstraintForTest(t, "integer", "5")},
+			1: {Type: simpleRef(fixtureRoot), Fixed: fixedConstraintForTest(t, "decimal", "5.0")},
+			2: {Type: simpleRef(fixtureRestriction), Fixed: fixedConstraintForTest(t, "integer", "5")},
 		},
 		simpleDerivations: restrictionFixtureTypes(),
 	}
@@ -408,7 +408,7 @@ func TestValidateContentRestrictionRejectsWildcardOutsideBase(t *testing.T) {
 			1: name,
 		},
 		elementRestrictions: map[ElementID]particleRestrictionElement{
-			1: {Type: simpleRef(1), Scope: declarationScopeNonGlobal},
+			1: {Type: simpleRef(1)},
 		},
 		wildcards: map[WildcardID]wildcardComponent{
 			1: {Mode: wildcardList, Namespaces: []namespaceID{emptyNamespaceID}},

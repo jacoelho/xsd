@@ -536,7 +536,6 @@ func (rt *schemaBuild) ElementRestriction(id ElementID) (particleRestrictionElem
 		Type:       decl.Type,
 		Block:      decl.Block,
 		Fixed:      decl.ValueConstraint.fixedConstraint(),
-		Scope:      decl.Scope,
 		Nillable:   decl.Nillable,
 	}, true
 }

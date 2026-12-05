@@ -497,12 +497,16 @@ func (v contentRestrictionValidator) validateParticleRestrictsElement(base, deri
 	if err := v.requireSameElementName(base.Element, derived.Element); err != nil {
 		return err
 	}
-	baseDecl, derivedDecl, err := v.restrictedElementDeclarations(base.Element, derived.Element)
+	if base.Element == derived.Element {
+		return nil
+	}
+	baseDecl, err := v.elementRestriction(base.Element)
 	if err != nil {
 		return err
 	}
-	if base.Element == derived.Element {
-		return nil
+	derivedDecl, err := v.elementRestriction(derived.Element)
+	if err != nil {
+		return err
 	}
 	if err := v.validateRestrictedElementType(baseDecl, derivedDecl); err != nil {
 		return err
@@ -523,23 +527,6 @@ func (v contentRestrictionValidator) requireSameElementName(base, derived Elemen
 		return contentRestrictionMismatch("element restriction name is not subset of base")
 	}
 	return nil
-}
-
-func (v contentRestrictionValidator) restrictedElementDeclarations(
-	base, derived ElementID,
-) (baseDecl, derivedDecl particleRestrictionElement, err error) {
-	baseDecl, err = v.elementRestriction(base)
-	if err != nil {
-		return particleRestrictionElement{}, particleRestrictionElement{}, err
-	}
-	derivedDecl, err = v.elementRestriction(derived)
-	if err != nil {
-		return particleRestrictionElement{}, particleRestrictionElement{}, err
-	}
-	if baseDecl.Scope == declarationScopeInvalid || derivedDecl.Scope == declarationScopeInvalid {
-		return particleRestrictionElement{}, particleRestrictionElement{}, newBuildDefect("content restriction references element declaration with invalid scope")
-	}
-	return baseDecl, derivedDecl, nil
 }
 
 func (v contentRestrictionValidator) validateRestrictedElementType(
@@ -766,6 +753,5 @@ type particleRestrictionElement struct {
 	Identities IdentityConstraintIDs
 	Type       TypeID
 	Block      DerivationMask
-	Scope      declarationScope
 	Nillable   bool
 }
