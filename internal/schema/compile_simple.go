@@ -480,3 +480,63 @@ func simpleTypeFinalMessage(derivation DerivationMask) string {
 		return "simple type final blocks derivation"
 	}
 }
+
+// appendFlattenedUnionMember appends to dst the members the member type id
+// gives a union, and returns how many it appended: those scratch.positions
+// does not find in dst. A nested union with effective facets stays one member
+// so evaluation cannot discard its constraints; see I-010 in
+// docs/spec/INTERPRETATIONS.md. A union without facets gives the members of
+// its member list, which the union that flattens reads once however many of
+// its member types share that list: scratch.resolved holds, from index read,
+// the owners of the lists it has read. The positions find a type in both
+// lists because no type is in both: dst holds no union without facets.
+func (rt *schemaBuild) appendFlattenedUnionMember(
+	dst *[]SimpleTypeID,
+	id SimpleTypeID,
+	scratch *unionMemberScratch,
+	read int,
+) (int, error) {
+	derivation, _, err := rt.SimpleTypeDerivation(id)
+	if err != nil {
+		return 0, err
+	}
+	members := unionMembers(derivation)
+	if len(members) == 0 {
+		if scratch.positions.add(dst, 0, id) {
+			return 1, nil
+		}
+		return 0, nil
+	}
+	owner, err := rt.unionMemberListOwner(id, derivation)
+	if err != nil || !scratch.positions.add(&scratch.resolved, read, owner) {
+		return 0, err
+	}
+	added := 0
+	for _, member := range members {
+		if scratch.positions.add(dst, 0, member) {
+			added++
+		}
+	}
+	return added, nil
+}
+
+// unionMemberListOwner returns the union definition whose member list typ,
+// the derivation of the union without facets id, has: id itself, or the
+// union at the end of the restrictions id restricts (sharesUnionMembersOf).
+// Each of those restrictions costs one step of derivation work.
+func (rt *schemaBuild) unionMemberListOwner(id SimpleTypeID, typ simpleTypeDerivation) (SimpleTypeID, error) {
+	for typ.Base != NoSimpleType {
+		base, _, err := rt.SimpleTypeDerivation(typ.Base)
+		if err != nil {
+			return NoSimpleType, err
+		}
+		if !sharesUnionMembersOf(base) {
+			break
+		}
+		if err = rt.spendTypeDerivationWork(1); err != nil {
+			return NoSimpleType, err
+		}
+		id, typ = typ.Base, base
+	}
+	return id, nil
+}
