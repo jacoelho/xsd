@@ -78,8 +78,7 @@ type builtinMeta struct {
 	fraction   bool
 }
 
-// Canonical primitive records precede their derived records. primitiveType
-// skips anySimpleType because its string value space is not xs:string.
+// builtinMetadata holds the record of each builtin at its TypeID.
 var builtinMetadata = [...]builtinMeta{
 	{name: "anySimpleType", base: NoType, primitive: primitiveString, whitespace: WhitespacePreserve},
 	{name: "string", base: AnySimpleTypeID, primitive: primitiveString, whitespace: WhitespacePreserve},
