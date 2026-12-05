@@ -407,7 +407,6 @@ var contentModelWorkFamilies = []contentModelWorkFamily{
 			return b.String() + `</xs:sequence></xs:complexType></xs:schema>`
 		},
 		small: 64, large: 1024,
-		// Measured growth 1.00, and 3.44 when the wildcard-overlap pass reads every continuation candidate, uncharged, instead of only the wildcards among them.
 		growthLimit: 1.5,
 		rejection:   rejectedWith("schema.content_model", "UPA violation in complex type"),
 	},

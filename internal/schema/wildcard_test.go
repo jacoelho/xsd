@@ -200,9 +200,6 @@ func TestWildcardSetPredicates(t *testing.T) {
 		relation(wildcardsOverlap(local, listAB, unlimitedWildcardWork)) {
 		t.Fatal("wildcard overlap relation is wrong")
 	}
-	if !relation(wildcardNamespaceEqual(listAB, wildcardComponent{Mode: wildcardList, Namespaces: []namespaceID{names["urn:a"], names["urn:b"]}}, unlimitedWildcardWork)) {
-		t.Fatal("equal wildcard namespace sets were not recognized")
-	}
 }
 
 func TestWildcardSetOperators(t *testing.T) {
@@ -399,7 +396,7 @@ func TestWildcardSetOperationsChargeEveryNamespaceVisited(t *testing.T) {
 		return wildcardComponent{Mode: wildcardList, Namespaces: namespaces}
 	}
 	for _, count := range []int{16, 1024} {
-		even, odd, sameLength := interleaved(2, count), interleaved(3, 2*count), interleaved(3, count)
+		even, odd := interleaved(2, count), interleaved(3, 2*count)
 		subset := wildcardComponent{Mode: wildcardList, Namespaces: even.Namespaces[:count/2]}
 		other := wildcardComponent{Mode: wildcardOther, OtherThan: 1}
 		for _, test := range []struct {
@@ -413,10 +410,6 @@ func TestWildcardSetOperationsChargeEveryNamespaceVisited(t *testing.T) {
 			}},
 			{"subset", count / 2, func(spend func(int) error) error {
 				_, err := wildcardNamespaceSubset(subset, even, spend)
-				return err
-			}},
-			{"equality", count, func(spend func(int) error) error {
-				_, err := wildcardNamespaceEqual(even, sameLength, spend)
 				return err
 			}},
 			{"union", 3 * count, func(spend func(int) error) error {

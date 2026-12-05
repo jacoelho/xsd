@@ -183,27 +183,13 @@ func normalizeNamespaceList(namespaces []namespaceID) []namespaceID {
 // Overlap and intersection look up the shorter of the two runs that lie inside
 // the range the other list spans, since no namespace outside it can match;
 // subset looks up each namespace of the subset list; union merges both lists;
-// intersection with ##other copies the finite list; equality compares lists
-// of equal length. Membership of one namespace is one
-// binary search, and a list compared with ##other, which rejects at most two
+// intersection with ##other copies the finite list. Membership of one
+// namespace is one binary search, and a list compared with ##other, which rejects at most two
 // namespaces, visits at most three; callers do these once per item they have
 // already charged, a name, a particle pair or an attribute use. Unique
-// Particle Attribution overlap, sequence wildcard equivalence and content
-// restriction subset pass MaxContentModelAnalysisSteps work; attribute-wildcard
+// Particle Attribution overlap and content restriction subset pass MaxContentModelAnalysisSteps work; attribute-wildcard
 // intersection, union and restriction subset pass MaxSchemaDependencySteps
 // work.
-
-// wildcardNamespaceEqual reports whether two wildcards represent the same
-// namespace set, ignoring process contents.
-func wildcardNamespaceEqual(a, b wildcardComponent, spend func(int) error) (bool, error) {
-	if a.Mode != b.Mode || a.OtherThan != b.OtherThan || len(a.Namespaces) != len(b.Namespaces) {
-		return false, nil
-	}
-	if err := spend(len(a.Namespaces)); err != nil {
-		return false, err
-	}
-	return slices.Equal(a.Namespaces, b.Namespaces), nil
-}
 
 // wildcardAllowsNamespace reports whether w admits namespace ns. It is the
 // one membership rule of compilation and validation.

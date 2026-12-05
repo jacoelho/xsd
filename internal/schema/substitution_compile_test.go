@@ -19,11 +19,12 @@ func TestSubstitutionMembershipDiagnosticMapsRejectedEdges(t *testing.T) {
 	rt := substitutionMembershipFixture{
 		complex: map[complexTypeID]complexTypeDerivation{
 			0: {},
-			1: {Base: complexRef(0), Kind: derivationKindExtension},
-			2: {},
+			1: {Base: complexRef(0), Kind: derivationKindRestriction},
+			2: {Base: complexRef(1), Kind: derivationKindExtension},
+			3: {Base: complexRef(0), Kind: derivationKindRestriction},
 		},
 	}
-	head := elementDecl{Type: complexRef(0)}
+	head := elementDecl{Type: complexRef(1)}
 
 	tests := []struct {
 		name    string
@@ -35,7 +36,7 @@ func TestSubstitutionMembershipDiagnosticMapsRejectedEdges(t *testing.T) {
 		{
 			name:    "not derived",
 			head:    head,
-			member:  elementDecl{Type: complexRef(2)},
+			member:  elementDecl{Type: complexRef(3)},
 			message: "substitution group member m type memberType is not derived from head h type headType",
 			cause:   errSubstitutionMemberTypeNotDerived,
 		},
@@ -46,7 +47,7 @@ func TestSubstitutionMembershipDiagnosticMapsRejectedEdges(t *testing.T) {
 				h.Final = DerivationExtension
 				return h
 			}(),
-			member:  elementDecl{Type: complexRef(1)},
+			member:  elementDecl{Type: complexRef(2)},
 			message: "substitution group member type uses excluded derivation",
 			cause:   errSubstitutionMemberTypeExcludedDerivation,
 		},
