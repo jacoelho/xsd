@@ -224,11 +224,6 @@ func (p *parser) withTokenSpan(token *Token, start int) {
 	token.EndOffset = p.br.offset()
 }
 
-// pos returns the current parser line and byte column.
-func (p *parser) pos() (line, column int) {
-	return p.br.pos()
-}
-
 func streamSyntaxError(msg string, err error) error {
 	if IsEOF(err) {
 		return errors.New(msg)

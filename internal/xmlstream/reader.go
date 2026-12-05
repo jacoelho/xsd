@@ -63,7 +63,7 @@ func (r *Reader) resetParser(input io.Reader, config Config) error {
 		return r.resetError(err)
 	}
 	if err := r.parser.reset(input, &r.names, config); err != nil {
-		line, column := r.parser.pos()
+		line, column := r.parser.br.pos()
 		return r.resetError(positionedParserError(err, line, column))
 	}
 	r.phase = readerActive
@@ -159,7 +159,7 @@ func (r *Reader) Next() (*Token, error) {
 		if boundary, ok := ownError(err); ok {
 			return nil, boundary
 		}
-		line, column := r.parser.pos()
+		line, column := r.parser.br.pos()
 		return nil, positionedParserError(err, line, column)
 	}
 	r.lastLine, r.lastColumn = r.token.Line, r.token.Column
@@ -346,7 +346,7 @@ func (r *Reader) Complete() error {
 	if r.phase != readerEnded {
 		return misuseError(errNotEnded, r.lastLine, r.lastColumn)
 	}
-	line, column := r.parser.pos()
+	line, column := r.parser.br.pos()
 	switch r.root {
 	case rootNotSeen:
 		return positionedParserError(errNoRoot, line, column)
@@ -401,7 +401,7 @@ func (r *Reader) ContentPos() (line, column int) {
 // line 0 before Reset succeeds, while a diagnostic reads 0 as unknown, so both
 // start at 1.
 func (r *Reader) DiagnosticPos() (line, column int) {
-	line, column = r.parser.pos()
+	line, column = r.parser.br.pos()
 	return max(line, 1), max(column, 1)
 }
 
