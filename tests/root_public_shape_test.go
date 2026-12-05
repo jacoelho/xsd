@@ -110,6 +110,7 @@ var testsTestFiles = map[string]testsFileClass{
 	"large_benchmark_test.go":            largeDocumentBenchmark,
 	"namespace_text_fixtures_test.go":    moduleWideGuard,
 	"namespace_text_readers_test.go":     moduleWideGuard,
+	"nil_dependency_test.go":             moduleWideGuard,
 	"oracle_observations_check_test.go":  corpusHarness,
 	"oracle_observations_test.go":        corpusHarness,
 	"payments_benchmark_test.go":         largeDocumentBenchmark,

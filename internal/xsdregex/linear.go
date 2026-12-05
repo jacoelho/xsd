@@ -30,9 +30,6 @@ type linearCollector struct {
 }
 
 func (c *linearCollector) visit(current *node) bool {
-	if current == nil {
-		return false
-	}
 	switch current.kind {
 	case nodeEmpty:
 		return true

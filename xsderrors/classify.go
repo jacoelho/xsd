@@ -104,7 +104,7 @@ func conclusiveDiagnosticCause(cause error) bool {
 // isConclusiveValidationDiagnostic reads the disposition from the catalog,
 // which the code alone selects.
 func isConclusiveValidationDiagnostic(err *Error) bool {
-	return err != nil && catalogEntry(err.code).conclusive
+	return catalogEntry(err.code).conclusive
 }
 
 // IsUnsupported reports whether err represents an unsupported feature: whether

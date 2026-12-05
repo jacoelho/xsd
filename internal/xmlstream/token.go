@@ -142,7 +142,7 @@ func (a *Attr) attrValue(cache *cache, raw []byte) (string, error) {
 // errAttrValueSkipped reports a read of an attribute value the reader did not
 // retain because Config.SkipOrdinaryAttrValues was set. The consumer chose the
 // configuration, so the read is misuse.
-var errAttrValueSkipped error = &boundaryError{misuse: true, cause: errors.New("attribute value skipped by reader configuration")}
+var errAttrValueSkipped = misuseError(errors.New("attribute value skipped by reader configuration"), 0, 0)
 
 // skippedAttrValue returns the bounds of a value the tokenizer skipped:
 // rawStart past rawEnd, which no value in the buffer has.
