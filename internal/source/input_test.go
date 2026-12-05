@@ -276,9 +276,33 @@ func TestSourceInputRejectsNilReaderWithoutError(t *testing.T) {
 	if result.OpenNotFound {
 		t.Fatalf("OpenInput() = %+v, want open error without absence", result)
 	}
+	assertSourceFailureWithoutDiagnostic(t, result.Err)
+}
+
+func TestSourceInputRejectsSourcesWithoutContentWithoutDiagnostic(t *testing.T) {
+	t.Parallel()
+	for name, src := range map[string]Source{
+		"zero source": {},
+		"nil opener":  Opener("schema.xsd", nil),
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			input, result := src.OpenInput(10)
+			if input != nil {
+				t.Fatalf("OpenInput() input = %v, want nil", input)
+			}
+			assertSourceFailureWithoutDiagnostic(t, result.Err)
+		})
+	}
+}
+
+// assertSourceFailureWithoutDiagnostic fails unless err is a failure without
+// a diagnostic code, which the schema loader gives a read failure once.
+func assertSourceFailureWithoutDiagnostic(t *testing.T, err error) {
+	t.Helper()
 	var diagnostic *xsderrors.Error
-	if !errors.As(result.Err, &diagnostic) || diagnostic.Code() != xsderrors.CodeSchemaRead {
-		t.Fatalf("OpenInput() error = %v, want %s", result.Err, xsderrors.CodeSchemaRead)
+	if err == nil || errors.As(err, &diagnostic) {
+		t.Fatalf("error = %v, want a failure without a diagnostic code", err)
 	}
 }
 
@@ -468,9 +492,7 @@ func TestZeroInputReturnsActionableStableError(t *testing.T) {
 	var input Input
 	first := input.Finish()
 	second := input.Finish()
-	if first.Err == nil {
-		t.Fatalf("zero Input Finish() = %+v, want invalid-input error", first)
-	}
+	assertSourceFailureWithoutDiagnostic(t, first.Err)
 	if first.Err != second.Err || //nolint:errorlint // The repeated result must retain the exact stable error.
 		first.Bytes != second.Bytes || first.Digest != second.Digest {
 		t.Fatalf("zero Input Finish() changed: first %+v, second %+v", first, second)
