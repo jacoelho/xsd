@@ -77,7 +77,7 @@ func (s *substitutionCompilation) linkAffiliation(memberQName QName) error {
 	if !ok || !validElementID(member, len(s.elements)) {
 		return xsderrors.InternalInvariant("substitution member was not compiled", nil)
 	}
-	s.inheritsType[member] = elementUsesSubstitutionType(raw.sourceNode(), source)
+	s.inheritsType[member] = elementDeclaresNoType(raw.sourceNode(), source)
 	headQName, err := s.compiler.referenceQName(raw.ctx, raw.sourceNode(), source.SubstitutionGroup.Name)
 	if err != nil {
 		return err
@@ -220,14 +220,14 @@ func substitutionCycleElement(start ElementID, elements []elementDecl) (ElementI
 	return current, nil
 }
 
-func elementUsesSubstitutionType(n *schemaNode, source *schemaElementSource) bool {
+func elementDeclaresNoType(n *schemaNode, source *schemaElementSource) bool {
 	if source.Type.Lexical.Present {
 		return false
 	}
 	if n.firstXS(vocab.XSDElemSimpleType) != nil || n.firstXS(vocab.XSDElemComplexType) != nil {
 		return false
 	}
-	return source.SubstitutionGroup.Lexical.Present
+	return true
 }
 
 // substitutionMembershipLabels carries formatted names used in compile
