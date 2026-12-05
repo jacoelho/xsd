@@ -854,7 +854,11 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   a build defect
   (`buildDefectError` or `ErrMetadata`) is an internal invariant with the failure as
   its cause, an existing diagnostic passes through, and any other failure keeps
-  its reason under the caller's code. A check that only corrupt build state
+  its reason under the caller's code. Content restriction
+  (`contentRestrictionCompileError`) narrows the last case: only a
+  `contentRestrictionMismatchError` is a violation, because the check tries
+  another particle mapping only on a mismatch, so any other plain failure is
+  an internal invariant. A check that only corrupt build state
   can fail (an out-of-range ID, an unknown kind, a cyclic or broken derivation
   walk, a DFA counter outside its vector, a missing typed semantic source)
   returns a build defect or an internal invariant, never a plain error or a

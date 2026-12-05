@@ -115,7 +115,7 @@ func TestCompileRuleErrorReportsBuildDefectsAsInternalInvariants(t *testing.T) {
 func TestInvalidAttributeErrorReportsCorruptValueConstraintTypeAsInternalInvariant(t *testing.T) {
 	t.Parallel()
 
-	err := validateValueConstraintIdentity(&schemaBuild{}, value.BuiltinString, &valueConstraint{}, valueConstraintOwnerElementDeclaration)
+	err := validateValueConstraintIdentity(&schemaBuild{}, value.BuiltinString, valueConstraintOwnerElementDeclaration)
 	diagnostic, ok := errors.AsType[*xsderrors.Error](invalidAttributeError(err))
 	if !ok || diagnostic.Code() != xsderrors.CodeInternalInvariant || !errors.Is(diagnostic, err) {
 		t.Fatalf("invalidAttributeError(%v) = %v, want an internal invariant wrapping it", err, diagnostic)

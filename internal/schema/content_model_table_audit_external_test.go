@@ -54,7 +54,6 @@ func TestOnlyThePublicationAuditCallsContentModelTableChecks(t *testing.T) {
 // with something other than a build defect or an internal invariant, each with
 // the reason its answer is not a rule verdict over a corrupt table.
 var tableLookupMissAnswers = map[string]string{
-	"contentModelAnalysis.cachedParticleAccepts": "reads only a pair Overlap resolved; Overlap returns the defect for a pair it cannot resolve",
 	"upaParticleText":                    "renders a violation whose wildcards checkUPAViolation resolved",
 	"upaOverlapSuffix":                   "renders a violation whose wildcards checkUPAViolation resolved",
 	"builtinAnyTypeContentParticleShape": "a shape predicate: a particle whose wildcard is missing is not the xs:anyType particle, so its model compiles as any other",

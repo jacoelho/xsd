@@ -44,7 +44,7 @@ func (c *compiler) indexTopLevelSchemaDeclaration(ctx *schemaSetDocument, name l
 	}
 	q, err := c.rt.internQName(ctx.effectiveTargetNS, name.Value)
 	if err != nil {
-		return err
+		return withSchemaCompileLocation(child, err)
 	}
 	return c.indexNamedTopLevelSchemaChild(child, q, schemaComponent{ctx: ctx, node: child})
 }
@@ -119,7 +119,7 @@ func (c *compiler) indexModelGroup(child *schemaNode, q QName, component schemaC
 func (c *compiler) indexNotation(ctx *schemaSetDocument, n *schemaNode, name string) error {
 	q, err := c.rt.internQName(ctx.effectiveTargetNS, name)
 	if err != nil {
-		return err
+		return withSchemaCompileLocation(n, err)
 	}
 	return withSchemaCompileLocation(n, addNotation(&c.rt.Names, c.rt.Notations, q))
 }

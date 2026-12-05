@@ -49,6 +49,11 @@ func (c *compiler) validateComplexRestrictionModel(id complexTypeID) (err error)
 	))
 }
 
+// contentRestrictionCompileError translates a content restriction check's
+// failure. Only a contentRestrictionMismatchError is a violation of the
+// schema: the check tries another mapping of a particle only on a mismatch,
+// so any other plain failure would have cut that search short and is an
+// internal invariant.
 func contentRestrictionCompileError(err error) error {
 	var diagnostic *xsderrors.Error
 	switch {
@@ -496,7 +501,7 @@ func (v contentRestrictionValidator) validateParticleRestrictsElement(base, deri
 	if err != nil {
 		return err
 	}
-	if base.Element == derived.Element || baseDecl.Scope == declarationScopeGlobal && derivedDecl.Scope == declarationScopeGlobal {
+	if base.Element == derived.Element {
 		return nil
 	}
 	if err := v.validateRestrictedElementType(baseDecl, derivedDecl); err != nil {

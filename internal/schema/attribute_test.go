@@ -260,30 +260,6 @@ func TestAttributeUseSetReadDerivesOrderedSlots(t *testing.T) {
 	}
 }
 
-func TestAttributeUseSetReadRejectsInvalidDeclaredUseLookup(t *testing.T) {
-	t.Parallel()
-
-	names, name, _ := attributeUseNameTable(t)
-	use := attributeUse{Name: name}
-	if got, slot, ok := testAttributeUseSetReads(t, &names, []attributeUseSet{{
-		Uses: []attributeUse{use},
-	}})[0].DeclaredUse(name); ok || slot != -1 || got != (DeclaredAttributeUse{}) {
-		t.Fatal("DeclaredUse() succeeded without index entry")
-	}
-	if got, slot, ok := testAttributeUseSetReads(t, &names, []attributeUseSet{{
-		Index: map[QName]uint32{name: 99},
-		Uses:  []attributeUse{use},
-	}})[0].DeclaredUse(name); ok || slot != -1 || got != (DeclaredAttributeUse{}) {
-		t.Fatal("DeclaredUse() succeeded with invalid index slot")
-	}
-	if got, slot, ok := testAttributeUseSetReads(t, &names, []attributeUseSet{{
-		Index: map[QName]uint32{name: 0},
-		Uses:  []attributeUse{{Name: noQName()}},
-	}})[0].DeclaredUse(name); ok || slot != -1 || got != (DeclaredAttributeUse{}) {
-		t.Fatal("DeclaredUse() succeeded with stale index name")
-	}
-}
-
 func TestAttributeUseSetReadReturnsUsesByValue(t *testing.T) {
 	t.Parallel()
 

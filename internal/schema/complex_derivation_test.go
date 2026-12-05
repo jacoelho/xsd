@@ -61,13 +61,6 @@ func TestCheckSimpleContentSimpleBase(t *testing.T) {
 	expectCompileDiagnostic(t, err, xsderrors.CodeSchemaContentModel, "simpleContent restriction base must be complex type")
 }
 
-func TestSimpleContentComplexBaseMissingError(t *testing.T) {
-	t.Parallel()
-
-	err := simpleContentComplexBaseMissingError()
-	expectCompileDiagnostic(t, err, xsderrors.CodeSchemaReference, "simpleContent base must be simple or simple-content complex type")
-}
-
 func TestCheckSimpleContentDerivationBase(t *testing.T) {
 	t.Parallel()
 

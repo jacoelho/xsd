@@ -609,7 +609,7 @@ func (c *compiler) compileSimpleContentSimpleBase(child *schemaNode, kind deriva
 
 func (c *compiler) compileSimpleContentComplexBase(child *schemaNode, kind derivationKind, baseQName QName, ct complexTypeMetadata) (complexTypeMetadata, SimpleTypeID, error) {
 	if !c.complexTypeQNameKnown(baseQName) {
-		return complexTypeMetadata{}, NoSimpleType, withSchemaCompileLocation(child, simpleContentComplexBaseMissingError())
+		return complexTypeMetadata{}, NoSimpleType, withSchemaCompileLocation(child, schemaComponentMissingError(schemaComponentType, c.rt.Names.Format(baseQName)))
 	}
 	baseComplex, err := c.compileComplexByQName(baseQName)
 	if err != nil {
