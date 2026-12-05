@@ -219,7 +219,7 @@ func TestPublishedWidthSixteenContentDispatchIsDense(t *testing.T) {
 		t.Fatal("missing compiled root start")
 	}
 	frame := start.Frame
-	st := frame.Content.ContentState()
+	st := frame.Content
 	var scratch ContentScratch
 	for i := range 16 {
 		row := &published.program.CompiledModels[st.model].Rows[st.state]

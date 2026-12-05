@@ -25,8 +25,8 @@ func TestElementFrameUsesCompiledModelInitialState(t *testing.T) {
 	if !ok {
 		t.Fatal("ElementFrame() failed for valid complex type")
 	}
-	state := read.Content.ContentState()
-	if state.model != modelID || state.state != 7 || read.Content.AllBitLen() != 130 {
+	state := read.Content
+	if state.model != modelID || state.state != 7 || read.AllBitLen != 130 {
 		t.Fatalf("ElementFrame().Content = %+v, want model %v state 7 bitLen 130", read.Content, modelID)
 	}
 }

@@ -471,7 +471,7 @@ func (s *session) fillSchemaFrame(f *frame, start *schemaStart, nilled bool) {
 		return
 	}
 	read := &start.selected.Frame
-	if bitLen := read.Content.AllBitLen(); bitLen > 0 {
+	if bitLen := read.AllBitLen; bitLen > 0 {
 		s.doc.allBits = slices.Grow(s.doc.allBits, bitLen)
 		s.doc.allBits = s.doc.allBits[:bitBase+bitLen]
 		clear(s.doc.allBits[bitBase:])
@@ -479,7 +479,7 @@ func (s *session) fillSchemaFrame(f *frame, start *schemaStart, nilled bool) {
 	}
 	f.element = start.element
 	f.typ = start.selected.Type
-	f.content = read.Content.ContentState()
+	f.content = read.Content
 	f.textContent = read.TextContent
 	f.simpleContent = read.SimpleContent
 	f.nilled = nilled

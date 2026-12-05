@@ -50,8 +50,8 @@ func TestElementFrameUsesEffectiveTypeAndDeclarationConstraint(t *testing.T) {
 	if read.TextContent.AllowsMixedContent() || !read.TextContent.HasFixedElementValue() || !read.TextContent.HasValueConstraint() {
 		t.Fatalf("TextContent = %+v, want simple content and fixed constraint", read.TextContent)
 	}
-	state := read.Content.ContentState()
-	if state.model != modelID || state.state != 7 || read.Content.AllBitLen() != 2 {
+	state := read.Content
+	if state.model != modelID || state.state != 7 || read.AllBitLen != 2 {
 		t.Fatalf("Content = %+v, want model %d start 7 all-bit length 2", read.Content, modelID)
 	}
 

@@ -103,12 +103,6 @@ const (
 	ContentCompletionComplete
 )
 
-// contentFrame is the initial validation state for one element frame.
-type contentFrame struct {
-	state  ContentState
-	allLen int
-}
-
 type compiledModelRead struct {
 	allNames  map[QName]uint32
 	Rows      []compiledModelRowRead
@@ -193,28 +187,15 @@ type compiledParticleRead struct {
 	Kind     particleKind
 }
 
-// ContentState returns the initial mutable content-model state for the frame.
-func (f contentFrame) ContentState() ContentState {
-	return f.state
-}
-
-// AllBitLen returns the number of all-group bit words required by the frame.
-func (f contentFrame) AllBitLen() int {
-	return f.allLen
-}
-
-// contentFrameForModel returns the frame that enters the content model
-// modelID. It reports false for noContentModel: every complex type validation
+// contentStartOfModel returns the state that enters the content model
+// modelID and the number of all-group bit words that model needs. It reports false for noContentModel: every complex type validation
 // can start has a content model, so no frame of a complex type is without one.
-func (rt *Schema) contentFrameForModel(modelID contentModelID) (contentFrame, bool) {
+func (rt *Schema) contentStartOfModel(modelID contentModelID) (ContentState, int, bool) {
 	if !validContentModelID(modelID, len(rt.program.CompiledModels)) {
-		return contentFrame{}, false
+		return ContentState{}, 0, false
 	}
 	model := &rt.program.CompiledModels[modelID]
-	return contentFrame{
-		state:  ContentState{model: modelID, state: model.Start, present: true},
-		allLen: int(model.AllBitLen),
-	}, true
+	return ContentState{model: modelID, state: model.Start, present: true}, int(model.AllBitLen), true
 }
 
 // NextContent offers the child in to the content model st is in and returns

@@ -56,7 +56,7 @@ func (rt *Schema) startOfType(typ TypeID, fixed, constrained bool, start *TypeSt
 	if read == nil {
 		return false
 	}
-	content, valid := rt.contentFrameForModel(read.contentModel)
+	content, allBitLen, valid := rt.contentStartOfModel(read.contentModel)
 	if !valid {
 		return false
 	}
@@ -67,6 +67,7 @@ func (rt *Schema) startOfType(typ TypeID, fixed, constrained bool, start *TypeSt
 			SimpleContent: NoSimpleType,
 			TextContent:   read.textContent(fixed, constrained),
 			Content:       content,
+			AllBitLen:     allBitLen,
 		},
 	}
 	if textType, simple := read.simpleContent(); simple {
@@ -171,10 +172,12 @@ type TypeStart struct {
 // content. TextContent carries the element declaration's default/fixed
 // constraint flags. Content is the initial child content-model state of a
 // complex type, which always has a content model, and zero for a simple type.
+// AllBitLen is the number of all-group bit words Content needs.
 type ElementFrameRead struct {
 	SimpleContent SimpleTypeID
 	TextContent   ElementTextContent
-	Content       contentFrame
+	Content       ContentState
+	AllBitLen     int
 }
 
 // ElementTextContent summarizes whether character data is allowed in one

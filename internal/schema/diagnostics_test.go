@@ -31,8 +31,8 @@ func TestContentExpectationsDoNotConsumeState(t *testing.T) {
 		}
 		start := globalTypeStart(t, rt, "root")
 		frame := start.Frame
-		state := frame.Content.ContentState()
-		bits := make([]uint64, frame.Content.AllBitLen())
+		state := frame.Content
+		bits := make([]uint64, frame.AllBitLen)
 		scratch := NewContentScratch(bits, 0, len(bits))
 		expected, valid := rt.ExpectedContent(state, &scratch, ExpectedNextChild)
 		if !valid || expected.Len() == 0 {
@@ -73,7 +73,7 @@ func TestContentExpectationsBoundAlternativesAndTraversal(t *testing.T) {
 	}
 	start := globalTypeStart(t, rt, "root")
 	frame := start.Frame
-	state := frame.Content.ContentState()
+	state := frame.Content
 	scratch := NewContentScratch(nil, 0, 0)
 	expected, valid := rt.ExpectedContent(state, &scratch, ExpectedNextChild)
 	if !valid || expected.Len() != 8 || !expected.More {
@@ -99,8 +99,8 @@ func TestContentExpectationsBoundSkippedAllTerms(t *testing.T) {
 	}
 	start := globalTypeStart(t, rt, "root")
 	frame := start.Frame
-	state := frame.Content.ContentState()
-	bits := make([]uint64, frame.Content.AllBitLen())
+	state := frame.Content
+	bits := make([]uint64, frame.AllBitLen)
 	scratch := NewContentScratch(bits, 0, len(bits))
 	for i := range 299 {
 		child, _ := rt.ResolveName("", "child"+strconv.Itoa(i)).QName()
@@ -130,7 +130,7 @@ func TestContentExpectationsShowTheFirstWildcardNamespacesWithoutAllocating(t *t
 	}
 	start := globalTypeStart(t, rt, "root")
 	frame := start.Frame
-	state := frame.Content.ContentState()
+	state := frame.Content
 	scratch := NewContentScratch(nil, 0, 0)
 
 	expected, valid := rt.ExpectedContent(state, &scratch, ExpectedNextChild)
