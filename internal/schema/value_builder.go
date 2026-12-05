@@ -202,21 +202,3 @@ func (l *literalNames) notation(name value.ExpandedName) bool {
 	}
 	return l.build.notationDeclared(QName{namespace: namespace, local: local})
 }
-
-// ValueProgram returns the immutable value program used by validation.
-func (rt *Schema) ValueProgram() *value.Program {
-	return rt.program.Value
-}
-
-// NotationDeclared reports whether name is a schema notation.
-func (rt *Schema) NotationDeclared(name value.ExpandedName) bool {
-	if len(rt.program.Notations) == 0 {
-		return false
-	}
-	q, known := rt.LookupValueName(name)
-	if !known {
-		return false
-	}
-	_, declared := rt.program.Notations[q]
-	return declared
-}

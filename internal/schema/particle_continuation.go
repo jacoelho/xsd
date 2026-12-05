@@ -2,6 +2,8 @@ package schema
 
 import (
 	"slices"
+
+	"github.com/jacoelho/xsd/xsderrors"
 )
 
 // continuationSets lists the particles inside one sequence member that can
@@ -76,7 +78,7 @@ func (a *contentModelAnalysis) groupStart(id contentModelID, view continuationVi
 	}
 	model, ok := a.contentModel(id)
 	if !ok {
-		return nil, newBuildDefect("content model continuation analysis references missing content model")
+		return nil, xsderrors.InternalInvariant("content model continuation analysis references missing content model", nil)
 	}
 	start, err := a.startParticles(model)
 	if err != nil || view == allContinuations {
@@ -152,14 +154,14 @@ func (a *contentModelAnalysis) ModelContinuations(id contentModelID) ([]contentP
 		return set, nil
 	}
 	if a.continuationPath[id] {
-		return nil, newBuildDefect("content model continuation analysis contains a cycle")
+		return nil, xsderrors.InternalInvariant("content model continuation analysis contains a cycle", nil)
 	}
 	if err := a.work(1); err != nil {
 		return nil, err
 	}
 	model, ok := a.contentModel(id)
 	if !ok {
-		return nil, newBuildDefect("content model continuation analysis references missing content model")
+		return nil, xsderrors.InternalInvariant("content model continuation analysis references missing content model", nil)
 	}
 	a.continuationPath[id] = true
 	defer delete(a.continuationPath, id)
@@ -237,7 +239,7 @@ func (a *contentModelAnalysis) lastParticles(model contentModelNode) ([]contentP
 	case modelEmpty, modelAll:
 		return nil, nil
 	}
-	return nil, newBuildDefect("content model continuation analysis reads a model of unknown kind")
+	return nil, xsderrors.InternalInvariant("content model continuation analysis reads a model of unknown kind", nil)
 }
 
 // repeatedStart returns the start particles of model when the model repeats.
@@ -258,7 +260,7 @@ func (a *contentModelAnalysis) repeatedStart(model contentModelNode) ([]contentP
 func (a *contentModelAnalysis) modelStarts(id contentModelID, model contentModelNode) ([]contentParticle, error) {
 	if cached, ok := a.starts[id]; ok {
 		if cached.pending {
-			return nil, newBuildDefect("content model start analysis contains a cycle")
+			return nil, xsderrors.InternalInvariant("content model start analysis contains a cycle", nil)
 		}
 		return cached.set, nil
 	}
@@ -319,7 +321,7 @@ func (a *contentModelAnalysis) nestedStarts(particles []contentParticle) error {
 		}
 		model, ok := a.contentModel(p.Model)
 		if !ok {
-			return newBuildDefect("content model start analysis references missing content model")
+			return xsderrors.InternalInvariant("content model start analysis references missing content model", nil)
 		}
 		if _, err := a.modelStarts(p.Model, model); err != nil {
 			return err
@@ -343,7 +345,7 @@ func (a *contentModelAnalysis) startParticles(model contentModelNode) ([]content
 	case modelEmpty:
 		return nil, nil
 	}
-	return nil, newBuildDefect("content model continuation analysis reads a model of unknown kind")
+	return nil, xsderrors.InternalInvariant("content model continuation analysis reads a model of unknown kind", nil)
 }
 
 func (a *contentModelAnalysis) sequenceStart(particles []contentParticle) ([]contentParticle, error) {

@@ -42,6 +42,8 @@ const (
 	noComplexType complexTypeID = complexTypeID(invalidID)
 	// NoElement is the absent element-declaration sentinel.
 	NoElement ElementID = ElementID(invalidID)
+	// noAttribute is the absent attribute-declaration sentinel.
+	noAttribute AttributeID = AttributeID(invalidID)
 	// noContentModel is the absent content-model sentinel.
 	noContentModel contentModelID = contentModelID(invalidID)
 	// noAttributeUseSet is the absent attribute-use-set sentinel.
@@ -201,79 +203,84 @@ func checkedUint32Index(n int, msg string) (uint32, error) {
 // nextSimpleTypeID returns the next simple-type ID with a schema-limit diagnostic.
 func nextSimpleTypeID(n int) (SimpleTypeID, error) {
 	raw, ok := newRuntimeID(n)
-	id := SimpleTypeID(raw)
 	if !ok {
-		return id, xsderrors.New(xsderrors.CodeSchemaLimit, "simple type limit exceeded", nil)
+		return NoSimpleType, xsderrors.New(xsderrors.CodeSchemaLimit, "simple type limit exceeded", nil)
 	}
-	return id, nil
+	return SimpleTypeID(raw), nil
 }
 
 // nextComplexTypeID returns the next complex-type ID with a schema-limit diagnostic.
 func nextComplexTypeID(n int) (complexTypeID, error) {
 	raw, ok := newRuntimeID(n)
-	id := complexTypeID(raw)
 	if !ok {
-		return id, xsderrors.New(xsderrors.CodeSchemaLimit, "complex type limit exceeded", nil)
+		return noComplexType, xsderrors.New(xsderrors.CodeSchemaLimit, "complex type limit exceeded", nil)
 	}
-	return id, nil
+	return complexTypeID(raw), nil
 }
 
 // nextElementID returns the next element ID with a schema-limit diagnostic.
 func nextElementID(n int) (ElementID, error) {
 	raw, ok := newRuntimeID(n)
-	id := ElementID(raw)
 	if !ok {
-		return id, xsderrors.New(xsderrors.CodeSchemaLimit, "element declaration limit exceeded", nil)
+		return NoElement, xsderrors.New(xsderrors.CodeSchemaLimit, "element declaration limit exceeded", nil)
 	}
-	return id, nil
+	return ElementID(raw), nil
 }
 
 // nextAttributeID returns the next attribute ID with a schema-limit diagnostic.
 func nextAttributeID(n int) (AttributeID, error) {
 	raw, ok := newRuntimeID(n)
-	id := AttributeID(raw)
 	if !ok {
-		return id, xsderrors.New(xsderrors.CodeSchemaLimit, "attribute declaration limit exceeded", nil)
+		return noAttribute, xsderrors.New(xsderrors.CodeSchemaLimit, "attribute declaration limit exceeded", nil)
 	}
-	return id, nil
+	return AttributeID(raw), nil
 }
 
 // nextContentModelID returns the next content-model ID with a schema-limit diagnostic.
 func nextContentModelID(n int) (contentModelID, error) {
 	raw, ok := newRuntimeID(n)
-	id := contentModelID(raw)
 	if !ok {
-		return id, xsderrors.New(xsderrors.CodeSchemaLimit, "content model limit exceeded", nil)
+		return noContentModel, xsderrors.New(xsderrors.CodeSchemaLimit, "content model limit exceeded", nil)
 	}
-	return id, nil
+	return contentModelID(raw), nil
 }
 
 // nextAttributeUseSetID returns the next attribute-use-set ID with a schema-limit diagnostic.
 func nextAttributeUseSetID(n int) (attributeUseSetID, error) {
 	raw, ok := newRuntimeID(n)
-	id := attributeUseSetID(raw)
 	if !ok {
-		return id, xsderrors.New(xsderrors.CodeSchemaLimit, "attribute use set limit exceeded", nil)
+		return noAttributeUseSet, xsderrors.New(xsderrors.CodeSchemaLimit, "attribute use set limit exceeded", nil)
 	}
-	return id, nil
+	return attributeUseSetID(raw), nil
 }
 
 // nextWildcardID returns the next wildcard ID with a schema-limit diagnostic.
 func nextWildcardID(n int) (WildcardID, error) {
 	raw, ok := newRuntimeID(n)
-	id := WildcardID(raw)
 	if !ok {
-		return id, xsderrors.New(xsderrors.CodeSchemaLimit, "wildcard limit exceeded", nil)
+		return NoWildcard, xsderrors.New(xsderrors.CodeSchemaLimit, "wildcard limit exceeded", nil)
 	}
-	return id, nil
+	return WildcardID(raw), nil
 }
 
 // nextIdentityConstraintID returns the next identity-constraint ID with a schema-limit diagnostic.
 func nextIdentityConstraintID(n int) (IdentityConstraintID, error) {
 	raw, ok := newRuntimeID(n)
-	id := IdentityConstraintID(raw)
 	if !ok {
-		return id, xsderrors.New(xsderrors.CodeSchemaLimit, "identity constraint limit exceeded", nil)
+		return noIdentityConstraint, xsderrors.New(xsderrors.CodeSchemaLimit, "identity constraint limit exceeded", nil)
 	}
-	return id, nil
+	return IdentityConstraintID(raw), nil
+}
+
+// typeNameByID resolves a runtime type ID against simple and complex type
+// declaration tables.
+func typeNameByID(simpleTypes []simpleType, complexTypes []complexTypeMetadata, typ TypeID) (QName, bool) {
+	if !validTypeID(typ, len(simpleTypes), len(complexTypes)) {
+		return QName{}, false
+	}
+	if id, ok := typ.simpleID(); ok {
+		return simpleTypes[id].Name, true
+	}
+	id, _ := typ.complexID()
+	return complexTypes[id].Name, true
 }

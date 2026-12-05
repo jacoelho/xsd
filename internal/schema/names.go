@@ -25,11 +25,17 @@ type QName struct {
 // noQName returns the absent QName: the sentinel of runtime identity paths and
 // the name of an anonymous type, which interns no name.
 func noQName() QName {
-	return QName{namespace: namespaceID(invalidID), local: localNameID(invalidID)}
+	return QName{namespace: noNamespace, local: noLocalName}
 }
 
-// emptyNamespaceID is the name-table ID for the empty namespace URI.
-const emptyNamespaceID namespaceID = 0
+const (
+	// emptyNamespaceID is the name-table ID for the empty namespace URI.
+	emptyNamespaceID namespaceID = 0
+	// noNamespace is the absent namespace sentinel.
+	noNamespace = namespaceID(invalidID)
+	// noLocalName is the absent local-name sentinel.
+	noLocalName = localNameID(invalidID)
+)
 
 var (
 	// errNameLimit reports that the configured total name limit was exceeded.
@@ -418,18 +424,18 @@ func (n nameInterner) own(name string) string {
 // InternNamespace interns uri and returns its namespace ID.
 func (n nameInterner) InternNamespace(uri string) (namespaceID, error) {
 	if err := n.chargeNamespaceLookup(uri); err != nil {
-		return 0, err
+		return noNamespace, err
 	}
 	table := n.table
 	if id, ok := table.nsIndex[uri]; ok {
 		return id, nil
 	}
 	if err := table.checkLimit(1); err != nil {
-		return 0, err
+		return noNamespace, err
 	}
 	id, err := nextNamespaceID(len(table.namespaces))
 	if err != nil {
-		return 0, err
+		return noNamespace, err
 	}
 	uri = n.own(uri)
 	table.namespaces = append(table.namespaces, uri)
@@ -499,7 +505,7 @@ func (n nameInterner) addLocal(local string) (localNameID, error) {
 	table := n.table
 	id, err := nextLocalNameID(len(table.locals))
 	if err != nil {
-		return 0, err
+		return noLocalName, err
 	}
 	local = n.own(local)
 	table.locals = append(table.locals, local)
@@ -520,7 +526,7 @@ func (n *nameTable) checkLimit(need int) error {
 func nextNamespaceID(n int) (namespaceID, error) {
 	id, ok := newNameID(n)
 	if !ok {
-		return 0, errNamespaceLimit
+		return noNamespace, errNamespaceLimit
 	}
 	return namespaceID(id), nil
 }
@@ -528,7 +534,7 @@ func nextNamespaceID(n int) (namespaceID, error) {
 func nextLocalNameID(n int) (localNameID, error) {
 	id, ok := newNameID(n)
 	if !ok {
-		return 0, errLocalNameLimit
+		return noLocalName, errLocalNameLimit
 	}
 	return localNameID(id), nil
 }

@@ -97,7 +97,7 @@ func TestTypedIDValidators(t *testing.T) {
 		{
 			name:   "attribute",
 			valid:  func(id uint32, n int) bool { return validAttributeID(AttributeID(id), n) },
-			absent: func(n int) bool { return validAttributeID(AttributeID(invalidID), n) },
+			absent: func(n int) bool { return validAttributeID(noAttribute, n) },
 		},
 		{
 			name:   "content model",

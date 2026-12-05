@@ -115,66 +115,6 @@ func (rt *schemaBuild) unavailableSimpleType(id SimpleTypeID) (unavailable, ok b
 	return rt.simpleTypeUnavailable[id], true
 }
 
-// appendFlattenedUnionMember appends to dst the members the member type id
-// gives a union, and returns how many it appended: those scratch.positions
-// does not find in dst. A nested union with effective facets stays one member
-// so evaluation cannot discard its constraints; see I-010 in
-// docs/spec/INTERPRETATIONS.md. A union without facets gives the members of
-// its member list, which the union that flattens reads once however many of
-// its member types share that list: scratch.resolved holds, from index read,
-// the owners of the lists it has read. The positions find a type in both
-// lists because no type is in both: dst holds no union without facets.
-func (rt *schemaBuild) appendFlattenedUnionMember(
-	dst *[]SimpleTypeID,
-	id SimpleTypeID,
-	scratch *unionMemberScratch,
-	read int,
-) (int, error) {
-	derivation, _, err := rt.SimpleTypeDerivation(id)
-	if err != nil {
-		return 0, err
-	}
-	members := unionMembers(derivation)
-	if len(members) == 0 {
-		if scratch.positions.add(dst, 0, id) {
-			return 1, nil
-		}
-		return 0, nil
-	}
-	owner, err := rt.unionMemberListOwner(id, derivation)
-	if err != nil || !scratch.positions.add(&scratch.resolved, read, owner) {
-		return 0, err
-	}
-	added := 0
-	for _, member := range members {
-		if scratch.positions.add(dst, 0, member) {
-			added++
-		}
-	}
-	return added, nil
-}
-
-// unionMemberListOwner returns the union definition whose member list typ,
-// the derivation of the union without facets id, has: id itself, or the
-// union at the end of the restrictions id restricts (sharesUnionMembersOf).
-// Each of those restrictions costs one step of derivation work.
-func (rt *schemaBuild) unionMemberListOwner(id SimpleTypeID, typ simpleTypeDerivation) (SimpleTypeID, error) {
-	for typ.Base != NoSimpleType {
-		base, _, err := rt.SimpleTypeDerivation(typ.Base)
-		if err != nil {
-			return NoSimpleType, err
-		}
-		if !sharesUnionMembersOf(base) {
-			break
-		}
-		if err = rt.spendTypeDerivationWork(1); err != nil {
-			return NoSimpleType, err
-		}
-		id, typ = typ.Base, base
-	}
-	return id, nil
-}
-
 // derivedSimpleType starts a restriction step of the completed type id: its
 // declaration facts from the build, and the value structure the restriction
 // inherits, which the value builder derives again from the base.
@@ -237,7 +177,7 @@ func (c *compiler) registerGlobalElement(q QName, decl elementDecl) (ElementID, 
 func (c *compiler) registerGlobalAttribute(q QName, decl attributeDecl) (AttributeID, error) {
 	id, err := nextAttributeID(len(c.rt.Attributes))
 	if err != nil {
-		return 0, err
+		return noAttribute, err
 	}
 	c.rt.Attributes = append(c.rt.Attributes, decl)
 	c.rt.GlobalAttributes[q] = id
@@ -552,28 +492,13 @@ func (c *compiler) registerBuiltinAnyType(q QName, typ complexTypeMetadata) (com
 	return id, nil
 }
 
-func (c *compiler) publishSchema() (*Schema, error) {
-	if len(c.deferredModelChildren) != 0 {
-		return nil, xsderrors.InternalInvariant("omitted compositor descendants were not completed", nil)
-	}
-	for _, definition := range c.complexDefinitions {
-		if definition.state != complexTypeComplete {
-			return nil, xsderrors.InternalInvariant("complex type definitions were not completed", nil)
-		}
-	}
-	if len(c.pendingElementConstraints) != 0 {
-		return nil, xsderrors.InternalInvariant("element value constraints were not finalized", nil)
-	}
-	return publishSchema(&c.rt, c.contentWork.spend)
-}
-
 func (rt *schemaBuild) spendTypeDerivationWork(steps int) error {
 	return rt.typeWork.spend(steps)
 }
 
 // SimpleTypeDerivation returns the derivation of the simple type id, and
 // false for a missing type, which derives from nothing. An id outside the
-// build, or a type the value builder has not completed, is a build defect.
+// build, or a type the value builder has not completed, is an internal invariant.
 func (rt *schemaBuild) SimpleTypeDerivation(id SimpleTypeID) (simpleTypeDerivation, bool, error) {
 	st, ok := simpleTypeByID(rt.SimpleTypes, id)
 	if !ok {
