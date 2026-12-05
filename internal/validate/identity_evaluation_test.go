@@ -90,7 +90,7 @@ func TestIdentityEvaluationAssessesValueAndClosesElement(t *testing.T) {
 	if err = evaluation.assessValue(ctx, target, rootKey, nil); err != nil {
 		t.Fatalf("assessValue() error = %v", err)
 	}
-	err = evaluation.endElement(identityElementEnd{context: ctx, element: fixture.elemID, mode: elementAssessed, contentCaptured: true}, failIdentityReport(t))
+	err = evaluation.endElement(identityElementEnd{context: ctx, mode: elementAssessed, contentCaptured: true}, failIdentityReport(t))
 	if err != nil {
 		t.Fatalf("endElement() error = %v", err)
 	}
@@ -334,7 +334,7 @@ func TestIdentityReporterAbortPreservesPendingSelections(t *testing.T) {
 	startIdentityRetryElement(t, first, &evaluation, "row")
 	captureIdentityRetryAttribute(t, first, &evaluation, "a", "first-a")
 	captureIdentityRetryAttribute(t, first, &evaluation, "id", "shared-id")
-	if err := evaluation.endElement(identityElementEnd{context: first, element: rowElementForTest(t, &evaluation), mode: elementAssessed}, failIdentityReport(t)); err != nil {
+	if err := evaluation.endElement(identityElementEnd{context: first, mode: elementAssessed}, failIdentityReport(t)); err != nil {
 		t.Fatalf("endElement(first row) error = %v", err)
 	}
 
