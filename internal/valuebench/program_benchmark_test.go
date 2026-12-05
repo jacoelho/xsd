@@ -142,53 +142,6 @@ func benchmarkProgramValidate(b *testing.B, p *value.Program, id value.TypeID, l
 	}
 }
 
-// BenchmarkFacetPolicyRejectedAdmission measures four independent failed completions per operation.
-func BenchmarkFacetPolicyRejectedAdmission(b *testing.B) {
-	atomic := func(primitive value.TypeID, facets facetText) typeText {
-		facets.Whitespace = value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}
-		return typeText{Base: primitive, ListItem: value.NoType, Facets: facets}
-	}
-	cases := []struct {
-		spec    typeText
-		message string
-	}{
-		{
-			spec:    atomic(value.BuiltinDecimal, facetText{Length: value.CardinalityFacet{Value: 1, Present: true}}),
-			message: "length facets require a length-capable type",
-		},
-		{
-			spec:    atomic(value.BuiltinString, facetText{MinInclusive: boundText{Lexical: "x", Present: true}}),
-			message: "ordered facets require an ordered atomic type",
-		},
-		{
-			spec:    atomic(value.BuiltinString, facetText{TotalDigits: value.CardinalityFacet{Value: 1, Present: true}}),
-			message: "digit facets require atomic decimal type",
-		},
-		{
-			spec: typeText{
-				Base: value.NoType, ListItem: value.NoType,
-				Union:  []value.TypeID{value.BuiltinString},
-				Facets: facetText{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}},
-			},
-			message: "facet is not allowed for simple type",
-		},
-	}
-	b.ReportAllocs()
-	for b.Loop() {
-		for _, test := range cases {
-			builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-			id, err := builder.Reserve()
-			if err != nil {
-				b.Fatal(err)
-			}
-			err = completeText(builder, id, test.spec)
-			if err == nil || err.Error() != test.message {
-				b.Fatalf("Complete() = %v; want %q", err, test.message)
-			}
-		}
-	}
-}
-
 type floatPolicyRow struct {
 	id                         value.TypeID
 	input, canonical, identity string

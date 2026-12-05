@@ -229,7 +229,7 @@ func newFacetProgram(source FacetSpec, declared FacetMask) facetProgram {
 
 // compileBounds takes the bounds of source as the bounds a type declares. A
 // restriction step declares at most one bound of each side
-// (invalidBoundKinds).
+// (schemaDecidedFacetViolation).
 func compileBounds(source FacetSpec, own *facetProgram) {
 	for _, entry := range source.bounds() {
 		if entry.literal.bound == nil {

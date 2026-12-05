@@ -108,8 +108,8 @@ func TestBuilderFailedCompleteExposesNoMetadataAndMayBeRetried(t *testing.T) {
 		Base: value.BuiltinQName, ListItem: value.NoType,
 		Facets: value.FacetSpec{Enumeration: []value.EnumerationLiteral{item}, Fixed: value.FacetEnumeration},
 	}
-	if err = builder.Complete(id, spec); !errors.Is(err, value.ErrFacet) {
-		t.Fatalf("Complete() with a fixed enumeration = %v, want ErrFacet", err)
+	if err = builder.Complete(id, spec); !errors.Is(err, value.ErrMetadata) {
+		t.Fatalf("Complete() with a fixed enumeration = %v, want ErrMetadata", err)
 	}
 	if got, available := builder.InputRequirements(id); available || got != (value.InputRequirements{}) {
 		t.Fatalf("failed InputRequirements() = %#v, %t, want zero, false", got, available)

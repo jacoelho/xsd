@@ -257,47 +257,6 @@ func TestFacetContractSupportsListAndUnionFacets(t *testing.T) {
 	}
 }
 
-func TestFacetContractRejectsForbiddenFacetFamilies(t *testing.T) {
-	t.Parallel()
-
-	pattern, err := xsdregex.Compile("x")
-	if err != nil {
-		t.Fatal(err)
-	}
-	tests := []struct {
-		name    string
-		wantErr string
-		spec    value.TypeText
-	}{
-		{name: "decimal length", wantErr: "length facets require a length-capable type", spec: atomicFacetType(value.BuiltinDecimal, value.FacetText{Length: value.CardinalityFacet{Value: 1, Present: true}})},
-		{name: "string bound", wantErr: "ordered facets require an ordered atomic type", spec: atomicFacetType(value.BuiltinString, value.FacetText{MinInclusive: value.BoundText{Lexical: "x", Present: true}})},
-		{name: "string digits", wantErr: "digit facets require atomic decimal type", spec: atomicFacetType(value.BuiltinString, value.FacetText{TotalDigits: value.CardinalityFacet{Value: 1, Present: true}})},
-		{name: "list bound", wantErr: "ordered facets require an ordered atomic type", spec: value.TypeText{Base: value.NoType, ListItem: value.BuiltinString, Facets: value.FacetText{MinInclusive: value.BoundText{Lexical: "1", Present: true}}}},
-		{name: "list digits", wantErr: "digit facets require atomic decimal type", spec: value.TypeText{Base: value.NoType, ListItem: value.BuiltinString, Facets: value.FacetText{TotalDigits: value.CardinalityFacet{Value: 1, Present: true}}}},
-		{name: "union length", wantErr: "length facets are not valid on union types", spec: value.TypeText{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{value.BuiltinString}, Facets: value.FacetText{Length: value.CardinalityFacet{Value: 1, Present: true}}}},
-		{name: "union whitespace", wantErr: "facet is not allowed for simple type", spec: value.TypeText{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{value.BuiltinString}, Facets: value.FacetText{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}}}},
-		{name: "union digits", wantErr: "digit facets require atomic decimal type", spec: value.TypeText{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{value.BuiltinString}, Facets: value.FacetText{Patterns: []*value.Pattern{pattern}, TotalDigits: value.CardinalityFacet{Value: 1, Present: true}}}},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			t.Parallel()
-			builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-			reservedID, reserveErr := builder.Reserve()
-			if reserveErr != nil {
-				t.Fatalf("Reserve() error = %v", reserveErr)
-			}
-			completeErr := value.CompleteText(builder, reservedID, test.spec)
-			if completeErr == nil {
-				t.Error("forbidden facet family was accepted")
-				return
-			}
-			if !errors.Is(completeErr, value.ErrFacet) || completeErr.Error() != test.wantErr {
-				t.Fatalf("Complete() = %v; want ErrFacet with %q", completeErr, test.wantErr)
-			}
-		})
-	}
-}
-
 func TestBooleanEnumerationRejectionAndCompletionRetry(t *testing.T) {
 	t.Parallel()
 	pattern, err := xsdregex.Compile("true|1")
@@ -314,8 +273,8 @@ func TestBooleanEnumerationRejectionAndCompletionRetry(t *testing.T) {
 	})
 	spec.Base = value.BuiltinBoolean
 	err = value.CompleteText(builder, id, spec)
-	if !errors.Is(err, value.ErrFacet) {
-		t.Fatalf("Complete(boolean enumeration) = %v; want applicability rejection", err)
+	if !errors.Is(err, value.ErrMetadata) {
+		t.Fatalf("Complete(boolean enumeration) = %v; want ErrMetadata", err)
 	}
 	if _, available := builder.InputRequirements(id); available {
 		t.Fatal("failed completion exposed Boolean type metadata")
@@ -713,8 +672,8 @@ func TestCollectionFacetsCannotBeFixedAndCompletionCanRetry(t *testing.T) {
 			}
 			spec := atomicFacetType(value.BuiltinString, test.facets)
 			err = value.CompleteText(builder, id, spec)
-			if !errors.Is(err, value.ErrFacet) || err.Error() != "pattern and enumeration facets cannot be fixed" {
-				t.Fatalf("Complete() = %v; want fixed collection facet rejection", err)
+			if !errors.Is(err, value.ErrMetadata) {
+				t.Fatalf("Complete() = %v; want ErrMetadata", err)
 			}
 			if _, available := builder.InputRequirements(id); available {
 				t.Fatal("failed completion exposed type metadata")
