@@ -120,13 +120,22 @@ func plainASCIIEnd(text string, start, end int) int {
 }
 
 // valueEnd returns the length of the displayed prefix of text: at most
-// maxValueBytes, backed off to a UTF-8 character boundary.
+// maxValueBytes, backed off to the start of a character the cut would split.
+// Bytes that start no character are shown one escape each, so no cut splits
+// them.
 func valueEnd[T ~string | ~[]byte](text T) int {
-	end := min(len(text), maxValueBytes)
-	if end < len(text) {
-		for end > 0 && !utf8.RuneStart(text[end]) {
-			end--
-		}
+	if len(text) <= maxValueBytes {
+		return len(text)
 	}
-	return end
+	for start := maxValueBytes; start > maxValueBytes-utf8.UTFMax; start-- {
+		if !utf8.RuneStart(text[start]) {
+			continue
+		}
+		_, size := utf8.DecodeRuneInString(string(text[start:min(start+utf8.UTFMax, len(text))]))
+		if start+size > maxValueBytes {
+			return start
+		}
+		break
+	}
+	return maxValueBytes
 }
