@@ -106,9 +106,9 @@ func compileNFA(root *node, plan repeatPlan, options compileLimits) (compiledNFA
 	// potentially quadratic derived graph through compilation. The bitset
 	// runner holds no counts, so a machine with counters always takes the walk.
 	if len(c.states) <= compactStateLimit {
-		nfa.closures, nfa.startTargets = precomputeClosures(c.states, start)
+		nfa.closures, nfa.startTargets, err = precomputeClosures(c.states, start)
 	}
-	return nfa, nil
+	return nfa, err
 }
 
 type nfaCompiler struct {
@@ -453,20 +453,26 @@ func layoutSlots(stateCount int, counters []counter, regions []counterRegion) ([
 // precomputeClosures removes repeated epsilon-graph walks from the hot match
 // loop for the small machines used by the bitset runner. Larger machines use
 // the bounded on-demand walk instead of retaining a derived graph.
-func precomputeClosures(states []instruction, start int) ([][]int, []int) {
+func precomputeClosures(states []instruction, start int) ([][]int, []int, error) {
 	seen := make([]uint32, len(states))
 	var mark uint32
-	startTargets := epsilonTargets(states, start, seen, &mark)
+	startTargets, ok := epsilonTargets(states, start, seen, &mark)
+	if !ok {
+		return nil, nil, errCounterHeadInWalk
+	}
 	closures := make([][]int, len(states))
 	for pc, instruction := range states {
-		if instruction.kind == instructionSet {
-			closures[pc] = epsilonTargets(states, instruction.out, seen, &mark)
+		if instruction.kind != instructionSet {
+			continue
+		}
+		if closures[pc], ok = epsilonTargets(states, instruction.out, seen, &mark); !ok {
+			return nil, nil, errCounterHeadInWalk
 		}
 	}
-	return closures, startTargets
+	return closures, startTargets, nil
 }
 
-func epsilonTargets(states []instruction, start int, seen []uint32, mark *uint32) []int {
+func epsilonTargets(states []instruction, start int, seen []uint32, mark *uint32) ([]int, bool) {
 	beginEpsilonMark(seen, mark)
 	stack := []int{start}
 	targets := make([]int, 0, 4)
@@ -477,9 +483,11 @@ func epsilonTargets(states []instruction, start int, seen []uint32, mark *uint32
 			continue
 		}
 		seen[pc] = *mark
-		walkEpsilonState(states[pc], pc, &stack, &targets)
+		if !walkEpsilonState(states[pc], pc, &stack, &targets) {
+			return nil, false
+		}
 	}
-	return targets
+	return targets, true
 }
 
 func beginEpsilonMark(seen []uint32, mark *uint32) {
@@ -497,9 +505,9 @@ func popEpsilonState(stack []int) (int, []int) {
 }
 
 // walkEpsilonState pushes the targets of a split or jump and records a set or
-// accept state. Its callers walk only machines compiled without counters,
-// which hold no counter head.
-func walkEpsilonState[T int | uint32](state instruction, pc int, stack *[]int, targets *[]T) {
+// accept state. It reports false for a counter head, which only a machine
+// compiled with counters holds and no walk takes.
+func walkEpsilonState[T int | uint32](state instruction, pc int, stack *[]int, targets *[]T) bool {
 	switch state.kind {
 	case instructionSplit:
 		*stack = append(*stack, state.out, state.out1)
@@ -508,8 +516,15 @@ func walkEpsilonState[T int | uint32](state instruction, pc int, stack *[]int, t
 	case instructionSet, instructionAccept:
 		*targets = append(*targets, T(pc))
 	case instructionCountHead:
+		return false
 	}
+	return true
 }
+
+// errCounterHeadInWalk reports a counter head in a machine an epsilon walk
+// takes: compileDFA compiles without counters, and compileNFA precomputes
+// closures only for a machine that has none.
+var errCounterHeadInWalk = &patternError{kind: errorInternal, offset: -1, what: "epsilon walk reached a counter head"}
 
 type bitsetNFA struct {
 	closureBits []uint64
