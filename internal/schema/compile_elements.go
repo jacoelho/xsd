@@ -208,18 +208,40 @@ func (c *compiler) compileElementDeclType(ctx *schemaSetDocument, n *schemaNode,
 }
 
 func (c *compiler) compileElementDeclTypeDefinition(ctx *schemaSetDocument, n *schemaNode, source *schemaElementSource, q QName) (TypeID, error) {
-	if source.Type.Lexical.Present {
+	definition := elementTypeDefinitionOf(n, source)
+	switch {
+	case definition.named:
 		return c.compileElementTypeAttribute(ctx, n, source.Type.Name)
-	}
-	if simple := n.firstXS(vocab.XSDElemSimpleType); simple != nil {
-		id, err := c.compileAnonymousSimple(ctx, simple)
+	case definition.simple != nil:
+		id, err := c.compileAnonymousSimple(ctx, definition.simple)
 		return simpleRef(id), err
-	}
-	if complexType := n.firstXS(vocab.XSDElemComplexType); complexType != nil {
-		id, err := c.reserveAnonymousComplexType(ctx, complexType, elementComplexTypeLabel(q))
+	case definition.complex != nil:
+		id, err := c.reserveAnonymousComplexType(ctx, definition.complex, elementComplexTypeLabel(q))
 		return complexRef(id), err
+	default:
+		return complexRef(c.rt.AnyType), nil
 	}
-	return complexRef(c.rt.AnyType), nil
+}
+
+// elementTypeDefinition is the source of an element declaration's {type
+// definition}: its type attribute, or else its anonymous simple or complex
+// type. A declaration with none takes the type of its substitution group head
+// (propagateInheritedTypes), or else xs:anyType.
+type elementTypeDefinition struct {
+	simple  *schemaNode
+	complex *schemaNode
+	named   bool
+}
+
+func elementTypeDefinitionOf(n *schemaNode, source *schemaElementSource) elementTypeDefinition {
+	if source.Type.Lexical.Present {
+		return elementTypeDefinition{named: true}
+	}
+	return elementTypeDefinition{simple: n.firstXS(vocab.XSDElemSimpleType), complex: n.firstXS(vocab.XSDElemComplexType)}
+}
+
+func (d elementTypeDefinition) absent() bool {
+	return !d.named && d.simple == nil && d.complex == nil
 }
 
 func (c *compiler) addPendingElementConstraint(id ElementID, n *schemaNode, constraint *valueConstraint) {

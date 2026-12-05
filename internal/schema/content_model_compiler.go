@@ -406,13 +406,12 @@ func (c *contentModelCompiler) yieldExecutionParticle(parent modelKind, p conten
 	return true, nil
 }
 
-// groupTermless reports ModelTermless for model id. It asks the analysis,
-// which caches the answer, only about a model whose groups include a model of
-// groups, so the direct model build spends on it what its admission walk
-// spent, and a model whose groups decide it allocates no cache. The particles
-// it reads of a model with terms are charged by the walk that then descends
-// into that model and its groups; the groups of a termless model, which no
-// walk visits, are charged here.
+// groupTermless reports ModelTermless for model id. A model its own
+// particles decide is answered here, and the walk that then descends into a
+// model with terms charges the particles read. A model of groups is asked of
+// the analysis, which decides and charges it once and caches the answer, so
+// the direct model build, whose admission walk asked first, spends nothing on
+// it. The groups of a termless model, which no walk visits, are charged here.
 func (c *contentModelCompiler) groupTermless(id contentModelID) (bool, error) {
 	model, ok := contentModelByID(c.rt.Models, id)
 	if !ok {
@@ -422,41 +421,11 @@ func (c *contentModelCompiler) groupTermless(id contentModelID) (bool, error) {
 	if err != nil || own.decided {
 		return own.termless, err
 	}
-	own, err = c.groupsTerms(model.Particles)
-	if err != nil || (own.decided && !own.termless) {
-		return false, err
-	}
-	termless := own.termless
-	if !own.decided {
-		termless, err = c.analysis.ModelTermless(id)
-	}
+	termless, err := c.analysis.ModelTermless(id)
 	if err != nil || !termless {
 		return false, err
 	}
 	return true, c.work.spend(len(model.Particles))
-}
-
-// groupsTerms decides whether groups, the particles of a model of groups,
-// match only the empty sequence from their own particles, leaving it undecided
-// when some group is itself a model of groups and none holds a term.
-func (c *contentModelCompiler) groupsTerms(groups []contentParticle) (ownTermsVerdict, error) {
-	verdict := ownTermsVerdict{termless: true, decided: true}
-	for _, group := range groups {
-		model, ok := contentModelByID(c.rt.Models, group.Model)
-		if !ok {
-			return ownTermsVerdict{}, xsderrors.InternalInvariant("content model compiler references missing content model", nil)
-		}
-		own, err := ownTerms(model)
-		switch {
-		case err != nil:
-			return ownTermsVerdict{}, err
-		case !own.decided:
-			verdict.decided = false
-		case !own.termless:
-			return own, nil
-		}
-	}
-	return verdict, nil
 }
 
 // executionGroup returns the group p contributes to a parent of kind parent
@@ -573,18 +542,21 @@ func (c *contentModelCompiler) directParticles(model contentModelNode, add func(
 // that automaton construction compiles is never rejected for the rows of a
 // direct table, whatever the order of its particles.
 func (c *contentModelCompiler) admitDirectModel(model contentModelNode) (directModelAdmission, error) {
-	admission := directModelAdmission{compiler: c, rows: 1, supported: true}
+	admission := directModelAdmission{compiler: c, sequence: model.Kind == modelSequence, rows: 1, supported: true}
 	err := c.executionParticles(model, admission.admit)
 	return admission, err
 }
 
 // directModelAdmission owns the rules of direct compilation: which particles
-// it takes and how many rows its table holds. The build walk fails with an
-// internal invariant when it meets a particle the admission did not take, and
-// the builders when they add a row it did not count.
+// it takes and how many rows its table holds. A particle that may occur adds
+// a row, except a required choice without branches in a choice, which no item
+// enters. The build walk fails with an internal invariant when it meets a
+// particle the admission did not take, and the builders when they build other
+// than the rows it counted.
 type directModelAdmission struct {
 	compiler  *contentModelCompiler
 	rows      int
+	sequence  bool
 	supported bool
 }
 
@@ -605,7 +577,7 @@ func (a *directModelAdmission) admit(particle contentParticle) (bool, error) {
 		a.supported = false
 		return false, nil
 	}
-	if !particle.Occurs.IsAbsent() {
+	if !particle.Occurs.IsAbsent() && (a.sequence || particle.Kind != particleModel) {
 		a.rows++
 	}
 	return true, nil
@@ -631,6 +603,9 @@ func (c *contentModelCompiler) compileDirectSequenceModel(model contentModelNode
 	}
 	compilation := directSequenceCompilation{compiler: c, rows: []compiledModelRow{{}}, spans: []directSequenceSpan{{}}, admittedRows: admittedRows, blockedAt: -1}
 	if err := walk.directParticles(model, compilation.addParticle); err != nil {
+		return compiledModel{}, err
+	}
+	if err := checkAdmittedRows(compilation.rows, admittedRows); err != nil {
 		return compiledModel{}, err
 	}
 	rows := compilation.table()
@@ -829,6 +804,9 @@ func (c *contentModelCompiler) compileDirectChoiceModel(model contentModelNode, 
 	if err := walk.directParticles(model, compilation.addParticle); err != nil {
 		return compiledModel{}, err
 	}
+	if err := checkAdmittedRows(compilation.rows, admittedRows); err != nil {
+		return compiledModel{}, err
+	}
 	if err := c.checkCompiledRowsUPA(compilation.rows); err != nil {
 		return compiledModel{}, err
 	}
@@ -900,6 +878,16 @@ func (c *contentModelCompiler) appendCompiledModelRow(rows []compiledModelRow, r
 		return nil, err
 	}
 	return append(rows, row), nil
+}
+
+// checkAdmittedRows reports a direct table built with fewer rows than its
+// admission counted, which would charge MaxContentModelStates for rows the
+// table does not hold.
+func checkAdmittedRows(rows []compiledModelRow, admittedRows int) error {
+	if len(rows) != admittedRows {
+		return xsderrors.InternalInvariant("direct content model build holds fewer rows than its admission counted", nil)
+	}
+	return nil
 }
 
 type compiledRowAcceptance uint8

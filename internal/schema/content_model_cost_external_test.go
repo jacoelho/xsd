@@ -51,6 +51,23 @@ func TestChoiceWithoutBranchesCostsNoMoreThanItsElementTwin(t *testing.T) {
 	}
 }
 
+func TestRequiredChoiceWithoutBranchesInAChoiceCostsNoState(t *testing.T) {
+	t.Parallel()
+
+	contentType := func(choices int) string {
+		branches := strings.Repeat(`<xs:choice minOccurs="2" maxOccurs="2"/>`, choices)
+		return `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:complexType name="c"><xs:choice><xs:element name="a"/>` + branches + `</xs:choice></xs:complexType></xs:schema>`
+	}
+	ample := schema.Options{MaxContentModelStates: oracleCostCeiling, MaxContentModelAnalysisSteps: oracleCostCeiling, MaxSchemaDependencySteps: oracleCostCeiling}
+	states := oracleCostLimits[0]
+	want := leastLimit(t, contentType(0), ample, states)
+	for _, choices := range []int{1, 3} {
+		if got := leastLimit(t, contentType(choices), ample, states); got != want {
+			t.Errorf("a choice of one element and %d required choices without branches needs %s %d, want %d as without them", choices, states.name, got, want)
+		}
+	}
+}
+
 // TestCompetingAllGroupCostsNoMoreThanItsSequenceTwin compares an xs:all of
 // optional element references whose heads have substitution members with a
 // sequence of the same particles: in both, every particle competes with every

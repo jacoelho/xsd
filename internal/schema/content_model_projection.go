@@ -35,8 +35,8 @@ type enteredContent struct {
 // enterContentModels derives the entered models from the complex types.
 // Complex-type roots are the only entry points: nested groups are compiled into
 // their ancestors' rows, so no published particle references another model.
-// A detached type is the type of no reachable element declaration, so
-// validation never enters its root. Every empty-kind model compiles to the same read, so empty roots share
+// Validation never enters the root of a detached type, one no instance
+// element reaches (complexTypeMetadata.Detached). Every empty-kind model compiles to the same read, so empty roots share
 // the lowest such position and publication keeps one row for them. A compiled
 // all model that is the content of no complex type violates All Group Limited
 // and is an internal invariant violation.
@@ -70,8 +70,8 @@ func enterContentModels(types []complexTypeMetadata, content *compiledContent) (
 	return enteredContent{Models: entered, Published: published}, nil
 }
 
-// entersContent reports whether validation can enter typ's content model. A
-// detached type is the type of no reachable element declaration. It decides
+// entersContent reports whether validation can enter typ's content model,
+// which it cannot for a detached type (complexTypeMetadata.Detached). It decides
 // both which roots publication enters and which roots compilation keeps
 // tables for.
 func entersContent(typ *complexTypeMetadata) bool {

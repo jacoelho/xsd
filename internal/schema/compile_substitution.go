@@ -5,7 +5,6 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -77,7 +76,7 @@ func (s *substitutionCompilation) linkAffiliation(memberQName QName) error {
 	if !ok || !validElementID(member, len(s.elements)) {
 		return xsderrors.InternalInvariant("substitution member was not compiled", nil)
 	}
-	s.inheritsType[member] = elementDeclaresNoType(raw.sourceNode(), source)
+	s.inheritsType[member] = elementTypeDefinitionOf(raw.sourceNode(), source).absent()
 	headQName, err := s.compiler.referenceQName(raw.ctx, raw.sourceNode(), source.SubstitutionGroup.Name)
 	if err != nil {
 		return err
@@ -218,16 +217,6 @@ func substitutionCycleElement(start ElementID, elements []elementDecl) (ElementI
 		return NoElement, xsderrors.InternalInvariant("substitution residual does not lead to a cycle", nil)
 	}
 	return current, nil
-}
-
-func elementDeclaresNoType(n *schemaNode, source *schemaElementSource) bool {
-	if source.Type.Lexical.Present {
-		return false
-	}
-	if n.firstXS(vocab.XSDElemSimpleType) != nil || n.firstXS(vocab.XSDElemComplexType) != nil {
-		return false
-	}
-	return true
 }
 
 // substitutionMembershipLabels carries formatted names used in compile
