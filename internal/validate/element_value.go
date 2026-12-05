@@ -23,9 +23,9 @@ func (s *session) validateSimpleContent(f *frame, line, col int) (bool, error) {
 	}
 	typeID := f.simpleContent
 	rawText := s.doc.text[f.textStart:]
-	constraint, constrained := f.textContent.ValueConstraint()
 	if typeID == schema.NoSimpleType {
-		if !constraint.Fixed() {
+		constraint, constrained := f.textContent.ValueConstraint()
+		if !constrained || !constraint.Fixed() {
 			return false, nil
 		}
 		return false, validateNonSimpleFixedContent(s.doc.context(line, col), f, constraint.Value(), rawText)
@@ -40,13 +40,14 @@ func (s *session) validateSimpleContent(f *frame, line, col int) (bool, error) {
 	if !ok {
 		return false, xsderrors.InternalInvariant("simple content input metadata is invalid", nil)
 	}
-	if !needsIdentity && !constrained {
+	if !needsIdentity && !f.textContent.HasValueConstraint() {
 		v, err := s.validateSimpleValueBytes(typeID, rawText, input, valueUse{target: identityTarget, input: input}.elementRequest())
 		if err != nil {
 			return false, simpleValueError(ctx, msgInvalidSimpleContent, err, s.limits.evaluation(&s.patternTotal))
 		}
 		return true, s.doc.identity.assessValue(ctx, identityTarget, v, nil)
 	}
+	constraint, constrained := f.textContent.ValueConstraint()
 	if len(rawText) == 0 && constrained {
 		// cvc-elt clause 5.1.2 validates the constraint against the actual
 		// type in the element's namespace scope, the reading recorded in
