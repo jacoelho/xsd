@@ -262,9 +262,6 @@ func unwrappedTime(bound *boundValue) timeValue {
 
 func validateFixedFacetDerivation(derived typeDef, own, candidate facetProgram, base typeDef) error {
 	fixed := base.facets.fixed
-	if fixed&^fixedFacetMask != 0 {
-		return ErrMetadata
-	}
 	if fixed&FacetWhiteSpace != 0 && derived.whitespace != base.whitespace {
 		return errFixedWhitespaceChanges
 	}
@@ -325,14 +322,3 @@ func validateFixedBound(fixed FacetMask, flag FacetMask, own, base sideBounds) e
 	}
 	return nil
 }
-
-const fixedFacetMask = FacetLength |
-	FacetMinLength |
-	FacetMaxLength |
-	FacetTotalDigits |
-	FacetFractionDigits |
-	FacetMinInclusive |
-	FacetMaxInclusive |
-	FacetMinExclusive |
-	FacetMaxExclusive |
-	FacetWhiteSpace
