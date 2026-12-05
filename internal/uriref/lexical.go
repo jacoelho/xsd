@@ -9,6 +9,14 @@ type byteText interface {
 	~string | ~[]byte
 }
 
+// HasScheme reports whether text starts with an RFC 2396 scheme and its ":"
+// separator. It reads nothing after the separator, so it also classifies text
+// that Parse rejects.
+func HasScheme[T byteText](text T) bool {
+	separator := schemeSeparator(text, len(text))
+	return separator > 0 && validScheme(text, 0, separator)
+}
+
 // analyze validates text as an RFC 2396 URI reference, as amended by RFC
 // 2732, after logically applying XLink escaping. It returns the one
 // decomposition of text into components that validation and Parts share.
@@ -193,14 +201,6 @@ func validSchemePath[T byteText](text T, l layout) bool {
 func validOpaque[T byteText](text T, start, end int) bool {
 	b := text[start]
 	return b != '[' && b != ']' && validComponent(text, start, end, &uricChars)
-}
-
-// HasScheme reports whether text starts with an RFC 2396 scheme and its ":"
-// separator. It reads nothing after the separator, so it also classifies text
-// that Parse rejects.
-func HasScheme[T byteText](text T) bool {
-	separator := schemeSeparator(text, len(text))
-	return separator > 0 && validScheme(text, 0, separator)
 }
 
 func validScheme[T byteText](text T, start, end int) bool {
@@ -413,8 +413,10 @@ var (
 )
 
 func isAlpha(b byte) bool { return b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' }
+
 func isDigit(b byte) bool { return b >= '0' && b <= '9' }
-func isHex(b byte) bool   { return isDigit(b) || b >= 'a' && b <= 'f' || b >= 'A' && b <= 'F' }
+
+func isHex(b byte) bool { return isDigit(b) || b >= 'a' && b <= 'f' || b >= 'A' && b <= 'F' }
 
 // utf8SequenceLen returns the width of the well-formed UTF-8 sequence at
 // text[i], or 0 when none starts there.

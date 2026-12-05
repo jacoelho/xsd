@@ -11,27 +11,6 @@ import (
 // against a non-hierarchical base URI.
 var ErrOpaqueBase = errors.New("relative URI reference cannot be resolved against an opaque base")
 
-// Parts is the parsed component view of a validated Reference, each component
-// spelled as Raw spells it. Presence flags preserve the distinction between
-// absent and explicitly empty components.
-type Parts struct {
-	Scheme    string
-	Authority string
-	Path      string
-	Query     string
-	Fragment  string
-
-	HasScheme    bool
-	HasAuthority bool
-	HasQuery     bool
-	HasFragment  bool
-}
-
-// Parts returns a copy of the reference's parsed components.
-func (r Reference) Parts() Parts {
-	return r.layout.parts(r.raw)
-}
-
 // Resolve resolves ref against base using the validating RFC 2396 section 5.2
 // algorithm with the repairs that I-058 in docs/spec/INTERPRETATIONS.md lists.
 // One of them changes an RFC 2396 Appendix C result: a reference with an empty
