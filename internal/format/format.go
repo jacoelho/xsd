@@ -1,26 +1,17 @@
-// Package format writes consistently indented XML documents for repository-owned tools.
+// Package format writes XML documents consistently indented for the
+// repository's tools: the WASM adapter is its caller, and the root package
+// exposes none of it. It owns the layout and the formatter's input, token,
+// node, depth and output bounds. internal/xmlstream owns XML syntax,
+// well-formedness and namespace admission, and a failure the reader reports
+// keeps the reader's text.
 package format
 
 import (
 	"errors"
 	"fmt"
 	"io"
-	"strings"
 
-	"github.com/jacoelho/xsd/internal/lex"
-	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/internal/xmlstream"
-)
-
-const (
-	maxFormatDepth              = 4096
-	defaultMaxFormatNodes       = 1_000_000
-	defaultMaxFormatInputBytes  = int64(64 << 20)
-	defaultMaxFormatOutputBytes = int64(64 << 20)
-	defaultMaxFormatTokenBytes  = int64(4 << 20)
-	xmlEscapeAmp                = "&amp;"
-	xmlEscapeLT                 = "&lt;"
-	xmlEscapeLF                 = "&#xA;"
 )
 
 // Options sets the limit a caller of XML chooses.
@@ -30,40 +21,16 @@ type Options struct {
 	MaxOutputBytes int64
 }
 
-// limits are the bounds of one formatting, each positive.
-type limits struct {
-	depth       int
-	nodes       int
-	inputBytes  int64
-	outputBytes int64
-	tokenBytes  int64
-}
-
-func defaultLimits() limits {
-	return limits{
-		depth:       maxFormatDepth,
-		nodes:       defaultMaxFormatNodes,
-		inputBytes:  defaultMaxFormatInputBytes,
-		outputBytes: defaultMaxFormatOutputBytes,
-		tokenBytes:  defaultMaxFormatTokenBytes,
-	}
-}
-
-// XML writes a consistently indented XML document from the
-// caller-owned input, within the resource limits opts sets.
-//
-// It validates the complete input into a flat source-span tape before writing,
-// then replays the spans through a streaming renderer with only depth-bounded
-// layout frames. The tape retains offsets and layout directives, while payloads
-// remain in the caller-owned input string; no generic XML tree or decoded
-// document representation is retained. Malformed input therefore writes
-// nothing. An element whose start tag says xml:space="preserve" is written
-// with no whitespace added to or removed from its content, whatever xml:space
-// its descendants say. A nil result means the complete document was written;
-// on a writer failure or output limit, w may hold partial output. A writer
-// failure is returned as the writer returned it, or as [io.ErrShortWrite] for
-// an incomplete write. The text of any other failure is the whole report: it
-// has no classification and no input position.
+// XML writes the XML document input to w, consistently indented, within the
+// limits opts sets. It reads the whole document before it writes, so
+// malformed input writes nothing. An element whose start tag says
+// xml:space="preserve" is written with no whitespace added to or removed from
+// its content, whatever xml:space its descendants say. A nil result means the
+// complete document was written; on a writer failure or the output limit, w
+// may hold partial output. A writer failure is returned as the writer
+// returned it, or as [io.ErrShortWrite] for an incomplete write. The text of
+// any other failure is the whole report: it has no classification and no
+// input position.
 func XML(w io.Writer, input string, opts Options) error {
 	if opts.MaxOutputBytes < 0 {
 		return errors.New("MaxOutputBytes cannot be negative")
@@ -88,6 +55,33 @@ func formatWithin(w io.Writer, input string, within limits) error {
 	return f.format()
 }
 
+// limits are the bounds of one formatting, each positive.
+type limits struct {
+	depth       int
+	nodes       int
+	inputBytes  int64
+	outputBytes int64
+	tokenBytes  int64
+}
+
+func defaultLimits() limits {
+	return limits{
+		depth:       maxFormatDepth,
+		nodes:       defaultMaxFormatNodes,
+		inputBytes:  defaultMaxFormatInputBytes,
+		outputBytes: defaultMaxFormatOutputBytes,
+		tokenBytes:  defaultMaxFormatTokenBytes,
+	}
+}
+
+const (
+	maxFormatDepth              = 4096
+	defaultMaxFormatNodes       = 1_000_000
+	defaultMaxFormatInputBytes  = int64(64 << 20)
+	defaultMaxFormatOutputBytes = int64(64 << 20)
+	defaultMaxFormatTokenBytes  = int64(4 << 20)
+)
+
 // readerError is the one mapping of xmlstream reader failures, on both the
 // Reset and token paths.
 func readerError(err error, within limits) error {
@@ -98,403 +92,6 @@ func readerError(err error, within limits) error {
 		return formatReaderLimitErr(limit, err, within)
 	}
 	return err
-}
-
-// maxBytesWriter is the single owner of output accounting and of the output
-// limit failure. It reports every incomplete delegated write as an error,
-// including one whose writer returned a nil error, so formatter success
-// implies complete output.
-type maxBytesWriter struct {
-	w   io.Writer
-	max int64
-	n   int64
-}
-
-func newMaxBytesWriter(w io.Writer, maxBytes int64) *maxBytesWriter {
-	return &maxBytesWriter{w: w, max: maxBytes}
-}
-
-func (w *maxBytesWriter) WriteByte(value byte) error {
-	_, err := w.Write([]byte{value})
-	return err
-}
-
-func (w *maxBytesWriter) Write(p []byte) (int, error) {
-	allowed, limitErr := w.admit(len(p))
-	if allowed == 0 && limitErr != nil {
-		return 0, limitErr
-	}
-	n, err := w.w.Write(p[:allowed])
-	return w.record(allowed, n, err, limitErr)
-}
-
-func (w *maxBytesWriter) WriteString(s string) (int, error) {
-	allowed, limitErr := w.admit(len(s))
-	if allowed == 0 && limitErr != nil {
-		return 0, limitErr
-	}
-	n, err := io.WriteString(w.w, s[:allowed])
-	return w.record(allowed, n, err, limitErr)
-}
-
-// admit returns how many of want bytes fit under the limit, and the limit
-// error when not all of them do.
-func (w *maxBytesWriter) admit(want int) (int, error) {
-	remaining := w.max - w.n
-	if int64(want) <= remaining {
-		return want, nil
-	}
-	return int(remaining), fmt.Errorf("MaxOutputBytes=%d exceeded: XML formatted output byte limit exceeded", w.max)
-}
-
-// record accounts the n bytes a delegated write of want bytes reported. The
-// delegate's own failure takes precedence over limitErr.
-func (w *maxBytesWriter) record(want, n int, err, limitErr error) (int, error) {
-	if n < 0 || n > want {
-		if err != nil {
-			return 0, errors.Join(io.ErrShortWrite, err)
-		}
-		return 0, io.ErrShortWrite
-	}
-	w.n += int64(n)
-	if n != want && err == nil {
-		return n, io.ErrShortWrite
-	}
-	if err != nil {
-		return n, err
-	}
-	return n, limitErr
-}
-
-// formatAnalysis is the only formatter stage that counts processed nodes and
-// drives Reader admission. Rendering consumes only its complete tape.
-type formatAnalysis struct {
-	reader *xmlstream.Reader
-	stack  []analysisFrame
-	tape   []formatEvent
-	nodes  int
-	limits limits
-}
-
-type formatEvent struct {
-	start int
-	end   int
-	kind  xmlstream.TokenKind
-	cdata bool
-	// layout marks character data that only lays out its block parent.
-	layout bool
-	// inline is meaningful on start events only, and is final only after the
-	// matching end commits, because later content can change the decision.
-	inline bool
-}
-
-type analysisFrame struct {
-	handle              xmlstream.Handle
-	startEvent          int
-	preserve            bool
-	hasElement          bool
-	hasNonElementLayout bool
-	hasInlineContent    bool
-}
-
-type xmlFormatter struct {
-	w             io.Writer
-	input         string
-	tape          []formatEvent
-	stack         []formatFrame
-	topLevelItems int
-}
-
-type formatFrame struct {
-	inline     bool
-	wroteChild bool
-}
-
-func analyze(input string, within limits) ([]formatEvent, error) {
-	reader := new(xmlstream.Reader)
-	defer reader.Detach()
-	err := reader.Reset(strings.NewReader(input), xmlstream.Config{
-		Limits: xmlstream.Limits{
-			MaxInputBytes: within.inputBytes,
-			MaxTokenBytes: within.tokenBytes,
-			MaxDepth:      within.depth,
-		},
-		EmitCommentPI: true,
-		// Ordinary attribute values are decoded from their source spans only
-		// during rendering. Namespace declarations and xml:space remain retained
-		// for namespace admission and layout decisions.
-		SkipOrdinaryAttrValues: true,
-	})
-	if err != nil {
-		return nil, readerError(err, within)
-	}
-	a := formatAnalysis{reader: reader, limits: within}
-	if err := a.format(); err != nil {
-		return nil, err
-	}
-	return a.tape, nil
-}
-
-func (a *formatAnalysis) format() error {
-	for {
-		tok, err := a.reader.Next()
-		if xmlstream.IsEOF(err) {
-			if completeErr := a.reader.Complete(); completeErr != nil {
-				return a.readerError(completeErr)
-			}
-			return nil
-		}
-		if err != nil {
-			return a.readerError(err)
-		}
-		if err := a.collectToken(tok); err != nil {
-			return err
-		}
-	}
-}
-
-//nolint:gocognit // This dispatch owns one state transition per validated XML token.
-func (a *formatAnalysis) collectToken(tok *xmlstream.Token) error {
-	layout := false
-	switch tok.Kind {
-	case xmlstream.KindStart:
-		if err := a.collectStart(tok); err != nil {
-			return err
-		}
-	case xmlstream.KindEnd:
-		if err := a.collectEnd(); err != nil {
-			return err
-		}
-	case xmlstream.KindCharData:
-		var err error
-		if layout, err = a.collectChars(tok); err != nil {
-			return err
-		}
-	case xmlstream.KindComment, xmlstream.KindPI:
-		if err := a.appendNode(); err != nil {
-			return err
-		}
-		if len(a.stack) != 0 {
-			a.stack[len(a.stack)-1].hasNonElementLayout = true
-		}
-	default:
-		return errors.New("unknown XML token")
-	}
-	a.tape = append(a.tape, formatEvent{
-		start:  tok.StartOffset,
-		end:    tok.EndOffset,
-		kind:   tok.Kind,
-		cdata:  tok.IsCDATA(),
-		layout: layout,
-	})
-	return nil
-}
-
-func (a *formatAnalysis) collectStart(tok *xmlstream.Token) error {
-	preserve, err := a.xmlSpacePreserve(tok.Start.Attr)
-	if err != nil {
-		return err
-	}
-	handle, _, err := a.reader.Start()
-	if err != nil {
-		return a.readerError(err)
-	}
-	if err := a.appendNode(); err != nil {
-		return err
-	}
-	startEvent := len(a.tape)
-	if len(a.stack) != 0 {
-		a.stack[len(a.stack)-1].hasElement = true
-	}
-	a.stack = append(a.stack, analysisFrame{
-		handle:     handle,
-		startEvent: startEvent,
-		preserve:   preserve,
-	})
-	return nil
-}
-
-func (a *formatAnalysis) collectEnd() error {
-	frame := &a.stack[len(a.stack)-1]
-	if err := a.reader.MatchEnd(frame.handle); err != nil {
-		return a.readerError(err)
-	}
-	if err := a.reader.CommitEnd(frame.handle); err != nil {
-		return a.readerError(err)
-	}
-	a.tape[frame.startEvent].inline = frame.inline()
-	a.stack = a.stack[:len(a.stack)-1]
-	return nil
-}
-
-// collectChars reports whether tok only lays out its parent element.
-func (a *formatAnalysis) collectChars(tok *xmlstream.Token) (layout bool, err error) {
-	if len(a.stack) == 0 {
-		// Reader.Next rejects non-whitespace text, references, and CDATA
-		// outside the document element; literal whitespace is the only token
-		// admitted here.
-		return true, nil
-	}
-	if err := a.appendNode(); err != nil {
-		return false, err
-	}
-	frame := &a.stack[len(a.stack)-1]
-	if tokenIsInlineContent(tok) {
-		frame.hasInlineContent = true
-		return false, nil
-	}
-	frame.hasNonElementLayout = true
-	return true, nil
-}
-
-func (a *formatAnalysis) appendNode() error {
-	if a.nodes+1 > a.limits.nodes {
-		return fmt.Errorf("MaxNodes=%d exceeded: XML node limit exceeded", a.limits.nodes)
-	}
-	a.nodes++
-	return nil
-}
-
-func (f *xmlFormatter) format() error {
-	for _, event := range f.tape {
-		if err := f.renderEvent(event); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func (f *xmlFormatter) renderEvent(event formatEvent) error {
-	switch event.kind {
-	case xmlstream.KindStart:
-		return f.renderStart(event)
-	case xmlstream.KindEnd:
-		return f.renderEnd(event)
-	case xmlstream.KindCharData:
-		return f.renderChars(event)
-	case xmlstream.KindComment, xmlstream.KindPI:
-		return f.renderMisc(event)
-	default:
-		return errors.New("format tape holds an unknown XML token")
-	}
-}
-
-func (f *xmlFormatter) renderMisc(event formatEvent) error {
-	if err := f.prepareItem(); err != nil {
-		return err
-	}
-	if event.kind == xmlstream.KindComment {
-		return writeSourceComment(f.w, f.input, event.start, event.end)
-	}
-	return writeSourcePI(f.w, f.input, event.start, event.end)
-}
-
-func (f *xmlFormatter) renderStart(event formatEvent) error {
-	parentInline := len(f.stack) != 0 && f.stack[len(f.stack)-1].inline
-	if err := f.prepareItem(); err != nil {
-		return err
-	}
-	nameStart, nameEnd := sourceNameSpan(f.input, event.start, event.end)
-	if err := writeSourceStart(f.w, f.input, event.end, nameStart, nameEnd); err != nil {
-		return err
-	}
-	f.stack = append(f.stack, formatFrame{
-		inline: parentInline || event.inline,
-	})
-	return nil
-}
-
-func (f *xmlFormatter) renderEnd(event formatEvent) error {
-	frame := &f.stack[len(f.stack)-1]
-	if !frame.inline && frame.wroteChild {
-		if err := writeXMLIndent(f.w, len(f.stack)-1); err != nil {
-			return err
-		}
-	}
-	if err := writeSourceEnd(f.w, f.input, event.start, event.end); err != nil {
-		return err
-	}
-	f.stack = f.stack[:len(f.stack)-1]
-	return nil
-}
-
-func (f *xmlFormatter) renderChars(event formatEvent) error {
-	if len(f.stack) == 0 {
-		return nil
-	}
-	if !f.stack[len(f.stack)-1].inline {
-		if !event.layout {
-			return errors.New("format tape holds content character data in a block element")
-		}
-		return nil
-	}
-	if err := f.prepareItem(); err != nil {
-		return err
-	}
-	return writeSourceText(f.w, f.input, event)
-}
-
-func (f *xmlFormatter) prepareItem() error {
-	if len(f.stack) == 0 {
-		if f.topLevelItems > 0 {
-			if err := writeXMLIndent(f.w, 0); err != nil {
-				return err
-			}
-		}
-		f.topLevelItems++
-		return nil
-	}
-	parent := &f.stack[len(f.stack)-1]
-	if parent.inline {
-		return nil
-	}
-	if err := writeXMLIndent(f.w, len(f.stack)); err != nil {
-		return err
-	}
-	parent.wroteChild = true
-	return nil
-}
-
-func tokenIsInlineContent(tok *xmlstream.Token) bool {
-	return tok.IsCDATA() || !lex.IsXMLWhitespaceBytes(tok.Data) || !hasXMLLineBreak(tok.Data)
-}
-
-func (a *formatAnalysis) readerError(err error) error {
-	return readerError(err, a.limits)
-}
-
-func (f analysisFrame) inline() bool {
-	if f.preserve || f.hasInlineContent {
-		return true
-	}
-	return !f.hasElement && f.hasNonElementLayout
-}
-
-// xmlSpacePreserve reports whether the start tag itself says
-// xml:space="preserve". Descendants inherit the layout through renderStart,
-// which alone decides what a parent passes down.
-func (a *formatAnalysis) xmlSpacePreserve(attrs []xmlstream.Attr) (bool, error) {
-	for i := range attrs {
-		attr := &attrs[i]
-		if !xmlstream.IsLexicalXMLSpaceName(attr.Name) {
-			continue
-		}
-		value, err := a.reader.AttrValue(attr)
-		if err != nil {
-			return false, a.readerError(err)
-		}
-		return value == vocab.XMLValuePreserve, nil
-	}
-	return false, nil
-}
-
-func hasXMLLineBreak(data []byte) bool {
-	for _, b := range data {
-		if b == '\n' || b == '\r' {
-			return true
-		}
-	}
-	return false
 }
 
 // formatReaderLimitErr names the formatter option behind every reader limit.
@@ -514,59 +111,4 @@ func formatReaderLimitErr(limit xmlstream.Limit, err error, within limits) error
 		return fmt.Errorf("format reader has no attribute limit: %w", err)
 	}
 	return fmt.Errorf("%s=%d exceeded: %w", option, configured, err)
-}
-
-func writeXMLIndent(w io.Writer, depth int) error {
-	if _, err := io.WriteString(w, "\n"); err != nil {
-		return err
-	}
-	for range depth {
-		if _, err := io.WriteString(w, "  "); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// xmlTextEscape returns the reference written for b in text, or "" when b is
-// written as it is. It has no entry for a carriage return, which is a line end
-// when literal and data when referenced: each caller decides it.
-func xmlTextEscape(b byte) string {
-	switch b {
-	case '&':
-		return xmlEscapeAmp
-	case '<':
-		return xmlEscapeLT
-	case '>':
-		return "&gt;"
-	case '\'':
-		return "&#39;"
-	case '"':
-		return "&#34;"
-	case '\n':
-		return xmlEscapeLF
-	case '\t':
-		return "&#x9;"
-	default:
-		return ""
-	}
-}
-
-func xmlAttributeEscape(b byte) string {
-	switch b {
-	case '&':
-		return xmlEscapeAmp
-	case '<':
-		return xmlEscapeLT
-	case '"':
-		return "&quot;"
-	case '\n':
-		return "&#10;"
-	case '\r':
-		return "&#13;"
-	case '\t':
-		return "&#9;"
-	default:
-		return ""
-	}
 }
