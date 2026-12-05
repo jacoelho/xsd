@@ -629,26 +629,3 @@ func (c *compiler) checkModelUPA(upa *contentModelUPACheck, reached reachedModel
 	defer scope.leave(&err)
 	return upa.checkModel(reached.id, c.complexTypeLabel(reached.complexType))
 }
-
-// checkCompiledElementDeclarationsConsistent checks Element Declarations
-// Consistent on every model of the table, whether or not a complex type
-// reaches it, unlike Unique Particle Attribution and automaton construction
-// (complexTypeReachableModels).
-func (c *compiler) checkCompiledElementDeclarationsConsistent() error {
-	checker := newElementDeclarationConsistencyChecker(&c.rt, c.contentWork.spend)
-	for id := range c.rt.Models {
-		if err := c.checkModelElementDeclarationsConsistent(checker, contentModelID(id)); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func (c *compiler) checkModelElementDeclarationsConsistent(checker *elementDeclarationConsistencyChecker, id contentModelID) (err error) {
-	scope, err := c.enterContentModel(id)
-	if err != nil {
-		return err
-	}
-	defer scope.leave(&err)
-	return checker.checkModel(id)
-}

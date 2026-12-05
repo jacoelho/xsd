@@ -4,6 +4,7 @@ import (
 	"github.com/jacoelho/xsd/internal/diagnostictext"
 	"github.com/jacoelho/xsd/internal/lex"
 	"github.com/jacoelho/xsd/internal/uriref"
+	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
 )
@@ -156,3 +157,180 @@ func checkSchemaQNamePartsSyntax(n *schemaSyntaxNode, lexical string) (lex.QName
 	}
 	return parts, nil
 }
+
+// admitLexicalAttributeValue checks the value of attr, an unqualified
+// attribute of the XSD element named element, against the lexical form the
+// element gives it, and admits what it parses into values: a boolean, a form,
+// a derivation set, a wildcard namespace list or a processContents mode. A
+// target or import namespace is only checked not to be empty. An attribute
+// with none of these forms passes. Start-tag admission decides these
+// violations, and compilation reads the admitted values.
+func admitLexicalAttributeValue(element, attr, value string, values *admittedValues) error {
+	if rule, ok := derivationAttrRuleOf(element, attr); ok {
+		mask, err := parseDerivationSet(value, rule.Label, rule.Allowed)
+		admitted := optionalDerivation{Mask: mask, Present: true}
+		switch attr {
+		case vocab.XSDAttrBlock, vocab.XSDAttrBlockDefault:
+			values.block = admitted
+		default:
+			values.final = admitted
+		}
+		return err
+	}
+	var err error
+	switch attr {
+	case vocab.XSDAttrNillable:
+		values.nillable, err = admitBoolean(attr, value)
+	case vocab.XSDAttrAbstract:
+		values.abstract, err = admitBoolean(attr, value)
+	case vocab.XSDAttrMixed:
+		values.mixed, err = admitBoolean(attr, value)
+	case vocab.XSDAttrForm:
+		values.form, err = admitForm(element, value)
+	case vocab.XSDAttrElementFormDefault:
+		values.elementQualified, err = parseFormDefault(attr, value)
+	case vocab.XSDAttrAttributeFormDefault:
+		values.attributeQualified, err = parseFormDefault(attr, value)
+	case vocab.XSDAttrProcessContents:
+		values.process, err = parseWildcardProcessContents(value)
+	case vocab.XSDAttrNamespace:
+		err = admitNamespaceAttribute(element, value, values)
+	case vocab.XSDAttrTargetNamespace:
+		err = validateSchemaTargetNamespace(lexicalAttribute{Value: value, Present: true})
+	}
+	return err
+}
+
+func admitBoolean(name, value string) (optionalBool, error) {
+	parsed, err := parseBooleanValue(name, value)
+	return optionalBool{Value: parsed, Present: true}, err
+}
+
+func admitForm(element, value string) (optionalBool, error) {
+	var invalidPrefix string
+	switch element {
+	case vocab.XSDElemElement:
+		invalidPrefix = elementFormInvalidPrefix
+	case vocab.XSDElemAttribute:
+		invalidPrefix = attributeFormInvalidPrefix
+	default:
+		return optionalBool{}, nil
+	}
+	qualified, err := parseForm(value, invalidPrefix)
+	return optionalBool{Value: qualified, Present: true}, err
+}
+
+func admitNamespaceAttribute(element, value string, values *admittedValues) error {
+	var err error
+	switch element {
+	case vocab.XSDElemAny, vocab.XSDElemAnyAttribute:
+		values.wildcardNamespace, err = parseWildcardNamespaceSyntax(value)
+	case vocab.XSDElemImport:
+		err = validateSchemaImportNamespace(lexicalAttribute{Value: value, Present: true})
+	}
+	return err
+}
+
+func schemaAnyURIAttribute(element, attr string) bool {
+	switch element {
+	case vocab.XSDElemSchema:
+		return attr == vocab.XSDAttrTargetNamespace
+	case vocab.XSDElemInclude:
+		return attr == vocab.XSDAttrSchemaLocation
+	case vocab.XSDElemImport:
+		return attr == vocab.XSDAttrNamespace || attr == vocab.XSDAttrSchemaLocation
+	case vocab.XSDElemAppinfo, vocab.XSDElemDocumentation:
+		return attr == vocab.XSDAttrSource
+	case vocab.XSDElemNotation:
+		return attr == vocab.XSDAttrSystem
+	default:
+		return false
+	}
+}
+
+// lexicalAttribute keeps an XML attribute's lexical value and presence state
+// together after raw-node lookup.
+type lexicalAttribute struct {
+	Value   string
+	Present bool
+}
+
+// optionalBool is a boolean-valued attribute as its start tag admitted it:
+// nillable, abstract, mixed, or a form, whose Value reports qualified.
+type optionalBool struct {
+	Value   bool
+	Present bool
+}
+
+// or returns the admitted value, or def when the attribute is absent.
+func (b optionalBool) or(def bool) bool {
+	if b.Present {
+		return b.Value
+	}
+	return def
+}
+
+// optionalDerivation is a block or final attribute as its start tag admitted
+// it.
+type optionalDerivation struct {
+	Mask    DerivationMask
+	Present bool
+}
+
+// or returns the admitted set, or when the attribute is absent the schema
+// default def restricted to allowed, the derivation class of the attribute.
+func (d optionalDerivation) or(def, allowed DerivationMask) DerivationMask {
+	if d.Present {
+		return d.Mask
+	}
+	return def & allowed
+}
+
+// optionalURI is a URI-reference attribute as its start tag admitted it.
+type optionalURI struct {
+	Reference uriref.Reference
+	Present   bool
+}
+
+// parseBooleanValue parses the value of the XML Schema boolean attribute
+// name.
+func parseBooleanValue(name, lexical string) (bool, error) {
+	parsed, err := value.ParseBooleanValue(lex.TrimXMLWhitespaceString(lexical))
+	if err != nil {
+		return false, xsderrors.New(xsderrors.CodeSchemaInvalidAttribute, "invalid boolean attribute "+diagnostictext.Quote(name), nil)
+	}
+	return parsed, nil
+}
+
+// schemaDefaults is the parsed xs:schema default state used by compilation.
+type schemaDefaults struct {
+	TargetNamespace    string
+	BlockDefault       DerivationMask
+	FinalDefault       DerivationMask
+	ElementQualified   bool
+	AttributeQualified bool
+}
+
+// parseFormDefault parses the elementFormDefault or attributeFormDefault
+// attribute named name and reports whether it is qualified.
+func parseFormDefault(name, lexical string) (bool, error) {
+	return parseForm(lexical, "invalid "+diagnostictext.Quote(name)+" value ")
+}
+
+// parseForm reports whether a form value is qualified. invalidPrefix starts
+// the diagnostic of a value that is neither form.
+func parseForm(lexical, invalidPrefix string) (bool, error) {
+	switch lexical {
+	case vocab.XSDValueQualified:
+		return true, nil
+	case vocab.XSDValueUnqualified:
+		return false, nil
+	default:
+		return false, xsderrors.New(xsderrors.CodeSchemaInvalidAttribute, invalidPrefix+diagnostictext.Quote(lexical), nil)
+	}
+}
+
+const (
+	elementFormInvalidPrefix   = "invalid element form value "
+	attributeFormInvalidPrefix = "invalid attribute form "
+)

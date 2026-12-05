@@ -381,3 +381,10 @@ func (t *followTable) compareEntries(a, b dfaStateEntry) int {
 	}
 	return compareCompiledActions(pa.actions, pb.actions)
 }
+
+// cachedID caches an ID assigned on first use. known distinguishes the
+// valid ID zero from an unpopulated entry.
+type cachedID struct {
+	id    uint32
+	known bool
+}
