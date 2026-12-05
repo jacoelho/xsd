@@ -309,8 +309,7 @@ func (c *elementDeclarationConsistencyChecker) addElementDeclaration(
 }
 
 func (c *elementDeclarationConsistencyChecker) hasNamedType(typ TypeID) (bool, error) {
-	name, valid := typeNameByID(c.rt.SimpleTypes, c.rt.ComplexTypes, typ)
-	if !valid {
+	if !validTypeID(typ, len(c.rt.SimpleTypes), len(c.rt.ComplexTypes)) {
 		return false, xsderrors.InternalInvariant("element declaration consistency references invalid type", nil)
 	}
 	var scope declarationScope
@@ -324,6 +323,5 @@ func (c *elementDeclarationConsistencyChecker) hasNamedType(typ TypeID) (bool, e
 		id, _ := typ.complexID()
 		scope = c.rt.ComplexTypes[id].Scope
 	}
-	bound, ok := c.rt.GlobalTypes[name]
-	return scope == declarationScopeGlobal && ok && bound == typ, nil
+	return scope == declarationScopeGlobal, nil
 }
