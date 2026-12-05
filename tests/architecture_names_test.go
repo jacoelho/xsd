@@ -1,6 +1,7 @@
 package tests_test
 
 import (
+	"errors"
 	"fmt"
 	"go/ast"
 	"go/parser"
@@ -273,7 +274,9 @@ func TestGuardsReadEveryDirectoryOfTheModule(t *testing.T) {
 		writeTestFile(t, filepath.Join(root, dir, "fixture_test.go"), "package fixture\n\nimport \"testing\"\n\nfunc Fuzz"+name+"(*testing.F) {}\n")
 		writeTestFile(t, filepath.Join(root, dir, "notes.md"), "notes\n")
 	}
-	writeTestFile(t, filepath.Join(root, installedDependencies, "dep", "notes.md"), "notes\n")
+	writeTestFile(t, filepath.Join(root, ".gitignore"), "/*.test\nbin/*\nnode_modules/\ntest-results/\n")
+	writeTestFile(t, filepath.Join(root, "web", "js", "node_modules", "dep", "notes.md"), "notes\n")
+	writeTestFile(t, filepath.Join(root, "test-results", "run", "notes.md"), "notes\n")
 	for _, command := range testCommands {
 		if err := os.MkdirAll(filepath.Join(root, filepath.FromSlash(command)), 0o750); err != nil {
 			t.Fatal(err)
@@ -300,6 +303,9 @@ func TestGuardsReadEveryDirectoryOfTheModule(t *testing.T) {
 	for _, guard := range []struct {
 		name string
 		read func() []string
+		// want, when set, replaces built for a guard that also skips the
+		// directories .gitignore names.
+		want []string
 	}{
 		{"moduleDeclarations", func() []string {
 			var dirs []string
@@ -309,38 +315,42 @@ func TestGuardsReadEveryDirectoryOfTheModule(t *testing.T) {
 				}
 			}
 			return dirs
-		}},
+		}, nil},
 		{"moduleGoPackageDirs", func() []string {
 			return relative(moduleGoPackageDirs(t, root))
-		}},
+		}, nil},
 		{"internalInvariantCallerDirs", func() []string {
 			return relative(internalInvariantCallerDirs(t, root))
-		}},
+		}, nil},
 		{"declaredFuzzTargets", func() []string {
 			var dirs []string
 			for _, target := range declaredFuzzTargets(t, root) {
 				dirs = append(dirs, strings.TrimPrefix(target.pkg, "./"))
 			}
 			return dirs
-		}},
+		}, nil},
 		{"collectXMLStreamPackages", func() []string {
 			var dirs []string
 			for _, pkg := range collectXMLStreamPackages(t, root, token.NewFileSet()) {
 				dirs = append(dirs, pkg.dir)
 			}
 			return dirs
-		}},
+		}, nil},
 		{"productionLibraryGoFiles", func() []string {
 			return relative(parents(productionLibraryGoFiles(t, root)))
-		}},
+		}, nil},
 		{"moduleMarkdownFiles", func() []string {
 			return relative(parents(moduleMarkdownFiles(t, root)))
-		}},
+		}, []string{"internal/validate/bin", "xsderrors/bin"}},
 	} {
+		want := built
+		if guard.want != nil {
+			want = guard.want
+		}
 		got := guard.read()
 		slices.Sort(got)
-		if !slices.Equal(got, built) {
-			t.Errorf("%s read the directories %q, want %q", guard.name, got, built)
+		if !slices.Equal(got, want) {
+			t.Errorf("%s read the directories %q, want %q", guard.name, got, want)
 		}
 	}
 }
@@ -353,22 +363,19 @@ func goCommandIgnores(name string) bool {
 	return strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") || name == "testdata"
 }
 
-// installedDependencies is the directory npm fills, relative to the
-// repository root. Its Markdown files are not documents of the module.
-const installedDependencies = "web/js/node_modules"
-
 // moduleMarkdownFiles returns the Markdown files under root, outside the
-// directories the go command ignores and installedDependencies.
+// directories the go command ignores and those root's .gitignore ignores by
+// name, such as installed dependencies and test reports.
 func moduleMarkdownFiles(t *testing.T, root string) []string {
 	t.Helper()
-	dependencies := filepath.Join(root, filepath.FromSlash(installedDependencies))
+	ignored := gitIgnoredDirectoryNames(t, root)
 	var files []string
 	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if entry.IsDir() {
-			if path != root && (goCommandIgnores(entry.Name()) || path == dependencies) {
+			if path != root && (goCommandIgnores(entry.Name()) || ignored[entry.Name()]) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -382,6 +389,28 @@ func moduleMarkdownFiles(t *testing.T, root string) []string {
 		t.Fatal(err)
 	}
 	return files
+}
+
+// gitIgnoredDirectoryNames returns the names that root's .gitignore lists as
+// a bare directory pattern, "name/", which git ignores at any depth. Other
+// patterns name no directory of Markdown files and are not read.
+func gitIgnoredDirectoryNames(t *testing.T, root string) map[string]bool {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(root, ".gitignore")) //nolint:gosec // The test reads the ignore file of the repository it walks.
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := make(map[string]bool)
+	for line := range strings.Lines(string(data)) {
+		name, ok := strings.CutSuffix(strings.TrimSpace(line), "/")
+		if ok && name != "" && !strings.ContainsAny(name, "/*?[!#\\") {
+			names[name] = true
+		}
+	}
+	return names
 }
 
 // addMemberNames adds the fields and methods of the struct and interface types
