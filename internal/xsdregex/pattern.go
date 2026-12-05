@@ -186,7 +186,7 @@ func (p *Pattern) Source() string {
 //   - nothing further for literal patterns;
 //   - for DFA patterns, one unit per rune stepped over: every rune, or those
 //     up to the first after which no continuation matches;
-//   - for linear patterns, 4*(runes+1)+1 per atom, every atom including
+//   - for run-length patterns, 4*(runes+1)+1 per atom, every atom including
 //     literal atoms of a non-literal pattern and exact-count atoms;
 //   - for NFA patterns, one unit per set-state test and per split, jump or
 //     counter step followed during epsilon closure, two per closure step in
