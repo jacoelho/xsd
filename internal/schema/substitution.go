@@ -343,15 +343,19 @@ func (t substitutionTable) HasMembers(head ElementID) bool {
 	return ok && span.count != 0
 }
 
+// span returns head's span, which lies within the entries: publication
+// audits every span (validNameOrder), and a compiled table is built in bounds.
 func (t substitutionTable) span(head ElementID) (substitutionSpan, bool) {
 	if !validElementID(head, len(t.spans)) {
 		return substitutionSpan{}, false
 	}
-	span := t.spans[head]
-	if span.effective > span.count || uint64(span.start)+uint64(span.count) > uint64(len(t.entries)) {
-		return substitutionSpan{}, false
-	}
-	return span, true
+	return t.spans[head], true
+}
+
+// withinEntries reports whether span's effective part lies within it and it
+// lies within the entries.
+func (t substitutionTable) withinEntries(span substitutionSpan) bool {
+	return span.effective <= span.count && uint64(span.start)+uint64(span.count) <= uint64(len(t.entries))
 }
 
 // substitutionClosureLimit is maxClosureEntries, capped at maxUint32Index, the
@@ -361,8 +365,8 @@ func substitutionClosureLimit(maxClosureEntries int) int {
 	return min(maxClosureEntries, maxUint32Index)
 }
 
-// validNameOrder reports whether byName holds, for every span, a permutation
-// of that span's entry positions. It reads the table only, marking the
+// validNameOrder reports whether every span lies within the entries and
+// byName holds, for every span, a permutation of that span's entry positions. It reads the table only, marking the
 // positions each span has seen in one scratch slice over all entries: a
 // bitset would chain each mark on the word the previous mark wrote.
 func (t substitutionTable) validNameOrder() bool {
@@ -370,9 +374,8 @@ func (t substitutionTable) validNameOrder() bool {
 		return false
 	}
 	seen := make([]bool, len(t.entries))
-	for head := range t.spans {
-		span, ok := t.span(ElementID(head))
-		if !ok || !t.spanNameOrderIsPermutation(span, seen) {
+	for _, span := range t.spans {
+		if !t.withinEntries(span) || !t.spanNameOrderIsPermutation(span, seen) {
 			return false
 		}
 	}
