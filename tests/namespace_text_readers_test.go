@@ -55,17 +55,18 @@ var namespaceTextMovers = map[string]string{
 // the read and what pays for it. One declared in namespaceTextPackages fails
 // when a return of it is no call and no literal.
 var namespaceTextConstructors = map[string]string{
-	"errors.New":                                     "an error of its text",
-	"fmt.Errorf":                                     "an error of its format and operands",
-	"xsderrors.New":                                  "a diagnostic of its message",
-	"xsderrors.InternalInvariant":                    "an internal diagnostic of its message",
-	"internal/schema: schemaCompileAt":               "a located diagnostic of its message",
-	"internal/schema: schemaComponentCycleError":     "the diagnostic of a cyclic component, which it names",
-	"internal/schema: schemaComponentMissingError":   "the diagnostic of an unknown component, which it names",
-	"internal/schema: schemaComponentRecursionError": "the diagnostic of a recursive reference, whose component it names",
-	"internal/schema: schemaTypeNameConflictError":   "the diagnostic of a duplicate type, which it names",
-	"internal/validate: attributeValidation":         "a located attribute diagnostic of its message",
-	"internal/validate: validation":                  "a located diagnostic of its message",
+	"errors.New":                                         "an error of its text",
+	"fmt.Errorf":                                         "an error of its format and operands",
+	"xsderrors.New":                                      "a diagnostic of its message",
+	"xsderrors.InternalInvariant":                        "an internal diagnostic of its message",
+	"internal/schema: schemaCompileAt":                   "a located diagnostic of its message",
+	"internal/schema: schemaComponentCycleError":         "the diagnostic of a cyclic component, which it names",
+	"internal/schema: schemaComponentMissingError":       "the diagnostic of an unknown component, which it names",
+	"internal/schema: schemaComponentRecursionError":     "the diagnostic of a recursive reference, whose component it names",
+	"internal/schema: schemaTypeNameConflictError":       "the diagnostic of a duplicate type, which it names",
+	"internal/validate: attributeValidation":             "a located attribute diagnostic of its message",
+	"internal/validate: identitySelection.identityError": "an identity diagnostic of its message, located at the selection",
+	"internal/validate: validation":                      "a located diagnostic of its message",
 }
 
 // namespaceTextFormatters are the functions that return text made of the

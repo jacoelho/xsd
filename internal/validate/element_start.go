@@ -63,6 +63,124 @@ func (s *session) failPendingStart(se preparedXMLStart, mode elementMode, err er
 	return s.locatePendingStart(err, mode)
 }
 
+// startType selects the assessment of the start into the caller-owned start
+// and, for a child, advances the parent: its content model takes the child and
+// a recovered content failure invalidates its assessment.
+func (s *session) startType(rn schema.RuntimeName, attrs []xmlstream.Attr, flags xsiStartAttributeFlags, line, col int, start *schemaStart) error {
+	parent, ok := s.doc.current()
+	if !ok {
+		return s.rootStartType(rn, attrs, line, col, start)
+	}
+	if err := s.acceptChild(parent, rn, flags, line, col, start); err != nil {
+		invalidatesParent := assessmentFailure(err)
+		if recoverErr := s.recover(err); recoverErr != nil {
+			return recoverErr
+		}
+		if invalidatesParent {
+			parent.assessmentInvalid = true
+		}
+	}
+	parent.hasChild = true
+	return nil
+}
+
+func (s *session) rootStartType(rn schema.RuntimeName, attrs []xmlstream.Attr, line, col int, start *schemaStart) error {
+	if id, ok := s.rt.GlobalElement(rn); ok {
+		if !s.declareStart(start, id) {
+			return xsderrors.InternalInvariant("global element declaration metadata is invalid", nil)
+		}
+		return nil
+	}
+	if i := xsiTypeIndex(attrs); i >= 0 {
+		return s.selectRootXSIType(&attrs[i], start)
+	}
+	err := validation(s.startContext(line, col), xsderrors.CodeValidationRoot, undeclaredRootMessage(xml.Name{Space: rn.Namespace(), Local: rn.Local()}))
+	if recoverErr := s.recover(err); recoverErr != nil {
+		return recoverErr
+	}
+	*start = undeclaredSchemaStart(s.rt.AnyTypeStart())
+	start.invalid = true
+	return nil
+}
+
+func (s *session) selectRootXSIType(attr *xmlstream.Attr, start *schemaStart) error {
+	lexical, err := s.attributeValue(attr)
+	if err != nil {
+		return err
+	}
+	typ, err := resolveXSIType(s.rt, lexical, s.qnameResolver())
+	if err != nil {
+		// The failed hint is consumed here; anyType assesses the root laxly.
+		*start = rootXSITypeStart(s.rt.AnyTypeStart())
+		return s.recoverElementStartAssessment(start, err)
+	}
+	var selected schema.TypeStart
+	if !s.rt.TypeStart(typ, schema.NoElement, &selected) {
+		return xsderrors.InternalInvariant("start type metadata is invalid", nil)
+	}
+	*start = rootXSITypeStart(selected)
+	return nil
+}
+
+// selectedTypeOrigin is a transient origin on the canonical selected start
+// state, so root selection does not resolve xsi:type twice. Rejected: a
+// separate root-start flag result, because its sole consumer immediately
+// translated it into the selected state; and resolving all XSI types eagerly,
+// because undeclared-root selection and declared-start nil/type assessment
+// have different diagnostic precedence.
+type selectedTypeOrigin uint8
+
+const (
+	selectedTypeDefault selectedTypeOrigin = iota
+	selectedTypeRootXSI
+)
+
+// schemaStart is the assessment selected for one element start. selected is
+// the type that assesses the element together with its start data, so a type
+// selection replaces both at once.
+type schemaStart struct {
+	selected    schema.TypeStart
+	element     schema.ElementID
+	declaration startDeclaration
+	mode        elementMode
+	typeOrigin  selectedTypeOrigin
+	invalid     bool
+}
+
+func undeclaredSchemaStart(anyType schema.TypeStart) schemaStart {
+	return schemaStart{element: schema.NoElement, selected: anyType, mode: elementAssessed}
+}
+
+// declareStart makes start the assessed start of an element governed by
+// declaration element at its declared type. It reports false, leaving start
+// unspecified, when the schema publishes no start for element.
+func (s *session) declareStart(start *schemaStart, element schema.ElementID) bool {
+	declaration, ok := s.rt.ElementStart(element, &start.selected)
+	start.element = element
+	start.declaration = startDeclaration{
+		present:  true,
+		block:    declaration.Block,
+		abstract: declaration.Abstract,
+		nillable: declaration.Nillable,
+		fixed:    declaration.Fixed,
+	}
+	start.mode = elementAssessed
+	start.typeOrigin = selectedTypeDefault
+	start.invalid = false
+	return ok
+}
+
+// rootXSITypeStart returns the start a root xsi:type selects. Root selection
+// resolves xsi:type before common nil/type assessment; the origin is consumed
+// during that start and never retained in a frame.
+func rootXSITypeStart(selected schema.TypeStart) schemaStart {
+	return schemaStart{element: schema.NoElement, selected: selected, mode: elementAssessed, typeOrigin: selectedTypeRootXSI}
+}
+
+func wildcardSkippedSchemaStart() schemaStart {
+	return schemaStart{element: schema.NoElement, mode: elementWildcardSkipped}
+}
+
 func (s *session) assessElementStart(
 	start *schemaStart,
 	attrs []xmlstream.Attr,
@@ -214,49 +332,6 @@ func abstractComplexType(typeID schema.TypeID, info schema.TypeInfo) bool {
 	return typeID.IsComplex() && info.Abstract
 }
 
-// expandedInstancePath selects an expanded {namespace}local path segment for an
-// assessed element whose namespaced name the schema does not know, so its own
-// and its descendants' diagnostics stay unambiguous without prefixes. Known
-// names and skipped wildcard content keep lexical segments.
-func expandedInstancePath(mode elementMode, rn schema.RuntimeName) xmlPathMode {
-	_, known := rn.QName()
-	if mode == elementAssessed && !known && rn.Namespace() != "" {
-		return xmlPathExpanded
-	}
-	return xmlPathLexical
-}
-
-func (s *session) startFrameIdentity(rn schema.RuntimeName, f *frame, line, col int) error {
-	if !s.doc.identity.hasConstraints() {
-		return nil
-	}
-	return s.startConstrainedFrameIdentity(rn, f, line, col)
-}
-
-func (s *session) startConstrainedFrameIdentity(rn schema.RuntimeName, f *frame, line, col int) error {
-	return s.doc.identity.startElement(identityElementStart{
-		name:    rn,
-		element: f.element,
-		mode:    f.mode,
-		context: s.startContext(line, col),
-	})
-}
-
-func (s *session) validateStartAttributes(start *schemaStart, attrs []xmlstream.Attr, line, col int) error {
-	switch start.mode {
-	case elementAssessed:
-		if len(attrs) == 0 && start.selected.EmptyAttributesComplete {
-			return nil
-		}
-		s.doc.identity.beginAttributes()
-		return s.validateAttributes(start.selected.Type, attrs, line, col)
-	case elementWildcardSkipped:
-		return nil
-	default:
-		return xsderrors.InternalInvariant("element assessment mode is invalid", nil)
-	}
-}
-
 func (s *session) initialElementAssessment(start *schemaStart) error {
 	if !start.selected.Info.Unavailable {
 		if start.declaration.present && start.declaration.abstract {
@@ -331,133 +406,6 @@ func (s *session) recoverElementStartAssessment(start *schemaStart, err error) e
 	return s.recover(err)
 }
 
-// selectedTypeOrigin is a transient origin on the canonical selected start
-// state, so root selection does not resolve xsi:type twice. Rejected: a
-// separate root-start flag result, because its sole consumer immediately
-// translated it into the selected state; and resolving all XSI types eagerly,
-// because undeclared-root selection and declared-start nil/type assessment
-// have different diagnostic precedence.
-type selectedTypeOrigin uint8
-
-const (
-	selectedTypeDefault selectedTypeOrigin = iota
-	selectedTypeRootXSI
-)
-
-// schemaStart is the assessment selected for one element start. selected is
-// the type that assesses the element together with its start data, so a type
-// selection replaces both at once.
-type schemaStart struct {
-	selected    schema.TypeStart
-	element     schema.ElementID
-	declaration startDeclaration
-	mode        elementMode
-	typeOrigin  selectedTypeOrigin
-	invalid     bool
-}
-
-func undeclaredSchemaStart(anyType schema.TypeStart) schemaStart {
-	return schemaStart{element: schema.NoElement, selected: anyType, mode: elementAssessed}
-}
-
-// declareStart makes start the assessed start of an element governed by
-// declaration element at its declared type. It reports false, leaving start
-// unspecified, when the schema publishes no start for element.
-func (s *session) declareStart(start *schemaStart, element schema.ElementID) bool {
-	declaration, ok := s.rt.ElementStart(element, &start.selected)
-	start.element = element
-	start.declaration = startDeclaration{
-		present:  true,
-		block:    declaration.Block,
-		abstract: declaration.Abstract,
-		nillable: declaration.Nillable,
-		fixed:    declaration.Fixed,
-	}
-	start.mode = elementAssessed
-	start.typeOrigin = selectedTypeDefault
-	start.invalid = false
-	return ok
-}
-
-// Root selection must resolve xsi:type before common nil/type assessment.
-// Its origin is consumed during that start and never retained in a frame.
-func rootXSITypeStart(selected schema.TypeStart) schemaStart {
-	return schemaStart{element: schema.NoElement, selected: selected, mode: elementAssessed, typeOrigin: selectedTypeRootXSI}
-}
-
-func wildcardSkippedSchemaStart() schemaStart {
-	return schemaStart{element: schema.NoElement, mode: elementWildcardSkipped}
-}
-
-// startType selects the assessment of the start into the caller-owned start
-// and, for a child, advances the parent: its content model takes the child and
-// a recovered content failure invalidates its assessment.
-func (s *session) startType(rn schema.RuntimeName, attrs []xmlstream.Attr, flags xsiStartAttributeFlags, line, col int, start *schemaStart) error {
-	parent, ok := s.doc.current()
-	if !ok {
-		return s.rootStartType(rn, attrs, line, col, start)
-	}
-	if err := s.acceptChild(parent, rn, flags, line, col, start); err != nil {
-		invalidatesParent := assessmentFailure(err)
-		if recoverErr := s.recover(err); recoverErr != nil {
-			return recoverErr
-		}
-		if invalidatesParent {
-			parent.assessmentInvalid = true
-		}
-	}
-	parent.hasChild = true
-	return nil
-}
-
-// xsiTypeIndex returns the index of the xsi:type attribute, or -1.
-func xsiTypeIndex(attrs []xmlstream.Attr) int {
-	for i := range attrs {
-		if xsiAttributeOf(attrs[i].Name) == xsiTypeAttribute {
-			return i
-		}
-	}
-	return -1
-}
-
-func (s *session) rootStartType(rn schema.RuntimeName, attrs []xmlstream.Attr, line, col int, start *schemaStart) error {
-	if id, ok := s.rt.GlobalElement(rn); ok {
-		if !s.declareStart(start, id) {
-			return xsderrors.InternalInvariant("global element declaration metadata is invalid", nil)
-		}
-		return nil
-	}
-	if i := xsiTypeIndex(attrs); i >= 0 {
-		return s.selectRootXSIType(&attrs[i], start)
-	}
-	err := validation(s.startContext(line, col), xsderrors.CodeValidationRoot, undeclaredRootMessage(xml.Name{Space: rn.Namespace(), Local: rn.Local()}))
-	if recoverErr := s.recover(err); recoverErr != nil {
-		return recoverErr
-	}
-	*start = undeclaredSchemaStart(s.rt.AnyTypeStart())
-	start.invalid = true
-	return nil
-}
-
-func (s *session) selectRootXSIType(attr *xmlstream.Attr, start *schemaStart) error {
-	lexical, err := s.attributeValue(attr)
-	if err != nil {
-		return err
-	}
-	typ, err := resolveXSIType(s.rt, lexical, s.qnameResolver())
-	if err != nil {
-		// The failed hint is consumed here; anyType assesses the root laxly.
-		*start = rootXSITypeStart(s.rt.AnyTypeStart())
-		return s.recoverElementStartAssessment(start, err)
-	}
-	var selected schema.TypeStart
-	if !s.rt.TypeStart(typ, schema.NoElement, &selected) {
-		return xsderrors.InternalInvariant("start type metadata is invalid", nil)
-	}
-	*start = rootXSITypeStart(selected)
-	return nil
-}
-
 // fillSchemaFrame fills f, the zero frame of the element start just
 // committed, in place.
 func (s *session) fillSchemaFrame(f *frame, start *schemaStart, nilled bool) {
@@ -485,4 +433,47 @@ func (s *session) fillSchemaFrame(f *frame, start *schemaStart, nilled bool) {
 	f.nilled = nilled
 	f.nillable = start.declaration.nillable
 	f.assessmentInvalid = start.invalid
+}
+
+// expandedInstancePath selects an expanded {namespace}local path segment for an
+// assessed element whose namespaced name the schema does not know, so its own
+// and its descendants' diagnostics stay unambiguous without prefixes. Known
+// names and skipped wildcard content keep lexical segments.
+func expandedInstancePath(mode elementMode, rn schema.RuntimeName) xmlPathMode {
+	_, known := rn.QName()
+	if mode == elementAssessed && !known && rn.Namespace() != "" {
+		return xmlPathExpanded
+	}
+	return xmlPathLexical
+}
+
+func (s *session) startFrameIdentity(rn schema.RuntimeName, f *frame, line, col int) error {
+	if !s.doc.identity.hasConstraints() {
+		return nil
+	}
+	return s.startConstrainedFrameIdentity(rn, f, line, col)
+}
+
+func (s *session) startConstrainedFrameIdentity(rn schema.RuntimeName, f *frame, line, col int) error {
+	return s.doc.identity.startElement(identityElementStart{
+		name:    rn,
+		element: f.element,
+		mode:    f.mode,
+		context: s.startContext(line, col),
+	})
+}
+
+func (s *session) validateStartAttributes(start *schemaStart, attrs []xmlstream.Attr, line, col int) error {
+	switch start.mode {
+	case elementAssessed:
+		if len(attrs) == 0 && start.selected.EmptyAttributesComplete {
+			return nil
+		}
+		s.doc.identity.beginAttributes()
+		return s.validateAttributes(start.selected.Type, attrs, line, col)
+	case elementWildcardSkipped:
+		return nil
+	default:
+		return xsderrors.InternalInvariant("element assessment mode is invalid", nil)
+	}
 }

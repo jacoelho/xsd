@@ -119,8 +119,10 @@ func (s identitySelection) fieldSlot(field int) int {
 	return int(s.fieldStart) + field
 }
 
-func (s identitySelection) pathString(ctx startContext) string {
-	return ctx.pathStringAtDepth(s.depth)
+// identityError returns an identity diagnostic located on the element sel
+// selected, at the position of ctx.
+func (s identitySelection) identityError(ctx startContext, message string) error {
+	return validation(startContext{path: ctx.pathStringAtDepth(s.depth), line: ctx.line, column: ctx.column}, xsderrors.CodeValidationIdentity, message)
 }
 
 func (s identitySelection) retainedPath(ctx startContext) retainedPath {
@@ -308,9 +310,7 @@ func (s *identityState) captureFields(ctx startContext, rt *schema.Schema, match
 	if err := s.validateFieldMatches(matches); err != nil {
 		return err
 	}
-	var duplicatePath string
-	var duplicateConstraint schema.IdentityConstraintID
-	var duplicateField int
+	duplicate := identityFieldMatch{selection: -1}
 	for _, match := range matches {
 		sel := &s.selections[match.selection]
 		fieldIndex := sel.fieldSlot(match.field)
@@ -322,14 +322,13 @@ func (s *identityState) captureFields(ctx startContext, rt *schema.Schema, match
 			continue
 		}
 		s.scopes[sel.scope].invalid = true
-		if duplicatePath == "" {
-			duplicatePath = sel.pathString(ctx)
-			duplicateConstraint = sel.constraint
-			duplicateField = match.field
+		if duplicate.selection < 0 {
+			duplicate = match
 		}
 	}
-	if duplicatePath != "" {
-		return validation(startContext{path: duplicatePath, line: ctx.line, column: ctx.column}, xsderrors.CodeValidationIdentity, identityFieldMessage(rt, duplicateConstraint, duplicateField, msgIdentityMultipleNodes))
+	if duplicate.selection >= 0 {
+		sel := s.selections[duplicate.selection]
+		return sel.identityError(ctx, identityFieldMessage(rt, sel.constraint, duplicate.field, msgIdentityMultipleNodes))
 	}
 	return nil
 }
@@ -402,8 +401,8 @@ func (s *identityState) rejectFieldsWithoutSimpleValue(ctx startContext, rt *sch
 	if err := s.invalidateFields(matches); err != nil {
 		return err
 	}
-	path := s.selections[matches[0].selection].pathString(ctx)
-	return validation(startContext{path: path, line: ctx.line, column: ctx.column}, xsderrors.CodeValidationIdentity, identityFieldMessage(rt, s.selections[matches[0].selection].constraint, matches[0].field, msgIdentityNoSimpleValue))
+	sel := s.selections[matches[0].selection]
+	return sel.identityError(ctx, identityFieldMessage(rt, sel.constraint, matches[0].field, msgIdentityNoSimpleValue))
 }
 
 // invalidateFields prevents selected field nodes from being reclassified as
@@ -430,8 +429,8 @@ func (s *identityState) validateFieldMatches(matches []identityFieldMatch) error
 			return xsderrors.InternalInvariant("identity field match references invalid selection", nil)
 		}
 		sel := &s.selections[match.selection]
-		if sel.scope < 0 || sel.scope >= len(s.scopes) {
-			return xsderrors.InternalInvariant("identity selection references invalid scope", nil)
+		if _, err := s.selectionScope(*sel); err != nil {
+			return err
 		}
 		if match.field < 0 || match.field >= int(sel.fieldLen) {
 			return xsderrors.InternalInvariant("identity field match references invalid field", nil)
@@ -441,17 +440,19 @@ func (s *identityState) validateFieldMatches(matches []identityFieldMatch) error
 }
 
 func (s *identityState) selectionOwnedAtDepth(sel identitySelection, depth int) (bool, error) {
-	if sel.scope < 0 || sel.scope >= len(s.scopes) {
-		return false, xsderrors.InternalInvariant("identity selection references invalid scope", nil)
+	scope, err := s.selectionScope(sel)
+	if err != nil {
+		return false, err
 	}
-	return s.scopes[sel.scope].depth == depth, nil
+	return scope.depth == depth, nil
 }
 
 func (s *identityState) invalidateSelectionScope(sel identitySelection) error {
-	if sel.scope < 0 || sel.scope >= len(s.scopes) {
-		return xsderrors.InternalInvariant("identity selection references invalid scope", nil)
+	scope, err := s.selectionScope(sel)
+	if err != nil {
+		return err
 	}
-	s.scopes[sel.scope].invalid = true
+	scope.invalid = true
 	return nil
 }
 
@@ -478,7 +479,7 @@ func (s *identityState) finishSelectionWithConstraint(
 	}
 	if disposition == identityFieldsAbsent {
 		if kind == schema.IdentityKey {
-			return validation(startContext{path: sel.pathString(ctx), line: ctx.line, column: ctx.column}, xsderrors.CodeValidationIdentity, missingKeyFieldMessage(rt, sel.constraint, fields))
+			return sel.identityError(ctx, missingKeyFieldMessage(rt, sel.constraint, fields))
 		}
 		return nil
 	}
@@ -568,7 +569,7 @@ func validateIdentityKeyFields(ctx startContext, rt *schema.Schema, kind schema.
 	}
 	for index, field := range fields {
 		if field.nillable {
-			return validation(startContext{path: sel.pathString(ctx), line: ctx.line, column: ctx.column}, xsderrors.CodeValidationIdentity, identityFieldMessage(rt, sel.constraint, index, msgIdentityNillableKey))
+			return sel.identityError(ctx, identityFieldMessage(rt, sel.constraint, index, msgIdentityNillableKey))
 		}
 	}
 	return nil
@@ -585,7 +586,7 @@ func (s *identityState) publishIdentityKey(ctx startContext, rt *schema.Schema, 
 	table := scope.tables[sel.constraint]
 	prev, stored := table[key]
 	if stored && prev.originDepth == scope.depth {
-		return validation(startContext{path: sel.pathString(ctx), line: ctx.line, column: ctx.column}, xsderrors.CodeValidationIdentity, identityDuplicateMessage(rt, sel.constraint, ctx.retainedPathString(prev.path)))
+		return sel.identityError(ctx, identityDuplicateMessage(rt, sel.constraint, ctx.retainedPathString(prev.path)))
 	}
 	// A local row that replaces an inherited one stores no further entry.
 	if !stored {

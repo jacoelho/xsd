@@ -209,6 +209,12 @@ func (s *session) finishValidation() error {
 	return s.result()
 }
 
+func (s *session) checkIDRefs() error {
+	return s.doc.identity.checkIDRefs(&s.doc.xmlDocument, func(err error) error {
+		return s.recover(err)
+	})
+}
+
 // reset rebuilds document state after validate detaches the XML reader.
 // Fields named in the literal recycle bounded capacity; every other documentState
 // field is zeroed by the literal itself, so omitting a field can never leak

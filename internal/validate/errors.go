@@ -15,7 +15,7 @@ import (
 // Message construction belongs here; assessment and recovery stay with their
 // state owners. Call diagnostic formatting only after a check has failed.
 const (
-	elementNotNillableMessage     = "xsi:nil is not allowed because the element declaration is not nillable"
+	msgElementNotNillable         = "xsi:nil is not allowed because the element declaration is not nillable"
 	msgNilledFixed                = "xsi:nil cannot be true because the element has a fixed value"
 	msgNilledContent              = "an element with xsi:nil=\"true\" must have no text or child elements"
 	msgSimpleTypeChild            = "child elements are not allowed because the element has a simple type"
@@ -42,48 +42,6 @@ const (
 
 func validation(ctx startContext, code xsderrors.Code, msg string) error {
 	return xsderrors.WithLocation(ctx.pathString(), ctx.line, ctx.column, xsderrors.New(code, msg, nil))
-}
-
-// unlocated reports whether err is directly a non-internal diagnostic with
-// neither path nor line. errors.Join values are not inspected; a site that
-// joins diagnostics must locate them before joining.
-func unlocated(err error) bool {
-	diagnostic, ok := err.(*xsderrors.Error) //nolint:errorlint // Only a direct diagnostic can be decorated; wrappers and aggregates keep their structure.
-	return ok && diagnostic != nil &&
-		diagnostic.Category() != xsderrors.CategoryInternal &&
-		diagnostic.Path() == "" && diagnostic.Line() == 0
-}
-
-// locatePendingStart locates an unlocated diagnostic on the admitted start
-// that is not committed yet. The path is projected from the document-owned
-// parent path, so diagnostics about the parent's content stay located on the
-// parent by the sites that locate them. mode is the assessment mode selected
-// for the start; the commit renders the same segment from the same mode. A
-// fatal failure that precedes selection passes elementWildcardSkipped and so
-// renders the lexical segment even for an unknown namespaced element that
-// selection would have assessed: an element is expanded only once selected as
-// assessed, and such a failure ends the document, so no later path renders the
-// element.
-func (s *session) locatePendingStart(err error, mode elementMode) error {
-	if !unlocated(err) {
-		return err
-	}
-	location, locationErr := s.reader.StartLocation()
-	if locationErr != nil {
-		return xsderrors.InternalInvariant("element-start diagnostic requires an admitted XML start", locationErr)
-	}
-	namespace, local := s.reader.StartSymbols()
-	rn := s.rt.ResolveSymbols(namespace, local, location.Name.Space, location.Name.Local)
-	return xsderrors.WithLocation(s.doc.pathStringWithChild(location.Name, expandedInstancePath(mode, rn)), location.Line, location.Column, err)
-}
-
-// locateCurrent locates an unlocated diagnostic on the current document path
-// at the given position.
-func (s *session) locateCurrent(err error, line, col int) error {
-	if !unlocated(err) {
-		return err
-	}
-	return xsderrors.WithLocation(s.doc.pathString(), line, col, err)
 }
 
 func invalidAttributeMessage(name schema.RuntimeName) string {
@@ -115,6 +73,15 @@ func optionNegativeMessage(name string, actual int64) string {
 }
 func limitMessage(name, option string, observed, configured int64) string {
 	return name + " limit exceeded: " + strconv.FormatInt(observed, 10) + " exceeds " + option + "=" + strconv.FormatInt(configured, 10)
+}
+
+type validationIssue struct {
+	code    xsderrors.Code
+	message string
+}
+
+func (i validationIssue) present() bool {
+	return i.code != ""
 }
 
 func unexpectedChildIssue(name schema.RuntimeName) validationIssue {
@@ -273,7 +240,7 @@ func elementStartDiagnosticIssue(rt *schema.Schema, start *schemaStart, startIss
 	case abstractTypeIssue:
 		return validationIssue{code: xsderrors.CodeValidationType, message: "complex type " + typeDiagnosticLabel(rt, start.selected.Type) + " is abstract; use a concrete derived xsi:type"}
 	case notNillableIssue:
-		issue.message = elementNotNillableMessage
+		issue.message = msgElementNotNillable
 	case nilledFixedIssue:
 		issue.message = msgNilledFixed
 	case noElementStartIssue:
