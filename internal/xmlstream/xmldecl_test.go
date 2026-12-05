@@ -314,3 +314,40 @@ func TestReaderRejectsXMLDeclarationAfterComment(t *testing.T) {
 		}
 	}
 }
+
+func TestXMLDeclarationFailsAtItsFirstImpossibleByte(t *testing.T) {
+	t.Parallel()
+	past := strings.Repeat("a", 4096)
+	for _, test := range []struct {
+		name        string
+		input       string
+		column      int
+		unsupported bool
+	}{
+		{name: "missing question mark", input: "<?xml version=\"1.0\"><r>" + past + "</r>", column: 20},
+		{name: "markup inside", input: "<?xml version=\"1.0\" <r>" + past + "</r>", column: 21},
+		{name: "unsupported version before the defect", input: "<?xml version=\"1.1\"><r>" + past + "</r>", column: 20, unsupported: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			var reader Reader
+			defer reader.Detach()
+			err := reader.Reset(strings.NewReader(test.input), Config{Limits: Limits{MaxTokenBytes: 1024}})
+			if err == nil {
+				err = drainReader(&reader)
+			}
+			if err == nil {
+				t.Fatal("reader accepted an XML declaration without its '?>'")
+			}
+			if limit, ok := LimitOf(err); ok {
+				t.Errorf("LimitOf(%v) = %v; want a declaration error", err, limit)
+			}
+			if _, ok := UnsupportedFeatureOf(err); ok != test.unsupported {
+				t.Errorf("UnsupportedFeatureOf(%v) = %t, want %t", err, ok, test.unsupported)
+			}
+			if line, column := reader.ErrorPos(err); line != 1 || column != test.column {
+				t.Errorf("ErrorPos(%v) = %d:%d, want 1:%d", err, line, column, test.column)
+			}
+		})
+	}
+}

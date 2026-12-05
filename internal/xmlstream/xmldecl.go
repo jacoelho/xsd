@@ -137,15 +137,35 @@ func (p *parser) readXMLDeclTextByte(dst *[]byte, pendingQuestion *bool) (bool, 
 		}
 		*pendingQuestion = false
 	}
-	switch b {
-	case '?':
+	switch {
+	case b == '?':
 		*pendingQuestion = true
 		return false, nil
-	case '\r':
+	case b == '\r':
 		return false, p.appendNormalizedLineFeed(dst)
+	case !continuesXMLDecl(b):
+		return false, xmlDeclEndedEarly(*dst)
 	default:
 		return false, p.appendTokenByte(dst, b)
 	}
+}
+
+// continuesXMLDecl reports whether b can be in an XML declaration before its
+// '?>': whitespace, '=', a quote, or a byte of a pseudo-attribute name or value,
+// all of which are ASCII name characters (XML 1.0 [23]-[32], [80]-[81]).
+func continuesXMLDecl(b byte) bool {
+	return b == '=' || b == '"' || b == '\'' || lex.IsXMLWhitespaceByte(b) || lex.IsASCIIXMLNameChar(b)
+}
+
+// xmlDeclEndedEarly reports a declaration that holds a byte no declaration
+// holds. A version or encoding the bytes before it already reject as
+// unsupported keeps that classification, as the first defect in document order.
+func xmlDeclEndedEarly(read []byte) error {
+	err := validateXMLDeclContent(read)
+	if _, unsupported := UnsupportedFeatureOf(err); unsupported {
+		return err
+	}
+	return errInvalidXMLDeclaration
 }
 
 var errInvalidXMLDeclaration = errors.New("invalid XML declaration")
