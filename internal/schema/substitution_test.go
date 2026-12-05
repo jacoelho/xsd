@@ -311,12 +311,13 @@ func TestBuildSubstitutionTableRejectsInvalidDirectEdgeBeforeEffectiveFiltering(
 		anyType: 0,
 		complex: []complexTypeDerivation{
 			{Kind: derivationKindNone},
-			{Kind: derivationKindNone},
+			{Base: complexRef(0), Kind: derivationKindRestriction},
+			{Base: complexRef(0), Kind: derivationKindRestriction},
 		},
 	}
 	elements := []elementDecl{
-		{Name: qnames["head"], Type: complexRef(0), SubstitutionGroupAffiliation: NoElement, Block: DerivationSubstitution},
-		{Name: qnames["member"], Type: complexRef(1), SubstitutionGroupAffiliation: 0, Abstract: true},
+		{Name: qnames["head"], Type: complexRef(1), SubstitutionGroupAffiliation: NoElement, Block: DerivationSubstitution},
+		{Name: qnames["member"], Type: complexRef(2), SubstitutionGroupAffiliation: 0, Abstract: true},
 	}
 	_, err := buildSubstitutionTable(rt.build(), &names, elements, substitutionGlobals(elements), 1, unboundedTypeDerivationWork)
 	if err == nil || !strings.Contains(err.Error(), "member is not allowed by head") {
@@ -475,11 +476,12 @@ func TestValidateSubstitutionEdgeMembership(t *testing.T) {
 		anyType: 0,
 		complex: []complexTypeDerivation{
 			{Kind: derivationKindNone},
-			{Base: complexRef(0), Kind: derivationKindExtension},
-			{Kind: derivationKindNone},
+			{Base: complexRef(0), Kind: derivationKindRestriction},
+			{Base: complexRef(1), Kind: derivationKindExtension},
+			{Base: complexRef(0), Kind: derivationKindRestriction},
 		},
 	}
-	elements := []elementDecl{{Type: complexRef(0)}, {Type: complexRef(1)}}
+	elements := []elementDecl{{Type: complexRef(1)}, {Type: complexRef(2)}}
 	if _, err := validateSubstitutionEdge(rt.build(), elements, 1, 0, new(unionMemberWalk), unboundedTypeDerivationWork); err != nil {
 		t.Fatalf("derived member rejected: %v", err)
 	}
@@ -492,8 +494,8 @@ func TestValidateSubstitutionEdgeMembership(t *testing.T) {
 	if !ok || !errors.Is(membership.Cause, errSubstitutionMemberTypeExcludedDerivation) || membership.Member != 1 || membership.Head != 0 {
 		t.Fatalf("final error = %#v, want excluded derivation for member1/head0", err)
 	}
-	elements[0] = elementDecl{Type: complexRef(0)}
-	elements[1] = elementDecl{Type: complexRef(2)}
+	elements[0] = elementDecl{Type: complexRef(1)}
+	elements[1] = elementDecl{Type: complexRef(3)}
 	_, err = validateSubstitutionEdge(rt.build(), elements, 1, 0, new(unionMemberWalk), unboundedTypeDerivationWork)
 	if !errors.Is(err, errSubstitutionMemberTypeNotDerived) {
 		t.Fatalf("unrelated error = %v", err)

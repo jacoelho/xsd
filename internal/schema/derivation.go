@@ -380,7 +380,10 @@ func deriveTypeMask(
 		return DerivationRestriction, true, nil
 	}
 	baseID, isComplex := base.complexID()
-	if !ok || !isComplex {
+	if !isComplex {
+		return 0, false, xsderrors.InternalInvariant("type derivation base is neither simple nor complex", nil)
+	}
+	if !ok {
 		return 0, false, nil
 	}
 	return complexTypeDerivationMask(rt, derivedID, baseID, work)
@@ -613,9 +616,12 @@ func substitutionTypeBlocks(rt *schemaBuild, derived, base TypeID, work func(int
 }
 
 func baseSubstitutionTypeBlock(rt *schemaBuild, base TypeID) (DerivationMask, error) {
+	if base.isSimple() {
+		return 0, nil
+	}
 	baseID, ok := base.complexID()
 	if !ok {
-		return 0, nil
+		return 0, xsderrors.InternalInvariant("substitution type derivation base is neither simple nor complex", nil)
 	}
 	baseType, ok := rt.ComplexTypeDerivation(baseID)
 	if !ok {
@@ -744,7 +750,7 @@ func nextComplexAnyTypeDerivation(
 	}
 	parent, ok := typ.Base.complexID()
 	if !ok {
-		return complexAnyTypeDerivationStep{}, nil
+		return complexAnyTypeDerivationStep{}, xsderrors.InternalInvariant("complex type other than anyType has no base type", nil)
 	}
 	step.next = parent
 	return step, nil
@@ -1142,9 +1148,12 @@ func complexParentDerivation(
 	if !ok {
 		return complexParentDerivationStep{}, false, xsderrors.InternalInvariant("complex type derivation references invalid type", nil)
 	}
+	if derived == rt.AnyType || typ.Base.isSimple() {
+		return complexParentDerivationStep{}, false, nil
+	}
 	parent, ok := typ.Base.complexID()
 	if !ok {
-		return complexParentDerivationStep{}, false, nil
+		return complexParentDerivationStep{}, false, xsderrors.InternalInvariant("complex type other than anyType has no base type", nil)
 	}
 	return complexParentDerivationStep{parent: parent, mask: derivationKindMask(typ.Kind)}, true, nil
 }

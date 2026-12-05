@@ -617,14 +617,6 @@ func TestContentModelRuleDecidersReportCorruptTablesAsInternalInvariant(t *testi
 		"restriction of a wildcard by a particle of unknown kind": func() error {
 			return restrictionOf(nil).compareParticleRestriction(wildcardParticle(0, one), unknownParticle)
 		},
-		"equivalence of wildcards outside the table": func() error {
-			_, err := automatonCompiler(nil).wildcardEquivalentOverlap(wildcardParticle(0, one), wildcardParticle(1, one))
-			return err
-		},
-		"sequence of wildcards outside the table": func() error {
-			_, err := automatonCompiler(nil).sequenceHasWildcardEquivalentOverlap(contentModelNode{Kind: modelSequence, Occurs: one, Particles: []contentParticle{wildcardParticle(0, many), wildcardParticle(1, one)}})
-			return err
-		},
 		"choice-without-branches test of a model outside the table": func() error {
 			_, _, err := automatonCompiler(nil).choiceWithoutBranches(modelParticle(0, one))
 			return err

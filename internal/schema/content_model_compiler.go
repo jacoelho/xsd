@@ -97,9 +97,8 @@ func (u *contentModelUPACheck) checkModel(id contentModelID, typ complexTypeLabe
 // checkContentModelUPA checks the Unique Particle Attribution of the model id
 // directly, reading nested groups as declared. It leaves to the row checks of
 // the table compileContentModel builds a model that reaches a repeated choice
-// with a non-unit particle (modelNeedsRuntimeSplitSeen) and a sequence with a
-// wildcard-equivalent overlap (sequenceHasWildcardEquivalentOverlap): the rows
-// of a direct table (directSequenceCompilation.checkRowsUPA for a sequence,
+// with a non-unit particle (modelNeedsRuntimeSplitSeen): the rows of a direct
+// table (directSequenceCompilation.checkRowsUPA for a sequence,
 // checkCompiledRowsUPA for a choice), or the source rows (checkUPA) and
 // determinized rows (checkSharedTermUPA) of an automaton. Those row checks run
 // on every other compiled model too. Every check compares positions, not
@@ -114,10 +113,6 @@ func (c *contentModelCompiler) checkContentModelUPA(id contentModelID, seen []ui
 	}
 	needsSplit, err := c.modelNeedsRuntimeSplitSeen(id, occurrence{Min: 1, Max: 1}, seen, tag)
 	if err != nil || needsSplit {
-		return err
-	}
-	wildcardOverlap, err := c.sequenceHasWildcardEquivalentOverlap(model)
-	if err != nil || wildcardOverlap {
 		return err
 	}
 	return c.checkDirectUPA(model)
@@ -257,79 +252,6 @@ func (c *contentModelCompiler) checkSequenceContinuation(candidate, next content
 		return !emptiable, err
 	}
 	return false, c.upaError(particles)
-}
-
-// sequenceHasWildcardEquivalentOverlap reports whether a wildcard that can
-// continue a member of the sequence model meets a following member that is a
-// wildcard with the same namespaces. Only a wildcard candidate can meet one,
-// so the pass reads only the wildcards among each member's continuations.
-func (c *contentModelCompiler) sequenceHasWildcardEquivalentOverlap(model contentModelNode) (bool, error) {
-	if model.Kind != modelSequence {
-		return false, nil
-	}
-	for i := range len(model.Particles) - 1 {
-		sets, err := c.analysis.ParticleWildcardContinuations(model.Particles, i)
-		if err != nil {
-			return false, err
-		}
-		overlap, err := c.wildcardContinuationOverlaps(sets, model.Particles[i+1:])
-		if err != nil || overlap {
-			return overlap, err
-		}
-	}
-	return false, nil
-}
-
-func (c *contentModelCompiler) wildcardContinuationOverlaps(sets continuationSets, following []contentParticle) (bool, error) {
-	for _, wildcards := range sets {
-		overlap, err := c.wildcardCandidatesOverlap(wildcards, following)
-		if err != nil || overlap {
-			return overlap, err
-		}
-	}
-	return false, nil
-}
-
-func (c *contentModelCompiler) wildcardCandidatesOverlap(wildcards, following []contentParticle) (bool, error) {
-	if err := c.work.spend(len(wildcards)); err != nil {
-		return false, err
-	}
-	for _, candidate := range wildcards {
-		overlap, err := c.wildcardCandidateOverlaps(following, candidate)
-		if err != nil || overlap {
-			return overlap, err
-		}
-	}
-	return false, nil
-}
-
-func (c *contentModelCompiler) wildcardCandidateOverlaps(following []contentParticle, candidate contentParticle) (bool, error) {
-	for _, next := range following {
-		if err := c.work.spend(1); err != nil {
-			return false, err
-		}
-		overlap, err := c.wildcardEquivalentOverlap(candidate, next)
-		if err != nil || overlap {
-			return overlap, err
-		}
-		emptiable, err := c.analysis.ParticleEmptiable(next)
-		if err != nil || !emptiable {
-			return false, err
-		}
-	}
-	return false, nil
-}
-
-func (c *contentModelCompiler) wildcardEquivalentOverlap(a, b contentParticle) (bool, error) {
-	if a.Kind != particleWildcard || b.Kind != particleWildcard {
-		return false, nil
-	}
-	wa, aOK := wildcardByID(c.rt.Wildcards, a.Wildcard)
-	wb, bOK := wildcardByID(c.rt.Wildcards, b.Wildcard)
-	if !aOK || !bOK {
-		return false, xsderrors.InternalInvariant("content model wildcard equivalence references missing wildcard", nil)
-	}
-	return wildcardNamespaceEqual(wa, wb, c.work.spend)
 }
 
 func (c *contentModelCompiler) compileContentModel(id contentModelID) (compiledModel, error) {

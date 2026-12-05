@@ -24,8 +24,6 @@ type contentModelAnalysis struct {
 	starts   map[contentModelID]modelStartSet
 	termless map[contentModelID]termlessFact
 
-	wildcards map[contentModelID]modelWildcards
-
 	// heads holds, by element, the charged name of each element without
 	// substitution members; such elements get no names entry.
 	heads []acceptedHead

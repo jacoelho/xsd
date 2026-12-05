@@ -131,11 +131,8 @@ func retainedAncestorAttributeUses(rt *schemaBuild, base TypeID) ([]attributeUse
 	current := base
 	restricted := false
 	for range len(rt.ComplexTypes) {
-		id, ok := derivedComplexType(rt, current)
-		if !ok {
-			return nil, nil
-		}
-		if err := rt.typeWork.spend(1); err != nil {
+		id, derived, err := derivedComplexType(rt, current)
+		if err != nil || !derived {
 			return nil, err
 		}
 		// Base references are admitted before derivation checks.
@@ -153,11 +150,17 @@ func retainedAncestorAttributeUses(rt *schemaBuild, base TypeID) ([]attributeUse
 	return nil, newBuildDefect("extension ancestry contains a cycle")
 }
 
-// derivedComplexType returns the complex type t names unless t is a simple
-// type or anyType.
-func derivedComplexType(rt *schemaBuild, t TypeID) (complexTypeID, bool) {
-	id, isComplex := t.complexID()
-	return id, isComplex && id != rt.AnyType
+// derivedComplexType returns the complex type t names, charging one type step,
+// unless t is a simple type or anyType.
+func derivedComplexType(rt *schemaBuild, t TypeID) (complexTypeID, bool, error) {
+	if t.isSimple() || t == complexRef(rt.AnyType) {
+		return 0, false, nil
+	}
+	id, ok := t.complexID()
+	if !ok {
+		return 0, false, newBuildDefect("extension ancestry reaches a type without a base")
+	}
+	return id, true, rt.typeWork.spend(1)
 }
 
 func validateRetainedAncestorAttributes(rt *schemaBuild, retained []attributeUse, derivedID attributeUseSetID) error {
