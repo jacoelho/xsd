@@ -246,10 +246,9 @@ func (n *runNames) add(name QName, pos uint32) bool {
 	return true
 }
 
-// holdsNoRepeat reports whether a row's window holds no name twice. A row's
-// window starts at the run position its first edge's target follows.
+// holdsNoRepeat reports whether a row's window holds no name twice.
 func (n *runNames) holdsNoRepeat(row *compiledModelRowRead) bool {
-	start := row.Edges[0].To - 1
+	start := row.runWindowStart()
 	return uint64(n.nextRepeat[start]) >= uint64(start)+uint64(len(row.Edges))
 }
 
