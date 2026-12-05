@@ -99,8 +99,7 @@ func (p *Program) typeDef(id TypeID) (*typeDef, bool) {
 }
 
 // recordedTypeDef returns the definition of id, a type the program recorded
-// as the base, list item or union member of a type it holds, a type the spec
-// of Complete names once admitCoreDependencies admitted it, or the type under
+// as the base, list item or union member of a type it holds, or the type under
 // evaluation after a lookup admitted it. Complete commits a type only after the
 // types it names, Truncate removes no type a remaining type names, and
 // SealKeeping keeps every type a kept type names, so the definition exists and
@@ -112,32 +111,52 @@ func (p *Program) recordedTypeDef(id TypeID) *typeDef {
 	return &p.types[id-BuiltinTypeCount]
 }
 
-// definition returns the definition spec describes. A list or union is a
+// admittedSpec is a TypeSpec whose types Complete admitted
+// (admitCoreDependencies): it holds the definitions the completed type is
+// built from, so the later steps of Complete read definitions and look up no
+// type ID.
+type admittedSpec struct {
+	// base is the definition of spec.Base, or anySimpleType for a list or a
+	// union.
+	base *typeDef
+	// item is the list item of the completed type, spec.ListItem or the item
+	// of base, and nil when the type is not a list.
+	item *typeDef
+	// firstMember is the first union member of the completed type, of
+	// spec.Union or of base, and nil when the type is not a union.
+	firstMember *typeDef
+	spec        TypeSpec
+	// carriers and needsQName are what the completed type takes from its
+	// base, list item or union members.
+	carriers   identityCarriers
+	needsQName bool
+	depth      uint16
+}
+
+// definition returns the definition the spec describes. A list or union is a
 // restriction of anySimpleType that chooses its variety; any other
 // restriction keeps the value structure of its base and shares its base's
 // union members, which no type writes once it is committed. A restriction
-// reads its base alone, never the members it shares. Complete admitted every
-// type spec names (admitCoreDependencies) before it calls definition.
-func (p *Program) definition(spec TypeSpec) typeDef {
+// reads its base alone, never the members it shares.
+func (a *admittedSpec) definition() typeDef {
+	spec := a.spec
 	var d typeDef
 	switch {
 	case spec.ListItem != NoType:
 		d = typeDef{variety: List, primitive: primitiveString, whitespace: WhitespaceCollapse, base: AnySimpleTypeID, listItem: spec.ListItem}
-		p.constituentFacts(&d, spec.ListItem)
 	case len(spec.Union) != 0:
 		d = typeDef{
 			variety: Union, primitive: primitiveString, whitespace: WhitespaceCollapse,
 			base: AnySimpleTypeID, listItem: NoType, union: slices.Clone(spec.Union),
 		}
-		p.constituentFacts(&d, spec.Union...)
 	default:
-		base := p.recordedTypeDef(spec.Base)
+		base := a.base
 		d = typeDef{
 			variety: base.variety, primitive: base.primitive, whitespace: base.whitespace, builtin: base.builtin,
 			base: spec.Base, listItem: base.listItem, union: base.union,
-			carriers: base.carriers, needsQName: base.needsQName,
 		}
 	}
+	d.carriers, d.needsQName, d.dependencyDepth = a.carriers, a.needsQName, a.depth
 	if spec.Facets.Whitespace.Present {
 		d.whitespace = spec.Facets.Whitespace.Mode
 	}
@@ -155,15 +174,12 @@ const (
 	carriesIDREF
 )
 
-// constituentFacts gives d, a list or union, what it takes from the item or
-// member types it is built from: the identity it carries, and whether
-// evaluating it needs a QName resolver. It reads only these direct
-// dependencies: admission completes item and member types before their
-// dependents, so each already holds its own transitive result.
-func (p *Program) constituentFacts(d *typeDef, constituents ...TypeID) {
-	for _, id := range constituents {
-		t := p.recordedTypeDef(id)
-		d.carriers |= t.carriers
-		d.needsQName = d.needsQName || t.needsQName
-	}
+// addConstituent gives a list or union what it takes from t, its item or a
+// member: the identity t carries, and whether evaluating t needs a QName
+// resolver. It reads only this direct dependency: admission completes item and
+// member types before their dependents, so each already holds its own
+// transitive result.
+func (a *admittedSpec) addConstituent(t *typeDef) {
+	a.carriers |= t.carriers
+	a.needsQName = a.needsQName || t.needsQName
 }

@@ -274,7 +274,7 @@ func (b *Builder) ReserveCapacity(userTypes int) error {
 // reserved, where it is unavailable to lookups and may be completed again, and
 // no storage is charged.
 func (b *Builder) Complete(id TypeID, spec TypeSpec) error {
-	i, depth, err := b.prepareType(id, spec)
+	i, admitted, err := b.prepareType(id, spec)
 	if err != nil {
 		return err
 	}
@@ -282,15 +282,14 @@ func (b *Builder) Complete(id TypeID, spec TypeSpec) error {
 	if err != nil {
 		return err
 	}
-	d := b.program.definition(spec)
+	d := admitted.definition()
 	if d.variety == Atomic && d.carriers == carriesID|carriesIDREF {
 		return ErrMetadata
 	}
-	d.dependencyDepth = depth
-	if err := b.program.compileFacets(&d, spec.Facets); err != nil {
+	if err := compileFacets(&d, &admitted, b.program.namespaces); err != nil {
 		return err
 	}
-	d.inputs = inputRequirements(&d, b.program.readsBorrowedText(&d))
+	d.inputs = inputRequirements(&d, readsBorrowedText(&d, admitted.firstMember))
 	if len(spec.Facets.Patterns) != 0 && b.scratch == nil {
 		b.scratch = new(Scratch)
 	}
@@ -326,21 +325,21 @@ func (b *Builder) recordForwardReferences(id TypeID, t *typeDef) {
 	}
 }
 
-// prepareType returns the slot of reserved type id and the dependency depth
-// of spec.
-func (b *Builder) prepareType(id TypeID, spec TypeSpec) (slot int, depth uint16, err error) {
+// prepareType returns the slot of reserved type id and spec with the types it
+// names admitted.
+func (b *Builder) prepareType(id TypeID, spec TypeSpec) (slot int, admitted admittedSpec, err error) {
 	slot, err = b.reservedTypeIndex(id)
 	if err != nil {
-		return 0, 0, err
+		return 0, admittedSpec{}, err
 	}
 	if !validTypeSpecForm(spec) || !validFacetSpec(spec.Facets) || !b.admittedLiterals(spec) {
-		return 0, 0, ErrMetadata
+		return 0, admittedSpec{}, ErrMetadata
 	}
-	depth, err = b.admitCoreDependencies(spec)
+	admitted, err = b.admitCoreDependencies(spec)
 	if err != nil {
-		return 0, 0, err
+		return 0, admittedSpec{}, err
 	}
-	return slot, depth, nil
+	return slot, admitted, nil
 }
 
 // constructionLimits returns the limits of every builder evaluation, all
@@ -369,45 +368,91 @@ func (b *Builder) reservedTypeIndex(id TypeID) (int, error) {
 	return i, nil
 }
 
-// Admit all core references before checking depth: a later malformed member
-// takes metadata-error priority over an earlier deep member. A self reference
-// fails as metadata because the slot is still reserved.
-func (b *Builder) admitCoreDependencies(spec TypeSpec) (uint16, error) {
-	depth, err := b.coreReferenceDepth(spec.Base)
+// admitCoreDependencies looks up every type spec names, a form
+// validTypeSpecForm admitted, and the list item and first union member a
+// restriction takes from its base, and returns their definitions. It is the
+// only step of Complete that looks up a type ID. Admit all core references
+// before checking depth: a later malformed member takes metadata-error
+// priority over an earlier deep member. A self reference fails as metadata
+// because the slot is still reserved.
+func (b *Builder) admitCoreDependencies(spec TypeSpec) (admittedSpec, error) {
+	a := admittedSpec{spec: spec, base: &builtinDefinitions[AnySimpleTypeID]}
+	var err error
+	switch {
+	case spec.ListItem != NoType:
+		err = b.admitListItem(&a)
+	case len(spec.Union) != 0:
+		err = b.admitUnionMembers(&a)
+	default:
+		err = b.admitBase(&a)
+	}
 	if err != nil {
-		return 0, err
+		return admittedSpec{}, err
 	}
-	itemDepth, err := b.coreReferenceDepth(spec.ListItem)
-	if err != nil {
-		return 0, err
+	if a.depth >= b.maxDepth {
+		return admittedSpec{}, ErrDepthLimit
 	}
-	depth = max(depth, itemDepth)
-	for _, member := range spec.Union {
-		if member == NoType {
-			return 0, ErrMetadata
-		}
-		memberDepth, err := b.coreReferenceDepth(member)
-		if err != nil {
-			return 0, err
-		}
-		depth = max(depth, memberDepth)
-	}
-	if depth >= b.maxDepth {
-		return 0, ErrDepthLimit
-	}
-	return depth, nil
+	return a, nil
 }
 
-func (b *Builder) coreReferenceDepth(ref TypeID) (uint16, error) {
-	if ref == NoType || ref < BuiltinTypeCount {
-		return 0, nil
+func (b *Builder) admitListItem(a *admittedSpec) error {
+	item, depth, err := b.admitReference(a.spec.ListItem)
+	if err != nil {
+		return err
+	}
+	a.item, a.depth = item, depth
+	a.addConstituent(item)
+	return nil
+}
+
+func (b *Builder) admitUnionMembers(a *admittedSpec) error {
+	for _, member := range a.spec.Union {
+		if member == NoType {
+			return ErrMetadata
+		}
+		t, depth, err := b.admitReference(member)
+		if err != nil {
+			return err
+		}
+		if a.firstMember == nil {
+			a.firstMember = t
+		}
+		a.depth = max(a.depth, depth)
+		a.addConstituent(t)
+	}
+	return nil
+}
+
+// admitBase admits the base of a restriction, and the list item and first
+// union member the restriction shares with it.
+func (b *Builder) admitBase(a *admittedSpec) error {
+	base, depth, err := b.admitReference(a.spec.Base)
+	if err != nil {
+		return err
+	}
+	a.base, a.depth = base, depth
+	a.carriers, a.needsQName = base.carriers, base.needsQName
+	if base.listItem != NoType {
+		a.item = b.program.recordedTypeDef(base.listItem)
+	}
+	if len(base.union) != 0 {
+		a.firstMember = b.program.recordedTypeDef(base.union[0])
+	}
+	return nil
+}
+
+// admitReference returns the definition of ref, a committed type, and the
+// dependency depth a type naming it reaches.
+func (b *Builder) admitReference(ref TypeID) (*typeDef, uint16, error) {
+	if ref < BuiltinTypeCount {
+		return &builtinDefinitions[ref], 0, nil
 	}
 	t, ok := b.program.typeDef(ref)
 	if !ok {
-		return 0, ErrMetadata
+		return nil, 0, ErrMetadata
 	}
 	// Visible depths are below maxDepth, so adding one fits uint16.
-	return t.dependencyDepth + 1, nil
+	return t, t.dependencyDepth + 1, nil
 }
 
 func (b *Builder) completeStorage(spec TypeSpec) (uint64, error) {

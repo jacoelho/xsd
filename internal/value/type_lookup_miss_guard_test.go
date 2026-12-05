@@ -33,6 +33,50 @@ var toleratedTypeLookupMisses = map[string]string{
 // function with no such read fails as stale.
 func TestTypeLookupMissesAreReported(t *testing.T) {
 	t.Parallel()
+	fset, files, info := parseValuePackage(t)
+	seen := make(map[string]bool)
+	for _, miss := range toleratedLookupMisses(fset, files, info) {
+		seen[miss.function] = true
+		if _, listed := toleratedTypeLookupMisses[miss.function]; !listed {
+			t.Errorf("%s: %s %s; read a type the program recorded with recordedTypeDef, report the miss of a caller's ID, or list the function in toleratedTypeLookupMisses with the contract that permits the miss", miss.position, miss.function, miss.reason)
+		}
+	}
+	for name := range toleratedTypeLookupMisses {
+		if !seen[name] {
+			t.Errorf("%s is listed in toleratedTypeLookupMisses but tolerates no type lookup miss", name)
+		}
+	}
+}
+
+// completeTypeAdmission lists the steps of Builder.Complete that look up a
+// type ID, each with the reason; the guard does not follow their calls.
+var completeTypeAdmission = map[string]string{
+	"value.Builder.admitCoreDependencies": "admission: resolves the types the spec names, and the list item and first union member of its base, into the admittedSpec the later steps read",
+}
+
+// TestCompleteLooksUpTypesOnlyInAdmission rejects, in the non-test files of
+// internal/value, a type lookup (a call of a function that takes a TypeID and
+// returns a *typeDef) in a function Builder.Complete reaches through calls or
+// function values, other than through a step listed in
+// completeTypeAdmission. A later step reads the definitions admission returned,
+// so it has no miss to answer; a listed step Complete does not reach fails as
+// stale.
+func TestCompleteLooksUpTypesOnlyInAdmission(t *testing.T) {
+	t.Parallel()
+	fset, files, info := parseValuePackage(t)
+	lookups, reached := completeStageLookups(fset, files, info, "Builder.Complete", completeTypeAdmission)
+	for _, lookup := range lookups {
+		t.Errorf("%s; look the type up in admitCoreDependencies and pass its definition in the admittedSpec", lookup)
+	}
+	for name := range completeTypeAdmission {
+		if !reached[name] {
+			t.Errorf("%s is listed in completeTypeAdmission but Builder.Complete does not reach it", name)
+		}
+	}
+}
+
+func parseValuePackage(t *testing.T) (*token.FileSet, []*ast.File, *types.Info) {
+	t.Helper()
 	fset := token.NewFileSet()
 	pkg, err := build.ImportDir(".", 0)
 	if err != nil {
@@ -50,17 +94,179 @@ func TestTypeLookupMissesAreReported(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	seen := make(map[string]bool)
-	for _, miss := range toleratedLookupMisses(fset, files, info) {
-		seen[miss.function] = true
-		if _, listed := toleratedTypeLookupMisses[miss.function]; !listed {
-			t.Errorf("%s: %s %s; read a type the program recorded with recordedTypeDef, report the miss of a caller's ID, or list the function in toleratedTypeLookupMisses with the contract that permits the miss", miss.position, miss.function, miss.reason)
+	return fset, files, info
+}
+
+// completeStageLookups returns the type lookups in the functions root reaches,
+// not following the functions admission lists, and the listed functions root
+// reaches.
+func completeStageLookups(fset *token.FileSet, files []*ast.File, info *types.Info, root string, admission map[string]string) (lookups []string, reachedAdmission map[string]bool) {
+	decls := make(map[*types.Func]*ast.FuncDecl)
+	names := make(map[*types.Func]string)
+	var start *types.Func
+	for _, file := range files {
+		for _, decl := range file.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok || fn.Body == nil {
+				continue
+			}
+			object, ok := info.Defs[fn.Name].(*types.Func)
+			if !ok {
+				continue
+			}
+			decls[object] = fn
+			names[object] = file.Name.Name + "." + lookupFunctionName(fn)
+			if lookupFunctionName(fn) == root {
+				start = object
+			}
 		}
 	}
-	for name := range toleratedTypeLookupMisses {
-		if !seen[name] {
-			t.Errorf("%s is listed in toleratedTypeLookupMisses but tolerates no type lookup miss", name)
+	reachedAdmission = make(map[string]bool)
+	if start == nil {
+		return []string{root + " is not declared"}, reachedAdmission
+	}
+	seen := map[*types.Func]bool{start: true}
+	queue := []*types.Func{start}
+	for len(queue) != 0 {
+		caller := queue[0]
+		queue = queue[1:]
+		ast.Inspect(decls[caller].Body, func(n ast.Node) bool {
+			ident, ok := n.(*ast.Ident)
+			if !ok {
+				return true
+			}
+			callee, ok := info.Uses[ident].(*types.Func)
+			if !ok {
+				return true
+			}
+			callee = callee.Origin()
+			if _, declared := decls[callee]; !declared {
+				return true
+			}
+			if _, listed := admission[names[callee]]; listed {
+				reachedAdmission[names[callee]] = true
+				return true
+			}
+			if isTypeLookupFunc(callee) {
+				lookups = append(lookups, fmt.Sprintf("%s: %s looks up a type with %s on a path from %s", fset.Position(ident.Pos()), names[caller], callee.Name(), root))
+				return true
+			}
+			if !seen[callee] {
+				seen[callee] = true
+				queue = append(queue, callee)
+			}
+			return true
+		})
+	}
+	return lookups, reachedAdmission
+}
+
+// isTypeLookupFunc reports whether fn takes a TypeID and returns a *typeDef
+// first.
+func isTypeLookupFunc(fn *types.Func) bool {
+	signature, ok := fn.Type().(*types.Signature)
+	if !ok || signature.Results().Len() == 0 {
+		return false
+	}
+	pointer, ok := signature.Results().At(0).Type().(*types.Pointer)
+	if !ok {
+		return false
+	}
+	if named, ok := pointer.Elem().(*types.Named); !ok || named.Obj().Name() != "typeDef" {
+		return false
+	}
+	for param := range signature.Params().Variables() {
+		if named, ok := param.Type().(*types.Named); ok && named.Obj().Name() == "TypeID" {
+			return true
 		}
+	}
+	return false
+}
+
+const completeStageLookupFixture = `package fixture
+
+import "errors"
+
+type TypeID int
+
+type typeDef struct{ base TypeID }
+
+type program struct{ types []typeDef }
+
+func (p *program) typeDef(id TypeID) (*typeDef, bool) {
+	if int(id) >= len(p.types) {
+		return nil, false
+	}
+	return &p.types[id], true
+}
+
+func (p *program) recordedTypeDef(id TypeID) *typeDef { return &p.types[id] }
+
+type Builder struct{ program *program }
+
+var errMetadata = errors.New("metadata")
+
+func (b *Builder) Complete(id TypeID) error {
+	base, err := b.admit(id)
+	if err != nil {
+		return err
+	}
+	b.stage(base)
+	run := b.byValue
+	run(base.base)
+	return nil
+}
+
+func (b *Builder) admit(id TypeID) (*typeDef, error) {
+	t, ok := b.program.typeDef(id)
+	if !ok {
+		return nil, errMetadata
+	}
+	return t, nil
+}
+
+func (b *Builder) stage(base *typeDef) {
+	b.nested(base.base)
+}
+
+func (b *Builder) nested(id TypeID) {
+	if _, ok := b.program.typeDef(id); !ok {
+		panic("miss")
+	}
+}
+
+func (b *Builder) byValue(id TypeID) {
+	_ = b.program.recordedTypeDef(id)
+}
+
+func (b *Builder) Validate(id TypeID) *typeDef {
+	return b.program.recordedTypeDef(id)
+}
+`
+
+func TestCompleteStageLookupsReportsLookupsOutsideAdmission(t *testing.T) {
+	t.Parallel()
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, "fixture.go", completeStageLookupFixture, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := []*ast.File{file}
+	info, err := checkTypeLookupPackage(fset, importer.ForCompiler(fset, "source", nil), "fixture", files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lookups, reached := completeStageLookups(fset, files, info, "Builder.Complete", map[string]string{"fixture.Builder.admit": "admission"})
+	want := []string{
+		"fixture.go:48:24: fixture.Builder.nested looks up a type with typeDef on a path from Builder.Complete",
+		"fixture.go:54:16: fixture.Builder.byValue looks up a type with recordedTypeDef on a path from Builder.Complete",
+	}
+	slices.Sort(lookups)
+	if !slices.Equal(lookups, want) {
+		t.Errorf("completeStageLookups = %q, want %q", lookups, want)
+	}
+	if !reached["fixture.Builder.admit"] {
+		t.Error("completeStageLookups did not reach fixture.Builder.admit")
 	}
 }
 
