@@ -322,49 +322,28 @@ func writeEscapedTextRune(w io.Writer, value rune) error {
 	if value == '\r' {
 		return writeString(w, "&#xD;")
 	}
-	if value < utf8.RuneSelf {
-		if escape := xmlTextEscape(byte(value)); escape != "" { //nolint:gosec // value is below utf8.RuneSelf.
-			return writeString(w, escape)
-		}
-		return writeByte(w, byte(value)) //nolint:gosec // value is below utf8.RuneSelf.
-	}
-	var buf [utf8.UTFMax]byte
-	n := utf8.EncodeRune(buf[:], value)
-	for _, b := range buf[:n] {
-		if err := writeByte(w, b); err != nil {
-			return err
-		}
-	}
-	return nil
+	return writeEscapedRune(w, value, xmlTextEscape)
 }
 
 func writeXMLAttributeRune(w io.Writer, value rune) error {
+	return writeEscapedRune(w, value, xmlAttributeEscape)
+}
+
+// writeEscapedRune writes value as the reference escape returns for it, or as
+// its UTF-8 bytes when escape returns none.
+func writeEscapedRune(w io.Writer, value rune, escape func(byte) string) error {
 	if value < utf8.RuneSelf {
-		if escape := xmlAttributeEscape(byte(value)); escape != "" { //nolint:gosec // value is below utf8.RuneSelf.
-			return writeString(w, escape)
+		if reference := escape(byte(value)); reference != "" { //nolint:gosec // value is below utf8.RuneSelf.
+			return writeString(w, reference)
 		}
-		return writeByte(w, byte(value)) //nolint:gosec // value is below utf8.RuneSelf.
 	}
 	var buf [utf8.UTFMax]byte
-	n := utf8.EncodeRune(buf[:], value)
-	for _, b := range buf[:n] {
-		if err := writeByte(w, b); err != nil {
-			return err
-		}
-	}
-	return nil
+	_, err := w.Write(buf[:utf8.EncodeRune(buf[:], value)])
+	return err
 }
 
 func writeString(w io.Writer, value string) error {
 	_, err := io.WriteString(w, value)
-	return err
-}
-
-func writeByte(w io.Writer, value byte) error {
-	if sw, ok := w.(io.ByteWriter); ok {
-		return sw.WriteByte(value)
-	}
-	_, err := w.Write([]byte{value})
 	return err
 }
 

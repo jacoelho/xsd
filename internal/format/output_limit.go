@@ -20,11 +20,6 @@ func newMaxBytesWriter(w io.Writer, maxBytes int64) *maxBytesWriter {
 	return &maxBytesWriter{w: w, max: maxBytes}
 }
 
-func (w *maxBytesWriter) WriteByte(value byte) error {
-	_, err := w.Write([]byte{value})
-	return err
-}
-
 func (w *maxBytesWriter) Write(p []byte) (int, error) {
 	allowed, limitErr := w.admit(len(p))
 	if allowed == 0 && limitErr != nil {
