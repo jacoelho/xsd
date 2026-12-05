@@ -12,7 +12,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
-	"path"
 	"strings"
 )
 
@@ -61,7 +60,7 @@ func LoadInventory(fsys fs.FS) (Inventory, error) {
 func (inv *Inventory) ShardPaths() []string {
 	paths := []string{IndexPath}
 	for _, name := range inv.shards {
-		paths = append(paths, path.Clean(shardPath(name)))
+		paths = append(paths, shardPath(name))
 	}
 	return paths
 }
