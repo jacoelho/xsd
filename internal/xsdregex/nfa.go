@@ -229,9 +229,6 @@ func (c *nfaCompiler) join(a, b exitList) exitList {
 
 // patch gives every transition of exits the target, which empties the list.
 func (c *nfaCompiler) patch(exits exitList, target int) error {
-	if target < 0 || target >= len(c.states) {
-		return &patternError{kind: errorInternal, offset: -1, what: "invalid NFA patch target"}
-	}
 	for reference := exits.first; reference != 0; {
 		if reference < 0 || reference > 2*len(c.states) {
 			return &patternError{kind: errorInternal, offset: -1, what: "invalid NFA exit list"}
