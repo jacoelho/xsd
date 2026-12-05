@@ -11,11 +11,7 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-const (
-	// maxUint32Text is the decimal text form of math.MaxUint32.
-	maxUint32Text              = "4294967295"
-	occurrenceUnboundedLexical = "unbounded"
-)
+const occurrenceUnboundedLexical = "unbounded"
 
 // occurrenceScope is what the parent of a particle adds to the occurrence
 // range of that particle's start tag (cos-all-limited).

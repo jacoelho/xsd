@@ -87,7 +87,7 @@ func internIdentityName(interner nameInterner, syntax identityNameSyntax) (ident
 		if err != nil {
 			return identityStep{}, err
 		}
-		return identityStep{Name: QName{namespace: ns, local: localNameID(invalidID)}, Wildcard: true, NamespaceSet: true}, nil
+		return identityStep{Name: QName{namespace: ns, local: noLocalName}, Wildcard: true, NamespaceSet: true}, nil
 	case identityNameQName:
 		q, err := interner.InternQName(syntax.namespace, syntax.local)
 		if err != nil {

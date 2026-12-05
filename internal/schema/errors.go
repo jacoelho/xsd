@@ -67,7 +67,7 @@ func compileRuleError(code xsderrors.Code, subject string, err error) error {
 	if isBuildDefect(err) {
 		return xsderrors.InternalInvariant(subject, err)
 	}
-	if diagnostic, ok := errors.AsType[*xsderrors.Error](err); ok && diagnostic != nil {
+	if _, ok := errors.AsType[*xsderrors.Error](err); ok {
 		return err
 	}
 	if subject == "" {
@@ -97,7 +97,7 @@ func auditError(subject string, err error) error {
 	if err == nil {
 		return nil
 	}
-	if diagnostic, ok := errors.AsType[*xsderrors.Error](err); ok && diagnostic != nil {
+	if diagnostic, ok := errors.AsType[*xsderrors.Error](err); ok {
 		if code := diagnostic.Code(); code == xsderrors.CodeSchemaLimit || code == xsderrors.CodeInternalInvariant {
 			return err
 		}
