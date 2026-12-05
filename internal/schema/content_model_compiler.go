@@ -332,7 +332,7 @@ func (c *contentModelCompiler) wildcardEquivalentOverlap(a, b contentParticle) (
 	wa, aOK := wildcardByID(c.rt.Wildcards, a.Wildcard)
 	wb, bOK := wildcardByID(c.rt.Wildcards, b.Wildcard)
 	if !aOK || !bOK {
-		return false, newBuildDefect("content model wildcard equivalence references missing wildcard")
+		return false, xsderrors.InternalInvariant("content model wildcard equivalence references missing wildcard", nil)
 	}
 	return wildcardNamespaceEqual(wa, wb, c.work.spend)
 }
@@ -487,7 +487,7 @@ func (c *contentModelCompiler) yieldExecutionParticle(parent modelKind, p conten
 func (c *contentModelCompiler) groupTermless(id contentModelID) (bool, error) {
 	model, ok := contentModelByID(c.rt.Models, id)
 	if !ok {
-		return false, newBuildDefect("content model compiler references missing content model")
+		return false, xsderrors.InternalInvariant("content model compiler references missing content model", nil)
 	}
 	own, err := ownTerms(model)
 	if err != nil || own.decided {
@@ -515,7 +515,7 @@ func (c *contentModelCompiler) groupsTerms(groups []contentParticle) (ownTermsVe
 	for _, group := range groups {
 		model, ok := contentModelByID(c.rt.Models, group.Model)
 		if !ok {
-			return ownTermsVerdict{}, newBuildDefect("content model compiler references missing content model")
+			return ownTermsVerdict{}, xsderrors.InternalInvariant("content model compiler references missing content model", nil)
 		}
 		own, err := ownTerms(model)
 		switch {
@@ -1150,7 +1150,7 @@ func (c *contentModelCompiler) choiceWithoutBranches(p contentParticle) (empty, 
 	}
 	model, ok := contentModelByID(c.rt.Models, p.Model)
 	if !ok {
-		return false, false, newBuildDefect("content model compiler references missing content model")
+		return false, false, xsderrors.InternalInvariant("content model compiler references missing content model", nil)
 	}
 	if model.Kind != modelChoice || len(model.Particles) != 0 {
 		return false, false, nil
