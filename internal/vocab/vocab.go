@@ -1,4 +1,7 @@
-// Package vocab defines XML, XML Schema, and XSI vocabulary constants.
+// Package vocab names the XML, XML Schema and XSI vocabulary: namespace
+// names, element, attribute and facet names, and fixed attribute values. It
+// holds constants only; the rules that read the names belong to the packages
+// that apply them.
 package vocab
 
 // Namespace URIs.
