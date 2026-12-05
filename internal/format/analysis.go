@@ -222,9 +222,9 @@ func readerError(err error, within limits) error {
 	return err
 }
 
-// formatReaderLimitErr names the formatter option behind every reader limit.
-// The formatter configures no attribute limit, so LimitAttrs is an invariant
-// violation.
+// formatReaderLimitErr names each reader limit by the xmlstream.Limits field
+// the formatter sets it through, with the bound it set. The formatter sets no
+// attribute limit, so LimitAttrs is an invariant violation.
 func formatReaderLimitErr(limit xmlstream.Limit, err error, within limits) error {
 	var option string
 	var configured int64

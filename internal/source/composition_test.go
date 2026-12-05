@@ -412,3 +412,50 @@ func (c compositionCase) checkAllocation(t *testing.T) {
 	compose(nested, values[0])
 	compose(nested, values[1])
 }
+
+func TestCompositionBytesCountBothSpellingsOfTheBaseAndTheReference(t *testing.T) {
+	t.Parallel()
+
+	const name = "schemas/root.xsd"
+	base := Bytes(name, nil).ReferenceBase()
+	composed, err := base.WithXMLBase(mustURIReference(t, "//cdn.example/schemas/"))
+	if err != nil {
+		t.Fatalf("WithXMLBase() error = %v", err)
+	}
+	uncomposable, err := Bytes("urn:root", nil).ReferenceBase().WithXMLBase(mustURIReference(t, "sub/"))
+	if err != nil {
+		t.Fatalf("WithXMLBase() error = %v", err)
+	}
+	queried, err := base.WithXMLBase(mustURIReference(t, "?q"))
+	if err != nil {
+		t.Fatalf("WithXMLBase() error = %v", err)
+	}
+	for _, tt := range []struct {
+		name      string
+		base      ReferenceBase
+		reference string
+		spellings []string
+	}{
+		{name: "source name", base: base, reference: "a.xsd", spellings: []string{name, "a.xsd", name, "a.xsd"}},
+		{name: "reference XLink escaping lengthens", base: base, reference: "é^.xsd", spellings: []string{name, "é^.xsd", name, "%C3%A9%5E.xsd"}},
+		{
+			name: "source name XLink escaping lengthens", base: Bytes("http://h/é/root.xsd", nil).ReferenceBase(), reference: "a.xsd",
+			spellings: []string{"http://h/é/root.xsd", "a.xsd", "http://h/%C3%A9/root.xsd", "a.xsd"},
+		},
+		{name: "source name that is no URI reference", base: Bytes("x:%zz", nil).ReferenceBase(), reference: "a.xsd", spellings: []string{"x:%zz", "a.xsd", "x:%zz", "a.xsd"}},
+		{name: "base only a resolver can use", base: composed, reference: "", spellings: []string{"//cdn.example/schemas/"}},
+		{name: "uncomposable base", base: uncomposable, reference: "a.xsd", spellings: []string{"a.xsd", "a.xsd"}},
+		{name: "source name under a reference with a scheme", base: base, reference: "urn:a", spellings: []string{name, "urn:a", "urn:a"}},
+		{name: "local base with a query", base: queried, reference: "a.xsd", spellings: []string{name + "?q", "a.xsd", name + "?", "a.xsd"}},
+		{name: "local base with a query under a reference without a path", base: queried, reference: "?r", spellings: []string{name + "?q", "?r", name + "?", "?r"}},
+		{name: "local base with a query itself", base: queried, reference: "", spellings: []string{name + "?q", name + "?"}},
+	} {
+		var want uint64
+		for _, spelling := range tt.spellings {
+			want += uint64(len(spelling))
+		}
+		if got := tt.base.CompositionBytes(mustURIReference(t, tt.reference)); got != want {
+			t.Errorf("CompositionBytes(%q) of a %s = %d, want %d, the bytes of %q", tt.reference, tt.name, got, want, tt.spellings)
+		}
+	}
+}
