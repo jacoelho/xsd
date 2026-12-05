@@ -53,8 +53,8 @@ const (
 func (m WhitespaceMode) valid() bool { return m <= WhitespaceCollapse }
 
 // userTypeID returns the ID of the user type at index. Reserve admits index
-// only while BuiltinTypeCount+index+1 <= maxTypes, a uint32 count, so the ID
-// is below NoType.
+// only below userTypeCapacity, maxTypes less the builtins, and maxTypes is a
+// uint32 count, so the ID is below NoType.
 func userTypeID(index int) TypeID {
 	//nolint:gosec // Reserve's maxTypes bound keeps BuiltinTypeCount+index within TypeID.
 	return BuiltinTypeCount + TypeID(index)
@@ -99,7 +99,8 @@ func (p *Program) typeDef(id TypeID) (*typeDef, bool) {
 }
 
 // recordedTypeDef returns the definition of id, a type the program recorded
-// as the base, list item or union member of a type it holds, or the type under
+// as the base, list item or union member of a type it holds, a type the spec
+// of Complete names once admitCoreDependencies admitted it, or the type under
 // evaluation after a lookup admitted it. Complete commits a type only after the
 // types it names, Truncate removes no type a remaining type names, and
 // SealKeeping keeps every type a kept type names, so the definition exists and
@@ -115,28 +116,22 @@ func (p *Program) recordedTypeDef(id TypeID) *typeDef {
 // restriction of anySimpleType that chooses its variety; any other
 // restriction keeps the value structure of its base and shares its base's
 // union members, which no type writes once it is committed. A restriction
-// reads its base alone, never the members it shares.
-func (p *Program) definition(spec TypeSpec) (typeDef, bool) {
+// reads its base alone, never the members it shares. Complete admitted every
+// type spec names (admitCoreDependencies) before it calls definition.
+func (p *Program) definition(spec TypeSpec) typeDef {
 	var d typeDef
 	switch {
 	case spec.ListItem != NoType:
 		d = typeDef{variety: List, primitive: primitiveString, whitespace: WhitespaceCollapse, base: AnySimpleTypeID, listItem: spec.ListItem}
-		if !p.constituentFacts(&d, spec.ListItem) {
-			return typeDef{}, false
-		}
+		p.constituentFacts(&d, spec.ListItem)
 	case len(spec.Union) != 0:
 		d = typeDef{
 			variety: Union, primitive: primitiveString, whitespace: WhitespaceCollapse,
 			base: AnySimpleTypeID, listItem: NoType, union: slices.Clone(spec.Union),
 		}
-		if !p.constituentFacts(&d, spec.Union...) {
-			return typeDef{}, false
-		}
+		p.constituentFacts(&d, spec.Union...)
 	default:
-		base, ok := p.typeDef(spec.Base)
-		if !ok {
-			return typeDef{}, false
-		}
+		base := p.recordedTypeDef(spec.Base)
 		d = typeDef{
 			variety: base.variety, primitive: base.primitive, whitespace: base.whitespace, builtin: base.builtin,
 			base: spec.Base, listItem: base.listItem, union: base.union,
@@ -146,7 +141,7 @@ func (p *Program) definition(spec TypeSpec) (typeDef, bool) {
 	if spec.Facets.Whitespace.Present {
 		d.whitespace = spec.Facets.Whitespace.Mode
 	}
-	return d, true
+	return d
 }
 
 // identityCarriers is the single type-level ID-ness predicate (I-016): a type
@@ -164,16 +159,11 @@ const (
 // member types it is built from: the identity it carries, and whether
 // evaluating it needs a QName resolver. It reads only these direct
 // dependencies: admission completes item and member types before their
-// dependents, so each already holds its own transitive result. It reports
-// false when a constituent is not a completed type.
-func (p *Program) constituentFacts(d *typeDef, constituents ...TypeID) bool {
+// dependents, so each already holds its own transitive result.
+func (p *Program) constituentFacts(d *typeDef, constituents ...TypeID) {
 	for _, id := range constituents {
-		t, ok := p.typeDef(id)
-		if !ok {
-			return false
-		}
+		t := p.recordedTypeDef(id)
 		d.carriers |= t.carriers
 		d.needsQName = d.needsQName || t.needsQName
 	}
-	return true
 }

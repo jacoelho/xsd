@@ -122,6 +122,15 @@ func (b *Builder) mutable() bool {
 	return b.program != nil && !b.program.sealed
 }
 
+// userTypeCapacity returns how many user types MaxTypes leaves beside the
+// builtin records, and ErrLimit when the builtins alone exceed it.
+func (b *Builder) userTypeCapacity() (uint64, error) {
+	if b.maxTypes < uint32(BuiltinTypeCount) {
+		return 0, ErrLimit
+	}
+	return uint64(b.maxTypes - uint32(BuiltinTypeCount)), nil
+}
+
 // Reserve allocates one user-type ID, stable until a Truncate at or below it.
 // The slot remains incomplete until Complete succeeds; builtins occupy the
 // fixed prefix below this ID. Reserve fails with ErrMetadata on a sealed
@@ -130,7 +139,11 @@ func (b *Builder) Reserve() (TypeID, error) {
 	if !b.mutable() {
 		return NoType, ErrMetadata
 	}
-	if uint64(BuiltinTypeCount)+uint64(b.issued)+1 > uint64(b.maxTypes) {
+	capacity, err := b.userTypeCapacity()
+	if err != nil {
+		return NoType, err
+	}
+	if uint64(b.issued) >= capacity {
 		return NoType, ErrLimit
 	}
 	if b.prepaidSlots == 0 {
@@ -226,7 +239,11 @@ func (b *Builder) ReserveCapacity(userTypes int) error {
 	if !b.mutable() || userTypes < 0 || uint64(b.issued) != uint64(len(b.program.types)) {
 		return ErrMetadata
 	}
-	if b.maxTypes < uint32(BuiltinTypeCount) || uint64(userTypes) > uint64(b.maxTypes)-uint64(BuiltinTypeCount) {
+	capacity, err := b.userTypeCapacity()
+	if err != nil {
+		return err
+	}
+	if uint64(userTypes) > capacity {
 		return ErrLimit
 	}
 	if userTypes <= len(b.program.types) {
@@ -265,10 +282,7 @@ func (b *Builder) Complete(id TypeID, spec TypeSpec) error {
 	if err != nil {
 		return err
 	}
-	d, ok := b.program.definition(spec)
-	if !ok {
-		return ErrMetadata
-	}
+	d := b.program.definition(spec)
 	if d.variety == Atomic && d.carriers == carriesID|carriesIDREF {
 		return ErrMetadata
 	}
@@ -401,9 +415,6 @@ func (b *Builder) completeStorage(spec TypeSpec) (uint64, error) {
 	if !ok || storage > b.maxStorage {
 		return 0, ErrStorageLimit
 	}
-	if storage < typeStorageBase {
-		return 0, ErrMetadata
-	}
 	storage -= typeStorageBase
 	if b.storageUsed > b.maxStorage-storage {
 		return 0, ErrStorageLimit
@@ -425,8 +436,8 @@ func (b *Builder) SealKeeping(keep []bool) (*Program, error) {
 	if !b.mutable() {
 		return nil, ErrMetadata
 	}
-	if b.maxTypes < uint32(BuiltinTypeCount) {
-		return nil, ErrLimit
+	if _, err := b.userTypeCapacity(); err != nil {
+		return nil, err
 	}
 	if err := b.verifyComplete(); err != nil {
 		return nil, err

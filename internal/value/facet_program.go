@@ -197,10 +197,7 @@ func (p *Program) compileFacets(t *typeDef, source FacetSpec) error {
 	}
 	compileBounds(source, &own)
 	compileEnumeration(source, &own, p.namespaces)
-	base, ok := p.typeDef(t.base)
-	if !ok {
-		return ErrMetadata
-	}
+	base := p.recordedTypeDef(t.base)
 	facets, err := deriveFacetProgram(*t, *base, own)
 	if err != nil {
 		return err

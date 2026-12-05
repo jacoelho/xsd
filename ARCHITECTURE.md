@@ -718,7 +718,8 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   `SealKeeping` keeps every type's ID but drops the definition of each type
   the compiler did not reach, after checking that no kept type's base, list
   item or union member is dropped. Evaluation and diagnostics read those
-  references, and the type under evaluation once a lookup admitted it, with
+  references, `Complete` the types its spec names once it admitted them, and
+  evaluation the type it evaluates once a lookup admitted it, with
   `recordedTypeDef`, which has no miss; a lookup of a caller's ID reports its
   miss as `ErrMetadata` or a false `ok`. Those references between committed types
   form no cycle, so `internal/schema` walks them without a cycle guard:
