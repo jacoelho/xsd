@@ -105,18 +105,11 @@ func validateAttributeDeclRuntime(names *nameTable, decl attributeDecl, limits d
 
 // validateAttributeDeclName validates reserved attribute declaration names.
 func validateAttributeDeclName(names *nameTable, name QName) error {
-	if err := validateAttributeName(names, name); err != nil {
-		return err
+	if !names.ValidQName(name) {
+		return newBuildDefect("attribute declaration references invalid name")
 	}
 	if names.Namespace(name.namespace) == vocab.XSINamespaceURI {
 		return errors.New("attribute target namespace cannot be XMLSchema-instance")
-	}
-	return nil
-}
-
-func validateAttributeName(names *nameTable, name QName) error {
-	if !names.ValidQName(name) {
-		return newBuildDefect("attribute declaration references invalid name")
 	}
 	return nil
 }

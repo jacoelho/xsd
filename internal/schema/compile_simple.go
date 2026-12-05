@@ -230,7 +230,7 @@ func (c *compiler) admitListItemType(n *schemaNode, item SimpleTypeID) error {
 		return withSchemaCompileLocation(n, err)
 	}
 	if reachesList {
-		return withSchemaCompileLocation(n, simpleListItemListReachError())
+		return withSchemaCompileLocation(n, xsderrors.New(xsderrors.CodeSchemaContentModel, "list item type cannot be a list type", nil))
 	}
 	return c.admitNotationTypeUse(n, item)
 }
@@ -464,12 +464,9 @@ func checkSimpleTypeFinalAllows(final, derivation DerivationMask) error {
 	return xsderrors.New(xsderrors.CodeSchemaReference, simpleTypeFinalMessage(derivation), nil)
 }
 
-func simpleListItemListReachError() error {
-	return xsderrors.New(xsderrors.CodeSchemaContentModel, "list item type cannot be a list type", nil)
-}
-
-// DerivationMask is a bitmask; validateSimpleTypeFinalAllows admits only these
-// single derivation bits.
+// simpleTypeFinalMessage returns the message of a final that blocks
+// derivation, one of the single derivation bits validateSimpleTypeFinalAllows
+// admits.
 func simpleTypeFinalMessage(derivation DerivationMask) string {
 	//exhaustive:ignore
 	switch derivation {
