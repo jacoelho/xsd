@@ -383,7 +383,7 @@ func (r *nfaRunner) bitsetRune(value rune) error {
 		previous &^= uint64(1) << bit
 		work++
 		state := r.pattern.states[bit]
-		if state.kind != instructionSet || !matchesRune(state.set, value) {
+		if state.kind != instructionSet || !state.set.contains(value) {
 			continue
 		}
 		closure := r.pattern.closureBits[bit]
@@ -416,21 +416,13 @@ func (r *nfaRunner) advanceNFAState(value rune, current thread) error {
 		return err
 	}
 	state := r.pattern.states[current.pc]
-	if state.kind != instructionSet || !matchesRune(state.set, value) {
+	if state.kind != instructionSet || !state.set.contains(value) {
 		return nil
 	}
 	if state.out < 0 {
 		return &patternError{kind: errorInternal, offset: -1, what: invalidTransitionError}
 	}
 	return r.addClosure(thread{pc: uint32(state.out), count: current.count}) //nolint:gosec // states are bounded by the compile limit.
-}
-
-func matchesRune(set rangeSet, value rune) bool {
-	if len(set.ranges) == 1 {
-		current := set.ranges[0]
-		return current.lo <= value && value <= current.hi
-	}
-	return set.contains(value)
 }
 
 func (r *nfaRunner) accepts() (bool, error) {
