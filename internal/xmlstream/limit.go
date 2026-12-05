@@ -97,13 +97,7 @@ const (
 // appending. A nil dst discards the payload but still charges it, so skipped
 // values keep the same limit outcome.
 func (p *parser) appendTokenByte(dst *[]byte, b byte) error {
-	if p.maxTokenBytes <= 0 {
-		if dst != nil {
-			*dst = append(*dst, b)
-		}
-		return nil
-	}
-	if err := p.reserveRetainedBytes(1); err != nil {
+	if err := p.chargeTokenBytes(1); err != nil {
 		return err
 	}
 	if dst != nil {
@@ -113,13 +107,7 @@ func (p *parser) appendTokenByte(dst *[]byte, b byte) error {
 }
 
 func (p *parser) appendTokenBytes(dst *[]byte, data []byte) error {
-	if p.maxTokenBytes <= 0 {
-		if dst != nil {
-			*dst = append(*dst, data...)
-		}
-		return nil
-	}
-	if err := p.reserveRetainedBytes(len(data)); err != nil {
+	if err := p.chargeTokenBytes(len(data)); err != nil {
 		return err
 	}
 	if dst != nil {
