@@ -77,8 +77,8 @@ const maxDFAEntries = 1 << 16
 // spent. A nil table with a nil error means the caller compiles another
 // matcher.
 //
-// An NFA of more than limits.dfaStates states gets no table and spends no
-// step. A started attempt is abandoned when the table would exceed
+// An NFA of more than limits.dfaStates states, or any NFA when
+// limits.dfaEntries exceeds maxDFAEntries, gets no table and spends no step. A started attempt is abandoned when the table would exceed
 // limits.dfaEntries entries or construction limits.dfaSteps steps, when
 // newClasses or alphabet.index refuses the pattern's sets, or when two rows
 // hash alike.
