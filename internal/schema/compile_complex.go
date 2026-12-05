@@ -31,14 +31,11 @@ type complexTypeDefinition struct {
 }
 
 func (c *compiler) compileComplexByQName(q QName, use *schemaNode) (complexTypeID, error) {
-	if id, ok := c.rt.GlobalTypes[q].complexID(); ok && c.complexDefinitions[id].state == complexTypeCompleting {
-		return noComplexType, c.complexTypeCycleError(id, use)
-	}
 	id, err := c.reserveNamedComplexType(q)
 	if err != nil {
 		return noComplexType, err
 	}
-	if err := c.completeComplexDefinition(id); err != nil {
+	if err := c.completeComplexDefinition(id, use); err != nil {
 		return noComplexType, err
 	}
 	return id, nil
@@ -53,7 +50,7 @@ func (c *compiler) reserveNamedComplexType(q QName) (complexTypeID, error) {
 		return id, nil
 	}
 	if !exists {
-		return noComplexType, schemaComponentMissingError(schemaComponentComplexType, c.rt.formatName(q))
+		return noComplexType, schemaComponentMissingError(schemaComponentComplexType, c.rt.Names.Format(q))
 	}
 	id, err := c.registerGlobalComplexType(q, c.complexTypePlaceholder(q))
 	if err != nil {
@@ -152,13 +149,16 @@ func (c *compiler) complexTypeCycleError(id complexTypeID, use *schemaNode) erro
 	return withSchemaCompileLocation(use, err)
 }
 
-func (c *compiler) completeComplexDefinition(id complexTypeID) (err error) {
+// completeComplexDefinition compiles the complex type id once. use is the
+// reference a cycle through id is located at, or nil to locate it at the
+// definition.
+func (c *compiler) completeComplexDefinition(id complexTypeID, use *schemaNode) (err error) {
 	definition := c.complexDefinitions[id]
 	switch definition.state {
 	case complexTypeComplete:
 		return c.reuseComponent(definition.dependencyDepth)
 	case complexTypeCompleting:
-		return c.complexTypeCycleError(id, nil)
+		return c.complexTypeCycleError(id, use)
 	case complexTypeReserved:
 	default:
 		return xsderrors.InternalInvariant("unknown complex type completion state", nil)
@@ -676,7 +676,7 @@ func (c *compiler) compileSimpleContentRestrictionType(ctx *schemaSetDocument, c
 		return NoSimpleType, err
 	}
 	textType = simpleID
-	if err := checkSimpleContentRestrictionTextType(&c.rt, textType, baseTextType, c.rt.spendTypeDerivationWork); err != nil {
+	if err := checkSimpleContentRestrictionTextType(&c.rt, textType, baseTextType, c.rt.typeWork.spend); err != nil {
 		return NoSimpleType, withSchemaCompileLocation(child, err)
 	}
 	return textType, nil

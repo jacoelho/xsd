@@ -23,7 +23,7 @@ func (c *compiler) compileSimpleByQName(q QName) (result SimpleTypeID, err error
 		return id, nil
 	}
 	if !exists {
-		return NoSimpleType, schemaComponentMissingError(schemaComponentSimpleType, c.rt.formatName(q))
+		return NoSimpleType, schemaComponentMissingError(schemaComponentSimpleType, c.rt.Names.Format(q))
 	}
 	scope, err := c.enterComponent(raw.sourceNode())
 	if err != nil {
@@ -51,7 +51,7 @@ func (c *compiler) rejectSimpleTypeCycle(q QName) error {
 	if !c.compilingSimple[q] {
 		return nil
 	}
-	err := schemaComponentCycleError(schemaComponentSimpleTypeLabel + " " + c.rt.formatName(q))
+	err := schemaComponentCycleError(schemaComponentSimpleTypeLabel + " " + c.rt.Names.Format(q))
 	if raw, ok := c.simpleComponents[q]; ok {
 		return withSchemaCompileLocation(raw.sourceNode(), err)
 	}
@@ -143,7 +143,7 @@ func (c *compiler) compileRestriction(ctx *schemaSetDocument, n *schemaNode, nam
 }
 
 // restrictSimpleType derives a restriction step of baseID named name with the
-// facet children of parent. Errors are located at at.
+// facet children of parent. Errors are located at the node at.
 func (c *compiler) restrictSimpleType(parent, at *schemaNode, baseID SimpleTypeID, name QName) (simpleTypeDraft, error) {
 	if err := checkSimpleRestrictionBase(baseID); err != nil {
 		return simpleTypeDraft{}, withSchemaCompileLocation(at, err)
@@ -258,7 +258,7 @@ func (c *compiler) compileSimpleTypeReference(n *schemaNode, q QName) (SimpleTyp
 // the missing simple type otherwise (I-023).
 func (c *compiler) unresolvedTypeReference(n *schemaNode, q QName, kind schemaComponentKind) (SimpleTypeID, error) {
 	if c.typeQNameKnown(q) || !c.typeQNameMayBeUnavailable(q) {
-		return NoSimpleType, withSchemaCompileLocation(n, schemaComponentMissingError(kind, c.rt.formatName(q)))
+		return NoSimpleType, withSchemaCompileLocation(n, schemaComponentMissingError(kind, c.rt.Names.Format(q)))
 	}
 	return c.missingSimpleType()
 }
@@ -533,7 +533,7 @@ func (rt *schemaBuild) unionMemberListOwner(id SimpleTypeID, typ simpleTypeDeriv
 		if !sharesUnionMembersOf(base) {
 			break
 		}
-		if err = rt.spendTypeDerivationWork(1); err != nil {
+		if err = rt.typeWork.spend(1); err != nil {
 			return NoSimpleType, err
 		}
 		id, typ = typ.Base, base

@@ -182,9 +182,8 @@ func (s *typedSchemaParseState) start(attrs []xmlstream.Attr, line, col int) err
 	}
 
 	parent := s.parentFrame()
-	opaque := typedStartOpaque(parent, element)
 	if typedOpaqueDescendant(parent) {
-		s.appendOpaqueFrame(element, namespaceFrame, opaque)
+		s.appendOpaqueFrame(element, namespaceFrame)
 		return nil
 	}
 
@@ -196,7 +195,7 @@ func (s *typedSchemaParseState) start(attrs []xmlstream.Attr, line, col int) err
 	frame := typedSchemaParseFrame{
 		name:      element,
 		namespace: namespaceFrame,
-		opaque:    opaque,
+		opaque:    typedStartOpaque(parent, element),
 	}
 	if element.Space == vocab.XSDNamespaceURI {
 		frame.placement = schemaElementPlacementOf(&s.syntax, typedParentName(parent))
@@ -212,9 +211,9 @@ func typedParentName(parent *typedSchemaParseFrame) xml.Name {
 	return parent.name
 }
 
-func (s *typedSchemaParseState) appendOpaqueFrame(name xml.Name, namespace xmlstream.Handle, opaque bool) {
+func (s *typedSchemaParseState) appendOpaqueFrame(name xml.Name, namespace xmlstream.Handle) {
 	s.nodes++
-	s.stack = append(s.stack, typedSchemaParseFrame{name: name, namespace: namespace, opaque: opaque})
+	s.stack = append(s.stack, typedSchemaParseFrame{name: name, namespace: namespace, opaque: true})
 }
 
 // admitTypedFrame admits the start tag s.syntax of the element initial opens.
@@ -235,7 +234,10 @@ func (s *typedSchemaParseState) admitTypedFrame(initial typedSchemaParseFrame) e
 	if frame.opaque {
 		return nil
 	}
-	node := s.admitTypedNode(frame.name, parent, syntax.Line, syntax.Column)
+	node, err := s.admitTypedNode(frame.name, parent, syntax.Line, syntax.Column)
+	if err != nil {
+		return err
+	}
 	frame.node = node
 	syntax.buildSemanticSource(node, &values)
 	node.valueNamespaces = s.scopes.retain(s.doc, s.parser, node.local, syntax.Attrs)
@@ -268,13 +270,7 @@ func (s *typedSchemaParseState) validateStartLimits(line, col int) error {
 // it is consumed as namespace-well-formed XML and counted against node limits,
 // but never admitted as schema syntax or retained.
 func typedStartOpaque(parent *typedSchemaParseFrame, name xml.Name) bool {
-	if parent == nil {
-		return false
-	}
-	if parent.opaque {
-		return true
-	}
-	return isXSDName(parent.name, vocab.XSDElemAnnotation) && typedAnnotationEnvelope(name)
+	return parent != nil && isXSDName(parent.name, vocab.XSDElemAnnotation) && typedAnnotationEnvelope(name)
 }
 
 func typedOpaqueDescendant(parent *typedSchemaParseFrame) bool {
@@ -289,25 +285,25 @@ func isXSDName(name xml.Name, local string) bool {
 	return name.Space == vocab.XSDNamespaceURI && name.Local == local
 }
 
-func (s *typedSchemaParseState) admitTypedNode(name xml.Name, parent *typedSchemaParseFrame, line, col int) *schemaNode {
+// admitTypedNode retains the schema element name opens under parent. Only an
+// opaque frame has no node, and the children of an opaque frame are opaque
+// frames themselves; see appendOpaqueFrame.
+func (s *typedSchemaParseState) admitTypedNode(name xml.Name, parent *typedSchemaParseFrame, line, col int) (*schemaNode, error) {
 	node := &schemaNode{
 		doc:    s.doc,
 		local:  name.Local,
 		line:   line,
 		column: col,
 	}
-	s.attachTypedNode(node, parent)
-	return node
-}
-
-func (s *typedSchemaParseState) attachTypedNode(node *schemaNode, parent *typedSchemaParseFrame) {
-	if parent != nil && parent.node != nil {
-		parent.node.children = append(parent.node.children, node)
-		return
-	}
-	if parent == nil {
+	switch {
+	case parent == nil:
 		s.doc.root = node
+	case parent.node == nil:
+		return nil, xsderrors.InternalInvariant("retained schema element has an unretained parent", nil)
+	default:
+		parent.node.children = append(parent.node.children, node)
 	}
+	return node, nil
 }
 
 func (s *typedSchemaParseState) parentFrame() *typedSchemaParseFrame {

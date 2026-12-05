@@ -60,7 +60,6 @@ var particleListReaders = map[string]string{
 
 	"contentModelAnalysis.lastParticles":       "charges each sequence member through ParticleEmptiable; caller continuationsOf charges each choice member, once per model",
 	"contentModelAnalysis.startParticles":      "charges each particle it returns",
-	"contentModelAnalysis.modelEmptiableValue": "callees allParticlesEmptiable and anyParticleEmptiable charge each particle through ParticleEmptiable, once per model",
 	"contentModelAnalysis.modelTermCountRange": "callees sequenceCountRange and choiceCountRange charge each particle through ParticleCountRange",
 
 	"contentModelCompiler.particlesNeedUPACheck":                 "callee particleSetNeedsUPACheck charges the set it reads",
@@ -82,8 +81,6 @@ var particleListReaders = map[string]string{
 	"contentModelAnalysis.sequenceStart":                         "charges each particle it reads",
 	"contentModelAnalysis.sequenceCountRange":                    "callee ParticleCountRange charges each particle",
 	"contentModelAnalysis.choiceCountRange":                      "callee ParticleCountRange charges each particle",
-	"contentModelAnalysis.allParticlesEmptiable":                 "callee ParticleEmptiable charges each particle",
-	"contentModelAnalysis.anyParticleEmptiable":                  "callee ParticleEmptiable charges each particle",
 	"restrictionNormalizer.copyPrefix":                           "charges the whole list before copying its prefix",
 	"orderedGroupRestrictionMatcher.match":                       "charges each base particle it reads through compareParticleRestriction or ParticleEmptiable",
 	"orderedGroupRestrictionMatcher.validateRemainder":           "charges each base particle it reads through ParticleEmptiable",

@@ -160,7 +160,7 @@ func (c *compiler) compileModelGroupRef(ctx *schemaSetDocument, n *schemaNode, r
 		return noContentModel, occurrence{}, err
 	}
 	if c.compilingModel[nodeKey(source.raw.ctx, source.modelNode)] {
-		err = schemaComponentRecursionError(schemaComponentModelGroup, c.rt.formatName(source.q))
+		err = schemaComponentRecursionError(schemaComponentModelGroup, c.rt.Names.Format(source.q))
 		return noContentModel, occurrence{}, withSchemaCompileLocation(source.modelNode, err)
 	}
 	if dependencyErr := c.spendComponentDependency(n); dependencyErr != nil {
@@ -204,7 +204,7 @@ func (c *compiler) resolveModelGroupRef(ctx *schemaSetDocument, n *schemaNode, r
 	}
 	raw, ok := c.groupComponents[q]
 	if !ok {
-		return modelGroupRefSource{}, withSchemaCompileLocation(n, schemaComponentMissingError(schemaComponentModelGroup, c.rt.formatName(q)))
+		return modelGroupRefSource{}, withSchemaCompileLocation(n, schemaComponentMissingError(schemaComponentModelGroup, c.rt.Names.Format(q)))
 	}
 	modelNode, err := topLevelGroupModel(raw.sourceNode())
 	if err != nil {
@@ -498,7 +498,7 @@ func (c *compiler) compileContentModel(cc *contentModelCompiler, projection root
 }
 
 func (c *compiler) checkCompiledModelsUPA(reached []reachedModel) error {
-	upa := newContentModelUPACheck(&c.rt, len(c.rt.Models), &c.contentWork, c.contentAnalysis)
+	upa := newContentModelUPACheck(&c.rt, &c.contentWork, c.contentAnalysis)
 	for _, r := range reached {
 		if err := c.checkModelUPA(upa, r); err != nil {
 			return err

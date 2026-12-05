@@ -71,7 +71,7 @@ func (c *compiler) indexNamedTopLevelSchemaChild(child *schemaNode, q QName, com
 func (c *compiler) indexType(child *schemaNode, q QName, component schemaComponent, dst map[QName]schemaComponent) error {
 	if _, builtin := c.rt.GlobalTypes[q]; builtin {
 		if _, exists := c.builtinRedeclarations[q]; exists {
-			return withSchemaCompileLocation(child, schemaTypeNameConflictError(c.rt.formatName(q)))
+			return withSchemaCompileLocation(child, schemaTypeNameConflictError(c.rt.Names.Format(q)))
 		}
 		if c.builtinRedeclarations == nil {
 			c.builtinRedeclarations = make(map[QName]schemaComponent)
@@ -83,7 +83,7 @@ func (c *compiler) indexType(child *schemaNode, q QName, component schemaCompone
 		return withSchemaCompileLocation(child, addSchemaComponent(&c.rt.Names, dst, q, component))
 	}
 	if c.typeQNameKnown(q) {
-		return withSchemaCompileLocation(child, schemaTypeNameConflictError(c.rt.formatName(q)))
+		return withSchemaCompileLocation(child, schemaTypeNameConflictError(c.rt.Names.Format(q)))
 	}
 	return withSchemaCompileLocation(child, addSchemaComponent(&c.rt.Names, dst, q, component))
 }

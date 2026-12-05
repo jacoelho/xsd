@@ -135,7 +135,8 @@ type schemaSyntaxNode struct {
 	doc  *schemaDocument
 	Name xml.Name
 	// scope is the reader positioned on this start tag. It resolves the
-	// prefixes in scope there and is nil once the start tag is admitted.
+	// prefixes in scope there, so the node is read only while the reader is
+	// on that tag.
 	scope  *xmlstream.Reader
 	Attrs  []schemaAttribute
 	Line   int

@@ -370,7 +370,7 @@ func TestContentRestrictionUsesFixedValueIdentity(t *testing.T) {
 	}
 }
 
-func TestContentRestrictionRequiresLocalIdentitySubset(t *testing.T) {
+func TestContentRestrictionAdmitsIdentityConstraintsOnlyOfTheBaseDeclaration(t *testing.T) {
 	t.Parallel()
 
 	one := occurrence{Min: 1, Max: 1}
@@ -379,20 +379,24 @@ func TestContentRestrictionRequiresLocalIdentitySubset(t *testing.T) {
 		models: []contentModelNode{
 			{Kind: modelSequence, Occurs: one, Particles: []contentParticle{elementParticle(0, one)}},
 			{Kind: modelSequence, Occurs: one, Particles: []contentParticle{elementParticle(1, one)}},
+			{Kind: modelSequence, Occurs: one, Particles: []contentParticle{elementParticle(0, one)}},
 		},
 		elements: []QName{name, name},
 		elementRestrictions: []particleRestrictionElement{
-			{Type: simpleRef(fixtureRoot), Scope: declarationScopeNonGlobal, Identities: borrowedIdentityConstraintIDs([]IdentityConstraintID{1, 2})},
-			{Type: simpleRef(fixtureRoot), Scope: declarationScopeNonGlobal, Identities: borrowedIdentityConstraintIDs([]IdentityConstraintID{2})},
+			{Type: simpleRef(fixtureRoot), Scope: declarationScopeNonGlobal, Identities: borrowedIdentityConstraintIDs([]IdentityConstraintID{0, 1})},
+			{Type: simpleRef(fixtureRoot), Scope: declarationScopeNonGlobal},
 		},
 		simpleDerivations: restrictionFixtureTypes(),
 	}
 	if err := validateContentRestriction(rt.build(), 0, 1, unlimitedContentModelWork, unlimitedContentModelAnalysis(rt.build())); err != nil {
-		t.Fatalf("ValidateContentRestriction(subset) error = %v", err)
+		t.Fatalf("ValidateContentRestriction(no constraints) error = %v", err)
 	}
-	rt.elementRestrictions[1].Identities = borrowedIdentityConstraintIDs([]IdentityConstraintID{3})
+	if err := validateContentRestriction(rt.build(), 0, 2, unlimitedContentModelWork, unlimitedContentModelAnalysis(rt.build())); err != nil {
+		t.Fatalf("ValidateContentRestriction(same declaration) error = %v", err)
+	}
+	rt.elementRestrictions[1].Identities = borrowedIdentityConstraintIDs([]IdentityConstraintID{2})
 	if err := validateContentRestriction(rt.build(), 0, 1, unlimitedContentModelWork, unlimitedContentModelAnalysis(rt.build())); err == nil {
-		t.Fatal("ValidateContentRestriction() accepted a local identity constraint outside the base set")
+		t.Fatal("ValidateContentRestriction() accepted an identity constraint of another declaration")
 	}
 }
 

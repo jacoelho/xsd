@@ -280,9 +280,6 @@ func (p *contentExpectationProjection) dfaContent(state ContentState, model *com
 }
 
 func (p *contentExpectationProjection) dfaEdge(state ContentState, model *compiledModelRead, edge compiledModelEdgeRead) bool {
-	if !validUint32Index(edge.To, len(model.Rows)) {
-		return false
-	}
 	if _, valid := nextPublishedDFAState(state, model, edge); !valid {
 		return true
 	}

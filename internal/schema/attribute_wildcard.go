@@ -5,9 +5,9 @@ import (
 )
 
 // attributeWildcardBuilder owns compile-time attribute-wildcard construction.
-// Its mode is how local uses and wildcards combine with inherited ones: none
-// declares them without inheriting, extension appends uses and unions
-// wildcards, restriction validates both against the inherited ones.
+// Its mode is how local wildcards combine with the inherited one: none
+// declares them without inheriting, extension unions them with it, and
+// restriction validates them against it.
 type attributeWildcardBuilder struct {
 	wildcard          WildcardID
 	inheritedWildcard WildcardID

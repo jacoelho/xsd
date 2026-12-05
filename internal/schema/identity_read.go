@@ -33,16 +33,6 @@ func (r IdentityConstraintIDs) Backward() iter.Seq2[int, IdentityConstraintID] {
 	return slices.Backward(r.values)
 }
 
-// isSubsetOf reports whether every constraint handle in r occurs in base.
-func (r IdentityConstraintIDs) isSubsetOf(base IdentityConstraintIDs) bool {
-	for _, id := range r.values {
-		if !slices.Contains(base.values, id) {
-			return false
-		}
-	}
-	return true
-}
-
 // IdentityPathProgramRead is the immutable execution projection of one
 // selector or field path. It is built once with the published schema and
 // shared by every validation session using that schema.

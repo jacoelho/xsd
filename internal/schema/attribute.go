@@ -10,7 +10,8 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-// attributeUseSet is the runtime record for one attribute-use set.
+// attributeUseSet is the build record for one attribute-use set, from which
+// publication projects its AttributeUseSetRead.
 type attributeUseSet struct {
 	Index    map[QName]uint32
 	Uses     []attributeUse
@@ -546,42 +547,6 @@ func checkAttributeUseSetIdentity(rt *schemaBuild, set attributeUseSet) error {
 		if idAttrs > 1 {
 			return errors.New("attribute use set stores multiple ID attributes")
 		}
-	}
-	return nil
-}
-
-// validateAttributeUseRestriction validates one derived attribute use against
-// its base use. Attached constraints remain immutable during derivation calls.
-func validateAttributeUseRestriction(
-	rt *schemaBuild,
-	base, derived attributeUse,
-) error {
-	if base.Required && !derived.Required {
-		return errors.New("required attribute cannot become optional by restriction")
-	}
-	typeDerived := derived.Type == base.Type
-	var err error
-	if typeDerived {
-		err = rt.spendTypeDerivationWork(1)
-	} else {
-		_, typeDerived, err = deriveTypeMask(rt, simpleRef(derived.Type), simpleRef(base.Type), rt.spendTypeDerivationWork)
-	}
-	if err != nil {
-		return err
-	}
-	if !typeDerived {
-		return errors.New("restricted attribute type is not derived from base")
-	}
-	baseFixed := base.ValueConstraint.fixedConstraint()
-	if baseFixed == nil {
-		return nil
-	}
-	preserved, err := fixedValueConstraintEqual(baseFixed, derived.ValueConstraint.fixedConstraint(), rt.spendTypeDerivationWork)
-	if err != nil {
-		return err
-	}
-	if !preserved {
-		return errors.New("fixed attribute constraint must be preserved by restriction")
 	}
 	return nil
 }

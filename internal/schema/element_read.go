@@ -113,18 +113,18 @@ func (t *elementReadTable) start(id ElementID) (ElementStartInfo, bool) {
 	if !validElementID(id, len(t.meta)) {
 		return ElementStartInfo{}, false
 	}
-	meta := t.meta[id]
-	constraint, valid := t.constraintAt(meta.constraint)
+	fixed, constrained, valid := t.constraintFlags(id)
 	if !valid {
 		return ElementStartInfo{}, false
 	}
+	meta := t.meta[id]
 	return ElementStartInfo{
-		typ:        meta.typ,
-		Block:      meta.block,
-		Abstract:   meta.flags&elementReadAbstract != 0,
-		Nillable:   meta.flags&elementReadNillable != 0,
-		Fixed:      constraint != nil && constraint.kind == valueConstraintFixed,
-		hasDefault: constraint != nil && constraint.kind == valueConstraintDefault,
+		typ:         meta.typ,
+		Block:       meta.block,
+		Abstract:    meta.flags&elementReadAbstract != 0,
+		Nillable:    meta.flags&elementReadNillable != 0,
+		Fixed:       fixed,
+		constrained: constrained,
 	}, true
 }
 
@@ -168,6 +168,9 @@ func (t *elementReadTable) constraintAt(index int) (*elementConstraintRead, bool
 	return &t.constraints[index], true
 }
 
+// constraintFlags reports whether declaration id has a fixed value and
+// whether it has a value constraint, fixed or default. It is the one reading
+// of those facts for element start.
 func (t *elementReadTable) constraintFlags(id ElementID) (fixed, present, valid bool) {
 	if id == NoElement {
 		return false, false, true

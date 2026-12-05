@@ -174,7 +174,7 @@ func TestCheckContentModelsUPAChargesSharedModelForEachRoot(t *testing.T) {
 			t.Parallel()
 			work := newWorkBudget(contentModelWorkBudget, tt.limit)
 			analysis := newContentModelAnalysis(rt.build(), work.spend)
-			upa := newContentModelUPACheck(rt.build(), 4, &work, analysis)
+			upa := newContentModelUPACheck(rt.build(), &work, analysis)
 			var err error
 			for id := range contentModelID(4) {
 				if err = upa.checkModel(id, namedComplexTypeLabel(QName{})); err != nil {
@@ -197,7 +197,7 @@ func checkUPAWithin(t *testing.T, models map[contentModelID]contentModelNode, ro
 	rt := compiledModelFixture{models: models}
 	work := newWorkBudget(contentModelWorkBudget, limit)
 	analysis := newContentModelAnalysis(rt.build(), work.spend)
-	upa := newContentModelUPACheck(rt.build(), len(models), &work, analysis)
+	upa := newContentModelUPACheck(rt.build(), &work, analysis)
 	for _, id := range roots {
 		if err := upa.checkModel(id, namedComplexTypeLabel(QName{})); err != nil {
 			return work.limit - work.remaining, err

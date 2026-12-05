@@ -167,13 +167,13 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 	"internal/schema: compiler.resolveIdentityConstraintRefer": {},
 	"internal/schema: compiler.resolveModelGroupRef":           {},
 	"internal/schema: compiler.substitutionMembershipError": {
-		reads:   map[string]int{"calls internal/schema: schemaBuild.elementTypeLabel": 2, "calls internal/schema: schemaBuild.formatName": 2},
+		reads:   map[string]int{"calls internal/schema: schemaBuild.elementTypeLabel": 2, "calls internal/schema: nameTable.Format": 2},
 		callers: []string{"internal/schema: compiler.substitutionTableError"},
 		paid:    "the names and type labels of the one substitution membership diagnostic of a compilation",
 	},
 	"internal/schema: compiler.unresolvedTypeReference": {},
 	"internal/schema: compiler.validateValueConstraint": {
-		reads:   map[string]int{"calls internal/schema: schemaBuild.formatName": 1, "concatenates text": 1},
+		reads:   map[string]int{"calls internal/schema: nameTable.Format": 1, "concatenates text": 1},
 		callers: []string{"internal/schema: compiler.validateAttributeValueConstraint", "internal/schema: compiler.validateElementValueConstraints"},
 		paid:    "the name of the declaration in the one value constraint diagnostic of a compilation, written after the value failed",
 	},
@@ -250,7 +250,6 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 		paid:    "splits the namespace attribute of one wildcard once, which spells every byte read",
 	},
 	"internal/schema: schemaBuild.elementTypeLabel":  {reads: map[string]int{"calls internal/schema: nameTable.Format": 2, "concatenates text": 2}, callerPays: true},
-	"internal/schema: schemaBuild.formatName":        {reads: map[string]int{"calls internal/schema: nameTable.Format": 1}, callerPays: true},
 	"internal/schema: schemaComponentMissingError":   {},
 	"internal/schema: schemaComponentRecursionError": {},
 	"internal/schema: schemaDocumentImports": {
@@ -272,7 +271,7 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 	"internal/schema: upaViolation":                       {},
 	"internal/schema: upaWildcardOverlapSuffix":           {reads: map[string]int{"hands text to cmp.Compare": 1, "concatenates text": 1, "hands text to internal/diagnostictext.Quote": 1}, callerPays: true},
 	"internal/schema: validateRetainedAncestorAttributes": {
-		reads:   map[string]int{"calls internal/schema: schemaBuild.formatName": 1, "hands text to fmt.Sprintf": 1},
+		reads:   map[string]int{"calls internal/schema: nameTable.Format": 1, "hands text to fmt.Sprintf": 1},
 		callers: []string{"internal/schema: validateComplexExtensionAttributeAncestry"},
 		paid:    "the name of the one attribute in the one retained ancestor attribute diagnostic of a compilation, written after the restriction of that attribute failed",
 	},

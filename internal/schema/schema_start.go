@@ -28,7 +28,7 @@ func (rt *Schema) ElementStart(id ElementID, start *TypeStart) (ElementStartInfo
 	if !ok {
 		return ElementStartInfo{}, false
 	}
-	return declaration, rt.startOfType(declaration.typ, declaration.Fixed, declaration.Fixed || declaration.hasDefault, start)
+	return declaration, rt.startOfType(declaration.typ, declaration.Fixed, declaration.constrained, start)
 }
 
 // TypeStart sets start to the start of an element assessed by typ, the
@@ -115,12 +115,12 @@ func (rt *Schema) TypeDerivation(derived, base TypeID) (DerivationMask, bool) {
 // ElementStartInfo is the runtime-published data needed to start validating an
 // element declaration.
 type ElementStartInfo struct {
-	typ        TypeID
-	Block      DerivationMask
-	Abstract   bool
-	Nillable   bool
-	Fixed      bool
-	hasDefault bool
+	typ         TypeID
+	Block       DerivationMask
+	Abstract    bool
+	Nillable    bool
+	Fixed       bool
+	constrained bool
 }
 
 // TypeInfo is the runtime-published data needed to start validating a runtime

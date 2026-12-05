@@ -148,7 +148,7 @@ func TestContentModelStepsReportUnknownKindsAsInternalInvariant(t *testing.T) {
 		}(),
 		"emptiability of an optional model": func() error {
 			analysis := newContentModelAnalysis(&schemaBuild{}, func(int) error { return nil })
-			_, err := analysis.modelEmptiableValue(contentModelNode{Kind: modelKind(200)})
+			_, err := analysis.modelTermCountRange(contentModelNode{Kind: modelKind(200)})
 			return err
 		}(),
 	} {

@@ -235,14 +235,13 @@ func applyComplexDerivationKind(r *typeDerivationIndex, index int, kind derivati
 	switch kind {
 	case derivationKindExtension:
 		r.complexExtensions[index]++
-		r.complexSimpleMask[index] |= DerivationExtension
 	case derivationKindRestriction:
 		r.complexRestricts[index]++
-		r.complexSimpleMask[index] |= DerivationRestriction
 	case derivationKindNone:
 	default:
 		return fmt.Errorf("complex type %d derivation kind %d: %w", index, kind, errDerivationKindInvalid)
 	}
+	r.complexSimpleMask[index] |= derivationKindMask(kind)
 	return nil
 }
 

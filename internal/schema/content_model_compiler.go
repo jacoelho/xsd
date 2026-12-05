@@ -50,9 +50,10 @@ func newContentModelCompiler(
 	}
 }
 
-// compileRootContentModel lowers the source graph of one model in the table,
-// constructs its finite automaton and determinizes it, charging every
-// traversal, configuration and transition to the compiler's budget.
+// compileRootContentModel compiles one model of the table, already lowered,
+// to its execution form: an empty, all-group or direct table, or a finite
+// automaton it constructs and determinizes, charging every traversal,
+// configuration and transition to the compiler's budget.
 func (c *contentModelCompiler) compileRootContentModel(id contentModelID) (compiledModel, error) {
 	if err := c.work.spend(1); err != nil {
 		return compiledModel{}, err
@@ -78,13 +79,12 @@ type contentModelUPACheck struct {
 
 func newContentModelUPACheck(
 	rt *schemaBuild,
-	count int,
 	work *workBudget,
 	analysis *contentModelAnalysis,
 ) *contentModelUPACheck {
 	return &contentModelUPACheck{
 		compiler: contentModelCompiler{rt: rt, work: work, analysis: analysis},
-		seen:     make([]uint64, count),
+		seen:     make([]uint64, len(rt.Models)),
 	}
 }
 
@@ -379,16 +379,26 @@ func (c *contentModelCompiler) laxAnyContent(model contentModelNode) bool {
 		builtinAnyTypeContentParticleShape(c.rt.Wildcards, model.Particles[0])
 }
 
-func normalizeSingleParticleModel(model contentModelNode) contentModelNode {
-	if (model.Kind != modelSequence && model.Kind != modelChoice) ||
-		len(model.Particles) != 1 {
-		return model
+// flattenedSingleParticle returns the one particle of a sequence or choice, its
+// occurrence multiplied by the model's, when the product describes the
+// model's language (canFlattenSingleParticleModel).
+func flattenedSingleParticle(model contentModelNode) (contentParticle, bool) {
+	if (model.Kind != modelSequence && model.Kind != modelChoice) || len(model.Particles) != 1 {
+		return contentParticle{}, false
 	}
 	particle := model.Particles[0]
 	if !canFlattenSingleParticleModel(model.Occurs, particle.Occurs) {
-		return model
+		return contentParticle{}, false
 	}
 	particle.Occurs = multiplyOccurrence(particle.Occurs, model.Occurs)
+	return particle, true
+}
+
+func normalizeSingleParticleModel(model contentModelNode) contentModelNode {
+	particle, ok := flattenedSingleParticle(model)
+	if !ok {
+		return model
+	}
 	model.Kind = modelSequence
 	model.Occurs = occurrence{Min: 1, Max: 1}
 	model.Particles = []contentParticle{particle}
@@ -563,16 +573,8 @@ func (c *contentModelCompiler) executionSingleton(p contentParticle) (contentPar
 	if !validContentModelID(p.Model, len(c.rt.Models)) {
 		return contentParticle{}, false, xsderrors.InternalInvariant("execution particle references missing content model", nil)
 	}
-	model := c.rt.Models[p.Model]
-	if (model.Kind != modelSequence && model.Kind != modelChoice) || len(model.Particles) != 1 {
-		return p, false, nil
-	}
-	child := model.Particles[0]
-	if !canFlattenSingleParticleModel(model.Occurs, child.Occurs) {
-		return p, false, nil
-	}
-	child.Occurs = multiplyOccurrence(child.Occurs, model.Occurs)
-	if !canFlattenSingleParticleModel(p.Occurs, child.Occurs) {
+	child, ok := flattenedSingleParticle(c.rt.Models[p.Model])
+	if !ok || !canFlattenSingleParticleModel(p.Occurs, child.Occurs) {
 		return p, false, nil
 	}
 	child.Occurs = multiplyOccurrence(child.Occurs, p.Occurs)
@@ -1327,4 +1329,21 @@ func occurrenceProductRepresentable(a, b occurrence) bool {
 	}
 	_, ok := checkedMul(a.Max, b.Max)
 	return ok
+}
+
+// compiledCountingException reports whether overlapping counted-row edges are
+// the one deterministic loop/exit pair produced for a fixed repeated particle.
+func compiledCountingException(index uint32, row compiledModelRow, a, b compiledModelEdge) bool {
+	if !row.Counted || row.Unbounded || row.Min != row.Max {
+		return false
+	}
+	aLoop := a.To == index && sameCompiledParticle(a.Particle, row.CountParticle)
+	bLoop := b.To == index && sameCompiledParticle(b.Particle, row.CountParticle)
+	return (aLoop && b.To != index) || (bLoop && a.To != index)
+}
+
+// sameCompiledParticle reports whether two compiled particles reference the
+// same term. The occurrence range is not part of the term.
+func sameCompiledParticle(a, b contentParticle) bool {
+	return a.Kind == b.Kind && a.Element == b.Element && a.Wildcard == b.Wildcard && a.Model == b.Model
 }

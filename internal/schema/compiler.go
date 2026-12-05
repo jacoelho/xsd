@@ -165,9 +165,13 @@ type compilerCycleState struct {
 	compilingModel   map[schemaNodeKey]bool
 }
 
-// modelDefiners holds, for each model, the complex type whose definition
-// created it, or noComplexType for a model a named group, a zero-count
-// particle or a builtin created.
+// compilerModelState records the model groups compiled so far. modelDone
+// holds the compiled group of each model group node by source key,
+// modelSources the source node of each model by ID, and deferredModelChildren
+// the sequence and choice nodes of absent occurrence, which compile to no
+// model and whose children compile afterwards for their own rules. modelDefiners holds, for each model, the
+// complex type whose definition created it, or noComplexType for a model a
+// named group, a zero-count particle or a builtin created.
 type compilerModelState struct {
 	modelDone             map[schemaNodeKey]compiledModelGroup
 	modelSources          []*schemaNode
@@ -366,7 +370,7 @@ func (c *compiler) compileBuiltinRedeclaration(q QName, raw schemaComponent) err
 	if err != nil {
 		return err
 	}
-	return c.completeComplexDefinition(id)
+	return c.completeComplexDefinition(id, nil)
 }
 
 func (c *compiler) compileGlobalAttributeAndModelGroups() error {
@@ -403,7 +407,7 @@ func (c *compiler) completeComponentDefinitions() error {
 	var complexNext, modelNext int
 	for complexNext < len(c.complexDefinitions) || modelNext < len(c.deferredModelChildren) {
 		if complexNext < len(c.complexDefinitions) {
-			if err := c.completeComplexDefinition(complexTypeID(complexNext)); err != nil {
+			if err := c.completeComplexDefinition(complexTypeID(complexNext), nil); err != nil {
 				return err
 			}
 			complexNext++
