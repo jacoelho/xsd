@@ -130,13 +130,14 @@ func (p *parser) readXMLDeclTextByte(dst *[]byte, pendingQuestion *bool) (bool, 
 		if b == '>' {
 			return true, nil
 		}
-		if err := p.appendTokenByte(dst, '?'); err != nil {
-			return false, err
-		}
-		*pendingQuestion = false
+		return false, xmlDeclEndedEarly(*dst, b)
 	}
 	switch {
 	case b == '?':
+		// A '?' is in a declaration only as the start of its '?>'.
+		if _, open := openXMLDeclQuote(*dst); open {
+			return false, xmlDeclEndedEarly(*dst, b)
+		}
 		*pendingQuestion = true
 		return false, nil
 	case b == '\r':

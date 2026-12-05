@@ -327,6 +327,9 @@ func TestXMLDeclarationFailsAtItsFirstImpossibleByte(t *testing.T) {
 		{name: "missing question mark", input: "<?xml version=\"1.0\"><r>" + past + "</r>", column: 20},
 		{name: "markup inside", input: "<?xml version=\"1.0\" <r>" + past + "</r>", column: 21},
 		{name: "unsupported version before the defect", input: "<?xml version=\"1.1\"><r>" + past + "</r>", column: 20, unsupported: true},
+		{name: "question mark before no greater-than", input: "<?xml version=\"1.0\"?" + past, column: 21},
+		{name: "question mark inside a value", input: "<?xml version=\"1.0?" + past, column: 19},
+		{name: "unsupported version before a question mark", input: "<?xml version=\"1.1\"?" + past, column: 21, unsupported: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()

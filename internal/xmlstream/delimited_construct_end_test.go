@@ -32,6 +32,8 @@ func TestDelimitedConstructsFailAtTheirFirstImpossibleByte(t *testing.T) {
 		{construct: "markup declaration keyword", input: "<!X" + filler, column: 3},
 		{construct: "DOCTYPE keyword", input: "<!DOCX" + filler, column: 6},
 		{construct: "processing instruction target", input: "<r><?p<" + filler, column: 7},
+		{construct: "XML declaration end delimiter", input: "<?xml version=\"1.0\"?" + filler, column: 21},
+		{construct: "XML declaration end delimiter in a value", input: "<?xml version=\"1.0?" + filler, column: 19},
 		{construct: "XML declaration", input: "<?xml version=\"1.0\"><r>" + filler, column: 20},
 	} {
 		t.Run(test.construct, func(t *testing.T) {
