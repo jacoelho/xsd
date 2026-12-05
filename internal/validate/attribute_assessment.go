@@ -407,7 +407,7 @@ func requiredAttributeError(rt *schema.Schema, ctx startContext, set *schema.Att
 	if !ok {
 		return xsderrors.InternalInvariant("required attribute slot is invalid", nil)
 	}
-	name, ok := rt.DiagnosticAttributeName(use.Name())
+	name, ok := rt.DiagnosticName(use.Name())
 	if !ok {
 		return xsderrors.InternalInvariant("required attribute name is invalid", nil)
 	}

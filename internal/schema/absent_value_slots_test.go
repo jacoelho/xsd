@@ -274,7 +274,7 @@ func absentValueSlotNames(t *testing.T, rt *Schema, set *AttributeUseSetRead, sl
 		if !ok {
 			t.Fatalf("UseAt(%d) is missing", slot)
 		}
-		name, ok := rt.DiagnosticAttributeName(use.Name())
+		name, ok := rt.DiagnosticName(use.Name())
 		if !ok {
 			t.Fatalf("attribute name of slot %d is missing", slot)
 		}
