@@ -1,6 +1,7 @@
 package xmlstream
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -57,8 +58,6 @@ func TestReferenceBodiesOfNameCharactersReachTheirSemicolon(t *testing.T) {
 		{body: "nbsp", unsupported: true},
 		{body: "café", unsupported: true},
 		{body: "a.b-c_d", unsupported: true},
-		{body: "p:q"},
-		{body: "#x4G"},
 	} {
 		text, err := referenceInText(tt.body)
 		if err == nil {
@@ -68,5 +67,46 @@ func TestReferenceBodiesOfNameCharactersReachTheirSemicolon(t *testing.T) {
 		if _, ok := UnsupportedFeatureOf(err); ok != tt.unsupported {
 			t.Errorf("reference %q: UnsupportedFeatureOf(%v) = %t, want %t", tt.body, err, ok, tt.unsupported)
 		}
+	}
+}
+
+func TestReferenceFailsAtTheFirstByteItsStateRejects(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		input  string
+		column int
+		want   error
+	}{
+		{input: "<r>& ;</r>", column: 5, want: errInvalidCharacterEntity},
+		{input: "<r>&1;</r>", column: 5, want: errInvalidCharacterEntity},
+		{input: "<r>&:a;</r>", column: 5, want: errInvalidCharacterEntity},
+		{input: "<r>&a:b;</r>", column: 6, want: errInvalidCharacterEntity},
+		{input: "<r>&#y;</r>", column: 6, want: errInvalidCharacterEntity},
+		{input: "<r>&#X41;</r>", column: 6, want: errInvalidCharacterEntity},
+		{input: "<r>&#x;</r>", column: 7, want: errInvalidCharacterEntity},
+		{input: "<r>&#xG;</r>", column: 7, want: errInvalidCharacterEntity},
+		{input: "<r>&#4a;</r>", column: 7, want: errUnterminatedReference},
+		{input: "<r>&#x4G;</r>", column: 8, want: errUnterminatedReference},
+		{input: "<r>&#x110000;</r>", column: 12, want: errInvalidCharacterEntity},
+		{input: "<r>&#1114112;</r>", column: 12, want: errInvalidCharacterEntity},
+		{input: "<r>&#0;</r>", column: 7, want: errInvalidCharacterEntity},
+		{input: "<r a='&#x1F;'/>", column: 12, want: errInvalidCharacterEntity},
+		{input: "<r a='&a-b c;'/>", column: 11, want: errUnterminatedReference},
+	} {
+		t.Run(tt.input, func(t *testing.T) {
+			t.Parallel()
+			var reader Reader
+			defer reader.Detach()
+			if err := reader.Reset(strings.NewReader(tt.input), Config{}); err != nil {
+				t.Fatal(err)
+			}
+			err := drainReader(&reader)
+			if !errors.Is(err, tt.want) {
+				t.Fatalf("drain() = %v, want %v", err, tt.want)
+			}
+			if line, column := reader.ErrorPos(err); line != 1 || column != tt.column {
+				t.Errorf("ErrorPos(%v) = %d:%d, want 1:%d", err, line, column, tt.column)
+			}
+		})
 	}
 }

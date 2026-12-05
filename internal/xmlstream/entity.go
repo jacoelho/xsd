@@ -17,30 +17,21 @@ func DecodeReference(body string) (rune, error) {
 }
 
 // decodeReferenceBytes decodes a reference body, as DecodeReference does.
-func decodeReferenceBytes(entity []byte) (rune, error) {
-	if value, ok := predefinedEntityBytes(entity); ok {
-		return rune(value), nil
+func decodeReferenceBytes(body []byte) (rune, error) {
+	var scan referenceScan
+	for _, b := range body {
+		if err := scan.admit(b); err != nil {
+			return 0, err
+		}
 	}
-	if len(entity) == 0 || entity[0] != '#' {
-		return 0, namedEntityError(entity)
-	}
-	r, ok := parseCharRef(entity[1:])
-	if !ok {
-		return 0, errInvalidCharacterEntity
-	}
-	return r, nil
+	return scan.end(body)
 }
 
 // readEntity reads a reference after its '&' and appends the decoded
 // character to dst, or only checks and charges it when dst is nil, as for a
-// skipped attribute value. It fails at the first byte that can be in no
-// reference body, so a reference without its ';' is located where it ends and
-// reads none of the markup after it.
+// skipped attribute value.
 func (p *parser) readEntity(dst *[]byte) error {
-	if err := p.readReferenceBody(); err != nil {
-		return err
-	}
-	r, err := decodeReferenceBytes(p.entityBuf)
+	r, err := p.readReferenceBody()
 	if err != nil {
 		return err
 	}
@@ -54,6 +45,125 @@ func (p *parser) readEntity(dst *[]byte) error {
 	return p.appendTokenBytes(dst, buf[:n])
 }
 
+// readReferenceBody reads the body of a reference and its ';' into entityBuf
+// and decodes it, failing at the first byte its reference state does not
+// admit.
+func (p *parser) readReferenceBody() (rune, error) {
+	p.entityBuf = p.entityBuf[:0]
+	var scan referenceScan
+	for {
+		b, err := p.br.readByte()
+		if err != nil {
+			return 0, streamSyntaxError("unexpected EOF in entity reference", err)
+		}
+		if b == ';' {
+			return scan.end(p.entityBuf)
+		}
+		if err := scan.admit(b); err != nil {
+			return 0, err
+		}
+		if err := p.checkRetainedPeak(len(p.entityBuf) + 1); err != nil {
+			return 0, err
+		}
+		p.entityBuf = append(p.entityBuf, b)
+	}
+}
+
+type referenceState uint8
+
+const (
+	referenceStart referenceState = iota
+	referenceHash
+	referenceDecimal
+	referenceHexStart
+	referenceHex
+	referenceName
+)
+
+// referenceScan judges a reference body byte by byte (XML 1.0 [66], [68]):
+// after '&', '#' or a name start; after "&#", 'x' or a decimal digit; then
+// digits of the reference's base, or name characters, until ';'. A body that
+// is already complete fails as unterminated; one that is not fails as an
+// invalid reference. Non-ASCII name bytes and the predefined or unsupported
+// verdict of a name are judged at ';'.
+type referenceScan struct {
+	value rune
+	state referenceState
+}
+
+func (s *referenceScan) admit(b byte) error {
+	switch s.state {
+	case referenceStart:
+		switch {
+		case b == '#':
+			s.state = referenceHash
+		case b >= utf8.RuneSelf || nameByteClasses[b]&nameByteStart != 0:
+			s.state = referenceName
+		default:
+			return errInvalidCharacterEntity
+		}
+		return nil
+	case referenceHash:
+		if b == 'x' {
+			s.state = referenceHexStart
+			return nil
+		}
+		return s.digit(b, 10, errInvalidCharacterEntity)
+	case referenceDecimal:
+		return s.digit(b, 10, errUnterminatedReference)
+	case referenceHexStart:
+		return s.digit(b, 16, errInvalidCharacterEntity)
+	case referenceHex:
+		return s.digit(b, 16, errUnterminatedReference)
+	case referenceName:
+	}
+	switch {
+	case b == ':':
+		return errInvalidCharacterEntity
+	case !continuesName(b):
+		return errUnterminatedReference
+	}
+	return nil
+}
+
+// digit adds b to the character reference value, failing with notDigit when b
+// is not a digit of base and as invalid once the value passes the last
+// character.
+func (s *referenceScan) digit(b, base byte, notDigit error) error {
+	d, ok := charRefDigit(b, base)
+	if !ok {
+		return notDigit
+	}
+	s.value = s.value*rune(base) + rune(d)
+	if s.value > utf8.MaxRune {
+		return errInvalidCharacterEntity
+	}
+	if base == 10 {
+		s.state = referenceDecimal
+	} else {
+		s.state = referenceHex
+	}
+	return nil
+}
+
+// end decodes the reference at its ';', given the body bytes admit accepted.
+func (s *referenceScan) end(body []byte) (rune, error) {
+	switch s.state {
+	case referenceDecimal, referenceHex:
+		if !utf8.ValidRune(s.value) || !lex.IsXMLChar(s.value) {
+			return 0, errInvalidCharacterEntity
+		}
+		return s.value, nil
+	case referenceName:
+		if value, ok := predefinedEntityBytes(body); ok {
+			return rune(value), nil
+		}
+		return 0, namedEntityError(body)
+	case referenceStart, referenceHash, referenceHexStart:
+	}
+	return 0, errInvalidCharacterEntity
+}
+
 // namedEntityError classifies a non-character entity reference. Entity names
 // follow Namespaces in XML §7 and contain no colon. A well-formed general
 // entity name is reported as unsupported; anything else is malformed.
@@ -62,33 +172,6 @@ func namedEntityError(entity []byte) error {
 		return errUnsupportedEntityReference
 	}
 	return errInvalidCharacterEntity
-}
-
-// readReferenceBody reads the body of a reference and its ';' into entityBuf.
-func (p *parser) readReferenceBody() error {
-	p.entityBuf = p.entityBuf[:0]
-	for {
-		b, err := p.br.readByte()
-		if err != nil {
-			return streamSyntaxError("unexpected EOF in entity reference", err)
-		}
-		switch {
-		case b == ';':
-			return nil
-		case !continuesReference(b):
-			return errUnterminatedReference
-		}
-		if err := p.checkRetainedPeak(len(p.entityBuf) + 1); err != nil {
-			return err
-		}
-		p.entityBuf = append(p.entityBuf, b)
-	}
-}
-
-// continuesReference reports whether b can be a byte of a reference body: a
-// name byte or the '#' of a character reference.
-func continuesReference(b byte) bool {
-	return b == '#' || continuesName(b)
 }
 
 var (
@@ -127,42 +210,6 @@ func predefinedEntityBytes(entity []byte) (byte, bool) {
 	default:
 		return 0, false
 	}
-}
-
-func parseCharRef(s []byte) (rune, bool) {
-	s, base, ok := charRefDigits(s)
-	if !ok {
-		return 0, false
-	}
-	var v uint64
-	for _, b := range s {
-		d, ok := charRefDigit(b, base)
-		if !ok {
-			return 0, false
-		}
-		v = v*uint64(base) + uint64(d)
-		if v > utf8.MaxRune {
-			return 0, false
-		}
-	}
-	r := rune(v)
-	if !utf8.ValidRune(r) || !lex.IsXMLChar(r) {
-		return 0, false
-	}
-	return r, true
-}
-
-func charRefDigits(s []byte) ([]byte, byte, bool) {
-	if len(s) == 0 {
-		return nil, 0, false
-	}
-	if s[0] != 'x' {
-		return s, 10, true
-	}
-	if len(s) == 1 {
-		return nil, 0, false
-	}
-	return s[1:], 16, true
 }
 
 func charRefDigit(b, base byte) (byte, bool) {
