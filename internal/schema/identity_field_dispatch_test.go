@@ -57,16 +57,14 @@ func identityFieldDispatchReadsOf(constraints []IdentityConstraintID) IdentityFi
 func requireCandidatesOf(t *testing.T, view string, reads IdentityFieldDispatchReads, constraints []IdentityConstraintID, constraint IdentityConstraintID) {
 	t.Helper()
 	var want []int
-	for index := range reads.Len() {
-		candidate, _ := reads.At(index)
+	for candidate := range reads.All() {
 		if candidate.Constraint() == constraint {
 			want = append(want, candidate.Field())
 		}
 	}
 	got := reads.ForConstraint(constraint)
 	var fields []int
-	for index := range got.Len() {
-		candidate, _ := got.At(index)
+	for candidate := range got.All() {
 		fields = append(fields, candidate.Field())
 	}
 	if !slices.Equal(fields, want) {

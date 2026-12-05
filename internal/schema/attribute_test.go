@@ -1,6 +1,7 @@
 package schema
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"unsafe"
@@ -192,12 +193,11 @@ func TestAttributeUseSetRead(t *testing.T) {
 		}
 	}
 
-	requiredSlots := set.RequiredSlots()
-	requiredSlot, ok := requiredSlots.At(0)
-	if requiredSlots.Len() != 1 || !ok || requiredSlot != 0 {
-		t.Fatalf("RequiredSlots() = len %d slot %d, %v; want 1, 0, true", requiredSlots.Len(), requiredSlot, ok)
+	requiredSlots := slices.Collect(set.RequiredSlots().All())
+	if !slices.Equal(requiredSlots, []uint32{0}) {
+		t.Fatalf("RequiredSlots() = %v, want [0]", requiredSlots)
 	}
-	requiredUse, ok := set.UseAt(int(requiredSlot))
+	requiredUse, ok := set.UseAt(int(requiredSlots[0]))
 	if !ok || requiredUse.Name() != firstName {
 		t.Fatalf("UseAt(required) = %v, %v; want first, true", requiredUse.Name(), ok)
 	}
@@ -208,11 +208,6 @@ func TestAttributeUseSetRead(t *testing.T) {
 	}
 	if got, ok := valueConstraintUse.AbsentValueConstraint(); !ok || got != (ValueConstraintRead{}) {
 		t.Fatalf("present-empty default = %+v, %v; want zero, true", got, ok)
-	}
-	for _, slot := range []int{-1, 1} {
-		if got, ok := requiredSlots.At(slot); ok || got != 0 {
-			t.Fatalf("RequiredSlots().At(%d) = %d, %v; want zero, false", slot, got, ok)
-		}
 	}
 }
 
@@ -257,13 +252,8 @@ func TestAttributeUseSetReadDerivesOrderedSlots(t *testing.T) {
 				{"absent values outside a selection", read.AbsentValueSlots(false), nil},
 				{"absent values while fields are pending", read.AbsentValueSlots(true), nil},
 			} {
-				if slots.got.Len() != len(slots.want) {
-					t.Fatalf("%s length = %d, want %d", slots.name, slots.got.Len(), len(slots.want))
-				}
-				for i, want := range slots.want {
-					if got, ok := slots.got.At(i); !ok || got != want {
-						t.Fatalf("%s slot %d = %d, %v; want %d", slots.name, i, got, ok, want)
-					}
+				if got := slices.Collect(slots.got.All()); slots.got.Len() != len(slots.want) || !slices.Equal(got, slots.want) {
+					t.Fatalf("%s slots = %v (length %d), want %v", slots.name, got, slots.got.Len(), slots.want)
 				}
 			}
 		})

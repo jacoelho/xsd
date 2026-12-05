@@ -85,11 +85,7 @@ func (e *identityEvaluation) appendIdentitySelectorHits(
 	branches schema.IdentitySelectorDispatchReads,
 	depth int,
 ) []identitySelectorHit {
-	for index := range branches.Len() {
-		branch, ok := branches.At(index)
-		if !ok {
-			continue
-		}
+	for branch := range branches.All() {
 		hits = e.appendSelectorBranchHits(hits, branch, depth)
 	}
 	return hits
@@ -125,9 +121,6 @@ func (e *identityEvaluation) appendScopeHits(
 ) []identitySelectorHit {
 	first := len(hits)
 	for _, active := range slices.Backward(e.activities[activity].scopes) {
-		if active.index < 0 || active.index >= len(e.scopes) {
-			continue
-		}
 		scopeDepth := e.scopes[active.index].depth
 		if scopeDepth < from {
 			break
@@ -298,12 +291,7 @@ func (e *identityEvaluation) appendFieldMatchesBySelection(
 ) []identityFieldMatch {
 	for index := start; index < end; index++ {
 		sel := &e.selections[index]
-		candidates := entries.ForConstraint(sel.constraint)
-		for candidate := range candidates.Len() {
-			entry, ok := candidates.At(candidate)
-			if !ok {
-				continue
-			}
+		for entry := range entries.ForConstraint(sel.constraint).All() {
 			path := entry.Path()
 			if from, to := path.BaseDepths(e.path, depth); from <= sel.depth && sel.depth < to {
 				matches = e.appendIdentityFieldMatch(matches, index, entry.Field())
@@ -319,11 +307,7 @@ func (e *identityEvaluation) appendFieldMatchesByPath(
 	depth int,
 ) []identityFieldMatch {
 	unwalked := unwalkedFieldDepths{field: -1}
-	for index := range entries.Len() {
-		entry, ok := entries.At(index)
-		if !ok {
-			continue
-		}
+	for entry := range entries.All() {
 		path := entry.Path()
 		from, to := path.BaseDepths(e.path, depth)
 		if from, to = unwalked.narrow(entry.Constraint(), entry.Field(), from, to); from != to {

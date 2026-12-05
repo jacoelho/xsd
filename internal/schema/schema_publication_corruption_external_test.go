@@ -940,13 +940,8 @@ func TestPublishedAttributeSlotsFollowCanonicalUses(t *testing.T) {
 			got  schema.AttributeUseSlots
 			want []uint32
 		}{{"required", read.RequiredSlots(), []uint32{1, 3}}, {"absent values", read.AbsentValueSlots(true), []uint32{2}}} {
-			if test.got.Len() != len(test.want) {
-				t.Fatalf("%s slots length = %d, want %d", test.name, test.got.Len(), len(test.want))
-			}
-			for i, want := range test.want {
-				if got, ok := test.got.At(i); !ok || got != want {
-					t.Fatalf("%s slot %d = %d, %v; want %d", test.name, i, got, ok, want)
-				}
+			if got := slices.Collect(test.got.All()); test.got.Len() != len(test.want) || !slices.Equal(got, test.want) {
+				t.Fatalf("%s slots = %v (length %d), want %v", test.name, got, test.got.Len(), test.want)
 			}
 		}
 	}

@@ -71,23 +71,14 @@ func (e *identityEvaluation) activeConstraint(id schema.IdentityConstraintID) *i
 // schema dispatch index carries no self branches, so the hits are made here,
 // where registration holds each activity, and startElement hands them to
 // advanceIdentitySelectors.
-//
-//nolint:gocognit // One pass reads each constraint of the scope once for its activity and for its self hit.
 func (e *identityEvaluation) registerIdentityScope(scopeIndex int) error {
-	if scopeIndex < 0 || scopeIndex >= len(e.scopes) {
-		return xsderrors.InternalInvariant("identity scope index is invalid", nil)
-	}
 	scope := e.scopes[scopeIndex]
 	// A document's first scope uses every one of its constraints for the
 	// first time, so the storage starts at their number instead of growing to
 	// it.
 	e.reserveActivities(scope.constraints.Len())
 	hits := e.selectorHits[:0]
-	for order := range scope.constraints.Len() {
-		id, ok := scope.constraints.At(order)
-		if !ok {
-			return xsderrors.InternalInvariant("identity scope metadata is invalid", nil)
-		}
+	for order, id := range scope.constraints.All() {
 		program, ok := e.dispatch.Program(id)
 		if !ok {
 			return xsderrors.InternalInvariant("identity constraint metadata is invalid", nil)
@@ -109,12 +100,14 @@ func (e *identityEvaluation) registerIdentityScope(scopeIndex int) error {
 // unregisterIdentityScope removes only this scope's entries, from the tail in
 // reverse order, so it also unwinds a partial registration.
 func (e *identityEvaluation) unregisterIdentityScope(scopeIndex int, constraints schema.IdentityConstraintIDs) {
-	for order := constraints.Len() - 1; order >= 0; order-- {
-		id, ok := constraints.At(order)
-		if !ok || !e.popActiveScope(id, identityActiveScope{index: scopeIndex, order: order}) {
+	for order, id := range constraints.Backward() {
+		if !e.popActiveScope(id, identityActiveScope{index: scopeIndex, order: order}) {
 			continue
 		}
-		if program, ok := e.dispatch.Program(id); ok && program.Kind() == schema.IdentityKeyRef {
+		// Registration adds the scope to a constraint only after reading its
+		// program, so a constraint the scope is popped from has one.
+		program, _ := e.dispatch.Program(id)
+		if program.Kind() == schema.IdentityKeyRef {
 			e.activeConstraint(program.Refer()).referringScopes--
 		}
 	}

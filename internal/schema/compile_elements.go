@@ -109,12 +109,6 @@ func (c *compiler) compileElementByQName(q QName) (result ElementID, err error) 
 }
 
 func (c *compiler) compileLocalElement(ctx *schemaSetDocument, n *schemaNode) (result ElementID, err error) {
-	if id, ok := c.localDone[nodeKey(ctx, n)]; ok {
-		if err = c.reuseComponent(c.rt.Elements[id].dependencyDepth); err != nil {
-			return NoElement, err
-		}
-		return id, nil
-	}
 	if err = c.spendComponentDependency(n); err != nil {
 		return NoElement, err
 	}
@@ -135,7 +129,6 @@ func (c *compiler) compileLocalElement(ctx *schemaSetDocument, n *schemaNode) (r
 	if err != nil {
 		return NoElement, err
 	}
-	c.localDone[nodeKey(ctx, n)] = id
 	decl, pending, err := c.compileElementDecl(ctx, n, id, q)
 	if err != nil {
 		return NoElement, err

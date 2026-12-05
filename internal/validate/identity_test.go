@@ -1104,9 +1104,9 @@ func scopeIdentityConstraintsForTest(tb testing.TB, ids ...schema.IdentityConstr
 	if !ok || constraints.Len() != len(ids) {
 		tb.Fatalf("scope constraints = %d, %v; want %v", constraints.Len(), ok, ids)
 	}
-	for index, want := range ids {
-		if got, _ := constraints.At(index); got != want {
-			tb.Fatalf("scope constraint %d = %d, want %d", index, got, want)
+	for index, got := range constraints.All() {
+		if got != ids[index] {
+			tb.Fatalf("scope constraint %d = %d, want %d", index, got, ids[index])
 		}
 	}
 	return constraints

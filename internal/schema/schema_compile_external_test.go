@@ -3856,33 +3856,30 @@ func TestPublishedSchemaOwnsValidationStorage(t *testing.T) {
 	if _, ok := published.IdentityDispatch().Program(identityID); !ok {
 		t.Fatal("published identity program is missing")
 	}
-	elementBranches := published.IdentityDispatch().ElementExact(childName)
-	elementBranch, ok := elementBranches.At(0)
-	if !ok || elementBranches.Len() != 1 || elementBranch.Constraint() != identityID || elementBranch.Field() != 0 {
-		t.Fatalf("published element field dispatch for child = %d branches, first %+v; want one branch of field 0", elementBranches.Len(), elementBranch)
+	elementBranches := slices.Collect(published.IdentityDispatch().ElementExact(childName).All())
+	if len(elementBranches) != 1 || elementBranches[0].Constraint() != identityID || elementBranches[0].Field() != 0 {
+		t.Fatalf("published element field dispatch for child = %+v; want one branch of field 0", elementBranches)
 	}
-	elementPath := elementBranch.Path()
+	elementPath := elementBranches[0].Path()
 	if steps := elementPath.StepNamesForTest(); !slices.Equal(steps, []schema.QName{childName}) {
 		t.Fatalf("published element field path steps = %v, want child", steps)
 	}
-	attributeBranches := published.IdentityDispatch().AttributeExact(idName)
-	attributeBranch, ok := attributeBranches.At(1)
-	if !ok || attributeBranches.Len() != 2 || attributeBranch.Constraint() != identityID {
-		t.Fatalf("published exact attribute field dispatch for id = %d branches, want @id and child/@id", attributeBranches.Len())
+	attributeBranches := slices.Collect(published.IdentityDispatch().AttributeExact(idName).All())
+	if len(attributeBranches) != 2 || attributeBranches[1].Constraint() != identityID {
+		t.Fatalf("published exact attribute field dispatch for id = %d branches, want @id and child/@id", len(attributeBranches))
 	}
-	attributePath := attributeBranch.Path()
+	attributePath := attributeBranches[1].Path()
 	if steps := attributePath.StepNamesForTest(); !slices.Equal(steps, []schema.QName{childName}) {
 		t.Fatalf("published exact attribute field path steps = %v, want child", steps)
 	}
 	if published.IdentityDispatch().AttributeExact(codeName).Len() != 0 {
 		t.Fatal("published exact attribute field lost its id attribute test")
 	}
-	wildcardBranches := published.IdentityDispatch().AttributeAny()
-	wildcardBranch, ok := wildcardBranches.At(0)
-	if !ok || wildcardBranches.Len() != 1 || wildcardBranch.Constraint() != identityID {
-		t.Fatalf("published wildcard attribute field dispatch = %d branches, want child/@*", wildcardBranches.Len())
+	wildcardBranches := slices.Collect(published.IdentityDispatch().AttributeAny().All())
+	if len(wildcardBranches) != 1 || wildcardBranches[0].Constraint() != identityID {
+		t.Fatalf("published wildcard attribute field dispatch = %d branches, want child/@*", len(wildcardBranches))
 	}
-	wildcardPath := wildcardBranch.Path()
+	wildcardPath := wildcardBranches[0].Path()
 	if steps := wildcardPath.StepNamesForTest(); !slices.Equal(steps, []schema.QName{childName}) {
 		t.Fatalf("published wildcard attribute field path steps = %v, want child", steps)
 	}

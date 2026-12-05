@@ -2,6 +2,8 @@ package schema
 
 import (
 	"errors"
+	"iter"
+	"slices"
 
 	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/vocab"
@@ -56,12 +58,9 @@ func (r AttributeUseSlots) Len() int {
 	return len(r.values)
 }
 
-// At returns slot index.
-func (r AttributeUseSlots) At(index int) (uint32, bool) {
-	if index < 0 || index >= len(r.values) {
-		return 0, false
-	}
-	return r.values[index], true
+// All returns the slots in order.
+func (r AttributeUseSlots) All() iter.Seq[uint32] {
+	return slices.Values(r.values)
 }
 
 func attributeUseSetReadHasSingleUse(s *AttributeUseSetRead) bool {
