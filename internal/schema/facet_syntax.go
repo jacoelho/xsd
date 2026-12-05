@@ -164,7 +164,7 @@ func parseSizeFacetValue(name, lexical string) (uint32, error) {
 // parseSchemaNonNegativeInteger is exact through uint32. Larger results signal
 // overflow; every remaining byte is still checked for valid integer syntax.
 func parseSchemaNonNegativeInteger(lexical string) (uint64, error) {
-	start, negative, err := parseSizeFacetSign(lexical)
+	start, negative, err := parseNonNegativeIntegerSign(lexical)
 	if err != nil {
 		return 0, err
 	}
@@ -178,10 +178,10 @@ func parseSchemaNonNegativeInteger(lexical string) (uint64, error) {
 	if digitStart == len(lexical) {
 		return 0, nil
 	}
-	return parseSizeFacetDigits(lexical, digitStart)
+	return parseNonNegativeIntegerDigits(lexical, digitStart)
 }
 
-func parseSizeFacetSign(lexical string) (int, bool, error) {
+func parseNonNegativeIntegerSign(lexical string) (int, bool, error) {
 	if lexical == "" {
 		return 0, false, strconv.ErrSyntax
 	}
@@ -194,7 +194,7 @@ func parseSizeFacetSign(lexical string) (int, bool, error) {
 	return 0, false, nil
 }
 
-func parseSizeFacetDigits(lexical string, start int) (uint64, error) {
+func parseNonNegativeIntegerDigits(lexical string, start int) (uint64, error) {
 	var n uint64
 	for i := start; i < len(lexical); i++ {
 		b := lexical[i]
