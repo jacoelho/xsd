@@ -251,14 +251,14 @@ func (e *identityEvaluation) appendIdentityFieldMatch(matches []identityFieldMat
 		return matches
 	}
 	e.fieldMatchMarks.matched[word] |= mask
-	return append(matches, identityFieldMatch{Selection: selection, Field: field})
+	return append(matches, identityFieldMatch{selection: selection, field: field})
 }
 
 // Every marked slot has one unique output match. Clearing those words after
 // collection avoids work proportional to all pending fields on every value.
 func (e *identityEvaluation) clearIdentityFieldMatches(matches []identityFieldMatch) {
 	for _, match := range matches {
-		index := e.selections[match.Selection].fieldSlot(match.Field)
+		index := e.selections[match.selection].fieldSlot(match.field)
 		e.fieldMatchMarks.matched[index/64] = 0
 	}
 }

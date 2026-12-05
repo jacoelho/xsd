@@ -41,7 +41,7 @@ const (
 )
 
 func validation(ctx startContext, code xsderrors.Code, msg string) error {
-	return xsderrors.WithLocation(ctx.PathString(), ctx.Line, ctx.Column, xsderrors.New(code, msg, nil))
+	return xsderrors.WithLocation(ctx.pathString(), ctx.line, ctx.column, xsderrors.New(code, msg, nil))
 }
 
 // unlocated reports whether err is directly a non-internal diagnostic with
@@ -83,7 +83,7 @@ func (s *session) locateCurrent(err error, line, col int) error {
 	if !unlocated(err) {
 		return err
 	}
-	return xsderrors.WithLocation(s.doc.PathString(), line, col, err)
+	return xsderrors.WithLocation(s.doc.pathString(), line, col, err)
 }
 
 func invalidAttributeMessage(name schema.RuntimeName) string {
@@ -242,8 +242,8 @@ func terminalValueError(ctx startContext, err error, eval value.EvaluationLimits
 	if xsderrors.IsUnsupported(err) {
 		// WithLocation fills a direct diagnostic only, so a wrapper or
 		// join keeps its structure and causes.
-		if ctx.document != nil || ctx.Path != "" || ctx.Line > 0 {
-			return xsderrors.WithLocation(ctx.PathString(), ctx.Line, ctx.Column, err)
+		if ctx.document != nil || ctx.path != "" || ctx.line > 0 {
+			return xsderrors.WithLocation(ctx.pathString(), ctx.line, ctx.column, err)
 		}
 		return err
 	}

@@ -48,8 +48,8 @@ func initializeSession(s *session, rt *schema.Schema, limits Limits) {
 func (s *session) setLimits(limits Limits) {
 	s.limits = limits
 	s.doc.identity.limits = identityLimits{
-		Entries:    limits.IdentityEntries,
-		TupleBytes: limits.IdentityTupleBytes,
+		entries:    limits.IdentityEntries,
+		tupleBytes: limits.IdentityTupleBytes,
 	}
 	s.doc.identity.maxScopes = limits.IdentityScopes
 }
@@ -110,19 +110,19 @@ type documentState struct {
 }
 
 type frame struct {
-	BitBase           int
-	BitLen            int
-	TextStart         int
-	Content           schema.ContentState
-	Type              schema.TypeID
-	SimpleContent     schema.SimpleTypeID
-	Element           schema.ElementID
-	TextContent       schema.ElementTextContent
-	Nilled            bool
-	Nillable          bool
-	Mode              elementMode
-	HasChild          bool
-	AssessmentInvalid bool
+	bitBase           int
+	bitLen            int
+	textStart         int
+	content           schema.ContentState
+	typ               schema.TypeID
+	simpleContent     schema.SimpleTypeID
+	element           schema.ElementID
+	textContent       schema.ElementTextContent
+	nilled            bool
+	nillable          bool
+	mode              elementMode
+	hasChild          bool
+	assessmentInvalid bool
 }
 
 type elementMode uint8
@@ -223,7 +223,7 @@ func (s *session) reset() {
 	identity := s.doc.identity
 	identity.reset()
 	xmlDocument := s.doc.xmlDocument
-	xmlDocument.Reset(maxRetainedSliceCap)
+	xmlDocument.reset(maxRetainedSliceCap)
 	s.doc = documentState{
 		xmlDocument: xmlDocument,
 		errors:      resetRetainedReferences(s.doc.errors, maxRetainedSliceCap),
@@ -294,8 +294,8 @@ func (s *session) recoverAssessment(err error) error {
 
 func (s *session) recoverFailedAssessment(err error) error {
 	if assessmentFailure(err) {
-		if current, ok := s.doc.Current(); ok && current.Mode == elementAssessed {
-			current.AssessmentInvalid = true
+		if current, ok := s.doc.current(); ok && current.mode == elementAssessed {
+			current.assessmentInvalid = true
 		}
 	}
 	return s.recover(err)

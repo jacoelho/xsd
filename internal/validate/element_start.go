@@ -19,9 +19,9 @@ import (
 // current element afterwards.
 func (s *session) start(line, col int, attrs []xmlstream.Attr) error {
 	if s.doc.syntaxOnly {
-		return s.doc.SyntaxStart(&s.reader, s.limits)
+		return s.doc.syntaxStart(&s.reader, s.limits)
 	}
-	se, err := s.doc.PrepareStart(&s.reader, s.limits)
+	se, err := s.doc.prepareStart(&s.reader, s.limits)
 	if err != nil {
 		return err
 	}
@@ -40,9 +40,9 @@ func (s *session) start(line, col int, attrs []xmlstream.Attr) error {
 	}
 	var schemaFrame *frame
 	if expandedInstancePath(start.mode, rn) == xmlPathExpanded {
-		schemaFrame = s.doc.CommitExpandedStart(se, s.reader.StartNamespaceDeclaration())
+		schemaFrame = s.doc.commitExpandedStart(se, s.reader.StartNamespaceDeclaration())
 	} else {
-		schemaFrame = s.doc.CommitStart(se)
+		schemaFrame = s.doc.commitStart(se)
 	}
 	s.fillSchemaFrame(schemaFrame, &start, nilled)
 	if err = s.startFrameIdentity(rn, schemaFrame, line, col); err != nil {
@@ -57,7 +57,7 @@ func (s *session) start(line, col int, attrs []xmlstream.Attr) error {
 // which the syntax-only remainder must find on the XML stack.
 func (s *session) failPendingStart(se preparedXMLStart, mode elementMode, err error) error {
 	if errors.Is(err, errSemanticStop) {
-		s.doc.CommitStart(se)
+		s.doc.commitStart(se)
 		return err
 	}
 	return s.locatePendingStart(err, mode)
@@ -76,7 +76,7 @@ func (s *session) assessElementStart(
 	}
 	// Initial assessment may replace the start, so read it after.
 	selected := &start.selected
-	if !flags.Nil && !flags.Type {
+	if !flags.xsiNil && !flags.xsiType {
 		if !abstractComplexType(selected.Type, selected.Info) {
 			return false, nil
 		}
@@ -101,7 +101,7 @@ func (s *session) assessXSIElementStart(
 	if err != nil {
 		return false, err
 	}
-	if flags.Nil {
+	if flags.xsiNil {
 		var nilValid bool
 		state.nil.value, nilValid = parseXSINil(nilValue)
 		state.nil.specified = true
@@ -112,7 +112,7 @@ func (s *session) assessXSIElementStart(
 			}
 		}
 	}
-	if flags.Type {
+	if flags.xsiType {
 		info, complete, err := s.assessXSIType(start, xsiTypeAssessment{
 			declaration: state.declaration,
 			lexical:     typeValue,
@@ -235,10 +235,10 @@ func (s *session) startFrameIdentity(rn schema.RuntimeName, f *frame, line, col 
 
 func (s *session) startConstrainedFrameIdentity(rn schema.RuntimeName, f *frame, line, col int) error {
 	return s.doc.identity.startElement(identityElementStart{
-		Name:    rn,
-		Element: f.Element,
-		Mode:    f.Mode,
-		Context: s.startContext(line, col),
+		name:    rn,
+		element: f.element,
+		mode:    f.mode,
+		context: s.startContext(line, col),
 	})
 }
 
@@ -393,7 +393,7 @@ func wildcardSkippedSchemaStart() schemaStart {
 // and, for a child, advances the parent: its content model takes the child and
 // a recovered content failure invalidates its assessment.
 func (s *session) startType(rn schema.RuntimeName, attrs []xmlstream.Attr, flags xsiStartAttributeFlags, line, col int, start *schemaStart) error {
-	parent, ok := s.doc.Current()
+	parent, ok := s.doc.current()
 	if !ok {
 		return s.rootStartType(rn, attrs, line, col, start)
 	}
@@ -403,10 +403,10 @@ func (s *session) startType(rn schema.RuntimeName, attrs []xmlstream.Attr, flags
 			return recoverErr
 		}
 		if invalidatesParent {
-			parent.AssessmentInvalid = true
+			parent.assessmentInvalid = true
 		}
 	}
-	parent.HasChild = true
+	parent.hasChild = true
 	return nil
 }
 
@@ -462,12 +462,12 @@ func (s *session) selectRootXSIType(attr *xmlstream.Attr, start *schemaStart) er
 // committed, in place.
 func (s *session) fillSchemaFrame(f *frame, start *schemaStart, nilled bool) {
 	bitBase := len(s.doc.allBits)
-	f.BitBase = bitBase
-	f.TextStart = len(s.doc.text)
-	f.Mode = start.mode
+	f.bitBase = bitBase
+	f.textStart = len(s.doc.text)
+	f.mode = start.mode
 	if start.mode != elementAssessed {
-		f.Element = schema.NoElement
-		f.SimpleContent = schema.NoSimpleType
+		f.element = schema.NoElement
+		f.simpleContent = schema.NoSimpleType
 		return
 	}
 	read := &start.selected.Frame
@@ -475,14 +475,14 @@ func (s *session) fillSchemaFrame(f *frame, start *schemaStart, nilled bool) {
 		s.doc.allBits = slices.Grow(s.doc.allBits, bitLen)
 		s.doc.allBits = s.doc.allBits[:bitBase+bitLen]
 		clear(s.doc.allBits[bitBase:])
-		f.BitLen = bitLen
+		f.bitLen = bitLen
 	}
-	f.Element = start.element
-	f.Type = start.selected.Type
-	f.Content = read.Content.ContentState()
-	f.TextContent = read.TextContent
-	f.SimpleContent = read.SimpleContent
-	f.Nilled = nilled
-	f.Nillable = start.declaration.nillable
-	f.AssessmentInvalid = start.invalid
+	f.element = start.element
+	f.typ = start.selected.Type
+	f.content = read.Content.ContentState()
+	f.textContent = read.TextContent
+	f.simpleContent = read.SimpleContent
+	f.nilled = nilled
+	f.nillable = start.declaration.nillable
+	f.assessmentInvalid = start.invalid
 }

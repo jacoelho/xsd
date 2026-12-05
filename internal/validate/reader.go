@@ -22,7 +22,7 @@ func streamError(reader *xmlstream.Reader, err error, document pathSource, limit
 		return xsderrors.InternalInvariant("xml reader lifecycle misuse", err)
 	}
 	line, col := reader.ErrorPos(err)
-	path := document.PathString()
+	path := document.pathString()
 	if limit, ok := xmlstream.LimitOf(err); ok {
 		option, configured, known := readerLimitOption(limit, limits)
 		if !known {

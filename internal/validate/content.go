@@ -30,20 +30,20 @@ func childContentPolicy(typ schema.TypeID, simpleContent schema.SimpleTypeID) va
 // and advances the parent's content model past it. A recoverable content
 // failure is returned after start holds the lax assessment that recovers it.
 func (s *session) acceptChild(parent *frame, rn schema.RuntimeName, flags xsiStartAttributeFlags, line, col int, start *schemaStart) error {
-	if parent.Mode != elementAssessed {
+	if parent.mode != elementAssessed {
 		*start = wildcardSkippedSchemaStart()
 		return nil
 	}
-	if parent.Nilled {
+	if parent.nilled {
 		return s.recoverableChildIssue(rn, line, col, nilledContentIssue(), start)
 	}
-	if issue := childContentPolicy(parent.Type, parent.SimpleContent); issue.present() {
+	if issue := childContentPolicy(parent.typ, parent.simpleContent); issue.present() {
 		return s.recoverableChildIssue(rn, line, col, issue, start)
 	}
 	scratch := s.contentScratch(parent)
-	kind, element := s.rt.NextContent(&parent.Content, schema.ContentInput{
+	kind, element := s.rt.NextContent(&parent.content, schema.ContentInput{
 		Name:       rn,
-		HasXSIType: flags.Type,
+		HasXSIType: flags.xsiType,
 	}, &scratch)
 	switch kind {
 	case schema.ContentMatchNone:
@@ -81,7 +81,7 @@ func (s *session) recoverableChildIssue(rn schema.RuntimeName, line, col int, is
 
 func (s *session) unexpectedContentIssue(parent *frame, name schema.RuntimeName) (validationIssue, error) {
 	scratch := s.contentScratch(parent)
-	expected, valid := s.rt.ExpectedContent(parent.Content, &scratch, schema.ExpectedNextChild)
+	expected, valid := s.rt.ExpectedContent(parent.content, &scratch, schema.ExpectedNextChild)
 	if !valid {
 		return validationIssue{}, xsderrors.InternalInvariant(msgContentExpectationMetadata, nil)
 	}
@@ -106,21 +106,21 @@ func (s *session) laxSchemaStart(rn schema.RuntimeName, start *schemaStart) erro
 }
 
 func (s *session) chars(tok *xmlstream.Token) error {
-	f, ok := s.doc.Current()
+	f, ok := s.doc.current()
 	if !ok {
 		// Reader.Next admits only literal whitespace outside the document
 		// element; all other outside-root data is returned as a translated
 		// stream boundary error before this consumer sees a token.
 		return nil
 	}
-	if s.doc.syntaxOnly || len(tok.Data) == 0 || f.Mode != elementAssessed {
+	if s.doc.syntaxOnly || len(tok.Data) == 0 || f.mode != elementAssessed {
 		return nil
 	}
-	if f.Nilled {
+	if f.nilled {
 		return validation(s.startContext(tok.Line, tok.Column), xsderrors.CodeValidationNil, msgNilledContent)
 	}
-	if f.SimpleContent == schema.NoSimpleType {
-		keep, err := s.validateComplexCharacterData(f.TextContent, tok)
+	if f.simpleContent == schema.NoSimpleType {
+		keep, err := s.validateComplexCharacterData(f.textContent, tok)
 		if err != nil || !keep {
 			return err
 		}
@@ -153,45 +153,45 @@ func (s *session) validateComplexCharacterData(content schema.ElementTextContent
 
 func (s *session) end(line, col int) error {
 	if s.doc.syntaxOnly {
-		return s.doc.SyntaxEnd(&s.reader, s.limits)
+		return s.doc.syntaxEnd(&s.reader, s.limits)
 	}
-	if err := s.doc.ValidateEnd(&s.reader); err != nil {
+	if err := s.doc.validateEnd(&s.reader); err != nil {
 		return s.parseError(err)
 	}
-	f, ok := s.doc.Current()
+	f, ok := s.doc.current()
 	if !ok {
 		return xsderrors.InternalInvariant("end element has no schema frame", nil)
 	}
 	contentCaptured, stop := s.validateFrameEnd(f, line, col)
 	if stop == nil && s.doc.identity.hasConstraints() {
 		stop = s.doc.identity.endElement(identityElementEnd{
-			Context:           s.startContext(line, col),
-			Element:           f.Element,
-			Mode:              f.Mode,
-			Nilled:            f.Nilled,
-			Nillable:          f.Nillable,
-			SimpleContent:     f.SimpleContent != schema.NoSimpleType,
-			ContentCaptured:   contentCaptured,
-			AssessmentInvalid: f.AssessmentInvalid,
+			context:           s.startContext(line, col),
+			element:           f.element,
+			mode:              f.mode,
+			nilled:            f.nilled,
+			nillable:          f.nillable,
+			simpleContent:     f.simpleContent != schema.NoSimpleType,
+			contentCaptured:   contentCaptured,
+			assessmentInvalid: f.assessmentInvalid,
 		}, s.recover)
 	}
-	s.doc.allBits = s.doc.allBits[:f.BitBase]
-	s.doc.text = s.doc.text[:f.TextStart]
-	if err := s.doc.CommitEnd(&s.reader); err != nil {
+	s.doc.allBits = s.doc.allBits[:f.bitBase]
+	s.doc.text = s.doc.text[:f.textStart]
+	if err := s.doc.commitEnd(&s.reader); err != nil {
 		return err
 	}
 	return stop
 }
 
 func (s *session) validateFrameEnd(f *frame, line, col int) (bool, error) {
-	switch f.Mode {
+	switch f.mode {
 	case elementWildcardSkipped:
 		return false, nil
 	case elementAssessed:
 	default:
 		return false, xsderrors.InternalInvariant("element assessment mode is invalid", nil)
 	}
-	if !f.Nilled {
+	if !f.nilled {
 		if err := s.completeFrame(f, line, col); err != nil {
 			if recoverErr := s.recoverAssessment(err); recoverErr != nil {
 				return false, recoverErr
@@ -199,7 +199,7 @@ func (s *session) validateFrameEnd(f *frame, line, col int) (bool, error) {
 		}
 	}
 	if !s.doc.identity.hasConstraints() &&
-		f.SimpleContent == schema.NoSimpleType && !f.TextContent.HasValueConstraint() {
+		f.simpleContent == schema.NoSimpleType && !f.textContent.HasValueConstraint() {
 		return false, nil
 	}
 	contentCaptured, err := s.validateSimpleContent(f, line, col)
@@ -211,7 +211,7 @@ func (s *session) validateFrameEnd(f *frame, line, col int) (bool, error) {
 
 func (s *session) incompleteContentError(ctx startContext, parent *frame) error {
 	scratch := s.contentScratch(parent)
-	expected, valid := s.rt.ExpectedContent(parent.Content, &scratch, schema.MissingRequiredContent)
+	expected, valid := s.rt.ExpectedContent(parent.content, &scratch, schema.MissingRequiredContent)
 	if !valid {
 		return xsderrors.InternalInvariant(msgContentExpectationMetadata, nil)
 	}
@@ -219,10 +219,10 @@ func (s *session) incompleteContentError(ctx startContext, parent *frame) error 
 }
 
 func (s *session) completeFrame(f *frame, line, col int) error {
-	if !f.Type.IsComplex() {
+	if !f.typ.IsComplex() {
 		return nil
 	}
-	switch s.rt.CompleteContent(f.Content) {
+	switch s.rt.CompleteContent(f.content) {
 	case schema.ContentCompletionComplete:
 		return nil
 	case schema.ContentCompletionIncomplete:
@@ -233,5 +233,5 @@ func (s *session) completeFrame(f *frame, line, col int) error {
 }
 
 func (s *session) contentScratch(f *frame) schema.ContentScratch {
-	return schema.NewContentScratch(s.doc.allBits, f.BitBase, f.BitLen)
+	return schema.NewContentScratch(s.doc.allBits, f.bitBase, f.bitLen)
 }

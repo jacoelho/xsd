@@ -88,16 +88,16 @@ func TestParseXSINil(t *testing.T) {
 func TestXSIStartAttributeFlagsType(t *testing.T) {
 	t.Parallel()
 
-	if xsiStartAttributeFlagsFor(nil).Type {
+	if xsiStartAttributeFlagsFor(nil).xsiType {
 		t.Fatal("xsiStartAttributeFlagsFor(nil).Type = true, want false")
 	}
-	if xsiStartAttributeFlagsFor(startAttrs(startAttr("urn:xsi-like", vocab.XSIAttrType))).Type {
+	if xsiStartAttributeFlagsFor(startAttrs(startAttr("urn:xsi-like", vocab.XSIAttrType))).xsiType {
 		t.Fatal("xsiStartAttributeFlagsFor(other namespace).Type = true, want false")
 	}
-	if xsiStartAttributeFlagsFor(startAttrs(xsiAttr(vocab.XSIAttrNil))).Type {
+	if xsiStartAttributeFlagsFor(startAttrs(xsiAttr(vocab.XSIAttrNil))).xsiType {
 		t.Fatal("xsiStartAttributeFlagsFor(xsi:nil).Type = true, want false")
 	}
-	if !xsiStartAttributeFlagsFor(startAttrs(startAttr("", "id"), xsiAttr(vocab.XSIAttrType))).Type {
+	if !xsiStartAttributeFlagsFor(startAttrs(startAttr("", "id"), xsiAttr(vocab.XSIAttrType))).xsiType {
 		t.Fatal("xsiStartAttributeFlagsFor(xsi:type).Type = false, want true")
 	}
 }

@@ -59,7 +59,7 @@ func TestIdentityTupleRefIdleStoragePrefersLargerAndPreservesAdmission(t *testin
 	}
 	state.entries = 1
 	var scope identityScope
-	if err := state.appendIdentityKeyRef(identityTestContext("/rejected", 1, 1), &scope, identityTupleRef{refer: 1, key: "rejected"}, identitySelection{}, identityLimits{Entries: 1, TupleBytes: defaultMaxIdentityTupleBytes}); err == nil {
+	if err := state.appendIdentityKeyRef(identityTestContext("/rejected", 1, 1), &scope, identityTupleRef{refer: 1, key: "rejected"}, identitySelection{}, identityLimits{entries: 1, tupleBytes: defaultMaxIdentityTupleBytes}); err == nil {
 		t.Fatal("identity admission exceeded configured limit")
 	}
 	if scope.refs != nil || cap(state.idleRefs) != 8 {

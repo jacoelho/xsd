@@ -59,9 +59,9 @@ func (c *xmlWellFormedChecker) finishTokenStream(err error) error {
 func (c *xmlWellFormedChecker) checkToken(tok *xmlstream.Token) error {
 	switch tok.Kind {
 	case xmlstream.KindStart:
-		return c.doc.SyntaxStart(&c.reader, c.limits)
+		return c.doc.syntaxStart(&c.reader, c.limits)
 	case xmlstream.KindEnd:
-		return c.doc.SyntaxEnd(&c.reader, c.limits)
+		return c.doc.syntaxEnd(&c.reader, c.limits)
 	case xmlstream.KindCharData, xmlstream.KindComment, xmlstream.KindPI:
 		return nil
 	}

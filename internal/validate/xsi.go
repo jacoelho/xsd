@@ -45,8 +45,8 @@ func (a xsiAttribute) schemaLocationHint() bool {
 }
 
 type xsiStartAttributeFlags struct {
-	Type bool
-	Nil  bool
+	xsiType bool
+	xsiNil  bool
 }
 
 func xsiStartAttributeFlagsFor(attrs []xmlstream.Attr) xsiStartAttributeFlags {
@@ -54,9 +54,9 @@ func xsiStartAttributeFlagsFor(attrs []xmlstream.Attr) xsiStartAttributeFlags {
 	for i := range attrs {
 		switch xsiAttributeOf(attrs[i].Name) {
 		case xsiTypeAttribute:
-			flags.Type = true
+			flags.xsiType = true
 		case xsiNilAttribute:
-			flags.Nil = true
+			flags.xsiNil = true
 		case notXSIAttribute, xsiSchemaLocationAttribute, xsiNoNamespaceSchemaLocationAttribute:
 		}
 	}

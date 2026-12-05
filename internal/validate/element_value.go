@@ -18,12 +18,12 @@ import (
 //
 //nolint:gocognit // Keeping the raw fast-path gate here avoids copying full constraints into a helper.
 func (s *session) validateSimpleContent(f *frame, line, col int) (bool, error) {
-	if f.Nilled {
+	if f.nilled {
 		return false, nil
 	}
-	typeID := f.SimpleContent
-	rawText := s.doc.text[f.TextStart:]
-	hasValueConstraint := f.TextContent.HasValueConstraint()
+	typeID := f.simpleContent
+	rawText := s.doc.text[f.textStart:]
+	hasValueConstraint := f.textContent.HasValueConstraint()
 	if typeID == schema.NoSimpleType {
 		if !hasValueConstraint {
 			return false, nil
@@ -43,7 +43,7 @@ func (s *session) validateSimpleContent(f *frame, line, col int) (bool, error) {
 			return false, err
 		}
 	}
-	identityTarget, identityErr := s.doc.identity.prepareElementValue(s.doc.Depth())
+	identityTarget, identityErr := s.doc.identity.prepareElementValue(s.doc.depth())
 	if identityErr != nil {
 		return false, identityErr
 	}
@@ -71,7 +71,7 @@ func (s *session) validateSimpleContent(f *frame, line, col int) (bool, error) {
 			// docs/spec/INTERPRETATIONS.md. Only a value whose lexical mapping
 			// reads no namespace bindings can reuse the value compiled against
 			// the same type.
-			if constraints.OwnerType() == f.Type && !input.NeedsQName {
+			if constraints.OwnerType() == f.typ && !input.NeedsQName {
 				return true, s.doc.identity.assessValue(ctx, identityTarget, constraint.Value(), nil)
 			}
 			return s.applyElementValueConstraint(ctx, typeID, constraint, identityTarget, input)
@@ -81,10 +81,10 @@ func (s *session) validateSimpleContent(f *frame, line, col int) (bool, error) {
 }
 
 func (s *session) frameElementValueConstraints(f *frame) (schema.ElementValueConstraints, error) {
-	if !f.TextContent.HasValueConstraint() {
+	if !f.textContent.HasValueConstraint() {
 		return schema.ElementValueConstraints{}, nil
 	}
-	constraints, _, ok := s.rt.ElementValueConstraints(f.Element)
+	constraints, _, ok := s.rt.ElementValueConstraints(f.element)
 	if !ok {
 		return schema.ElementValueConstraints{}, xsderrors.InternalInvariant("element value constraint metadata is invalid", nil)
 	}
@@ -150,7 +150,7 @@ func (*session) validateNonSimpleFixedContent(
 	if !ok {
 		return nil
 	}
-	if f.HasChild {
+	if f.hasChild {
 		return validation(ctx, xsderrors.CodeValidationElement, fixedChildContentMessage(fixed.DiagnosticText()))
 	}
 	if len(rawText) != 0 && string(rawText) != fixed.ApplicationText() {

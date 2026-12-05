@@ -1,8 +1,8 @@
 package validate
 
 type pathSource interface {
-	PathString() string
-	PathStringAtDepth(depth int) string
+	pathString() string
+	pathStringAtDepth(depth int) string
 	retainPathAtDepth(depth int) retainedPath
 	retainedPathString(path retainedPath) string
 }
@@ -10,27 +10,27 @@ type pathSource interface {
 // startContext identifies a validation location.
 type startContext struct {
 	document pathSource
-	Path     string
-	Line     int
-	Column   int
+	path     string
+	line     int
+	column   int
 }
 
-// PathString returns the current validation path, materializing it lazily for
+// pathString returns the current validation path, materializing it lazily for
 // document-owned contexts.
-func (ctx startContext) PathString() string {
-	if ctx.Path != "" || ctx.document == nil {
-		return ctx.Path
+func (ctx startContext) pathString() string {
+	if ctx.path != "" || ctx.document == nil {
+		return ctx.path
 	}
-	return ctx.document.PathString()
+	return ctx.document.pathString()
 }
 
-// PathStringAtDepth returns the validation path at depth. Explicit contexts
+// pathStringAtDepth returns the validation path at depth. Explicit contexts
 // already represent their requested location.
-func (ctx startContext) PathStringAtDepth(depth int) string {
-	if ctx.Path != "" || ctx.document == nil {
-		return ctx.Path
+func (ctx startContext) pathStringAtDepth(depth int) string {
+	if ctx.path != "" || ctx.document == nil {
+		return ctx.path
 	}
-	return ctx.document.PathStringAtDepth(depth)
+	return ctx.document.pathStringAtDepth(depth)
 }
 
 func (ctx startContext) retainedPathString(path retainedPath) string {
