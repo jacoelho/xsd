@@ -99003,6 +99003,194 @@
           "role": "instance"
         }
       ]
+    },
+    {
+      "id": "project/datatypes/temporal/gmonthday-element-fixed-equal-across-day",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/datatypes/temporal/gmonthday-element-fixed-equal-across-day/schema.xsd",
+        "description": "An element fixed gMonthDay compares timezone-normalized values: --01-02+14:00 and --01-01-10:00 are both January 1 at 10:00Z, while another offset, an absent timezone or the same month and day at another offset differ.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#gMonthDay"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/temporal/gmonthday-element-fixed-equal-across-day/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+          "clause": "Element Locally Valid (Element) clause 5.2.2.2.2, under which the actual value of an element with a fixed value constraint must match the constraint value, with value equality as I-030 in docs/spec/INTERPRETATIONS.md defines it"
+        }
+      },
+      "instances": [
+        {
+          "testName": "same-spelling",
+          "file": "corpus/project/datatypes/temporal/gmonthday-element-fixed-equal-across-day/same-spelling.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "Element Locally Valid (Element) clause 5.2.2.2.2, under which the actual value of an element with a fixed value constraint must match the constraint value, with value equality as I-030 in docs/spec/INTERPRETATIONS.md defines it"
+          },
+          "differences": {
+            "xerces": {
+              "record": "I-059"
+            }
+          }
+        },
+        {
+          "testName": "empty",
+          "file": "corpus/project/datatypes/temporal/gmonthday-element-fixed-equal-across-day/empty.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "Element Locally Valid (Element) clause 5.2.2.2.2, under which the actual value of an element with a fixed value constraint must match the constraint value, with value equality as I-030 in docs/spec/INTERPRETATIONS.md defines it"
+          }
+        },
+        {
+          "testName": "other-day-spelling",
+          "file": "corpus/project/datatypes/temporal/gmonthday-element-fixed-equal-across-day/other-day-spelling.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "Element Locally Valid (Element) clause 5.2.2.2.2, under which the actual value of an element with a fixed value constraint must match the constraint value, with value equality as I-030 in docs/spec/INTERPRETATIONS.md defines it"
+          },
+          "differences": {
+            "xerces": {
+              "record": "I-059"
+            },
+            "libxml2": {
+              "record": "I-059"
+            }
+          }
+        },
+        {
+          "testName": "other-instant",
+          "file": "corpus/project/datatypes/temporal/gmonthday-element-fixed-equal-across-day/other-instant.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "Element Locally Valid (Element) clause 5.2.2.2.2, under which the actual value of an element with a fixed value constraint must match the constraint value, with value equality as I-030 in docs/spec/INTERPRETATIONS.md defines it"
+          }
+        },
+        {
+          "testName": "same-day-other-offset",
+          "file": "corpus/project/datatypes/temporal/gmonthday-element-fixed-equal-across-day/same-day-other-offset.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "Element Locally Valid (Element) clause 5.2.2.2.2, under which the actual value of an element with a fixed value constraint must match the constraint value, with value equality as I-030 in docs/spec/INTERPRETATIONS.md defines it"
+          }
+        },
+        {
+          "testName": "no-timezone",
+          "file": "corpus/project/datatypes/temporal/gmonthday-element-fixed-equal-across-day/no-timezone.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "Element Locally Valid (Element) clause 5.2.2.2.2, under which the actual value of an element with a fixed value constraint must match the constraint value, with value equality as I-030 in docs/spec/INTERPRETATIONS.md defines it"
+          }
+        },
+        {
+          "testName": "same-day-no-timezone",
+          "file": "corpus/project/datatypes/temporal/gmonthday-element-fixed-equal-across-day/same-day-no-timezone.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "Element Locally Valid (Element) clause 5.2.2.2.2, under which the actual value of an element with a fixed value constraint must match the constraint value, with value equality as I-030 in docs/spec/INTERPRETATIONS.md defines it"
+          }
+        },
+        {
+          "testName": "utc-start-of-other-day",
+          "file": "corpus/project/datatypes/temporal/gmonthday-element-fixed-equal-across-day/utc-start-of-other-day.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "Element Locally Valid (Element) clause 5.2.2.2.2, under which the actual value of an element with a fixed value constraint must match the constraint value, with value equality as I-030 in docs/spec/INTERPRETATIONS.md defines it"
+          },
+          "differences": {
+            "xerces": {
+              "record": "I-059"
+            }
+          }
+        },
+        {
+          "testName": "zulu-same-spelling",
+          "file": "corpus/project/datatypes/temporal/gmonthday-element-fixed-equal-across-day/zulu-same-spelling.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "Element Locally Valid (Element) clause 5.2.2.2.2, under which the actual value of an element with a fixed value constraint must match the constraint value, with value equality as I-030 in docs/spec/INTERPRETATIONS.md defines it"
+          }
+        },
+        {
+          "testName": "zulu-zero-offset",
+          "file": "corpus/project/datatypes/temporal/gmonthday-element-fixed-equal-across-day/zulu-zero-offset.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt",
+            "clause": "Element Locally Valid (Element) clause 5.2.2.2.2, under which the actual value of an element with a fixed value constraint must match the constraint value, with value equality as I-030 in docs/spec/INTERPRETATIONS.md defines it"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "I-059"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/temporal/gmonthday-element-fixed-equal-across-day/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/temporal/gmonthday-element-fixed-equal-across-day/same-spelling.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/temporal/gmonthday-element-fixed-equal-across-day/empty.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/temporal/gmonthday-element-fixed-equal-across-day/other-day-spelling.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/temporal/gmonthday-element-fixed-equal-across-day/other-instant.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/temporal/gmonthday-element-fixed-equal-across-day/same-day-other-offset.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/temporal/gmonthday-element-fixed-equal-across-day/no-timezone.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/temporal/gmonthday-element-fixed-equal-across-day/same-day-no-timezone.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/temporal/gmonthday-element-fixed-equal-across-day/utc-start-of-other-day.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/temporal/gmonthday-element-fixed-equal-across-day/zulu-same-spelling.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/temporal/gmonthday-element-fixed-equal-across-day/zulu-zero-offset.xml",
+          "role": "instance"
+        }
+      ]
     }
   ]
 }

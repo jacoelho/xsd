@@ -170,6 +170,46 @@ project/namespaces/exact-uri-identity/declaration	trailing-slash	dotnet	unassess
 project/namespaces/exact-uri-identity/declaration	trailing-slash	libxml2	invalid	declaration-trailing-slash.xml:1: element root: Schemas validity error : Element '{http://EXAMPLE.test/%7E/}root': No matching global declaration available for the validation root.
 project/namespaces/exact-uri-identity/declaration	trailing-slash	xerces	invalid	declaration-trailing-slash.xml:1:44: cvc-elt.1.a: Cannot find the declaration of element 'p:root'.
 project/namespaces/exact-uri-identity/declaration	trailing-slash	xmlschema	invalid	line None: '{http://EXAMPLE.test/%7E/}root' is not an element of the schema (path /p:root)
+project/namespaces/expanded-name-membership	declared-and-wildcard	dotnet	valid	
+project/namespaces/expanded-name-membership	declared-and-wildcard	libxml2	valid	
+project/namespaces/expanded-name-membership	declared-and-wildcard	xerces	valid	
+project/namespaces/expanded-name-membership	declared-and-wildcard	xmlschema	valid	
+project/namespaces/expanded-name-membership	declared-name-other-namespace	dotnet	invalid	declared-name-other-namespace.xml:1:42: The element 'root' in namespace 'urn:a' has invalid child element 'item' in namespace 'urn:b'. List of possible elements expected: 'item' in namespace 'urn:a'.
+project/namespaces/expanded-name-membership	declared-name-other-namespace	libxml2	invalid	declared-name-other-namespace.xml:1: element item: Schemas validity error : Element '{urn:b}item': This element is not expected. Expected is ( {urn:a}item ).
+project/namespaces/expanded-name-membership	declared-name-other-namespace	xerces	invalid	declared-name-other-namespace.xml:1:50: cvc-complex-type.2.4.a: Invalid content was found starting with element '{"urn:b":item}'. One of '{"urn:a":item}' is expected.
+project/namespaces/expanded-name-membership	declared-name-other-namespace	xmlschema	invalid	line None: Unexpected child with tag 'b:item' at position 1. Tag 'a:item' expected. (path /a:root)
+project/namespaces/expanded-name-membership	default-namespace	dotnet	valid	
+project/namespaces/expanded-name-membership	default-namespace	libxml2	valid	
+project/namespaces/expanded-name-membership	default-namespace	xerces	valid	
+project/namespaces/expanded-name-membership	default-namespace	xmlschema	valid	
+project/namespaces/expanded-name-membership	namespace-case-differs	dotnet	invalid	namespace-case-differs.xml:1:51: The element 'root' in namespace 'urn:a' has invalid child element 'item' in namespace 'urn:B'. List of possible elements expected: any element in namespace 'urn:b'.
+project/namespaces/expanded-name-membership	namespace-case-differs	libxml2	invalid	namespace-case-differs.xml:1: element item: Schemas validity error : Element '{urn:B}item': This element is not expected. Expected is ( {urn:b}* ).
+project/namespaces/expanded-name-membership	namespace-case-differs	xerces	invalid	namespace-case-differs.xml:1:59: cvc-complex-type.2.4.a: Invalid content was found starting with element '{"urn:B":item}'. One of '{WC["urn:b"]}' is expected.
+project/namespaces/expanded-name-membership	namespace-case-differs	xmlschema	invalid	line None: Unexpected child with tag 'b:item' at position 2. (path /a:root)
+project/namespaces/expanded-name-membership	namespace-outside-wildcard	dotnet	invalid	namespace-outside-wildcard.xml:1:51: The element 'root' in namespace 'urn:a' has invalid child element 'item' in namespace 'urn:c'. List of possible elements expected: any element in namespace 'urn:b'.
+project/namespaces/expanded-name-membership	namespace-outside-wildcard	libxml2	invalid	namespace-outside-wildcard.xml:1: element item: Schemas validity error : Element '{urn:c}item': This element is not expected. Expected is ( {urn:b}* ).
+project/namespaces/expanded-name-membership	namespace-outside-wildcard	xerces	invalid	namespace-outside-wildcard.xml:1:59: cvc-complex-type.2.4.a: Invalid content was found starting with element '{"urn:c":item}'. One of '{WC["urn:b"]}' is expected.
+project/namespaces/expanded-name-membership	namespace-outside-wildcard	xmlschema	invalid	line None: Unexpected child with tag 'c:item' at position 2. (path /a:root)
+project/namespaces/expanded-name-membership	schema	dotnet	schema-valid	
+project/namespaces/expanded-name-membership	schema	libxml2	schema-valid	
+project/namespaces/expanded-name-membership	schema	xerces	schema-valid	
+project/namespaces/expanded-name-membership	schema	xmlschema	schema-valid	
+project/namespaces/expanded-name-membership	target-namespace-outside-wildcard	dotnet	invalid	target-namespace-outside-wildcard.xml:1:35: The element 'root' in namespace 'urn:a' has invalid child element 'item' in namespace 'urn:a'. List of possible elements expected: any element in namespace 'urn:b'.
+project/namespaces/expanded-name-membership	target-namespace-outside-wildcard	libxml2	invalid	target-namespace-outside-wildcard.xml:1: element item: Schemas validity error : Element '{urn:a}item': This element is not expected. Expected is ( {urn:b}* ).
+project/namespaces/expanded-name-membership	target-namespace-outside-wildcard	xerces	invalid	target-namespace-outside-wildcard.xml:1:43: cvc-complex-type.2.4.a: Invalid content was found starting with element '{"urn:a":item}'. One of '{WC["urn:b"]}' is expected.
+project/namespaces/expanded-name-membership	target-namespace-outside-wildcard	xmlschema	invalid	line None: Unexpected child with tag 'a:item' at position 2. (path /a:root)
+project/namespaces/expanded-name-membership	type-name-as-root	dotnet	invalid	type-name-as-root.xml:1:2: The 'urn:a:UnusedType' element is not declared.
+project/namespaces/expanded-name-membership	type-name-as-root	libxml2	invalid	type-name-as-root.xml:1: element UnusedType: Schemas validity error : Element '{urn:a}UnusedType': No matching global declaration available for the validation root.
+project/namespaces/expanded-name-membership	type-name-as-root	xerces	invalid	type-name-as-root.xml:1:32: cvc-elt.1.a: Cannot find the declaration of element 'a:UnusedType'.
+project/namespaces/expanded-name-membership	type-name-as-root	xmlschema	invalid	line None: '{urn:a}UnusedType' is not an element of the schema (path /a:UnusedType)
+project/namespaces/expanded-name-membership	unqualified-child	dotnet	invalid	unqualified-child.xml:1:26: The element 'root' in namespace 'urn:a' has invalid child element 'item'. List of possible elements expected: 'item' in namespace 'urn:a'.
+project/namespaces/expanded-name-membership	unqualified-child	libxml2	invalid	unqualified-child.xml:1: element item: Schemas validity error : Element 'item': This element is not expected. Expected is ( {urn:a}item ).
+project/namespaces/expanded-name-membership	unqualified-child	xerces	invalid	unqualified-child.xml:1:32: cvc-complex-type.2.4.a: Invalid content was found starting with element 'item'. One of '{"urn:a":item}' is expected.
+project/namespaces/expanded-name-membership	unqualified-child	xmlschema	invalid	line None: Unexpected child with tag 'item' at position 1. Tag 'a:item' expected. (path /a:root)
+project/namespaces/expanded-name-membership	unqualified-root	dotnet	unassessed	warning: unqualified-root.xml:1:2: Could not find schema information for the element 'root'.
+project/namespaces/expanded-name-membership	unqualified-root	libxml2	invalid	unqualified-root.xml:1: element root: Schemas validity error : Element 'root': No matching global declaration available for the validation root.
+project/namespaces/expanded-name-membership	unqualified-root	xerces	invalid	unqualified-root.xml:1:8: cvc-elt.1.a: Cannot find the declaration of element 'root'.
+project/namespaces/expanded-name-membership	unqualified-root	xmlschema	invalid	line None: 'root' is not an element of the schema (path /root)
 project/namespaces/import-namespace-empty/import-absent-namespace-located-used	schema	dotnet	schema-valid	
 project/namespaces/import-namespace-empty/import-absent-namespace-located-used	schema	libxml2	schema-valid	
 project/namespaces/import-namespace-empty/import-absent-namespace-located-used	schema	xerces	schema-valid	
