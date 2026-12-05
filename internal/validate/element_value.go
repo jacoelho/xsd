@@ -32,7 +32,7 @@ func (s *session) validateSimpleContent(f *frame, line, col int) (bool, error) {
 		if err != nil {
 			return false, err
 		}
-		ctx := s.startContext(line, col)
+		ctx := s.doc.context(line, col)
 		return false, validateNonSimpleFixedContent(ctx, f, constraints, rawText)
 	}
 	var constraints schema.ElementValueConstraints
@@ -47,7 +47,7 @@ func (s *session) validateSimpleContent(f *frame, line, col int) (bool, error) {
 	if identityErr != nil {
 		return false, identityErr
 	}
-	ctx := s.startContext(line, col)
+	ctx := s.doc.context(line, col)
 	needsIdentity := identityTarget.needsIdentity()
 	input, ok := s.rt.ValueProgram().InputRequirements(typeID)
 	if !ok {

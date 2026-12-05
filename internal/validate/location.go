@@ -17,26 +17,6 @@ type startContext struct {
 	column   int
 }
 
-func (ctx startContext) pathString() string {
-	return ctx.document.pathString()
-}
-
-func (ctx startContext) pathStringAtDepth(depth int) string {
-	return ctx.document.pathStringAtDepth(depth)
-}
-
-func (ctx startContext) retainedPathString(path retainedPath) string {
-	return ctx.document.retainedPathString(path)
-}
-
-func (ctx startContext) retainPathAtDepth(depth int) retainedPath {
-	return ctx.document.retainPathAtDepth(depth)
-}
-
-func (s *session) startContext(line, col int) startContext {
-	return s.doc.context(line, col)
-}
-
 func (d *xmlDocument[P]) context(line, col int) startContext {
 	return startContext{document: d, line: line, column: col}
 }

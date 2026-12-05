@@ -94,7 +94,7 @@ func (s *session) rootStartType(rn schema.RuntimeName, attrs []xmlstream.Attr, l
 	if i := xsiTypeIndex(attrs); i >= 0 {
 		return s.selectRootXSIType(&attrs[i], start)
 	}
-	err := validation(s.startContext(line, col), xsderrors.CodeValidationRoot, undeclaredRootMessage(xml.Name{Space: rn.Namespace(), Local: rn.Local()}))
+	err := validation(s.doc.context(line, col), xsderrors.CodeValidationRoot, undeclaredRootMessage(xml.Name{Space: rn.Namespace(), Local: rn.Local()}))
 	if recoverErr := s.recover(err); recoverErr != nil {
 		return recoverErr
 	}
@@ -459,7 +459,7 @@ func (s *session) startConstrainedFrameIdentity(rn schema.RuntimeName, f *frame,
 		name:    rn,
 		element: f.element,
 		mode:    f.mode,
-		context: s.startContext(line, col),
+		context: s.doc.context(line, col),
 	})
 }
 

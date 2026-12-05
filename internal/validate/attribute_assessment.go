@@ -31,7 +31,7 @@ func (s *session) attributeValue(attr *xmlstream.Attr) (string, error) {
 
 func (s *session) validateAttributeSet(set *schema.AttributeUseSetRead, attrs []xmlstream.Attr, line, col int) error {
 	seen := s.attributePresence.begin(set)
-	ctx := s.startContext(line, col)
+	ctx := s.doc.context(line, col)
 	for i := range attrs {
 		if err := s.validateAttribute(ctx, set, &seen, &attrs[i], line, col); err != nil {
 			return err
@@ -112,7 +112,7 @@ func (s *session) validateSimpleTypeAttributes(attrs []xmlstream.Attr, line, col
 	if len(attrs) == 0 {
 		return nil
 	}
-	ctx := s.startContext(line, col)
+	ctx := s.doc.context(line, col)
 	for i := range attrs {
 		a := &attrs[i]
 		if a.Name.Space != "" {
@@ -152,7 +152,7 @@ func (s *session) validateReservedAttribute(attr *xmlstream.Attr, line, col int)
 		return true, err
 	}
 	evaluation := xsiEvaluation{
-		ctx:      s.startContext(line, col),
+		ctx:      s.doc.context(line, col),
 		rt:       s.rt,
 		name:     name,
 		resolver: value.Resolver{QName: s.qnameResolver()},

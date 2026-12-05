@@ -78,7 +78,7 @@ func (r *IdentityRecorderForTest) PushPath(local string) {
 	start := preparedXMLStart{name: xml.Name{Local: local}}
 	r.session.doc.commitStart(start)
 	if err := r.session.doc.identity.startElement(identityElementStart{
-		context: r.session.startContext(1, 1),
+		context: r.session.doc.context(1, 1),
 		name:    r.session.rt.ResolveName("", local),
 		element: schema.NoElement,
 		mode:    elementAssessed,
@@ -101,7 +101,7 @@ func (r *IdentityRecorderForTest) ResetIdentity() {
 
 // RecordIdentityValue records one simple value identity payload.
 func (r *IdentityRecorderForTest) RecordIdentityValue(v value.Value, line, col int) error {
-	return r.session.doc.identity.recordIdentityFields(r.session.startContext(line, col), r.session.doc.depth(), v.IDs(), v.IDRefs())
+	return r.session.doc.identity.recordIdentityFields(r.session.doc.context(line, col), r.session.doc.depth(), v.IDs(), v.IDRefs())
 }
 
 // testIdentityLimits admits everything the identity unit tests build.
