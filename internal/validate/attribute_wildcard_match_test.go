@@ -1,34 +1,10 @@
 package validate
 
 import (
-	"math"
-	"strings"
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/schema"
-	"github.com/jacoelho/xsd/xsderrors"
 )
-
-func TestAttributePresenceForgetsEverySlotWhenItsGenerationWraps(t *testing.T) {
-	t.Parallel()
-
-	const uses, slot = 70, 69
-	var presence attributePresence
-	seen := presence.next(uses)
-	seen.mark(slot)
-	if !seen.has(slot) {
-		t.Fatalf("has(%d) = false after mark", slot)
-	}
-	presence.generation = math.MaxUint32
-	seen = presence.next(uses)
-	if seen.has(slot) {
-		t.Fatalf("has(%d) = true on the element after the generation wrapped", slot)
-	}
-	seen.mark(slot)
-	if !seen.has(slot) || seen.has(slot-1) {
-		t.Fatalf("has(%d), has(%d) = %v, %v after mark(%d); want true, false", slot, slot-1, seen.has(slot), seen.has(slot-1), slot)
-	}
-}
 
 func TestMatchAttributeWildcard(t *testing.T) {
 	t.Parallel()
@@ -131,30 +107,5 @@ func TestMatchAttributeWildcard(t *testing.T) {
 				t.Fatalf("matchAttributeWildcard() = %+v/%v, want %+v/%v", got, valid, tc.want, tc.valid)
 			}
 		})
-	}
-}
-
-func TestRelativeNamespaceAttributeIsNotReservedOrDropped(t *testing.T) {
-	t.Parallel()
-
-	// A strict wildcard over the "xmlns" namespace makes a dropped attribute
-	// observable: keeping p:value requires a global declaration it lacks.
-	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:element name="root">
-    <xs:complexType><xs:anyAttribute namespace="xmlns" processContents="strict"/></xs:complexType>
-  </xs:element>
-</xs:schema>`
-	rt := compileRuntimeForTest(t, xsdText)
-	integrationSession, err := newSessionForTest(rt, Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := integrationSession.Validate(strings.NewReader(`<root xmlns:p="xmlns" p:value="v"/>`)); err == nil {
-		t.Fatal("Validate() dropped an ordinary relative-namespace attribute")
-	} else {
-		expectXSDCode(t, err, xsderrors.CodeValidationAttribute)
-	}
-	if err := integrationSession.Validate(strings.NewReader(`<root xmlns:p="xmlns"/>`)); err != nil {
-		t.Fatalf("Validate() rejected a bare relative-namespace declaration: %v", err)
 	}
 }

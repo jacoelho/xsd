@@ -466,7 +466,7 @@ func (s *identityState) finishSelectionWithConstraint(
 	limits identityLimits,
 ) error {
 	fields := s.selectionFields(sel)
-	disposition, err := classifyIdentityFields(fields)
+	disposition, absent, err := classifyIdentityFields(fields)
 	if err != nil {
 		return err
 	}
@@ -481,7 +481,7 @@ func (s *identityState) finishSelectionWithConstraint(
 	}
 	if disposition == identityFieldsAbsent {
 		if kind == schema.IdentityKey {
-			return sel.identityError(ctx, missingKeyFieldMessage(rt, sel.constraint, fields))
+			return sel.identityError(ctx, missingKeyFieldMessage(rt, sel.constraint, absent))
 		}
 		return nil
 	}
@@ -518,14 +518,16 @@ const (
 
 // classifyIdentityFields ranks a row as invalid, then absent, then unknown,
 // then complete: an absent field leaves the row unqualified whatever the
-// other fields hold.
-func classifyIdentityFields(fields []identityFieldValue) (identityFieldsDisposition, error) {
-	disposition := identityFieldsComplete
-	for _, field := range fields {
+// other fields hold. absent is the index of the first absent or nilled field,
+// meaningful only for identityFieldsAbsent.
+func classifyIdentityFields(fields []identityFieldValue) (disposition identityFieldsDisposition, absent int, err error) {
+	disposition = identityFieldsComplete
+	for index, field := range fields {
 		switch field.state {
 		case identityFieldAbsent, identityFieldNilled:
 			if disposition == identityFieldsComplete || disposition == identityFieldsUnknown {
 				disposition = identityFieldsAbsent
+				absent = index
 			}
 		case identityFieldUnknown:
 			if disposition == identityFieldsComplete {
@@ -535,10 +537,10 @@ func classifyIdentityFields(fields []identityFieldValue) (identityFieldsDisposit
 		case identityFieldInvalid:
 			disposition = identityFieldsInvalid
 		default:
-			return identityFieldsInvalid, xsderrors.InternalInvariant("identity field state is invalid", nil)
+			return identityFieldsInvalid, 0, xsderrors.InternalInvariant("identity field state is invalid", nil)
 		}
 	}
-	return disposition, nil
+	return disposition, absent, nil
 }
 
 // finishUnknownSelection completes a qualified row whose value equals no other
