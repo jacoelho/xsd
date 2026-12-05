@@ -228,7 +228,7 @@ func (e *Errors) Error() string {
 	case 1:
 		return e.children[0].Error()
 	default:
-		return fmt.Sprintf("%d validation errors: %s", len(e.children), e.children[0])
+		return fmt.Sprintf("%d errors: %s", len(e.children), e.children[0])
 	}
 }
 

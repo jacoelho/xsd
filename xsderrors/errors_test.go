@@ -58,7 +58,7 @@ func TestErrorsOwnChildrenAndFilterNil(t *testing.T) {
 	if aggregate.Len() != 2 || first != target { //nolint:errorlint // Exact ownership is under test.
 		t.Fatalf("aggregate changed through an input/output slice: len=%d first=%v", aggregate.Len(), first)
 	}
-	if got := aggregate.Error(); got != "2 validation errors: "+target.Error() {
+	if got := aggregate.Error(); got != "2 errors: "+target.Error() {
 		t.Fatalf("Error() = %q", got)
 	}
 	if !errors.Is(aggregate, target) || !IsUnsupported(aggregate) {
