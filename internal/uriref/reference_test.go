@@ -581,6 +581,17 @@ func TestHasSchemeAgreesWithTheSchemeOfEveryAdmittedReference(t *testing.T) {
 	}
 }
 
+func TestCheckDoesNotAllocate(t *testing.T) {
+	const text = "http://ex\xc3\xa9mple.org/p\xc3\xa4th?q\xf0\x9f\x98\x80#fr\xc3\xa4g"
+	raw := []byte(text)
+	if allocs := testing.AllocsPerRun(100, func() { _, _ = Check(text) }); allocs != 0 {
+		t.Errorf("Check(string) allocations = %v, want 0", allocs)
+	}
+	if allocs := testing.AllocsPerRun(100, func() { _, _ = Check(raw) }); allocs != 0 {
+		t.Errorf("Check([]byte) allocations = %v, want 0", allocs)
+	}
+}
+
 func TestHasSchemeDoesNotAllocate(t *testing.T) {
 	for _, text := range []string{"https://example.com/schema.xsd", "schemas/root.xsd", "urn:x"} {
 		if allocs := testing.AllocsPerRun(100, func() { _ = HasScheme(text) }); allocs != 0 {
