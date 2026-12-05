@@ -97,16 +97,6 @@ type complexTypeRefLimits struct {
 	AnyType              complexTypeID
 }
 
-// Mixed reports whether the complex type permits mixed character content.
-func (ct complexTypeMetadata) Mixed() bool {
-	return ct.ContentKind.Mixed()
-}
-
-// SimpleContent reports whether the complex type has simple content.
-func (ct complexTypeMetadata) SimpleContent() bool {
-	return ct.ContentKind.Simple()
-}
-
 // validateComplexTypeRuntime validates complex-type metadata that can be
 // expressed in runtime vocabulary.
 func validateComplexTypeRuntime(
@@ -158,7 +148,7 @@ func validateComplexTypeReferences(id complexTypeID, ct complexTypeMetadata, mod
 }
 
 func validateComplexTypeContent(ct complexTypeMetadata, models []contentModelNode, simpleTypeCount int) error {
-	if ct.SimpleContent() {
+	if ct.ContentKind.Simple() {
 		return validateSimpleComplexTypeContent(ct, models, simpleTypeCount)
 	}
 	if ct.TextType != NoSimpleType {

@@ -35,7 +35,7 @@ func checkSimpleBaseComplexExtensionFinalAllows(final DerivationMask) error {
 // checkComplexContentRestrictionBase rejects complexContent restriction from a
 // simple-content complex base.
 func checkComplexContentRestrictionBase(base complexTypeMetadata) error {
-	if base.SimpleContent() {
+	if base.ContentKind.Simple() {
 		return xsderrors.New(xsderrors.CodeSchemaContentModel, "complexContent restriction base cannot have simple content", nil)
 	}
 	return nil
@@ -234,10 +234,10 @@ func validateComplexRestrictionAttributeWildcard(rt *schemaBuild, ct complexType
 // may use base. Restrictions may derive simple content from an emptiable mixed
 // complex base; extensions require an existing simple-content base.
 func simpleContentDerivationBaseAllowed(analysis *contentModelAnalysis, base complexTypeMetadata, derivation derivationKind) (bool, error) {
-	if base.SimpleContent() {
+	if base.ContentKind.Simple() {
 		return true, nil
 	}
-	if derivation != derivationKindRestriction || !base.Mixed() {
+	if derivation != derivationKindRestriction || !base.ContentKind.Mixed() {
 		return false, nil
 	}
 	return analysis.ModelEmptiable(base.Content)
@@ -246,7 +246,7 @@ func simpleContentDerivationBaseAllowed(analysis *contentModelAnalysis, base com
 // complexContentMixedDerivationBaseAllowed reports whether a complexContent
 // derivation with mixed=true may derive from base.
 func complexContentMixedDerivationBaseAllowed(base complexTypeMetadata, derivation derivationKind) bool {
-	if base.Mixed() {
+	if base.ContentKind.Mixed() {
 		return true
 	}
 	return derivation == derivationKindExtension && base.ContentKind == contentEmpty

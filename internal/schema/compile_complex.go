@@ -464,7 +464,7 @@ type effectiveContent struct {
 // (Structures §3.4.2 complex content clause 3.2.3) when base has element
 // content, and otherwise the root of the {content type} itself.
 func extensionExplicitUse(base complexTypeMetadata) modelUse {
-	if base.SimpleContent() || base.ContentKind == contentEmpty {
+	if base.ContentKind.Simple() || base.ContentKind == contentEmpty {
 		return modelRoot
 	}
 	return modelTerm
@@ -482,12 +482,12 @@ func (c *compiler) extensionContentType(owner complexTypeID, base complexTypeMet
 	switch {
 	case effective.variety == contentEmpty:
 		return effectiveContent{model: base.Content, variety: base.ContentKind}, nil
-	case base.SimpleContent():
+	case base.ContentKind.Simple():
 		return effectiveContent{}, withSchemaCompileLocation(at, xsderrors.New(xsderrors.CodeSchemaContentModel, "complexContent extension cannot add particles to simple content", nil))
 	case use == modelRoot:
 		return effective, nil
 	}
-	if base.Mixed() && !effective.variety.Mixed() {
+	if base.ContentKind.Mixed() && !effective.variety.Mixed() {
 		return effectiveContent{}, withSchemaCompileLocation(at, xsderrors.New(xsderrors.CodeSchemaContentModel, "complexContent extension cannot drop mixed base content", nil))
 	}
 	if err := validateExtensionSequenceTerms(&c.rt, base.Content, effective); err != nil {

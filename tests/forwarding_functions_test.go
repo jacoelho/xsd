@@ -186,7 +186,7 @@ func forwarders(fset *token.FileSet, info *types.Info, files []*ast.File) []forw
 				continue
 			}
 			obj, ok := info.Defs[fn.Name].(*types.Func)
-			if !ok {
+			if !ok || encapsulates(info, obj, call) {
 				continue
 			}
 			f := forwarder{position: fset.Position(fn.Name.Pos()).String(), name: forwarderName(obj), target: target.Name()}
@@ -272,13 +272,67 @@ func callInputs(info *types.Info, call *ast.CallExpr) []types.Object {
 	}
 	if sel, ok := fun.(*ast.SelectorExpr); ok {
 		if selection := info.Selections[sel]; selection != nil && selection.Kind() == types.MethodVal {
-			inputs = append(inputs, variableOf(info, sel.X))
+			inputs = append(inputs, variableOf(info, fieldBase(info, sel.X)))
 		}
 	}
 	for _, arg := range call.Args {
 		inputs = append(inputs, variableOf(info, arg))
 	}
 	return inputs
+}
+
+// encapsulates reports whether fn is callable outside its package and reaches
+// its target through an unexported field: deleting it would leave those
+// callers no way to make the call without exposing the field.
+func encapsulates(info *types.Info, fn *types.Func, call *ast.CallExpr) bool {
+	if !fn.Exported() {
+		return false
+	}
+	if recv := fn.Signature().Recv(); recv != nil {
+		if named, ok := types.Unalias(derefType(recv.Type())).(*types.Named); !ok || !named.Obj().Exported() {
+			return false
+		}
+	}
+	sel, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr)
+	if !ok {
+		return false
+	}
+	for {
+		field, ok := ast.Unparen(sel.X).(*ast.SelectorExpr)
+		if !ok {
+			return false
+		}
+		selection := info.Selections[field]
+		if selection == nil || selection.Kind() != types.FieldVal {
+			return false
+		}
+		if !field.Sel.IsExported() {
+			return true
+		}
+		sel = field
+	}
+}
+
+func derefType(t types.Type) types.Type {
+	if ptr, ok := t.(*types.Pointer); ok {
+		return ptr.Elem()
+	}
+	return t
+}
+
+// fieldBase returns the operand a chain of field selections starts from.
+func fieldBase(info *types.Info, expr ast.Expr) ast.Expr {
+	for {
+		sel, ok := ast.Unparen(expr).(*ast.SelectorExpr)
+		if !ok {
+			return expr
+		}
+		selection := info.Selections[sel]
+		if selection == nil || selection.Kind() != types.FieldVal {
+			return expr
+		}
+		expr = sel.X
+	}
 }
 
 func variableOf(info *types.Info, expr ast.Expr) types.Object {
@@ -524,6 +578,18 @@ func (s *store) depth() int { return length(s) }
 func depthOf[T depther](v T) int { return v.depth() + 1 }
 
 var storeDepth = depthOf(&store{})
+
+type cursor struct{ line int }
+
+func (c *cursor) pos() int { return c.line }
+
+type reader struct{ c cursor }
+
+func (r *reader) pos() int { return r.c.pos() }
+
+type Reader struct{ c cursor }
+
+func (r *Reader) Pos() int { return r.c.pos() }
 `
 
 func TestForwarderProblemsReportUnlistedForwardersAndStaleRules(t *testing.T) {
@@ -550,6 +616,7 @@ func TestForwarderProblemsReportUnlistedForwardersAndStaleRules(t *testing.T) {
 		"fixture.go:37:15: fixture.store.double forwards its parameters to twice; delete it and call the target",
 		"fixture.go:60:6: fixture.Exported forwards its parameters to lookup; delete it and call the target",
 		"fixture.go:66:17: fixture.store.span forwards its parameters to length; delete it and call the target",
+		"fixture.go:95:18: fixture.reader.pos forwards its parameters to pos; delete it and call the target",
 		"forwarderSpecRules lists fixture.gone, which forwards nothing",
 	}
 	reach := newInterfaceReach()

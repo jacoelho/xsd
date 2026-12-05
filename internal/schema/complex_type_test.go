@@ -76,10 +76,10 @@ func TestComplexTypeContentHelpers(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			if got := tt.ct.Mixed(); got != tt.mixed {
+			if got := tt.ct.ContentKind.Mixed(); got != tt.mixed {
 				t.Fatalf("Mixed() = %v, want %v", got, tt.mixed)
 			}
-			if got := tt.ct.SimpleContent(); got != tt.simpleContent {
+			if got := tt.ct.ContentKind.Simple(); got != tt.simpleContent {
 				t.Fatalf("SimpleContent() = %v, want %v", got, tt.simpleContent)
 			}
 		})
