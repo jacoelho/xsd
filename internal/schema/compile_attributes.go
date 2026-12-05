@@ -94,10 +94,11 @@ func (c *compiler) validateAttributeValueConstraint(
 	n *schemaNode,
 	owner valueConstraintOwner,
 ) (*valueConstraint, error) {
-	if !validSimpleTypeID(typ, len(c.rt.simpleTypeUnavailable)) {
+	unavailable, ok := c.rt.unavailableSimpleType(typ)
+	if !ok {
 		return nil, xsderrors.InternalInvariant("attribute value constraint references invalid simple type", nil)
 	}
-	if c.rt.simpleTypeUnavailable[typ] {
+	if unavailable {
 		return nil, nil //nolint:nilnil // A nil constraint is the absent {value constraint}; see valueConstraint.
 	}
 	if err := validateValueConstraintIdentity(&c.rt, typ, constraint, owner); err != nil {

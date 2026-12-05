@@ -106,6 +106,15 @@ func (rt *schemaBuild) simpleTypeFinalMask(id SimpleTypeID) DerivationMask {
 	return rt.SimpleTypes[id].Final
 }
 
+// unavailableSimpleType reports whether id contains an intentionally absent
+// schema subcomponent. ok is false for an id outside the simple type table.
+func (rt *schemaBuild) unavailableSimpleType(id SimpleTypeID) (unavailable, ok bool) {
+	if !validSimpleTypeID(id, len(rt.simpleTypeUnavailable)) {
+		return false, false
+	}
+	return rt.simpleTypeUnavailable[id], true
+}
+
 // appendFlattenedUnionMember appends to dst the members the member type id
 // gives a union, and returns how many it appended: those scratch.positions
 // does not find in dst. A nested union with effective facets stays one member
@@ -438,7 +447,8 @@ func (c *compiler) simpleTypeHasMissingDependency(draft simpleTypeDraft) bool {
 	}
 	spec := draft.spec
 	unavailable := func(id SimpleTypeID) bool {
-		return validSimpleTypeID(id, len(c.rt.simpleTypeUnavailable)) && c.rt.simpleTypeUnavailable[id]
+		unavailable, _ := c.rt.unavailableSimpleType(id)
+		return unavailable
 	}
 	if unavailable(spec.Base) || unavailable(spec.ListItem) {
 		return true
