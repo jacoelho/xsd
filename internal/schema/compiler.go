@@ -132,7 +132,6 @@ type compilerIndexState struct {
 
 type compilerBuildState struct {
 	attrGroupDone    map[QName]compiledAttributeGroup
-	localDone        map[schemaNodeKey]ElementID
 	identityDeclared map[schemaNodeKey]IdentityConstraintID
 	identitySources  []*schemaNode
 	// identityPathsByNode holds the interned paths of each compiled identity
@@ -297,7 +296,6 @@ func newCompiler(limits compileLimits) (*compiler, error) {
 		attributeComponents:      make(map[QName]schemaComponent),
 		groupComponents:          make(map[QName]schemaComponent),
 		attributeGroupComponents: make(map[QName]schemaComponent),
-		localDone:                make(map[schemaNodeKey]ElementID),
 		compilingSimple:          make(map[QName]bool),
 		compilingModel:           make(map[schemaNodeKey]bool),
 		modelDone:                make(map[schemaNodeKey]compiledModelGroup),
