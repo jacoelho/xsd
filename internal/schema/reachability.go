@@ -201,10 +201,11 @@ func (c *compiler) reachElement(r *componentReach, id ElementID) error {
 	if simple, ok := typ.simpleID(); ok {
 		return c.reachSimpleType(r, simple)
 	}
-	if complexType, ok := typ.complexID(); ok {
-		return c.reachComplexType(r, complexType)
+	complexType, ok := typ.complexID()
+	if !ok {
+		return xsderrors.InternalInvariant("element declaration has no type", nil)
 	}
-	return nil
+	return c.reachComplexType(r, complexType)
 }
 
 func (c *compiler) reachComplexType(r *componentReach, id complexTypeID) error {
