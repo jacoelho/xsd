@@ -606,7 +606,7 @@ func (b *dfaBuilder) repeat(child dfaNode, occurs occurrence) (dfaNode, error) {
 		return dfaNode{}, err
 	}
 	if occurs.IsAbsent() {
-		return dfaNode{Nullable: true}, nil
+		return dfaNode{}, xsderrors.InternalInvariant("content model particle or model has no occurrence", nil)
 	}
 	if occurs.IsExactlyOne() {
 		return child, nil

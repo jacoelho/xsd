@@ -48,8 +48,9 @@ type complexTypeDerivation struct {
 	Block DerivationMask
 }
 
-// newComplexTypeDerivationForComplexType returns the runtime derivation
-// projection for one complex type.
+// newComplexTypeDerivationForComplexType returns the derivation projection the
+// compile-time walks of schemaBuild read for one complex type; the published
+// index is built from complexTypeMetadata.
 func newComplexTypeDerivationForComplexType(ct complexTypeMetadata) complexTypeDerivation {
 	return complexTypeDerivation{
 		Base:  ct.Base,
@@ -883,9 +884,6 @@ func (s *simpleTypeUnionDerivationSearch) advance() (bool, error) {
 	}
 	last := len(s.stack) - 1
 	frame := &s.stack[last]
-	if frame.derived == frame.base {
-		return true, nil
-	}
 	types, open, err := s.open(last, frame)
 	if !open {
 		return false, err

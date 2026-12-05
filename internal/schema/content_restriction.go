@@ -100,13 +100,13 @@ type contentModelWorkState struct {
 // validateContentRestriction validates content-model restriction while
 // charging every graph traversal and particle comparison to work.
 //
-// An empty derived {content type} is decided by Derivation Valid
-// (Restriction, Complex) clause 5.3. Otherwise both operands have their actual substitution groups expanded
-// and prescribed pointless groups removed before structural dispatch, and each
-// case of the Particle Valid (Restriction) table applies its own occurrence
-// range rule; no rule compares aggregate ranges. RecurseLax waives
-// order only inside generated substitution choices or their flattened spans
-// (I-005); explicit siblings keep their order. Matching is bounded and
+// A derived model without particles (modelEmpty) is decided by
+// validateEmptyContentRestriction. Otherwise both operands have their actual
+// substitution groups expanded and prescribed pointless groups removed before
+// structural dispatch, and each case of the Particle Valid (Restriction) table
+// applies its own occurrence range rule; no rule compares aggregate ranges.
+// RecurseLax waives order only inside generated substitution choices or their
+// flattened spans (I-005); explicit siblings keep their order. Matching is bounded and
 // functional, with no permutation search. Comparison writes no replacement ID
 // into build models or the caller's analysis caches, and a failure discards
 // the temporary comparison view. Restriction never rewrites the derived
@@ -171,9 +171,11 @@ func (v contentRestrictionValidator) validateContentRestriction(baseID, derivedI
 	return v.compareNormalizedRestriction(modelParticle(baseID, one), modelParticle(derivedID, one))
 }
 
-// validateEmptyContentRestriction decides an empty derived {content type} by
-// Derivation Valid (Restriction, Complex) clause 5.3: the base content is
-// empty or its particle is emptiable, read as declared.
+// validateEmptyContentRestriction decides a derived model without particles:
+// an empty {content type} by Derivation Valid (Restriction, Complex) clause
+// 5.3, and a mixed one, whose particle is the empty sequence, by clause 5.4,
+// which compares the same way. The base content is empty or its particle is
+// emptiable, read as declared.
 func (v contentRestrictionValidator) validateEmptyContentRestriction(baseID contentModelID) error {
 	emptiable, err := v.analysis.ModelEmptiable(baseID)
 	if err != nil {

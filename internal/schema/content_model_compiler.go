@@ -50,11 +50,12 @@ func newContentModelCompiler(
 	}
 }
 
-// compileRootContentModel compiles one model of the table, already lowered,
-// to its execution form: an empty, all-group or direct table, or a finite
-// automaton it constructs and determinizes, charging every traversal,
-// configuration and transition to the compiler's budget.
-func (c *contentModelCompiler) compileRootContentModel(id contentModelID) (compiledModel, error) {
+// compileReachedModel compiles one reached model of the table, root or
+// nested, already lowered, to its execution form: an empty, all-group or
+// direct table, or a finite automaton it constructs and determinizes,
+// charging every traversal, configuration and transition to the compiler's
+// budget.
+func (c *contentModelCompiler) compileReachedModel(id contentModelID) (compiledModel, error) {
 	if err := c.work.spend(1); err != nil {
 		return compiledModel{}, err
 	}
@@ -410,8 +411,9 @@ func (c *contentModelCompiler) yieldExecutionParticle(parent modelKind, p conten
 // particles decide is answered here, and the walk that then descends into a
 // model with terms charges the particles read. A model of groups is asked of
 // the analysis, which decides and charges it once and caches the answer, so
-// the direct model build, whose admission walk asked first, spends nothing on
-// it. The groups of a termless model, which no walk visits, are charged here.
+// an earlier walk of the same model, which asked first, leaves nothing to
+// spend on it. The groups of a termless model, which no walk visits, are
+// charged here.
 func (c *contentModelCompiler) groupTermless(id contentModelID) (bool, error) {
 	model, ok := contentModelByID(c.rt.Models, id)
 	if !ok {
@@ -438,7 +440,7 @@ func (c *contentModelCompiler) executionGroup(parent modelKind, p contentParticl
 	if !ok {
 		return contentModelNode{}, false, xsderrors.InternalInvariant("execution particle references missing content model", nil)
 	}
-	return child, child.Occurs.IsExactlyOne() && child.Kind == parent, nil
+	return child, child.Kind == parent, nil
 }
 
 // executionParticle collapses representable singleton repetitions only in the
@@ -1069,7 +1071,7 @@ func (c *contentModelCompiler) choiceWithoutBranches(p contentParticle) (empty, 
 	if model.Kind != modelChoice || len(model.Particles) != 0 {
 		return false, false, nil
 	}
-	return true, p.Occurs.Min == 0 || model.Occurs.Min == 0, nil
+	return true, p.Occurs.Min == 0, nil
 }
 
 // withoutEmptyChoices returns the edges of s whose particles are not choices

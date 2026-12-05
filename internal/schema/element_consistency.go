@@ -296,14 +296,14 @@ func (c *elementDeclarationConsistencyChecker) addElementDeclaration(
 		return xsderrors.InternalInvariant("element declaration consistency check references missing element type", nil)
 	}
 	if previousType != typ {
-		return xsderrors.New(xsderrors.CodeSchemaContentModel, "element declarations with the same name must have the same type", nil)
+		return xsderrors.New(xsderrors.CodeSchemaContentModel, "element declarations with the same name must have the same type: "+c.rt.Names.Format(declaration.name), nil)
 	}
 	named, err := c.hasNamedType(typ)
 	if err != nil {
 		return err
 	}
 	if !named {
-		return xsderrors.New(xsderrors.CodeSchemaContentModel, "element declarations with the same name must use a named top-level type", nil)
+		return xsderrors.New(xsderrors.CodeSchemaContentModel, "element declarations with the same name must use a named top-level type: "+c.rt.Names.Format(declaration.name), nil)
 	}
 	return nil
 }
