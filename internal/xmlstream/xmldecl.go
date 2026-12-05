@@ -3,6 +3,7 @@ package xmlstream
 import (
 	"bytes"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/jacoelho/xsd/internal/diagnostictext"
@@ -144,7 +145,7 @@ func (p *parser) readXMLDeclTextByte(dst *[]byte, pendingQuestion *bool) (bool, 
 	case b == '\r':
 		return false, p.appendNormalizedLineFeed(dst)
 	case !continuesXMLDecl(b):
-		return false, xmlDeclEndedEarly(*dst)
+		return false, xmlDeclEndedEarly(*dst, b)
 	default:
 		return false, p.appendTokenByte(dst, b)
 	}
@@ -157,15 +158,39 @@ func continuesXMLDecl(b byte) bool {
 	return b == '=' || b == '"' || b == '\'' || lex.IsXMLWhitespaceByte(b) || lex.IsASCIIXMLNameChar(b)
 }
 
-// xmlDeclEndedEarly reports a declaration that holds a byte no declaration
-// holds. A version or encoding the bytes before it already reject as
-// unsupported keeps that classification, as the first defect in document order.
-func xmlDeclEndedEarly(read []byte) error {
+// xmlDeclEndedEarly reports a declaration that holds bad, a byte no
+// declaration holds, after read. A bad byte inside a quoted value ends that
+// value, which is reported as the version or encoding it makes invalid. A
+// version or encoding the bytes before it already reject as unsupported keeps
+// that classification, as the first defect in document order.
+func xmlDeclEndedEarly(read []byte, bad byte) error {
+	if quote, open := openXMLDeclQuote(read); open {
+		err := validateXMLDeclContent(append(slices.Clip(read), bad, quote))
+		if err != nil {
+			return err
+		}
+		return errInvalidXMLDeclaration
+	}
 	err := validateXMLDeclContent(read)
 	if _, unsupported := UnsupportedFeatureOf(err); unsupported {
 		return err
 	}
 	return errInvalidXMLDeclaration
+}
+
+// openXMLDeclQuote returns the quote of the pseudo-attribute value read ends
+// inside, if any.
+func openXMLDeclQuote(read []byte) (byte, bool) {
+	var quote byte
+	for _, b := range read {
+		switch {
+		case quote == 0 && (b == '"' || b == '\''):
+			quote = b
+		case b == quote:
+			quote = 0
+		}
+	}
+	return quote, quote != 0
 }
 
 var errInvalidXMLDeclaration = errors.New("invalid XML declaration")
