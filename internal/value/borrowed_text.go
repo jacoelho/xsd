@@ -286,14 +286,6 @@ func hasXMLWhitespaceBytes(raw []byte) bool {
 	return slices.ContainsFunc(raw, lex.IsXMLWhitespaceByte)
 }
 
-func prepareRawValuePlans(p *Program, t *typeDef) {
-	var item *typeDef
-	if t.listItem != NoType {
-		item = p.recordedTypeDef(t.listItem)
-	}
-	prepareRawValuePlan(t, item)
-}
-
 func prepareRawBuiltinValuePlans(definitions *[BuiltinTypeCount]typeDef) {
 	for id := range definitions {
 		t := &definitions[id]
@@ -462,11 +454,11 @@ func probesBorrowedText(t *typeDef) bool {
 // readsBorrowedText reports whether evalBytes decides a value of t, the type
 // being completed, without the typed evaluator. evalUnionBytes leaves a value
 // to the typed evaluator as soon as a member it tries does, and it tries the
-// first member for every value. That member is committed, so its answer is
-// stored.
-func (p *Program) readsBorrowedText(t *typeDef) bool {
+// first member, firstMember of a union t, for every value. That member is
+// committed, so its answer is stored.
+func readsBorrowedText(t, firstMember *typeDef) bool {
 	if t.variety != Union {
 		return scansBorrowedText(t)
 	}
-	return probesBorrowedText(t) && p.recordedTypeDef(t.union[0]).inputs.BorrowedText
+	return probesBorrowedText(t) && firstMember.inputs.BorrowedText
 }

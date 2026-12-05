@@ -187,24 +187,25 @@ func newBoundValue(atom atomicValue, normalized string) (boundValue, error) {
 }
 
 // compileFacets installs the effective facet program of t, the type being
-// completed. A type shares with its base every facet entry it inherits, so
-// its spec charge (typeSpecStorage) covers what it retains.
-func (p *Program) compileFacets(t *typeDef, source FacetSpec) error {
+// completed from admitted. A type shares with its base every facet entry it
+// inherits, so its spec charge (typeSpecStorage) covers what it retains.
+func compileFacets(t *typeDef, admitted *admittedSpec, namespaces *namespaceTable) error {
+	source := admitted.spec.Facets
 	declared := declaredFacets(source)
 	own := newFacetProgram(source, declared)
 	if sourceErr := validateFacetSource(*t, source, declared, own); sourceErr != nil {
 		return sourceErr
 	}
 	compileBounds(source, &own)
-	compileEnumeration(source, &own, p.namespaces)
-	base := p.recordedTypeDef(t.base)
+	compileEnumeration(source, &own, namespaces)
+	base := admitted.base
 	facets, err := deriveFacetProgram(*t, *base, own)
 	if err != nil {
 		return err
 	}
 	facets.patterns = base.facets.patterns.restrictedBy(source.Patterns)
 	t.facets = facets
-	prepareRawValuePlans(p, t)
+	prepareRawValuePlan(t, admitted.item)
 	return nil
 }
 
