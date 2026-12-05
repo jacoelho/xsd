@@ -24,44 +24,8 @@ type instruction struct {
 	kind instructionKind
 }
 
-// exitList lists the transitions of a fragment that have no target yet. The
-// list is threaded through the transitions themselves, each holding the link
-// to the next until patch gives it a target, so joining two lists is one
-// assignment and a fragment allocates nothing (Cox, "Regular Expression
-// Matching Can Be Simple And Fast", https://swtch.com/~rsc/regexp/regexp1.html).
-//
-// first and last name transitions by reference: 2*pc+1 for the out of state
-// pc and 2*pc+2 for its out1. Zero is no transition, so the zero exitList is
-// empty. An unpatched transition holds -1 minus the reference of the next,
-// which is negative: a transition patch never reaches still fails the
-// matchers' check for a target below zero.
-type exitList struct {
-	first, last int
-}
-
-func outOf(pc int) exitList {
-	return exitList{first: 2*pc + 1, last: 2*pc + 1}
-}
-
-func out1Of(pc int) exitList {
-	return exitList{first: 2*pc + 2, last: 2*pc + 2}
-}
-
-type fragment struct {
-	exits exitList
-	start int
-}
-
-type nfaCompiler struct {
-	counted  map[*node]counter
-	states   []instruction
-	counters []counter
-	regions  []counterRegion
-	// limit is the state bound the caller admitted the repeat plan under. The
-	// plan counts at least the states compiled here, so a machine that reaches
-	// limit is a defect of the plan, not a property of the pattern.
-	limit uint64
-}
+// compactStateLimit is the largest machine the bitset runner takes.
+const compactStateLimit = 64
 
 type compiledNFA struct {
 	counted      *countedRepeats
@@ -70,8 +34,6 @@ type compiledNFA struct {
 	startTargets []int
 	start        int
 }
-
-const stateLimitError = "compiled NFA state count exceeds limit"
 
 // countedRepeats holds the tables of a machine with counters. A thread is a
 // state and a count, and slots gives each pair its own visit marker.
@@ -115,13 +77,6 @@ type counterRegion struct {
 	counter    int32
 }
 
-type bitsetNFA struct {
-	closureBits []uint64
-	startBits   uint64
-	acceptBits  uint64
-	enabled     bool
-}
-
 // compileNFA builds the Thompson graph; Compile assembles the Pattern.
 //
 // Rejected: returning a fully initialized Pattern from this helper, because
@@ -156,191 +111,18 @@ func compileNFA(root *node, plan repeatPlan, options compileLimits) (compiledNFA
 	return nfa, nil
 }
 
-// layoutSlots gives each state its visit slots in state order and returns the
-// total. A counter with limit L over b body states takes (b+1)*(L+1) slots
-// where its unrolled form takes at least b*L states, and counters require
-// L >= 2, so the total is at most three times the unrolled state count.
-func layoutSlots(stateCount int, counters []counter, regions []counterRegion) ([]stateSlots, int) {
-	slots := make([]stateSlots, stateCount)
-	for pc := range slots {
-		slots[pc] = stateSlots{dominatedFrom: math.MaxUint32, counter: -1}
-	}
-	for _, region := range regions {
-		bounds := counters[region.counter]
-		dominatedFrom := uint32(math.MaxUint32)
-		if !bounds.unbounded {
-			dominatedFrom = bounds.min
-		}
-		for pc := region.first; pc < region.end; pc++ {
-			slots[pc] = stateSlots{dominatedFrom: dominatedFrom, counter: region.counter}
-		}
-	}
-	total := 0
-	for pc := range slots {
-		slots[pc].first = uint32(total)
-		if id := slots[pc].counter; id >= 0 {
-			total += int(counters[id].limit()) + 1
-		} else {
-			total++
-		}
-	}
-	return slots, total
+type nfaCompiler struct {
+	counted  map[*node]counter
+	states   []instruction
+	counters []counter
+	regions  []counterRegion
+	// limit is the state bound the caller admitted the repeat plan under. The
+	// plan counts at least the states compiled here, so a machine that reaches
+	// limit is a defect of the plan, not a property of the pattern.
+	limit uint64
 }
 
-// precomputeClosures removes repeated epsilon-graph walks from the hot match
-// loop for the small machines used by the bitset runner. Larger machines use
-// the bounded on-demand walk instead of retaining a derived graph.
-func precomputeClosures(states []instruction, start int) ([][]int, []int) {
-	if start < 0 || start >= len(states) {
-		return nil, nil
-	}
-	seen := make([]uint32, len(states))
-	var mark uint32
-	startTargets, ok := epsilonTargets(states, start, seen, &mark)
-	if !ok {
-		return nil, nil
-	}
-	closures := make([][]int, len(states))
-	for pc, instruction := range states {
-		if instruction.kind != instructionSet {
-			continue
-		}
-		targets, ok := epsilonTargets(states, instruction.out, seen, &mark)
-		if !ok {
-			return nil, nil
-		}
-		closures[pc] = targets
-	}
-	return closures, startTargets
-}
-
-func buildBitsetNFA(states []instruction, closures [][]int, startTargets []int) bitsetNFA {
-	if len(states) == 0 || len(states) > compactStateLimit || len(closures) == 0 || len(startTargets) == 0 {
-		return bitsetNFA{}
-	}
-	closureBits, ok := buildClosureBits(states, closures)
-	if !ok {
-		return bitsetNFA{}
-	}
-	startBits, ok := buildStartBits(startTargets, len(states))
-	if !ok {
-		return bitsetNFA{}
-	}
-	acceptBits := buildAcceptBits(states)
-	return bitsetNFA{enabled: true, closureBits: closureBits, startBits: startBits, acceptBits: acceptBits}
-}
-
-func buildClosureBits(states []instruction, closures [][]int) ([]uint64, bool) {
-	closureBits := make([]uint64, len(states))
-	for pc, instruction := range states {
-		if instruction.kind != instructionSet {
-			continue
-		}
-		if !appendClosureBits(closureBits, pc, closures[pc], len(states)) {
-			return nil, false
-		}
-	}
-	return closureBits, true
-}
-
-func appendClosureBits(closureBits []uint64, pc int, targets []int, stateCount int) bool {
-	if targets == nil {
-		return false
-	}
-	for _, target := range targets {
-		if target < 0 || target >= stateCount {
-			return false
-		}
-		closureBits[pc] |= uint64(1) << uint(target)
-	}
-	return true
-}
-
-func buildStartBits(startTargets []int, stateCount int) (uint64, bool) {
-	var startBits uint64
-	for _, target := range startTargets {
-		if target < 0 || target >= stateCount {
-			return 0, false
-		}
-		startBits |= uint64(1) << uint(target)
-	}
-	return startBits, true
-}
-
-func buildAcceptBits(states []instruction) uint64 {
-	var acceptBits uint64
-	for pc, instruction := range states {
-		if instruction.kind == instructionAccept {
-			acceptBits |= uint64(1) << uint(pc)
-		}
-	}
-	return acceptBits
-}
-
-func epsilonTargets(states []instruction, start int, seen []uint32, mark *uint32) ([]int, bool) {
-	if start < 0 || start >= len(states) {
-		return nil, false
-	}
-	beginEpsilonMark(seen, mark)
-	stack := []int{start}
-	targets := make([]int, 0, 4)
-	for len(stack) != 0 {
-		pc, rest := popEpsilonState(stack)
-		stack = rest
-		if !validEpsilonState(pc, len(states)) {
-			return nil, false
-		}
-		if seen[pc] == *mark {
-			continue
-		}
-		seen[pc] = *mark
-		if !walkEpsilonState(states[pc], pc, &stack, &targets) {
-			return nil, false
-		}
-	}
-	return targets, true
-}
-
-func beginEpsilonMark(seen []uint32, mark *uint32) {
-	(*mark)++
-	if *mark != 0 {
-		return
-	}
-	clear(seen)
-	*mark = 1
-}
-
-func popEpsilonState(stack []int) (int, []int) {
-	last := len(stack) - 1
-	return stack[last], stack[:last]
-}
-
-func validEpsilonState(pc, stateCount int) bool {
-	return pc >= 0 && pc < stateCount
-}
-
-func walkEpsilonState[T int | uint32](state instruction, pc int, stack *[]int, targets *[]T) bool {
-	switch state.kind {
-	case instructionSplit:
-		if state.out < 0 || state.out1 < 0 {
-			return false
-		}
-		*stack = append(*stack, state.out, state.out1)
-		return true
-	case instructionJump:
-		if state.out < 0 {
-			return false
-		}
-		*stack = append(*stack, state.out)
-		return true
-	case instructionSet, instructionAccept:
-		*targets = append(*targets, T(pc))
-		return true
-	case instructionCountHead:
-		// Closures are precomputed only for machines without counters.
-	}
-	return false
-}
+const stateLimitError = "compiled NFA state count exceeds limit"
 
 // compileRoot compiles the whole pattern, ending in the accept state, and
 // returns its start state.
@@ -366,6 +148,34 @@ func (c *nfaCompiler) emit(instruction instruction) (int, error) {
 	pc := len(c.states)
 	c.states = append(c.states, instruction)
 	return pc, nil
+}
+
+type fragment struct {
+	exits exitList
+	start int
+}
+
+// exitList lists the transitions of a fragment that have no target yet. The
+// list is threaded through the transitions themselves, each holding the link
+// to the next until patch gives it a target, so joining two lists is one
+// assignment and a fragment allocates nothing (Cox, "Regular Expression
+// Matching Can Be Simple And Fast", https://swtch.com/~rsc/regexp/regexp1.html).
+//
+// first and last name transitions by reference: 2*pc+1 for the out of state
+// pc and 2*pc+2 for its out1. Zero is no transition, so the zero exitList is
+// empty. An unpatched transition holds -1 minus the reference of the next,
+// which is negative: a transition patch never reaches still fails the
+// matchers' check for a target below zero.
+type exitList struct {
+	first, last int
+}
+
+func outOf(pc int) exitList {
+	return exitList{first: 2*pc + 1, last: 2*pc + 1}
+}
+
+func out1Of(pc int) exitList {
+	return exitList{first: 2*pc + 2, last: 2*pc + 2}
 }
 
 // transition returns the transition a reference of an exitList names.
@@ -592,5 +402,195 @@ func (c *nfaCompiler) compileCounter(bounds counter, child *node) (fragment, err
 	return fragment{start: head, exits: out1Of(head)}, nil
 }
 
-// compactStateLimit is the largest machine the bitset runner takes.
-const compactStateLimit = 64
+// layoutSlots gives each state its visit slots in state order and returns the
+// total. A counter with limit L over b body states takes (b+1)*(L+1) slots
+// where its unrolled form takes at least b*L states, and counters require
+// L >= 2, so the total is at most three times the unrolled state count.
+func layoutSlots(stateCount int, counters []counter, regions []counterRegion) ([]stateSlots, int) {
+	slots := make([]stateSlots, stateCount)
+	for pc := range slots {
+		slots[pc] = stateSlots{dominatedFrom: math.MaxUint32, counter: -1}
+	}
+	for _, region := range regions {
+		bounds := counters[region.counter]
+		dominatedFrom := uint32(math.MaxUint32)
+		if !bounds.unbounded {
+			dominatedFrom = bounds.min
+		}
+		for pc := region.first; pc < region.end; pc++ {
+			slots[pc] = stateSlots{dominatedFrom: dominatedFrom, counter: region.counter}
+		}
+	}
+	total := 0
+	for pc := range slots {
+		slots[pc].first = uint32(total)
+		if id := slots[pc].counter; id >= 0 {
+			total += int(counters[id].limit()) + 1
+		} else {
+			total++
+		}
+	}
+	return slots, total
+}
+
+// precomputeClosures removes repeated epsilon-graph walks from the hot match
+// loop for the small machines used by the bitset runner. Larger machines use
+// the bounded on-demand walk instead of retaining a derived graph.
+func precomputeClosures(states []instruction, start int) ([][]int, []int) {
+	if start < 0 || start >= len(states) {
+		return nil, nil
+	}
+	seen := make([]uint32, len(states))
+	var mark uint32
+	startTargets, ok := epsilonTargets(states, start, seen, &mark)
+	if !ok {
+		return nil, nil
+	}
+	closures := make([][]int, len(states))
+	for pc, instruction := range states {
+		if instruction.kind != instructionSet {
+			continue
+		}
+		targets, ok := epsilonTargets(states, instruction.out, seen, &mark)
+		if !ok {
+			return nil, nil
+		}
+		closures[pc] = targets
+	}
+	return closures, startTargets
+}
+
+func epsilonTargets(states []instruction, start int, seen []uint32, mark *uint32) ([]int, bool) {
+	if start < 0 || start >= len(states) {
+		return nil, false
+	}
+	beginEpsilonMark(seen, mark)
+	stack := []int{start}
+	targets := make([]int, 0, 4)
+	for len(stack) != 0 {
+		pc, rest := popEpsilonState(stack)
+		stack = rest
+		if !validEpsilonState(pc, len(states)) {
+			return nil, false
+		}
+		if seen[pc] == *mark {
+			continue
+		}
+		seen[pc] = *mark
+		if !walkEpsilonState(states[pc], pc, &stack, &targets) {
+			return nil, false
+		}
+	}
+	return targets, true
+}
+
+func beginEpsilonMark(seen []uint32, mark *uint32) {
+	(*mark)++
+	if *mark != 0 {
+		return
+	}
+	clear(seen)
+	*mark = 1
+}
+
+func popEpsilonState(stack []int) (int, []int) {
+	last := len(stack) - 1
+	return stack[last], stack[:last]
+}
+
+func validEpsilonState(pc, stateCount int) bool {
+	return pc >= 0 && pc < stateCount
+}
+
+func walkEpsilonState[T int | uint32](state instruction, pc int, stack *[]int, targets *[]T) bool {
+	switch state.kind {
+	case instructionSplit:
+		if state.out < 0 || state.out1 < 0 {
+			return false
+		}
+		*stack = append(*stack, state.out, state.out1)
+		return true
+	case instructionJump:
+		if state.out < 0 {
+			return false
+		}
+		*stack = append(*stack, state.out)
+		return true
+	case instructionSet, instructionAccept:
+		*targets = append(*targets, T(pc))
+		return true
+	case instructionCountHead:
+		// Closures are precomputed only for machines without counters.
+	}
+	return false
+}
+
+type bitsetNFA struct {
+	closureBits []uint64
+	startBits   uint64
+	acceptBits  uint64
+	enabled     bool
+}
+
+func buildBitsetNFA(states []instruction, closures [][]int, startTargets []int) bitsetNFA {
+	if len(states) == 0 || len(states) > compactStateLimit || len(closures) == 0 || len(startTargets) == 0 {
+		return bitsetNFA{}
+	}
+	closureBits, ok := buildClosureBits(states, closures)
+	if !ok {
+		return bitsetNFA{}
+	}
+	startBits, ok := buildStartBits(startTargets, len(states))
+	if !ok {
+		return bitsetNFA{}
+	}
+	acceptBits := buildAcceptBits(states)
+	return bitsetNFA{enabled: true, closureBits: closureBits, startBits: startBits, acceptBits: acceptBits}
+}
+
+func buildClosureBits(states []instruction, closures [][]int) ([]uint64, bool) {
+	closureBits := make([]uint64, len(states))
+	for pc, instruction := range states {
+		if instruction.kind != instructionSet {
+			continue
+		}
+		if !appendClosureBits(closureBits, pc, closures[pc], len(states)) {
+			return nil, false
+		}
+	}
+	return closureBits, true
+}
+
+func appendClosureBits(closureBits []uint64, pc int, targets []int, stateCount int) bool {
+	if targets == nil {
+		return false
+	}
+	for _, target := range targets {
+		if target < 0 || target >= stateCount {
+			return false
+		}
+		closureBits[pc] |= uint64(1) << uint(target)
+	}
+	return true
+}
+
+func buildStartBits(startTargets []int, stateCount int) (uint64, bool) {
+	var startBits uint64
+	for _, target := range startTargets {
+		if target < 0 || target >= stateCount {
+			return 0, false
+		}
+		startBits |= uint64(1) << uint(target)
+	}
+	return startBits, true
+}
+
+func buildAcceptBits(states []instruction) uint64 {
+	var acceptBits uint64
+	for pc, instruction := range states {
+		if instruction.kind == instructionAccept {
+			acceptBits |= uint64(1) << uint(pc)
+		}
+	}
+	return acceptBits
+}
