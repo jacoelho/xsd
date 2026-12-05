@@ -14,9 +14,7 @@ type contentModelAnalysis struct {
 	models    *restrictionModelView
 	work      contentModelWork
 	names     map[ElementID]particleAcceptedNames
-	emptiable map[contentModelID]bool
 	ranges    map[contentModelID]countRange
-	emptyPath map[contentModelID]bool
 	rangePath map[contentModelID]bool
 
 	continuations     map[contentModelID][]contentParticle
@@ -91,9 +89,7 @@ func newContentModelAnalysis(rt *schemaBuild, work contentModelWork) *contentMod
 		rt:        rt,
 		work:      work,
 		names:     make(map[ElementID]particleAcceptedNames),
-		emptiable: make(map[contentModelID]bool),
 		ranges:    make(map[contentModelID]countRange),
-		emptyPath: make(map[contentModelID]bool),
 		rangePath: make(map[contentModelID]bool),
 
 		continuations:     make(map[contentModelID][]contentParticle),
@@ -102,13 +98,11 @@ func newContentModelAnalysis(rt *schemaBuild, work contentModelWork) *contentMod
 	}
 }
 
-// ModelEmptiable reports whether a model accepts an empty sequence, charging
-// and memoizing every nested-model derivation.
+// ModelEmptiable reports whether a model accepts an empty sequence: its count
+// range holds zero.
 func (a *contentModelAnalysis) ModelEmptiable(id contentModelID) (bool, error) {
-	if id == noContentModel {
-		return true, nil
-	}
-	return a.cachedModelEmptiable(id)
+	counts, err := a.ModelCountRange(id)
+	return err == nil && counts.emptiable(), err
 }
 
 // countRange is the number of elements in the sequences a term matches. A
@@ -594,97 +588,9 @@ func (a *contentModelAnalysis) allGroupsTermless(groups []contentParticle) (bool
 	return true, nil
 }
 
-// ParticleEmptiable reports whether particle accepts an empty sequence,
-// charging and memoizing every nested-model derivation.
+// ParticleEmptiable reports whether particle accepts an empty sequence: its
+// count range holds zero.
 func (a *contentModelAnalysis) ParticleEmptiable(particle contentParticle) (bool, error) {
-	if err := a.work(1); err != nil {
-		return false, err
-	}
-	switch particle.Kind {
-	case particleElement, particleWildcard:
-		return particle.Occurs.Min == 0, nil
-	case particleModel:
-		if particle.Occurs.Min == 0 {
-			return true, nil
-		}
-		return a.ModelEmptiable(particle.Model)
-	default:
-		return false, xsderrors.InternalInvariant("content model emptiability analysis references invalid particle kind", nil)
-	}
-}
-
-func (a *contentModelAnalysis) cachedModelEmptiable(id contentModelID) (bool, error) {
-	if result, ok := a.emptiable[id]; ok {
-		return result, nil
-	}
-	if a.emptyPath[id] {
-		return false, xsderrors.InternalInvariant("content model emptiability analysis contains a cycle", nil)
-	}
-	model, ok := a.contentModel(id)
-	if !ok {
-		return false, xsderrors.InternalInvariant("content model emptiability analysis references missing content model", nil)
-	}
-	if err := a.work(1); err != nil {
-		return false, err
-	}
-	a.emptyPath[id] = true
-	defer delete(a.emptyPath, id)
-	result, err := a.emptiableModel(id, model)
-	if err != nil {
-		return false, err
-	}
-	a.emptiable[id] = result
-	return result, nil
-}
-
-func (a *contentModelAnalysis) emptiableModel(id contentModelID, model contentModelNode) (bool, error) {
-	if a.models != nil {
-		if term, ok := a.models.term(id); ok {
-			return term.repeated(model.Occurs).emptiable(), nil
-		}
-	}
-	return a.modelEmptiableValue(model)
-}
-
-func (a *contentModelAnalysis) modelEmptiableValue(model contentModelNode) (bool, error) {
-	switch model.Kind {
-	case modelEmpty:
-		return true, nil
-	case modelSequence, modelAll, modelChoice:
-	default:
-		return false, xsderrors.InternalInvariant("content model emptiability analysis references invalid model kind", nil)
-	}
-	if model.Occurs.Min == 0 {
-		return true, nil
-	}
-	if model.Kind == modelChoice {
-		return a.anyParticleEmptiable(model.Particles)
-	}
-	return a.allParticlesEmptiable(model.Particles)
-}
-
-func (a *contentModelAnalysis) allParticlesEmptiable(particles []contentParticle) (bool, error) {
-	for _, particle := range particles {
-		emptiable, err := a.ParticleEmptiable(particle)
-		if err != nil {
-			return false, err
-		}
-		if !emptiable {
-			return false, nil
-		}
-	}
-	return true, nil
-}
-
-func (a *contentModelAnalysis) anyParticleEmptiable(particles []contentParticle) (bool, error) {
-	for _, particle := range particles {
-		emptiable, err := a.ParticleEmptiable(particle)
-		if err != nil {
-			return false, err
-		}
-		if emptiable {
-			return true, nil
-		}
-	}
-	return false, nil
+	counts, err := a.ParticleCountRange(particle)
+	return err == nil && counts.emptiable(), err
 }

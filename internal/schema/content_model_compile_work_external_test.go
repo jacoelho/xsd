@@ -247,7 +247,7 @@ var contentModelWorkFamilies = []contentModelWorkFamily{
 			return b.String() + `</xs:schema>`
 		},
 		small: 32, large: 512,
-		// Measured growth 0.81, and 3.55 with an uncharged loop cubic in the list modelEmptiableValue reads.
+		// Measured growth 0.81, and 3.55 with an uncharged loop cubic in the list modelTermCountRange reads.
 		growthLimit: 1.7,
 	},
 	{

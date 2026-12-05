@@ -349,9 +349,6 @@ func (b *attributeUseCompilation) finalUses() []attributeUse {
 }
 
 func (b *attributeUseCompilation) mergeUse(use attributeUse) error {
-	if !validDerivationKind(b.wildcards.mode) {
-		return xsderrors.InternalInvariant("unknown attribute derivation", nil)
-	}
 	if index, ok := b.seen[use.Name]; ok {
 		if sameAttributeUseComponent(use, b.uses[index]) {
 			return nil

@@ -88,17 +88,21 @@ func (c *compiler) validateFacetChildSource(child *schemaNode, base SimpleTypeID
 	return mask, nil
 }
 
+// baseLiteralFacets are the facets whose literals are values of the base
+// type, which a restriction of an unavailable base cannot evaluate.
+const baseLiteralFacets = value.FacetMinInclusive | value.FacetMaxInclusive | value.FacetMinExclusive | value.FacetMaxExclusive | value.FacetEnumeration
+
 func (c *compiler) compileFacetValue(child *schemaNode, st *simpleTypeDraft, base SimpleTypeID, state *compiledFacetState, facet facetInput) error {
+	if state.unavailable && facet.flag&baseLiteralFacets != 0 {
+		return nil
+	}
 	switch facet.flag {
 	case value.FacetLength, value.FacetMinLength, value.FacetMaxLength, value.FacetTotalDigits, value.FacetFractionDigits:
 		compileSizeFacet(st, facet)
 		return nil
 	case value.FacetMinInclusive, value.FacetMaxInclusive, value.FacetMinExclusive, value.FacetMaxExclusive:
-		return c.compileBoundFacet(child, st, base, facet, state)
+		return c.compileBoundFacet(child, st, base, facet)
 	case value.FacetEnumeration:
-		if state.unavailable {
-			return nil
-		}
 		return c.compileEnumerationFacet(child, base, facet.value, state)
 	case value.FacetPattern:
 		return c.compilePatternFacet(child, facet.parsed.pattern, state)
@@ -169,10 +173,7 @@ func compileSizeFacet(st *simpleTypeDraft, facet facetInput) {
 // compileBoundFacet admits an ordered-bound literal against its base. Ordered
 // primitives have no QName or NOTATION values, so the literal carries no name
 // resolver.
-func (c *compiler) compileBoundFacet(child *schemaNode, st *simpleTypeDraft, base SimpleTypeID, facet facetInput, state *compiledFacetState) error {
-	if state.unavailable {
-		return nil
-	}
+func (c *compiler) compileBoundFacet(child *schemaNode, st *simpleTypeDraft, base SimpleTypeID, facet facetInput) error {
 	literal, err := c.rt.valueBuilder.AdmitBound(base, facet.flag, facet.value)
 	if err != nil {
 		return withSchemaCompileLocation(child, c.facetValueError(facet.value, err))

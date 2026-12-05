@@ -380,16 +380,26 @@ func (c *contentModelCompiler) laxAnyContent(model contentModelNode) bool {
 		builtinAnyTypeContentParticleShape(c.rt.Wildcards, model.Particles[0])
 }
 
-func normalizeSingleParticleModel(model contentModelNode) contentModelNode {
-	if (model.Kind != modelSequence && model.Kind != modelChoice) ||
-		len(model.Particles) != 1 {
-		return model
+// flattenedSingleParticle returns the one particle of a sequence or choice, its
+// occurrence multiplied by the model's, when the product describes the
+// model's language (canFlattenSingleParticleModel).
+func flattenedSingleParticle(model contentModelNode) (contentParticle, bool) {
+	if (model.Kind != modelSequence && model.Kind != modelChoice) || len(model.Particles) != 1 {
+		return contentParticle{}, false
 	}
 	particle := model.Particles[0]
 	if !canFlattenSingleParticleModel(model.Occurs, particle.Occurs) {
-		return model
+		return contentParticle{}, false
 	}
 	particle.Occurs = multiplyOccurrence(particle.Occurs, model.Occurs)
+	return particle, true
+}
+
+func normalizeSingleParticleModel(model contentModelNode) contentModelNode {
+	particle, ok := flattenedSingleParticle(model)
+	if !ok {
+		return model
+	}
 	model.Kind = modelSequence
 	model.Occurs = occurrence{Min: 1, Max: 1}
 	model.Particles = []contentParticle{particle}
@@ -564,16 +574,8 @@ func (c *contentModelCompiler) executionSingleton(p contentParticle) (contentPar
 	if !validContentModelID(p.Model, len(c.rt.Models)) {
 		return contentParticle{}, false, xsderrors.InternalInvariant("execution particle references missing content model", nil)
 	}
-	model := c.rt.Models[p.Model]
-	if (model.Kind != modelSequence && model.Kind != modelChoice) || len(model.Particles) != 1 {
-		return p, false, nil
-	}
-	child := model.Particles[0]
-	if !canFlattenSingleParticleModel(model.Occurs, child.Occurs) {
-		return p, false, nil
-	}
-	child.Occurs = multiplyOccurrence(child.Occurs, model.Occurs)
-	if !canFlattenSingleParticleModel(p.Occurs, child.Occurs) {
+	child, ok := flattenedSingleParticle(c.rt.Models[p.Model])
+	if !ok || !canFlattenSingleParticleModel(p.Occurs, child.Occurs) {
 		return p, false, nil
 	}
 	child.Occurs = multiplyOccurrence(child.Occurs, p.Occurs)

@@ -33,11 +33,11 @@ func TestElementReadTableOwnsCanonicalFacts(t *testing.T) {
 	}
 	start, ok := table.start(0)
 	if !ok || start.typ != decls[0].Type || start.Block != decls[0].Block ||
-		!start.Abstract || !start.Nillable || !start.Fixed || start.hasDefault {
+		!start.Abstract || !start.Nillable || !start.Fixed || !start.constrained {
 		t.Fatalf("start(0) = %+v, %v", start, ok)
 	}
 	start, ok = table.start(1)
-	if !ok || start.Fixed || !start.hasDefault {
+	if !ok || start.Fixed || !start.constrained {
 		t.Fatalf("start(1) = %+v, %v", start, ok)
 	}
 	ids, ok := table.identityConstraints(0)
