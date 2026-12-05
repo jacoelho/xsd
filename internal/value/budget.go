@@ -1,7 +1,6 @@
 package value
 
 import (
-	"errors"
 	"math"
 
 	"github.com/jacoelho/xsd/internal/xsdregex"
@@ -111,16 +110,15 @@ func matchPattern[T byteText](b *evaluationBudget, p *xsdregex.Pattern, lexical 
 	return b.settle(matched, work, err, perRem, totRem, grant)
 }
 
+// settle charges the work of one match. A match fails only with a limit
+// error (xsdregex.Pattern.MatchString), which consumed the whole grant.
 func (b *evaluationBudget) settle(matched bool, work uint64, err error, perRem, totRem, grant uint64) (bool, error) {
 	if err != nil {
-		if xsdregex.IsLimit(err) {
-			b.chargePattern(grant)
-			if totRem < perRem {
-				return false, ErrPatternTotalLimit
-			}
-			return false, ErrPatternLimit
+		b.chargePattern(grant)
+		if totRem < perRem {
+			return false, ErrPatternTotalLimit
 		}
-		return false, errors.Join(ErrMetadata, err)
+		return false, ErrPatternLimit
 	}
 	b.chargePattern(work)
 	return matched, nil
