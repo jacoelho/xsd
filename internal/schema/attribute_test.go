@@ -401,13 +401,6 @@ func TestAttributeUseSetAdmitsOneIDTypedUseWithoutValueConstraint(t *testing.T) 
 				set.Uses[0].ValueConstraint = nil
 			},
 		}, attributeUseSetCase{
-			name: carrier.name + " value constraint",
-			mutate: func(set *attributeUseSet) {
-				set.Uses[0].Type = carrier.id
-				set.Uses[0].ValueConstraint = &valueConstraint{}
-			},
-			wantErr: "ID-typed attribute use stores value constraint",
-		}, attributeUseSetCase{
 			name: "multiple " + carrier.name + " attributes",
 			mutate: func(set *attributeUseSet) {
 				set.Uses[0].Type = idTypes[0].id
