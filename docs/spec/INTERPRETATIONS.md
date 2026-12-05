@@ -530,7 +530,7 @@ does not mean arbitrary processor choice.
 | Regex Unicode version | Record Unicode version and baseline versus encouraged later support for changed categories/later blocks. A later block is not automatically a mandatory rejection. [I-054](#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins) records the version of each escape. |
 | Canonical zero and union overlap | Generic one-to-one canonical representation needs integration with decimal/integer minus-zero wording and overlapping integer/decimal union members. Conventional outputs are not disproved; two policies are not thereby permitted. Explicit nonPositiveInteger and float/double zero rules remain determined. Acceptance/member metadata cannot prove an ambiguous canonical output. |
 | Unsigned aliases / single-member union / gMonth | Complete Appendix A unsigned definitions supply signed integer aliases with bounds; preserve the prose seam. Concrete component/representation rules allow one union member despite informal “greater than 1”. Published gMonth form is `--MM`; historical deleted `--MM--` is excluded. |
-| <a id="temporal-boundaries"></a>Temporal boundaries | No lexical form has a second 60 ([I-048](#i-048--the-seconds-field-never-admits-60)), so Appendix E's arithmetic for a leap second has no input. **BCE leap years.** A year's leap status is that of [Appendix E](https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#adding-durations-to-dateTimes)'s `maximumDayInMonthFor`: the signed year as written is leap when divisible by 400, or by 4 and not by 100, so `-0004` and `-0400` are leap and `-0001`, `-0005`, `-0100` and `-0401` are not. The text is doubtful: §3.2.7 computes values "using the Gregorian algorithm" from 0001-01-01 without settling BCE years, and its note, which calls `-0001` "the year 1 BCE" and 1 BCE "a leap year", supports a proleptic, astronomical count instead. No adopted correction applies and no accepted W3C test has a BCE month-day, so the processor tie-break settles it by Xerces-J, which applies Appendix E. One leap status governs lexical admission of February 29, timezone normalization across a month end, order, bounds, enumeration and equality. There is still no year 0: the day after `-0001-12-31` is `0001-01-01`. Cases: `project/temporal-year-boundaries` (its `bce-*` phases) and `project/datatypes/temporal/bce-leap-year/*`. Xerces-J and libxml2 give the project result in each; xmlschema does too except across the year boundary, where it counts a year 0 and rejects `-0001-12-31T23:00:00-02:00` as `0001-01-01T01:00:00Z`. .NET rejects every negative year, in instances and facet literals, so it gives no evidence either way. Time identity across a day boundary is [I-045](#i-045--a-time-value-is-its-timezone-normalized-time-of-day)'s and gMonthDay identity [I-059](#i-059--a-gmonthday-value-is-its-timezone-normalized-starting-instant)'s; the other g* types have no measured cross-day case. Mixed-zone dateTime separation exactly 14 hours is incomparable under the explicit opening rule. Date example sign/direction discrepancies do not override operative offset/interval definitions. |
+| <a id="temporal-boundaries"></a>Temporal boundaries | No lexical form has a second 60 ([I-048](#i-048--the-seconds-field-never-admits-60)), so Appendix E's arithmetic for a leap second has no input. **BCE leap years.** A year's leap status is that of [Appendix E](https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#adding-durations-to-dateTimes)'s `maximumDayInMonthFor`: the signed year as written is leap when divisible by 400, or by 4 and not by 100, so `-0004` and `-0400` are leap and `-0001`, `-0005`, `-0100` and `-0401` are not. The text is doubtful: §3.2.7 computes values "using the Gregorian algorithm" from 0001-01-01 without settling BCE years, and its note, which calls `-0001` "the year 1 BCE" and 1 BCE "a leap year", supports a proleptic, astronomical count instead. No adopted correction applies and no accepted W3C test has a BCE month-day, so the processor tie-break settles it by Xerces-J, which applies Appendix E. One leap status governs lexical admission of February 29, timezone normalization across a month end, order, bounds, enumeration and equality. There is still no year 0: the day after `-0001-12-31` is `0001-01-01`. Cases: `project/temporal-year-boundaries` (its `bce-*` phases) and `project/datatypes/temporal/bce-leap-year/*`. Xerces-J and libxml2 give the project result in each; xmlschema does too except across the year boundary, where it counts a year 0 and rejects `-0001-12-31T23:00:00-02:00` as `0001-01-01T01:00:00Z`. .NET rejects every negative year, in instances and facet literals, so it gives no evidence either way. Time identity across a day boundary is [I-045](#i-045--a-time-value-is-its-timezone-normalized-time-of-day)'s and g* identity across a calendar-unit boundary [I-059](#i-059--a-g-value-is-its-timezone-normalized-starting-instant)'s. Mixed-zone dateTime separation exactly 14 hours is incomparable under the explicit opening rule. Date example sign/direction discrepancies do not override operative offset/interval definitions. |
 | <a id="time-midnight"></a>Time midnight — [R-127](https://www.w3.org/2001/05/xmlschema-rec-comments.html#pfiTimeMidnight) | [Issue 2116](https://www.w3.org/Bugs/Public/show_bug.cgi?id=2116) identifies the conflict between §3.2.8's arbitrary-date ordering of `00:00:00` and `24:00:00` and §3.2.8.2's midnight canonical form. R-127 was classified a clarification with erratum, and the selected baseline carries no published correction. The W3C text and tests decide the midnight ([I-047](#i-047--hour-24-is-midnight)), second 60 ([I-048](#i-048--the-seconds-field-never-admits-60)) and same-side ([I-049](#i-049--same-side-restriction-clauses-order-time-bounds-by-un-wrapped-time)) questions; where they leave what a `time` value is doubtful ([I-045](#i-045--a-time-value-is-its-timezone-normalized-time-of-day)), the processor tie-break settles it by Xerces-J. [I-046](#i-046--times-with-and-without-a-timezone) orders a time with a timezone against one without. |
 | <a id="duration-equality-and-order"></a>Duration equality and order | Duration equality is value identity, as for every value space: §4.2.1 requires that “if a = b, then a and b cannot be distinguished (i.e., equality is identity)”, while §3.2.6.2 defines only the strict order, x < y iff s+x < s+y for each of four reference dateTimes. Identity is taken between (months, seconds) pairs, the value space of [XSD 1.1 §I.4](https://www.w3.org/TR/2012/REC-xmlschema11-2-20120405/datatypes.html#changes), which lets “clearly equivalent durations like P2Y and P24M” have the same value; read literally, the six coordinates of §3.2.6 would also distinguish `P1Y` from `P12M`, which no processor does for bound facets and no W3C test requires. [XSD 1.1 §3.3.6.1](https://www.w3.org/TR/2012/REC-xmlschema11-2-20120405/datatypes.html#duration) confirms that “two duration values are equal if and only if they are identical”; its preceding sentence, which orders a pair “equal” when all four sums are equal, contradicts that for pairs such as `P400Y` and `P146097D`, whose sums coincide at every reference dateTime, and is not selected. With §4.2.2, under which “a <> b is used to indicate the case when a != b and neither a < b nor b < a”, such a pair is unequal and incomparable. Every schema-level equality between duration bounds is therefore identity: the equality that admits an exclusive restatement (“or be equal to {value} in {base type definition}”, §4.3.8, §4.3.9) and the equality under a fixed base bound (“cannot specify a value for maxInclusive other than {value}”, §4.3.7.1 and its siblings), as for enumeration. `P400Y` neither restates nor keeps a fixed `P146097D`, nor the reverse: a derived exclusive bound equal to the base's only in order is an ordinary literal outside the base value space (`project/datatypes/bounds/exclusive-equal-maxExclusive-duration-years-over-days`, `project/datatypes/bounds/exclusive-equal-maxExclusive-duration-days-over-years`, `project/datatypes/bounds/exclusive-equal-minExclusive-duration-years-over-days`, `project/datatypes/bounds/exclusive-equal-minExclusive-duration-days-over-years`) and changes a fixed bound (`project/datatypes/bounds/fixed-maxInclusive-duration-years-over-days`, `project/datatypes/bounds/fixed-minInclusive-duration-days-over-years`, `project/datatypes/bounds/fixed-maxExclusive-duration-days-over-years`, `project/datatypes/bounds/fixed-minExclusive-duration-years-over-days`), while `P12M` restates `P1Y` and `PT24H` restates `P1D` (`project/datatypes/bounds/exclusive-equal-maxExclusive-duration-months-for-years`, `project/datatypes/bounds/exclusive-equal-minExclusive-duration-hours-for-day`, `project/datatypes/bounds/fixed-maxInclusive-duration-months-for-years`, `project/datatypes/bounds/fixed-minInclusive-duration-hours-for-day`, `project/datatypes/bounds/fixed-maxExclusive-duration-months-for-years`). An order-equal pair is not less, so it fails an exclusive bound. Whether it satisfies an inclusive bound is doubtful: §4.3.7.3 asks for a value “chronologically less than or equal to {value}”, which the equal sums satisfy, while §4.2.2 makes the pair incomparable and §3.2.6.3 counts an indeterminate comparison as false. The processor tie-break settles it: Xerces-J admits it, as does xmlschema, so it is admitted as a facet literal and as an instance value (`project/datatypes/bounds/restrict-maxInclusive-duration-years-at-days` valid, `project/datatypes/bounds/restrict-maxInclusive-duration-years-under-exclusive-days` invalid, `project/datatypes/bounds/instance-maxExclusive-duration-order-equal`); .NET and libxml2 order the pair strictly and do not observe the question. The asymmetry with equality is deliberate: §4.2.1 settles equality without doubt, so the tie-break is never reached there. A pair incomparable in order, such as `P1M` and `P30D`, satisfies no bound and restates nothing (§3.2.6.3, “indeterminate comparisons should be considered as "false"”; `project/datatypes/bounds/exclusive-equal-maxExclusive-duration-incomparable`, `project/datatypes/bounds/fixed-maxInclusive-duration-incomparable`). xmlschema agrees except on the incomparable restatement, where it lets an indeterminate comparison pass. Xerces-J takes order-equal durations for equal values in both relations, which §4.2.1 rules out. .NET orders durations as day counts with 365-day years and 30-day months, and libxml2 by a day range, so neither observes this pair's equality; libxml2 also rejects every restated exclusive bound. libxml2 orders `P400Y` above `P146097D`: it accepts a derived `maxExclusive` `P146097D` under `P400Y` and a derived `minExclusive` `P400Y` under `P146097D`, and rejects a derived `maxInclusive` `P400Y` under `P146097D`. An element fixed value compares by the same identity (`project/elements/fixed-value-space-duration`): `PT24H` and `PT86400S` equal a fixed `P1D` and `P12M` a fixed `P1Y`, while `P365D` differs from `P1Y` and `P146097D` from `P400Y`. A union's fixed value is the value of the first member that accepts the constraint (`project/elements/fixed-value-space-duration-union`), so `PT24H` equals a fixed `P1D` when `duration` comes first and differs from it when `string` does. Xerces-J accepts `P146097D` for a fixed `P400Y`, and .NET `P365D` for a fixed `P1Y`. libxml2 compares element fixed values by spelling, so it rejects `PT24H`, `PT86400S` and `P12M`, also through the union, and it does not collapse the white space around a `duration`, so it rejects ` P1D ` as no duration. |
 | Duration / truncation prose | Duration's total-order paragraph refers to a timezone that its grammar lacks; invent no feasible timezone branch. Appendix D's right-truncation list omits gYearMonth despite its explicit type definition; specific grammars still govern. |
@@ -3732,36 +3732,71 @@ measurement in which Xerces-J and .NET apply `xml:base` to a schema document
 and merge a query-only value at the last slash, would return repair 1 to the
 Appendix C.1 result.
 
-## I-059 — a gMonthDay value is its timezone-normalized starting instant
+## I-059 — a g* value is its timezone-normalized starting instant
 
-**Status:** the W3C text leaves gMonthDay equality across a day boundary
-doubtful; the [processor tie-break](#processor-tie-break) settles it by .NET,
-because Xerces-J has no result on the question.
+**Status:** the W3C text leaves gMonthDay and gDay equality across a day
+boundary doubtful; the [processor tie-break](#processor-tie-break) settles it
+by .NET, because Xerces-J has no result on the question. For gMonth,
+gYearMonth and gYear the specification text settles every measured case.
 
 [§3.2.12](https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#gMonthDay)
 orders two gMonthDay values "in an arbitrary leap year" by "the order relation
-on their starting instants", and defines no separate equality. A timezone can
-move a starting instant to another calendar day: `--01-02+14:00` and
-`--01-01-10:00` both start at January 1, 10:00Z. Whether they are one value,
-or two values neither of which precedes the other, is doubtful.
+on their starting instants", and defines no separate equality;
+[§3.2.13](https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#gDay)
+says the same of gDay "in an arbitrary month". A timezone can move a starting
+instant to another calendar day: `--01-02+14:00` and `--01-01-10:00` both
+start at January 1, 10:00Z, as do `---02+14:00` and `---01-10:00`. Whether
+they are one value, or two values neither of which precedes the other, is
+doubtful. A timezone moves the starting instant of a gMonth, gYearMonth or
+gYear too, `2001+14:00` to 2000-12-31T10:00Z, but no spelling of another
+month or year starts at the same instant: offsets span 28 hours and the
+shortest of these units is 28 days. Their values, months and years starting
+at distinct instants, are distinct by
+[§3.2.14](https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#gMonth),
+[§3.2.10](https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#gYearMonth)
+and [§3.2.11](https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#gYear),
+and [§4.2.1](https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#equal)'s
+"equality is identity" makes an identical spelling equal.
 
-A gMonthDay value is its starting instant in a leap year, normalized to UTC,
-together with whether it has a timezone. The calendar day of the spelling is
-not part of the value, and a value with a timezone never equals one without
-([I-046](#i-046--times-with-and-without-a-timezone) for `time`). Case:
-`project/datatypes/temporal/gmonthday-element-fixed-equal-across-day`:
-`--01-01-10:00` equals a fixed `--01-02+14:00`, and `--01-01-09:00`,
-`--01-02+13:00`, `--01-01Z`, `--01-01` and `--01-02` do not;
-`--01-02+00:00` equals a fixed `--01-02Z`.
+A gMonthDay, gDay, gMonth, gYearMonth or gYear value is its starting instant,
+normalized to UTC, together with whether it has a timezone; gMonthDay, gDay
+and gMonth place it in the year 2000, and gDay in January. The calendar unit
+of the spelling is not part of the value, and a value with a timezone never
+equals one without ([I-046](#i-046--times-with-and-without-a-timezone) for
+`time`). Cases, each with an element fixed at a +14:00 spelling and one
+fixed at a `Z` spelling:
+
+- `project/datatypes/temporal/gmonthday-element-fixed-equal-across-day`:
+  `--01-01-10:00` equals a fixed `--01-02+14:00`, and `--01-01-09:00`,
+  `--01-02+13:00`, `--01-01Z`, `--01-01` and `--01-02` do not;
+  `--01-02+00:00` equals a fixed `--01-02Z`.
+- `project/datatypes/temporal/gday-element-fixed-equal-across-day`:
+  `---01-10:00` equals a fixed `---02+14:00`, and `---01-09:00`,
+  `---02+13:00`, `---01Z`, `---01` and `---02` do not; `---02+00:00`
+  equals a fixed `---02Z`.
+- `project/datatypes/temporal/gmonth-element-fixed-across-month`: none of
+  `--01-10:00`, `--02+13:00`, `--01Z`, `--01` and `--02` equals a fixed
+  `--02+14:00`; `--02+00:00` equals a fixed `--02Z`.
+- `project/datatypes/temporal/gyearmonth-element-fixed-across-month`: none
+  of `2001-01-10:00`, `2001-02+13:00`, `2001-01Z`, `2001-01` and
+  `2001-02` equals a fixed `2001-02+14:00`; `2001-02+00:00` equals a fixed
+  `2001-02Z`.
+- `project/datatypes/temporal/gyear-element-fixed-across-year`: none of
+  `2000-10:00`, `2001+13:00`, `2000Z`, `2000` and `2001` equals a fixed
+  `2001+14:00`; `2001+00:00` equals a fixed `2001Z`.
 
 Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13:
-.NET and xmlschema give the project result. Xerces-J reports the fixed
-`--01-02+14:00` as `--01-01Z`: it keeps the normalized day and drops the
-time of day, so it rejects the identical spelling `--01-02+14:00` and
-`--01-01-10:00` and accepts `--01-01Z`, ten hours earlier; with a zero
-offset it gives the project result. Its verdicts follow neither reading, and
-rejecting the identical spelling contradicts
-[§4.2.1](https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#equal)'s
-"equality is identity", so the tie-break takes .NET. libxml2 compares element
-fixed values by spelling ([I-030](#i-030--value-constraints-compare-values)),
-so it rejects `--01-01-10:00` and `--01-02+00:00`.
+.NET and xmlschema give the project result in every case. Xerces-J reports
+each fixed +14:00 value in its normalized calendar unit with the time of day
+dropped: `--01-02+14:00` as `--01-01Z`, `---02+14:00` as `---01Z`,
+`--02+14:00` as `--01Z`, `2001-02+14:00` as `2001-01Z` and `2001+14:00`
+as `2000Z`. So in every case it rejects the identical spelling, accepts the
+`Z` spelling of the previous unit, ten hours earlier, and rejects the -10:00
+spelling of the previous unit; with a zero offset it gives the project result.
+Its verdicts follow neither reading of the doubtful equality, and rejecting
+the identical spelling contradicts §4.2.1, so the tie-break takes .NET for
+gMonthDay and gDay, and the specification text decides gMonth, gYearMonth and
+gYear against it. libxml2 compares element fixed values by spelling
+([I-030](#i-030--value-constraints-compare-values)), so it rejects
+`--01-01-10:00` and `---01-10:00`, and the +00:00 spelling against a fixed
+`Z` spelling in every case.
