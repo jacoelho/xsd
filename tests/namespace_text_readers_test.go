@@ -154,6 +154,7 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 	"internal/schema: compiler.compileElementByQName":                {},
 	"internal/schema: compiler.compileModelGroupRef":                 {},
 	"internal/schema: compiler.compileSimpleByQName":                 {},
+	"internal/schema: compiler.compileSimpleContentComplexBase":      {},
 	"internal/schema: compiler.complexTypeCycleError":                {},
 	"internal/schema: compiler.indexType":                            {},
 	"internal/schema: compiler.referenceQName": {

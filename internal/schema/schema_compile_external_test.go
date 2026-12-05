@@ -4197,3 +4197,23 @@ func TestCompileLocatesNameLimitBreachAtIdentityConstraint(t *testing.T) {
 		t.Fatalf("Compile(MaxSchemaNames=%d) location = %s:%d:%d, want the xs:key start tag at schema.xsd:3:5", fits-1, diagnostic.Path(), diagnostic.Line(), diagnostic.Column())
 	}
 }
+
+func TestSimpleContentBaseThatNamesNoTypeIsAnUnknownType(t *testing.T) {
+	t.Parallel()
+
+	const invalid = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:complexType name="T">
+    <xs:simpleContent>
+      <xs:extension base="nope"/>
+    </xs:simpleContent>
+  </xs:complexType>
+</xs:schema>`
+	_, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("base.xsd", []byte(invalid))})
+	diagnostic, ok := errors.AsType[*xsderrors.Error](err)
+	if !ok || diagnostic.Category() != xsderrors.CategorySchema || diagnostic.Code() != xsderrors.CodeSchemaReference || diagnostic.Message() != `unknown type "nope"` {
+		t.Fatalf("Compile(simpleContent base names no type) = %v; want schema reference error for unknown type nope", err)
+	}
+	if diagnostic.Path() != "base.xsd" || diagnostic.Line() != 4 || diagnostic.Column() != 7 {
+		t.Fatalf("diagnostic location = %s:%d:%d; want base.xsd:4:7", diagnostic.Path(), diagnostic.Line(), diagnostic.Column())
+	}
+}

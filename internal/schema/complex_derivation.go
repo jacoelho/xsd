@@ -41,12 +41,6 @@ func checkSimpleContentSimpleBase(kind derivationKind) error {
 	return nil
 }
 
-// simpleContentComplexBaseMissingError reports a missing complex base during
-// xs:simpleContent base resolution.
-func simpleContentComplexBaseMissingError() error {
-	return xsderrors.New(xsderrors.CodeSchemaReference, "simpleContent base must be simple or simple-content complex type", nil)
-}
-
 // checkSimpleContentDerivationBase maps runtime base admissibility into the
 // schema diagnostic for xs:simpleContent derivation.
 func checkSimpleContentDerivationBase(
