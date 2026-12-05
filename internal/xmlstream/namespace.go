@@ -288,7 +288,7 @@ func validateDefaultNamespaceBinding(uri string) error {
 func (s *stack) resolveElement(lexical lexicalName) (xml.Name, error) {
 	uri, binding, ok := s.resolvePrefix(lexical.prefix)
 	if !ok {
-		return xml.Name{}, errors.New("unbound namespace prefix " + diagnostictext.Quote(lexical.prefix))
+		return xml.Name{}, unboundPrefixError(lexical.prefix)
 	}
 	s.elementNamespace = binding.symbol
 	s.elementBinding = binding.head
@@ -362,7 +362,7 @@ func (s *stack) resolveAttribute(name xml.Name) (xml.Name, attributeNamespace, e
 	}
 	head, ok := s.active[name.Space]
 	if !ok {
-		return xml.Name{}, attributeNamespace{}, errors.New("unbound namespace prefix " + diagnostictext.Quote(name.Space))
+		return xml.Name{}, attributeNamespace{}, unboundPrefixError(name.Space)
 	}
 	b := &s.bindings[head-1]
 	return xml.Name{Space: b.uri, Local: name.Local}, attributeNamespace{binding: head, symbol: b.symbol}, nil
@@ -496,7 +496,7 @@ func (s *stack) matchClosingName(current *stackFrame, end lexicalName) error {
 		return nil
 	}
 	if _, _, ok := s.resolvePrefix(end.prefix); !ok {
-		return errors.New("unbound namespace prefix " + diagnostictext.Quote(end.prefix))
+		return unboundPrefixError(end.prefix)
 	}
 	return errors.New("end element " + quoteLexical(end) + " does not match start element " + quoteLexical(current.lexical))
 }
@@ -569,6 +569,10 @@ func (s *stack) resolvePrefix(prefix string) (uri string, binding namespaceBindi
 	}
 	b := &s.bindings[head-1]
 	return b.uri, namespaceBinding{symbol: b.symbol, head: head}, true
+}
+
+func unboundPrefixError(prefix string) error {
+	return errors.New("unbound namespace prefix " + diagnostictext.Quote(prefix))
 }
 
 // namespaceBinding tells how the stack holds the namespace a prefix resolves

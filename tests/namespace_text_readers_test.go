@@ -433,7 +433,6 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 		callers: []string{"internal/xmlstream: stack.resolveAttributes", "internal/xmlstream: stack.resolveWideAttributes"},
 		paid:    textPrefix,
 	},
-	"internal/xmlstream: stack.resolveElement": {},
 	"internal/xmlstream: stack.resolvePrefix": {
 		reads:   map[string]int{"hashes text": 1},
 		callers: []string{"internal/xmlstream: Reader.LookupNamespace", "internal/xmlstream: stack.lookup", "internal/xmlstream: stack.matchClosingName", "internal/xmlstream: stack.resolveElement"},
@@ -444,6 +443,7 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 		callers: []string{"internal/xmlstream: expectedNameLen"},
 		paid:    textPrefix,
 	},
+	"internal/xmlstream: unboundPrefixError": {},
 }
 
 // TestNamespaceTextReadersAreNamedWithWhatPaysForThem follows namespace text
