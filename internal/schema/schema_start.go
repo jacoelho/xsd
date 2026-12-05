@@ -107,28 +107,9 @@ func (rt *Schema) GlobalType(name QName) (TypeID, bool) {
 	return globalTypeByName(rt.program.GlobalTypes, rt.program.TypeDerivations, name)
 }
 
-// SimpleTypeUnavailable reports whether id contains an intentionally absent
-// schema subcomponent. ok is false only for invalid published metadata.
-func (rt *Schema) SimpleTypeUnavailable(id SimpleTypeID) (unavailable, ok bool) {
-	if !validSimpleTypeID(id, len(rt.program.SimpleTypeUnavailable)) {
-		return false, false
-	}
-	return rt.program.SimpleTypeUnavailable[id], true
-}
-
 // TypeDerivation reports how derived derives from base.
 func (rt *Schema) TypeDerivation(derived, base TypeID) (DerivationMask, bool) {
 	return rt.program.TypeDerivations.derivation(derived, base)
-}
-
-// GlobalAttribute returns the global attribute declaration for name.
-func (rt *Schema) GlobalAttribute(name QName) (id AttributeID, present, valid bool) {
-	return globalAttributeByName(rt.program.GlobalAttributes, rt.program.Attributes, name)
-}
-
-// WildcardView returns a validation-facing wildcard view.
-func (rt *Schema) WildcardView(id WildcardID) (WildcardView, bool) {
-	return wildcardViewByID(rt.program.Wildcards, id)
 }
 
 // ElementStartInfo is the runtime-published data needed to start validating an

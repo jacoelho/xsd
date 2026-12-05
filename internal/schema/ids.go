@@ -271,3 +271,16 @@ func nextIdentityConstraintID(n int) (IdentityConstraintID, error) {
 	}
 	return IdentityConstraintID(raw), nil
 }
+
+// typeNameByID resolves a runtime type ID against simple and complex type
+// declaration tables.
+func typeNameByID(simpleTypes []simpleType, complexTypes []complexTypeMetadata, typ TypeID) (QName, bool) {
+	if !validTypeID(typ, len(simpleTypes), len(complexTypes)) {
+		return QName{}, false
+	}
+	if id, ok := typ.simpleID(); ok {
+		return simpleTypes[id].Name, true
+	}
+	id, _ := typ.complexID()
+	return complexTypes[id].Name, true
+}
