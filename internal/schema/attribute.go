@@ -64,14 +64,6 @@ func (r AttributeUseSlots) All() iter.Seq[uint32] {
 	return slices.Values(r.values)
 }
 
-func attributeUseSetReadHasSingleUse(s *AttributeUseSetRead) bool {
-	if len(s.uses) != 1 || len(s.index) != 1 {
-		return false
-	}
-	slot, ok := s.index[s.uses[0].name]
-	return ok && slot == 0
-}
-
 // publishedValueConstraints holds the one read of each value constraint the
 // published attribute uses carry. A use shares its constraint with the
 // declaration it references and with every copy a derived type inherits, so
@@ -154,7 +146,7 @@ func newAttributeUseSetRead(names *nameTable, set *attributeUseSet, values *valu
 		hasIDUse:          hasIDUse,
 		absentAllIdentity: counts.field == 0,
 	}
-	read.singleUse = attributeUseSetReadHasSingleUse(&read)
+	read.singleUse = len(read.uses) == 1
 	return read, nil
 }
 
@@ -269,7 +261,7 @@ func (s *AttributeUseSetRead) DeclaredUse(name QName) (DeclaredAttributeUse, int
 	if !s.singleUse {
 		var ok bool
 		slot, ok = s.index[name]
-		if !ok || !validUint32Index(slot, len(s.uses)) {
+		if !ok {
 			return DeclaredAttributeUse{}, -1, false
 		}
 	}
