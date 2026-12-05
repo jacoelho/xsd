@@ -155,8 +155,7 @@ var fixedCompileLimits = compileLimits{
 // compileLimits; linear for a remaining pattern linearAtoms accepts; bitset
 // for a remaining NFA of at most 64 states; general for the rest, which
 // computes closures on demand. A machine with a counter is always general,
-// because the bitset runner holds no counts. The zero value is general, which
-// rejects a Pattern with no states.
+// because the bitset runner holds no counts. The zero value is general.
 type runnerMode uint8
 
 const (
