@@ -482,19 +482,20 @@ more than 65,536 runs of one class, and one whose construction meets two
 automaton states with the same 64-bit hash.
 
 Building the character sets of a pattern is counted in set-construction steps.
-A multi-character escape such as `\d`, `\W` or `\p{L}` is built once for the
-pattern, and a character class unites its terms, keeps the XML characters of
+A multi-character escape such as `\D`, `\W` or `\p{L}` is built once for the
+pattern, while `\d`, `\s`, `\w`, `\i`, `\c` and the dot name fixed sets and spend
+nothing, and a character class unites its terms, keeps the XML characters of
 the result, and complements or subtracts as the class says. An intersection, a
 subtraction and a complement spend one step per character range of their two
 operands. A union of K terms spends each range of those terms once per level
 of its merge, which is one more than the number of bits of K. A class spends
 one step per term, and an escape it names again is not merged again: it spends
 one step per distinct escape the class already names. `[a-z]` spends 7 steps,
-`\d` 26, `[\s\S]` 39, `\p{L}` 689, `[\p{L}\p{N} ]` 4,121 and `[\w\W]` 5,900.
+`\D` 26, `[\s\S]` 39, `\p{L}` 689, `[\p{L}\p{N} ]` 4,121 and `[\w\W]` 5,900.
 A pattern over the bound cannot fall back to another matcher, so it reports
 `schema.limit`. Sets the compiled pattern keeps do not reach the bound: about
-850 classes `[\p{L}\p{N} ]` or `[^\p{L}]` in one pattern exceed the retained
-character-range bound first. The step bound stops a pattern that builds sets
+1,280 classes `[\p{L}\p{N} ]` or 1,450 classes `[^\p{L}]` in one pattern exceed
+the retained character-range bound first. The step bound stops a pattern that builds sets
 only to merge or subtract them away, such as more than about 830 classes
 `[\w\W]` or one class of more than about 210,000 single characters.
 

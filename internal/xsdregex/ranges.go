@@ -219,7 +219,7 @@ func xmlCharactersOf(a rangeSet, budget *buildBudget) (rangeSet, bool) {
 	if !budget.spend(len(a.ranges) + len(b.ranges)) {
 		return rangeSet{}, false
 	}
-	ranges := make([]runeRange, 0, min(len(a.ranges), len(b.ranges)))
+	ranges := make([]runeRange, 0, len(a.ranges)+len(b.ranges)-1)
 	i, j := 0, 0
 	for i < len(a.ranges) && j < len(b.ranges) {
 		lo := max(a.ranges[i].lo, b.ranges[j].lo)
@@ -233,7 +233,7 @@ func xmlCharactersOf(a rangeSet, budget *buildBudget) (rangeSet, bool) {
 			j++
 		}
 	}
-	return rangeSet{ranges: ranges}, true
+	return rangeSet{ranges: exactly(ranges)}, true
 }
 
 func subtractSets(a, b rangeSet, budget *buildBudget) (rangeSet, bool) {
@@ -243,12 +243,23 @@ func subtractSets(a, b rangeSet, budget *buildBudget) (rangeSet, bool) {
 	if !budget.spend(len(a.ranges) + len(b.ranges)) {
 		return rangeSet{}, false
 	}
-	out := make([]runeRange, 0, len(a.ranges))
+	out := make([]runeRange, 0, len(a.ranges)+len(b.ranges))
 	j := 0
 	for _, ar := range a.ranges {
 		out, j = subtractRange(out, ar, b.ranges, j)
 	}
-	return rangeSet{ranges: out}, true
+	return rangeSet{ranges: exactly(out)}, true
+}
+
+// exactly returns ranges in an array of its length. A pattern may retain the
+// result, and RetainedBytes charges an array by capacity.
+func exactly(ranges []runeRange) []runeRange {
+	if len(ranges) == cap(ranges) {
+		return ranges
+	}
+	exact := make([]runeRange, len(ranges))
+	copy(exact, ranges)
+	return exact
 }
 
 func subtractRange(out []runeRange, ar runeRange, ranges []runeRange, start int) ([]runeRange, int) {

@@ -342,10 +342,12 @@ func singleCharEscape(r rune) (rune, bool) {
 	}
 }
 
+// multiCharEscape returns the set of a shorthand escape. Each positive escape
+// names a fixed set of XML characters, so only a complement is built.
 func (p *parser) multiCharEscape(r rune) (rangeSet, error) {
 	switch r {
 	case 'd':
-		return p.charged(xmlCharactersOf(decimalDigits, &p.sets))
+		return decimalDigits, nil
 	case 'D':
 		return p.charged(complementXML(decimalDigits, &p.sets))
 	case 's':
@@ -361,7 +363,7 @@ func (p *parser) multiCharEscape(r rune) (rangeSet, error) {
 	case 'I':
 		return p.charged(complementXML(xmlNameStartChars, &p.sets))
 	case 'c':
-		return p.charged(xmlCharactersOf(xmlNameChars, &p.sets))
+		return xmlNameChars, nil
 	case 'C':
 		return p.charged(complementXML(xmlNameChars, &p.sets))
 	default:
@@ -403,11 +405,11 @@ func (p *parser) parseCategoryEscape(kind rune) (rangeSet, bool, error) {
 	}
 	var err error
 	if kind == 'P' {
-		if set, err = p.charged(complementXML(set, &p.sets)); err != nil {
-			return rangeSet{}, false, err
-		}
+		set, err = p.charged(complementXML(set, &p.sets))
+	} else {
+		set, err = p.charged(xmlCharactersOf(set, &p.sets))
 	}
-	if set, err = p.charged(xmlCharactersOf(set, &p.sets)); err != nil {
+	if err != nil {
 		return rangeSet{}, false, err
 	}
 	p.storeEscapeSet(key, set)
