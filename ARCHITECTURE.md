@@ -516,10 +516,11 @@ At a start tag:
    (`checkValueConstraintAttributes`): `default` with `fixed`, and `default`
    with a `use` other than optional; then `minOccurs` not greater than
    `maxOccurs`, each written or by default, compared exactly whatever their
-   magnitude, and then each count against uint32 and `MaxFiniteOccurs`
-   (`occurrenceAdmission`), except on a model group reference, whose
-   `xs:all` range, relation and caps compile in that order once the group
-   it names resolves (`completeReference`); then an
+   magnitude, and then `minOccurs` against uint32 and a finite `maxOccurs`
+   against uint32 and `MaxFiniteOccurs` (`occurrenceAdmission`), except on
+   a model group reference, whose `xs:all` range, relation and caps compile
+   in that order once the group it names resolves (`completeReference`);
+   then an
    attribute declaration named `xmlns` whose `use` is not prohibited
    (`checkAttributeDeclarationName`).
 
