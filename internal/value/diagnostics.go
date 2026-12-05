@@ -317,6 +317,8 @@ func diagnosticCardinalityRules(f *facetProgram) []string {
 	return rules
 }
 
+// diagnosticFacetRules lists every facet of f. A type holds at most nine
+// facet rules, each bounded by its own writer, so the list needs no cap.
 func diagnosticFacetRules(builtin builtinKind, f *facetProgram) []string {
 	rules := diagnosticCardinalityRules(f)
 	if f.enumeration != nil {
@@ -331,9 +333,6 @@ func diagnosticFacetRules(builtin builtinKind, f *facetProgram) []string {
 	}{{f.lower.effective, minBoundPrefix}, {f.upper.effective, maxBoundPrefix}} {
 		if side.bound == nil {
 			continue
-		}
-		if len(rules) == diagnostictext.MaxAlternatives {
-			return append(rules, diagnostictext.Omitted)
 		}
 		rules = append(rules, diagnosticBoundName(side.prefix, side.bound)+" "+diagnosticBoundValue(builtin, &side.bound.value))
 	}
