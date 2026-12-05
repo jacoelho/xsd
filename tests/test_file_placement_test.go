@@ -120,9 +120,9 @@ var testsTestFiles = map[string]testsFileClass{
 	"phase_boundary_test.go":             moduleWideGuard,
 	"phase_import_graph_test.go":         moduleWideGuard,
 	"resource_limits_doc_test.go":        moduleWideGuard,
-	"root_public_shape_test.go":          moduleWideGuard,
 	"stream_borrow_fixtures_test.go":     moduleWideGuard,
 	"stream_boundary_test.go":            moduleWideGuard,
+	"test_file_placement_test.go":        moduleWideGuard,
 	"test_only_exports_fixtures_test.go": moduleWideGuard,
 	"test_only_exports_test.go":          moduleWideGuard,
 }
