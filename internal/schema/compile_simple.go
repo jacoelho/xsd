@@ -145,7 +145,7 @@ func (c *compiler) compileRestriction(ctx *schemaSetDocument, n *schemaNode, nam
 // restrictSimpleType derives a restriction step of baseID named name with the
 // facet children of parent. Errors are located at at.
 func (c *compiler) restrictSimpleType(parent, at *schemaNode, baseID SimpleTypeID, name QName) (simpleTypeDraft, error) {
-	if err := checkSimpleRestrictionBase(baseID, value.AnySimpleTypeID); err != nil {
+	if err := checkSimpleRestrictionBase(baseID); err != nil {
 		return simpleTypeDraft{}, withSchemaCompileLocation(at, err)
 	}
 	if err := checkSimpleTypeFinalAllows(c.rt.simpleTypeFinalMask(baseID), DerivationRestriction); err != nil {
@@ -230,7 +230,7 @@ func (c *compiler) admitListItemType(n *schemaNode, item SimpleTypeID) error {
 		return withSchemaCompileLocation(n, err)
 	}
 	if reachesList {
-		return withSchemaCompileLocation(n, simpleListItemListReachError())
+		return withSchemaCompileLocation(n, xsderrors.New(xsderrors.CodeSchemaContentModel, "list item type cannot be a list type", nil))
 	}
 	return c.admitNotationTypeUse(n, item)
 }
@@ -446,8 +446,8 @@ func (c *compiler) chargeSimpleUnionMemberEntries(node *schemaNode, count int) e
 }
 
 // checkSimpleRestrictionBase rejects direct restriction of xs:anySimpleType.
-func checkSimpleRestrictionBase(baseID, anySimpleType SimpleTypeID) error {
-	if baseID == anySimpleType {
+func checkSimpleRestrictionBase(baseID SimpleTypeID) error {
+	if baseID == value.AnySimpleTypeID {
 		return xsderrors.New(xsderrors.CodeSchemaReference, "simple type cannot restrict xs:anySimpleType", nil)
 	}
 	return nil
@@ -464,12 +464,9 @@ func checkSimpleTypeFinalAllows(final, derivation DerivationMask) error {
 	return xsderrors.New(xsderrors.CodeSchemaReference, simpleTypeFinalMessage(derivation), nil)
 }
 
-func simpleListItemListReachError() error {
-	return xsderrors.New(xsderrors.CodeSchemaContentModel, "list item type cannot be a list type", nil)
-}
-
-// DerivationMask is a bitmask; validateSimpleTypeFinalAllows admits only these
-// single derivation bits.
+// simpleTypeFinalMessage returns the message of a final that blocks
+// derivation, one of the single derivation bits validateSimpleTypeFinalAllows
+// admits.
 func simpleTypeFinalMessage(derivation DerivationMask) string {
 	//exhaustive:ignore
 	switch derivation {

@@ -69,7 +69,7 @@ func (c *compiler) compileElementParticleDeclaration(ctx *schemaSetDocument, n *
 	}
 	q, err := c.referenceQName(ctx, n, source.Ref.Name)
 	if err != nil {
-		return 0, err
+		return NoElement, err
 	}
 	id, err := c.compileElementByQName(q)
 	return id, withSchemaCompileLocation(n, err)
@@ -78,7 +78,7 @@ func (c *compiler) compileElementParticleDeclaration(ctx *schemaSetDocument, n *
 func (c *compiler) compileElementByQName(q QName) (result ElementID, err error) {
 	raw, exists := c.elementComponents[q]
 	if err = c.spendComponentDependency(raw.sourceNode()); err != nil {
-		return 0, err
+		return NoElement, err
 	}
 	if id, ok := c.rt.GlobalElements[q]; ok {
 		if err = c.reuseComponent(c.rt.Elements[id].dependencyDepth); err != nil {
@@ -87,20 +87,20 @@ func (c *compiler) compileElementByQName(q QName) (result ElementID, err error) 
 		return id, nil
 	}
 	if !exists {
-		return 0, schemaComponentMissingError(schemaComponentElement, c.rt.formatName(q))
+		return NoElement, schemaComponentMissingError(schemaComponentElement, c.rt.formatName(q))
 	}
 	scope, err := c.enterComponent(raw.sourceNode())
 	if err != nil {
-		return 0, err
+		return NoElement, err
 	}
 	defer scope.leave(&err)
 	id, err := c.registerGlobalElement(q, elementDecl{Name: q, Type: complexRef(c.rt.AnyType)})
 	if err != nil {
-		return 0, err
+		return NoElement, err
 	}
 	decl, pending, err := c.compileElementDecl(raw.ctx, raw.sourceNode(), id, q)
 	if err != nil {
-		return 0, err
+		return NoElement, err
 	}
 	c.completeElement(id, decl)
 	c.rt.Elements[id].dependencyDepth = scope.dependencyDepth()
@@ -116,29 +116,29 @@ func (c *compiler) compileLocalElement(ctx *schemaSetDocument, n *schemaNode) (r
 		return id, nil
 	}
 	if err = c.spendComponentDependency(n); err != nil {
-		return 0, err
+		return NoElement, err
 	}
 	scope, err := c.enterComponent(n)
 	if err != nil {
-		return 0, err
+		return NoElement, err
 	}
 	defer scope.leave(&err)
 	name, err := localElementName(ctx, n)
 	if err != nil {
-		return 0, err
+		return NoElement, err
 	}
 	q, err := c.rt.internQName(name.Namespace, name.Local)
 	if err != nil {
-		return 0, err
+		return NoElement, err
 	}
 	id, err := c.addElement(elementDecl{Name: q, Type: complexRef(c.rt.AnyType)})
 	if err != nil {
-		return 0, err
+		return NoElement, err
 	}
 	c.localDone[nodeKey(ctx, n)] = id
 	decl, pending, err := c.compileElementDecl(ctx, n, id, q)
 	if err != nil {
-		return 0, err
+		return NoElement, err
 	}
 	c.completeElement(id, decl)
 	c.rt.Elements[id].dependencyDepth = scope.dependencyDepth()
@@ -264,7 +264,7 @@ func (c *compiler) compileElementTypeAttribute(ctx *schemaSetDocument, n *schema
 	return simpleRef(missing), nil
 }
 
-func (c *compiler) validateElementValueConstraints(decl *elementDecl, n *schemaNode, unavailable []bool) error {
+func (c *compiler) validateElementValueConstraints(decl *elementDecl, n *schemaNode) error {
 	constraint := decl.ValueConstraint
 	if constraint == nil {
 		return nil
@@ -277,10 +277,11 @@ func (c *compiler) validateElementValueConstraints(decl *elementDecl, n *schemaN
 		decl.ValueConstraint = mixedContentConstraint(constraint)
 		return nil
 	}
-	if !validSimpleTypeID(simpleID, len(unavailable)) {
+	unavailable, ok := c.rt.unavailableSimpleType(simpleID)
+	if !ok {
 		return xsderrors.InternalInvariant("element value constraint references invalid simple type", nil)
 	}
-	if unavailable[simpleID] {
+	if unavailable {
 		decl.ValueConstraint = nil
 		return nil
 	}

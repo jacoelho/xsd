@@ -188,76 +188,6 @@ func validateSimpleComplexTypeContent(ct complexTypeMetadata, models []contentMo
 	return nil
 }
 
-type complexTypeGraphState uint8
-
-const (
-	complexTypeGraphUnchecked complexTypeGraphState = iota
-	complexTypeGraphChecking
-	complexTypeGraphChecked
-)
-
-func validateComplexTypeGraph(types []complexTypeMetadata) error {
-	state := make([]complexTypeGraphState, len(types))
-	stack := make([]complexTypeID, 0, min(len(types), 1_024))
-	for root := range types {
-		if state[root] != complexTypeGraphUnchecked {
-			continue
-		}
-		state[root] = complexTypeGraphChecking
-		stack = appendDFSFrame(stack, complexTypeID(root), len(types))
-		if err := walkComplexTypeGraph(types, state, &stack); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func walkComplexTypeGraph(types []complexTypeMetadata, state []complexTypeGraphState, stack *[]complexTypeID) error {
-	for len(*stack) != 0 {
-		if err := advanceComplexTypeGraph(types, state, stack); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func advanceComplexTypeGraph(types []complexTypeMetadata, state []complexTypeGraphState, stack *[]complexTypeID) error {
-	last := len(*stack) - 1
-	id := (*stack)[last]
-	base := types[id].Base
-	switch {
-	case base == (TypeID{}), base.isSimple():
-		state[id] = complexTypeGraphChecked
-		*stack = (*stack)[:last]
-		return nil
-	case base.IsComplex():
-		baseID, _ := base.complexID()
-		return advanceComplexTypeBase(types, state, stack, id, baseID)
-	default:
-		return newBuildDefect("complex type graph references invalid base")
-	}
-}
-
-func advanceComplexTypeBase(types []complexTypeMetadata, state []complexTypeGraphState, stack *[]complexTypeID, id, baseID complexTypeID) error {
-	if !validComplexTypeID(baseID, len(types)) {
-		return newBuildDefect("complex type graph references invalid base")
-	}
-	switch state[baseID] {
-	case complexTypeGraphUnchecked:
-		state[baseID] = complexTypeGraphChecking
-		*stack = appendDFSFrame(*stack, baseID, len(types))
-		return nil
-	case complexTypeGraphChecking:
-		return newBuildDefect("complex type graph contains cycle")
-	case complexTypeGraphChecked:
-		state[id] = complexTypeGraphChecked
-		*stack = (*stack)[:len(*stack)-1]
-		return nil
-	default:
-		return newBuildDefect("complex type graph references invalid base")
-	}
-}
-
 // complexTypeDerivationBaseID returns the complex base ID for a derivation
 // whose base must be a complex type.
 func complexTypeDerivationBaseID(base TypeID, complexTypeCount int) (complexTypeID, error) {
@@ -388,7 +318,7 @@ func validateComplexRestrictionAttributeWildcard(rt *schemaBuild, ct complexType
 		return newBuildDefect("attribute wildcard restriction references invalid wildcard")
 	}
 	// Read only admitted scalars; the cloning lookup would copy namespaces.
-	if rt.Wildcards[derivedID].Process > rt.Wildcards[base.Wildcard].Process {
+	if rt.Wildcards[derivedID].Process.weakerThan(rt.Wildcards[base.Wildcard].Process) {
 		return errors.New("attribute wildcard restriction weakens processContents")
 	}
 	return nil

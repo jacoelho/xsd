@@ -41,8 +41,8 @@ func IsInputFailure(err error) bool {
 	return ok
 }
 
-// ErrXMLInputNilReader reports a nil XML input reader.
-var ErrXMLInputNilReader = errors.New("xml input reader is nil")
+// errXMLInputNilReader reports a nil XML input reader.
+var errXMLInputNilReader = errors.New("xml input reader is nil")
 
 // boundaryError is a positioned XML boundary failure. It wraps the tokenizer or
 // namespace failure so errors.Is/errors.As continue to expose its details.
@@ -81,7 +81,7 @@ func (e *inputError) Error() string { return e.cause.Error() }
 
 func (e *inputError) Unwrap() error { return e.cause }
 
-func errNilReader() error { return &inputError{cause: ErrXMLInputNilReader} }
+func errNilReader() error { return &inputError{cause: errXMLInputNilReader} }
 
 // ownError returns the first *boundaryError this package built in err's chain, never
 // one inside what the caller's reader returned.

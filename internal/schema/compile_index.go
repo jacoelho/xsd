@@ -33,8 +33,8 @@ func (c *compiler) indexSchemaDocument(ctx *schemaSetDocument) error {
 
 func (c *compiler) indexTopLevelSchemaDeclaration(ctx *schemaSetDocument, name lexicalAttribute, child *schemaNode) error {
 	// Top-level shape and declaration attributes were validated before the
-	// immutable source node was published. Indexing only performs notation's
-	// compiler-owned child check and registers the admitted declaration.
+	// immutable source node was published, so indexing only registers the
+	// declaration.
 	if child.local == vocab.XSDElemNotation {
 		return c.indexNotation(ctx, child, name.Value)
 	}

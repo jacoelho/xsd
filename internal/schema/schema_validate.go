@@ -331,9 +331,6 @@ func validateRuntimeComplexTypeRecords(rt *schemaValidation) error {
 			return err
 		}
 	}
-	if err := validateComplexTypeGraph(rt.build.ComplexTypes); err != nil {
-		return auditError("", err)
-	}
 	return nil
 }
 
@@ -464,7 +461,7 @@ func validateBuiltinSchemaLocationType(rt *schemaValidation) error {
 	if !validSimpleTypeID(builtinSchemaLocationTypeID, len(rt.build.SimpleTypes)) {
 		return xsderrors.InternalInvariant("intrinsic schemaLocation type is missing", nil)
 	}
-	name, ok := rt.build.Names.LookupQName(vocab.XSINamespaceURI, "$schemaLocation")
+	name, ok := rt.build.Names.LookupQName(vocab.XSINamespaceURI, builtinSchemaLocationTypeLocal)
 	if !ok || rt.build.SimpleTypes[builtinSchemaLocationTypeID] != (simpleType{Name: name, Scope: declarationScopeNonGlobal}) {
 		return xsderrors.InternalInvariant("intrinsic schemaLocation type differs from its definition", nil)
 	}

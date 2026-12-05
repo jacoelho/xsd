@@ -13,7 +13,11 @@ import (
 // against the base (AdmitBound, AdmitEnumeration); effective inheritance, bound
 // ordering, and fixed-facet derivation are owned by value.Builder.Complete.
 func (c *compiler) compileFacetChildren(parent *schemaNode, st *simpleTypeDraft, base SimpleTypeID) error {
-	state := compiledFacetState{restriction: parent, unavailable: c.rt.simpleTypeUnavailable[base]}
+	unavailable, ok := c.rt.unavailableSimpleType(base)
+	if !ok {
+		return xsderrors.InternalInvariant("facet restriction references invalid base simple type", nil)
+	}
+	state := compiledFacetState{restriction: parent, unavailable: unavailable}
 	for child := range parent.xsdChildren() {
 		if !isFacetLocal(child.local) {
 			continue
@@ -21,9 +25,6 @@ func (c *compiler) compileFacetChildren(parent *schemaNode, st *simpleTypeDraft,
 		if err := c.compileFacetChild(child, st, base, &state); err != nil {
 			return err
 		}
-	}
-	if !state.unavailable {
-		state.apply(st)
 	}
 	step := orderedFacetStep{
 		MinInclusive: state.stepFacets&value.FacetMinInclusive != 0,
@@ -34,9 +35,7 @@ func (c *compiler) compileFacetChildren(parent *schemaNode, st *simpleTypeDraft,
 	if err := validateOrderedFacetStep(step); err != nil {
 		return xsderrors.New(xsderrors.CodeSchemaFacet, err.Error(), nil)
 	}
-	if state.unavailable {
-		state.apply(st)
-	}
+	state.apply(st)
 	return nil
 }
 

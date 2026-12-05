@@ -59,6 +59,8 @@ func testPublishedReads(models ...compiledModelRead) []compiledModelRead {
 func testCompiledModelReads(models []compiledModelRead) []compiledModelRead {
 	reads := testPublishedReads(models...)
 	budget := defaultDenseIndexBudget()
-	addDenseDFAIndexes(reads, &budget)
+	if err := addDenseDFAIndexes(reads, &budget); err != nil {
+		panic(err)
+	}
 	return reads
 }

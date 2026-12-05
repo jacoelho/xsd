@@ -349,3 +349,34 @@ func (f particleFixture) build() *schemaBuild {
 	b.Substitutions = fixtureSubstitutions(b.Elements, f.substitutions, f.substitutionLookup)
 	return b
 }
+
+func TestOccurrenceProductRepresentableAtUint32Boundary(t *testing.T) {
+	t.Parallel()
+
+	const maxUint32 = ^uint32(0)
+	for _, test := range []struct {
+		name string
+		a, b occurrence
+		want bool
+	}{
+		{"max times one", occurrence{Min: maxUint32, Max: maxUint32}, occurrence{Min: 1, Max: 1}, true},
+		{"min product overflows", occurrence{Min: 1 << 16, Max: 1 << 16}, occurrence{Min: 1 << 16, Max: 1 << 16}, false},
+		{"largest min product", occurrence{Min: 65535, Unbounded: true}, occurrence{Min: 65537, Unbounded: true}, true},
+		{"max product overflows", occurrence{Min: 0, Max: 1 << 16}, occurrence{Min: 0, Max: 1 << 16}, false},
+		{"unbounded ignores max", occurrence{Min: 0, Unbounded: true}, occurrence{Min: 0, Max: maxUint32}, true},
+		{"zero max", occurrence{}, occurrence{Min: 0, Max: maxUint32}, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			if got := occurrenceProductRepresentable(test.a, test.b); got != test.want {
+				t.Fatalf("occurrenceProductRepresentable(%+v, %+v) = %v, want %v", test.a, test.b, got, test.want)
+			}
+		})
+	}
+	if got := saturatingMul(1<<16, 1<<16); got != maxUint32 {
+		t.Fatalf("saturatingMul(2^16, 2^16) = %d, want %d", got, maxUint32)
+	}
+	if got := saturatingMul(65535, 65536); got != 4294901760 {
+		t.Fatalf("saturatingMul(65535, 65536) = %d, want 4294901760", got)
+	}
+}

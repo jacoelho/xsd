@@ -48,9 +48,12 @@ func sealSchemaProgram(build *schemaBuild, work contentModelWork) (*Schema, erro
 		return nil, xsderrors.InternalInvariant("schema anyType start metadata is invalid", nil)
 	}
 	// Dense conversion rewrites rows that build still shares, so it follows
-	// the last step that can reject the build.
+	// every other step that can reject the build, and rewrites none when it
+	// rejects the build itself.
 	dense := defaultDenseIndexBudget()
-	addDenseDFAIndexes(published.program.CompiledModels, &dense)
+	if err := addDenseDFAIndexes(published.program.CompiledModels, &dense); err != nil {
+		return nil, auditError("", err)
+	}
 	return published, nil
 }
 

@@ -201,7 +201,7 @@ func expectSchemaContentModelMessage(t *testing.T, err error, message string) {
 	}
 }
 
-func TestModelParticleNormalizesRepeatedModel(t *testing.T) {
+func TestContentTypeParticleNormalizesRepeatedModel(t *testing.T) {
 	t.Parallel()
 
 	repeated := occurrence{Min: 2, Max: 3}
@@ -212,12 +212,12 @@ func TestModelParticleNormalizesRepeatedModel(t *testing.T) {
 			elementParticle(1, occurrence{Min: 1, Max: 1}),
 		},
 	}})
-	p, ok, err := compileModelParticle(rt.build(), rt.addModel, 0)
+	p, err := contentTypeParticle(rt.build(), rt.addModel, 0)
 	if err != nil {
-		t.Fatalf("ModelParticle() error = %v", err)
+		t.Fatalf("contentTypeParticle() error = %v", err)
 	}
-	if !ok || p.Kind != particleModel || p.Model != 1 || p.Occurs != repeated {
-		t.Fatalf("ModelParticle() = %+v, %v; want normalized model particle", p, ok)
+	if p.Kind != particleModel || p.Model != 1 || p.Occurs != repeated {
+		t.Fatalf("contentTypeParticle() = %+v; want normalized model particle", p)
 	}
 	if len(rt.models) != 2 || !rt.models[1].Occurs.IsExactlyOne() {
 		t.Fatalf("normalized model = %#v, want appended exactly-one model", rt.models)
@@ -225,10 +225,8 @@ func TestModelParticleNormalizesRepeatedModel(t *testing.T) {
 
 	zero := contentModelNode{Kind: modelSequence, Occurs: occurrence{}}
 	rt = newContentModelLoweringRuntime([]contentModelNode{zero})
-	p, ok, err = compileModelParticle(rt.build(), rt.addModel, 0)
-	if err != nil || ok || p != (contentParticle{}) {
-		t.Fatalf("ModelParticle(zero) = %+v, %v, %v; want no particle", p, ok, err)
-	}
+	_, err = contentTypeParticle(rt.build(), rt.addModel, 0)
+	expectDiagnostic(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 }
 
 type contentModelLoweringFixture struct {

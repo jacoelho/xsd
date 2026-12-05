@@ -645,15 +645,11 @@ type dfaRepeatCounter struct {
 }
 
 func (b *dfaBuilder) repeatCounter(occurs occurrence) (dfaRepeatCounter, error) {
-	slot := -1
-	if repeatNeedsCounter(occurs) {
-		slot = int(b.newCounter())
+	if !repeatNeedsCounter(occurs) {
+		return dfaRepeatCounter{}, nil
 	}
-	if slot < 0 {
-		return dfaRepeatCounter{slot: ^uint32(0)}, nil
-	}
-	self, err := checkedUint32Index(slot, "content model counter limit exceeded")
-	return dfaRepeatCounter{slot: self, active: true}, err
+	slot, err := b.newCounter()
+	return dfaRepeatCounter{slot: slot, active: true}, err
 }
 
 // repeatCounterSet returns child with the repeat's own counter, whose slot
@@ -713,9 +709,6 @@ func (b *dfaBuilder) addRepeatLoopFollow(tail dfaEntry, set uint32, childCounter
 	extraActions := len(childCounters)
 	if counter.active {
 		extraActions++
-		if slices.Contains(childCounters, counter.slot) {
-			extraActions--
-		}
 	}
 	if err := b.spendFollowPairs(len(tail.Guards)+extraGuards+len(tail.Actions)+extraActions, set); err != nil {
 		return err
@@ -728,7 +721,7 @@ func (b *dfaBuilder) addRepeatLoopFollow(tail dfaEntry, set uint32, childCounter
 	if counter.active {
 		actions = append(actions, compiledAction{Slot: counter.slot, Kind: compiledActionInc})
 	}
-	actions = append(actions, resetActions(childCounters, counter.slot)...)
+	actions = append(actions, resetActions(childCounters)...)
 	return b.follow.add(tail.Pos, guards, actions, set)
 }
 
@@ -739,10 +732,13 @@ func repeatNeedsCounter(occurs occurrence) bool {
 	return !occurs.Unbounded && occurs.Max > 1
 }
 
-func (b *dfaBuilder) newCounter() uint32 {
+func (b *dfaBuilder) newCounter() (uint32, error) {
+	if b.counters == ^uint32(0) {
+		return 0, xsderrors.New(xsderrors.CodeSchemaLimit, "content model counter limit exceeded", nil)
+	}
 	slot := b.counters
 	b.counters++
-	return slot
+	return slot, nil
 }
 
 // normalizeFollows charges normalizing every follow set; admitFollowState

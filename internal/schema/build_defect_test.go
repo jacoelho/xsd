@@ -137,11 +137,6 @@ func TestContentModelStepsReportUnknownKindsAsInternalInvariant(t *testing.T) {
 	t.Parallel()
 	unknown := contentParticle{Kind: particleKind(200), Occurs: occurrence{Min: 1, Max: 1}}
 	for name, err := range map[string]error{
-		"lowering": func() error {
-			work := newWorkBudget(contentModelWorkBudget, 100)
-			model := contentModelNode{Kind: modelSequence}
-			return appendParticle(&work, nil, &model, unknown)
-		}(),
 		"DFA edge": func() error {
 			_, err := dfaTransitionKeyOf(unknown, 0)
 			return err

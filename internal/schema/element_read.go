@@ -9,8 +9,8 @@ const (
 
 type elementReadMeta struct {
 	typ           TypeID
-	identityStart int
-	identityCount int
+	identityStart uint32
+	identityCount uint32
 	constraint    int
 	block         DerivationMask
 	flags         elementReadFlags
@@ -72,8 +72,8 @@ func (t *elementReadTable) addDeclaration(index int, decl elementDecl) {
 	meta := elementReadMeta{
 		typ:           decl.Type,
 		block:         decl.Block,
-		identityStart: len(t.identities),
-		identityCount: len(decl.Identity),
+		identityStart: uint32(len(t.identities)),  // #nosec G115 -- each identity constraint has one owner (validateIdentityConstraintOwnership), so identities is no longer than the uint32-indexed identity table.
+		identityCount: uint32(len(decl.Identity)), // #nosec G115 -- as identityStart.
 		constraint:    -1,
 		flags:         elementFlags(decl),
 	}
@@ -103,14 +103,14 @@ func (t *elementReadTable) addValueConstraint(decl elementDecl) int {
 }
 
 func (t *elementReadTable) name(id ElementID) (QName, bool) {
-	if !validElementID(id, len(t.meta)) || len(t.names) != len(t.meta) {
+	if !validElementID(id, len(t.names)) {
 		return QName{}, false
 	}
 	return t.names[id], true
 }
 
 func (t *elementReadTable) start(id ElementID) (ElementStartInfo, bool) {
-	if !validElementID(id, len(t.meta)) || len(t.names) != len(t.meta) {
+	if !validElementID(id, len(t.meta)) {
 		return ElementStartInfo{}, false
 	}
 	meta := t.meta[id]
@@ -133,8 +133,8 @@ func (t *elementReadTable) identityConstraints(id ElementID) (IdentityConstraint
 		return IdentityConstraintIDs{}, false
 	}
 	meta := t.meta[id]
-	end := meta.identityStart + meta.identityCount
-	if meta.identityStart < 0 || meta.identityCount < 0 || end < meta.identityStart || end > len(t.identities) {
+	end := uint64(meta.identityStart) + uint64(meta.identityCount)
+	if end > uint64(len(t.identities)) {
 		return IdentityConstraintIDs{}, false
 	}
 	return borrowedIdentityConstraintIDs(t.identities[meta.identityStart:end]), true

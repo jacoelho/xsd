@@ -399,13 +399,19 @@ func newPublishedDFACandidates(idx publishedDFAIndex, in ContentInput) *publishe
 	return &publishedDFACandidates{wildcards: idx.data, element: element}
 }
 
+// runWindowStart returns the run position where the window of a row with
+// edges starts: the position its first edge's target follows.
+func (row *compiledModelRowRead) runWindowStart() uint32 {
+	return row.Edges[0].To - 1
+}
+
 // runDenseCandidate returns the edge that name selects through the dense
 // index of the run that the row's edges are a window of, or none.
 func (row *compiledModelRowRead) runDenseCandidate(name RuntimeName) []compiledModelEdgeRead {
 	if !name.known {
 		return nil
 	}
-	edge := row.index.denseEdge(name.name) - int(row.Edges[0].To-1)
+	edge := row.index.denseEdge(name.name) - int(row.runWindowStart())
 	if edge < 0 || edge >= len(row.Edges) {
 		return nil
 	}
@@ -413,11 +419,10 @@ func (row *compiledModelRowRead) runDenseCandidate(name RuntimeName) []compiledM
 }
 
 // nextPublishedRunDFAContent dispatches a row whose edges are the run
-// positions from start, which its first edge's target follows, to end, which
-// is its last edge's target, through its model's run index. Candidates are
-// run positions.
+// positions from its window start to end, which is its last edge's target,
+// through its model's run index. Candidates are run positions.
 func (rt *Schema) nextPublishedRunDFAContent(st ContentState, model *compiledModelRead, row *compiledModelRowRead, in ContentInput) (ContentState, contentMatch) {
-	start := row.Edges[0].To - 1
+	start := row.runWindowStart()
 	end := row.Edges[len(row.Edges)-1].To
 	data := row.index.data
 	wildcards := data[1 : 1+data[0]]

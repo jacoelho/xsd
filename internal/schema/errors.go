@@ -33,8 +33,10 @@ func isSchemaLimit(err error) bool {
 }
 
 // buildDefectError reports a state that only a corrupt build reaches, such as an
-// out-of-range ID or an unknown kind. A schema violation found by the same
-// check is a plain error.
+// out-of-range ID or an unknown kind, from a check that also returns schema
+// violations as plain errors; the caller's translation (compileRuleError,
+// auditError) makes it an internal invariant. A check whose failures are
+// otherwise all diagnostics returns xsderrors.InternalInvariant instead.
 type buildDefectError struct {
 	message string
 }

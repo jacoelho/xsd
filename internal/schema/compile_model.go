@@ -10,14 +10,6 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-func (c *compiler) contentModel(id contentModelID, msg string) (contentModelNode, error) {
-	model, ok := contentModelByID(c.rt.Models, id)
-	if !ok {
-		return contentModelNode{}, xsderrors.InternalInvariant(msg, nil)
-	}
-	return model, nil
-}
-
 // modelUse is what a compiled model group's record is used as.
 type modelUse uint8
 
@@ -235,9 +227,9 @@ func (c *compiler) resolveModelGroupRef(ctx *schemaSetDocument, n *schemaNode, r
 // model reached through a unit reference, reaches the group first. The root
 // belongs to owner.
 func (c *compiler) applyModelGroupOccurrence(n *schemaNode, id contentModelID, occurs occurrence, owner complexTypeID) (contentModelID, error) {
-	model, err := c.contentModel(id, "model group reference resolved missing content model")
-	if err != nil {
-		return noContentModel, err
+	model, ok := contentModelByID(c.rt.Models, id)
+	if !ok {
+		return noContentModel, xsderrors.InternalInvariant("model group reference resolved missing content model", nil)
 	}
 	model.Occurs = occurs
 	return c.addModel(model, n, owner)

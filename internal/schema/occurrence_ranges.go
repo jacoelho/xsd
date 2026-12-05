@@ -68,11 +68,17 @@ func saturatingAdd(a, b uint32) uint32 {
 }
 
 func saturatingMul(a, b uint32) uint32 {
-	if a == 0 || b == 0 {
-		return 0
-	}
-	if a > ^uint32(0)/b {
+	product, ok := checkedMul(a, b)
+	if !ok {
 		return ^uint32(0)
 	}
-	return a * b
+	return product
+}
+
+// checkedMul returns a*b, and false when the product overflows uint32.
+func checkedMul(a, b uint32) (uint32, bool) {
+	if a != 0 && b > ^uint32(0)/a {
+		return 0, false
+	}
+	return a * b, true
 }

@@ -162,7 +162,7 @@ func (s *substitutionCompilation) finalizeElementConstraint(pending pendingEleme
 		return xsderrors.InternalInvariant("pending element constraint targets finalized declaration", nil)
 	}
 	decl.ValueConstraint = pending.constraint
-	if err := s.compiler.validateElementValueConstraints(&decl, pending.node, s.compiler.rt.simpleTypeUnavailable); err != nil {
+	if err := s.compiler.validateElementValueConstraints(&decl, pending.node); err != nil {
 		return withSchemaCompileLocation(pending.node, err)
 	}
 	s.elements[pending.element] = decl

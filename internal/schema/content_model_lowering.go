@@ -41,11 +41,6 @@ func modelChildAdmissionForModelKind(kind modelKind) modelChildAdmission {
 // validateModelGroupChildAdmission validates compile-time model group child
 // admission rules.
 func validateModelGroupChildAdmission(parent modelKind, child modelChildAdmission) error {
-	switch child.Kind {
-	case particleElement, particleWildcard, particleModel:
-	default:
-		return xsderrors.InternalInvariant("content model child particle has unknown kind", nil)
-	}
 	if parent == modelAll && child.Kind != particleElement {
 		return xsderrors.New(xsderrors.CodeSchemaContentModel, "xs:all can contain only element particles", nil)
 	}
@@ -102,24 +97,42 @@ func appendParticle(work *workBudget, models []contentModelNode, model *contentM
 }
 
 // contentTypeParticle returns the particle of the {content type} whose model
-// is id, as Structures §3.4.2 complex content clause 3.2.3 composes it. Mixed
-// empty content is stored as an empty model, and noContentModel is the
-// effective content of mixed empty explicit content; both stand for the
-// synthetic 1..1 empty sequence of clause 2.1.4.
+// is id, as Structures §3.4.2 complex content clause 3.2.3 composes it: the
+// first particle of an extension's content sequence. Mixed empty content is
+// stored as an empty model, and noContentModel is the effective content of
+// mixed empty explicit content; both stand for the synthetic 1..1 empty
+// sequence of clause 2.1.4. Any other root carries its occurrence on its
+// record and is shared with the base type, so a repeated root moves its
+// occurrence onto the particle and names a generated exactly-one model that
+// shares its particles.
 func contentTypeParticle(rt *schemaBuild, add addContentModelFunc, id contentModelID) (contentParticle, error) {
 	one := occurrence{Min: 1, Max: 1}
-	if id == noContentModel || rt.Models[id].Kind == modelEmpty {
+	if id == noContentModel {
 		sequence, err := add(contentModelNode{Kind: modelSequence, Occurs: one})
 		return modelParticle(sequence, one), err
 	}
-	p, ok, err := compileModelParticle(rt, add, id)
+	model, ok := contentModelByID(rt.Models, id)
+	if !ok {
+		return contentParticle{}, xsderrors.InternalInvariant("content type particle references missing content model", nil)
+	}
+	if model.Kind == modelEmpty {
+		sequence, err := add(contentModelNode{Kind: modelSequence, Occurs: one})
+		return modelParticle(sequence, one), err
+	}
+	occurs := model.Occurs
+	if occurs.IsAbsent() {
+		return contentParticle{}, xsderrors.InternalInvariant("content type particle has no occurrence", nil)
+	}
+	if occurs.IsExactlyOne() {
+		return modelParticle(id, occurs), nil
+	}
+	normalized := model
+	normalized.Occurs = one
+	normalizedID, err := add(normalized)
 	if err != nil {
 		return contentParticle{}, err
 	}
-	if !ok {
-		return contentParticle{}, xsderrors.InternalInvariant("content type particle has no occurrence", nil)
-	}
-	return p, nil
+	return modelParticle(normalizedID, occurs), nil
 }
 
 // validateExtensionSequenceTerms rejects an all group in the sequence clause
@@ -138,31 +151,4 @@ func validateExtensionSequenceTerms(rt *schemaBuild, base contentModelID, effect
 		return xsderrors.New(xsderrors.CodeSchemaContentModel, "mixed complexContent extension with empty content cannot extend an xs:all base: its content type is a sequence of the xs:all group and an empty sequence", nil)
 	}
 	return xsderrors.New(xsderrors.CodeSchemaContentModel, "complexContent extension cannot add particles to xs:all base", nil)
-}
-
-// compileModelParticle lowers id, the root of a base type's {content type},
-// into the first particle of an extension's content sequence. A root carries
-// its occurrence on its record and is shared with the base type, so a
-// repeated root moves its occurrence onto the particle and names a generated
-// exactly-one model that shares its particles.
-func compileModelParticle(rt *schemaBuild, add addContentModelFunc, id contentModelID) (contentParticle, bool, error) {
-	model, ok := contentModelByID(rt.Models, id)
-	if !ok {
-		return contentParticle{}, false, xsderrors.InternalInvariant("model particle references missing content model", nil)
-	}
-	occurs := model.Occurs
-	if occurs.IsAbsent() {
-		return contentParticle{}, false, nil
-	}
-	modelID := id
-	if !occurs.IsExactlyOne() {
-		normalized := model
-		normalized.Occurs = occurrence{Min: 1, Max: 1}
-		var err error
-		modelID, err = add(normalized)
-		if err != nil {
-			return contentParticle{}, false, err
-		}
-	}
-	return modelParticle(modelID, occurs), true, nil
 }
