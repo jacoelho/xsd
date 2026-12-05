@@ -21,6 +21,7 @@ const (
 	copyExclusive     = "an exclusive bound has no text comparison"
 	copyNegativeBound = "a negative decimal bound has no text comparison"
 	copyWhitespace    = "the value needs whitespace normalization"
+	copyListLength    = "only minLength of an NMTOKENS list has a check on text"
 )
 
 // borrowedFacet is one facet a restriction may carry. A restriction holds at
@@ -39,6 +40,10 @@ type borrowedBuiltin struct {
 	grid   string
 	copy   string
 	facets []borrowedFacet
+	// list marks a list type: its scanner reads the items between whitespace
+	// in the borrowed bytes, so whitespace never causes a copy, and it charges
+	// each item besides the value (TestValidateBytesNMTokensListChargesEveryItem).
+	list bool
 }
 
 func restrictCardinality(name, slot, reason string, n uint32, field func(*value.FacetText) *value.CardinalityFacet) borrowedFacet {
@@ -111,7 +116,10 @@ func restrictEnumeration(reason string, lexicals ...string) borrowedFacet {
 // restrictScanned returns the facets of a primitive whose values are ordered
 // and compared in the value space: only its pattern reads the text.
 func restrictScanned(pattern, literal string) []borrowedFacet {
-	return []borrowedFacet{restrictPattern(pattern), restrictMinInclusive(literal, copyValueSpace), restrictEnumeration(copyValueSpace, literal)}
+	return []borrowedFacet{
+		restrictPattern(pattern), restrictMinInclusive(literal, copyValueSpace), restrictMaxInclusive(literal, copyValueSpace),
+		restrictEnumeration(copyValueSpace, literal),
+	}
 }
 
 var borrowedBuiltins = []borrowedBuiltin{
@@ -125,13 +133,16 @@ var borrowedBuiltins = []borrowedBuiltin{
 		restrictMinLength(1, ""), restrictMaxLength(1, ""), restrictLength(2, ""), restrictPattern("[a-z ]*"), restrictEnumeration("", "a", "ab", "a b"),
 	}},
 	{name: "NMTOKEN", grid: "string", facets: []borrowedFacet{
-		restrictMaxLength(1, ""), restrictPattern("[a-z]*"), restrictEnumeration("", "a", "ab"),
+		restrictMinLength(2, ""), restrictMaxLength(1, ""), restrictPattern("[a-z]*"), restrictEnumeration("", "a", "ab"),
 	}},
 	{name: "Name", grid: "string", facets: []borrowedFacet{
-		restrictMaxLength(1, ""), restrictPattern("[a-z]*"), restrictEnumeration("", "a", "a:b"),
+		restrictMinLength(2, ""), restrictMaxLength(1, ""), restrictPattern("[a-z]*"), restrictEnumeration("", "a", "a:b"),
 	}},
 	{name: "NCName", grid: "string", facets: []borrowedFacet{
-		restrictMaxLength(1, ""), restrictPattern("[a-z]*"), restrictEnumeration("", "a", "ab"),
+		restrictMinLength(2, ""), restrictMaxLength(1, ""), restrictPattern("[a-z]*"), restrictEnumeration("", "a", "ab"),
+	}},
+	{name: "NMTOKENS", grid: "string", list: true, facets: []borrowedFacet{
+		restrictMinLength(2, ""), restrictMaxLength(1, copyListLength),
 	}},
 	{name: "language", grid: "string", copy: copyNoScanner, facets: []borrowedFacet{
 		restrictMaxLength(1, ""), restrictPattern("[a-z]*"), restrictEnumeration("", "a", "ab"),
@@ -169,7 +180,7 @@ var borrowedBuiltins = []borrowedBuiltin{
 		restrictMaxLength(1, copyOctetLength), restrictPattern("[A-Z=]*"), restrictEnumeration(copyValueSpace, "AQ=="),
 	}},
 	{name: "anyURI", grid: "anyURI", facets: []borrowedFacet{
-		restrictMaxLength(2, ""), restrictPattern("[a-z]*"), restrictEnumeration("", "a"),
+		restrictMinLength(1, ""), restrictMaxLength(2, ""), restrictPattern("[a-z]*"), restrictEnumeration("", "a"),
 	}},
 	{name: "QName", grid: "QName", copy: copyNoScanner, facets: []borrowedFacet{
 		restrictPattern("[pq]:.*"), restrictEnumeration("", "p:x"),
@@ -227,7 +238,7 @@ func borrowedForms(t *testing.T, grid string) []string {
 	for _, form := range base {
 		forms = append(forms, "\n  "+form+"\t")
 	}
-	forms = append(forms, "x y", "1 2", "1\t2", "--", "1.2.3", "+", "a:b", "1a")
+	forms = append(forms, "x y", "1 2", "1\t2", "--", "1.2.3", "+", "a:b", "1a", "%zz")
 	slices.Sort(forms)
 	return slices.Compact(forms)
 }
@@ -322,7 +333,15 @@ func sameValueOutcome(got, want error) bool {
 	if got == nil || want == nil {
 		return got == nil && want == nil
 	}
-	return got.Error() == want.Error() && errors.Is(got, value.ErrFacet) == errors.Is(want, value.ErrFacet)
+	if got.Error() != want.Error() {
+		return false
+	}
+	for _, class := range []error{value.ErrFacet, value.ErrMetadata, value.ErrLimit} {
+		if errors.Is(got, class) != errors.Is(want, class) {
+			return false
+		}
+	}
+	return true
 }
 
 // copies checks that an accepted form is validated from a copy exactly when
@@ -382,9 +401,12 @@ func TestBorrowedEntryAgreesWithStringEntry(t *testing.T) {
 						continue
 					}
 					accepted = append(accepted, form)
-					reason := cmp.Or(shape.copyReason(), whitespaceCopyReason(probe.whitespace, form))
+					reason := shape.copyReason()
+					if !builtin.list {
+						reason = cmp.Or(reason, whitespaceCopyReason(probe.whitespace, form))
+					}
 					probe.copies(form, reason)
-					if reason == "" {
+					if reason == "" && !builtin.list {
 						probe.chargesOnce(form)
 					}
 				}
@@ -611,7 +633,7 @@ func TestUnionLedByEachBuiltinCopiesOnlyForANamedReason(t *testing.T) {
 			}
 			resolver, limits := lawResolver(), lawLimits()
 			rejected := 0
-			for _, form := range append(borrowedForms(t, builtin.grid), "%zz") {
+			for _, form := range borrowedForms(t, builtin.grid) {
 				if !probe.agrees(form) {
 					t.Errorf("%s rejects %q, which xs:string accepts", probe.name, form)
 					continue
