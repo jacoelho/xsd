@@ -222,14 +222,10 @@ func NewErrors(children ...error) error {
 }
 
 func (e *Errors) Error() string {
-	switch e.Len() {
-	case 0:
+	if e.Len() == 0 {
 		return nilErrorString
-	case 1:
-		return e.children[0].Error()
-	default:
-		return fmt.Sprintf("%d errors: %s", len(e.children), e.children[0])
 	}
+	return fmt.Sprintf("%d errors: %s", len(e.children), e.children[0])
 }
 
 // Unwrap returns an owned copy so callers cannot mutate the aggregate.
