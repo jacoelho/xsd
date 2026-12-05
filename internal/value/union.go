@@ -50,5 +50,5 @@ func unionFailure(last, unsupported error) error {
 	if last != nil {
 		return last
 	}
-	return errNoUnionMember
+	return ErrMetadata
 }
