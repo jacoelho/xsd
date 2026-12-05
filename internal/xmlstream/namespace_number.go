@@ -122,17 +122,23 @@ func (n *scopedNamespaces) reset() {
 // document order, and those below it follow them in the order first asked
 // for.
 func (s *stack) declaration(prefix string) (uri string, number uint64, ok bool) {
-	if prefix == vocab.XMLPrefix {
-		return vocab.XMLNamespaceURI, xmlPrefixDeclaration, true
-	}
 	head := s.defaultHead
-	if prefix != "" {
+	if prefix != "" && prefix != vocab.XMLPrefix {
 		if head = s.active[prefix]; head == 0 {
 			return "", 0, false
 		}
 	}
-	uri, number = s.bindingDeclaration(head)
+	uri, number = s.prefixDeclaration(prefix, head)
 	return uri, number, true
+}
+
+// prefixDeclaration returns the namespace name and the declaration number of
+// prefix, which the binding head supplies unless prefix is xml.
+func (s *stack) prefixDeclaration(prefix string, head uint32) (uri string, number uint64) {
+	if prefix == vocab.XMLPrefix {
+		return vocab.XMLNamespaceURI, xmlPrefixDeclaration
+	}
+	return s.bindingDeclaration(head)
 }
 
 // bindingDeclaration returns the namespace name and the declaration number
