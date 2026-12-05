@@ -1,6 +1,7 @@
 package value
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"math"
@@ -102,11 +103,11 @@ func formatFiniteFloatCanonical(v float64, bits int) string {
 	// for the required decimal point and exponent normalization.
 	var source [32]byte
 	representation := strconv.AppendFloat(source[:0], v, 'e', -1, bits)
-	exponent := floatCanonicalIndexByte(representation, 'e')
+	exponent := bytes.IndexByte(representation, 'e')
 	var canonical [32]byte
 	output := canonical[:0]
 	output = append(output, representation[:exponent]...)
-	if floatCanonicalIndexByte(representation[:exponent], '.') < 0 {
+	if bytes.IndexByte(representation[:exponent], '.') < 0 {
 		output = append(output, '.', '0')
 	}
 	output = append(output, 'E')
@@ -124,15 +125,6 @@ func formatFiniteFloatCanonical(v float64, bits int) string {
 	}
 	output = append(output, exponentText[first:]...)
 	return string(output)
-}
-
-func floatCanonicalIndexByte(raw []byte, target byte) int {
-	for i, b := range raw {
-		if b == target {
-			return i
-		}
-	}
-	return -1
 }
 
 func parseFloatLexical(s string, bits int) (float64, error) {

@@ -222,13 +222,14 @@ func comparePositiveDecimalTextToBound[T byteText](raw T, intTrimStart, intEnd, 
 	return compareDecimalFractionText(raw, fracStart, fracTrimEnd, bound.text[bound.fracStart:bound.fracTrimEnd])
 }
 
-// Integer magnitudes have no leading zeros; an empty span denotes zero.
-func compareIntegerMagnitudeText[T byteText](raw T, bound string) int {
-	if comparison := cmp.Compare(len(raw), len(bound)); comparison != 0 {
+// compareIntegerMagnitudeText orders the digits of two integer magnitudes
+// that have no leading zeros; an empty span denotes zero.
+func compareIntegerMagnitudeText[T byteText](a T, b string) int {
+	if comparison := cmp.Compare(len(a), len(b)); comparison != 0 {
 		return comparison
 	}
-	for i := range len(raw) {
-		if comparison := cmp.Compare(raw[i], bound[i]); comparison != 0 {
+	for i := range len(a) {
+		if comparison := cmp.Compare(a[i], b[i]); comparison != 0 {
 			return comparison
 		}
 	}

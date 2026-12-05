@@ -106,7 +106,7 @@ var builtinMetadata = [...]builtinMeta{
 	{name: "float", base: AnySimpleTypeID, primitive: primitiveFloat, whitespace: WhitespaceCollapse},
 	{name: "double", base: AnySimpleTypeID, primitive: primitiveDouble, whitespace: WhitespaceCollapse},
 	{name: "duration", base: AnySimpleTypeID, primitive: primitiveDuration, whitespace: WhitespaceCollapse},
-	{name: dateTypeName, base: AnySimpleTypeID, primitive: primitiveDate, whitespace: WhitespaceCollapse},
+	{name: "date", base: AnySimpleTypeID, primitive: primitiveDate, whitespace: WhitespaceCollapse},
 	{name: "dateTime", base: AnySimpleTypeID, primitive: primitiveDateTime, whitespace: WhitespaceCollapse},
 	{name: "time", base: AnySimpleTypeID, primitive: primitiveTime, whitespace: WhitespaceCollapse},
 	{name: "gYearMonth", base: AnySimpleTypeID, primitive: primitiveGYearMonth, whitespace: WhitespaceCollapse},

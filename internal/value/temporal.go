@@ -286,18 +286,11 @@ func compareYear(a, b xsdYear) int {
 	}
 	amag := strings.TrimLeft(a.digits, "0")
 	bmag := strings.TrimLeft(b.digits, "0")
-	out := compareUnsignedDecimalText(amag, bmag)
+	out := compareIntegerMagnitudeText(amag, bmag)
 	if a.neg {
 		return -out
 	}
 	return out
-}
-
-func compareUnsignedDecimalText(a, b string) int {
-	if n := cmp.Compare(len(a), len(b)); n != 0 {
-		return n
-	}
-	return cmp.Compare(a, b)
 }
 
 func nextYear(y xsdYear) xsdYear {

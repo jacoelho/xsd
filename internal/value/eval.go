@@ -30,9 +30,6 @@ type evaluationRequest struct {
 // validateValueWithBudget names its result so that projectValue builds it
 // where it is returned from.
 func (p *Program) validateValueWithBudget(id TypeID, lexical string, request *evaluationRequest) (out Value, _ error) {
-	if id == NoType {
-		return Value{}, ErrMetadata
-	}
 	t, ok := p.typeDef(id)
 	if !ok {
 		return Value{}, ErrMetadata
@@ -105,7 +102,7 @@ func canValidateUnprojectedName(t *typeDef, needs Needs) bool {
 }
 
 func (p *Program) validateUnprojectedName(id TypeID, t *typeDef, lexical string, request *evaluationRequest) (Value, error) {
-	if err := admitEvaluation(id, lexical, request.budget); err != nil {
+	if err := request.budget.charge(lexicalLength(len(lexical))); err != nil {
 		return Value{}, describeValueFailure(p, id, lexical, nil, err)
 	}
 	var (
@@ -200,12 +197,12 @@ type evalOptions struct {
 }
 
 func (p *Program) eval(id TypeID, lexical string, options evalOptions, out *parsedValue) (string, error) {
-	if err := admitEvaluation(id, lexical, options.work); err != nil {
-		return "", err
-	}
 	t, ok := p.typeDef(id)
 	if !ok {
 		return "", ErrMetadata
+	}
+	if err := options.work.charge(lexicalLength(len(lexical))); err != nil {
+		return "", err
 	}
 	normalized := lexical
 	if t.variety != Union {
@@ -232,13 +229,6 @@ func (p *Program) eval(id TypeID, lexical string, options evalOptions, out *pars
 		return "", err
 	}
 	return normalized, nil
-}
-
-func admitEvaluation(id TypeID, lexical string, work *evaluationBudget) error {
-	if id == NoType {
-		return ErrMetadata
-	}
-	return work.charge(lexicalLength(len(lexical)))
 }
 
 func finishEvaluation(t *typeDef, value *parsedValue, normalized string, options evalOptions) error {
