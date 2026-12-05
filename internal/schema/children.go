@@ -380,7 +380,9 @@ func (s *childOrderState) accept(n *schemaSyntaxNode, order *childOrder, parent 
 // acceptFacet records n when it is a facet and rejects a facet the parent
 // already specifies. A restriction step specifies each facet at most once,
 // except pattern and enumeration, whose repetitions form one facet value
-// (src-single-facet-value).
+// (src-single-facet-value), and never both the inclusive and the exclusive
+// bound of one side (the Schema Component Constraints minInclusive and
+// minExclusive, maxInclusive and maxExclusive).
 func (s *childOrderState) acceptFacet(n *schemaSyntaxNode) error {
 	mask, ok := facetMaskForLocal(n.Name.Local)
 	if !ok || mask == value.FacetPattern || mask == value.FacetEnumeration {
@@ -390,6 +392,15 @@ func (s *childOrderState) acceptFacet(n *schemaSyntaxNode) error {
 		return schemaCompileAt(n, xsderrors.CodeSchemaFacet, "duplicate "+facetLabel(n.Name.Local)+" facet")
 	}
 	s.facets |= mask
+	err := validateOrderedFacetStep(orderedFacetStep{
+		MinInclusive: s.facets&value.FacetMinInclusive != 0,
+		MinExclusive: s.facets&value.FacetMinExclusive != 0,
+		MaxInclusive: s.facets&value.FacetMaxInclusive != 0,
+		MaxExclusive: s.facets&value.FacetMaxExclusive != 0,
+	})
+	if err != nil {
+		return schemaCompileAt(n, xsderrors.CodeSchemaFacet, err.Error())
+	}
 	return nil
 }
 
