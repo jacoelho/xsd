@@ -172,7 +172,7 @@ func validateRetainedAncestorAttributes(rt *schemaBuild, retained []attributeUse
 		slot, present := derived.Index[use.Name]
 		if !present {
 			if use.Required {
-				return errors.New("extension omits required ancestor attribute")
+				return newBuildDefect("extension omits required ancestor attribute")
 			}
 			continue
 		}

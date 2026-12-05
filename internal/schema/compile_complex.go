@@ -269,26 +269,16 @@ func (c *compiler) compileExplicitContent(ctx *schemaSetDocument, owner complexT
 	return content, occurs, nil
 }
 
-// canonicalComplexContentModel makes the runtime model agree with the
-// published content variety: empty content, and the synthetic empty sequence
-// of mixed empty content, have an empty model with no executable particles. A
-// new model belongs to owner and keeps the source of the model it replaces;
-// the owner's node is the source of the model made for noContentModel.
+// canonicalComplexContentModel gives content without a model, empty or mixed
+// with no particles, an empty model of owner whose source is the owner's
+// node. compileExplicitContent pairs empty content with noContentModel, so a
+// model for empty content is an internal invariant.
 func (c *compiler) canonicalComplexContentModel(id contentModelID, kind complexContentVariety, owner complexTypeOwner) (contentModelID, error) {
 	if id == noContentModel {
 		return c.addModel(contentModelNode{Kind: modelEmpty}, owner.node, owner.id)
 	}
-	model, ok := contentModelByID(c.rt.Models, id)
-	if !ok {
-		return noContentModel, xsderrors.InternalInvariant("complex content references missing content model", nil)
-	}
 	if kind == contentEmpty {
-		if model.Kind == modelEmpty &&
-			len(model.Particles) == 0 &&
-			model.Occurs == (occurrence{}) {
-			return id, nil
-		}
-		return c.addModel(contentModelNode{Kind: modelEmpty}, c.modelSources[id], owner.id)
+		return noContentModel, xsderrors.InternalInvariant("empty complex content has a content model", nil)
 	}
 	return id, nil
 }

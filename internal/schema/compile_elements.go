@@ -260,7 +260,7 @@ func (c *compiler) compileElementTypeAttribute(ctx *schemaSetDocument, n *schema
 func (c *compiler) validateElementValueConstraints(decl *elementDecl, n *schemaNode) error {
 	constraint := decl.ValueConstraint
 	if constraint == nil {
-		return nil
+		return xsderrors.InternalInvariant("pending element value constraint is nil", nil)
 	}
 	simpleID, err := elementValueConstraintType(&c.rt, c.contentAnalysis, decl.Type)
 	if err != nil {

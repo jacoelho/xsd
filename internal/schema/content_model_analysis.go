@@ -323,7 +323,7 @@ func (a *contentModelAnalysis) elementParticleOverlap(left, right contentParticl
 		name, ok, err := a.elementOverlap(right.Element, left)
 		return particleOverlap{left: left, right: right, name: name}, ok, err
 	}
-	return particleOverlap{}, false, nil
+	return particleOverlap{}, false, xsderrors.InternalInvariant("content model overlap analysis compares no element particle", nil)
 }
 
 func (a *contentModelAnalysis) modelStartOverlap(id contentModelID, particle contentParticle) (particleOverlap, bool, error) {
@@ -363,7 +363,7 @@ func (a *contentModelAnalysis) elementOverlap(id ElementID, particle contentPart
 		return a.acceptedWildcardOverlap(accepted, particle.Wildcard)
 	case particleModel:
 	}
-	return QName{}, false, nil
+	return QName{}, false, xsderrors.InternalInvariant("content model overlap analysis compares an element with a model particle", nil)
 }
 
 func (a *contentModelAnalysis) acceptedElementOverlap(accepted particleAcceptedNames, id ElementID) (QName, bool, error) {
