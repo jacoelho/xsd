@@ -49,7 +49,7 @@ func TestResourceLimitsDocStatesRetainedWeightsAndBounds(t *testing.T) {
 	doc := strings.ReplaceAll(string(data), "\n", " ")
 	f := fixedCompileLimits
 	for _, want := range []string{
-		fmt.Sprintf("source %d MiB", f.patternBytes>>20),
+		fmt.Sprintf("source %d MiB", f.sourceBytes>>20),
 		fmt.Sprintf("%s AST nodes", commaInt(f.nodes)),
 		fmt.Sprintf("%s NFA states", commaInt(f.states)),
 		fmt.Sprintf("%s retained character ranges", commaInt(f.retainedRanges)),

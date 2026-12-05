@@ -56,7 +56,7 @@ func Compile(source string) (*Pattern, error) {
 }
 
 func compileWithLimits(source string, options compileLimits) (*Pattern, error) {
-	if uint64(len(source)) > options.patternBytes {
+	if uint64(len(source)) > options.sourceBytes {
 		return nil, &patternError{kind: errorLimit, offset: -1, what: "pattern exceeds byte limit"}
 	}
 	if !utf8.ValidString(source) {
@@ -124,7 +124,7 @@ func compileWithLimits(source string, options compileLimits) (*Pattern, error) {
 // spends. A pattern over one of them is not rejected; it compiles to another
 // matcher.
 type compileLimits struct {
-	patternBytes   uint64
+	sourceBytes    uint64
 	nodes          uint64
 	states         uint64
 	retainedRanges uint64
@@ -138,7 +138,7 @@ type compileLimits struct {
 // fixedCompileLimits are the bounds Compile applies; docs/RESOURCE_LIMITS.md
 // publishes them.
 var fixedCompileLimits = compileLimits{
-	patternBytes:   1 << 20,
+	sourceBytes:    1 << 20,
 	nodes:          100_000,
 	states:         100_000,
 	retainedRanges: 1_000_000,
