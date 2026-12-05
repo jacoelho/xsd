@@ -216,9 +216,6 @@ func (c *nfaCompiler) patch(exits exitList, target int) error {
 }
 
 func (c *nfaCompiler) compile(current *node) (fragment, error) {
-	if current == nil {
-		return fragment{}, &patternError{kind: errorInternal, offset: -1, what: "nil AST node"}
-	}
 	switch current.kind {
 	case nodeEmpty:
 		return c.compileEmpty()

@@ -52,9 +52,6 @@ func (g *patternGroup) yieldBaseFirst(yield func([]*Pattern) bool) bool {
 
 // applyPatternFacetsBytes is applyPatternFacets for borrowed text.
 func applyPatternFacetsBytes(last *patternGroup, lexical []byte, scratch *Scratch, budget *evaluationBudget) error {
-	if last == nil {
-		return nil
-	}
 	if last.inherited != nil {
 		if err := applyPatternFacetsBytes(last.inherited, lexical, scratch, budget); err != nil {
 			return err

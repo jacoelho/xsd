@@ -372,7 +372,7 @@ func rawTextFacets(t *typeDef, kind rawEvaluationKind) FacetMask {
 
 func rawNMTokensPlan(t, item *typeDef) bool {
 	if t.variety != List || t.carriers != 0 || t.whitespace != WhitespaceCollapse ||
-		t.facets.present&^FacetMinLength != 0 || item == nil {
+		t.facets.present&^FacetMinLength != 0 {
 		return false
 	}
 	if item.variety != Atomic || item.primitive != primitiveString || item.builtin != builtinNMTOKENLexical ||

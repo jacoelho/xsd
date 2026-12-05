@@ -36,7 +36,7 @@ func TestConstructorUsesAvailabilityAndLifetime(t *testing.T) {
 		builder *value.Builder
 		id      value.TypeID
 	}{
-		{nil, anySimple}, {new(value.Builder), anySimple},
+		{new(value.Builder), anySimple},
 		{builder, value.NoType}, {builder, reserved}, {builder, reserved + 1},
 	} {
 		if view, ok := test.builder.ConstructorUses(test.id); ok || view.Len() != 0 {

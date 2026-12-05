@@ -119,7 +119,7 @@ type TypeSpec struct {
 }
 
 func (b *Builder) mutable() bool {
-	return b != nil && b.program != nil && !b.program.sealed
+	return b.program != nil && !b.program.sealed
 }
 
 // Reserve allocates one user-type ID, stable until a Truncate at or below it.

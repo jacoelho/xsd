@@ -84,7 +84,6 @@ func TestBuilderMetadataLifecycle(t *testing.T) {
 			t.Fatalf("builder TypeView(%d) = %#v, %v; want zero, false", id, got, valid)
 		}
 	}
-	assertUnavailable(nil, BuiltinString)
 	assertUnavailable(&Builder{}, BuiltinString)
 	builder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	assertUnavailable(builder, NoType)
