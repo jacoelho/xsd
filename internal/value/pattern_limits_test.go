@@ -48,7 +48,7 @@ func applyPatterns(t *testing.T, groups [][]*Pattern, input string, limit uint64
 	}
 	return [2]error{
 		applyPatternFacets(last, input, &scratch, stringBudget),
-		applyPatternFacetsBytes(last, []byte(input), &scratch, bytesBudget),
+		applyPatternFacets(last, []byte(input), &scratch, bytesBudget),
 	}
 }
 
@@ -217,9 +217,9 @@ func TestPatternAccountAttribution(t *testing.T) {
 				budget := evaluationBudget{limit: 1 << 30, patternLimit: tc.perLimit, patternUsed: tc.perUsed, total: &account}
 				var err error
 				if path == "string" {
-					_, err = budget.matchString(pattern, input, nil)
+					_, err = matchPattern(&budget, pattern, input, nil)
 				} else {
-					_, err = budget.matchBytes(pattern, []byte(input), nil)
+					_, err = matchPattern(&budget, pattern, []byte(input), nil)
 				}
 				if !errors.Is(err, tc.want) || !errors.Is(err, ErrLimit) {
 					t.Fatalf("error = %v, want %v wrapping ErrLimit", err, tc.want)
@@ -242,14 +242,14 @@ func TestPatternAccountChargesOnlyGrantedWork(t *testing.T) {
 	var account PatternAccount
 	account.Reset(100 * cost)
 	budget := evaluationBudget{limit: 1 << 30, patternLimit: small, total: &account}
-	if _, err := budget.matchString(pattern, "abcdef", nil); !errors.Is(err, ErrPatternLimit) {
+	if _, err := matchPattern(&budget, pattern, "abcdef", nil); !errors.Is(err, ErrPatternLimit) {
 		t.Fatalf("error = %v, want ErrPatternLimit", err)
 	}
 	if account.used != small {
 		t.Fatalf("total used = %d, want only the granted %d", account.used, small)
 	}
 	next := evaluationBudget{limit: 1 << 30, patternLimit: 100 * cost, total: &account}
-	if ok, err := next.matchString(pattern, "a", nil); err != nil || !ok {
+	if ok, err := matchPattern(&next, pattern, "a", nil); err != nil || !ok {
 		t.Fatalf("follow-up match = %v, %v", ok, err)
 	}
 }
@@ -261,7 +261,7 @@ func TestPatternAccountExhaustionPersists(t *testing.T) {
 	account.Reset(cost - 1)
 	for range 2 {
 		budget := evaluationBudget{limit: 1 << 30, patternLimit: 100 * cost, total: &account}
-		if _, err := budget.matchString(pattern, "abcdef", nil); !errors.Is(err, ErrPatternTotalLimit) {
+		if _, err := matchPattern(&budget, pattern, "abcdef", nil); !errors.Is(err, ErrPatternTotalLimit) {
 			t.Fatalf("error = %v, want ErrPatternTotalLimit", err)
 		}
 	}
@@ -273,7 +273,7 @@ func TestPatternAccountSaturates(t *testing.T) {
 	account.Reset(math.MaxUint64)
 	budget := evaluationBudget{limit: 1 << 30, patternLimit: math.MaxUint64, total: &account}
 	for range 3 {
-		if ok, err := budget.matchString(pattern, "abc", nil); err != nil || !ok {
+		if ok, err := matchPattern(&budget, pattern, "abc", nil); err != nil || !ok {
 			t.Fatalf("match = %v, %v", ok, err)
 		}
 	}

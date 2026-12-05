@@ -93,24 +93,21 @@ func (b *evaluationBudget) patternRemainders() (perRem, totRem uint64, err error
 	return perRem, totRem, nil
 }
 
-// matchString matches one pattern against both pattern accounts.
-func (b *evaluationBudget) matchString(p *xsdregex.Pattern, lexical string, s *xsdregex.Scratch) (bool, error) {
+// matchPattern matches one pattern against both pattern accounts of b.
+func matchPattern[T byteText](b *evaluationBudget, p *xsdregex.Pattern, lexical T, s *xsdregex.Scratch) (bool, error) {
 	perRem, totRem, err := b.patternRemainders()
 	if err != nil {
 		return false, err
 	}
 	grant := min(perRem, totRem)
-	matched, work, err := p.MatchString(lexical, xsdregex.MatchOptions{MaxWork: grant}, s)
-	return b.settle(matched, work, err, perRem, totRem, grant)
-}
-
-func (b *evaluationBudget) matchBytes(p *xsdregex.Pattern, lexical []byte, s *xsdregex.Scratch) (bool, error) {
-	perRem, totRem, err := b.patternRemainders()
-	if err != nil {
-		return false, err
+	options := xsdregex.MatchOptions{MaxWork: grant}
+	var matched bool
+	var work uint64
+	if text, ok := any(lexical).(string); ok {
+		matched, work, err = p.MatchString(text, options, s)
+	} else {
+		matched, work, err = p.MatchBytes([]byte(lexical), options, s)
 	}
-	grant := min(perRem, totRem)
-	matched, work, err := p.MatchBytes(lexical, xsdregex.MatchOptions{MaxWork: grant}, s)
 	return b.settle(matched, work, err, perRem, totRem, grant)
 }
 
