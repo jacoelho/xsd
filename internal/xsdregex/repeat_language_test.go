@@ -208,3 +208,47 @@ func TestRepeatPlanUnrolledCountEqualsUnrolledMachine(t *testing.T) {
 		}
 	}
 }
+
+func TestCountedRepeatsBeyondGoLimit(t *testing.T) {
+	t.Parallel()
+	if !matchEvery(t, `0{1001}`, strings.Repeat("0", 1001)) {
+		t.Fatal("exact repeat did not match its count")
+	}
+	if matchEvery(t, `0{1001}`, strings.Repeat("0", 1000)) {
+		t.Fatal("exact repeat matched one fewer")
+	}
+	if !matchEvery(t, `a{1001,}`, strings.Repeat("a", 2_000)) {
+		t.Fatal("open repeat did not match above its minimum")
+	}
+}
+
+func TestCharacterSetRepeatAboveTheStateBoundCompiles(t *testing.T) {
+	t.Parallel()
+	for _, source := range []string{`[a-z]{100001}`, `[a-z]{50001}[a-z]{50000}`} {
+		for length, want := range map[int]bool{100_000: false, 100_001: true, 100_002: false} {
+			if got := matchEvery(t, source, strings.Repeat("q", length)); got != want {
+				t.Errorf("%s matched %d letters = %t, want %t", source, length, got, want)
+			}
+		}
+	}
+	if !matchEvery(t, `.{0,100001}`, "abc") {
+		t.Error("bounded wildcard repeat above the state bound did not match")
+	}
+}
+
+func TestCountedRepeatIsNotExpanded(t *testing.T) {
+	t.Parallel()
+	pattern, err := Compile(`a{18446744073709551615}`)
+	if err != nil {
+		t.Fatalf("huge exact repeat error = %v, want a compiled pattern", err)
+	}
+	if got := pattern.RetainedBytes(); got > 1024 {
+		t.Fatalf("huge exact repeat retains %d bytes, want at most 1024", got)
+	}
+	if matched, _, err := pattern.MatchString("aaa", MatchOptions{MaxWork: 1 << 20}, new(Scratch)); err != nil || matched {
+		t.Fatalf("huge exact repeat matched three characters = %t, %v", matched, err)
+	}
+	if _, err := Compile(`a{18446744073709551616}`); !IsLimit(err) {
+		t.Fatalf("overflowing repeat error = %v, want limit", err)
+	}
+}
