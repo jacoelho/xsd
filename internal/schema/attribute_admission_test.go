@@ -44,37 +44,26 @@ func TestParseAttributeUseMode(t *testing.T) {
 	}
 }
 
-func TestValidateAttributeUseValueConstraintAtNode(t *testing.T) {
+func TestAttributeUseDefaultRejectedOnlyWhenItsDeclarationIsFixed(t *testing.T) {
 	t.Parallel()
-
-	tests := []struct {
-		name        string
-		hasDefault  bool
-		refHasFixed bool
-		wantErr     string
+	for _, tt := range []struct {
+		name, decl, use, wantMsg string
 	}{
-		{name: "no default"},
-		{name: "default on an unfixed declaration", hasDefault: true},
-		{name: "no default on a fixed declaration", refHasFixed: true},
-		{
-			name:        "default conflicts with declaration fixed",
-			hasDefault:  true,
-			refHasFixed: true,
-			wantErr:     "attribute use default conflicts with fixed attribute declaration",
-		},
-	}
-	for _, tt := range tests {
+		{name: "default on an unfixed declaration", decl: `<xs:attribute name="g"/>`, use: `default="1"`},
+		{name: "no default on a fixed declaration", decl: `<xs:attribute name="g" fixed="1"/>`},
+		{name: "default on a fixed declaration", decl: `<xs:attribute name="g" fixed="1"/>`, use: `default="1"`, wantMsg: "attribute use default conflicts with fixed attribute declaration"},
+	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-
-			err := validateAttributeUseValueConstraintAtNode(nil, tt.hasDefault, tt.refHasFixed)
-			if tt.wantErr == "" {
+			schema := "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">\n" + tt.decl + `<xs:complexType name="T"><xs:attribute ref="g" ` + tt.use + "/></xs:complexType>\n</xs:schema>"
+			_, err := Compile(Options{}, []source.Source{source.Bytes("use.xsd", []byte(schema))})
+			if tt.wantMsg == "" {
 				if err != nil {
-					t.Fatalf("validateAttributeUseValueConstraintAtNode() error = %v", err)
+					t.Fatalf("Compile() error = %v", err)
 				}
 				return
 			}
-			expectCompileDiagnostic(t, err, xsderrors.CodeSchemaInvalidAttribute, tt.wantErr)
+			expectCompileDiagnostic(t, err, xsderrors.CodeSchemaInvalidAttribute, tt.wantMsg)
 		})
 	}
 }

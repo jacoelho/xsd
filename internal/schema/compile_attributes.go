@@ -438,8 +438,8 @@ func (c *compiler) compileAttributeUse(ctx *schemaSetDocument, n *schemaNode, ov
 		return attributeUse{}, err
 	}
 	use := base.use
-	if err = validateAttributeUseValueConstraintAtNode(n, overrides.defaultAttr.Present, base.refFixed != nil); err != nil {
-		return attributeUse{}, err
+	if overrides.defaultAttr.Present && base.refFixed != nil {
+		return attributeUse{}, withSchemaCompileLocation(n, xsderrors.New(xsderrors.CodeSchemaInvalidAttribute, "attribute use default conflicts with fixed attribute declaration", nil))
 	}
 	use.Required = overrides.mode == attributeUseRequired
 	if err = c.validateAttributeUseOverrides(n, &use, base, overrides); err != nil {
@@ -678,15 +678,6 @@ func (c *compiler) compileAttributeGroupByQName(q QName) (result attributeUseSet
 func (c *compiler) validateAttributeDeclName(n *schemaNode, q QName) error {
 	if err := validateAttributeDeclName(&c.rt.Names, q); err != nil {
 		return withSchemaCompileLocation(n, invalidAttributeError(err))
-	}
-	return nil
-}
-
-// validateAttributeUseValueConstraintAtNode rejects the default of the
-// attribute use n when the declaration it references is fixed.
-func validateAttributeUseValueConstraintAtNode(n *schemaNode, hasDefault, refHasFixed bool) error {
-	if hasDefault && refHasFixed {
-		return withSchemaCompileLocation(n, xsderrors.New(xsderrors.CodeSchemaInvalidAttribute, "attribute use default conflicts with fixed attribute declaration", nil))
 	}
 	return nil
 }
