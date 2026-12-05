@@ -404,11 +404,6 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 		callers: []string{"internal/xmlstream: stack.pop"},
 		paid:    "the namespace name of a numbered binding once, when the binding is popped",
 	},
-	"internal/xmlstream: stack.declaration": {
-		reads:   map[string]int{"hashes text": 1},
-		callers: []string{"internal/xmlstream: Reader.NamespaceDeclaration", "internal/xmlstream: Reader.StartNamespaceDeclaration"},
-		paid:    textPrefix,
-	},
 	"internal/xmlstream: stack.matchClosingName": {
 		reads:   map[string]int{"compares text": 1},
 		callers: []string{"internal/xmlstream: Reader.MatchEnd"},

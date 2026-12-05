@@ -58,7 +58,7 @@ func expandedNamespaceName(name xml.Name) xml.Name {
 // in scope, restored through previousSame; admission, pop, and reset
 // update the bindings and both projections together.
 type stack struct {
-	// symbols gives each binding appended after setSymbols its Symbol.
+	// symbols gives each binding appended after setSymbols its symbol.
 	symbols NameSymbols
 	active  map[string]uint32
 	// wideNames holds the resolved attribute names of the start tag being

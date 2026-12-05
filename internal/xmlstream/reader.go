@@ -4,6 +4,8 @@ import (
 	"encoding/xml"
 	"errors"
 	"io"
+
+	"github.com/jacoelho/xsd/internal/vocab"
 )
 
 // Reader owns one XML tokenizer, namespace stack, document topology, and the
@@ -277,17 +279,16 @@ func (r *Reader) StartNamespaceDeclaration() uint64 {
 	}
 	// The binding of the element is known from its admission, so a session,
 	// which asks at every start whose path segment is written with its
-	// namespace, looks no prefix up. No binding supplies the xml prefix or
-	// the absence of a namespace.
+	// namespace, looks no prefix up. Without a binding the element is in the
+	// xml namespace or in none.
 	if head := r.ns.elementBinding; head != 0 {
 		_, declaration := r.ns.bindingDeclaration(head)
 		return declaration
 	}
-	_, declaration, bound := r.ns.declaration(r.ns.currentLexical().prefix)
-	if !bound {
-		return 0
+	if r.ns.currentLexical().prefix == vocab.XMLPrefix {
+		return xmlPrefixDeclaration
 	}
-	return declaration
+	return 0
 }
 
 // MatchEnd validates the current borrowed end token without changing document
