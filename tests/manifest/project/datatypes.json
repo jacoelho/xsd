@@ -32189,6 +32189,246 @@
       ]
     },
     {
+      "id": "project/datatypes/regex/conformance-negated-group-leading-caret",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validation",
+        "sourceFile": "tests/corpus/project/datatypes/regex/conformance-negated-group-leading-caret",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#regexs",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-negchargroup",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-poschargroup",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-charrange"
+        ],
+        "description": "A caret first in the positive group of a negative group is a literal: [^^] excludes only the caret."
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/regex/conformance-negated-group-leading-caret/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-negchargroup",
+          "clause": "negative character group in XML Schema Part 2"
+        }
+      },
+      "instances": [
+        {
+          "testName": "positive-0",
+          "file": "corpus/project/datatypes/regex/conformance-negated-group-leading-caret/positive-0.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-negchargroup",
+            "clause": "negative character group in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "positive-1",
+          "file": "corpus/project/datatypes/regex/conformance-negated-group-leading-caret/positive-1.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-negchargroup",
+            "clause": "negative character group in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "opponent-0",
+          "file": "corpus/project/datatypes/regex/conformance-negated-group-leading-caret/opponent-0.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-negchargroup",
+            "clause": "negative character group in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "opponent-1",
+          "file": "corpus/project/datatypes/regex/conformance-negated-group-leading-caret/opponent-1.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-negchargroup",
+            "clause": "negative character group in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "opponent-2",
+          "file": "corpus/project/datatypes/regex/conformance-negated-group-leading-caret/opponent-2.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-negchargroup",
+            "clause": "negative character group in XML Schema Part 2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/regex/conformance-negated-group-leading-caret/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/conformance-negated-group-leading-caret/positive-0.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/conformance-negated-group-leading-caret/positive-1.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/conformance-negated-group-leading-caret/opponent-0.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/conformance-negated-group-leading-caret/opponent-1.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/conformance-negated-group-leading-caret/opponent-2.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/regex/conformance-negated-group-caret-range",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validation",
+        "sourceFile": "tests/corpus/project/datatypes/regex/conformance-negated-group-caret-range",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#regexs",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-negchargroup",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-poschargroup",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-charrange"
+        ],
+        "description": "A literal caret first in the positive group of a negative group starts a range: [^^-a] excludes ^ through a."
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/regex/conformance-negated-group-caret-range/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-negchargroup",
+          "clause": "negative character group in XML Schema Part 2"
+        }
+      },
+      "instances": [
+        {
+          "testName": "positive-0",
+          "file": "corpus/project/datatypes/regex/conformance-negated-group-caret-range/positive-0.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-negchargroup",
+            "clause": "negative character group in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "positive-1",
+          "file": "corpus/project/datatypes/regex/conformance-negated-group-caret-range/positive-1.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-negchargroup",
+            "clause": "negative character group in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "opponent-0",
+          "file": "corpus/project/datatypes/regex/conformance-negated-group-caret-range/opponent-0.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-negchargroup",
+            "clause": "negative character group in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "opponent-1",
+          "file": "corpus/project/datatypes/regex/conformance-negated-group-caret-range/opponent-1.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-negchargroup",
+            "clause": "negative character group in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "opponent-2",
+          "file": "corpus/project/datatypes/regex/conformance-negated-group-caret-range/opponent-2.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-negchargroup",
+            "clause": "negative character group in XML Schema Part 2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/regex/conformance-negated-group-caret-range/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/conformance-negated-group-caret-range/positive-0.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/conformance-negated-group-caret-range/positive-1.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/conformance-negated-group-caret-range/opponent-0.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/conformance-negated-group-caret-range/opponent-1.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/conformance-negated-group-caret-range/opponent-2.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/datatypes/regex/conformance-invalid-negated-group-empty",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validation",
+        "sourceFile": "tests/corpus/project/datatypes/regex/conformance-invalid-negated-group-empty",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#regexs",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-negchargroup",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-poschargroup",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-charrange"
+        ],
+        "description": "A negative group needs a non-empty positive group, so [^] is not a pattern."
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/regex/conformance-invalid-negated-group-empty/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-negchargroup",
+          "clause": "negative character group in XML Schema Part 2"
+        }
+      },
+      "instances": [],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/regex/conformance-invalid-negated-group-empty/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
       "id": "project/datatypes/regex/conformance-grammar-negated-class",
       "expectedSource": "project",
       "source": {

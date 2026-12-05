@@ -492,11 +492,7 @@ func (p *parser) parseClassBodyStep(polarity classPolarity, terms []classTerm) (
 	if p.source[p.pos] == '-' {
 		return p.parseClassDash(polarity, terms)
 	}
-	position := classTermSubsequent
-	if len(terms) == 0 {
-		position = classTermFirst
-	}
-	term, err := p.parseClassTermAndRange(position)
+	term, err := p.parseClassTermAndRange()
 	if err != nil {
 		return classBodyStep{}, err
 	}
@@ -575,8 +571,8 @@ func (p *parser) dashBeforeSubtraction() bool {
 	return p.peek(1) == '-' && p.peek(2) == '['
 }
 
-func (p *parser) parseClassTermAndRange(position classTermPosition) (classTerm, error) {
-	term, err := p.parseClassTerm(position)
+func (p *parser) parseClassTermAndRange() (classTerm, error) {
+	term, err := p.parseClassTerm()
 	if err != nil {
 		return classTerm{}, err
 	}
@@ -614,13 +610,6 @@ const (
 	termEscape
 )
 
-type classTermPosition uint8
-
-const (
-	classTermFirst classTermPosition = iota
-	classTermSubsequent
-)
-
 type classPolarity uint8
 
 const (
@@ -628,18 +617,12 @@ const (
 	classNegated
 )
 
-func (p *parser) parseClassTerm(position classTermPosition) (classTerm, error) {
+func (p *parser) parseClassTerm() (classTerm, error) {
 	if p.pos >= len(p.source) {
 		return classTerm{}, p.syntax("unclosed character class")
 	}
 	r := p.source[p.pos]
 	switch r {
-	case '^':
-		if position == classTermFirst {
-			return classTerm{}, p.syntax("invalid character-class negation")
-		}
-		p.pos++
-		return classTerm{set: singletonSet('^'), kind: termChar}, nil
 	case '[':
 		return classTerm{}, p.syntax("nested character class requires subtraction")
 	case '\\':
@@ -674,7 +657,7 @@ func (p *parser) parseClassRangeEnd() (classTerm, error) {
 		return classTerm{}, p.syntax("unclosed character range")
 	}
 	if p.source[p.pos] == '\\' {
-		term, err := p.parseClassTerm(classTermSubsequent)
+		term, err := p.parseClassTerm()
 		if err != nil {
 			return classTerm{}, err
 		}
