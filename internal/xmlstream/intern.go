@@ -46,8 +46,8 @@ type cacheState struct {
 	next     uint8
 }
 
-// Intern returns a cached string copy of b when b is small enough to cache.
-func (c *cache) Intern(b []byte) string {
+// intern returns a cached string copy of b when b is small enough to cache.
+func (c *cache) intern(b []byte) string {
 	if len(b) == 0 {
 		return ""
 	}
@@ -164,7 +164,7 @@ type nameCache struct {
 // symbols are attached or the spelling is too long to cache.
 func (c *nameCache) intern(b []byte) (string, uint32) {
 	if c.symbols == nil {
-		return c.spellings.Intern(b), 0
+		return c.spellings.intern(b), 0
 	}
 	return c.internSymbol(b)
 }

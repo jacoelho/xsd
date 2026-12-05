@@ -249,7 +249,7 @@ func (p *parser) readEndElement() (endElement, error) {
 // differs or may continue past the window; readName then decides.
 func (p *parser) readExpectedEndName(first byte) (name xml.Name, ok bool, err error) {
 	expected := p.expectedEnd
-	if expected.Local == "" {
+	if expected.local == "" {
 		return xml.Name{}, false, nil
 	}
 	b := &p.br
@@ -268,15 +268,15 @@ func (p *parser) readExpectedEndName(first byte) (name xml.Name, ok bool, err er
 		}
 		b.consumeBuffered(n)
 	}
-	return xml.Name{Space: expected.Prefix, Local: expected.Local}, true, nil
+	return xml.Name{Space: expected.prefix, Local: expected.local}, true, nil
 }
 
 // expectedNameLen reports whether first followed by window spells expected
 // and is then terminated inside window, and returns the bytes after first.
 func expectedNameLen(first byte, window []byte, expected lexicalName) (int, bool) {
-	head, tail := expected.Local, ""
-	if expected.Prefix != "" {
-		head, tail = expected.Prefix, expected.Local
+	head, tail := expected.local, ""
+	if expected.prefix != "" {
+		head, tail = expected.prefix, expected.local
 	}
 	if first != head[0] {
 		return 0, false

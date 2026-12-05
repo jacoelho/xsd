@@ -113,11 +113,11 @@ func (r *Reader) fail() {
 	r.token = Token{}
 	r.pending = pendingEvent{}
 	r.lastStartSerial = 0
-	r.ns.Reset()
+	r.ns.reset()
 }
 
 func (r *Reader) resetDocument() {
-	r.ns.Reset()
+	r.ns.reset()
 	r.token = Token{}
 	r.pending = pendingEvent{}
 	r.lastStartSerial = 0
@@ -214,7 +214,7 @@ func (r *Reader) Start() (Handle, xml.Name, error) {
 	if r.limits.MaxDepth > 0 && r.ns.depth()+1 > r.limits.MaxDepth {
 		return Handle{}, xml.Name{}, r.failStart(errXMLDepthLimit)
 	}
-	namespace, element, err := r.ns.StartStream(&r.token.Start, &r.values, r.parser.attrValueBuf)
+	namespace, element, err := r.ns.startStream(&r.token.Start, &r.values, r.parser.attrValueBuf)
 	if err != nil {
 		return Handle{}, xml.Name{}, r.failStart(err)
 	}
@@ -282,7 +282,7 @@ func (r *Reader) StartNamespaceDeclaration() uint64 {
 		_, declaration := r.ns.bindingDeclaration(head)
 		return declaration
 	}
-	_, declaration, bound := r.ns.declaration(r.ns.currentLexical().Prefix)
+	_, declaration, bound := r.ns.declaration(r.ns.currentLexical().prefix)
 	if !bound {
 		return 0
 	}
@@ -381,7 +381,7 @@ func (r *Reader) AttrRawValue(attr *Attr) ([]byte, bool) {
 // are interned in the reader's bounded value cache so repeated projections can
 // reuse their storage across Reset calls; larger values are copied once.
 func (r *Reader) InternBytes(raw []byte) string {
-	return r.values.Intern(raw)
+	return r.values.intern(raw)
 }
 
 // ContentPos reports the source position of the current character-data
@@ -415,7 +415,7 @@ func (r *Reader) ErrorPos(err error) (line, column int) {
 
 // Lookup resolves a namespace prefix in the current namespace frame. A
 // detached or failed reader resolves no prefix that a document declared.
-func (r *Reader) Lookup(prefix string) (string, bool) { return r.ns.Lookup(prefix) }
+func (r *Reader) Lookup(prefix string) (string, bool) { return r.ns.lookup(prefix) }
 
 // LookupNamespace resolves a namespace prefix as Lookup does and returns the
 // symbol of its namespace too, zero when the reader holds none: no symbols

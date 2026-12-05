@@ -10,11 +10,11 @@ import (
 )
 
 type binding struct {
-	Prefix       string
-	URI          string
-	PreviousSame uint32
-	// Symbol is the symbol the stack's NameSymbols gave URI, or zero.
-	Symbol uint32
+	prefix       string
+	uri          string
+	previousSame uint32
+	// symbol is the symbol the stack's NameSymbols gave uri, or zero.
+	symbol uint32
 }
 
 type stackFrame struct {
@@ -29,7 +29,7 @@ type stackFrame struct {
 //
 // The bindings are authoritative and hold those of the open frames in
 // admission order. active and defaultHead are projections of the bindings
-// in scope, restored through PreviousSame; admission, pop, and Reset
+// in scope, restored through previousSame; admission, pop, and reset
 // update the bindings and both projections together.
 type stack struct {
 	// symbols gives each binding appended after setSymbols its Symbol.
@@ -101,7 +101,7 @@ func (n *scopedNamespaces) number(bindings []binding, index int) uint32 {
 	for len(n.identities) <= index {
 		n.identities = append(n.identities, 0)
 	}
-	name := bindings[index].URI
+	name := bindings[index].uri
 	entry, numbered := n.names[name]
 	if !numbered {
 		if n.names == nil {
@@ -130,7 +130,7 @@ func (n *scopedNamespaces) release(bindings []binding, mark int) {
 		if n.identities[index] == 0 {
 			continue
 		}
-		name := bindings[index].URI
+		name := bindings[index].uri
 		entry := n.names[name]
 		entry.bindings--
 		if entry.bindings == 0 {
@@ -235,28 +235,28 @@ type Handle struct {
 	frame frame
 }
 
-// IsZero reports whether f identifies no admitted frame.
-func (f frame) IsZero() bool {
+// isZero reports whether f identifies no admitted frame.
+func (f frame) isZero() bool {
 	return f.owner == nil && f.serial == 0
 }
 
 // lexicalName is an XML name before namespace expansion.
 type lexicalName struct {
-	Prefix string
-	Local  string
+	prefix string
+	local  string
 }
 
 // lexicalOf converts the repository's lexical xml.Name spelling to an explicit name.
 func lexicalOf(name xml.Name) lexicalName {
-	return lexicalName{Prefix: name.Space, Local: name.Local}
+	return lexicalName{prefix: name.Space, local: name.Local}
 }
 
-// StartStream admits a borrowed stream start element and replaces every
+// startStream admits a borrowed stream start element and replaces every
 // lexical attribute name with its expanded name. Namespace declaration
 // attributes use the reserved XMLNS namespace URI in that expanded
 // representation; their lexical xmlns sentinel is used only during admission.
 // The caller resets the stack after a failed admission.
-func (s *stack) StartStream(start *StartElement, values *cache, raw []byte) (frame, xml.Name, error) {
+func (s *stack) startStream(start *StartElement, values *cache, raw []byte) (frame, xml.Name, error) {
 	lexical := lexicalOf(start.name)
 	mark := len(s.bindings)
 	attrs := start.Attr
@@ -382,7 +382,7 @@ type wideAttribute struct {
 }
 
 // appendStreamBindings appends the bindings that attrs declare. It holds the
-// whole declaration loop so that StartStream keeps raw live across no call: a
+// whole declaration loop so that startStream keeps raw live across no call: a
 // start tag that declares no namespace then pays nothing for the parameter.
 func (s *stack) appendStreamBindings(attrs []Attr, values *cache, raw []byte) error {
 	for i := range attrs {
@@ -438,14 +438,14 @@ func (s *stack) matchClosingName(current *stackFrame, end lexicalName) error {
 	if end == current.lexical {
 		return nil
 	}
-	if _, _, ok := s.resolvePrefix(end.Prefix); !ok {
-		return errors.New("unbound namespace prefix " + diagnostictext.Quote(end.Prefix))
+	if _, _, ok := s.resolvePrefix(end.prefix); !ok {
+		return errors.New("unbound namespace prefix " + diagnostictext.Quote(end.prefix))
 	}
 	return errors.New("end element " + quoteLexical(end) + " does not match start element " + quoteLexical(current.lexical))
 }
 
 func (s *stack) ownedTop(frame frame) (*stackFrame, error) {
-	if frame.IsZero() {
+	if frame.isZero() {
 		return nil, errors.New("namespace frame is empty")
 	}
 	if len(s.frames) == 0 || s != frame.owner {
@@ -500,26 +500,26 @@ func (s *stack) pop() {
 func (s *stack) restoreActiveBindings(start, end int) {
 	for i := end - 1; i >= start; i-- {
 		current := s.bindings[i]
-		if current.Prefix == "" {
-			s.defaultHead = current.PreviousSame
+		if current.prefix == "" {
+			s.defaultHead = current.previousSame
 			continue
 		}
-		if current.PreviousSame == 0 {
-			delete(s.active, current.Prefix)
+		if current.previousSame == 0 {
+			delete(s.active, current.prefix)
 			continue
 		}
-		s.active[current.Prefix] = current.PreviousSame
+		s.active[current.prefix] = current.previousSame
 	}
 }
 
 func (s *stack) resolveElement(lexical lexicalName) (xml.Name, error) {
-	uri, binding, ok := s.resolvePrefix(lexical.Prefix)
+	uri, binding, ok := s.resolvePrefix(lexical.prefix)
 	if !ok {
-		return xml.Name{}, errors.New("unbound namespace prefix " + diagnostictext.Quote(lexical.Prefix))
+		return xml.Name{}, errors.New("unbound namespace prefix " + diagnostictext.Quote(lexical.prefix))
 	}
 	s.elementNamespace = binding.symbol
 	s.elementBinding = binding.head
-	return xml.Name{Space: uri, Local: lexical.Local}, nil
+	return xml.Name{Space: uri, Local: lexical.local}, nil
 }
 
 // resolveAttribute expands the lexical name of an attribute and returns what
@@ -543,15 +543,15 @@ func (s *stack) resolveAttribute(name xml.Name) (xml.Name, attributeNamespace, e
 		return xml.Name{}, attributeNamespace{}, errors.New("unbound namespace prefix " + diagnostictext.Quote(name.Space))
 	}
 	b := &s.bindings[head-1]
-	return xml.Name{Space: b.URI, Local: name.Local}, attributeNamespace{binding: head, symbol: b.Symbol}, nil
+	return xml.Name{Space: b.uri, Local: name.Local}, attributeNamespace{binding: head, symbol: b.symbol}, nil
 }
 
 // quoteLexical quotes prefix:local without allocating the full name first.
 func quoteLexical(name lexicalName) string {
-	if name.Prefix == "" {
-		return diagnostictext.Quote(name.Local)
+	if name.prefix == "" {
+		return diagnostictext.Quote(name.local)
 	}
-	return diagnostictext.QuoteParts(name.Prefix, ":", name.Local)
+	return diagnostictext.QuoteParts(name.prefix, ":", name.local)
 }
 
 // linearDuplicateLimit is the widest start tag whose attribute names are
@@ -562,9 +562,9 @@ func duplicateAttributeError(name xml.Name) error {
 	return errors.New("duplicate attribute " + diagnostictext.ExpandedName(name.Space, name.Local))
 }
 
-// Reset invalidates live frames and clears the stack while retaining bounded
+// reset invalidates live frames and clears the stack while retaining bounded
 // private storage.
-func (s *stack) Reset() {
+func (s *stack) reset() {
 	s.frames = resetRetainedSlice(s.frames)
 	if s.widePeak > maxRetainedSliceCap {
 		s.wideNames = nil
@@ -615,10 +615,10 @@ func (s *stack) appendBinding(name xml.Name, uri string) error {
 		previousSame = s.active[prefix]
 	}
 	s.bindings = append(s.bindings, binding{
-		Prefix:       prefix,
-		URI:          uri,
-		PreviousSame: previousSame,
-		Symbol:       s.namespaceSymbol(uri),
+		prefix:       prefix,
+		uri:          uri,
+		previousSame: previousSame,
+		symbol:       s.namespaceSymbol(uri),
 	})
 	head := uint32(len(s.bindings)) //nolint:gosec // The MaxUint32 guard above proves the conversion safe.
 	if prefix == "" {
@@ -630,8 +630,8 @@ func (s *stack) appendBinding(name xml.Name, uri string) error {
 	return nil
 }
 
-// Lookup resolves a namespace prefix in the active stack.
-func (s *stack) Lookup(prefix string) (string, bool) {
+// lookup resolves a namespace prefix in the active stack.
+func (s *stack) lookup(prefix string) (string, bool) {
 	uri, _, ok := s.resolvePrefix(prefix)
 	return uri, ok
 }
@@ -661,7 +661,7 @@ func (s *stack) resolvePrefix(prefix string) (uri string, binding namespaceBindi
 		return "", namespaceBinding{symbol: s.noNamespace}, true
 	}
 	b := &s.bindings[head-1]
-	return b.URI, namespaceBinding{symbol: b.Symbol, head: head}, true
+	return b.uri, namespaceBinding{symbol: b.symbol, head: head}, true
 }
 
 // scopedNamespace returns a number that tells the namespace bound to prefix
@@ -718,7 +718,7 @@ func (s *stack) bindingDeclaration(head uint32) (uri string, number uint64) {
 		return "", 0
 	}
 	index := int(head - 1)
-	uri = s.bindings[index].URI
+	uri = s.bindings[index].uri
 	if uri == "" {
 		return "", 0
 	}

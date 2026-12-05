@@ -134,16 +134,16 @@ func validateXMLDeclContent(content []byte) error {
 
 func validateXMLVersionAttribute(content []byte) ([]byte, error) {
 	attr := scanXMLDeclAttr(content, xmlDeclFirstAttr)
-	if !attr.Valid || attr.Name != "version" {
+	if !attr.valid || attr.name != "version" {
 		return nil, fmt.Errorf("invalid XML declaration")
 	}
-	if !isVersionNum(attr.Value) {
-		return nil, errors.New("invalid XML declaration version " + diagnostictext.Quote(attr.Value))
+	if !isVersionNum(attr.value) {
+		return nil, errors.New("invalid XML declaration version " + diagnostictext.Quote(attr.value))
 	}
-	if attr.Value != vocab.XMLVersion10 {
-		return nil, newUnsupportedXMLVersionError(attr.Value)
+	if attr.value != vocab.XMLVersion10 {
+		return nil, newUnsupportedXMLVersionError(attr.value)
 	}
-	return attr.Rest, nil
+	return attr.rest, nil
 }
 
 // isVersionNum implements XML 1.0 Second Edition [26], whose character set is
@@ -163,16 +163,16 @@ func isVersionNum(value string) bool {
 
 func validateOptionalXMLEncoding(content []byte) ([]byte, error) {
 	attr := scanXMLDeclAttr(content, xmlDeclNextAttr)
-	if !attr.Valid || attr.Name != "encoding" {
+	if !attr.valid || attr.name != "encoding" {
 		return content, nil
 	}
-	if !isEncName(attr.Value) {
-		return nil, errors.New("invalid XML declaration encoding " + diagnostictext.Quote(attr.Value))
+	if !isEncName(attr.value) {
+		return nil, errors.New("invalid XML declaration encoding " + diagnostictext.Quote(attr.value))
 	}
-	if !strings.EqualFold(attr.Value, "UTF-8") && !strings.EqualFold(attr.Value, "UTF8") {
+	if !strings.EqualFold(attr.value, "UTF-8") && !strings.EqualFold(attr.value, "UTF8") {
 		return nil, errUnsupportedNonUTF8
 	}
-	return attr.Rest, nil
+	return attr.rest, nil
 }
 
 // isEncName implements XML 1.0 [81]: an ASCII letter followed by ASCII NCName
@@ -191,13 +191,13 @@ func isEncName(value string) bool {
 
 func validateOptionalXMLStandalone(content []byte) ([]byte, error) {
 	attr := scanXMLDeclAttr(content, xmlDeclNextAttr)
-	if !attr.Valid || attr.Name != "standalone" {
+	if !attr.valid || attr.name != "standalone" {
 		return content, nil
 	}
-	if attr.Value != "yes" && attr.Value != "no" {
+	if attr.value != "yes" && attr.value != "no" {
 		return nil, fmt.Errorf("invalid XML declaration")
 	}
-	return attr.Rest, nil
+	return attr.rest, nil
 }
 
 // xmlDeclAttrPosition identifies whether an XML declaration attribute is first
@@ -213,10 +213,10 @@ const (
 
 // xmlDeclAttr is one scanned XML declaration attribute.
 type xmlDeclAttr struct {
-	Name  string
-	Value string
-	Rest  []byte
-	Valid bool
+	name  string
+	value string
+	rest  []byte
+	valid bool
 }
 
 // scanXMLDeclAttr scans the next name="value" pair of an XML declaration.
@@ -225,17 +225,17 @@ type xmlDeclAttr struct {
 func scanXMLDeclAttr(content []byte, pos xmlDeclAttrPosition) xmlDeclAttr {
 	content, ok := startXMLDeclAttribute(content, pos)
 	if !ok {
-		return xmlDeclAttr{Rest: content}
+		return xmlDeclAttr{rest: content}
 	}
 	name, content, ok := scanXMLDeclAttributeName(content)
 	if !ok {
-		return xmlDeclAttr{Rest: content}
+		return xmlDeclAttr{rest: content}
 	}
 	value, rest, ok := scanXMLDeclAttributeValue(content)
 	if !ok {
-		return xmlDeclAttr{Rest: content}
+		return xmlDeclAttr{rest: content}
 	}
-	return xmlDeclAttr{Name: name, Value: value, Rest: rest, Valid: true}
+	return xmlDeclAttr{name: name, value: value, rest: rest, valid: true}
 }
 
 func startXMLDeclAttribute(content []byte, pos xmlDeclAttrPosition) ([]byte, bool) {

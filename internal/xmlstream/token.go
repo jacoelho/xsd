@@ -134,7 +134,7 @@ func (a *Attr) attrValue(cache *cache, raw []byte) (string, error) {
 		return "", errAttrValueSkipped
 	}
 	if a.value == "" && a.rawStart != a.rawEnd {
-		a.value = cache.Intern(raw[a.rawStart:a.rawEnd])
+		a.value = cache.intern(raw[a.rawStart:a.rawEnd])
 	}
 	return a.value, nil
 }

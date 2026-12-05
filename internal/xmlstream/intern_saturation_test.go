@@ -10,7 +10,7 @@ func fillStringCache(t *testing.T, c *cache) {
 	t.Helper()
 	for i := range maxByteStringCacheEntries {
 		input := []byte("map-" + strconv.Itoa(i))
-		if got := c.Intern(input); got != string(input) {
+		if got := c.intern(input); got != string(input) {
 			t.Fatalf("map fill %q = %q", input, got)
 		}
 	}
@@ -20,7 +20,7 @@ func TestCacheSaturatedShortMissRemainsOwnedAndBounded(t *testing.T) {
 	var c cache
 	fillStringCache(t, &c)
 	miss := []byte("saturated-miss")
-	owned := c.Intern(miss)
+	owned := c.intern(miss)
 	miss[0] = 'X'
 	if owned != "saturated-miss" {
 		t.Fatalf("saturated miss ownership = %q, want saturated-miss", owned)
@@ -36,7 +36,7 @@ func TestCacheSaturatedNineWayMissesRemainBounded(t *testing.T) {
 	for i := range 9 {
 		spelling := "miss-" + strconv.Itoa(i)
 		input := []byte(spelling)
-		owned := c.Intern(input)
+		owned := c.intern(input)
 		input[0] = 'X'
 		if owned != spelling {
 			t.Fatalf("miss ownership = %q, want %q", owned, spelling)
@@ -47,7 +47,7 @@ func TestCacheSaturatedNineWayMissesRemainBounded(t *testing.T) {
 	}
 	for _, i := range []int{0, 255, 511} {
 		spelling := "map-" + strconv.Itoa(i)
-		if got := c.Intern([]byte(spelling)); got != spelling {
+		if got := c.intern([]byte(spelling)); got != spelling {
 			t.Fatalf("cached spelling after saturation = %q, want %q", got, spelling)
 		}
 	}
@@ -57,7 +57,7 @@ func TestCacheSaturatedLongMissIsNotRetained(t *testing.T) {
 	var c cache
 	fillStringCache(t, &c)
 	long := []byte(strings.Repeat("l", maxByteStringCacheLen+1))
-	owned := c.Intern(long)
+	owned := c.intern(long)
 	long[0] = 'X'
 	if owned != strings.Repeat("l", maxByteStringCacheLen+1) {
 		t.Fatalf("long miss lost its owned spelling: %q", owned)
@@ -73,7 +73,7 @@ func TestCacheSpellingLengthRetentionBoundary(t *testing.T) {
 			var c cache
 			spelling := strings.Repeat("n", size)
 			input := []byte(spelling)
-			owned := c.Intern(input)
+			owned := c.intern(input)
 			input[0] = 'X'
 			if owned != spelling {
 				t.Fatal("input mutation changed the owned spelling")
@@ -85,7 +85,7 @@ func TestCacheSpellingLengthRetentionBoundary(t *testing.T) {
 			if got := len(c.state.interned); got != want {
 				t.Fatalf("retained spellings = %d, want %d", got, want)
 			}
-			if got := c.Intern([]byte(spelling)); got != spelling {
+			if got := c.intern([]byte(spelling)); got != spelling {
 				t.Fatalf("repeated lookup = %q, want original spelling", got)
 			}
 		})
