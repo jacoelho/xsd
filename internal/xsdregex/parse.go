@@ -287,12 +287,9 @@ func (p *parser) parseDotAtom() (*node, error) {
 }
 
 func (p *parser) parseEscapeAtom() (*node, error) {
-	set, literal, err := p.parseEscape()
+	set, _, err := p.parseEscape()
 	if err != nil {
 		return nil, err
-	}
-	if literal {
-		return p.setNode(singletonSet(set.ranges[0].lo))
 	}
 	return p.setNode(set)
 }
