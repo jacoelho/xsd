@@ -63,9 +63,8 @@ func withoutRunes(set rangeSet, runes ...rune) rangeSet {
 const specialsBlockName = "Specials"
 
 var xsdBlocks = func() map[string]rangeSet {
-	// These are the block names and ranges required by XSD 1.0 (2004).
-	// Surrogate blocks are deliberately absent because XML has no surrogate
-	// character abstraction.
+	// The block table of XSD 1.0 regular expressions ([36]), without the
+	// surrogate blocks its note excludes (docs/spec/INTERPRETATIONS.md, I-034).
 	type block struct {
 		name string
 		lo   rune
@@ -115,9 +114,6 @@ var xsdBlocks = func() map[string]rangeSet {
 		{"SmallFormVariants", 0xFE50, 0xFE6F}, {"ArabicPresentationForms-B", 0xFE70, 0xFEFE},
 		{specialsBlockName, 0xFEFF, 0xFEFF}, {"HalfwidthandFullwidthForms", 0xFF00, 0xFFEF},
 		{specialsBlockName, 0xFFF0, 0xFFFD},
-		// Keep supplementary-plane blocks used by the W3C compatibility corpus.
-		// Surrogate block names are deliberately absent:
-		// XSD 1.0 does not recognize them as block escapes.
 		{"OldItalic", 0x10300, 0x1032F}, {"Gothic", 0x10330, 0x1034F},
 		{"Deseret", 0x10400, 0x1044F}, {"ByzantineMusicalSymbols", 0x1D000, 0x1D0FF},
 		{"MusicalSymbols", 0x1D100, 0x1D1FF}, {"MathematicalAlphanumericSymbols", 0x1D400, 0x1D7FF},
