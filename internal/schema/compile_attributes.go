@@ -59,11 +59,13 @@ func (c *compiler) compileAttributeDecl(ctx *schemaSetDocument, n *schemaNode, q
 	if err != nil {
 		return attributeDecl{}, err
 	}
-	validated, err := c.validateAttributeValueConstraint(constraint, q, typ, n, valueConstraintOwnerAttributeDeclaration)
-	if err != nil {
-		return attributeDecl{}, withSchemaCompileLocation(n, err)
+	if constraint != nil {
+		constraint, err = c.typedValueConstraint(typ, constraint, n, q, valueConstraintOwnerAttributeDeclaration)
+		if err != nil {
+			return attributeDecl{}, withSchemaCompileLocation(n, err)
+		}
 	}
-	return attributeDecl{Name: q, Type: typ, ValueConstraint: validated}, nil
+	return attributeDecl{Name: q, Type: typ, ValueConstraint: constraint}, nil
 }
 
 func (c *compiler) compileAttributeDeclType(ctx *schemaSetDocument, n *schemaNode) (SimpleTypeID, error) {
@@ -82,49 +84,6 @@ func (c *compiler) compileAttributeDeclType(ctx *schemaSetDocument, n *schemaNod
 		return c.compileAnonymousSimple(ctx, simple)
 	}
 	return value.AnySimpleTypeID, nil
-}
-
-// validateAttributeValueConstraint returns constraint, which owner carries
-// for the attribute named name, validated against typ, or nil when constraint
-// is nil or typ is unavailable.
-func (c *compiler) validateAttributeValueConstraint(
-	constraint *valueConstraint,
-	name QName,
-	typ SimpleTypeID,
-	n *schemaNode,
-	owner valueConstraintOwner,
-) (*valueConstraint, error) {
-	unavailable, ok := c.rt.unavailableSimpleType(typ)
-	if !ok {
-		return nil, xsderrors.InternalInvariant("attribute value constraint references invalid simple type", nil)
-	}
-	if unavailable {
-		return nil, nil //nolint:nilnil // A nil constraint is the absent {value constraint}; see valueConstraint.
-	}
-	if err := validateValueConstraintIdentity(&c.rt, typ, constraint, owner); err != nil {
-		return nil, invalidAttributeError(err)
-	}
-	if constraint == nil {
-		return nil, nil //nolint:nilnil // A nil constraint is the absent {value constraint}; see valueConstraint.
-	}
-	return c.validateValueConstraint(typ, constraint, n, name, "attribute")
-}
-
-// validateValueConstraint validates constraint, which n carries and the
-// component kind names for owner, against id.
-func (c *compiler) validateValueConstraint(id SimpleTypeID, constraint *valueConstraint, n *schemaNode, owner QName, kind string) (*valueConstraint, error) {
-	validated, err := c.rt.valueBuilder.Validate(id, constraint.Lexical, c.literalNames.of(n), value.NeedCanonical|value.NeedIdentity)
-	if failure := c.literalNames.failure(); failure != nil {
-		return nil, failure
-	}
-	if err != nil {
-		return nil, schemaValueError(c.limits, xsderrors.CodeSchemaFacet, "invalid "+kind+" "+constraint.kind().label()+" value for "+c.rt.Names.Format(owner), err)
-	}
-	return &valueConstraint{
-		Lexical: constraint.Lexical,
-		Value:   validated,
-		Fixed:   constraint.Fixed,
-	}, nil
 }
 
 // compileAttributeUses returns the attribute-use set of parent, which derives
@@ -484,7 +443,7 @@ func (c *compiler) validateAttributeUseOverrides(n *schemaNode, use *attributeUs
 	if err != nil || local == nil {
 		return err
 	}
-	validated, err := c.validateAttributeValueConstraint(local, use.Name, use.Type, n, valueConstraintOwnerAttributeUse)
+	validated, err := c.typedValueConstraint(use.Type, local, n, use.Name, valueConstraintOwnerAttributeUse)
 	if err != nil {
 		return withSchemaCompileLocation(n, err)
 	}

@@ -270,18 +270,7 @@ func (c *compiler) validateElementValueConstraints(decl *elementDecl, n *schemaN
 		decl.ValueConstraint = mixedContentConstraint(constraint)
 		return nil
 	}
-	unavailable, ok := c.rt.unavailableSimpleType(simpleID)
-	if !ok {
-		return xsderrors.InternalInvariant("element value constraint references invalid simple type", nil)
-	}
-	if unavailable {
-		decl.ValueConstraint = nil
-		return nil
-	}
-	if err = validateValueConstraintIdentity(&c.rt, simpleID, constraint, valueConstraintOwnerElementDeclaration); err != nil {
-		return schemaValueError(c.limits, xsderrors.CodeSchemaInvalidAttribute, "invalid element value constraint", err)
-	}
-	validated, err := c.validateValueConstraint(simpleID, constraint, n, decl.Name, "element")
+	validated, err := c.typedValueConstraint(simpleID, constraint, n, decl.Name, valueConstraintOwnerElementDeclaration)
 	if err != nil {
 		return err
 	}

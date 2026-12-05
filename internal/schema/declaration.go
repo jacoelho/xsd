@@ -3,7 +3,9 @@ package schema
 import (
 	"errors"
 
+	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/vocab"
+	"github.com/jacoelho/xsd/xsderrors"
 )
 
 // declRefLimits are table sizes used to validate declaration references when
@@ -114,14 +116,49 @@ func validateAttributeDeclName(names *nameTable, name QName) error {
 	return nil
 }
 
-// validateValueConstraintIdentity rejects vc, the value constraint owner
-// carries, when typ, the simple type that validates it, carries ID: it is or
+// typedValueConstraint returns constraint, which n carries for the
+// component named name, validated against typ, the simple type that owns it:
+// nil when typ is unavailable (I-023 in docs/spec/INTERPRETATIONS.md), and a
+// violation when typ carries ID (validateValueConstraintIdentity).
+func (c *compiler) typedValueConstraint(typ SimpleTypeID, constraint *valueConstraint, n *schemaNode, name QName, owner valueConstraintOwner) (*valueConstraint, error) {
+	unavailable, ok := c.rt.unavailableSimpleType(typ)
+	if !ok {
+		return nil, xsderrors.InternalInvariant(owner.label()+" value constraint references invalid simple type", nil)
+	}
+	if unavailable {
+		return nil, nil //nolint:nilnil // A nil constraint is the absent {value constraint}; see valueConstraint.
+	}
+	if err := validateValueConstraintIdentity(&c.rt, typ, owner); err != nil {
+		return nil, invalidAttributeError(err)
+	}
+	validated, err := c.rt.valueBuilder.Validate(typ, constraint.Lexical, c.literalNames.of(n), value.NeedCanonical|value.NeedIdentity)
+	if failure := c.literalNames.failure(); failure != nil {
+		return nil, failure
+	}
+	if err != nil {
+		return nil, schemaValueError(c.limits, xsderrors.CodeSchemaFacet, "invalid "+owner.component()+" "+constraint.kind().label()+" value for "+c.rt.Names.Format(name), err)
+	}
+	return &valueConstraint{
+		Lexical: constraint.Lexical,
+		Value:   validated,
+		Fixed:   constraint.Fixed,
+	}, nil
+}
+
+// component names the kind of component that carries a value constraint of
+// owner in a diagnostic.
+func (o valueConstraintOwner) component() string {
+	if o == valueConstraintOwnerElementDeclaration {
+		return schemaComponentElementLabel
+	}
+	return schemaComponentAttributeLabel
+}
+
+// validateValueConstraintIdentity rejects a value constraint that owner
+// carries when typ, the simple type that validates it, carries ID: it is or
 // derives from xs:ID, or is a list or union that carries ID (I-016 in
 // docs/spec/INTERPRETATIONS.md).
-func validateValueConstraintIdentity(rt *schemaBuild, typ SimpleTypeID, vc *valueConstraint, owner valueConstraintOwner) error {
-	if vc == nil || typ == NoSimpleType {
-		return nil
-	}
+func validateValueConstraintIdentity(rt *schemaBuild, typ SimpleTypeID, owner valueConstraintOwner) error {
 	carriesID, ok := rt.SimpleTypeCarriesID(typ)
 	if !ok {
 		return newBuildDefect("declaration value constraint references invalid type")

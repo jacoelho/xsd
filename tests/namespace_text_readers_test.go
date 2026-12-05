@@ -172,9 +172,9 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 		paid:    "the names and type labels of the one substitution membership diagnostic of a compilation",
 	},
 	"internal/schema: compiler.unresolvedTypeReference": {},
-	"internal/schema: compiler.validateValueConstraint": {
+	"internal/schema: compiler.typedValueConstraint": {
 		reads:   map[string]int{"calls internal/schema: nameTable.Format": 1, "concatenates text": 1},
-		callers: []string{"internal/schema: compiler.validateAttributeValueConstraint", "internal/schema: compiler.validateElementValueConstraints"},
+		callers: []string{"internal/schema: compiler.compileAttributeDecl", "internal/schema: compiler.validateAttributeUseOverrides", "internal/schema: compiler.validateElementValueConstraints"},
 		paid:    "the name of the declaration in the one value constraint diagnostic of a compilation, written after the value failed",
 	},
 	"internal/schema: complexTypeLabel.label": {reads: map[string]int{"calls internal/schema: nameTable.Format": 2, "concatenates text": 3, "hands text to internal/diagnostictext.ExpandedName": 1}, callerPays: true},
