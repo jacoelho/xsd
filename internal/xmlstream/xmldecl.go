@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"errors"
 	"slices"
-	"strings"
 
 	"github.com/jacoelho/xsd/internal/diagnostictext"
 	"github.com/jacoelho/xsd/internal/lex"
@@ -27,9 +26,10 @@ func (p *parser) prepareXMLProlog() error {
 		return nil
 	}
 	// Reset reports only version and encoding rejections early; grammar errors
-	// are left to the parser so they carry a position. Admission stops at the
-	// first defect in document order, so both paths classify a declaration alike.
-	err = validateXMLDeclContent(content)
+	// are left to the parser so they carry a position. Both read the
+	// declaration with one grammar that stops at its first defect in byte
+	// order, so they classify a declaration alike.
+	err = scanXMLDeclPreview(content)
 	if _, unsupported := UnsupportedFeatureOf(err); unsupported {
 		return err
 	}
@@ -98,269 +98,275 @@ func (p *parser) peekXMLDeclaration() []byte {
 	}
 }
 
-func (p *parser) readXMLDeclContent() error {
-	p.declaration = p.declaration[:0]
-	data, err := p.readXMLDeclText(p.declaration)
-	p.declaration = data
-	if err != nil {
-		return err
-	}
-	return validateXMLDeclContent(p.declaration)
-}
-
-func (p *parser) readXMLDeclText(dst []byte) ([]byte, error) {
-	pendingQuestion := false
-	for {
-		done, err := p.readXMLDeclTextByte(&dst, &pendingQuestion)
-		if err != nil {
-			return nil, err
-		}
-		if done {
-			return dst, nil
-		}
-	}
-}
-
-func (p *parser) readXMLDeclTextByte(dst *[]byte, pendingQuestion *bool) (bool, error) {
-	b, err := p.br.readByte()
-	if err != nil {
-		return false, streamSyntaxError("unexpected EOF", err)
-	}
-	if *pendingQuestion {
-		if b == '>' {
-			return true, nil
-		}
-		return false, xmlDeclEndedEarly(*dst, b)
-	}
-	switch {
-	case b == '?':
-		// A '?' is in a declaration only as the start of its '?>'.
-		if _, open := openXMLDeclQuote(*dst); open {
-			return false, xmlDeclEndedEarly(*dst, b)
-		}
-		*pendingQuestion = true
-		return false, nil
-	case b == '\r':
-		return false, p.appendNormalizedLineFeed(dst)
-	case !continuesXMLDecl(b):
-		return false, xmlDeclEndedEarly(*dst, b)
-	default:
-		return false, p.appendTokenByte(dst, b)
-	}
-}
-
-// continuesXMLDecl reports whether b can be in an XML declaration before its
-// '?>': whitespace, '=', a quote, or a byte of a pseudo-attribute name or value,
-// all of which are ASCII name characters (XML 1.0 [23]-[32], [80]-[81]).
-func continuesXMLDecl(b byte) bool {
-	return b == '=' || b == '"' || b == '\'' || lex.IsXMLWhitespaceByte(b) || lex.IsASCIIXMLNameChar(b)
-}
-
-// xmlDeclEndedEarly reports a declaration that holds bad, a byte no
-// declaration holds, after read. A bad byte inside a quoted value ends that
-// value, which is reported as the version or encoding it makes invalid. A
-// version or encoding the bytes before it already reject as unsupported keeps
-// that classification, as the first defect in document order.
-func xmlDeclEndedEarly(read []byte, bad byte) error {
-	if quote, open := openXMLDeclQuote(read); open {
-		err := validateXMLDeclContent(append(slices.Clip(read), bad, quote))
+// scanXMLDeclPreview judges the bytes of a declaration after "<?xml", through
+// its "?>", and returns its first defect.
+func scanXMLDeclPreview(content []byte) error {
+	var scan xmlDeclScan
+	valueStart := 0
+	for i, b := range content {
+		step, err := scan.admit(b, content[valueStart:i])
 		if err != nil {
 			return err
 		}
-		return errInvalidXMLDeclaration
-	}
-	err := validateXMLDeclContent(read)
-	if _, unsupported := UnsupportedFeatureOf(err); unsupported {
-		return err
-	}
-	return errInvalidXMLDeclaration
-}
-
-// openXMLDeclQuote returns the quote of the pseudo-attribute value read ends
-// inside, if any.
-func openXMLDeclQuote(read []byte) (byte, bool) {
-	var quote byte
-	for _, b := range read {
-		switch {
-		case quote == 0 && (b == '"' || b == '\''):
-			quote = b
-		case b == quote:
-			quote = 0
+		if step == xmlDeclValueStart {
+			valueStart = i + 1
 		}
 	}
-	return quote, quote != 0
+	return nil
+}
+
+// readXMLDeclContent reads a declaration after "<?xml" and its first
+// whitespace, through its "?>", failing at the first byte the declaration's
+// grammar does not admit. Only pseudo-attribute values are retained and
+// charged to the token limit.
+func (p *parser) readXMLDeclContent() error {
+	p.declaration = p.declaration[:0]
+	var scan xmlDeclScan
+	for {
+		b, err := p.br.readByte()
+		if err != nil {
+			return streamSyntaxError("unexpected EOF", err)
+		}
+		step, err := scan.admit(b, p.declaration)
+		if err != nil {
+			return err
+		}
+		switch step {
+		case xmlDeclMarkup:
+		case xmlDeclValueStart:
+			p.declaration = p.declaration[:0]
+		case xmlDeclValueByte:
+			if err := p.appendTokenByte(&p.declaration, b); err != nil {
+				return err
+			}
+		case xmlDeclComplete:
+			return nil
+		}
+	}
 }
 
 var errInvalidXMLDeclaration = errors.New("invalid XML declaration")
 
-// validateXMLDeclContent validates the content inside an XML declaration.
-func validateXMLDeclContent(content []byte) error {
-	rest, err := validateXMLVersionAttribute(content)
-	if err != nil {
-		return err
+type xmlDeclState uint8
+
+const (
+	// xmlDeclBeforeName follows whitespace: more whitespace, the name of a
+	// pseudo-attribute that may come next, or, once version is read, '?'.
+	xmlDeclBeforeName xmlDeclState = iota
+	xmlDeclName
+	xmlDeclBeforeEq
+	xmlDeclBeforeQuote
+	xmlDeclValue
+	// xmlDeclAfterValue follows a closing quote: whitespace or '?'.
+	xmlDeclAfterValue
+	xmlDeclQuestion
+)
+
+// xmlDeclAttr is a pseudo-attribute of the declaration, in the order the
+// declaration admits them (XML 1.0 [23]).
+type xmlDeclAttr uint8
+
+const (
+	xmlDeclVersion xmlDeclAttr = iota
+	xmlDeclEncoding
+	xmlDeclStandalone
+)
+
+var xmlDeclAttrNames = [...]string{
+	xmlDeclVersion:    "version",
+	xmlDeclEncoding:   "encoding",
+	xmlDeclStandalone: "standalone",
+}
+
+type xmlDeclStep uint8
+
+const (
+	xmlDeclMarkup xmlDeclStep = iota
+	xmlDeclValueStart
+	xmlDeclValueByte
+	xmlDeclComplete
+)
+
+// xmlDeclScan judges a declaration byte by byte (XML 1.0 [23]-[26], [32],
+// [80]-[81]): version, then optional encoding, then optional standalone,
+// each as a name, optional whitespace, '=', optional whitespace and a quoted
+// value whose bytes are in that value's own class. A value is judged whole at
+// its closing quote, where a well-formed version other than 1.0 or encoding
+// other than UTF-8 is unsupported.
+type xmlDeclScan struct {
+	state   xmlDeclState
+	attr    xmlDeclAttr
+	next    xmlDeclAttr
+	matched uint8
+	quote   byte
+}
+
+// admit judges b, given the bytes of the value being read, if any, and
+// reports what b is.
+func (s *xmlDeclScan) admit(b byte, value []byte) (xmlDeclStep, error) {
+	switch s.state {
+	case xmlDeclBeforeName:
+		return xmlDeclMarkup, s.beforeName(b)
+	case xmlDeclName:
+		return xmlDeclMarkup, s.name(b)
+	case xmlDeclBeforeEq:
+		return xmlDeclMarkup, s.afterName(b)
+	case xmlDeclBeforeQuote:
+		return s.beforeQuote(b)
+	case xmlDeclValue:
+		return s.value(b, value)
+	case xmlDeclAfterValue:
+		return xmlDeclMarkup, s.afterValue(b)
+	case xmlDeclQuestion:
 	}
-	rest, err = validateOptionalXMLEncoding(rest)
-	if err != nil {
-		return err
+	if b != '>' {
+		return xmlDeclMarkup, errInvalidXMLDeclaration
 	}
-	rest, err = validateOptionalXMLStandalone(rest)
-	if err != nil {
-		return err
+	return xmlDeclComplete, nil
+}
+
+func (s *xmlDeclScan) beforeName(b byte) error {
+	switch {
+	case lex.IsXMLWhitespaceByte(b):
+	case b == '?' && s.next > xmlDeclVersion:
+		s.state = xmlDeclQuestion
+	default:
+		return s.startName(b)
 	}
-	if len(lex.TrimXMLWhitespace(rest)) != 0 {
+	return nil
+}
+
+// startName starts the name of the next pseudo-attribute b can begin: only
+// version first, and each later one only after those before it.
+func (s *xmlDeclScan) startName(b byte) error {
+	for attr := s.next; int(attr) < len(xmlDeclAttrNames); attr++ {
+		if xmlDeclAttrNames[attr][0] == b {
+			s.attr = attr
+			s.matched = 1
+			s.state = xmlDeclName
+			return nil
+		}
+		if attr == xmlDeclVersion {
+			break
+		}
+	}
+	return errInvalidXMLDeclaration
+}
+
+func (s *xmlDeclScan) name(b byte) error {
+	name := xmlDeclAttrNames[s.attr]
+	if int(s.matched) == len(name) {
+		return s.afterName(b)
+	}
+	if b != name[s.matched] {
+		return errInvalidXMLDeclaration
+	}
+	s.matched++
+	return nil
+}
+
+func (s *xmlDeclScan) afterName(b byte) error {
+	switch {
+	case lex.IsXMLWhitespaceByte(b):
+		s.state = xmlDeclBeforeEq
+	case b == '=':
+		s.state = xmlDeclBeforeQuote
+	default:
 		return errInvalidXMLDeclaration
 	}
 	return nil
 }
 
-func validateXMLVersionAttribute(content []byte) ([]byte, error) {
-	attr := scanXMLDeclAttr(content, xmlDeclFirstAttr)
-	if !attr.valid || attr.name != "version" {
-		return nil, errInvalidXMLDeclaration
+func (s *xmlDeclScan) beforeQuote(b byte) (xmlDeclStep, error) {
+	switch {
+	case lex.IsXMLWhitespaceByte(b):
+		return xmlDeclMarkup, nil
+	case b == '"' || b == '\'':
+		s.quote = b
+		s.state = xmlDeclValue
+		return xmlDeclValueStart, nil
+	default:
+		return xmlDeclMarkup, errInvalidXMLDeclaration
 	}
-	if !isVersionNum(attr.value) {
-		return nil, errors.New("invalid XML declaration version " + diagnostictext.Quote(attr.value))
-	}
-	if attr.value != vocab.XMLVersion10 {
-		return nil, newUnsupportedXMLVersionError(attr.value)
-	}
-	return attr.rest, nil
 }
 
-// isVersionNum implements XML 1.0 Second Edition [26], whose character set is
-// the ASCII XML name characters; a well-formed version other than 1.0 is
+func (s *xmlDeclScan) value(b byte, value []byte) (xmlDeclStep, error) {
+	if b == s.quote {
+		s.state = xmlDeclAfterValue
+		s.next = s.attr + 1
+		return xmlDeclMarkup, s.attr.judgeValue(value)
+	}
+	if !s.attr.continuesValue(value, b) {
+		return xmlDeclMarkup, s.attr.malformedValue(append(slices.Clip(value), b))
+	}
+	return xmlDeclValueByte, nil
+}
+
+func (s *xmlDeclScan) afterValue(b byte) error {
+	switch {
+	case lex.IsXMLWhitespaceByte(b):
+		s.state = xmlDeclBeforeName
+	case b == '?':
+		s.state = xmlDeclQuestion
+	default:
+		return errInvalidXMLDeclaration
+	}
+	return nil
+}
+
+// continuesValue reports whether b can follow value in the attribute's value
+// class: VersionNum's ASCII name characters, EncName, or a prefix of yes or
+// no.
+func (a xmlDeclAttr) continuesValue(value []byte, b byte) bool {
+	switch a {
+	case xmlDeclVersion:
+		return lex.IsASCIIXMLNameChar(b)
+	case xmlDeclEncoding:
+		if len(value) == 0 {
+			return b != '_' && lex.IsASCIINCNameStart(b)
+		}
+		return lex.IsASCIINCNameChar(b)
+	case xmlDeclStandalone:
+	}
+	n := len(value)
+	return n < len("yes") && "yes"[:n] == string(value) && "yes"[n] == b ||
+		n < len("no") && "no"[:n] == string(value) && "no"[n] == b
+}
+
+// judgeValue judges a complete value at its closing quote. The version class
+// is XML 1.0 Second Edition [26], so a well-formed version other than 1.0 is
 // unsupported rather than malformed. See I-020 in docs/spec/INTERPRETATIONS.md.
-func isVersionNum(value string) bool {
-	if value == "" {
-		return false
-	}
-	for i := range len(value) {
-		if !lex.IsASCIIXMLNameChar(value[i]) {
-			return false
+func (a xmlDeclAttr) judgeValue(value []byte) error {
+	switch a {
+	case xmlDeclVersion:
+		switch {
+		case len(value) == 0:
+			return a.malformedValue(value)
+		case string(value) != vocab.XMLVersion10:
+			return newUnsupportedXMLVersionError(string(value))
+		}
+	case xmlDeclEncoding:
+		switch {
+		case len(value) == 0:
+			return a.malformedValue(value)
+		case !bytes.EqualFold(value, []byte("UTF-8")) && !bytes.EqualFold(value, []byte("UTF8")):
+			return errUnsupportedNonUTF8
+		}
+	case xmlDeclStandalone:
+		if string(value) != "yes" && string(value) != "no" {
+			return errInvalidXMLDeclaration
 		}
 	}
-	return true
+	return nil
 }
 
-func validateOptionalXMLEncoding(content []byte) ([]byte, error) {
-	attr := scanXMLDeclAttr(content, xmlDeclNextAttr)
-	if !attr.valid || attr.name != "encoding" {
-		return content, nil
+func (a xmlDeclAttr) malformedValue(value []byte) error {
+	switch a {
+	case xmlDeclVersion:
+		return errors.New("invalid XML declaration version " + diagnostictext.Quote(string(value)))
+	case xmlDeclEncoding:
+		return errors.New("invalid XML declaration encoding " + diagnostictext.Quote(string(value)))
+	case xmlDeclStandalone:
 	}
-	if !isEncName(attr.value) {
-		return nil, errors.New("invalid XML declaration encoding " + diagnostictext.Quote(attr.value))
-	}
-	if !strings.EqualFold(attr.value, "UTF-8") && !strings.EqualFold(attr.value, "UTF8") {
-		return nil, errUnsupportedNonUTF8
-	}
-	return attr.rest, nil
-}
-
-// isEncName implements XML 1.0 [81]: an ASCII letter followed by ASCII NCName
-// characters.
-func isEncName(value string) bool {
-	if value == "" || value[0] == '_' || !lex.IsASCIINCNameStart(value[0]) {
-		return false
-	}
-	for i := 1; i < len(value); i++ {
-		if !lex.IsASCIINCNameChar(value[i]) {
-			return false
-		}
-	}
-	return true
-}
-
-func validateOptionalXMLStandalone(content []byte) ([]byte, error) {
-	attr := scanXMLDeclAttr(content, xmlDeclNextAttr)
-	if !attr.valid || attr.name != "standalone" {
-		return content, nil
-	}
-	if attr.value != "yes" && attr.value != "no" {
-		return nil, errInvalidXMLDeclaration
-	}
-	return attr.rest, nil
-}
-
-// xmlDeclAttrPosition identifies whether an XML declaration attribute is first
-// or follows a prior declaration attribute.
-type xmlDeclAttrPosition uint8
-
-const (
-	// xmlDeclFirstAttr allows optional leading whitespace.
-	xmlDeclFirstAttr xmlDeclAttrPosition = iota
-	// xmlDeclNextAttr requires leading whitespace.
-	xmlDeclNextAttr
-)
-
-// xmlDeclAttr is one scanned XML declaration attribute.
-type xmlDeclAttr struct {
-	name  string
-	value string
-	rest  []byte
-	valid bool
-}
-
-// scanXMLDeclAttr scans the next name="value" pair of an XML declaration.
-// The first attribute may have optional leading whitespace; later attributes
-// require it.
-func scanXMLDeclAttr(content []byte, pos xmlDeclAttrPosition) xmlDeclAttr {
-	content, ok := startXMLDeclAttribute(content, pos)
-	if !ok {
-		return xmlDeclAttr{rest: content}
-	}
-	name, content, ok := scanXMLDeclAttributeName(content)
-	if !ok {
-		return xmlDeclAttr{rest: content}
-	}
-	value, rest, ok := scanXMLDeclAttributeValue(content)
-	if !ok {
-		return xmlDeclAttr{rest: content}
-	}
-	return xmlDeclAttr{name: name, value: value, rest: rest, valid: true}
-}
-
-func startXMLDeclAttribute(content []byte, pos xmlDeclAttrPosition) ([]byte, bool) {
-	if pos == xmlDeclNextAttr && (len(content) == 0 || !lex.IsXMLWhitespaceByte(content[0])) {
-		return content, false
-	}
-	return trimLeftXMLWhitespace(content), true
-}
-
-func scanXMLDeclAttributeName(content []byte) (string, []byte, bool) {
-	nameLen := 0
-	for nameLen < len(content) && !isXMLDeclNameTerminator(content[nameLen]) {
-		nameLen++
-	}
-	if nameLen == 0 {
-		return "", content, false
-	}
-	return string(content[:nameLen]), trimLeftXMLWhitespace(content[nameLen:]), true
-}
-
-func isXMLDeclNameTerminator(b byte) bool {
-	return b == '=' || b == '"' || b == '\'' || lex.IsXMLWhitespaceByte(b)
-}
-
-func scanXMLDeclAttributeValue(content []byte) (string, []byte, bool) {
-	if len(content) == 0 || content[0] != '=' {
-		return "", content, false
-	}
-	content = trimLeftXMLWhitespace(content[1:])
-	if len(content) == 0 || content[0] != '"' && content[0] != '\'' {
-		return "", content, false
-	}
-	quote := content[0]
-	content = content[1:]
-	end := bytes.IndexByte(content, quote)
-	if end < 0 {
-		return "", content, false
-	}
-	return string(content[:end]), content[end+1:], true
-}
-
-func trimLeftXMLWhitespace(b []byte) []byte {
-	for len(b) > 0 && lex.IsXMLWhitespaceByte(b[0]) {
-		b = b[1:]
-	}
-	return b
+	return errInvalidXMLDeclaration
 }
