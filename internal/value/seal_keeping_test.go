@@ -106,7 +106,7 @@ func TestSealKeepingDropsTheDefinitionOfAnUnkeptType(t *testing.T) {
 	}
 }
 
-func TestUnkeptTypeFailsWithErrMetadataBeforeItsTypeLookupCanFail(t *testing.T) {
+func TestTypeTheProgramDoesNotHoldFailsWithErrMetadataAlone(t *testing.T) {
 	f := newKeepingFixture(t)
 	p, err := f.builder.SealKeeping(f.keep(f.pattern))
 	if err != nil {
@@ -129,8 +129,10 @@ func TestUnkeptTypeFailsWithErrMetadataBeforeItsTypeLookupCanFail(t *testing.T) 
 		if err := test.validate(f.base); err == nil || errors.Is(err, ErrMetadata) {
 			t.Fatalf("%s: Validate(kept type) error = %v, want a failure other than ErrMetadata", test.name, err)
 		}
-		if err := test.validate(f.pattern); !errors.Is(err, ErrMetadata) || errors.Is(err, ErrLimit) {
-			t.Fatalf("%s: Validate(unkept type) error = %v, want ErrMetadata alone", test.name, err)
+		for _, id := range []TypeID{f.pattern, NoType} {
+			if err := test.validate(id); !errors.Is(err, ErrMetadata) || errors.Is(err, ErrLimit) {
+				t.Fatalf("%s: Validate(%d) error = %v, want ErrMetadata alone", test.name, id, err)
+			}
 		}
 	}
 }

@@ -27,7 +27,7 @@ func (p *Program) validateBorrowedBytes(id TypeID, lexical []byte, resolver Reso
 		}
 		return Value{typeID: id}, nil
 	}
-	if id == NoType || needs != 0 {
+	if needs != 0 {
 		return p.validateValueWithBudget(id, string(lexical), &evaluationRequest{
 			resolver: resolver, needs: needs, scratch: scratch, budget: budget,
 		})
@@ -45,12 +45,12 @@ func (p *Program) validateBorrowedBytes(id TypeID, lexical []byte, resolver Reso
 }
 
 func (p *Program) evalBytes(id TypeID, lexical []byte, scratch *Scratch, budget *evaluationBudget) (bool, error) {
-	if err := budget.charge(lexicalLength(len(lexical))); err != nil {
-		return true, err
-	}
 	t, ok := p.typeDef(id)
 	if !ok {
 		return true, ErrMetadata
+	}
+	if err := budget.charge(lexicalLength(len(lexical))); err != nil {
+		return true, err
 	}
 	switch t.variety { //nolint:exhaustive // default rejects varietyDiscarded.
 	case Atomic:
