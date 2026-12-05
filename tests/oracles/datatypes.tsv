@@ -17848,6 +17848,90 @@ project/datatypes/temporal/conformance-time-zone	utc	dotnet	valid
 project/datatypes/temporal/conformance-time-zone	utc	libxml2	valid	
 project/datatypes/temporal/conformance-time-zone	utc	xerces	valid	
 project/datatypes/temporal/conformance-time-zone	utc	xmlschema	valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	empty	dotnet	valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	empty	libxml2	valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	empty	xerces	valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	empty	xmlschema	valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	no-timezone	dotnet	invalid	no-timezone.xml:1:11: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gday-element-fixed-equal-across-day	no-timezone	libxml2	invalid	no-timezone.xml:1: element r: Schemas validity error : Element 'r': The actual value '---01' does not match the fixed value constraint '---02+14:00'.
+project/datatypes/temporal/gday-element-fixed-equal-across-day	no-timezone	xerces	invalid	no-timezone.xml:1:13: cvc-elt.5.2.2.2.2: The value '---01' of element 'r' does not match the {value constraint} value '---01Z'.
+project/datatypes/temporal/gday-element-fixed-equal-across-day	no-timezone	xmlschema	invalid	line None: must have the fixed value '---02+14:00' (path /r)
+project/datatypes/temporal/gday-element-fixed-equal-across-day	other-day-spelling	dotnet	valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	other-day-spelling	libxml2	invalid	other-day-spelling.xml:1: element r: Schemas validity error : Element 'r': The actual value '---01-10:00' does not match the fixed value constraint '---02+14:00'.
+project/datatypes/temporal/gday-element-fixed-equal-across-day	other-day-spelling	xerces	invalid	other-day-spelling.xml:1:19: cvc-elt.5.2.2.2.2: The value '---01-10:00' of element 'r' does not match the {value constraint} value '---01Z'.
+project/datatypes/temporal/gday-element-fixed-equal-across-day	other-day-spelling	xmlschema	valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	other-instant	dotnet	invalid	other-instant.xml:1:17: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gday-element-fixed-equal-across-day	other-instant	libxml2	invalid	other-instant.xml:1: element r: Schemas validity error : Element 'r': The actual value '---01-09:00' does not match the fixed value constraint '---02+14:00'.
+project/datatypes/temporal/gday-element-fixed-equal-across-day	other-instant	xerces	invalid	other-instant.xml:1:19: cvc-elt.5.2.2.2.2: The value '---01-09:00' of element 'r' does not match the {value constraint} value '---01Z'.
+project/datatypes/temporal/gday-element-fixed-equal-across-day	other-instant	xmlschema	invalid	line None: must have the fixed value '---02+14:00' (path /r)
+project/datatypes/temporal/gday-element-fixed-equal-across-day	same-day-no-timezone	dotnet	invalid	same-day-no-timezone.xml:1:11: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gday-element-fixed-equal-across-day	same-day-no-timezone	libxml2	invalid	same-day-no-timezone.xml:1: element r: Schemas validity error : Element 'r': The actual value '---02' does not match the fixed value constraint '---02+14:00'.
+project/datatypes/temporal/gday-element-fixed-equal-across-day	same-day-no-timezone	xerces	invalid	same-day-no-timezone.xml:1:13: cvc-elt.5.2.2.2.2: The value '---02' of element 'r' does not match the {value constraint} value '---01Z'.
+project/datatypes/temporal/gday-element-fixed-equal-across-day	same-day-no-timezone	xmlschema	invalid	line None: must have the fixed value '---02+14:00' (path /r)
+project/datatypes/temporal/gday-element-fixed-equal-across-day	same-day-other-offset	dotnet	invalid	same-day-other-offset.xml:1:17: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gday-element-fixed-equal-across-day	same-day-other-offset	libxml2	invalid	same-day-other-offset.xml:1: element r: Schemas validity error : Element 'r': The actual value '---02+13:00' does not match the fixed value constraint '---02+14:00'.
+project/datatypes/temporal/gday-element-fixed-equal-across-day	same-day-other-offset	xerces	invalid	same-day-other-offset.xml:1:19: cvc-elt.5.2.2.2.2: The value '---02+13:00' of element 'r' does not match the {value constraint} value '---01Z'.
+project/datatypes/temporal/gday-element-fixed-equal-across-day	same-day-other-offset	xmlschema	invalid	line None: must have the fixed value '---02+14:00' (path /r)
+project/datatypes/temporal/gday-element-fixed-equal-across-day	same-spelling	dotnet	valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	same-spelling	libxml2	valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	same-spelling	xerces	invalid	same-spelling.xml:1:19: cvc-elt.5.2.2.2.2: The value '---02+14:00' of element 'r' does not match the {value constraint} value '---01Z'.
+project/datatypes/temporal/gday-element-fixed-equal-across-day	same-spelling	xmlschema	valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	schema	dotnet	schema-valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	schema	libxml2	schema-valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	schema	xerces	schema-valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	schema	xmlschema	schema-valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	utc-start-of-other-day	dotnet	invalid	utc-start-of-other-day.xml:1:12: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gday-element-fixed-equal-across-day	utc-start-of-other-day	libxml2	invalid	utc-start-of-other-day.xml:1: element r: Schemas validity error : Element 'r': The actual value '---01Z' does not match the fixed value constraint '---02+14:00'.
+project/datatypes/temporal/gday-element-fixed-equal-across-day	utc-start-of-other-day	xerces	valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	utc-start-of-other-day	xmlschema	invalid	line None: must have the fixed value '---02+14:00' (path /r)
+project/datatypes/temporal/gday-element-fixed-equal-across-day	zulu-same-spelling	dotnet	valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	zulu-same-spelling	libxml2	valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	zulu-same-spelling	xerces	valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	zulu-same-spelling	xmlschema	valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	zulu-zero-offset	dotnet	valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	zulu-zero-offset	libxml2	invalid	zulu-zero-offset.xml:1: element z: Schemas validity error : Element 'z': The actual value '---02+00:00' does not match the fixed value constraint '---02Z'.
+project/datatypes/temporal/gday-element-fixed-equal-across-day	zulu-zero-offset	xerces	valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	zulu-zero-offset	xmlschema	valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	empty	dotnet	valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	empty	libxml2	valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	empty	xerces	valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	empty	xmlschema	valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	no-timezone	dotnet	invalid	no-timezone.xml:1:10: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gmonth-element-fixed-across-month	no-timezone	libxml2	invalid	no-timezone.xml:1: element r: Schemas validity error : Element 'r': The actual value '--01' does not match the fixed value constraint '--02+14:00'.
+project/datatypes/temporal/gmonth-element-fixed-across-month	no-timezone	xerces	invalid	no-timezone.xml:1:12: cvc-elt.5.2.2.2.2: The value '--01' of element 'r' does not match the {value constraint} value '--01Z'.
+project/datatypes/temporal/gmonth-element-fixed-across-month	no-timezone	xmlschema	invalid	line None: must have the fixed value '--02+14:00' (path /r)
+project/datatypes/temporal/gmonth-element-fixed-across-month	other-month-spelling	dotnet	invalid	other-month-spelling.xml:1:16: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gmonth-element-fixed-across-month	other-month-spelling	libxml2	invalid	other-month-spelling.xml:1: element r: Schemas validity error : Element 'r': The actual value '--01-10:00' does not match the fixed value constraint '--02+14:00'.
+project/datatypes/temporal/gmonth-element-fixed-across-month	other-month-spelling	xerces	invalid	other-month-spelling.xml:1:18: cvc-elt.5.2.2.2.2: The value '--01-10:00' of element 'r' does not match the {value constraint} value '--01Z'.
+project/datatypes/temporal/gmonth-element-fixed-across-month	other-month-spelling	xmlschema	invalid	line None: must have the fixed value '--02+14:00' (path /r)
+project/datatypes/temporal/gmonth-element-fixed-across-month	same-month-no-timezone	dotnet	invalid	same-month-no-timezone.xml:1:10: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gmonth-element-fixed-across-month	same-month-no-timezone	libxml2	invalid	same-month-no-timezone.xml:1: element r: Schemas validity error : Element 'r': The actual value '--02' does not match the fixed value constraint '--02+14:00'.
+project/datatypes/temporal/gmonth-element-fixed-across-month	same-month-no-timezone	xerces	invalid	same-month-no-timezone.xml:1:12: cvc-elt.5.2.2.2.2: The value '--02' of element 'r' does not match the {value constraint} value '--01Z'.
+project/datatypes/temporal/gmonth-element-fixed-across-month	same-month-no-timezone	xmlschema	invalid	line None: must have the fixed value '--02+14:00' (path /r)
+project/datatypes/temporal/gmonth-element-fixed-across-month	same-month-other-offset	dotnet	invalid	same-month-other-offset.xml:1:16: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gmonth-element-fixed-across-month	same-month-other-offset	libxml2	invalid	same-month-other-offset.xml:1: element r: Schemas validity error : Element 'r': The actual value '--02+13:00' does not match the fixed value constraint '--02+14:00'.
+project/datatypes/temporal/gmonth-element-fixed-across-month	same-month-other-offset	xerces	invalid	same-month-other-offset.xml:1:18: cvc-elt.5.2.2.2.2: The value '--02+13:00' of element 'r' does not match the {value constraint} value '--01Z'.
+project/datatypes/temporal/gmonth-element-fixed-across-month	same-month-other-offset	xmlschema	invalid	line None: must have the fixed value '--02+14:00' (path /r)
+project/datatypes/temporal/gmonth-element-fixed-across-month	same-spelling	dotnet	valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	same-spelling	libxml2	valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	same-spelling	xerces	invalid	same-spelling.xml:1:18: cvc-elt.5.2.2.2.2: The value '--02+14:00' of element 'r' does not match the {value constraint} value '--01Z'.
+project/datatypes/temporal/gmonth-element-fixed-across-month	same-spelling	xmlschema	valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	schema	dotnet	schema-valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	schema	libxml2	schema-valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	schema	xerces	schema-valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	schema	xmlschema	schema-valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	utc-start-of-other-month	dotnet	invalid	utc-start-of-other-month.xml:1:11: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gmonth-element-fixed-across-month	utc-start-of-other-month	libxml2	invalid	utc-start-of-other-month.xml:1: element r: Schemas validity error : Element 'r': The actual value '--01Z' does not match the fixed value constraint '--02+14:00'.
+project/datatypes/temporal/gmonth-element-fixed-across-month	utc-start-of-other-month	xerces	valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	utc-start-of-other-month	xmlschema	invalid	line None: must have the fixed value '--02+14:00' (path /r)
+project/datatypes/temporal/gmonth-element-fixed-across-month	zulu-same-spelling	dotnet	valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	zulu-same-spelling	libxml2	valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	zulu-same-spelling	xerces	valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	zulu-same-spelling	xmlschema	valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	zulu-zero-offset	dotnet	valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	zulu-zero-offset	libxml2	invalid	zulu-zero-offset.xml:1: element z: Schemas validity error : Element 'z': The actual value '--02+00:00' does not match the fixed value constraint '--02Z'.
+project/datatypes/temporal/gmonth-element-fixed-across-month	zulu-zero-offset	xerces	valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	zulu-zero-offset	xmlschema	valid	
 project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	empty	dotnet	valid	
 project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	empty	libxml2	valid	
 project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	empty	xerces	valid	
@@ -17892,6 +17976,86 @@ project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	zulu-zero-of
 project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	zulu-zero-offset	libxml2	invalid	zulu-zero-offset.xml:1: element z: Schemas validity error : Element 'z': The actual value '--01-02+00:00' does not match the fixed value constraint '--01-02Z'.
 project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	zulu-zero-offset	xerces	valid	
 project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	zulu-zero-offset	xmlschema	valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	empty	dotnet	valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	empty	libxml2	valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	empty	xerces	valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	empty	xmlschema	valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	no-timezone	dotnet	invalid	no-timezone.xml:1:10: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gyear-element-fixed-across-year	no-timezone	libxml2	invalid	no-timezone.xml:1: element r: Schemas validity error : Element 'r': The actual value '2000' does not match the fixed value constraint '2001+14:00'.
+project/datatypes/temporal/gyear-element-fixed-across-year	no-timezone	xerces	invalid	no-timezone.xml:1:12: cvc-elt.5.2.2.2.2: The value '2000' of element 'r' does not match the {value constraint} value '2000Z'.
+project/datatypes/temporal/gyear-element-fixed-across-year	no-timezone	xmlschema	invalid	line None: must have the fixed value '2001+14:00' (path /r)
+project/datatypes/temporal/gyear-element-fixed-across-year	other-year-spelling	dotnet	invalid	other-year-spelling.xml:1:16: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gyear-element-fixed-across-year	other-year-spelling	libxml2	invalid	other-year-spelling.xml:1: element r: Schemas validity error : Element 'r': The actual value '2000-10:00' does not match the fixed value constraint '2001+14:00'.
+project/datatypes/temporal/gyear-element-fixed-across-year	other-year-spelling	xerces	invalid	other-year-spelling.xml:1:18: cvc-elt.5.2.2.2.2: The value '2000-10:00' of element 'r' does not match the {value constraint} value '2000Z'.
+project/datatypes/temporal/gyear-element-fixed-across-year	other-year-spelling	xmlschema	invalid	line None: must have the fixed value '2001+14:00' (path /r)
+project/datatypes/temporal/gyear-element-fixed-across-year	same-spelling	dotnet	valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	same-spelling	libxml2	valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	same-spelling	xerces	invalid	same-spelling.xml:1:18: cvc-elt.5.2.2.2.2: The value '2001+14:00' of element 'r' does not match the {value constraint} value '2000Z'.
+project/datatypes/temporal/gyear-element-fixed-across-year	same-spelling	xmlschema	valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	same-year-no-timezone	dotnet	invalid	same-year-no-timezone.xml:1:10: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gyear-element-fixed-across-year	same-year-no-timezone	libxml2	invalid	same-year-no-timezone.xml:1: element r: Schemas validity error : Element 'r': The actual value '2001' does not match the fixed value constraint '2001+14:00'.
+project/datatypes/temporal/gyear-element-fixed-across-year	same-year-no-timezone	xerces	invalid	same-year-no-timezone.xml:1:12: cvc-elt.5.2.2.2.2: The value '2001' of element 'r' does not match the {value constraint} value '2000Z'.
+project/datatypes/temporal/gyear-element-fixed-across-year	same-year-no-timezone	xmlschema	invalid	line None: must have the fixed value '2001+14:00' (path /r)
+project/datatypes/temporal/gyear-element-fixed-across-year	same-year-other-offset	dotnet	invalid	same-year-other-offset.xml:1:16: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gyear-element-fixed-across-year	same-year-other-offset	libxml2	invalid	same-year-other-offset.xml:1: element r: Schemas validity error : Element 'r': The actual value '2001+13:00' does not match the fixed value constraint '2001+14:00'.
+project/datatypes/temporal/gyear-element-fixed-across-year	same-year-other-offset	xerces	invalid	same-year-other-offset.xml:1:18: cvc-elt.5.2.2.2.2: The value '2001+13:00' of element 'r' does not match the {value constraint} value '2000Z'.
+project/datatypes/temporal/gyear-element-fixed-across-year	same-year-other-offset	xmlschema	invalid	line None: must have the fixed value '2001+14:00' (path /r)
+project/datatypes/temporal/gyear-element-fixed-across-year	schema	dotnet	schema-valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	schema	libxml2	schema-valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	schema	xerces	schema-valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	schema	xmlschema	schema-valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	utc-start-of-other-year	dotnet	invalid	utc-start-of-other-year.xml:1:11: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gyear-element-fixed-across-year	utc-start-of-other-year	libxml2	invalid	utc-start-of-other-year.xml:1: element r: Schemas validity error : Element 'r': The actual value '2000Z' does not match the fixed value constraint '2001+14:00'.
+project/datatypes/temporal/gyear-element-fixed-across-year	utc-start-of-other-year	xerces	valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	utc-start-of-other-year	xmlschema	invalid	line None: must have the fixed value '2001+14:00' (path /r)
+project/datatypes/temporal/gyear-element-fixed-across-year	zulu-same-spelling	dotnet	valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	zulu-same-spelling	libxml2	valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	zulu-same-spelling	xerces	valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	zulu-same-spelling	xmlschema	valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	zulu-zero-offset	dotnet	valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	zulu-zero-offset	libxml2	invalid	zulu-zero-offset.xml:1: element z: Schemas validity error : Element 'z': The actual value '2001+00:00' does not match the fixed value constraint '2001Z'.
+project/datatypes/temporal/gyear-element-fixed-across-year	zulu-zero-offset	xerces	valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	zulu-zero-offset	xmlschema	valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	empty	dotnet	valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	empty	libxml2	valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	empty	xerces	valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	empty	xmlschema	valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	no-timezone	dotnet	invalid	no-timezone.xml:1:13: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	no-timezone	libxml2	invalid	no-timezone.xml:1: element r: Schemas validity error : Element 'r': The actual value '2001-01' does not match the fixed value constraint '2001-02+14:00'.
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	no-timezone	xerces	invalid	no-timezone.xml:1:15: cvc-elt.5.2.2.2.2: The value '2001-01' of element 'r' does not match the {value constraint} value '2001-01Z'.
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	no-timezone	xmlschema	invalid	line None: must have the fixed value '2001-02+14:00' (path /r)
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	other-month-spelling	dotnet	invalid	other-month-spelling.xml:1:19: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	other-month-spelling	libxml2	invalid	other-month-spelling.xml:1: element r: Schemas validity error : Element 'r': The actual value '2001-01-10:00' does not match the fixed value constraint '2001-02+14:00'.
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	other-month-spelling	xerces	invalid	other-month-spelling.xml:1:21: cvc-elt.5.2.2.2.2: The value '2001-01-10:00' of element 'r' does not match the {value constraint} value '2001-01Z'.
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	other-month-spelling	xmlschema	invalid	line None: must have the fixed value '2001-02+14:00' (path /r)
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	same-month-no-timezone	dotnet	invalid	same-month-no-timezone.xml:1:13: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	same-month-no-timezone	libxml2	invalid	same-month-no-timezone.xml:1: element r: Schemas validity error : Element 'r': The actual value '2001-02' does not match the fixed value constraint '2001-02+14:00'.
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	same-month-no-timezone	xerces	invalid	same-month-no-timezone.xml:1:15: cvc-elt.5.2.2.2.2: The value '2001-02' of element 'r' does not match the {value constraint} value '2001-01Z'.
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	same-month-no-timezone	xmlschema	invalid	line None: must have the fixed value '2001-02+14:00' (path /r)
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	same-month-other-offset	dotnet	invalid	same-month-other-offset.xml:1:19: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	same-month-other-offset	libxml2	invalid	same-month-other-offset.xml:1: element r: Schemas validity error : Element 'r': The actual value '2001-02+13:00' does not match the fixed value constraint '2001-02+14:00'.
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	same-month-other-offset	xerces	invalid	same-month-other-offset.xml:1:21: cvc-elt.5.2.2.2.2: The value '2001-02+13:00' of element 'r' does not match the {value constraint} value '2001-01Z'.
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	same-month-other-offset	xmlschema	invalid	line None: must have the fixed value '2001-02+14:00' (path /r)
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	same-spelling	dotnet	valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	same-spelling	libxml2	valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	same-spelling	xerces	invalid	same-spelling.xml:1:21: cvc-elt.5.2.2.2.2: The value '2001-02+14:00' of element 'r' does not match the {value constraint} value '2001-01Z'.
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	same-spelling	xmlschema	valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	schema	dotnet	schema-valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	schema	libxml2	schema-valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	schema	xerces	schema-valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	schema	xmlschema	schema-valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	utc-start-of-other-month	dotnet	invalid	utc-start-of-other-month.xml:1:14: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	utc-start-of-other-month	libxml2	invalid	utc-start-of-other-month.xml:1: element r: Schemas validity error : Element 'r': The actual value '2001-01Z' does not match the fixed value constraint '2001-02+14:00'.
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	utc-start-of-other-month	xerces	valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	utc-start-of-other-month	xmlschema	invalid	line None: must have the fixed value '2001-02+14:00' (path /r)
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	zulu-same-spelling	dotnet	valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	zulu-same-spelling	libxml2	valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	zulu-same-spelling	xerces	valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	zulu-same-spelling	xmlschema	valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	zulu-zero-offset	dotnet	valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	zulu-zero-offset	libxml2	invalid	zulu-zero-offset.xml:1: element z: Schemas validity error : Element 'z': The actual value '2001-02+00:00' does not match the fixed value constraint '2001-02Z'.
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	zulu-zero-offset	xerces	valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	zulu-zero-offset	xmlschema	valid	
 project/datatypes/temporal/midnight-year-rollover	first-instant	dotnet	valid	
 project/datatypes/temporal/midnight-year-rollover	first-instant	libxml2	valid	
 project/datatypes/temporal/midnight-year-rollover	first-instant	xerces	valid	
