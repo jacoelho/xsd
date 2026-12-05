@@ -7,9 +7,11 @@ import (
 // checkComplexTypeFinalAllows reports a base complex type whose final blocks
 // derivation, the extension or restriction being compiled.
 func checkComplexTypeFinalAllows(final DerivationMask, derivation derivationKind) error {
-	err := validateComplexTypeFinalAllows(final, derivationKindMask(derivation))
-	if err == nil || isBuildDefect(err) {
-		return compileRuleError(xsderrors.CodeSchemaReference, "", err)
+	if !validComplexFinalMask(final) {
+		return xsderrors.InternalInvariant("complex type final mask contains invalid derivation", nil)
+	}
+	if final&derivationKindMask(derivation) == 0 {
+		return nil
 	}
 	message := "base complex type final blocks restriction"
 	if derivation == derivationKindExtension {
@@ -18,10 +20,10 @@ func checkComplexTypeFinalAllows(final DerivationMask, derivation derivationKind
 	return xsderrors.New(xsderrors.CodeSchemaReference, message, nil)
 }
 
-// checkSimpleBaseComplexExtensionFinalAllows maps runtime final-mask rejection
-// for complex types extending a simple-type base into a schema diagnostic.
+// checkSimpleBaseComplexExtensionFinalAllows reports a simple base type whose
+// final blocks the extension of a complex type with simple content.
 func checkSimpleBaseComplexExtensionFinalAllows(final DerivationMask) error {
-	if err := validateSimpleBaseComplexExtensionFinalAllows(final); err != nil {
+	if final&DerivationExtension != 0 {
 		return xsderrors.New(xsderrors.CodeSchemaReference, "base simple type final blocks extension", nil)
 	}
 	return nil
@@ -90,11 +92,11 @@ func checkSimpleContentRestrictionTextType(
 	return nil
 }
 
-// checkComplexContentMixedDerivationBase maps runtime mixed-base admission into
-// the schema diagnostic for xs:complexContent derivation.
+// checkComplexContentMixedDerivationBase rejects a mixed xs:complexContent
+// derivation from a base that does not admit it.
 func checkComplexContentMixedDerivationBase(base complexTypeMetadata, derivation derivationKind, content complexContentVariety) error {
-	if err := validateComplexContentMixedDerivationBase(base, derivation, content); err != nil {
-		return compileRuleError(xsderrors.CodeSchemaContentModel, "", err)
+	if content.Mixed() && !complexContentMixedDerivationBaseAllowed(base, derivation) {
+		return xsderrors.New(xsderrors.CodeSchemaContentModel, "complexContent mixed derivation requires mixed base", nil)
 	}
 	return nil
 }

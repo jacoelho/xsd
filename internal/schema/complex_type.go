@@ -42,8 +42,7 @@ const (
 	// contentSimple is simple content.
 	contentSimple
 	// contentEmpty is empty complex content. It permits neither character nor
-	// element information items. The zero value remains contentElementOnly so
-	// compiler and test fixtures that use an omitted kind retain their meaning.
+	// element information items.
 	contentEmpty
 )
 
@@ -269,29 +268,6 @@ func complexTypeDerivationBaseID(base TypeID, complexTypeCount int) (complexType
 	return baseID, nil
 }
 
-// validateComplexTypeFinalAllows validates that a complex-type final mask
-// admits one complex derivation step.
-func validateComplexTypeFinalAllows(final, derivation DerivationMask) error {
-	if !validComplexFinalMask(final) {
-		return newBuildDefect("complex type final mask contains invalid derivation")
-	}
-	// DerivationMask is a bitmask; only single complex-derivation bits are valid here.
-	//exhaustive:ignore
-	switch derivation {
-	case DerivationExtension:
-		if final&DerivationExtension != 0 {
-			return errors.New("complex type extension is blocked by base final")
-		}
-	case DerivationRestriction:
-		if final&DerivationRestriction != 0 {
-			return errors.New("complex type restriction is blocked by base final")
-		}
-	default:
-		return newBuildDefect("complex type final derivation is invalid")
-	}
-	return nil
-}
-
 // Extension after restriction must retain the attribute obligations of the
 // ancestor whose base is anyType (cos-ct-extends 1.5). Intermediate restrictions
 // can be discarded by the required two-step reconstruction; their uses are not
@@ -391,6 +367,10 @@ func baseIsUrType(rt *schemaBuild, ct complexTypeMetadata) bool {
 	return ct.Base == complexRef(rt.AnyType)
 }
 
+// validateComplexRestrictionAttributeWildcard decides Derivation Valid
+// (Restriction, Complex) clause 4.3: unless the base is the ur-type, a
+// restriction's attribute wildcard is as strict as its base's.
+// attributeWildcardBuilder.finishRestriction has decided clauses 4.1 and 4.2.
 func validateComplexRestrictionAttributeWildcard(rt *schemaBuild, ct complexTypeMetadata) error {
 	if ct.Derivation != derivationKindRestriction || baseIsUrType(rt, ct) {
 		return nil
@@ -404,24 +384,12 @@ func validateComplexRestrictionAttributeWildcard(rt *schemaBuild, ct complexType
 		return err
 	}
 	base := rt.AttributeUseSets[rt.ComplexTypes[baseID].Attrs]
-	if !validWildcardID(base.Wildcard, len(rt.Wildcards)) {
-		return errors.New("attribute wildcard restriction requires base wildcard")
-	}
-	if !validWildcardID(derivedID, len(rt.Wildcards)) {
+	if !validWildcardID(base.Wildcard, len(rt.Wildcards)) || !validWildcardID(derivedID, len(rt.Wildcards)) {
 		return newBuildDefect("attribute wildcard restriction references invalid wildcard")
 	}
 	// Read only admitted scalars; the cloning lookup would copy namespaces.
 	if rt.Wildcards[derivedID].Process > rt.Wildcards[base.Wildcard].Process {
 		return errors.New("attribute wildcard restriction weakens processContents")
-	}
-	return nil
-}
-
-// validateSimpleBaseComplexExtensionFinalAllows validates the final-mask rule
-// for a complex type extending a simple type through simpleContent.
-func validateSimpleBaseComplexExtensionFinalAllows(final DerivationMask) error {
-	if final&DerivationExtension != 0 {
-		return errors.New("complex type extension is blocked by simple base final")
 	}
 	return nil
 }
@@ -446,13 +414,4 @@ func complexContentMixedDerivationBaseAllowed(base complexTypeMetadata, derivati
 		return true
 	}
 	return derivation == derivationKindExtension && base.ContentKind == contentEmpty
-}
-
-// validateComplexContentMixedDerivationBase validates complexContent mixed
-// derivation admission against the compiled base type.
-func validateComplexContentMixedDerivationBase(base complexTypeMetadata, derivation derivationKind, content complexContentVariety) error {
-	if content.Mixed() && !complexContentMixedDerivationBaseAllowed(base, derivation) {
-		return errors.New("complexContent mixed derivation requires mixed base")
-	}
-	return nil
 }
