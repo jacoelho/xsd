@@ -380,13 +380,12 @@ func (c *compiler) compileComplexContentDerivation(ctx *schemaSetDocument, owner
 	if err != nil {
 		return complexTypeMetadata{}, err
 	}
-	extension := kind == derivationKindExtension
-	if err := checkComplexContentMixedDerivationBase(base, kind, mixedKind); err != nil {
-		return complexTypeMetadata{}, withSchemaCompileLocation(child, err)
-	}
 	ct.Base = complexRef(baseID)
-	if extension {
+	if kind == derivationKindExtension {
 		return c.compileComplexContentExtension(ctx, owner, child, ct, baseID, mixedKind)
+	}
+	if err := checkComplexContentRestrictionMixedBase(base, mixedKind); err != nil {
+		return complexTypeMetadata{}, withSchemaCompileLocation(child, err)
 	}
 	return c.compileComplexContentRestriction(ctx, owner, child, ct, base, mixedKind)
 }
@@ -477,7 +476,9 @@ func extensionExplicitUse(base complexTypeMetadata) modelUse {
 // sequence of the base particle followed by the effective content (3.2.3).
 // use is extensionExplicitUse(base), what effective's model was compiled as,
 // and occurs the occurrence of its particle. The models it creates belong to
-// owner, and at locates the diagnostics of clause 3.2.3.
+// owner. In clause 3.2.3 the base and the effective content are both mixed or
+// both element-only (Derivation Valid (Extension) clause 1.4.3.2.2.1), and at
+// locates the diagnostics of that clause.
 func (c *compiler) extensionContentType(owner complexTypeID, base complexTypeMetadata, effective effectiveContent, use modelUse, occurs occurrence, at *schemaNode) (effectiveContent, error) {
 	switch {
 	case effective.variety == contentEmpty:
@@ -489,6 +490,9 @@ func (c *compiler) extensionContentType(owner complexTypeID, base complexTypeMet
 	}
 	if base.ContentKind.Mixed() && !effective.variety.Mixed() {
 		return effectiveContent{}, withSchemaCompileLocation(at, xsderrors.New(xsderrors.CodeSchemaContentModel, "complexContent extension cannot drop mixed base content", nil))
+	}
+	if !base.ContentKind.Mixed() && effective.variety.Mixed() {
+		return effectiveContent{}, withSchemaCompileLocation(at, xsderrors.New(xsderrors.CodeSchemaContentModel, "complexContent mixed derivation requires mixed base", nil))
 	}
 	if err := validateExtensionSequenceTerms(&c.rt, base.Content, effective); err != nil {
 		return effectiveContent{}, withSchemaCompileLocation(at, err)

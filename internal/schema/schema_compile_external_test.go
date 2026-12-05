@@ -206,6 +206,36 @@ func TestSchemaCompileErrorsIncludeLocation(t *testing.T) {
     </xs:restriction>
   </xs:simpleType>
 </xs:schema>`, code: xsderrors.CodeSchemaFacet, line: 3, column: 3, messageContains: "whiteSpace"},
+		{name: "mixed extension of an element-only base is located at its content", schema: `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:complexType name="Base"><xs:sequence><xs:element name="b"/></xs:sequence></xs:complexType>
+  <xs:complexType name="Derived">
+    <xs:complexContent mixed="true">
+      <xs:extension base="Base">
+        <xs:sequence><xs:element name="e"/></xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+</xs:schema>`, code: xsderrors.CodeSchemaContentModel, line: 6, column: 9, messageContains: "requires mixed base"},
+		{name: "element-only extension of a mixed base is located at its content", schema: `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:complexType name="Base" mixed="true"><xs:sequence><xs:element name="b"/></xs:sequence></xs:complexType>
+  <xs:complexType name="Derived">
+    <xs:complexContent>
+      <xs:extension base="Base">
+        <xs:sequence><xs:element name="e"/></xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+</xs:schema>`, code: xsderrors.CodeSchemaContentModel, line: 6, column: 9, messageContains: "cannot drop mixed base content"},
+		{name: "mixed restriction of an element-only base is located at the restriction", schema: `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:complexType name="Base"><xs:sequence><xs:element name="b"/></xs:sequence></xs:complexType>
+  <xs:complexType name="Derived">
+    <xs:complexContent mixed="true">
+      <xs:restriction base="Base">
+        <xs:sequence><xs:element name="b"/></xs:sequence>
+      </xs:restriction>
+    </xs:complexContent>
+  </xs:complexType>
+</xs:schema>`, code: xsderrors.CodeSchemaContentModel, line: 5, column: 7, messageContains: "requires mixed base"},
 		{name: "simple restriction bound pair is located at the facet that completes it", schema: `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="Limited">
     <xs:restriction base="xs:decimal">
