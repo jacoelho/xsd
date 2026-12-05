@@ -24,6 +24,9 @@ func describeWildcard[N interface{ Namespace(id namespaceID) string }](names N, 
 		for i, id := range e.namespaces {
 			namespaces[i] = names.Namespace(id)
 		}
+		if len(namespaces) == 0 {
+			return "no element"
+		}
 		if len(namespaces) == 1 && namespaces[0] == "" && !e.moreNamespaces {
 			return "an element with no namespace"
 		}
