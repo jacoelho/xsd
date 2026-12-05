@@ -289,7 +289,7 @@ func hasXMLWhitespaceBytes(raw []byte) bool {
 func prepareRawValuePlans(p *Program, t *typeDef) {
 	var item *typeDef
 	if t.listItem != NoType {
-		item, _ = p.typeDef(t.listItem)
+		item = p.recordedTypeDef(t.listItem)
 	}
 	prepareRawValuePlan(t, item)
 }
@@ -468,6 +468,5 @@ func (p *Program) readsBorrowedText(t *typeDef) bool {
 	if t.variety != Union {
 		return scansBorrowedText(t)
 	}
-	first, ok := p.typeDef(t.union[0])
-	return ok && probesBorrowedText(t) && first.inputs.BorrowedText
+	return probesBorrowedText(t) && p.recordedTypeDef(t.union[0]).inputs.BorrowedText
 }

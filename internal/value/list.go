@@ -80,7 +80,7 @@ func (p *Program) newListValueBuilder(id TypeID, t *typeDef, normalized string, 
 		enumerated: p.namespaces,
 		admitting:  options.admitting,
 	}
-	if item, ok := p.typeDef(t.listItem); ok && item.variety == Atomic {
+	if item := p.recordedTypeDef(t.listItem); item.variety == Atomic {
 		b.canonicalProjection = item.carriers
 	} else {
 		b.collectItemIDs = t.carriers != 0
