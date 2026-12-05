@@ -286,7 +286,7 @@ func expectedNameLen(first byte, window []byte, expected lexicalName) (int, bool
 			rest, ok = trimSpelling(rest, tail)
 		}
 	}
-	if !ok || len(rest) == 0 || nameByteClasses[rest[0]]&nameByteTerminator == 0 {
+	if !ok || len(rest) == 0 || nameByteClasses[rest[0]]&nameByteDelimiter == 0 {
 		return 0, false
 	}
 	return len(window) - len(rest), true

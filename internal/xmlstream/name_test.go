@@ -331,7 +331,9 @@ func TestParserQNameAdmissionAcrossRefills(t *testing.T) {
 	}
 }
 
-func TestParserInvalidQNameFailurePrecedence(t *testing.T) {
+// A first byte that cannot start a name is the name's verdict, so it wins over
+// a token limit the rest of the name would exceed and over a later read failure.
+func TestParserInvalidFirstNameByteFailurePrecedence(t *testing.T) {
 	for _, limit := range []int64{3, 4} {
 		var parser parserTestHarness
 		if err := parser.reset(strings.NewReader("<r>pad<1abc/>"), Config{Limits: Limits{MaxTokenBytes: limit}}); err != nil {
@@ -342,13 +344,8 @@ func TestParserInvalidQNameFailurePrecedence(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		_, err := parser.next()
-		if limit == 3 {
-			if !isLimit(err, LimitTokenBytes) {
-				t.Fatalf("insufficient allowance: %v", err)
-			}
-		} else if err == nil || err.Error() != "invalid XML qualified name" {
-			t.Fatalf("exact allowance: %v", err)
+		if _, err := parser.next(); err == nil || err.Error() != "invalid XML qualified name" {
+			t.Fatalf("limit %d: %v", limit, err)
 		}
 		parser.detach()
 	}
@@ -362,19 +359,42 @@ func TestParserInvalidQNameFailurePrecedence(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := parser.next(); !errors.Is(err, readErr) {
+	if _, err := parser.next(); err == nil || err.Error() != "invalid XML qualified name" {
 		t.Fatalf("source failure: %v", err)
 	}
 	parser.detach()
 }
 
-// A name whose invalid byte follows valid ones still lets a token limit or a
-// read failure before its terminator win over the syntax error.
+// A name whose invalid byte follows valid ones fails at the first failure in
+// byte order. A byte that cannot continue any name is decided where it is, so
+// only a token limit on the valid bytes before it wins over the syntax error.
+// A misplaced colon or a non-ASCII byte is decided by the whole name, so a token
+// limit or a read failure before the name's terminator wins.
 func TestParserLaterInvalidQNameFailurePrecedence(t *testing.T) {
 	readErr := errors.New("invalid QName source failed")
-	for _, name := range []string{"ab@cd", "a:b:c", "p:l:", "a-:1", "ab\xffc"} {
+	for _, test := range []struct {
+		name string
+		// charged is the number of name bytes charged before the verdict.
+		charged int
+		// decidedInside reports that the verdict comes before the name's end.
+		decidedInside bool
+	}{
+		{name: "abcd@ef", charged: 4, decidedInside: true},
+		{name: "a:b:c", charged: 5},
+		{name: "p:l:", charged: 4},
+		{name: "a-:1", charged: 4},
+		{name: "ab\xffc", charged: 4},
+	} {
+		name := test.name
 		document := "<r>pad<" + name + "/>"
 		truncated := "<r>pad<" + name
+		isSyntax := func(err error) bool { return err != nil && err.Error() == "invalid XML qualified name" }
+		readFailure, eofFailure := func(err error) bool { return errors.Is(err, readErr) }, func(err error) bool {
+			return err != nil && err.Error() == "unexpected EOF in XML name"
+		}
+		if test.decidedInside {
+			readFailure, eofFailure = isSyntax, isSyntax
+		}
 		for _, cut := range []int{0, len("<r>pad<") + len(name)/2} {
 			split := func(input string, err error) io.Reader {
 				if cut == 0 {
@@ -382,23 +402,19 @@ func TestParserLaterInvalidQNameFailurePrecedence(t *testing.T) {
 				}
 				return &scriptedReader{reads: []scriptedRead{{data: []byte(input[:cut])}, {data: []byte(input[cut:]), err: err}}}
 			}
-			for _, test := range []struct {
+			for _, outcome := range []struct {
 				input  io.Reader
 				limit  int64
 				check  func(error) bool
 				expect string
 			}{
-				{input: split(document, nil), limit: int64(len(name) - 1), check: func(err error) bool { return isLimit(err, LimitTokenBytes) }, expect: "token limit"},
-				{input: split(document, nil), limit: int64(len(name)), check: func(err error) bool {
-					return err != nil && err.Error() == "invalid XML qualified name"
-				}, expect: "invalid XML qualified name"},
-				{input: split(truncated, readErr), check: func(err error) bool { return errors.Is(err, readErr) }, expect: "read error"},
-				{input: split(truncated, io.EOF), check: func(err error) bool {
-					return err != nil && err.Error() == "unexpected EOF in XML name"
-				}, expect: "unexpected EOF in XML name"},
+				{input: split(document, nil), limit: int64(test.charged - 1), check: func(err error) bool { return isLimit(err, LimitTokenBytes) }, expect: "token limit"},
+				{input: split(document, nil), limit: int64(test.charged), check: isSyntax, expect: "invalid XML qualified name"},
+				{input: split(truncated, readErr), check: readFailure, expect: "read verdict"},
+				{input: split(truncated, io.EOF), check: eofFailure, expect: "EOF verdict"},
 			} {
 				var parser parserTestHarness
-				if err := parser.reset(test.input, Config{Limits: Limits{MaxTokenBytes: test.limit}}); err != nil {
+				if err := parser.reset(outcome.input, Config{Limits: Limits{MaxTokenBytes: outcome.limit}}); err != nil {
 					t.Fatal(err)
 				}
 				for range 2 {
@@ -406,8 +422,8 @@ func TestParserLaterInvalidQNameFailurePrecedence(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				if _, err := parser.next(); !test.check(err) {
-					t.Fatalf("name %q cut %d: error = %v, want %s", name, cut, err, test.expect)
+				if _, err := parser.next(); !outcome.check(err) {
+					t.Fatalf("name %q cut %d: error = %v, want %s", name, cut, err, outcome.expect)
 				}
 				parser.detach()
 			}

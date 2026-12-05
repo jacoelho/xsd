@@ -22,15 +22,17 @@ func TestNameByteClassesMatchNameRules(t *testing.T) {
 	isChar := func(b byte) bool { return nameByteClasses[b]&nameByteChar != 0 }
 	isColon := func(b byte) bool { return nameByteClasses[b]&nameByteColon != 0 }
 	isTerminator := func(b byte) bool { return nameByteClasses[b]&nameByteTerminator != 0 }
+	isDelimiter := func(b byte) bool { return nameByteClasses[b]&nameByteDelimiter != 0 }
 	for i := range 256 {
 		b := byte(i)
 		letter := 'A' <= b && b <= 'Z' || 'a' <= b && b <= 'z'
 		wantStart := letter || b == '_'
 		wantChar := wantStart || b == '-' || b == '.' || '0' <= b && b <= '9'
 		wantColon := b == ':'
-		wantTerminator := strings.IndexByte(" \t\n\r/>=", b) >= 0
+		wantDelimiter := strings.IndexByte(" \t\n\r/>=", b) >= 0
+		wantTerminator := !wantChar && !wantColon
 		if b >= 0x80 {
-			wantStart, wantChar, wantColon, wantTerminator = false, false, false, false
+			wantStart, wantChar, wantColon, wantTerminator, wantDelimiter = false, false, false, false, false
 		}
 		if got := isStart(b); got != wantStart {
 			t.Errorf("byte %#02x start = %v, want %v", b, got, wantStart)
@@ -43,6 +45,9 @@ func TestNameByteClassesMatchNameRules(t *testing.T) {
 		}
 		if got := isTerminator(b); got != wantTerminator {
 			t.Errorf("byte %#02x terminator = %v, want %v", b, got, wantTerminator)
+		}
+		if got := isDelimiter(b); got != wantDelimiter {
+			t.Errorf("byte %#02x delimiter = %v, want %v", b, got, wantDelimiter)
 		}
 	}
 }

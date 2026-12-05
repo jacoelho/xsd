@@ -33,26 +33,35 @@ func TestParserNameOutcomeIndependentOfDelivery(t *testing.T) {
 }
 
 // At the element position the name is the token's only charged bytes, so a
-// nonzero allowance one byte short reports the token limit and an exact allowance
-// reaches the syntax verdict, whether the terminator is in the first window,
-// the next one, or is the first byte of a refill.
+// nonzero allowance one byte short of the bytes charged before the verdict
+// reports the token limit and an exact allowance reaches the verdict, whether
+// the terminator is in the first window, the next one, or is the first byte of
+// a refill.
 func TestParserWindowNameLimitPrecedence(t *testing.T) {
 	for _, test := range []struct {
 		name  string
 		valid bool
+		// charged is the number of name bytes charged before the verdict; zero
+		// means the whole name.
+		charged int
 	}{
-		{"e", true}, {"ab", true}, {"p:l", true}, {"π:名", true},
-		{"é", true}, {"·a", false}, {"1bc", false}, {"a:b:c", false}, {"a:", false}, {"1", false}, {"-", false},
+		{name: "e", valid: true}, {name: "ab", valid: true}, {name: "p:l", valid: true}, {name: "π:名", valid: true},
+		{name: "é", valid: true}, {name: "·a"}, {name: "1bc", charged: 1}, {name: "a:b:c"}, {name: "a:"},
+		{name: "1", charged: 1}, {name: "-", charged: 1}, {name: "ab@c", charged: 2},
 	} {
 		document := "<r><" + test.name + "/>"
+		charged := test.charged
+		if charged == 0 {
+			charged = len(test.name)
+		}
 		for _, reads := range deliveries(document) {
-			for _, limit := range []int64{int64(len(test.name)) - 1, int64(len(test.name))} {
+			for _, limit := range []int64{int64(charged) - 1, int64(charged)} {
 				if limit == 0 {
 					continue // Zero disables the limit.
 				}
 				got := parserOutcome(t, reads, Config{Limits: Limits{MaxTokenBytes: limit}})
 				want := "start r|error " + errXMLTokenLimit.Error()
-				if limit == int64(len(test.name)) {
+				if limit == int64(charged) {
 					want = "start r|error invalid XML qualified name"
 					if test.valid {
 						want = "start r|start " + test.name + "|end " + test.name
