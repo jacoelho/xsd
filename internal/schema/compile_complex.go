@@ -476,9 +476,8 @@ func extensionExplicitUse(base complexTypeMetadata) modelUse {
 // sequence of the base particle followed by the effective content (3.2.3).
 // use is extensionExplicitUse(base), what effective's model was compiled as,
 // and occurs the occurrence of its particle. The models it creates belong to
-// owner. In clause 3.2.3 the base and the effective content are both mixed or
-// both element-only (Derivation Valid (Extension) clause 1.4.3.2.2.1), and at
-// locates the diagnostics of that clause.
+// owner, and at locates the diagnostics of clause 3.2.3, which is where
+// checkComplexContentExtensionMixed applies.
 func (c *compiler) extensionContentType(owner complexTypeID, base complexTypeMetadata, effective effectiveContent, use modelUse, occurs occurrence, at *schemaNode) (effectiveContent, error) {
 	switch {
 	case effective.variety == contentEmpty:
@@ -488,11 +487,8 @@ func (c *compiler) extensionContentType(owner complexTypeID, base complexTypeMet
 	case use == modelRoot:
 		return effective, nil
 	}
-	if base.ContentKind.Mixed() && !effective.variety.Mixed() {
-		return effectiveContent{}, withSchemaCompileLocation(at, xsderrors.New(xsderrors.CodeSchemaContentModel, "complexContent extension cannot drop mixed base content", nil))
-	}
-	if !base.ContentKind.Mixed() && effective.variety.Mixed() {
-		return effectiveContent{}, withSchemaCompileLocation(at, xsderrors.New(xsderrors.CodeSchemaContentModel, "complexContent mixed derivation requires mixed base", nil))
+	if err := checkComplexContentExtensionMixed(base.ContentKind, effective.variety); err != nil {
+		return effectiveContent{}, withSchemaCompileLocation(at, err)
 	}
 	if err := validateExtensionSequenceTerms(&c.rt, base.Content, effective); err != nil {
 		return effectiveContent{}, withSchemaCompileLocation(at, err)

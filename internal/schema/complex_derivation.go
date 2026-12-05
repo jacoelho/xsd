@@ -86,10 +86,22 @@ func checkSimpleContentRestrictionTextType(
 	return nil
 }
 
+// checkComplexContentExtensionMixed rejects an extension whose base content
+// and effective content are not both mixed or both element-only (Derivation
+// Valid (Extension) clause 1.4.3.2.2.1).
+func checkComplexContentExtensionMixed(base, effective complexContentVariety) error {
+	switch {
+	case base.Mixed() && !effective.Mixed():
+		return xsderrors.New(xsderrors.CodeSchemaContentModel, "complexContent extension cannot drop mixed base content", nil)
+	case !base.Mixed() && effective.Mixed():
+		return xsderrors.New(xsderrors.CodeSchemaContentModel, "complexContent mixed derivation requires mixed base", nil)
+	}
+	return nil
+}
+
 // checkComplexContentRestrictionMixedBase rejects a mixed xs:complexContent
 // restriction of a base that is not mixed (Derivation Valid (Restriction,
-// Complex) clause 5.4.1.1). extensionContentType decides the mixed rule of an
-// extension.
+// Complex) clause 5.4.1.1).
 func checkComplexContentRestrictionMixedBase(base complexTypeMetadata, content complexContentVariety) error {
 	if content.Mixed() && !base.ContentKind.Mixed() {
 		return xsderrors.New(xsderrors.CodeSchemaContentModel, "complexContent mixed derivation requires mixed base", nil)
