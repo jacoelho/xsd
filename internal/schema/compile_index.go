@@ -64,7 +64,7 @@ func (c *compiler) indexNamedTopLevelSchemaChild(child *schemaNode, q QName, com
 	case vocab.XSDElemAttributeGroup:
 		return withSchemaCompileLocation(child, addSchemaComponent(&c.rt.Names, c.attributeGroupComponents, q, component))
 	}
-	return nil
+	return withSchemaCompileLocation(child, xsderrors.InternalInvariant("named top-level schema component has no symbol space", nil))
 }
 
 // indexType runs before any declaration is compiled, so a name GlobalTypes
