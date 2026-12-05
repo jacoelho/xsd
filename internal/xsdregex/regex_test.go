@@ -311,6 +311,41 @@ func TestCountedRepeatIsNotExpanded(t *testing.T) {
 	}
 }
 
+func TestParsedConcatenationsAndAlternationsHoldTwoOrMoreNodes(t *testing.T) {
+	t.Parallel()
+	for _, source := range []string{
+		"", "()", "(())", "(|)", "a|", "|a", "a()b", "(a)", "((a)b)c", "a(b(c|d))", "(a|(b|c))|d",
+		"a{0}b", "a{0}|b", "(a{0})*", "(()|())+", "(a|)?", "((ab))*", "((a|b)c){2,3}",
+	} {
+		p := newParser([]rune(source), fixedCompileLimits)
+		root, err := p.parse()
+		if err != nil {
+			t.Fatalf("%q: %v", source, err)
+		}
+		pending := []*node{root}
+		for len(pending) != 0 {
+			current := pending[len(pending)-1]
+			pending = pending[:len(pending)-1]
+			switch current.kind {
+			case nodeConcat, nodeAlt:
+				if len(current.children) < 2 || current.body != nil {
+					t.Fatalf("%q: kind %d node holds %d children and body %v, want two or more children and no body", source, current.kind, len(current.children), current.body)
+				}
+				pending = append(pending, current.children...)
+			case nodeRepeat:
+				if current.body == nil || current.children != nil {
+					t.Fatalf("%q: repeat holds body %v and %d children, want a body and no children", source, current.body, len(current.children))
+				}
+				pending = append(pending, current.body)
+			case nodeEmpty, nodeSet:
+				if current.body != nil || current.children != nil {
+					t.Fatalf("%q: leaf of kind %d holds descendants", source, current.kind)
+				}
+			}
+		}
+	}
+}
+
 func TestExactMaxUint64RepeatIsNotTheUnboundedForm(t *testing.T) {
 	t.Parallel()
 	parseRepeat := func(t *testing.T, source string) *node {
@@ -334,11 +369,11 @@ func TestExactMaxUint64RepeatIsNotTheUnboundedForm(t *testing.T) {
 		t.Fatalf("open max repeat = (%d, unbounded=%v), want max uint64 and unbounded", open.max, open.unbounded)
 	}
 	child := &node{kind: nodeSet, set: singletonSet('a')}
-	exactNode := &node{kind: nodeRepeat, children: []*node{child}, min: 1, max: maxRepeat}
+	exactNode := &node{kind: nodeRepeat, body: child, min: 1, max: maxRepeat}
 	if _, err := compileNFA(exactNode, newRepeatPlan(exactNode, 0), compileLimits{states: 3}); !IsLimit(err) {
 		t.Fatalf("exact max repeat compilation error = %v, want limit", err)
 	}
-	openNode := &node{kind: nodeRepeat, children: []*node{child}, min: 1, max: maxRepeat, unbounded: true}
+	openNode := &node{kind: nodeRepeat, body: child, min: 1, max: maxRepeat, unbounded: true}
 	if _, err := compileNFA(openNode, newRepeatPlan(openNode, 0), compileLimits{states: 4}); err != nil {
 		t.Fatalf("unbounded repeat compilation error = %v", err)
 	}

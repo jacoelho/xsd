@@ -3,6 +3,7 @@ package xsdregex
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -135,6 +136,53 @@ func TestMachineLargerThanItsPlanAdmitsIsAnInternalError(t *testing.T) {
 	}
 	if _, err := compileNFA(root, understated, limits); !IsInternal(err) {
 		t.Errorf("compileNFA of 41 states admitted as %d error = %v, want internal", understated.unrolled, err)
+	}
+}
+
+func TestMachineWithATransitionToNoStateIsAnInternalError(t *testing.T) {
+	t.Parallel()
+	valid := []instruction{
+		{kind: instructionSplit, out: 1, out1: 2},
+		{kind: instructionSet, set: singletonSet('a'), out: 3, out1: -1},
+		{kind: instructionCountHead, out: 1, out1: 3},
+		{kind: instructionJump, out: 4, out1: -1},
+		{kind: instructionAccept, out: -1, out1: -1},
+	}
+	if err := checkTransitions(valid); err != nil {
+		t.Fatalf("valid machine error = %v", err)
+	}
+	for name, corrupt := range map[string]func(states []instruction){
+		"split out below zero":          func(states []instruction) { states[0].out = -1 },
+		"split out1 past the end":       func(states []instruction) { states[0].out1 = len(states) },
+		"set out below zero":            func(states []instruction) { states[1].out = -3 },
+		"counter head out past the end": func(states []instruction) { states[2].out = len(states) },
+		"counter head out1 below zero":  func(states []instruction) { states[2].out1 = -1 },
+		"jump out past the end":         func(states []instruction) { states[3].out = len(states) },
+		"unknown instruction":           func(states []instruction) { states[4].kind = 0 },
+	} {
+		states := slices.Clone(valid)
+		corrupt(states)
+		if err := checkTransitions(states); !IsInternal(err) {
+			t.Errorf("%s: error = %v, want internal", name, err)
+		}
+	}
+}
+
+func TestCounterFreeMachineOfAtMost64StatesRunsOnBitsets(t *testing.T) {
+	t.Parallel()
+	var sources []string
+	for _, body := range repeatLanguageBodies {
+		sources = append(sources, repeatLanguageSources(body)...)
+	}
+	for _, source := range sources {
+		pattern := mustCompileWithoutDFA(t, source)
+		if pattern.mode == modeLinear {
+			continue
+		}
+		wantBitset := pattern.counted == nil && len(pattern.states) <= compactStateLimit
+		if got := pattern.mode == modeBitset; got != wantBitset {
+			t.Errorf("%q: %d states, counters %t: bitset runner %t, want %t", source, len(pattern.states), pattern.counted != nil, got, wantBitset)
+		}
 	}
 }
 

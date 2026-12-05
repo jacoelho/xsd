@@ -153,11 +153,10 @@ var fixedCompileLimits = compileLimits{
 // names one text, which a comparison matches; DFA for
 // any other pattern whose deterministic automaton fits the DFA bounds of
 // compileLimits; linear for a remaining pattern linearAtoms accepts; bitset
-// for a remaining NFA of at most 64 states whose closures precompute; general
-// for the rest. A machine with a counter is always general, because the bitset
-// runner holds no counts. General is also the mode of an NFA of at most 64
-// states whose closure precomputation fails; it computes closures on demand.
-// The zero value is general, which rejects a Pattern with no states.
+// for a remaining NFA of at most 64 states; general for the rest, which
+// computes closures on demand. A machine with a counter is always general,
+// because the bitset runner holds no counts. The zero value is general, which
+// rejects a Pattern with no states.
 type runnerMode uint8
 
 const (

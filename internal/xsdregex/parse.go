@@ -17,8 +17,11 @@ const (
 )
 
 type node struct {
-	set rangeSet
-	// children holds exactly one node for a repeat, which only repeat builds.
+	// body is the node a repeat repeats.
+	body *node
+	set  rangeSet
+	// children holds the two or more nodes of a concatenation or alternation:
+	// concat and alt return a lone node itself.
 	children  []*node
 	min       uint64
 	max       uint64
@@ -77,13 +80,17 @@ func (p *parser) parse() (*node, error) {
 // compiler emits the splits of an alternation in child order, so the states
 // and the match work of a pattern would depend on its redundant groups.
 func splice(current *node) {
-	if current.kind == nodeConcat || current.kind == nodeAlt {
+	switch current.kind {
+	case nodeConcat, nodeAlt:
 		if width := splicedWidth(current); width != len(current.children) {
 			current.children = appendSpliced(make([]*node, 0, width), current)
 		}
-	}
-	for _, child := range current.children {
-		splice(child)
+		for _, child := range current.children {
+			splice(child)
+		}
+	case nodeRepeat:
+		splice(current.body)
+	case nodeEmpty, nodeSet:
 	}
 }
 
@@ -773,7 +780,7 @@ func (p *parser) setNode(set rangeSet) (*node, error) {
 			}
 		}
 	}
-	return p.newNode(nodeSet, set, nil, 0, 0)
+	return p.newNode(node{kind: nodeSet, set: set})
 }
 
 // concat concatenates the pieces of one branch, leaving out the empty ones.
@@ -790,7 +797,7 @@ func (p *parser) concat(pieces []*node) (*node, error) {
 	}
 	switch count {
 	case 0:
-		return p.newNode(nodeEmpty, rangeSet{}, nil, 0, 0)
+		return p.newNode(node{kind: nodeEmpty})
 	case 1:
 		return only, nil
 	}
@@ -803,10 +810,12 @@ func (p *parser) concat(pieces []*node) (*node, error) {
 	return p.join(nodeConcat, kept)
 }
 
-// alt alternates the branches of one regular expression, of which there is at
-// least one.
+// alt alternates the branches of one regular expression.
 func (p *parser) alt(branches []*node) (*node, error) {
-	if len(branches) == 1 {
+	switch len(branches) {
+	case 0:
+		return p.newNode(node{kind: nodeEmpty})
+	case 1:
 		return branches[0], nil
 	}
 	kept := make([]*node, len(branches))
@@ -814,7 +823,8 @@ func (p *parser) alt(branches []*node) (*node, error) {
 	return p.join(nodeAlt, kept)
 }
 
-// join builds the concatenation or alternation of children, which it keeps.
+// join builds the concatenation or alternation of two or more children,
+// which it keeps.
 // A child of the same kind stays nested until splice, so a group costs its
 // own length here and not the length of what it holds.
 func (p *parser) join(kind nodeKind, children []*node) (*node, error) {
@@ -824,35 +834,29 @@ func (p *parser) join(kind nodeKind, children []*node) (*node, error) {
 			break
 		}
 	}
-	return p.newNode(kind, rangeSet{}, children, 0, 0)
+	return p.newNode(node{kind: kind, children: children})
 }
 
 func (p *parser) repeat(child *node, minRepeat, maxRepeat uint64, unbounded bool) (*node, error) {
 	if maxRepeat == 0 || child.kind == nodeEmpty {
-		return p.newNode(nodeEmpty, rangeSet{}, nil, 0, 0)
+		return p.newNode(node{kind: nodeEmpty})
 	}
 	if minRepeat == 1 && maxRepeat == 1 {
 		return child, nil
 	}
-	repeat, err := p.newNode(nodeRepeat, rangeSet{}, nil, minRepeat, maxRepeat)
-	if err != nil {
-		return nil, err
-	}
-	repeat.children = []*node{child}
-	repeat.unbounded = unbounded
-	return repeat, nil
+	return p.newNode(node{kind: nodeRepeat, body: child, min: minRepeat, max: maxRepeat, unbounded: unbounded})
 }
 
 // newNode admits every AST node before allocating it, including nodes that
 // splice later dissolves, so the node limit bounds the nodes the parser
 // allocates; setSteps bounds what its classes allocate. A failed admission
 // stops parsing at the current rune offset.
-func (p *parser) newNode(kind nodeKind, set rangeSet, children []*node, minRepeat, maxRepeat uint64) (*node, error) {
+func (p *parser) newNode(admitted node) (*node, error) {
 	if p.nodes >= p.limits.nodes {
 		return nil, p.limit("compiled node count exceeds limit")
 	}
 	p.nodes++
-	return &node{kind: kind, set: set, children: children, min: minRepeat, max: maxRepeat}, nil
+	return &admitted, nil
 }
 
 func (p *parser) take(want rune) bool {

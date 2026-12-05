@@ -56,11 +56,11 @@ func (c *linearCollector) visitConcat(children []*node) bool {
 }
 
 func (c *linearCollector) visitRepeat(current *node) bool {
-	if current.children[0].kind != nodeSet {
+	if current.body.kind != nodeSet {
 		return false
 	}
 	c.atoms = append(c.atoms, linearAtom{
-		set:       current.children[0].set,
+		set:       current.body.set,
 		min:       current.min,
 		max:       current.max,
 		unbounded: current.unbounded,

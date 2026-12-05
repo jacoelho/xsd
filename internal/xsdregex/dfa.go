@@ -193,16 +193,14 @@ func (b *dfaBuilder) closure(dst []uint32, pc int) ([]uint32, bool) {
 	for len(b.stack) != 0 {
 		current := b.stack[len(b.stack)-1]
 		b.stack = b.stack[:len(b.stack)-1]
-		if current < 0 || current >= len(b.states) || !b.budget.spend(1) {
+		if !b.budget.spend(1) {
 			return nil, false
 		}
 		if b.seen[current] == b.mark {
 			continue
 		}
 		b.seen[current] = b.mark
-		if !walkEpsilonState(b.states[current], current, &b.stack, &dst) {
-			return nil, false
-		}
+		walkEpsilonState(b.states[current], current, &b.stack, &dst)
 	}
 	return dst, true
 }
