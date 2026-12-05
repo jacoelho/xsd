@@ -514,7 +514,6 @@ func (rt *Schema) matchPublishedDirectParticle(p compiledParticleRead, in Conten
 		return rt.matchPublishedWildcardParticle(rt.program.Wildcards[p.Wildcard], in)
 	case particleModel:
 		return invalidContentMatch()
-	default:
 	}
 	return invalidContentMatch()
 }

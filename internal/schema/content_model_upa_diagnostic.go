@@ -1,6 +1,7 @@
 package schema
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 
@@ -130,7 +131,7 @@ func upaWildcardOverlapSuffix(names *nameTable, a, b wildcardComponent) string {
 	var first string
 	for _, ns := range finite.Namespaces {
 		uri := names.Namespace(ns)
-		if wildcardAllowsNamespace(other, ns) && (!found || compareNamespaceURI(uri, first) < 0) {
+		if wildcardAllowsNamespace(other, ns) && (!found || cmp.Compare(uri, first) < 0) {
 			first, found = uri, true
 		}
 	}

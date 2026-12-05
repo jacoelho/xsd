@@ -142,7 +142,6 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 	"internal/schema: addNotation":                {},
 	"internal/schema: addSchemaComponent":         {},
 	"internal/schema: checkReferenceNamespace":    {reads: map[string]int{"compares text": 1, "hashes text": 1}, callerPays: true},
-	"internal/schema: compareNamespaceURI":        {reads: map[string]int{"hands text to cmp.Compare": 1}, callerPays: true},
 	"internal/schema: compareQNameText":           {reads: map[string]int{"calls internal/schema: nameTable.compareNamespaces": 1}, callerPays: true},
 	"internal/schema: compareUPAParticles": {
 		reads:   map[string]int{"calls internal/schema: compareQNameText": 1, "hands text to strings.Compare": 1},
@@ -219,7 +218,7 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 	"internal/schema: nameTable.Format":            {reads: map[string]int{"hands text to internal/diagnostictext.ExpandedName": 1}, callerPays: true},
 	"internal/schema: nameTable.LookupNamespace":   {reads: map[string]int{"hashes text": 1}, callerPays: true},
 	"internal/schema: nameTable.LookupQName":       {reads: map[string]int{"calls internal/schema: nameTable.LookupNamespace": 1}, callerPays: true},
-	"internal/schema: nameTable.compareNamespaces": {reads: map[string]int{"calls internal/schema: compareNamespaceURI": 1}, callerPays: true},
+	"internal/schema: nameTable.compareNamespaces": {reads: map[string]int{"hands text to cmp.Compare": 1}, callerPays: true},
 	"internal/schema: nameTable.namespaceRanks": {
 		reads:   map[string]int{"calls internal/schema: nameTable.compareNamespaces": 1},
 		callers: []string{"internal/schema: buildSubstitutionTable"},
@@ -241,7 +240,7 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 		paid:    textPublication,
 	},
 	"internal/schema: newNameReadView": {
-		reads:   map[string]int{"calls internal/schema: compareNamespaceURI": 1},
+		reads:   map[string]int{"hands text to cmp.Compare": 1},
 		callers: []string{"internal/schema: newSchemaProgram"},
 		paid:    "sorts the interned namespace names once when the names are published, to rank them",
 	},
@@ -271,7 +270,7 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 	"internal/schema: upaPairText":                        {reads: map[string]int{"calls internal/schema: upaParticleText": 2, "hands text to fmt.Sprintf": 2}, callerPays: true},
 	"internal/schema: upaParticleText":                    {reads: map[string]int{"calls internal/schema: describeWildcard": 1, "calls internal/schema: nameTable.Format": 1, "hands text to fmt.Sprintf": 1}, callerPays: true},
 	"internal/schema: upaViolation":                       {},
-	"internal/schema: upaWildcardOverlapSuffix":           {reads: map[string]int{"calls internal/schema: compareNamespaceURI": 1, "concatenates text": 1, "hands text to internal/diagnostictext.Quote": 1}, callerPays: true},
+	"internal/schema: upaWildcardOverlapSuffix":           {reads: map[string]int{"hands text to cmp.Compare": 1, "concatenates text": 1, "hands text to internal/diagnostictext.Quote": 1}, callerPays: true},
 	"internal/schema: validateRetainedAncestorAttributes": {
 		reads:   map[string]int{"calls internal/schema: schemaBuild.formatName": 1, "hands text to fmt.Sprintf": 1},
 		callers: []string{"internal/schema: validateComplexExtensionAttributeAncestry"},

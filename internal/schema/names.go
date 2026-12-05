@@ -117,9 +117,8 @@ type nameReadView struct {
 }
 
 // publishedNamespace is a namespace name of a published schema and its rank,
-// the position of the name among the names of the schema in the order of
-// compareNamespaceURI. A diagnostic orders namespaces by rank and so reads
-// no name.
+// the position of the name among the names of the schema in text order. A
+// diagnostic orders namespaces by rank and so reads no name.
 type publishedNamespace struct {
 	name string
 	rank uint32
@@ -138,7 +137,7 @@ func newNameReadView(names *nameTable) nameReadView {
 		namespaces[id] = publishedNamespace{name: name, id: namespaceID(id)}
 	}
 	slices.SortFunc(namespaces, func(a, b publishedNamespace) int {
-		return compareNamespaceURI(a.name, b.name)
+		return cmp.Compare(a.name, b.name)
 	})
 	for rank := range namespaces {
 		namespaces[rank].rank = uint32(rank)
@@ -155,8 +154,8 @@ func newNameReadView(names *nameTable) nameReadView {
 	}
 }
 
-// compareNamespaces orders namespaces a and b as compareNamespaceURI orders
-// their names, by rank.
+// compareNamespaces orders namespaces a and b in the text order of their
+// names, by rank.
 func (v nameReadView) compareNamespaces(a, b namespaceID) int {
 	return cmp.Compare(v.namespaces[a].rank, v.namespaces[b].rank)
 }

@@ -15,8 +15,8 @@ func sortedQNames[T any](m map[QName]T, names nameTable) []QName {
 
 // compareExpandedName is the expanded-name order: namespace, then local
 // name by text. namespaces is the order of the namespaces of the two names:
-// compareNamespaceURI of their names, or the comparison of their ranks under
-// it, which reads neither name. It is the only definition of that order,
+// the text order of their names, or the comparison of their ranks in that
+// order, which reads neither name. It is the only definition of that order,
 // used by every diagnostic that lists or picks names and by every check
 // that stops at its first failure, so none of them depends on the order in
 // which names were interned.
@@ -27,21 +27,15 @@ func compareExpandedName(namespaces int, localA, localB string) int {
 	return cmp.Compare(localA, localB)
 }
 
-// compareNamespaceURI orders namespace URIs by text, the first key of
-// compareExpandedName.
-func compareNamespaceURI(a, b string) int {
-	return cmp.Compare(a, b)
-}
-
-// compareNamespaces orders namespaces a and b by compareNamespaceURI. It
+// compareNamespaces orders namespaces a and b by the text of their names. It
 // reads both names, where the read view of a published schema orders them
 // by rank (nameReadView.compareNamespaces).
 func (n *nameTable) compareNamespaces(a, b namespaceID) int {
-	return compareNamespaceURI(n.Namespace(a), n.Namespace(b))
+	return cmp.Compare(n.Namespace(a), n.Namespace(b))
 }
 
 // namespaceRanks returns, by namespace ID, the position of the name of each
-// interned namespace among those names in the order of compareNamespaceURI.
+// interned namespace among those names in text order.
 // Ordering the namespaces reads their names; a caller that orders items by
 // their namespaces compares ranks and reads no name for an item.
 func (n *nameTable) namespaceRanks() []uint32 {

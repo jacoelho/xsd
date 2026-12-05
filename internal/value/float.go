@@ -161,7 +161,6 @@ func floatBits(kind primitiveKind) (int, bool) {
 		primitiveGYearMonth, primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth,
 		primitiveHexBinary, primitiveBase64Binary, primitiveAnyURI, primitiveQName, primitiveNotation:
 		return 0, false
-	default:
 	}
 	return 0, false
 }
