@@ -191,3 +191,27 @@ func newSchemaProgram(build *schemaBuild, work contentModelWork) (schemaProgram,
 	}
 	return reads, nil
 }
+
+func (c *compiler) publishSchema() (*Schema, error) {
+	if len(c.deferredModelChildren) != 0 {
+		return nil, xsderrors.InternalInvariant("omitted compositor descendants were not completed", nil)
+	}
+	for _, definition := range c.complexDefinitions {
+		if definition.state != complexTypeComplete {
+			return nil, xsderrors.InternalInvariant("complex type definitions were not completed", nil)
+		}
+	}
+	if len(c.pendingElementConstraints) != 0 {
+		return nil, xsderrors.InternalInvariant("element value constraints were not finalized", nil)
+	}
+	return publishSchema(&c.rt, c.contentWork.spend)
+}
+
+// publishedNotations returns the notation declarations a published schema
+// reads, which it shares with the build: nil when the schema declares none.
+func publishedNotations(notations map[QName]struct{}) map[QName]struct{} {
+	if len(notations) == 0 {
+		return nil
+	}
+	return notations
+}

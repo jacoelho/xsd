@@ -36,12 +36,3 @@ func globalAttributeByName(reads map[QName]AttributeID, decls []AttributeDeclRea
 	}
 	return id, true, true
 }
-
-// publishedNotations returns the notation declarations a published schema
-// reads, which it shares with the build: nil when the schema declares none.
-func publishedNotations(notations map[QName]struct{}) map[QName]struct{} {
-	if len(notations) == 0 {
-		return nil
-	}
-	return notations
-}

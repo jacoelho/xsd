@@ -552,21 +552,6 @@ func (c *compiler) registerBuiltinAnyType(q QName, typ complexTypeMetadata) (com
 	return id, nil
 }
 
-func (c *compiler) publishSchema() (*Schema, error) {
-	if len(c.deferredModelChildren) != 0 {
-		return nil, xsderrors.InternalInvariant("omitted compositor descendants were not completed", nil)
-	}
-	for _, definition := range c.complexDefinitions {
-		if definition.state != complexTypeComplete {
-			return nil, xsderrors.InternalInvariant("complex type definitions were not completed", nil)
-		}
-	}
-	if len(c.pendingElementConstraints) != 0 {
-		return nil, xsderrors.InternalInvariant("element value constraints were not finalized", nil)
-	}
-	return publishSchema(&c.rt, c.contentWork.spend)
-}
-
 func (rt *schemaBuild) spendTypeDerivationWork(steps int) error {
 	return rt.typeWork.spend(steps)
 }
