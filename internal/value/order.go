@@ -26,40 +26,26 @@ func orderedFacetRelationFromInt(n int) orderedFacetRelation {
 	}
 }
 
-func (r orderedFacetRelation) valid() bool { return r <= orderedFacetIncomparable }
-
 // orderedFacetLowerBoundAccepts reports whether relation satisfies an admitted
 // lower bound with the given exclusivity.
 func orderedFacetLowerBoundAccepts(exclusive bool, relation orderedFacetRelation) bool {
-	if !relation.valid() {
-		return false
-	}
 	return relation == orderedFacetGreater || relation == orderedFacetEqual && !exclusive
 }
 
 // orderedFacetUpperBoundAccepts reports whether relation satisfies an admitted
 // upper bound with the given exclusivity.
 func orderedFacetUpperBoundAccepts(exclusive bool, relation orderedFacetRelation) bool {
-	if !relation.valid() {
-		return false
-	}
 	return relation == orderedFacetLess || relation == orderedFacetEqual && !exclusive
 }
 
 // orderedFacetLowerRestricts reports whether an admitted derived lower bound
 // narrows an admitted base lower bound.
 func orderedFacetLowerRestricts(derivedExclusive, baseExclusive bool, relation orderedFacetRelation) bool {
-	if !relation.valid() {
-		return false
-	}
 	return relation == orderedFacetGreater || relation == orderedFacetEqual && (derivedExclusive || !baseExclusive)
 }
 
 // orderedFacetUpperRestricts reports whether an admitted derived upper bound
 // narrows an admitted base upper bound.
 func orderedFacetUpperRestricts(derivedExclusive, baseExclusive bool, relation orderedFacetRelation) bool {
-	if !relation.valid() {
-		return false
-	}
 	return relation == orderedFacetLess || relation == orderedFacetEqual && (derivedExclusive || !baseExclusive)
 }
