@@ -78,11 +78,7 @@ func schemaComponentCycleError(component string) error {
 // schemaComponentRecursionError reports a recursive reference to one named
 // schema component.
 func schemaComponentRecursionError(kind schemaComponentKind, label string) error {
-	msg := "recursive " + kind.missingLabel()
-	if label == "" {
-		return xsderrors.New(xsderrors.CodeSchemaReference, msg, nil)
-	}
-	return xsderrors.New(xsderrors.CodeSchemaReference, msg+" "+label, nil)
+	return xsderrors.New(xsderrors.CodeSchemaReference, "recursive "+kind.missingLabel()+" "+label, nil)
 }
 
 // schemaComponentMissingError reports an unknown named schema component.

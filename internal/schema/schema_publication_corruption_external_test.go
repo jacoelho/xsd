@@ -1459,9 +1459,9 @@ func TestPublishedElementValueConstraints(t *testing.T) {
 		for _, test := range tests {
 			t.Run(label+"/"+test.name, func(t *testing.T) {
 				id := ids[test.name]
-				constraints, present, valid := published.ElementValueConstraints(id)
-				if !present || !valid || constraints.OwnerType() != test.owner {
-					t.Fatalf("ElementValueConstraints(%d) = %+v, %v, %v; want owner %v, present/valid", id, constraints, present, valid, test.owner)
+				constraints, valid := published.ElementValueConstraints(id)
+				if !valid || constraints.OwnerType() != test.owner {
+					t.Fatalf("ElementValueConstraints(%d) = %+v, %v; want owner %v, valid", id, constraints, valid, test.owner)
 				}
 				fixed, hasFixed := constraints.FixedValue()
 				def, hasDefault := constraints.DefaultValueConstraint()
@@ -1498,9 +1498,9 @@ func TestPublishedElementValueConstraints(t *testing.T) {
 		}
 	}
 	for _, id := range []schema.ElementID{schema.NoElement, count, count + 1} {
-		constraints, present, valid := published.ElementValueConstraints(id)
-		if constraints != (schema.ElementValueConstraints{}) || present || valid != (id == schema.NoElement) {
-			t.Fatalf("ElementValueConstraints(%d) = %+v, %v, %v; want zero, absent, validity %v", id, constraints, present, valid, id == schema.NoElement)
+		constraints, valid := published.ElementValueConstraints(id)
+		if constraints != (schema.ElementValueConstraints{}) || valid != (id == schema.NoElement) {
+			t.Fatalf("ElementValueConstraints(%d) = %+v, %v; want zero, validity %v", id, constraints, valid, id == schema.NoElement)
 		}
 		fixed, hasFixed := constraints.FixedValue()
 		def, hasDefault := constraints.DefaultValueConstraint()

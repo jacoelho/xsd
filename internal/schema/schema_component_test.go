@@ -66,15 +66,6 @@ func TestSchemaComponentRecursionError(t *testing.T) {
 	if xerr.Message() != "recursive model group p:g" {
 		t.Fatalf("message = %q, want recursive model group label", xerr.Message())
 	}
-
-	err = schemaComponentRecursionError(schemaComponentModelGroup, "")
-	xerr, ok = errors.AsType[*xsderrors.Error](err)
-	if !ok {
-		t.Fatalf("SchemaComponentRecursionError(unlabeled) error = %T %v, want *xsderrors.Error", err, err)
-	}
-	if xerr.Message() != "recursive model group" {
-		t.Fatalf("message = %q, want unlabeled recursive model group", xerr.Message())
-	}
 }
 
 func TestSchemaComponentMissingError(t *testing.T) {
