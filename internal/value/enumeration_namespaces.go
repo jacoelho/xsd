@@ -185,7 +185,7 @@ func (t *namespaceTable) quoteLiteral(text string) string {
 		return diagnostictext.Quote(text)
 	}
 	var buffer [literalTextBytes]byte
-	return diagnostictext.Quote(appendNamedText(buffer[:0], text, t.name, literalTextBytes))
+	return diagnostictext.Quote(appendNamedText(buffer[:0], text, t.name))
 }
 
 // name returns the name with number, which the table holds.
