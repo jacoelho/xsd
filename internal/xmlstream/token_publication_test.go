@@ -232,3 +232,40 @@ func TestReaderTokenPublicationFailureClearsHeldToken(t *testing.T) {
 		})
 	}
 }
+
+func TestReaderOwnsAndInvalidatesBorrowedToken(t *testing.T) {
+	var reader Reader
+	if err := reader.Reset(strings.NewReader(`<r/>`), Config{}); err != nil {
+		t.Fatal(err)
+	}
+
+	start := mustNextToken(t, &reader)
+	frame, _, err := reader.Start()
+	if err != nil {
+		t.Fatal(err)
+	}
+	end := mustNextToken(t, &reader)
+	if start != end {
+		t.Fatal("Reader.Next returned separate token storage")
+	}
+	if end.Kind != KindEnd {
+		t.Fatalf("current token kind = %v, want end", end.Kind)
+	}
+	if err := reader.endForTest(frame); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reader.Next(); !errors.Is(err, io.EOF) {
+		t.Fatalf("Next after document = %v, want EOF", err)
+	}
+
+	assertPublicationTokenZero(t, end)
+
+	if err := reader.Reset(strings.NewReader(`<fresh/>`), Config{}); err != nil {
+		t.Fatal(err)
+	}
+	old := mustNextToken(t, &reader)
+	if err := reader.Reset(strings.NewReader(`<new/>`), Config{}); err != nil {
+		t.Fatal(err)
+	}
+	assertPublicationTokenZero(t, old)
+}

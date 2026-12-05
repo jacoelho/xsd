@@ -255,3 +255,92 @@ func tokenData(tok *Token) []byte {
 	}
 	return tok.Data
 }
+
+func TestReaderDoesNotChargeDiscardedCommentPayload(t *testing.T) {
+	var reader Reader
+	if err := reader.Reset(strings.NewReader(`<r><!--12345--></r>`), Config{Limits: Limits{MaxTokenBytes: 4}}); err != nil {
+		t.Fatal(err)
+	}
+	_ = mustNextToken(t, &reader)
+	frame, _, err := reader.Start()
+	if err != nil {
+		t.Fatal(err)
+	}
+	end := mustNextToken(t, &reader)
+	if end.Kind != KindEnd {
+		t.Fatalf("token kind = %v, want end after discarded comment", end.Kind)
+	}
+	if err := reader.endForTest(frame); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCommentAndProcessingInstructionTextIsNotChargedToTheTokenLimit(t *testing.T) {
+	const input = `<r><!--123456789--><?p 123456789?></r>`
+	var reader Reader
+	if err := reader.Reset(strings.NewReader(input), Config{EmitCommentPI: true, Limits: Limits{MaxTokenBytes: 8}}); err != nil {
+		t.Fatal(err)
+	}
+	_ = mustNextToken(t, &reader)
+	frame, _, err := reader.Start()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []struct {
+		kind   TokenKind
+		source string
+	}{{KindComment, `<!--123456789-->`}, {KindPI, `<?p 123456789?>`}} {
+		tok, err := reader.Next()
+		if err != nil {
+			t.Fatalf("Next() error = %v, want the token of %s", err, want.source)
+		}
+		if got := input[tok.StartOffset:tok.EndOffset]; tok.Kind != want.kind || got != want.source {
+			t.Fatalf("token = kind %v spanning %q, want kind %v spanning %q", tok.Kind, got, want.kind, want.source)
+		}
+	}
+	if end := mustNextToken(t, &reader); end.Kind != KindEnd {
+		t.Fatalf("token kind = %v, want end", end.Kind)
+	}
+	if err := reader.endForTest(frame); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestReaderDepthAndParserLimitsAreTyped(t *testing.T) {
+	var reader Reader
+	if err := reader.Reset(strings.NewReader(`<r><c/></r>`), Config{Limits: Limits{MaxDepth: 1}}); err != nil {
+		t.Fatal(err)
+	}
+	_ = mustNextToken(t, &reader)
+	_, element, err := reader.Start()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if element.Local != "r" {
+		t.Fatalf("root expanded name = %+v", element)
+	}
+	_ = mustNextToken(t, &reader)
+	if _, _, err := reader.Start(); err == nil {
+		t.Fatal("Start() accepted depth beyond limit")
+	} else {
+		boundaryErr, ok := errors.AsType[*boundaryError](err)
+		if !ok || classOf(boundaryErr) != failureLimit || !isLimit(err, LimitDepth) {
+			t.Fatalf("depth error = %T %v, want failureLimit/LimitDepth", err, err)
+		}
+	}
+	if err := reader.Reset(strings.NewReader(`<fresh/>`), Config{}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := reader.Reset(strings.NewReader(`<r a="123"/>`), Config{Limits: Limits{MaxTokenBytes: 2}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reader.Next(); err == nil {
+		t.Fatal("Next() accepted token beyond token limit")
+	} else {
+		var boundaryErr *boundaryError
+		if !errors.As(err, &boundaryErr) || classOf(boundaryErr) != failureLimit {
+			t.Fatalf("token limit error = %T %v, want failureLimit", err, err)
+		}
+	}
+}

@@ -2,8 +2,13 @@ package xmlstream
 
 import (
 	"encoding/xml"
+	"errors"
+	"io"
 	"strconv"
+	"strings"
 	"testing"
+
+	"github.com/jacoelho/xsd/internal/vocab"
 )
 
 func TestNamespaceAdmissionAcrossAttributeFreeChildren(t *testing.T) {
@@ -173,4 +178,218 @@ func (s *stack) endForTest(f frame, end lexicalName) error {
 	}
 	s.pop()
 	return nil
+}
+
+func TestReaderAdmitsNamespacesAndCompletesDocument(t *testing.T) {
+	var reader Reader
+	if err := reader.Reset(strings.NewReader(`<r xmlns:p="urn:test"><p:child p:id="v"/></r>`), Config{Limits: Limits{MaxDepth: 8}}); err != nil {
+		t.Fatal(err)
+	}
+
+	rootToken := mustNextToken(t, &reader)
+	rootFrame, root, err := reader.Start()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if root != (xml.Name{Local: "r"}) {
+		t.Fatalf("root expanded name = %+v", root)
+	}
+	if uri, ok := reader.Lookup("p"); !ok || uri != "urn:test" {
+		t.Fatalf("Lookup(p) = %q, %v", uri, ok)
+	}
+	if got := rootToken.Start.Attr[0].Name; got != (xml.Name{Space: vocab.XMLNSNamespaceURI, Local: "p"}) {
+		t.Fatalf("namespace attribute = %+v", got)
+	}
+
+	childToken := mustNextToken(t, &reader)
+	childFrame, child, err := reader.Start()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if child != (xml.Name{Space: "urn:test", Local: "child"}) {
+		t.Fatalf("child expanded name = %+v", child)
+	}
+	if got := childToken.Start.Attr[0].Name; got != (xml.Name{Space: "urn:test", Local: "id"}) {
+		t.Fatalf("expanded attribute = %+v", got)
+	}
+	if got, ok := reader.Lookup("p"); !ok || got != "urn:test" {
+		t.Fatalf("Lookup(p) under the child = %q, %v", got, ok)
+	}
+	_ = mustNextToken(t, &reader)
+	if err := reader.MatchEnd(childFrame); err != nil {
+		t.Fatal(err)
+	}
+	if err := reader.CommitEnd(childFrame); err != nil {
+		t.Fatal(err)
+	}
+	if reader.ns.depth() != 1 {
+		t.Fatalf("Depth after child = %d, want 1", reader.ns.depth())
+	}
+	_ = mustNextToken(t, &reader)
+	if err := reader.MatchEnd(rootFrame); err != nil {
+		t.Fatal(err)
+	}
+	if err := reader.CommitEnd(rootFrame); err != nil {
+		t.Fatal(err)
+	}
+	if reader.ns.depth() != 0 {
+		t.Fatalf("Depth after root = %d, want 0", reader.ns.depth())
+	}
+	if _, err := reader.Next(); !errors.Is(err, io.EOF) {
+		t.Fatalf("Next after document = %v, want EOF", err)
+	}
+	if err := reader.Complete(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestReaderDefaultNamespaceShadowRestoresAfterChild(t *testing.T) {
+	var reader Reader
+	if err := reader.Reset(strings.NewReader(`<root xmlns="urn:root"><child xmlns="urn:child"/><sibling/></root>`), Config{}); err != nil {
+		t.Fatal(err)
+	}
+
+	rootToken := mustNextToken(t, &reader)
+	if rootToken.Start.name.Local != "root" {
+		t.Fatalf("root lexical name = %+v", rootToken.Start.name)
+	}
+	rootFrame, root, err := reader.Start()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if root != (xml.Name{Space: "urn:root", Local: "root"}) {
+		t.Fatalf("root expanded name = %+v", root)
+	}
+
+	childToken := mustNextToken(t, &reader)
+	if childToken.Start.name.Local != "child" {
+		t.Fatalf("child lexical name = %+v", childToken.Start.name)
+	}
+	childFrame, child, err := reader.Start()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if child != (xml.Name{Space: "urn:child", Local: "child"}) {
+		t.Fatalf("child expanded name = %+v", child)
+	}
+	_ = mustNextToken(t, &reader)
+	err = reader.endForTest(childFrame)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	siblingToken := mustNextToken(t, &reader)
+	if siblingToken.Start.name.Local != "sibling" {
+		t.Fatalf("sibling lexical name = %+v", siblingToken.Start.name)
+	}
+	siblingFrame, sibling, err := reader.Start()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sibling != (xml.Name{Space: "urn:root", Local: "sibling"}) {
+		t.Fatalf("sibling expanded name = %+v", sibling)
+	}
+	_ = mustNextToken(t, &reader)
+	err = reader.endForTest(siblingFrame)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_ = mustNextToken(t, &reader)
+	if err := reader.endForTest(rootFrame); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reader.Next(); !errors.Is(err, io.EOF) {
+		t.Fatalf("Next() after root = %v, want EOF", err)
+	}
+}
+
+func TestReaderNamespaceDeclarationIdentityDoesNotCollideWithRelativeAttribute(t *testing.T) {
+	var reader Reader
+	if err := reader.Reset(strings.NewReader(`<r xmlns="xmlns" xmlns:p="xmlns" p:value="v"/>`), Config{}); err != nil {
+		t.Fatal(err)
+	}
+	tok := mustNextToken(t, &reader)
+	frame, element, err := reader.Start()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if element != (xml.Name{Space: "xmlns", Local: "r"}) {
+		t.Fatalf("relative default element namespace = %+v", element)
+	}
+	want := []xml.Name{
+		{Space: vocab.XMLNSNamespaceURI, Local: vocab.XMLNSPrefix},
+		{Space: vocab.XMLNSNamespaceURI, Local: "p"},
+		{Space: "xmlns", Local: "value"},
+	}
+	if len(tok.Start.Attr) != len(want) {
+		t.Fatalf("expanded attribute count = %d, want %d", len(tok.Start.Attr), len(want))
+	}
+	for i, attr := range tok.Start.Attr {
+		if attr.Name != want[i] {
+			t.Fatalf("expanded attribute %d = %+v, want %+v", i, attr.Name, want[i])
+		}
+	}
+	_ = mustNextToken(t, &reader)
+	if err := reader.endForTest(frame); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reader.Next(); !errors.Is(err, io.EOF) {
+		t.Fatalf("Next after document = %v, want EOF", err)
+	}
+	if err := reader.Complete(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestReaderRejectsReservedXMLNSNamespaceBindings(t *testing.T) {
+	for _, input := range []string{
+		`<r xmlns:p="` + vocab.XMLNSNamespaceURI + `"/>`,
+		`<r xmlns="` + vocab.XMLNSNamespaceURI + `"/>`,
+	} {
+		t.Run(input, func(t *testing.T) {
+			var reader Reader
+			if err := reader.Reset(strings.NewReader(input), Config{}); err != nil {
+				t.Fatal(err)
+			}
+			_ = mustNextToken(t, &reader)
+			if _, _, err := reader.Start(); err == nil {
+				t.Fatal("Start() accepted the reserved XMLNS namespace URI")
+			} else {
+				var boundaryErr *boundaryError
+				if !errors.As(err, &boundaryErr) || classOf(boundaryErr) != failureDocument {
+					t.Fatalf("Start() error = %T %v, want namespace boundary error", err, err)
+				}
+			}
+			if reader.ns.depth() != 0 {
+				t.Fatalf("Depth after rejected binding = %d, want 0", reader.ns.depth())
+			}
+		})
+	}
+}
+
+func TestReaderRejectsDuplicateNamespaceDeclarationAndExpandedAlias(t *testing.T) {
+	for _, input := range []string{
+		`<r xmlns:p="urn:one" xmlns:p="urn:two"/>`,
+		`<r xmlns:p="xmlns" xmlns:q="xmlns" p:value="one" q:value="two"/>`,
+	} {
+		t.Run(input, func(t *testing.T) {
+			var reader Reader
+			if err := reader.Reset(strings.NewReader(input), Config{}); err != nil {
+				t.Fatal(err)
+			}
+			_ = mustNextToken(t, &reader)
+			if _, _, err := reader.Start(); err == nil {
+				t.Fatal("Start() accepted duplicate expanded names")
+			} else {
+				var boundaryErr *boundaryError
+				if !errors.As(err, &boundaryErr) || classOf(boundaryErr) != failureDocument {
+					t.Fatalf("Start() error = %T %v, want namespace boundary error", err, err)
+				}
+			}
+			if reader.ns.depth() != 0 {
+				t.Fatalf("Depth after duplicate = %d, want 0", reader.ns.depth())
+			}
+		})
+	}
 }

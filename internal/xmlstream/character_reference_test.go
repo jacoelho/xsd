@@ -122,3 +122,18 @@ func TestDecodeReferenceDoesNotAllocate(t *testing.T) {
 		}
 	}
 }
+
+func TestParserRejectsEmptyEntityReference(t *testing.T) {
+	var parser parserTestHarness
+	if err := parser.reset(strings.NewReader(`<r>&;</r>`), Config{}); err != nil {
+		t.Fatalf("Reset() error = %v", err)
+	}
+	defer parser.detach()
+
+	if _, err := parser.next(); err != nil {
+		t.Fatalf("parser.next() start error = %v", err)
+	}
+	if _, err := parser.next(); err == nil {
+		t.Fatal("parser.next() accepted empty entity reference")
+	}
+}

@@ -84,3 +84,71 @@ func TestReaderRejectsForeignHandlesWithoutConsumingTransitions(t *testing.T) {
 		t.Fatalf("depths after commit = %d, %d, want 0, 1", reader.ns.depth(), other.ns.depth())
 	}
 }
+
+func TestReaderResetInvalidatesFrames(t *testing.T) {
+	var reader Reader
+	if err := reader.Reset(strings.NewReader(`<r xmlns:p="urn"><p:c/></r>`), Config{}); err != nil {
+		t.Fatal(err)
+	}
+	_ = mustNextToken(t, &reader)
+	frame, _, err := reader.Start()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := reader.Reset(strings.NewReader(`<new/>`), Config{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := reader.CommitEnd(frame); !errors.Is(err, errInvalidFrame) {
+		t.Fatalf("stale CommitEnd() = %v, want %v", err, errInvalidFrame)
+	}
+}
+
+func TestReaderRequiresExplicitTokenTransitions(t *testing.T) {
+	var reader Reader
+	if err := reader.Reset(strings.NewReader(`<r><c/></r>`), Config{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := reader.Start(); !errors.Is(err, errPendingStart) {
+		t.Fatalf("Start without token = %v, want %v", err, errPendingStart)
+	}
+	startToken := mustNextToken(t, &reader)
+	wantStart := snapshotPublicationToken(startToken)
+	if _, err := reader.Next(); !errors.Is(err, errPendingStart) {
+		t.Fatalf("Next before Start = %v, want %v", err, errPendingStart)
+	}
+	assertPublicationSnapshot(t, startToken, wantStart)
+	rootFrame, _, err := reader.Start()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, startErr := reader.Start(); !errors.Is(startErr, errPendingStart) {
+		t.Fatalf("repeated Start = %v, want %v", startErr, errPendingStart)
+	}
+	_ = mustNextToken(t, &reader)
+	childFrame, _, err := reader.Start()
+	if err != nil {
+		t.Fatal(err)
+	}
+	endToken := mustNextToken(t, &reader)
+	wantEnd := snapshotPublicationToken(endToken)
+	if _, err := reader.Next(); !errors.Is(err, errPendingEnd) {
+		t.Fatalf("Next before MatchEnd = %v, want %v", err, errPendingEnd)
+	}
+	assertPublicationSnapshot(t, endToken, wantEnd)
+	if err := reader.CommitEnd(childFrame); !errors.Is(err, errPendingEnd) {
+		t.Fatalf("CommitEnd before MatchEnd = %v, want %v", err, errPendingEnd)
+	}
+	if err := reader.MatchEnd(childFrame); err != nil {
+		t.Fatal(err)
+	}
+	if err := reader.CommitEnd(childFrame); err != nil {
+		t.Fatal(err)
+	}
+	_ = mustNextToken(t, &reader)
+	if err := reader.MatchEnd(rootFrame); err != nil {
+		t.Fatal(err)
+	}
+	if err := reader.CommitEnd(rootFrame); err != nil {
+		t.Fatal(err)
+	}
+}
