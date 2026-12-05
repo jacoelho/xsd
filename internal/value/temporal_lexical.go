@@ -190,8 +190,6 @@ func hasTemporalPrefix[T byteText](raw T, prefix string) bool {
 	return true
 }
 
-const dateTypeName = "date"
-
 func validateDateLexical[T byteText](s T) error {
 	_, next, err := parseDatePart(s)
 	if err != nil {
