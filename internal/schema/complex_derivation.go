@@ -50,7 +50,7 @@ func checkSimpleContentDerivationBase(
 ) error {
 	allowed, err := simpleContentDerivationBaseAllowed(analysis, base, derivation)
 	if err != nil {
-		return contentRestrictionCompileError(err)
+		return compileRuleError(xsderrors.CodeSchemaContentModel, "", err)
 	}
 	if !allowed {
 		return xsderrors.New(xsderrors.CodeSchemaContentModel, "simpleContent base must have simple content", nil)
