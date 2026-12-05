@@ -95413,6 +95413,160 @@
       ]
     },
     {
+      "id": "project/datatypes/uri/ipv6-group-separators",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "value",
+        "sourceFile": "tests/corpus/project/datatypes/uri/ipv6-group-separators",
+        "description": "An IPv6 literal of an anyURI authority separates its groups by colons and does not end in a colon, with or without compression or an embedded IPv4 address.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#anyURI",
+          "https://www.rfc-editor.org/rfc/rfc2732#section-3"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/uri/ipv6-group-separators/schema.xsd",
+            "role": "principal"
+          }
+        ]
+      },
+      "instances": [
+        {
+          "testName": "eight-groups",
+          "file": "corpus/project/datatypes/uri/ipv6-group-separators/eight-groups.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-061--an-ipv6-literal-ends-in-a-group",
+            "clause": "I-061 in docs/spec/INTERPRETATIONS.md (an RFC 2373 IPv6address separates its groups by single colons and ends in a group)"
+          }
+        },
+        {
+          "testName": "colon-after-eight-groups",
+          "file": "corpus/project/datatypes/uri/ipv6-group-separators/colon-after-eight-groups.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-061--an-ipv6-literal-ends-in-a-group",
+            "clause": "I-061 in docs/spec/INTERPRETATIONS.md (an RFC 2373 IPv6address separates its groups by single colons and ends in a group)"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "I-061"
+            },
+            "xmlschema": {
+              "record": "I-061"
+            }
+          }
+        },
+        {
+          "testName": "groups-after-compression",
+          "file": "corpus/project/datatypes/uri/ipv6-group-separators/groups-after-compression.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-061--an-ipv6-literal-ends-in-a-group",
+            "clause": "I-061 in docs/spec/INTERPRETATIONS.md (an RFC 2373 IPv6address separates its groups by single colons and ends in a group)"
+          }
+        },
+        {
+          "testName": "colon-after-groups-after-compression",
+          "file": "corpus/project/datatypes/uri/ipv6-group-separators/colon-after-groups-after-compression.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-061--an-ipv6-literal-ends-in-a-group",
+            "clause": "I-061 in docs/spec/INTERPRETATIONS.md (an RFC 2373 IPv6address separates its groups by single colons and ends in a group)"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "I-061"
+            },
+            "xmlschema": {
+              "record": "I-061"
+            }
+          }
+        },
+        {
+          "testName": "embedded-ipv4",
+          "file": "corpus/project/datatypes/uri/ipv6-group-separators/embedded-ipv4.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-061--an-ipv6-literal-ends-in-a-group",
+            "clause": "I-061 in docs/spec/INTERPRETATIONS.md (an RFC 2373 IPv6address separates its groups by single colons and ends in a group)"
+          }
+        },
+        {
+          "testName": "colon-after-embedded-ipv4",
+          "file": "corpus/project/datatypes/uri/ipv6-group-separators/colon-after-embedded-ipv4.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-061--an-ipv6-literal-ends-in-a-group",
+            "clause": "I-061 in docs/spec/INTERPRETATIONS.md (an RFC 2373 IPv6address separates its groups by single colons and ends in a group)"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "I-061"
+            },
+            "xmlschema": {
+              "record": "I-061"
+            }
+          }
+        },
+        {
+          "testName": "colon-before-groups-before-compression",
+          "file": "corpus/project/datatypes/uri/ipv6-group-separators/colon-before-groups-before-compression.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-061--an-ipv6-literal-ends-in-a-group",
+            "clause": "I-061 in docs/spec/INTERPRETATIONS.md (an RFC 2373 IPv6address separates its groups by single colons and ends in a group)"
+          },
+          "differences": {
+            "libxml2": {
+              "record": "I-061"
+            },
+            "xmlschema": {
+              "record": "I-061"
+            }
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/uri/ipv6-group-separators/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/uri/ipv6-group-separators/eight-groups.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/uri/ipv6-group-separators/colon-after-eight-groups.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/uri/ipv6-group-separators/groups-after-compression.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/uri/ipv6-group-separators/colon-after-groups-after-compression.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/uri/ipv6-group-separators/embedded-ipv4.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/uri/ipv6-group-separators/colon-after-embedded-ipv4.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/uri/ipv6-group-separators/colon-before-groups-before-compression.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
       "id": "project/datatypes/unions/restricted-union-xsi-type-member",
       "expectedSource": "project",
       "source": {
