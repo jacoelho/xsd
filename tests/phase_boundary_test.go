@@ -134,14 +134,8 @@ func usedFuncs(info *types.Info, pkg *types.Package) []string {
 			continue
 		}
 		name := fn.Name()
-		if recv := fn.Signature().Recv(); recv != nil {
-			typ := recv.Type()
-			if pointer, ok := typ.(*types.Pointer); ok {
-				typ = pointer.Elem()
-			}
-			if named, ok := typ.(*types.Named); ok {
-				name = named.Obj().Name() + "." + name
-			}
+		if recv, ok := receiverType(fn); ok {
+			name = recv.Name() + "." + name
 		}
 		used[name] = true
 	}
