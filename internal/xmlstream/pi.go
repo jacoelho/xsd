@@ -49,7 +49,7 @@ func (p *parser) finishPIWithoutContent(dst *Token, position processingInstructi
 		return false, err
 	}
 	if isXMLDecl {
-		return false, fmt.Errorf("invalid XML declaration")
+		return false, errInvalidXMLDeclaration
 	}
 	next, err := p.br.readByte()
 	if err != nil {
@@ -129,7 +129,7 @@ func (p *parser) readPIContent(dst []byte) ([]byte, error) {
 			return nil, err
 		}
 		if done {
-			if err := validatePIContentUTF8(dst); err != nil {
+			if err := validateXMLChars(dst); err != nil {
 				return nil, err
 			}
 			return dst, nil
@@ -160,15 +160,4 @@ func (p *parser) readPIContentByte(dst *[]byte, pendingQuestion *bool) (bool, er
 	default:
 		return false, p.appendTokenByte(dst, b)
 	}
-}
-
-func validatePIContentUTF8(data []byte) error {
-	valid, err := validXMLPrefix(data)
-	if err != nil {
-		return err
-	}
-	if valid != len(data) {
-		return fmt.Errorf("invalid UTF-8")
-	}
-	return nil
 }

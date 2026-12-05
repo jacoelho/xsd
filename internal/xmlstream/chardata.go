@@ -2,7 +2,7 @@ package xmlstream
 
 import (
 	"encoding/binary"
-	"fmt"
+	"errors"
 	"unicode/utf8"
 
 	"github.com/jacoelho/xsd/internal/lex"
@@ -32,7 +32,7 @@ func (p *parser) readCharData(dst *Token, first byte, line, col int) error {
 	default:
 		cdataEnd = advanceCDataEnd(cdataEnd, first)
 		if cdataEnd == len(cdataEndTerm) {
-			return fmt.Errorf("]]> cannot appear in character data")
+			return errCDATAEndInCharData
 		}
 		if !borrowFirst {
 			if err := p.appendXMLRune(&p.textBuf, first); err != nil {
@@ -121,7 +121,7 @@ func (p *parser) readCharData(dst *Token, first byte, line, col int) error {
 		}
 		cdataEnd = advanceCDataEnd(cdataEnd, b)
 		if cdataEnd == len(cdataEndTerm) {
-			return fmt.Errorf("]]> cannot appear in character data")
+			return errCDATAEndInCharData
 		}
 		if err := p.appendXMLRune(&p.textBuf, b); err != nil {
 			return err
@@ -225,6 +225,8 @@ func scanCharDataChunk(data []byte, cdataEnd int) (chunkEnd, nextCDataEnd int) {
 }
 
 const cdataEndTerm = "]]>"
+
+var errCDATAEndInCharData = errors.New("]]> cannot appear in character data")
 
 func advanceCDataEnd(matched int, b byte) int {
 	switch matched {

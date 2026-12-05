@@ -2,7 +2,6 @@ package xmlstream
 
 import (
 	"errors"
-	"fmt"
 	"io"
 )
 
@@ -248,7 +247,7 @@ func (p *parser) expectString(s string) error {
 			return streamSyntaxError("unexpected EOF", err)
 		}
 		if b != s[i] {
-			return fmt.Errorf("invalid markup declaration")
+			return errInvalidMarkupDeclaration
 		}
 	}
 	return nil
