@@ -164,9 +164,10 @@ func (b *Builder) chargeNamespaces(t *namespaceTable) error {
 // one side by their unwrapped time (compareDerivationBounds), and the
 // fixed-facet checks belong to Complete. facet must be one of
 // FacetMinInclusive, FacetMaxInclusive, FacetMinExclusive or
-// FacetMaxExclusive; any other mask returns ErrMetadata, and a base without
-// ordered facets fails as a facet violation. Each call is one top-level evaluation
-// and charges the builder's aggregate pattern account, as Validate does.
+// FacetMaxExclusive; any other mask returns ErrMetadata, and so does a base
+// that does not admit facet, which the compiler asks FacetAllowed first. Each
+// call is one top-level evaluation and charges the builder's aggregate pattern
+// account, as Validate does.
 func (b *Builder) AdmitBound(base TypeID, facet FacetMask, lexical string) (BoundLiteral, error) {
 	if facet != FacetMinInclusive && facet != FacetMinExclusive && facet != FacetMaxInclusive && facet != FacetMaxExclusive {
 		return BoundLiteral{}, ErrMetadata
@@ -181,7 +182,7 @@ func (b *Builder) AdmitBound(base TypeID, facet FacetMask, lexical string) (Boun
 		return BoundLiteral{}, ErrMetadata
 	}
 	if facet&allowedFacetMask(t.variety, t.primitive) == 0 {
-		return BoundLiteral{}, errOrderedAtomicRequired
+		return BoundLiteral{}, ErrMetadata
 	}
 	var v parsedValue
 	normalized, err := p.eval(base, lexical, evalOptions{scratch: b.scratch, work: &budget}, &v)

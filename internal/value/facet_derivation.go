@@ -1,56 +1,28 @@
 package value
 
-// validateFacetSource checks the facet families declared by one type before
-// typed facet literals are compiled. Type shape is the source of truth for
-// facet applicability; restriction derivation checks the declared facets
-// against the inherited ones (deriveFacetProgram).
+// validateFacetSource checks the facets one restriction step declares before
+// they are merged with the inherited ones (deriveFacetProgram). A rule the
+// schema compiler decides before it calls Complete is an invariant here and
+// fails with ErrMetadata (schemaDecidedFacetViolation).
 func validateFacetSource(t typeDef, facets FacetSpec, declared FacetMask, own facetProgram) error {
-	if err := validateFacetShape(t, own); err != nil {
-		return err
-	}
-	if declared&^allowedFacetMask(t.variety, t.primitive) != 0 {
-		return errFacetNotAllowed
-	}
-	if facets.Fixed&(FacetPattern|FacetEnumeration) != 0 {
-		return errFixedPatternEnumeration
-	}
-	return nil
-}
-
-func validateFacetShape(t typeDef, f facetProgram) error {
-	if invalidBoundKinds(f) {
+	if schemaDecidedFacetViolation(t, facets, declared) {
 		return ErrMetadata
 	}
-	if err := facetVarietyError(t, f); err != nil {
-		return err
-	}
-	if f.totalDigits.Present && f.totalDigits.Value == 0 {
-		return errTotalDigitsPositive
-	}
-	return facetCardinalityViolation(f)
+	return facetCardinalityViolation(own)
 }
 
-// invalidBoundKinds reports a step that declares both bounds of one side,
-// which the schema compiler rejects before it hands the step over.
-func invalidBoundKinds(f facetProgram) bool {
-	return f.present&(FacetMinInclusive|FacetMinExclusive) == FacetMinInclusive|FacetMinExclusive || f.present&(FacetMaxInclusive|FacetMaxExclusive) == FacetMaxInclusive|FacetMaxExclusive
-}
-
-func facetVarietyError(t typeDef, f facetProgram) error {
-	unsupported := f.present &^ allowedFacetMask(t.variety, t.primitive)
-	if unsupported&orderedFacetMask != 0 {
-		return errOrderedAtomicRequired
-	}
-	if unsupported&(FacetTotalDigits|FacetFractionDigits) != 0 {
-		return errAtomicDecimalRequired
-	}
-	if unsupported&lengthFacetMask != 0 && t.variety == Atomic {
-		return errLengthCapableRequired
-	}
-	if unsupported&lengthFacetMask != 0 && t.variety == Union {
-		return errUnionLengthForbidden
-	}
-	return nil
+// schemaDecidedFacetViolation reports a step that breaks a facet rule the
+// schema compiler rejects at the facet's source: a facet the base does not
+// admit (Builder.FacetAllowed), a fixed pattern or enumeration, which the
+// schema for schemas gives no fixed attribute, a totalDigits of zero, and
+// both bounds of one side.
+func schemaDecidedFacetViolation(t typeDef, facets FacetSpec, declared FacetMask) bool {
+	bothBounds := func(a, b FacetMask) bool { return declared&(a|b) == a|b }
+	return declared&^allowedFacetMask(t.variety, t.primitive) != 0 ||
+		facets.Fixed&(FacetPattern|FacetEnumeration) != 0 ||
+		facets.TotalDigits.Present && facets.TotalDigits.Value == 0 ||
+		bothBounds(FacetMinInclusive, FacetMinExclusive) ||
+		bothBounds(FacetMaxInclusive, FacetMaxExclusive)
 }
 
 // FacetAllowed reports whether a restriction of the completed type base may
