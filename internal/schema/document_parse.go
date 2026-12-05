@@ -446,7 +446,8 @@ func (s *typedSchemaParseState) parentFrame() *typedSchemaParseFrame {
 // admitStart checks unsupported vocabulary before any other rule except that
 // the root is xs:schema; see rejectUnsupportedVocabulary. Text earlier in
 // parent precedes n in document order, so its diagnostic wins over every other
-// violation of n. The attributes of n are admitted into attrs.
+// violation of n but unsupported vocabulary. The attributes of n are admitted
+// into attrs.
 func admitStart(n *schemaSyntaxNode, placement schemaElementPlacement, parent *typedSchemaParseFrame, attrs startTagAttributes) error {
 	if parent == nil {
 		return admitRootStart(n, attrs)
