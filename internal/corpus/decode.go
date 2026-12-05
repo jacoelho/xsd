@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"strconv"
 	"strings"
 )
 
@@ -46,19 +47,20 @@ func decodeJSON(data []byte, v any) error {
 	if err != nil {
 		return err
 	}
-	for key := range keys {
-		if !declared[key] {
+	for path, key := range keys {
+		if _, ok := declared[path]; !ok {
 			return fmt.Errorf("key %q differs in case from the field it sets", key)
 		}
 	}
 	return nil
 }
 
-// objectKeys returns every object key of the JSON value data, and fails if
-// one object holds two keys that encoding/json would match to one field:
-// equal ones, or ones equal ignoring case.
-func objectKeys(data []byte) (map[string]bool, error) {
-	all := make(map[string]bool)
+// objectKeys returns every object key of the JSON value data by its path
+// from the root, so a key is compared only with the key at its own place, and
+// fails if one object holds two keys that encoding/json would match to one
+// field: equal ones, or ones equal ignoring case.
+func objectKeys(data []byte) (map[string]string, error) {
+	all := make(map[string]string)
 	var stack []keyFrame
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.UseNumber()
@@ -71,21 +73,35 @@ func objectKeys(data []byte) (map[string]bool, error) {
 			return nil, err
 		}
 		if key, ok := objectKey(stack, tok); ok {
-			if err := stack[len(stack)-1].addKey(key); err != nil {
+			top := &stack[len(stack)-1]
+			if err := top.addKey(key); err != nil {
 				return nil, fmt.Errorf("%w at byte %d", err, dec.InputOffset())
 			}
-			all[key] = true
+			all[top.memberPath()] = key
 			continue
 		}
 		stack = nextFrames(stack, tok)
 	}
 }
 
-// keyFrame is an open object or array of the objectKeys walk. An object maps
-// the lowercased form of each of its keys to the key.
+// keyFrame is an open object or array of the objectKeys walk at path. An
+// object maps the lowercased form of each of its keys to the key and names
+// its member by the last key; an array names it by its index.
 type keyFrame struct {
 	keys      map[string]string
+	path      string
+	member    string
+	index     int
 	expectKey bool
+}
+
+// memberPath returns the path of the member f is reading: a key is quoted,
+// so no key reads as an index or as two path elements.
+func (f *keyFrame) memberPath() string {
+	if f.keys == nil {
+		return f.path + "/" + strconv.Itoa(f.index)
+	}
+	return f.path + "/" + f.member
 }
 
 func objectKey(stack []keyFrame, tok json.Token) (string, bool) {
@@ -102,24 +118,33 @@ func (f *keyFrame) addKey(key string) error {
 		return fmt.Errorf("object repeats key %q as %q", prev, key)
 	}
 	f.keys[folded] = key
+	f.member = strconv.Quote(key)
 	f.expectKey = false
 	return nil
 }
 
 // nextFrames returns stack after a token that is not an object key: the token
-// opens or closes a frame, and a completed value in an object makes the object
-// expect a key.
+// opens or closes a frame, and a completed value makes an object expect a key
+// and an array move to its next index.
 func nextFrames(stack []keyFrame, tok json.Token) []keyFrame {
+	path := ""
+	if top := len(stack) - 1; top >= 0 {
+		path = stack[top].memberPath()
+	}
 	switch tok {
 	case json.Delim('{'):
-		return append(stack, keyFrame{keys: make(map[string]string), expectKey: true})
+		return append(stack, keyFrame{keys: make(map[string]string), path: path, expectKey: true})
 	case json.Delim('['):
-		return append(stack, keyFrame{})
+		return append(stack, keyFrame{path: path})
 	case json.Delim('}'), json.Delim(']'):
 		stack = stack[:len(stack)-1]
 	}
-	if top := len(stack) - 1; top >= 0 && stack[top].keys != nil {
-		stack[top].expectKey = true
+	if top := len(stack) - 1; top >= 0 {
+		if stack[top].keys != nil {
+			stack[top].expectKey = true
+		} else {
+			stack[top].index++
+		}
 	}
 	return stack
 }
