@@ -182,7 +182,7 @@ func (a *formatAnalysis) collectChars(tok *xmlstream.Token) (layout bool, err er
 
 func (a *formatAnalysis) appendNode() error {
 	if a.nodes+1 > a.limits.nodes {
-		return fmt.Errorf("MaxNodes=%d exceeded: XML node limit exceeded", a.limits.nodes)
+		return fmt.Errorf("XML node limit %d exceeded", a.limits.nodes)
 	}
 	a.nodes++
 	return nil

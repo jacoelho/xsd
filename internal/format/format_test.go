@@ -864,7 +864,7 @@ func TestFormatLimitsNodes(t *testing.T) {
 		t.Parallel()
 		var out strings.Builder
 		err := formatWithin(&out, input, limitsWith(func(l *limits) { l.nodes = 4 }))
-		if want := "MaxNodes=4 exceeded: XML node limit exceeded"; err == nil || err.Error() != want {
+		if want := "XML node limit 4 exceeded"; err == nil || err.Error() != want {
 			t.Fatalf("error = %v, want %q", err, want)
 		}
 		if out.Len() != 0 {
