@@ -7,8 +7,8 @@
 // apply.
 // Compile reads only the sources passed to it, the local files a File source
 // reaches through xs:include and xs:import, and the sources a Resolver attached
-// with SchemaSource.WithResolver returns. HTTP and network fetches are never
-// performed by default.
+// with SchemaSource.WithResolver returns. The package performs no network I/O;
+// what a Resolver fetches is the caller's choice.
 //
 // Compilation and validation are synchronous. Callers that need interruption
 // must provide resolver, opener, and reader implementations they can unblock.
@@ -20,4 +20,7 @@
 // a low-level byte XML parser, rejects DTD declarations, rejects non-UTF-8
 // instance documents, and resets document state before retaining bounded scratch
 // for a later call.
+//
+// Diagnostics are the types and codes of package
+// [github.com/jacoelho/xsd/xsderrors]; this package defines none.
 package xsd
