@@ -1,7 +1,6 @@
 package xmlstream
 
 import (
-	"bytes"
 	"errors"
 	"unicode/utf8"
 
@@ -18,8 +17,10 @@ func (p *parser) readMarkup(dst *Token, line, col int) (bool, error) {
 		return p.readCommentMarkup(dst, line, col)
 	case '[':
 		return p.readCDATAMarkup(dst, line, col)
+	case doctypeKeyword[0]:
+		return false, p.rejectDOCTYPE(line, col)
 	default:
-		return p.readMarkupDeclaration(b, line, col)
+		return false, errInvalidMarkupDeclaration
 	}
 }
 
@@ -92,59 +93,44 @@ func (p *parser) scanMarkupRuneSlow(first byte) error {
 	return p.consumeXMLRune(first)
 }
 
-func (p *parser) readMarkupDeclaration(first byte, line, col int) (bool, error) {
-	p.declaration = p.declaration[:0]
-	if err := p.appendTokenByte(&p.declaration, first); err != nil {
-		return false, err
+// rejectDOCTYPE reads the rest of the DOCTYPE keyword and the whitespace
+// after it, whose first byte the caller has consumed, and rejects the
+// declaration at its '<'. The reader holds none of the keyword, so the token
+// limit cannot outrank the unsupported DTD.
+func (p *parser) rejectDOCTYPE(line, col int) error {
+	if err := p.expectMarkupKeyword(doctypeKeyword[1:]); err != nil {
+		return err
 	}
-	if err := p.readMarkupDeclarationPrefix(); err != nil {
-		return false, err
+	b, err := p.br.readByte()
+	if err != nil {
+		return streamSyntaxError("unexpected EOF in markup declaration", err)
 	}
-	if !isDOCTYPEDeclaration(p.declaration) {
-		return false, errInvalidMarkupDeclaration
+	if !lex.IsXMLWhitespaceByte(b) {
+		return errInvalidMarkupDeclaration
 	}
-	return false, positionedParserError(errUnsupportedDTD, line, col)
+	return positionedParserError(errUnsupportedDTD, line, col)
 }
 
-func (p *parser) readMarkupDeclarationPrefix() error {
-	for len(p.declaration) <= len(doctypeKeyword) {
-		next, err := p.br.readByte()
+// expectMarkupKeyword reads keyword, failing at the first byte that differs.
+func (p *parser) expectMarkupKeyword(keyword string) error {
+	for i := range len(keyword) {
+		b, err := p.br.readByte()
 		if err != nil {
 			return streamSyntaxError("unexpected EOF in markup declaration", err)
 		}
-		if err := p.appendTokenByte(&p.declaration, next); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// expectCDATAKeyword reads the "CDATA[" that follows "<![" in a CDATA section.
-func (p *parser) expectCDATAKeyword() error {
-	const s = "CDATA["
-	for i := range len(s) {
-		b, err := p.br.readByte()
-		if err != nil {
-			return streamSyntaxError("unexpected EOF", err)
-		}
-		if b != s[i] {
+		if b != keyword[i] {
 			return errInvalidMarkupDeclaration
 		}
 	}
 	return nil
 }
 
-var doctypeKeyword = []byte("DOCTYPE")
+const (
+	doctypeKeyword = "DOCTYPE"
+	cdataKeyword   = "CDATA["
+)
 
 var (
 	errInvalidComment           = errors.New("invalid XML comment")
 	errInvalidMarkupDeclaration = errors.New("invalid markup declaration")
 )
-
-// isDOCTYPEDeclaration reports whether b is a DOCTYPE declaration body.
-func isDOCTYPEDeclaration(b []byte) bool {
-	if len(b) <= len(doctypeKeyword) {
-		return false
-	}
-	return bytes.HasPrefix(b, doctypeKeyword) && lex.IsXMLWhitespaceByte(b[len(doctypeKeyword)])
-}

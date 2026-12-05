@@ -4,7 +4,7 @@ func (p *parser) readCDATAMarkup(dst *Token, line, col int) (bool, error) {
 	// readMarkup has consumed "<!["; retain the opening offset for the first
 	// CDATA token before consuming the section name.
 	p.cdataOffset = p.br.offset() - 3
-	if err := p.expectCDATAKeyword(); err != nil {
+	if err := p.expectMarkupKeyword(cdataKeyword); err != nil {
 		return false, err
 	}
 	p.cdataChunkOffset = p.br.offset()

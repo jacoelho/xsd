@@ -7,22 +7,6 @@ import (
 	"github.com/jacoelho/xsd/internal/lex"
 )
 
-// validateXMLChars reports the first byte sequence of data that is not
-// UTF-8 or not an XML character.
-func validateXMLChars(data []byte) error {
-	for len(data) > 0 {
-		r, size := utf8.DecodeRune(data)
-		if r == utf8.RuneError && size == 1 {
-			return errInvalidUTF8
-		}
-		if !lex.IsXMLChar(r) {
-			return errInvalidXMLChar
-		}
-		data = data[size:]
-	}
-	return nil
-}
-
 var (
 	errInvalidUTF8    = errors.New("invalid UTF-8")
 	errInvalidXMLChar = errors.New("invalid XML character")
