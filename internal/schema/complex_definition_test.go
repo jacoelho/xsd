@@ -33,7 +33,7 @@ func TestComplexDefinitionCompletionConsumesDependencyBudget(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			err = c.completeComplexDefinition(id, nil)
+			err = c.completeComplexDefinition(id)
 			if !exhausted {
 				if err != nil {
 					t.Fatalf("completion with available budget: %v", err)

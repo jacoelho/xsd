@@ -36,6 +36,7 @@ var particleListReaders = map[string]string{
 	"compiler.completeModel": "the table writer",
 
 	"normalizeSingleParticleModel":                      "reads the one particle that its caller executionModel yielded and charged",
+	"compiler.reachParticleElements":                    "reads each model once, and only models complexTypeReachableModels charged through chargedParticles before detachUnreachableComponents runs",
 	"elementDeclarationConsistencyChecker.collectModel": "callee collectParticles charges each particle, once per model",
 	"contentModelCompiler.checkDirectUPA":               "callees checkPairwiseUPA and checkSequenceUPA charge each pair and member",
 	"contentModelCompiler.checkSequenceUPA":             "callee ParticleContinuations charges each member",

@@ -30,12 +30,12 @@ type complexTypeDefinition struct {
 	dependencyDepth uint16
 }
 
-func (c *compiler) compileComplexByQName(q QName, use *schemaNode) (complexTypeID, error) {
+func (c *compiler) compileComplexByQName(q QName) (complexTypeID, error) {
 	id, err := c.reserveNamedComplexType(q)
 	if err != nil {
 		return noComplexType, err
 	}
-	if err := c.completeComplexDefinition(id, use); err != nil {
+	if err := c.completeComplexDefinition(id); err != nil {
 		return noComplexType, err
 	}
 	return id, nil
@@ -141,24 +141,18 @@ func (c *compiler) complexTypePlaceholder(q QName) complexTypeMetadata {
 	return complexTypeMetadata{Name: q, Content: noContentModel, Attrs: noAttributeUseSet, TextType: NoSimpleType, Base: complexRef(c.rt.AnyType)}
 }
 
-func (c *compiler) complexTypeCycleError(id complexTypeID, use *schemaNode) error {
-	err := schemaComponentCycleError(c.complexTypeLabel(id).label(&c.rt.Names))
-	if use == nil {
-		use = c.complexDefinitions[id].source.sourceNode()
-	}
-	return withSchemaCompileLocation(use, err)
+func (c *compiler) complexTypeCycleError(id complexTypeID) error {
+	return schemaComponentCycleError(c.complexDefinitions[id].source, c.complexTypeLabel(id).label(&c.rt.Names))
 }
 
-// completeComplexDefinition compiles the complex type id once. use is the
-// reference a cycle through id is located at, or nil to locate it at the
-// definition.
-func (c *compiler) completeComplexDefinition(id complexTypeID, use *schemaNode) (err error) {
+// completeComplexDefinition compiles the complex type id once.
+func (c *compiler) completeComplexDefinition(id complexTypeID) (err error) {
 	definition := c.complexDefinitions[id]
 	switch definition.state {
 	case complexTypeComplete:
 		return c.reuseComponent(definition.dependencyDepth)
 	case complexTypeCompleting:
-		return c.complexTypeCycleError(id, use)
+		return c.complexTypeCycleError(id)
 	case complexTypeReserved:
 	default:
 		return xsderrors.InternalInvariant("unknown complex type completion state", nil)
@@ -372,7 +366,7 @@ func (c *compiler) complexContentBase(ctx *schemaSetDocument, child *schemaNode)
 	if err != nil {
 		return noComplexType, complexTypeMetadata{}, err
 	}
-	baseID, err := c.compileComplexByQName(baseQName, child)
+	baseID, err := c.compileComplexByQName(baseQName)
 	if err != nil {
 		return noComplexType, complexTypeMetadata{}, withSchemaCompileLocation(child, err)
 	}
@@ -617,7 +611,7 @@ func (c *compiler) compileSimpleContentComplexBase(child *schemaNode, kind deriv
 	if !c.complexTypeQNameKnown(baseQName) {
 		return complexTypeMetadata{}, NoSimpleType, withSchemaCompileLocation(child, simpleContentComplexBaseMissingError())
 	}
-	baseComplex, err := c.compileComplexByQName(baseQName, child)
+	baseComplex, err := c.compileComplexByQName(baseQName)
 	if err != nil {
 		return complexTypeMetadata{}, NoSimpleType, withSchemaCompileLocation(child, err)
 	}

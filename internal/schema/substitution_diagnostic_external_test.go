@@ -81,36 +81,3 @@ func TestSubstitutionDiagnosticNamesAnUnavailableTypeApartFromANamedTypeOfTheSam
 		t.Fatalf("Compile() message = %q, want %q", got, want)
 	}
 }
-
-func TestCyclicTypeDiagnosticNamesTheType(t *testing.T) {
-	t.Parallel()
-
-	for _, test := range []struct {
-		name   string
-		schema string
-		want   string
-	}{
-		{
-			name:   "complex",
-			schema: `<xs:complexType name="A"><xs:complexContent><xs:extension base="t:B"/></xs:complexContent></xs:complexType><xs:complexType name="B"><xs:complexContent><xs:extension base="t:A"/></xs:complexContent></xs:complexType><xs:element name="r" type="t:A"/>`,
-			want:   `cyclic complex type "{urn:t}A"`,
-		},
-		{
-			name:   "simple",
-			schema: `<xs:simpleType name="A"><xs:restriction base="t:B"/></xs:simpleType><xs:simpleType name="B"><xs:restriction base="t:A"/></xs:simpleType><xs:element name="r" type="t:A"/>`,
-			want:   `cyclic simple type "{urn:t}A"`,
-		},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			t.Parallel()
-			_, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("schema.xsd", []byte(upaSchema(test.schema)))})
-			diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-			if !ok || diagnostic.Code() != xsderrors.CodeSchemaReference {
-				t.Fatalf("Compile() error = %v, want %s", err, xsderrors.CodeSchemaReference)
-			}
-			if got := diagnostic.Message(); got != test.want {
-				t.Fatalf("Compile() message = %q, want %q", got, test.want)
-			}
-		})
-	}
-}

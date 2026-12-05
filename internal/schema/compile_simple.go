@@ -51,11 +51,7 @@ func (c *compiler) rejectSimpleTypeCycle(q QName) error {
 	if !c.compilingSimple[q] {
 		return nil
 	}
-	err := schemaComponentCycleError(schemaComponentSimpleTypeLabel + " " + c.rt.Names.Format(q))
-	if raw, ok := c.simpleComponents[q]; ok {
-		return withSchemaCompileLocation(raw.sourceNode(), err)
-	}
-	return err
+	return schemaComponentCycleError(c.simpleComponents[q], schemaComponentSimpleTypeLabel+" "+c.rt.Names.Format(q))
 }
 
 func (c *compiler) completeGlobalSimpleType(raw schemaComponent, q QName, id SimpleTypeID, st *simpleTypeDraft) error {

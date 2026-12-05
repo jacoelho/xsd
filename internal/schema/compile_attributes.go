@@ -638,8 +638,7 @@ type compiledAttributeGroup struct {
 func (c *compiler) compileAttributeGroupByQName(q QName) (result attributeUseSetID, err error) {
 	raw, exists := c.attributeGroupComponents[q]
 	if c.compilingAttrGrp[q] {
-		err = schemaComponentRecursionError(schemaComponentAttributeGroup, c.rt.Names.Format(q))
-		return noAttributeUseSet, withSchemaCompileLocation(raw.sourceNode(), err)
+		return noAttributeUseSet, schemaComponentRecursionError(raw, schemaComponentAttributeGroup, c.rt.Names.Format(q))
 	}
 	if err = c.spendComponentDependency(raw.sourceNode()); err != nil {
 		return noAttributeUseSet, err
