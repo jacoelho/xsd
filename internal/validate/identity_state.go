@@ -122,7 +122,7 @@ func (s identitySelection) fieldSlot(field int) int {
 // identityError returns an identity diagnostic located on the element sel
 // selected, at the position of ctx.
 func (s identitySelection) identityError(ctx startContext, message string) error {
-	return validation(startContext{path: ctx.pathStringAtDepth(s.depth), line: ctx.line, column: ctx.column}, xsderrors.CodeValidationIdentity, message)
+	return locatedValidation(ctx.pathStringAtDepth(s.depth), ctx.line, ctx.column, xsderrors.CodeValidationIdentity, message)
 }
 
 func (s identitySelection) retainedPath(ctx startContext) retainedPath {
@@ -214,7 +214,7 @@ func (s *identityState) checkIDRefs(paths pathSource, report func(error) error) 
 		if _, ok := s.ids[ref.value]; ok {
 			continue
 		}
-		err := validation(startContext{path: paths.retainedPathString(ref.path), line: ref.line, column: ref.col}, xsderrors.CodeValidationType, unresolvedIDREFMessage(ref.value))
+		err := locatedValidation(paths.retainedPathString(ref.path), ref.line, ref.col, xsderrors.CodeValidationType, unresolvedIDREFMessage(ref.value))
 		if recoverErr := report(err); recoverErr != nil {
 			return recoverErr
 		}
@@ -733,7 +733,7 @@ func validateIdentityScopeRefs(rt *schema.Schema, scope *identityScope, paths pa
 			}
 		}
 		scope.invalid = true
-		unresolvedErr := validation(startContext{path: paths.retainedPathString(ref.path), line: ref.line, column: ref.col}, xsderrors.CodeValidationIdentity, identityReferenceMessage(rt, ref.refer))
+		unresolvedErr := locatedValidation(paths.retainedPathString(ref.path), ref.line, ref.col, xsderrors.CodeValidationIdentity, identityReferenceMessage(rt, ref.refer))
 		if reportErr := report(unresolvedErr); reportErr != nil {
 			return reportErr
 		}

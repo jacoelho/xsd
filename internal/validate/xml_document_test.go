@@ -192,7 +192,7 @@ func (d *emptyXMLDocument) popLexicalEnd() {
 func (d *emptyXMLDocument) Complete() error {
 	if !d.ready {
 		if d.depth() == 0 {
-			return validation(startContext{}, xsderrors.CodeValidationXML, "instance document has no root element")
+			return xsderrors.New(xsderrors.CodeValidationXML, "instance document has no root element", nil)
 		}
 		return validation(d.context(0, 0), xsderrors.CodeValidationXML, "unclosed element")
 	}

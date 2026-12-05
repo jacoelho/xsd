@@ -91,7 +91,6 @@ func identityTestContext(path string, line, column int) startContext {
 	pathSource := identityTestPathSource{text: path, path: explicitRetainedPath(path)}
 	return startContext{
 		document: pathSource,
-		path:     path,
 		line:     line,
 		column:   column,
 	}

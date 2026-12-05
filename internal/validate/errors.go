@@ -41,7 +41,11 @@ const (
 )
 
 func validation(ctx startContext, code xsderrors.Code, msg string) error {
-	return xsderrors.WithLocation(ctx.pathString(), ctx.line, ctx.column, xsderrors.New(code, msg, nil))
+	return locatedValidation(ctx.pathString(), ctx.line, ctx.column, code, msg)
+}
+
+func locatedValidation(path string, line, column int, code xsderrors.Code, msg string) error {
+	return xsderrors.WithLocation(path, line, column, xsderrors.New(code, msg, nil))
 }
 
 func invalidAttributeMessage(name schema.RuntimeName) string {
@@ -209,10 +213,7 @@ func terminalValueError(ctx startContext, err error, eval value.EvaluationLimits
 	if xsderrors.IsUnsupported(err) {
 		// WithLocation fills a direct diagnostic only, so a wrapper or
 		// join keeps its structure and causes.
-		if ctx.document != nil || ctx.path != "" || ctx.line > 0 {
-			return xsderrors.WithLocation(ctx.pathString(), ctx.line, ctx.column, err)
-		}
-		return err
+		return xsderrors.WithLocation(ctx.pathString(), ctx.line, ctx.column, err)
 	}
 	return nil
 }

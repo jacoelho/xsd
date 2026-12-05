@@ -66,6 +66,7 @@ var namespaceTextConstructors = map[string]string{
 	"internal/schema: schemaTypeNameConflictError":       "the diagnostic of a duplicate type, which it names",
 	"internal/validate: attributeValidation":             "a located attribute diagnostic of its message",
 	"internal/validate: identitySelection.identityError": "an identity diagnostic of its message, located at the selection",
+	"internal/validate: locatedValidation":               "a diagnostic of its message, located at the path and position it is given",
 	"internal/validate: validation":                      "a located diagnostic of its message",
 }
 
