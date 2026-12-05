@@ -230,17 +230,6 @@ type identityDispatchIndex[B any] struct {
 	any       []B
 }
 
-// each calls visit with the branches of every name test of the index.
-func (index *identityDispatchIndex[B]) each(visit func([]B)) {
-	for _, branches := range index.exact {
-		visit(branches)
-	}
-	for _, branches := range index.namespace {
-		visit(branches)
-	}
-	visit(index.any)
-}
-
 func (index *identityDispatchIndex[B]) add(step identityStep, branch B) {
 	if !step.Wildcard {
 		if index.exact == nil {
@@ -417,9 +406,20 @@ func newIdentityDispatchRead(identities []identityConstraintSpec) IdentityDispat
 		addIdentityFieldDispatchBranches(&dispatch, constraint, identity.Fields)
 	}
 	sealIdentityFieldCandidates(dispatch.elementSelf)
-	dispatch.elements.each(sealIdentityFieldCandidates)
-	dispatch.attributes.each(sealIdentityFieldCandidates)
+	sealIdentityFieldIndex(&dispatch.elements)
+	sealIdentityFieldIndex(&dispatch.attributes)
 	return dispatch
+}
+
+// sealIdentityFieldIndex seals the candidates of every name test of index.
+func sealIdentityFieldIndex(index *identityDispatchIndex[IdentityFieldDispatchRead]) {
+	for _, candidates := range index.exact {
+		sealIdentityFieldCandidates(candidates)
+	}
+	for _, candidates := range index.namespace {
+		sealIdentityFieldCandidates(candidates)
+	}
+	sealIdentityFieldCandidates(index.any)
 }
 
 // sealIdentityFieldCandidates gives the candidates of one name test the order
