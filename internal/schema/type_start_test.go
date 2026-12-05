@@ -136,6 +136,7 @@ func TestTypeStartRefusesAComplexTypeWithoutAContentModel(t *testing.T) {
 
 	withModel, withoutModel := complexRef(0), complexRef(1)
 	rt := &Schema{program: schemaProgram{
+		AttributeUseSets: []AttributeUseSetRead{{}},
 		ComplexTypes: []complexTypeRead{
 			{contentModel: 0},
 			{contentModel: noContentModel},

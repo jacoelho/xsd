@@ -17,8 +17,9 @@ func TestSchemaTypeInfoProjection(t *testing.T) {
 		t.Fatal(err)
 	}
 	rt := &Schema{program: schemaProgram{
-		ComplexTypes:   reads,
-		CompiledModels: testCompiledModelReads([]compiledModelRead{{Kind: compiledModelEmpty}}),
+		AttributeUseSets: []AttributeUseSetRead{{}},
+		ComplexTypes:     reads,
+		CompiledModels:   testCompiledModelReads([]compiledModelRead{{Kind: compiledModelEmpty}}),
 	}}
 	info, ok := typeInfo(rt, complexRef(0))
 	if !ok || info != (TypeInfo{Block: DerivationRestriction, Abstract: true}) {
@@ -59,6 +60,7 @@ func TestSchemaTypeInfoClassifiesUnavailableSimpleDependencies(t *testing.T) {
 	unavailable[unavailableList] = true
 	rt := &Schema{program: schemaProgram{
 		Value:                 program,
+		AttributeUseSets:      []AttributeUseSetRead{{}},
 		SimpleTypeUnavailable: unavailable,
 		ComplexTypes: []complexTypeRead{
 			{textType: unavailableList, contentKind: contentSimple},
