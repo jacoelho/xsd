@@ -58,7 +58,7 @@ func TestRootCompileHasSingleInternalExecutionEdge(t *testing.T) {
 	for _, file := range rootFiles {
 		ast.Inspect(file, func(node ast.Node) bool {
 			call, ok := node.(*ast.CallExpr)
-			if ok && calledObject(info, call) == expected {
+			if ok && calledObject(info, call.Fun) == expected {
 				directCalls++
 			}
 			return true
@@ -174,30 +174,13 @@ func callToObject(info *types.Info, node ast.Node, expected types.Object) *ast.C
 			return false
 		}
 		call, ok := node.(*ast.CallExpr)
-		if ok && calledObject(info, call) == expected {
+		if ok && calledObject(info, call.Fun) == expected {
 			found = call
 			return false
 		}
 		return true
 	})
 	return found
-}
-
-func calledObject(info *types.Info, call *ast.CallExpr) types.Object {
-	switch fun := ast.Unparen(call.Fun).(type) {
-	case *ast.SelectorExpr:
-		if obj := info.Uses[fun.Sel]; obj != nil {
-			return obj
-		}
-		if selection := info.Selections[fun]; selection != nil {
-			return selection.Obj()
-		}
-		return nil
-	case *ast.Ident:
-		return info.Uses[fun]
-	default:
-		return nil
-	}
 }
 
 func TestOnlyCompileImportsSchemaInTheFacade(t *testing.T) {
