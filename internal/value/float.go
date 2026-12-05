@@ -28,7 +28,7 @@ type floatValue struct {
 func parseFloatValue(kind primitiveKind, normalized string, needs primitiveValueNeed) (floatValue, error) {
 	bits, ok := floatBits(kind)
 	if !ok {
-		return floatValue{}, errInvalidFloatPrimitive
+		return floatValue{}, ErrMetadata
 	}
 	value, err := parseFloatLexical(normalized, bits)
 	if err != nil {

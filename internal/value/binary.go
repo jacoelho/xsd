@@ -61,9 +61,9 @@ func parseBinaryValue(kind primitiveKind, normalized string, needs primitiveValu
 		primitiveDuration, primitiveDateTime, primitiveTime, primitiveDate,
 		primitiveGYearMonth, primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth,
 		primitiveAnyURI, primitiveQName, primitiveNotation:
-		return lexicalValue{}, errInvalidBinaryPrimitive
+		return lexicalValue{}, ErrMetadata
 	}
-	return lexicalValue{}, errInvalidBinaryPrimitive
+	return lexicalValue{}, ErrMetadata
 }
 
 // validateHexBinaryLexical validates raw as an XML Schema hexBinary lexical

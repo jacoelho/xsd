@@ -18,7 +18,7 @@ type gValue struct {
 
 // parseGValue parses s as one of the XML Schema g* primitive values.
 func parseGValue(kind primitiveKind, s string) (gValue, error) {
-	//nolint:exhaustive // Only the five g* primitives are valid; all others share one error.
+	//nolint:exhaustive // Only the five g* primitives are valid; any other kind is a corrupt program.
 	switch kind {
 	case primitiveGYearMonth:
 		return parseGYearMonthValue(s)
@@ -31,7 +31,7 @@ func parseGValue(kind primitiveKind, s string) (gValue, error) {
 	case primitiveGMonth:
 		return parseGMonthValue(s)
 	default:
-		return gValue{}, errInvalidGPrimitive
+		return gValue{}, ErrMetadata
 	}
 }
 
