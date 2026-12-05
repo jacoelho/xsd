@@ -66,13 +66,17 @@ func ExpandedName(namespace, local string) string {
 	return string(quoted)
 }
 
-// QuoteParts quotes concatenated parts without allocating their complete
-// concatenation. It reads at most maxValueBytes+1 bytes across all parts.
+// QuoteParts returns Quote of the concatenated parts without allocating their
+// complete concatenation.
 func QuoteParts(parts ...string) string {
-	prefix := make([]byte, 0, maxValueBytes+1)
+	// valueEnd reads a character that starts at maxValueBytes or before it, so
+	// a prefix of maxValueBytes+utf8.UTFMax bytes decides the cut as the whole
+	// concatenation does.
+	const prefixBytes = maxValueBytes + utf8.UTFMax
+	prefix := make([]byte, 0, prefixBytes)
 	for _, part := range parts {
-		prefix = append(prefix, part[:min(len(part), maxValueBytes+1-len(prefix))]...)
-		if len(prefix) > maxValueBytes {
+		prefix = append(prefix, part[:min(len(part), prefixBytes-len(prefix))]...)
+		if len(prefix) == prefixBytes {
 			break
 		}
 	}
