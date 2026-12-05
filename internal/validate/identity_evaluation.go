@@ -560,7 +560,9 @@ func (e *identityEvaluation) closeScopes(depth int, paths pathSource, report fun
 		}
 		invalid = invalid || scope.invalid
 		e.completeTables(scope)
-		e.unregisterIdentityScope(index, scope.constraints)
+		if err := e.unregisterIdentityScope(index, scope.constraints); err != nil {
+			return true, err
+		}
 		e.closeScope(e.readByOpenKeyref)
 	}
 	return invalid, nil

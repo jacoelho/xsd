@@ -866,6 +866,12 @@ func finishSelectionsForTest(
 func closeIdentityScopesForTest(s *identityState, depth int, report func(error) error) (bool, error) {
 	evaluation := identityEvaluation{rt: emptySchemaForTest(), identityState: *s}
 	evaluation.reserveActivities(0)
+	for index, scope := range evaluation.scopes {
+		for order, id := range scope.constraints.All() {
+			activity := &evaluation.activities[evaluation.constraintActivity(id)]
+			activity.scopes = append(activity.scopes, identityActiveScope{index: index, order: order})
+		}
+	}
 	if depth > 1 {
 		for _, scope := range evaluation.scopes {
 			for id := range scope.tables {
