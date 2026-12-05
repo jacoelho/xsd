@@ -1746,7 +1746,11 @@ Every packet follows these design rules:
 - Use one term per concept. Name modules for owned capabilities, not vague
   roles such as `manager`, `core`, `common`, `engine`, or `utils`.
 - Within a package, files are named for the capability or component they
-  own, never for a processing tier (parse, compile, audit, read). Every
+  own, never for a processing tier (parse, compile, audit, read) alone. A
+  name that pairs a stage with the one component it handles
+  (`compile_elements.go`, `identity_read.go`) names that component's step
+  and is not a tier name; a file that groups several components by their
+  shared stage is. Every
   function in a file serves that file's capability; a helper serving several
   capabilities lives with the concept it operates on. A review finding on file
   layout is a file whose declarations serve two capabilities under this axis,
