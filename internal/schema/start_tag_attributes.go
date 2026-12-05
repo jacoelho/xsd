@@ -208,7 +208,7 @@ func admitLexicalAttributeValue(element, attr, lexical string, values *admittedV
 	case vocab.XSDAttrNamespace:
 		err = admitNamespaceAttribute(element, lexical, values)
 	case vocab.XSDAttrTargetNamespace:
-		err = validateSchemaTargetNamespace(lexicalAttribute{Value: lexical, Present: true})
+		err = validateSchemaTargetNamespace(lexical)
 	}
 	return err
 }
@@ -238,7 +238,7 @@ func admitNamespaceAttribute(element, lexical string, values *admittedValues) er
 	case vocab.XSDElemAny, vocab.XSDElemAnyAttribute:
 		values.wildcardNamespace, err = parseWildcardNamespaceSyntax(lexical)
 	case vocab.XSDElemImport:
-		err = validateSchemaImportNamespace(lexicalAttribute{Value: lexical, Present: true})
+		err = validateSchemaImportNamespace(lexical)
 	}
 	return err
 }
