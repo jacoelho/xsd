@@ -1,4 +1,3 @@
-// Package validate owns XML instance validation concerns.
 package validate
 
 import (

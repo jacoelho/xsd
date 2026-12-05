@@ -1000,3 +1000,35 @@ func (e *identityEvaluation) discard() {
 	}
 	e.generation++
 }
+
+func (s *session) checkIDRefs() error {
+	return s.doc.identity.checkIDRefs(&s.doc.xmlDocument, func(err error) error {
+		return s.recover(err)
+	})
+}
+
+// endIdentityCaptureAction identifies the identity field capture needed after
+// element content validation.
+type endIdentityCaptureAction uint8
+
+const (
+	// endIdentityCaptureNone means end-of-element handling has no identity value.
+	endIdentityCaptureNone endIdentityCaptureAction = iota
+	// endIdentityCaptureNilledElement records a selected node without a value.
+	endIdentityCaptureNilledElement
+	// endIdentityCaptureComplexElement rejects fields without simple content.
+	endIdentityCaptureComplexElement
+)
+
+func endIdentityCapture(in identityElementEnd) endIdentityCaptureAction {
+	if in.ContentCaptured {
+		return endIdentityCaptureNone
+	}
+	if !in.SimpleContent {
+		return endIdentityCaptureComplexElement
+	}
+	if in.Nilled && in.Element != schema.NoElement {
+		return endIdentityCaptureNilledElement
+	}
+	return endIdentityCaptureNone
+}

@@ -158,9 +158,3 @@ func (*session) validateNonSimpleFixedContent(
 	}
 	return nil
 }
-
-func (s *session) checkIDRefs() error {
-	return s.doc.identity.checkIDRefs(&s.doc.xmlDocument, func(err error) error {
-		return s.recover(err)
-	})
-}

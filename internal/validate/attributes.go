@@ -1,44 +1,8 @@
 package validate
 
 import (
-	"encoding/xml"
-
 	"github.com/jacoelho/xsd/internal/schema"
-	"github.com/jacoelho/xsd/internal/vocab"
 )
-
-// xsiAttribute is the role the XSI namespace gives an attribute name.
-type xsiAttribute uint8
-
-const (
-	notXSIAttribute xsiAttribute = iota
-	xsiNilAttribute
-	xsiTypeAttribute
-	xsiSchemaLocationAttribute
-	xsiNoNamespaceSchemaLocationAttribute
-)
-
-func xsiAttributeOf(name xml.Name) xsiAttribute {
-	if name.Space != vocab.XSINamespaceURI {
-		return notXSIAttribute
-	}
-	switch name.Local {
-	case vocab.XSIAttrNil:
-		return xsiNilAttribute
-	case vocab.XSIAttrType:
-		return xsiTypeAttribute
-	case vocab.XSIAttrSchemaLocation:
-		return xsiSchemaLocationAttribute
-	case vocab.XSIAttrNoNamespaceSchemaLocation:
-		return xsiNoNamespaceSchemaLocationAttribute
-	default:
-		return notXSIAttribute
-	}
-}
-
-func (a xsiAttribute) schemaLocationHint() bool {
-	return a == xsiSchemaLocationAttribute || a == xsiNoNamespaceSchemaLocationAttribute
-}
 
 // attributeSeen records which attribute slots the element being read carries:
 // in mask for a type of at most 64 uses, and otherwise in the session's stamps,

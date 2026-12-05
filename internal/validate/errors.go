@@ -9,7 +9,6 @@ import (
 	"github.com/jacoelho/xsd/internal/diagnostictext"
 	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/value"
-	"github.com/jacoelho/xsd/internal/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -221,27 +220,6 @@ func duplicateIDMessage(lexical, path string) string {
 	return "duplicate ID " + diagnostictext.Quote(lexical) + "; first seen at " + path
 }
 
-func (s *session) unexpectedContentIssue(parent *frame, name schema.RuntimeName) (validationIssue, error) {
-	scratch := s.contentScratch(parent)
-	expected, valid := s.rt.ExpectedContent(parent.Content, &scratch, schema.ExpectedNextChild)
-	if !valid {
-		return validationIssue{}, xsderrors.InternalInvariant(msgContentExpectationMetadata, nil)
-	}
-	if expected.Len() == 0 && !expected.More {
-		return unexpectedChildIssue(name), nil
-	}
-	return validationIssue{code: xsderrors.CodeValidationElement, message: "unexpected child element " + name.Quoted() + "; expected next child " + contentExpectationMessage(s.rt, expected)}, nil
-}
-
-func (s *session) incompleteContentError(ctx startContext, parent *frame) error {
-	scratch := s.contentScratch(parent)
-	expected, valid := s.rt.ExpectedContent(parent.Content, &scratch, schema.MissingRequiredContent)
-	if !valid {
-		return xsderrors.InternalInvariant(msgContentExpectationMetadata, nil)
-	}
-	return validation(ctx, xsderrors.CodeValidationContent, "content is incomplete; expected next child "+contentExpectationMessage(s.rt, expected))
-}
-
 func attributeValidation(ctx startContext, msg string) error {
 	return validation(ctx, xsderrors.CodeValidationAttribute, msg)
 }
@@ -308,20 +286,4 @@ func elementStartDiagnosticIssue(rt *schema.Schema, start *schemaStart, startIss
 }
 func unavailableElementTypeMessage(rt *schema.Schema, id schema.TypeID) string {
 	return "element type " + typeDiagnosticLabel(rt, id) + " is unavailable because its schema declaration was not loaded"
-}
-
-// readerLimitOption maps every reader limit to the instance option that
-// configured it, and reports false for a limit the reader does not define.
-func readerLimitOption(limit xmlstream.Limit, limits Limits) (option string, configured int64, ok bool) {
-	switch limit {
-	case xmlstream.LimitInputBytes:
-		return optionMaxInstanceBytes, limits.InstanceBytes, true
-	case xmlstream.LimitTokenBytes:
-		return optionMaxInstanceTokenBytes, limits.InstanceTokenBytes, true
-	case xmlstream.LimitAttrs:
-		return optionMaxInstanceAttributes, int64(limits.InstanceAttributes), true
-	case xmlstream.LimitDepth:
-		return optionMaxInstanceDepth, int64(limits.InstanceDepth), true
-	}
-	return "", 0, false
 }

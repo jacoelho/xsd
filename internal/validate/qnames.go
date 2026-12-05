@@ -1,9 +1,28 @@
 package validate
 
 import (
+	"github.com/jacoelho/xsd/internal/lex"
 	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/value"
 )
+
+// namespaceLookup resolves an XML namespace prefix to its URI and the
+// value.ExpandedName NamespaceID of the namespace.
+type namespaceLookup func(prefix string) (uri string, id uint32, ok bool)
+
+// resolveLexicalQName resolves a lexical QName after XML whitespace collapse.
+func resolveLexicalQName(lexical string, lookup namespaceLookup) (value.ExpandedName, bool) {
+	v := lex.CollapseXMLWhitespace(lexical)
+	parts, ok := lex.SplitQName(v)
+	if !ok {
+		return value.ExpandedName{}, false
+	}
+	uri, id, ok := lookup(parts.Prefix)
+	if !ok {
+		return value.ExpandedName{}, false
+	}
+	return value.ExpandedName{Namespace: uri, Local: parts.Local, NamespaceID: id}, true
+}
 
 func (s *session) simpleValueQNameResolver(input value.InputRequirements) value.Resolver {
 	if !input.NeedsQName {
