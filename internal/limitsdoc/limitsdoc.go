@@ -13,14 +13,14 @@ import (
 // docPath is the location of the resource limits document in the module.
 const docPath = "docs/RESOURCE_LIMITS.md"
 
-// xmlSpace is the XML lexical whitespace set.
-const xmlSpace = " \t\r\n"
+// cellSpace is the whitespace that pads a cell of a Markdown table.
+const cellSpace = " \t\r\n"
 
 // Defaults returns the documented default of each option in the table under
 // the level-two heading of docs/RESOURCE_LIMITS.md, read from module, a file
-// system rooted at the module directory. A row is an option when its first cell is a code
-// span starting with Max. It fails when the heading is missing, an option is
-// documented twice, or a default cell does not parse.
+// system rooted at the module directory. A row is an option when its first
+// cell is a code span starting with Max. It fails when the heading is missing,
+// an option is documented twice, or a default cell does not parse.
 func Defaults(module fs.FS, heading string) (map[string]uint64, error) {
 	data, err := fs.ReadFile(module, docPath)
 	if err != nil {
@@ -33,10 +33,10 @@ func Defaults(module fs.FS, heading string) (map[string]uint64, error) {
 	defaults := map[string]uint64{}
 	for line := range strings.SplitSeq(section, "\n") {
 		cells := strings.Split(line, "|")
-		if len(cells) < 4 || !strings.HasPrefix(strings.Trim(cells[1], xmlSpace), "`Max") {
+		if len(cells) < 4 || !strings.HasPrefix(strings.Trim(cells[1], cellSpace), "`Max") {
 			continue
 		}
-		name := strings.Trim(strings.Trim(cells[1], xmlSpace), "`")
+		name := strings.Trim(strings.Trim(cells[1], cellSpace), "`")
 		if _, dup := defaults[name]; dup {
 			return nil, fmt.Errorf("%s#%s: option %s documented twice", docPath, heading, name)
 		}
@@ -62,7 +62,7 @@ func sectionUnder(doc, heading string) (string, bool) {
 // parseDefault parses a default cell such as `4 MiB`, `64 KiB`, `16_384` or
 // `0`.
 func parseDefault(cell string) (uint64, error) {
-	text := strings.Trim(cell, xmlSpace)
+	text := strings.Trim(cell, cellSpace)
 	if len(text) < 3 || text[0] != '`' || text[len(text)-1] != '`' {
 		return 0, fmt.Errorf("default %q is not a code span", cell)
 	}
