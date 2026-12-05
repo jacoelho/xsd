@@ -166,5 +166,5 @@ func (s *session) completeFrame(f *frame, line, col int) error {
 }
 
 func (s *session) contentScratch(f *frame) schema.ContentScratch {
-	return schema.NewContentScratch(s.doc.allBits, f.bitBase, f.bitLen)
+	return schema.NewContentScratch(s.doc.allBits, f.bitBase, f.allWords)
 }

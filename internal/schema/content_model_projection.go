@@ -248,7 +248,7 @@ func newCompiledModelRead(model compiledModel, work contentModelWork, elements p
 		Rows:        rows,
 		All:         all,
 		Start:       model.Start,
-		AllBitLen:   model.AllBitLen,
+		AllWords:    model.AllWords,
 		AllRequired: allRequired,
 		Kind:        model.Kind,
 		Empty:       model.Empty,

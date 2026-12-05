@@ -18,7 +18,7 @@ func TestElementFrameUsesCompiledModelInitialState(t *testing.T) {
 			typ: modelID,
 		},
 		models: map[contentModelID]compiledModel{
-			modelID: {Start: 7, AllBitLen: 130},
+			modelID: {Start: 7, AllWords: 130},
 		},
 	})
 	read, ok := elementFrame(rt, typ, NoElement)
@@ -26,8 +26,8 @@ func TestElementFrameUsesCompiledModelInitialState(t *testing.T) {
 		t.Fatal("ElementFrame() failed for valid complex type")
 	}
 	state := read.Content
-	if state.model != modelID || state.state != 7 || read.AllBitLen != 130 {
-		t.Fatalf("ElementFrame().Content = %+v, want model %v state 7 bitLen 130", read.Content, modelID)
+	if state.model != modelID || state.state != 7 || read.AllWords != 130 {
+		t.Fatalf("ElementFrame().Content = %+v, want model %v state 7 AllWords 130", read.Content, modelID)
 	}
 }
 
@@ -217,8 +217,8 @@ func TestNextContentAllAcceptsEachTermOnce(t *testing.T) {
 	rt := publishedContentSchema(contentSchemaFixture{
 		models: map[contentModelID]compiledModel{
 			model: {
-				Kind:      compiledModelAll,
-				AllBitLen: 1,
+				Kind:     compiledModelAll,
+				AllWords: 1,
 				All: []compiledAllTerm{
 					{Particle: elementParticle(elem, occurrence{Min: 1, Max: 1}), Required: true},
 				},
@@ -287,7 +287,7 @@ func TestCompleteContentAllNeedsEveryRequiredTermUnlessEmptiableAndEmpty(t *test
 					all[i] = compiledAllTerm{Particle: elementParticle(element, occurrence{Min: minimum, Max: 1}), Required: required}
 				}
 				rt := publishedContentSchema(contentSchemaFixture{
-					models:       map[contentModelID]compiledModel{0: {Kind: compiledModelAll, AllBitLen: 1, All: all, Empty: tt.emptiable}},
+					models:       map[contentModelID]compiledModel{0: {Kind: compiledModelAll, AllWords: 1, All: all, Empty: tt.emptiable}},
 					elementNames: names,
 				})
 				if indexed := rt.program.CompiledModels[0].allNames != nil; indexed != (width >= compiledDFARowIndexMinEdges) {
@@ -320,7 +320,7 @@ func TestNextContentAllReportsScratchSmallerThanItsTermsAsInvalid(t *testing.T) 
 			}
 			words := (terms + 63) / 64
 			rt := publishedContentSchema(contentSchemaFixture{
-				models:       map[contentModelID]compiledModel{0: {Kind: compiledModelAll, AllBitLen: words, All: all}},
+				models:       map[contentModelID]compiledModel{0: {Kind: compiledModelAll, AllWords: words, All: all}},
 				elementNames: names,
 			})
 			st := ContentState{model: 0, present: true}

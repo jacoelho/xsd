@@ -32,7 +32,7 @@ func TestContentExpectationsDoNotConsumeState(t *testing.T) {
 		start := globalTypeStart(t, rt, "root")
 		frame := start.Frame
 		state := frame.Content
-		bits := make([]uint64, frame.AllBitLen)
+		bits := make([]uint64, frame.AllWords)
 		scratch := NewContentScratch(bits, 0, len(bits))
 		expected, valid := rt.ExpectedContent(state, &scratch, ExpectedNextChild)
 		if !valid || expected.Len() == 0 {
@@ -100,7 +100,7 @@ func TestContentExpectationsBoundSkippedAllTerms(t *testing.T) {
 	start := globalTypeStart(t, rt, "root")
 	frame := start.Frame
 	state := frame.Content
-	bits := make([]uint64, frame.AllBitLen)
+	bits := make([]uint64, frame.AllWords)
 	scratch := NewContentScratch(bits, 0, len(bits))
 	for i := range 299 {
 		child, _ := rt.ResolveName("", "child"+strconv.Itoa(i)).QName()
