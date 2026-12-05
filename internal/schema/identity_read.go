@@ -334,7 +334,8 @@ func (d IdentityDispatchRead) SelectorNamespace(name QName) IdentitySelectorDisp
 	return IdentitySelectorDispatchReads{values: d.selectors.namespace[name.namespace]}
 }
 
-// SelectorAny returns selectors without a terminal name test.
+// SelectorAny returns selector candidates whose final test is *, and those
+// whose path has no element step.
 func (d IdentityDispatchRead) SelectorAny() IdentitySelectorDispatchReads {
 	return IdentitySelectorDispatchReads{values: d.selectors.any}
 }
@@ -351,7 +352,7 @@ func (d IdentityDispatchRead) ElementNamespace(name QName) IdentityFieldDispatch
 	return IdentityFieldDispatchReads{values: d.elements.namespace[name.namespace]}
 }
 
-// ElementAny returns element field candidates without a terminal name test.
+// ElementAny returns element field candidates whose final test is *.
 func (d IdentityDispatchRead) ElementAny() IdentityFieldDispatchReads {
 	return IdentityFieldDispatchReads{values: d.elements.any}
 }
