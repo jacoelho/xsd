@@ -6,17 +6,16 @@ import (
 )
 
 type qualifiedValueAPI struct {
-	name       string
-	workFactor uint64
-	validate   func(TypeID, string, Resolver, Needs, uint64) (Value, error)
+	name     string
+	validate func(TypeID, string, Resolver, Needs, uint64) (Value, error)
 }
 
 func qualifiedValueAPIs(p *Program) []qualifiedValueAPI {
 	return []qualifiedValueAPI{
-		{"Validate", 1, func(id TypeID, text string, resolver Resolver, needs Needs, work uint64) (Value, error) {
+		{"Validate", func(id TypeID, text string, resolver Resolver, needs Needs, work uint64) (Value, error) {
 			return p.Validate(id, text, resolver, needs, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 		}},
-		{"Bytes", 2, func(id TypeID, text string, resolver Resolver, needs Needs, work uint64) (Value, error) {
+		{"Bytes", func(id TypeID, text string, resolver Resolver, needs Needs, work uint64) (Value, error) {
 			return p.ValidateBytes(id, []byte(text), resolver, needs, EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))
 		}},
 	}
@@ -79,7 +78,7 @@ func TestUnprojectedQualifiedValueAdmission(t *testing.T) {
 								return true
 							},
 						}
-						exact := input.exact * api.workFactor
+						exact := input.exact
 						if _, err := api.validate(shape.id, input.text, resolver, 0, exact-1); !errors.Is(err, ErrLimit) {
 							t.Fatalf("%q below work boundary = %v, want ErrLimit", input.text, err)
 						}
