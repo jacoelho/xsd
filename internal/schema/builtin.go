@@ -20,8 +20,9 @@ type builtinAttributeDefinition struct {
 }
 
 // builtinXSIAttributes is the only source of XSI attribute declarations:
-// source admission rejects them, and publication requires these four as
-// defined here.
+// compilation rejects a schema attribute declaration in the XSI namespace
+// (validateAttributeDeclName), and publication requires these four as defined
+// here.
 var builtinXSIAttributes = [...]builtinAttributeDefinition{
 	{local: vocab.XSIAttrType, typ: value.BuiltinQName},
 	{local: vocab.XSIAttrNil, typ: value.BuiltinBoolean},

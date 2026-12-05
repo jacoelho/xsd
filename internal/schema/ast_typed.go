@@ -111,9 +111,9 @@ type typedSchemaParseState struct {
 }
 
 // parseTypedSchemaSourceDocument admits XML directly into compact semantic
-// source records. Syntax nodes are used only as transient admission facts for
-// the active element and its direct children. The caller owns parser and may
-// reuse it sequentially; this function detaches it before returning.
+// source records. A syntax node holds one start tag and is read only while
+// that tag is admitted. The caller owns parser and may reuse it sequentially;
+// this function detaches it before returning.
 func parseTypedSchemaSourceDocument(name, key string, input io.Reader, limits compileLimits, parser *xmlstream.Reader, patterns *schemaPatterns) (*schemaDocument, error) {
 	doc := &schemaDocument{name: name, key: key}
 	if err := parser.Reset(input, xmlstream.Config{
