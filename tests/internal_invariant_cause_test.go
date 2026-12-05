@@ -1,7 +1,6 @@
 package tests_test
 
 import (
-	"errors"
 	"go/ast"
 	"go/build"
 	"go/constant"
@@ -9,7 +8,6 @@ import (
 	"go/parser"
 	"go/token"
 	"go/types"
-	"io/fs"
 	"path"
 	"path/filepath"
 	"slices"
@@ -157,40 +155,26 @@ func (*readerError) Error() string { return "reader" }
 	}
 }
 
+// internalInvariantCallerDirs returns the package directories of the module
+// whose host build imports xsderrors or is xsderrors.
 func internalInvariantCallerDirs(t *testing.T, root string) []string {
 	t.Helper()
 	var dirs []string
-	err := filepath.WalkDir(root, func(p string, entry fs.DirEntry, err error) error {
+	for _, dir := range moduleGoPackageDirs(t, root) {
+		pkg, err := build.ImportDir(dir, 0)
 		if err != nil {
-			return err
-		}
-		if !entry.IsDir() {
-			return nil
-		}
-		if p != root && goCommandIgnores(entry.Name()) {
-			return filepath.SkipDir
-		}
-		pkg, err := build.ImportDir(p, 0)
-		if err != nil {
-			if _, ok := errors.AsType[*build.NoGoError](err); ok {
-				return nil
-			}
-			return err
+			t.Fatal(err)
 		}
 		for _, name := range pkg.GoFiles {
-			file, err := parser.ParseFile(token.NewFileSet(), filepath.Join(p, name), nil, parser.ImportsOnly)
+			file, err := parser.ParseFile(token.NewFileSet(), filepath.Join(dir, name), nil, parser.ImportsOnly)
 			if err != nil {
-				return err
+				t.Fatal(err)
 			}
 			if importsOrIs(file, xsderrorsImport) {
-				dirs = append(dirs, p)
+				dirs = append(dirs, dir)
 				break
 			}
 		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 	return dirs
 }
