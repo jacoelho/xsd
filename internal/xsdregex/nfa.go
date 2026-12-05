@@ -138,7 +138,35 @@ func (c *nfaCompiler) compileRoot(root *node) (int, error) {
 	if err := c.patch(whole.exits, accept); err != nil {
 		return 0, err
 	}
+	if err := checkTransitions(c.states); err != nil {
+		return 0, err
+	}
 	return whole.start, nil
+}
+
+// checkTransitions confirms that every transition of a finished machine names
+// one of its states, so the closure walks, the DFA builder and the matchers
+// index states without bounds checks of their own.
+func checkTransitions(states []instruction) error {
+	for _, state := range states {
+		var named bool
+		switch state.kind {
+		case instructionSet, instructionJump:
+			named = namesState(state.out, states)
+		case instructionSplit, instructionCountHead:
+			named = namesState(state.out, states) && namesState(state.out1, states)
+		case instructionAccept:
+			named = true
+		}
+		if !named {
+			return &patternError{kind: errorInternal, offset: -1, what: "NFA transition names no state"}
+		}
+	}
+	return nil
+}
+
+func namesState(target int, states []instruction) bool {
+	return target >= 0 && target < len(states)
 }
 
 func (c *nfaCompiler) emit(instruction instruction) (int, error) {
@@ -164,8 +192,8 @@ type fragment struct {
 // first and last name transitions by reference: 2*pc+1 for the out of state
 // pc and 2*pc+2 for its out1. Zero is no transition, so the zero exitList is
 // empty. An unpatched transition holds -1 minus the reference of the next,
-// which is negative: a transition patch never reaches still fails the
-// matchers' check for a target below zero.
+// which is negative, so checkTransitions rejects a machine with a transition
+// patch never reached.
 type exitList struct {
 	first, last int
 }
@@ -425,51 +453,32 @@ func layoutSlots(stateCount int, counters []counter, regions []counterRegion) ([
 // loop for the small machines used by the bitset runner. Larger machines use
 // the bounded on-demand walk instead of retaining a derived graph.
 func precomputeClosures(states []instruction, start int) ([][]int, []int) {
-	if start < 0 || start >= len(states) {
-		return nil, nil
-	}
 	seen := make([]uint32, len(states))
 	var mark uint32
-	startTargets, ok := epsilonTargets(states, start, seen, &mark)
-	if !ok {
-		return nil, nil
-	}
+	startTargets := epsilonTargets(states, start, seen, &mark)
 	closures := make([][]int, len(states))
 	for pc, instruction := range states {
-		if instruction.kind != instructionSet {
-			continue
+		if instruction.kind == instructionSet {
+			closures[pc] = epsilonTargets(states, instruction.out, seen, &mark)
 		}
-		targets, ok := epsilonTargets(states, instruction.out, seen, &mark)
-		if !ok {
-			return nil, nil
-		}
-		closures[pc] = targets
 	}
 	return closures, startTargets
 }
 
-func epsilonTargets(states []instruction, start int, seen []uint32, mark *uint32) ([]int, bool) {
-	if start < 0 || start >= len(states) {
-		return nil, false
-	}
+func epsilonTargets(states []instruction, start int, seen []uint32, mark *uint32) []int {
 	beginEpsilonMark(seen, mark)
 	stack := []int{start}
 	targets := make([]int, 0, 4)
 	for len(stack) != 0 {
 		pc, rest := popEpsilonState(stack)
 		stack = rest
-		if !validEpsilonState(pc, len(states)) {
-			return nil, false
-		}
 		if seen[pc] == *mark {
 			continue
 		}
 		seen[pc] = *mark
-		if !walkEpsilonState(states[pc], pc, &stack, &targets) {
-			return nil, false
-		}
+		walkEpsilonState(states[pc], pc, &stack, &targets)
 	}
-	return targets, true
+	return targets
 }
 
 func beginEpsilonMark(seen []uint32, mark *uint32) {
@@ -486,31 +495,19 @@ func popEpsilonState(stack []int) (int, []int) {
 	return stack[last], stack[:last]
 }
 
-func validEpsilonState(pc, stateCount int) bool {
-	return pc >= 0 && pc < stateCount
-}
-
-func walkEpsilonState[T int | uint32](state instruction, pc int, stack *[]int, targets *[]T) bool {
+// walkEpsilonState pushes the targets of a split or jump and records a set or
+// accept state. Its callers walk only machines compiled without counters,
+// which hold no counter head.
+func walkEpsilonState[T int | uint32](state instruction, pc int, stack *[]int, targets *[]T) {
 	switch state.kind {
 	case instructionSplit:
-		if state.out < 0 || state.out1 < 0 {
-			return false
-		}
 		*stack = append(*stack, state.out, state.out1)
-		return true
 	case instructionJump:
-		if state.out < 0 {
-			return false
-		}
 		*stack = append(*stack, state.out)
-		return true
 	case instructionSet, instructionAccept:
 		*targets = append(*targets, T(pc))
-		return true
 	case instructionCountHead:
-		// Closures are precomputed only for machines without counters.
 	}
-	return false
 }
 
 type bitsetNFA struct {
@@ -521,7 +518,7 @@ type bitsetNFA struct {
 }
 
 // buildBitsetNFA returns the tables of the bitset runner for a machine whose
-// closures precomputeClosures computed, and none when it computed none.
+// closures compileNFA precomputed, and none for any other machine.
 func buildBitsetNFA(states []instruction, closures [][]int, startTargets []int) bitsetNFA {
 	if closures == nil {
 		return bitsetNFA{}
@@ -533,8 +530,8 @@ func buildBitsetNFA(states []instruction, closures [][]int, startTargets []int) 
 	return bitsetNFA{enabled: true, closureBits: closureBits, startBits: targetBits(startTargets), acceptBits: buildAcceptBits(states)}
 }
 
-// targetBits returns the bits of targets, states that epsilonTargets has
-// checked against a machine of at most compactStateLimit states.
+// targetBits returns the bits of targets, states of a machine of at most
+// compactStateLimit states.
 func targetBits(targets []int) uint64 {
 	var set uint64
 	for _, target := range targets {
