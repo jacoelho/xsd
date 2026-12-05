@@ -52,25 +52,17 @@ func wildcardByID(wildcards []wildcardComponent, id WildcardID) (wildcardCompone
 }
 
 // WildcardView is a read-only validation view over a published wildcard. It
-// holds its namespaces by ID, in ascending order, which Allows
-// binary-searches, and reads no namespace name.
+// decides a namespace by ID (wildcardAllowsNamespace) and reads no namespace
+// name.
 type WildcardView struct {
-	namespaces []namespaceID
-	otherThan  namespaceID
-	mode       wildcardMode
-	process    ProcessContents
+	wildcard wildcardComponent
 }
 
 // newWildcardView returns a read-only validation view over wildcard, which
 // the publication audit has proved well formed (validateWildcard). The view
 // shares the admitted namespace list, which is immutable and sorted.
 func newWildcardView(wildcard *wildcardComponent) WildcardView {
-	return WildcardView{
-		namespaces: wildcard.Namespaces,
-		otherThan:  wildcard.OtherThan,
-		mode:       wildcard.Mode,
-		process:    wildcard.Process,
-	}
+	return WildcardView{wildcard: *wildcard}
 }
 
 // newWildcardViews returns read-only validation views over wildcards.
@@ -84,28 +76,14 @@ func newWildcardViews(wildcards []wildcardComponent) []WildcardView {
 
 // Process reports the wildcard processContents mode.
 func (v WildcardView) Process() ProcessContents {
-	return v.process
+	return v.wildcard.Process
 }
 
 // Allows reports whether the wildcard admits the namespace of name. A
 // namespace the schema does not intern is in no list and is not the one a
 // wildcard of other namespaces excludes.
 func (v WildcardView) Allows(name RuntimeName) bool {
-	namespace := name.name.namespace
-	switch v.mode {
-	case wildcardAny:
-		return true
-	case wildcardOther:
-		return namespace != emptyNamespaceID && namespace != v.otherThan
-	case wildcardList:
-		if len(v.namespaces) == 1 {
-			return v.namespaces[0] == namespace
-		}
-		_, found := slices.BinarySearch(v.namespaces, namespace)
-		return found
-	default:
-		return false
-	}
+	return wildcardAllowsNamespace(v.wildcard, name.name.namespace)
 }
 
 // wildcardViewByID returns a validation wildcard view from the published
@@ -227,7 +205,8 @@ func wildcardNamespaceEqual(a, b wildcardComponent, spend func(int) error) (bool
 	return slices.Equal(a.Namespaces, b.Namespaces), nil
 }
 
-// wildcardAllowsNamespace reports whether w admits namespace id.
+// wildcardAllowsNamespace reports whether w admits namespace ns. It is the
+// one membership rule of compilation and validation.
 func wildcardAllowsNamespace(w wildcardComponent, ns namespaceID) bool {
 	switch w.Mode {
 	case wildcardAny:
@@ -235,6 +214,9 @@ func wildcardAllowsNamespace(w wildcardComponent, ns namespaceID) bool {
 	case wildcardOther:
 		return ns != emptyNamespaceID && ns != w.OtherThan
 	case wildcardList:
+		if len(w.Namespaces) == 1 {
+			return w.Namespaces[0] == ns
+		}
 		return containsNamespace(w.Namespaces, ns)
 	default:
 		return false
