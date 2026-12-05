@@ -189,18 +189,9 @@ func parseNameAtomic(out *atomName, namespaceID *uint32, kind primitiveKind, nor
 	if !notation && kind != primitiveQName {
 		return ErrMetadata
 	}
-	var name ExpandedName
-	if resolver.QName == nil {
-		if !lex.IsNCName(normalized) {
-			return qnameFailure(normalized)
-		}
-		name = ExpandedName{Local: normalized}
-	} else {
-		resolved, ok := resolver.QName(normalized)
-		if !ok || !lex.IsNCName(resolved.Local) {
-			return qnameFailure(normalized)
-		}
-		name = resolved
+	name, err := resolveAtomicName(normalized, resolver)
+	if err != nil {
+		return err
 	}
 	if notation && (resolver.Notation == nil || !resolver.Notation(name)) {
 		return errUndeclaredNotation
@@ -208,6 +199,20 @@ func parseNameAtomic(out *atomName, namespaceID *uint32, kind primitiveKind, nor
 	*out = atomName{Namespace: name.Namespace, Local: name.Local}
 	*namespaceID = name.NamespaceID
 	return nil
+}
+
+func resolveAtomicName(normalized string, resolver Resolver) (ExpandedName, error) {
+	if resolver.QName == nil {
+		if !lex.IsNCName(normalized) {
+			return ExpandedName{}, qnameFailure(normalized)
+		}
+		return ExpandedName{Local: normalized}, nil
+	}
+	resolved, ok := resolver.QName(normalized)
+	if !ok || !lex.IsNCName(resolved.Local) {
+		return ExpandedName{}, qnameFailure(normalized)
+	}
+	return resolved, nil
 }
 
 // qnameFailure separates a lexical QName syntax error from a well-formed name

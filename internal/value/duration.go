@@ -46,47 +46,61 @@ func validateDurationLexical[T byteText](raw T) error {
 	i++
 	var state durationParser
 	for i < len(raw) {
-		if raw[i] == 'T' {
-			if state.time {
-				return errInvalidDuration
-			}
-			state.time, state.stage = true, 3
-			i++
-			continue
-		}
-		start := i
-		for i < len(raw) && isASCIIDigit(raw[i]) {
-			i++
-		}
-		if start == i {
+		next, ok := scanDurationComponent(&state, raw, i)
+		if !ok {
 			return errInvalidDuration
 		}
-		hasFrac := i < len(raw) && raw[i] == '.'
-		if hasFrac {
-			i++
-			fracStart := i
-			for i < len(raw) && isASCIIDigit(raw[i]) {
-				i++
-			}
-			if i == fracStart {
-				return errInvalidDuration
-			}
-		}
-		if i == len(raw) {
-			return errInvalidDuration
-		}
-		designator := raw[i]
-		i++
-		stage, _ := state.unit(designator)
-		if stage <= state.stage || hasFrac && designator != 'S' {
-			return errInvalidDuration
-		}
-		state.stage, state.seen = stage, true
+		i = next
 	}
 	if !state.seen || state.time && state.stage == 3 {
 		return errInvalidDuration
 	}
 	return nil
+}
+
+// scanDurationComponent admits the time separator or one designated number at
+// start in the designator order state has reached, and returns where the next
+// component starts.
+func scanDurationComponent[T byteText](state *durationParser, raw T, start int) (int, bool) {
+	if raw[start] == 'T' {
+		if state.time {
+			return start, false
+		}
+		state.time, state.stage = true, 3
+		return start + 1, true
+	}
+	end, hasFrac := scanDurationNumber(raw, start)
+	if end == start || end == len(raw) {
+		return start, false
+	}
+	stage, _ := state.unit(raw[end])
+	if stage <= state.stage || hasFrac && raw[end] != 'S' {
+		return start, false
+	}
+	state.stage, state.seen = stage, true
+	return end + 1, true
+}
+
+// scanDurationNumber returns the end of the number at start and whether it has
+// a fraction. The end is start when no number is there, including a fraction
+// without digits.
+func scanDurationNumber[T byteText](raw T, start int) (end int, hasFrac bool) {
+	i := start
+	for i < len(raw) && isASCIIDigit(raw[i]) {
+		i++
+	}
+	if i == start || i == len(raw) || raw[i] != '.' {
+		return i, false
+	}
+	fracStart := i + 1
+	end = fracStart
+	for end < len(raw) && isASCIIDigit(raw[end]) {
+		end++
+	}
+	if end == fracStart {
+		return start, false
+	}
+	return end, true
 }
 
 // parseDurationLexical parses the XSD 1.0 duration lexical space in linear

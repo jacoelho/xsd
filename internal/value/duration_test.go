@@ -1,6 +1,7 @@
 package value
 
 import (
+	"errors"
 	"fmt"
 	"math/big"
 	"math/rand/v2"
@@ -54,7 +55,7 @@ func TestDurationScannerAcceptsWhatTheParserParses(t *testing.T) {
 	var extend func()
 	extend = func() {
 		_, parseErr := parseDurationLexical(string(text))
-		if scanErr := validateDurationLexical(text); scanErr != parseErr {
+		if scanErr := validateDurationLexical(text); !errors.Is(scanErr, parseErr) {
 			t.Errorf("validateDurationLexical(%q) = %v, parseDurationLexical = %v", text, scanErr, parseErr)
 		}
 		if len(text) == cap(text) {

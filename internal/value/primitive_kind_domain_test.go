@@ -53,9 +53,7 @@ func TestPrimitiveKindOutsideDomainIsMetadata(t *testing.T) {
 			_, err := parseGValue(kind, input)
 			return err
 		}},
-		{name: "validateTemporalLexical", domain: temporalKinds, input: "2000-01-01", call: func(kind primitiveKind, input string) error {
-			return validateTemporalLexical(kind, input)
-		}},
+		{name: "validateTemporalLexical", domain: temporalKinds, input: "2000-01-01", call: validateTemporalLexical[string]},
 		{name: "validatePrimitiveLexicalBytes", domain: scannedKinds, input: "1", call: func(kind primitiveKind, input string) error {
 			return validatePrimitiveLexicalBytes(kind, []byte(input))
 		}},

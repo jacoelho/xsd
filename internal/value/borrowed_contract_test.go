@@ -52,8 +52,8 @@ func restrictCardinality(name, slot, reason string, n uint32, field func(*value.
 	}}
 }
 
-func restrictMinLength(n uint32, reason string) borrowedFacet {
-	return restrictCardinality("minLength", "length", reason, n, func(f *value.FacetText) *value.CardinalityFacet { return &f.MinLength })
+func restrictMinLength(n uint32) borrowedFacet {
+	return restrictCardinality("minLength", "length", "", n, func(f *value.FacetText) *value.CardinalityFacet { return &f.MinLength })
 }
 
 func restrictMaxLength(n uint32, reason string) borrowedFacet {
@@ -124,25 +124,25 @@ func restrictScanned(pattern, literal string) []borrowedFacet {
 
 var borrowedBuiltins = []borrowedBuiltin{
 	{name: "string", grid: "string", facets: []borrowedFacet{
-		restrictMinLength(1, ""), restrictMaxLength(1, ""), restrictLength(2, ""), restrictPattern("[a-z ]*"), restrictEnumeration("", "a", "ab", "a b"),
+		restrictMinLength(1), restrictMaxLength(1, ""), restrictLength(2, ""), restrictPattern("[a-z ]*"), restrictEnumeration("", "a", "ab", "a b"),
 	}},
 	{name: "normalizedString", grid: "string", facets: []borrowedFacet{
-		restrictMinLength(1, ""), restrictMaxLength(1, ""), restrictLength(2, ""), restrictPattern("[a-z ]*"), restrictEnumeration("", "a", "ab", "a b"),
+		restrictMinLength(1), restrictMaxLength(1, ""), restrictLength(2, ""), restrictPattern("[a-z ]*"), restrictEnumeration("", "a", "ab", "a b"),
 	}},
 	{name: "token", grid: "string", facets: []borrowedFacet{
-		restrictMinLength(1, ""), restrictMaxLength(1, ""), restrictLength(2, ""), restrictPattern("[a-z ]*"), restrictEnumeration("", "a", "ab", "a b"),
+		restrictMinLength(1), restrictMaxLength(1, ""), restrictLength(2, ""), restrictPattern("[a-z ]*"), restrictEnumeration("", "a", "ab", "a b"),
 	}},
 	{name: "NMTOKEN", grid: "string", facets: []borrowedFacet{
-		restrictMinLength(2, ""), restrictMaxLength(1, ""), restrictPattern("[a-z]*"), restrictEnumeration("", "a", "ab"),
+		restrictMinLength(2), restrictMaxLength(1, ""), restrictPattern("[a-z]*"), restrictEnumeration("", "a", "ab"),
 	}},
 	{name: "Name", grid: "string", facets: []borrowedFacet{
-		restrictMinLength(2, ""), restrictMaxLength(1, ""), restrictPattern("[a-z]*"), restrictEnumeration("", "a", "a:b"),
+		restrictMinLength(2), restrictMaxLength(1, ""), restrictPattern("[a-z]*"), restrictEnumeration("", "a", "a:b"),
 	}},
 	{name: "NCName", grid: "string", facets: []borrowedFacet{
-		restrictMinLength(2, ""), restrictMaxLength(1, ""), restrictPattern("[a-z]*"), restrictEnumeration("", "a", "ab"),
+		restrictMinLength(2), restrictMaxLength(1, ""), restrictPattern("[a-z]*"), restrictEnumeration("", "a", "ab"),
 	}},
 	{name: "NMTOKENS", grid: "string", list: true, facets: []borrowedFacet{
-		restrictMinLength(2, ""), restrictMaxLength(1, copyListLength),
+		restrictMinLength(2), restrictMaxLength(1, copyListLength),
 	}},
 	{name: "language", grid: "string", copy: copyNoScanner, facets: []borrowedFacet{
 		restrictMaxLength(1, ""), restrictPattern("[a-z]*"), restrictEnumeration("", "a", "ab"),
@@ -180,7 +180,7 @@ var borrowedBuiltins = []borrowedBuiltin{
 		restrictMaxLength(1, copyOctetLength), restrictPattern("[A-Z=]*"), restrictEnumeration(copyValueSpace, "AQ=="),
 	}},
 	{name: "anyURI", grid: "anyURI", facets: []borrowedFacet{
-		restrictMinLength(1, ""), restrictMaxLength(2, ""), restrictPattern("[a-z]*"), restrictEnumeration("", "a"),
+		restrictMinLength(1), restrictMaxLength(2, ""), restrictPattern("[a-z]*"), restrictEnumeration("", "a"),
 	}},
 	{name: "QName", grid: "QName", copy: copyNoScanner, facets: []borrowedFacet{
 		restrictPattern("[pq]:.*"), restrictEnumeration("", "p:x"),
