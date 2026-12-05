@@ -277,7 +277,8 @@ func (c *compiler) appendModelChild(ctx *schemaSetDocument, m *contentModelNode,
 }
 
 // compileNestedModelChild compiles child, a model group or group reference
-// inside a model group of kind parent, after admitting its kind there. It
+// inside a model group of kind parent, after admitting the group a reference
+// resolves to there (admitModelGroupRef). It
 // returns the model the child's particle names, whose record has a unit
 // occurrence, and the particle's occurrence, so a group is one record however
 // its references repeat it. A compositor child's models belong to owner.
