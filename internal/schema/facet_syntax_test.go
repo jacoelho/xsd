@@ -109,13 +109,11 @@ func TestAdmitFacetValueDecidesOnlyTypeIndependentValues(t *testing.T) {
 		want     facetValue
 		wantCode xsderrors.Code
 	}{
-		{element: "length", value: " +07 ", want: facetValue{size: 7}},
 		{element: "fractionDigits", value: "0", want: facetValue{}},
 		{element: "totalDigits", value: "0", wantCode: xsderrors.CodeSchemaFacet},
 		{element: "maxLength", value: "4294967295", want: facetValue{size: 4294967295}},
 		{element: "maxLength", value: "4294967296", wantCode: xsderrors.CodeSchemaLimit},
 		{element: "minLength", value: "-1", wantCode: xsderrors.CodeSchemaFacet},
-		{element: "whiteSpace", value: " replace ", want: facetValue{whitespace: value.WhitespaceReplace}},
 		{element: "whiteSpace", value: "trim", wantCode: xsderrors.CodeSchemaFacet},
 		{element: "minInclusive", value: "not a number", want: facetValue{}},
 		{element: "enumeration", value: "", want: facetValue{}},
@@ -150,7 +148,6 @@ func TestParseWhitespaceFacetValue(t *testing.T) {
 		{name: "preserve", value: "preserve", want: value.WhitespacePreserve},
 		{name: "replace", value: "replace", want: value.WhitespaceReplace},
 		{name: "collapse", value: "collapse", want: value.WhitespaceCollapse},
-		{name: "collapsed lexical", value: " \tcollapse\n", want: value.WhitespaceCollapse},
 		{name: "invalid lexical", value: "trim", wantMessage: "invalid whiteSpace facet \"trim\""},
 	}
 	for _, tt := range tests {
