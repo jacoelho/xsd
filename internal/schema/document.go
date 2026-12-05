@@ -99,7 +99,8 @@ func schemaAttributesStream(reader *xmlstream.Reader, element xml.Name, attrs []
 // other than the XSD and XML ones, which no schema rule reads. It is the one
 // place white space is collapsed in a value whose type collapses it (I-033 in
 // docs/spec/INTERPRETATIONS.md): the unqualified attributes
-// schemaAttributeCollapses names, and xml:base, an anyURI.
+// schemaAttributeCollapses names, xml:base, an anyURI, and xml:lang, a
+// language.
 func normalizeSchemaAttribute(element, name xml.Name, value string) (schemaAttribute, bool) {
 	switch name.Space {
 	case "":
@@ -107,7 +108,7 @@ func normalizeSchemaAttribute(element, name xml.Name, value string) (schemaAttri
 			value = lex.CollapseXMLWhitespace(value)
 		}
 	case vocab.XMLNamespaceURI:
-		if name.Local == vocab.XMLAttrBase {
+		if name.Local == vocab.XMLAttrBase || name.Local == vocab.XMLAttrLang {
 			value = lex.CollapseXMLWhitespace(value)
 		}
 	case vocab.XSDNamespaceURI:

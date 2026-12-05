@@ -115,8 +115,9 @@ func validateAttributeDeclName(names *nameTable, name QName) error {
 }
 
 // validateValueConstraintIdentity rejects vc, the value constraint owner
-// carries, when typ, the simple type that validates it, is or derives from
-// xs:ID.
+// carries, when typ, the simple type that validates it, carries ID: it is or
+// derives from xs:ID, or is a list or union that carries ID (I-016 in
+// docs/spec/INTERPRETATIONS.md).
 func validateValueConstraintIdentity(rt *schemaBuild, typ SimpleTypeID, vc *valueConstraint, owner valueConstraintOwner) error {
 	if vc == nil || typ == NoSimpleType {
 		return nil

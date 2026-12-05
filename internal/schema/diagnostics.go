@@ -344,6 +344,7 @@ func (p *contentExpectationProjection) particle(particle compiledParticleRead) b
 	}
 	return false
 }
+
 func (p *contentExpectationProjection) element(id ElementID) bool {
 	name, valid := p.schema.program.Elements.name(id)
 	if !valid {
