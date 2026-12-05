@@ -116,11 +116,12 @@ func invalidReadCount(n, size int, readErr error) error {
 	return &inputError{cause: err}
 }
 
-// ensure returns the non-consuming input window after reading until at least n
-// bytes are available, an error is known, or the fixed input buffer is full.
-// An error returned with bytes is deferred when the window already satisfies n.
-func (b *byteStream) ensure(n int) ([]byte, error) {
-	for b.end-b.off < n && b.hasRoom() {
+// peekByteOrderMark returns the non-consuming input window after reading until
+// a UTF-8 byte order mark could be recognized, an error is known, or the fixed
+// input buffer is full. An error returned with bytes is deferred when the
+// window already holds that many bytes.
+func (b *byteStream) peekByteOrderMark() ([]byte, error) {
+	for b.end-b.off < utf8BOMLen && b.hasRoom() {
 		if b.err != nil {
 			return b.buf[b.off:b.end], b.err
 		}

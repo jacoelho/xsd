@@ -93,7 +93,7 @@ func TestSchemaXMLUsesBufferedCharacterFailurePosition(t *testing.T) {
 	}
 }
 
-func TestSchemaXMLDeclarationClassificationDoesNotDependOnPreviewLength(t *testing.T) {
+func TestSchemaXMLDeclarationClassificationDoesNotDependOnDeclarationLength(t *testing.T) {
 	tests := []struct {
 		name    string
 		content string

@@ -1422,6 +1422,12 @@ instance validation, and formatting share one `Reader` contract:
   early only at a byte that is no XML character. End-tag name identity and
   namespace bindings are judged on complete tokens by `Reader.MatchEnd` and
   `Reader.Start`.
+- The XML declaration has one judge: the grammar state machine `Reader.Next`
+  reads it with (`xmlDeclScan`). `Reader.Reset` only discards a UTF-8 byte
+  order mark and rejects a UTF-16 one, and never reads the declaration, so an
+  unsupported version or encoding is reported by `Reader.Next` at its closing
+  quote whatever the declaration's length, and schema and instance consumers
+  locate it there alike.
 - `Reader.ScopedNamespace` numbers, on request, the namespace names of the
   bindings in scope: bindings with equal names share a number, which holds
   while one of them is in scope and is then free for another name. The reader
@@ -3194,6 +3200,12 @@ condition on a job or step and no path filter on a trigger.
   all admit fewer bytes than the construct's class, so the reader read on and
   failed late or on the token limit. The reader judges each byte by its state
   in the grammar and in the document instead.
+- Judging the XML declaration also in `Reader.Reset`, from an uncharged
+  preview of its first 64 KiB, was rejected: a declaration ending inside the
+  preview reported an unsupported version or encoding at the document start
+  ahead of the token limit, and one ending after it at its closing quote
+  behind the limit, so the failure and its location depended on the
+  declaration's length.
 - Publishing an immutable view of every binding in scope, kept by the schema
   parser for the values it resolves after the element closes, was rejected: a
   lookup in the view walked the declarations in scope, uncharged, so a schema

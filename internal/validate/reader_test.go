@@ -35,8 +35,6 @@ func TestParserPreflightRejectsInvalidInputs(t *testing.T) {
 	}{
 		{name: "utf16 be bom", in: string([]byte{0xFE, 0xFF}) + "<root/>", code: xsderrors.CodeUnsupportedNonUTF8},
 		{name: "utf16 le bom", in: string([]byte{0xFF, 0xFE}) + "<root/>", code: xsderrors.CodeUnsupportedNonUTF8},
-		{name: "non utf8 declaration", in: `<?xml version="1.0" encoding="ISO-8859-1"?><root/>`, code: xsderrors.CodeUnsupportedNonUTF8},
-		{name: "xml 11 declaration", in: `<?xml version="1.1"?><root/>`, code: xsderrors.CodeUnsupportedXMLVersion},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -48,10 +46,20 @@ func TestParserPreflightRejectsInvalidInputs(t *testing.T) {
 			if diagnostic.Line() != wantLine || diagnostic.Column() != wantColumn || diagnostic.Path() != "/" {
 				t.Fatalf("location = %d:%d %q, want %d:%d /", diagnostic.Line(), diagnostic.Column(), diagnostic.Path(), wantLine, wantColumn)
 			}
-			if tt.code == xsderrors.CodeUnsupportedXMLVersion && diagnostic.Cause() != nil {
-				t.Fatalf("XML 1.1 cause = %T, want nil", diagnostic.Cause())
-			}
 		})
+	}
+}
+
+func TestParserPreflightLeavesTheXMLDeclarationToTheStream(t *testing.T) {
+	for _, in := range []string{
+		`<?xml version="1.0" encoding="ISO-8859-1"?><root/>`,
+		`<?xml version="1.1"?><root/>`,
+	} {
+		var reader xmlstream.Reader
+		var doc xmlDocument[struct{}]
+		if err := resetInstanceReader(&reader, strings.NewReader(in), &doc, validationLimits{}); err != nil {
+			t.Fatalf("resetInstanceReader(%q) = %v, want nil", in, err)
+		}
 	}
 }
 
