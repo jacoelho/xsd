@@ -12,7 +12,8 @@ const noIdentitySelection int32 = -1
 
 // identityConstraintActivity is the dispatch projection of one constraint:
 // its open scopes, shallowest first, and the chain of its pending selections.
-// Scope registration and selection start and finish are its only writers.
+// Scope registration, selection start and finish, and the reset between
+// documents are its only writers.
 type identityConstraintActivity struct {
 	scopes []identityActiveScope
 	// lastSelection indexes the constraint's last pending selection, or is
