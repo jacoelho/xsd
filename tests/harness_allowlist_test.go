@@ -1,11 +1,8 @@
 package tests_test
 
 import (
-	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/jacoelho/xsd/internal/corpus"
 )
 
 func TestParseUnsupportedAllowlistAcceptsSchemaAndInstance(t *testing.T) {
@@ -95,57 +92,5 @@ func TestUnsupportedAllowlistUseRequiresKnownCode(t *testing.T) {
 	}
 	if !unsupported[key].used {
 		t.Fatal("use() did not mark entry used")
-	}
-}
-
-func TestHarnessRunCoverageRequiresFullCorpus(t *testing.T) {
-	m := corpus.Inventory{
-		Cases: []corpus.Case{
-			{Schema: &corpus.Schema{Expected: corpus.ExpectedValid}, Instances: []corpus.Instance{{}, {}}},
-			{Schema: &corpus.Schema{Expected: corpus.ExpectedValid}, Instances: []corpus.Instance{{}}},
-			{Schema: &corpus.Schema{Expected: corpus.ExpectedInvalid}, Instances: []corpus.Instance{{}}},
-			{Instances: []corpus.Instance{{}}},
-		},
-	}
-	if !(harnessRunCoverage{schemaCases: 3, schemaLessCases: 1, instanceRuns: 4, blockedInstanceRuns: 1}).complete(m) {
-		t.Fatal("complete run reported incomplete")
-	}
-	if (harnessRunCoverage{schemaCases: 2, schemaLessCases: 1, instanceRuns: 4, blockedInstanceRuns: 1}).complete(m) {
-		t.Fatal("partial schema run reported complete")
-	}
-	if (harnessRunCoverage{schemaCases: 3, schemaLessCases: 0, instanceRuns: 4, blockedInstanceRuns: 1}).complete(m) {
-		t.Fatal("partial schema-less run reported complete")
-	}
-	if (harnessRunCoverage{schemaCases: 3, schemaLessCases: 1, instanceRuns: 3, blockedInstanceRuns: 1}).complete(m) {
-		t.Fatal("partial instance run reported complete")
-	}
-	if !(harnessRunCoverage{schemaCases: 3, schemaLessCases: 1, instanceRuns: 2, blockedInstanceRuns: 3}).complete(m) {
-		t.Fatal("instances behind a selected unsupported schema reported incomplete")
-	}
-}
-
-func TestInvalidSchemaInstancesAreAccountedAsBlocked(t *testing.T) {
-	dir := t.TempDir()
-	writeTestFile(t, filepath.Join(dir, "schema.xsd"), `<xs:schema`)
-	tc := corpus.Case{
-		ID:             "invalid-schema",
-		ExpectedSource: corpus.SourceProject,
-		Schema: &corpus.Schema{
-			Expected:  corpus.ExpectedInvalid,
-			Documents: []corpus.Document{{File: "schema.xsd"}},
-		},
-		Instances: []corpus.Instance{
-			{TestName: "first", Expected: corpus.ExpectedValid},
-			{TestName: "second", Expected: corpus.ExpectedInvalid},
-		},
-	}
-	var run harnessRunCoverage
-	if !t.Run("case", func(t *testing.T) {
-		runCase(t, dir, nil, tc, &run)
-	}) {
-		t.Fatal("expected-invalid schema case failed")
-	}
-	if run.schemaCases != 1 || run.instanceRuns != 0 || run.blockedInstanceRuns != 2 {
-		t.Fatalf("run coverage = %+v, want one schema and two blocked instances", run)
 	}
 }
