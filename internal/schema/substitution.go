@@ -476,7 +476,7 @@ func validateSubstitutionAffiliation(
 	if !ok || globalMember != memberID {
 		return NoElement, newBuildDefect("substitution member is not a global element")
 	}
-	if !validSubstitutionElementID(elements, member.SubstitutionGroupAffiliation) {
+	if !validElementID(member.SubstitutionGroupAffiliation, len(elements)) {
 		return NoElement, newBuildDefect("element declaration references invalid substitution head")
 	}
 	head := elements[member.SubstitutionGroupAffiliation]
@@ -667,8 +667,4 @@ func elementIndexID(id int) (ElementID, bool) {
 		return NoElement, false
 	}
 	return ElementID(runtimeID), true
-}
-
-func validSubstitutionElementID(elements []elementDecl, id ElementID) bool {
-	return validElementID(id, len(elements))
 }

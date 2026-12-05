@@ -84,7 +84,7 @@ func validateIdentityConstraintKind(identities []identityConstraintSpec, ic iden
 
 func validateIdentitySelectorPaths(names *nameTable, paths []identityPath) error {
 	for _, path := range paths {
-		if !validIdentityPath(names, path) {
+		if !validIdentitySteps(names, path.Steps) {
 			return newBuildDefect("identity selector references invalid name")
 		}
 	}
@@ -96,24 +96,13 @@ func validateIdentityFieldPaths(names *nameTable, fields []identityField) error 
 		if len(field.Paths) == 0 {
 			return newBuildDefect("identity field has no paths")
 		}
-		if err := validateIdentityFieldPathSet(names, field.Paths); err != nil {
-			return err
+		for _, path := range field.Paths {
+			if !validIdentityFieldPath(names, path) {
+				return newBuildDefect("identity field path has invalid shape")
+			}
 		}
 	}
 	return nil
-}
-
-func validateIdentityFieldPathSet(names *nameTable, paths []identityFieldPath) error {
-	for _, path := range paths {
-		if !validIdentityFieldPath(names, path) {
-			return newBuildDefect("identity field path has invalid shape")
-		}
-	}
-	return nil
-}
-
-func validIdentityPath(names *nameTable, path identityPath) bool {
-	return validIdentitySteps(names, path.Steps)
 }
 
 func validIdentityFieldPath(names *nameTable, path identityFieldPath) bool {

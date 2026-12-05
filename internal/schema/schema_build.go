@@ -82,15 +82,6 @@ func (rt *schemaBuild) complexType(id complexTypeID) complexTypeMetadata {
 	return rt.ComplexTypes[id]
 }
 
-// ValueConstraintComplexType returns compiler-owned value-constraint metadata.
-func (rt *schemaBuild) ValueConstraintComplexType(id complexTypeID) (valueConstraintComplexType, bool) {
-	ct, ok := complexTypeByID(rt.ComplexTypes, id)
-	if !ok {
-		return valueConstraintComplexType{}, false
-	}
-	return newValueConstraintComplexTypeForComplexType(*ct), true
-}
-
 func (rt *schemaBuild) notationDeclared(q QName) bool {
 	_, declared := rt.Notations[q]
 	return declared
@@ -563,11 +554,7 @@ func (c *compiler) publishSchema() (*Schema, error) {
 	if len(c.pendingElementConstraints) != 0 {
 		return nil, xsderrors.InternalInvariant("element value constraints were not finalized", nil)
 	}
-	published, err := publishSchema(&c.rt, c.contentWork.spend)
-	if err != nil {
-		return nil, err
-	}
-	return published, nil
+	return publishSchema(&c.rt, c.contentWork.spend)
 }
 
 func (rt *schemaBuild) spendTypeDerivationWork(steps int) error {
