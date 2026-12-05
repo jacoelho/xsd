@@ -1441,7 +1441,11 @@ func TestInvalidOccurrenceIsSchemaCompileError(t *testing.T) {
 }
 
 func TestCompileOptionsNameAndOccurrenceLimits(t *testing.T) {
-	_, err := schema.Compile(schema.Options{MaxSchemaNames: 1}, []source.Source{source.Bytes("schema.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"/></xs:schema>`))})
+	least, err := schema.BuiltinNameCountForTest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = schema.Compile(schema.Options{MaxSchemaNames: least}, []source.Source{source.Bytes("schema.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"/></xs:schema>`))})
 	expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 
 	xsdText := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r"><xs:complexType><xs:sequence><xs:element name="a" maxOccurs="11"/></xs:sequence></xs:complexType></xs:element></xs:schema>`

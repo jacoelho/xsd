@@ -285,7 +285,7 @@ func (s componentScope) leave(errp *error) {
 }
 
 func newCompiler(limits compileLimits) (*compiler, error) {
-	names, err := newRuntimeNameTable(limits.MaxSchemaNames)
+	names, err := newRuntimeNameTable()
 	if err != nil {
 		return nil, err
 	}
@@ -308,9 +308,13 @@ func newCompiler(limits compileLimits) (*compiler, error) {
 	c.rt = newSchemaBuild(names, &c.dependencyWork, newSchemaValueBuilder(limits))
 	c.literalNames.build = &c.rt
 	// The builtin components are a fixed set, not admitted from the caller's
-	// sources, so seeding them spends no MaxSchemaDependencySteps work and a
-	// limit failure always has a schema document to locate it.
+	// sources, so seeding them spends no MaxSchemaDependencySteps work and
+	// interns under no MaxSchemaNames cap, and a limit failure always has a
+	// schema document to locate it.
 	if err = c.addBuiltins(); err != nil {
+		return nil, err
+	}
+	if err = c.rt.Names.limitNames(limits.MaxSchemaNames); err != nil {
 		return nil, err
 	}
 	c.dependencyWork = newWorkBudget(dependencyWorkBudget, limits.MaxSchemaDependencySteps)

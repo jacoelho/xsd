@@ -2,6 +2,7 @@ package schema
 
 import (
 	"cmp"
+	"strconv"
 	"strings"
 
 	"github.com/jacoelho/xsd/internal/diagnostictext"
@@ -176,7 +177,7 @@ var requiredRuntimeNames = builtinXSIAttributeNames()
 // newRuntimeNameTable returns a runtime name table seeded with required XML
 // Schema namespaces and XSI attribute names, with room for the local names of
 // the built-in types. The empty namespace takes emptyNamespaceID.
-func newRuntimeNameTable(maxNames int) (nameTable, error) {
+func newRuntimeNameTable() (nameTable, error) {
 	localCap := len(requiredRuntimeNames) +
 		int(builtinSchemaSimpleTypeCount) +
 		1 // xs:anyType
@@ -185,7 +186,6 @@ func newRuntimeNameTable(maxNames int) (nameTable, error) {
 		localIndex: make(map[string]localNameID, localCap),
 		namespaces: make([]string, 0, len(requiredRuntimeNamespaces)),
 		locals:     make([]string, 0, localCap),
-		maxNames:   maxNames,
 	}
 	interner := newNameInterner(&n)
 	for _, uri := range requiredRuntimeNamespaces {
@@ -481,6 +481,17 @@ func (n nameInterner) addLocal(local string) (localNameID, error) {
 	table.locals = append(table.locals, local)
 	table.localIndex[local] = id
 	return id, nil
+}
+
+// limitNames caps the names n holds at maxNames, zero meaning no cap. A
+// positive maxNames below the names n already holds is a schema.option error
+// that names that count, the least admissible value.
+func (n *nameTable) limitNames(maxNames int) error {
+	if held := n.NameCount(); maxNames > 0 && maxNames < held {
+		return xsderrors.New(xsderrors.CodeSchemaOption, optionMaxSchemaNames+" cannot be below "+strconv.Itoa(held)+", the names of the built-in components", nil)
+	}
+	n.maxNames = maxNames
+	return nil
 }
 
 func (n *nameTable) checkLimit(need int) error {

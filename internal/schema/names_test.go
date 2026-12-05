@@ -7,10 +7,12 @@ import (
 	"strings"
 	"testing"
 	"unsafe"
+
+	"github.com/jacoelho/xsd/xsderrors"
 )
 
 func TestNameIDAllocatorsReserveAbsentSentinel(t *testing.T) {
-	names, err := newRuntimeNameTable(0)
+	names, err := newRuntimeNameTable()
 	if err != nil {
 		t.Fatalf("newRuntimeNameTable() error = %v", err)
 	}
@@ -46,7 +48,7 @@ func TestNameIDAllocatorsReserveAbsentSentinel(t *testing.T) {
 
 func TestNameTableOwnsEmptyNamespaceIdentity(t *testing.T) {
 	for _, namespaces := range [][]string{nil, {"urn:other"}, {"urn:other", ""}, {"", "urn:other", ""}} {
-		names, err := newRuntimeNameTable(0)
+		names, err := newRuntimeNameTable()
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -76,21 +78,23 @@ func TestNameTableOwnsEmptyNamespaceIdentity(t *testing.T) {
 	}
 }
 
-func TestRuntimeNameTableChargesEverySeedIncludingTheEmptyNamespace(t *testing.T) {
-	seed, err := newRuntimeNameTable(0)
+func TestNameLimitBelowTheHeldNamesIncludingTheEmptyNamespaceIsAnOptionError(t *testing.T) {
+	names, err := newRuntimeNameTable()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := newRuntimeNameTable(seed.NameCount() - 1); !errors.Is(err, errNameLimit) {
-		t.Fatalf("a table one name short of its %d seeds = %v, want the name limit", seed.NameCount(), err)
+	held := names.NameCount()
+	err = names.limitNames(held - 1)
+	if xerr, ok := errors.AsType[*xsderrors.Error](err); !ok || xerr.Code() != xsderrors.CodeSchemaOption {
+		t.Fatalf("a limit one name short of the %d held = %v, want %s", held, err, xsderrors.CodeSchemaOption)
 	}
-	if _, err := newRuntimeNameTable(seed.NameCount()); err != nil {
-		t.Fatalf("a table with room for its %d seeds = %v, want success", seed.NameCount(), err)
+	if err = names.limitNames(held); err != nil {
+		t.Fatalf("a limit with room for the %d held = %v, want success", held, err)
 	}
 }
 
 func TestNameTableValidationRejectsMisplacedEmptyNamespace(t *testing.T) {
-	names, err := newRuntimeNameTable(0)
+	names, err := newRuntimeNameTable()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,13 +109,12 @@ func TestNameTableValidationRejectsMisplacedEmptyNamespace(t *testing.T) {
 func TestNameTableLimitStopsGrowthAfterFailure(t *testing.T) {
 	t.Parallel()
 
-	seed, err := newRuntimeNameTable(0)
+	names, err := newRuntimeNameTable()
 	if err != nil {
 		t.Fatalf("newRuntimeNameTable() error = %v", err)
 	}
-	names, err := newRuntimeNameTable(seed.NameCount() + 1)
-	if err != nil {
-		t.Fatalf("newRuntimeNameTable() with limit error = %v", err)
+	if err = names.limitNames(names.NameCount() + 1); err != nil {
+		t.Fatalf("limitNames() error = %v", err)
 	}
 	base := names.NameCount()
 	interner := newNameInterner(&names)
@@ -136,7 +139,7 @@ func TestNameTableValidateRejectsInconsistentIndexes(t *testing.T) {
 
 	newNames := func() nameTable {
 		t.Helper()
-		names, err := newRuntimeNameTable(0)
+		names, err := newRuntimeNameTable()
 		if err != nil {
 			t.Fatalf("newRuntimeNameTable() error = %v", err)
 		}
@@ -159,7 +162,7 @@ func TestNameTableValidateRejectsInconsistentIndexes(t *testing.T) {
 func TestRuntimeNameTableIncludesRequiredSeeds(t *testing.T) {
 	t.Parallel()
 
-	names, err := newRuntimeNameTable(0)
+	names, err := newRuntimeNameTable()
 	if err != nil {
 		t.Fatalf("NewRuntimeNameTable() error = %v", err)
 	}
@@ -195,7 +198,7 @@ func TestRuntimeNameTableIncludesRequiredSeeds(t *testing.T) {
 }
 
 func TestInternedNamesDoNotRetainTheirSourceString(t *testing.T) {
-	names, err := newRuntimeNameTable(0)
+	names, err := newRuntimeNameTable()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +242,7 @@ func TestInterningDistinctShortNamesAllocatesFarFewerTimesThanThereAreNames(t *t
 	}
 	var last QName
 	allocs := testing.AllocsPerRun(3, func() {
-		names, err := newRuntimeNameTable(0)
+		names, err := newRuntimeNameTable()
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -315,7 +318,7 @@ func newNameTable(maxNames int, namespaces []string, names []ExpandedName) (name
 
 func TestPublishedNamespacesKeepTheirIDsAndRankInTextOrder(t *testing.T) {
 	seeds := []string{"urn:m", "urn:z", "urn:a", "urn:mm", "http://b", "urn:c", "urn:y", "urn:b"}
-	names, err := newRuntimeNameTable(0)
+	names, err := newRuntimeNameTable()
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -188,8 +188,11 @@ func TestAttributeUseSetProjectionDoesNotAliasTheUseSet(t *testing.T) {
 func TestSchemaBuildOwnsNameInterning(t *testing.T) {
 	t.Parallel()
 
-	names, err := newRuntimeNameTable(16)
+	names, err := newRuntimeNameTable()
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err = names.limitNames(names.NameCount() + 2); err != nil {
 		t.Fatal(err)
 	}
 	rt := newTestSchemaBuild(names)

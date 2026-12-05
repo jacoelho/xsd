@@ -289,7 +289,7 @@ type identityXPathFixture struct {
 
 func newIdentityXPathFixture(t *testing.T, prefixes map[string]string) *identityXPathFixture {
 	t.Helper()
-	names, err := newRuntimeNameTable(0)
+	names, err := newRuntimeNameTable()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -372,7 +372,7 @@ func TestSelectorAndFieldBindTheirNamesAtTheStartTagAndEachCompilerInternsThemIn
 	wildcard := testSemanticSource[*schemaIdentityXPathSource](t, &key.children[2].semantic)
 
 	for _, unrelated := range [][]string{nil, {"cell", "code", "row", "id", "urn:outer"}} {
-		names, err := newRuntimeNameTable(0)
+		names, err := newRuntimeNameTable()
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -22,6 +22,20 @@ var PublishSchema = publishSchema
 
 var NormalizeOptionsForTest = normalizeOptions
 
+// BuiltinNameCountForTest returns the names a compiler interns for the
+// built-in components, the least positive MaxSchemaNames it admits.
+func BuiltinNameCountForTest() (int, error) {
+	limits, err := normalizeOptions(Options{})
+	if err != nil {
+		return 0, err
+	}
+	c, err := newCompiler(limits)
+	if err != nil {
+		return 0, err
+	}
+	return c.rt.Names.NameCount(), nil
+}
+
 const (
 	DerivationSubstitutionForTest = derivationSubstitution
 	DerivationListForTest         = derivationList

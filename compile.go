@@ -37,7 +37,8 @@ type CompileOptions struct {
 	// MaxSchemaInstantiatedNodes caps aggregate schema node occurrences across effective target contexts. Zero uses the default.
 	// See docs/RESOURCE_LIMITS.md#compilation.
 	MaxSchemaInstantiatedNodes int
-	// MaxSchemaNames caps interned schema names. Zero means no explicit limit.
+	// MaxSchemaNames caps interned schema names, including the 56 names of the built-in components.
+	// Zero means no explicit limit; a positive value below 56 is rejected with schema.option.
 	// See docs/RESOURCE_LIMITS.md#compilation.
 	MaxSchemaNames int
 	// MaxFiniteOccurs caps finite maxOccurs values. Zero uses the uint32 runtime cap.
