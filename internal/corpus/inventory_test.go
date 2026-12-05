@@ -153,6 +153,7 @@ func TestLoadInventoryRejectsUndeclaredKeys(t *testing.T) {
 		{name: "repeated key", project: `{"id":"project/a","expectedSource":"project","title":"a","title":"b"}`, want: `manifest/project/top-level.json: object repeats key "title" as "title" at byte`},
 		{name: "repeated key in another case", project: `{"id":"project/a","expectedSource":"project","Title":"a","title":"b"}`, want: `object repeats key "Title" as "title"`},
 		{name: "key in another case", project: `{"id":"project/a","expectedSource":"project","schema":{"expected":"invalid","errorcode":"schema.reference","documents":[{"file":"corpus/a.xsd"}]}}`, want: `case 0 "project/a": key "errorcode" differs in case from the field it sets`},
+		{name: "key in another case beside its spelling in provenance metadata", project: `{"id":"project/a","expectedSource":"project","Title":"t","internal":{"Title":1}}`, want: `case 0 "project/a": key "Title" differs in case from the field it sets`},
 		{name: "index key in another case", index: `{"Version":"2.0","specification":"XSD 1.0","shards":["project/top-level","w3c/msMeta/Regex_w3c"]}`, project: validProjectCase, want: `manifest/index.json: key "Version" differs in case`},
 		{name: "data after the index", index: testIndex + `{}`, project: validProjectCase, want: "manifest/index.json: data after the JSON value"},
 	} {
