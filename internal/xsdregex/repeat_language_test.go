@@ -173,6 +173,22 @@ func TestMachineWithATransitionToNoStateIsAnInternalError(t *testing.T) {
 	}
 }
 
+func TestEpsilonWalkThatReachesACounterHeadIsAnInternalError(t *testing.T) {
+	t.Parallel()
+	counted := []instruction{
+		{kind: instructionCountHead, out: 1, out1: 2},
+		{kind: instructionSet, set: singletonSet('a'), out: 0, out1: -1},
+		{kind: instructionAccept, out: -1, out1: -1},
+	}
+	if _, _, err := precomputeClosures(counted, 0); !IsInternal(err) {
+		t.Errorf("precomputeClosures error = %v, want internal", err)
+	}
+	builder := dfaBuilder{states: counted, budget: buildBudget{remaining: fixedCompileLimits.dfaSteps}, entries: fixedCompileLimits.dfaEntries}
+	if table := builder.build(0); table != nil || !IsInternal(builder.defect) {
+		t.Errorf("dfaBuilder.build = %v, defect %v; want no table and an internal defect", table, builder.defect)
+	}
+}
+
 func TestCounterFreeMachineOfAtMost64StatesRunsOnBitsets(t *testing.T) {
 	t.Parallel()
 	var sources []string

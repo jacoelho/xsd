@@ -83,8 +83,8 @@ const maxDFAEntries = 1 << 16
 // newClasses or alphabet.index refuses the pattern's sets, or when two rows
 // hash alike.
 //
-// A non-nil error is internal: the NFA compiler refuses root, or unrolled
-// undercounts its states.
+// A non-nil error is internal: the NFA compiler refuses root, unrolled
+// undercounts its states, or a closure walk reaches a counter head.
 func compileDFA(root *node, unrolled uint64, limits compileLimits) (*dfa, uint64, error) {
 	if unrolled > limits.dfaStates || limits.dfaEntries > maxDFAEntries {
 		return nil, 0, nil
@@ -95,7 +95,11 @@ func compileDFA(root *node, unrolled uint64, limits compileLimits) (*dfa, uint64
 		return nil, 0, err
 	}
 	b := dfaBuilder{states: c.states, budget: buildBudget{remaining: limits.dfaSteps}, entries: limits.dfaEntries}
-	return b.build(start), limits.dfaSteps - b.budget.remaining, nil
+	table := b.build(start)
+	if b.defect != nil {
+		return nil, 0, b.defect
+	}
+	return table, limits.dfaSteps - b.budget.remaining, nil
 }
 
 type dfaBuilder struct {
@@ -113,8 +117,10 @@ type dfaBuilder struct {
 	members     []uint32
 	table       []uint16
 	// seen marks the states one closure walk visited with its generation.
-	seen    []uint32
-	stack   []int
+	seen  []uint32
+	stack []int
+	// defect holds the internal error that stopped the build, if any.
+	defect  error
 	classes classes
 	budget  buildBudget
 	entries uint64
@@ -200,7 +206,10 @@ func (b *dfaBuilder) closure(dst []uint32, pc int) ([]uint32, bool) {
 			continue
 		}
 		b.seen[current] = b.mark
-		walkEpsilonState(b.states[current], current, &b.stack, &dst)
+		if !walkEpsilonState(b.states[current], current, &b.stack, &dst) {
+			b.defect = errCounterHeadInWalk
+			return nil, false
+		}
 	}
 	return dst, true
 }
