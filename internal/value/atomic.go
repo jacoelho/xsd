@@ -185,6 +185,10 @@ func parseBinaryAtomic(out *atomicValue, kind primitiveKind, normalized string, 
 // only an unprefixed NCName resolves, and a nil Notation callback declares no
 // notation, so absent context cannot bypass the declaration check.
 func parseNameAtomic(out *atomName, namespaceID *uint32, kind primitiveKind, normalized string, resolver Resolver) error {
+	notation := kind == primitiveNotation
+	if !notation && kind != primitiveQName {
+		return ErrMetadata
+	}
 	var name ExpandedName
 	if resolver.QName == nil {
 		if !lex.IsNCName(normalized) {
@@ -198,7 +202,7 @@ func parseNameAtomic(out *atomName, namespaceID *uint32, kind primitiveKind, nor
 		}
 		name = resolved
 	}
-	if kind == primitiveNotation && (resolver.Notation == nil || !resolver.Notation(name)) {
+	if notation && (resolver.Notation == nil || !resolver.Notation(name)) {
 		return errUndeclaredNotation
 	}
 	*out = atomName{Namespace: name.Namespace, Local: name.Local}
