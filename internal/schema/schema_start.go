@@ -78,10 +78,10 @@ func (rt *Schema) startOfType(typ TypeID, fixed, constrained bool, start *TypeSt
 		start.Info.Unavailable = unavailable
 		start.Frame.SimpleContent = textType
 	}
-	// An invalid set stays incomplete, so attribute validation reports it.
-	if validAttributeUseSetID(read.attributeUseSet, len(rt.program.AttributeUseSets)) {
-		start.EmptyAttributesComplete = rt.program.AttributeUseSets[read.attributeUseSet].emptyAttributesComplete()
+	if !validAttributeUseSetID(read.attributeUseSet, len(rt.program.AttributeUseSets)) {
+		return false
 	}
+	start.EmptyAttributesComplete = rt.program.AttributeUseSets[read.attributeUseSet].emptyAttributesComplete()
 	return true
 }
 
