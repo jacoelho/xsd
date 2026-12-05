@@ -18,7 +18,7 @@ func (p *parser) readStartElement(first byte) (xml.Name, bool, error) {
 	p.startSymbol = p.nameSymbol
 	p.attrValueBuf = p.attrValueBuf[:0]
 	for {
-		b, hadSpace, err := p.readPastSpace()
+		b, err := p.readStartTagByte()
 		if err != nil {
 			return xml.Name{}, false, err
 		}
@@ -28,23 +28,22 @@ func (p *parser) readStartElement(first byte) (xml.Name, bool, error) {
 		case '/':
 			return p.completeEmptyElement(name)
 		default:
-			if err := p.readStartAttributeLead(startAttributeLead{first: b, spaceBefore: hadSpace}); err != nil {
+			if err := p.readStartAttribute(b); err != nil {
 				return xml.Name{}, false, err
 			}
 		}
 	}
 }
 
-type startAttributeLead struct {
-	first       byte
-	spaceBefore bool
-}
-
-func (p *parser) readStartAttributeLead(lead startAttributeLead) error {
-	if !lead.spaceBefore {
-		return fmt.Errorf("expected whitespace before attribute")
+// readStartTagByte returns the next byte of a start tag that is not
+// whitespace, rejecting an attribute that no whitespace separates from what
+// precedes it.
+func (p *parser) readStartTagByte() (byte, error) {
+	b, hadSpace, err := p.readPastSpace()
+	if err == nil && !hadSpace && b != '>' && b != '/' {
+		return 0, fmt.Errorf("expected whitespace before attribute")
 	}
-	return p.readStartAttribute(lead.first)
+	return b, err
 }
 
 func (p *parser) completeEmptyElement(name xml.Name) (xml.Name, bool, error) {
