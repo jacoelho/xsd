@@ -64,7 +64,7 @@ func TestBitsetMatchWorkAccounting(t *testing.T) {
 func assertMatchLimitError(t *testing.T, err error, what string) {
 	t.Helper()
 	failure, ok := errors.AsType[*patternError](err)
-	if !ok || *failure != (patternError{Kind: errorLimit, Offset: -1, What: reason(what)}) {
+	if !ok || *failure != (patternError{kind: errorLimit, offset: -1, what: reason(what)}) {
 		t.Fatalf("error = %v, want limit %q at offset -1", err, what)
 	}
 }
@@ -160,7 +160,7 @@ func TestCorruptedMachineIsAnInternalFailure(t *testing.T) {
 	pattern.states[pattern.start] = instruction{kind: instructionSplit, out: -1, out1: -1}
 	matched, _, err := pattern.MatchStringWithScratch("ab", unlimitedWork, &Scratch{})
 	failure, ok := errors.AsType[*patternError](err)
-	if matched || !ok || failure.Kind != errorInternal || !IsInternal(err) || IsLimit(err) {
+	if matched || !ok || failure.kind != errorInternal || !IsInternal(err) || IsLimit(err) {
 		t.Fatalf("corrupted machine error = %v, want an internal failure", err)
 	}
 }

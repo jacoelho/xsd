@@ -38,7 +38,7 @@ func TestCompileAppliesFixedBounds(t *testing.T) {
 				return
 			}
 			diagnostic, ok := errors.AsType[*patternError](err)
-			if !ok || diagnostic.Kind != errorLimit || !strings.Contains(string(diagnostic.What), test.limit) {
+			if !ok || diagnostic.kind != errorLimit || !strings.Contains(string(diagnostic.what), test.limit) {
 				t.Fatalf("Compile() error = %v, want a limit naming %q", err, test.limit)
 			}
 		})

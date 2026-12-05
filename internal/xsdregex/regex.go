@@ -32,28 +32,28 @@ const (
 
 // patternError is returned for invalid patterns and bounded resource failures.
 type patternError struct {
-	What   reason
-	Offset int
-	Kind   errorKind
+	what   reason
+	offset int
+	kind   errorKind
 }
 
 // reason is the text of a failure. Every reason is a constant, so an error
-// never carries text taken from the pattern: Offset locates the failure.
+// never carries text taken from the pattern: offset locates the failure.
 type reason string
 
 const matchWorkLimitError = "match work limit exceeded"
 
 func (e *patternError) Error() string {
-	if e.Offset >= 0 {
-		return fmt.Sprintf("xsdregex: %s at rune %d", string(e.What), e.Offset)
+	if e.offset >= 0 {
+		return fmt.Sprintf("xsdregex: %s at rune %d", string(e.what), e.offset)
 	}
-	return "xsdregex: " + string(e.What)
+	return "xsdregex: " + string(e.what)
 }
 
 // IsLimit reports whether err is a compile or match resource-limit error.
 func IsLimit(err error) bool {
 	var e *patternError
-	return errors.As(err, &e) && e.Kind == errorLimit
+	return errors.As(err, &e) && e.kind == errorLimit
 }
 
 // IsInternal reports whether err is a defect of this package and not a
@@ -61,7 +61,7 @@ func IsLimit(err error) bool {
 // or an internal error.
 func IsInternal(err error) bool {
 	var e *patternError
-	return errors.As(err, &e) && e.Kind == errorInternal
+	return errors.As(err, &e) && e.kind == errorInternal
 }
 
 // compileLimits are the fixed structural bounds of one compiled pattern. They
@@ -189,10 +189,10 @@ func Compile(source string) (*Pattern, error) {
 
 func compileWithLimits(source string, options compileLimits) (*Pattern, error) {
 	if uint64(len(source)) > options.patternBytes {
-		return nil, &patternError{Kind: errorLimit, Offset: -1, What: "pattern exceeds byte limit"}
+		return nil, &patternError{kind: errorLimit, offset: -1, what: "pattern exceeds byte limit"}
 	}
 	if !utf8.ValidString(source) {
-		return nil, &patternError{Kind: errorSyntax, Offset: -1, What: "pattern is not valid UTF-8"}
+		return nil, &patternError{kind: errorSyntax, offset: -1, what: "pattern is not valid UTF-8"}
 	}
 	p := newParser([]rune(source), options)
 	root, err := p.parse()
@@ -261,7 +261,7 @@ func (p *Pattern) Source() string {
 // matcher pays one unit per input byte before it decodes or grows scratch.
 func (p *Pattern) MatchStringWithScratch(input string, options MatchOptions, scratch *Scratch) (matched bool, work uint64, err error) {
 	if options.MaxWork == 0 {
-		return false, 0, &patternError{Kind: errorLimit, Offset: -1, What: matchWorkLimitError}
+		return false, 0, &patternError{kind: errorLimit, offset: -1, what: matchWorkLimitError}
 	}
 	budget := matchBudget{limit: options.MaxWork}
 	if chargeErr := budget.step(uint64(len(input))); chargeErr != nil {
@@ -285,7 +285,7 @@ func (p *Pattern) MatchStringWithScratch(input string, options MatchOptions, scr
 // matching. work has the meaning documented on MatchStringWithScratch.
 func (p *Pattern) MatchBytesWithScratch(input []byte, options MatchOptions, scratch *Scratch) (matched bool, work uint64, err error) {
 	if options.MaxWork == 0 {
-		return false, 0, &patternError{Kind: errorLimit, Offset: -1, What: matchWorkLimitError}
+		return false, 0, &patternError{kind: errorLimit, offset: -1, what: matchWorkLimitError}
 	}
 	budget := matchBudget{limit: options.MaxWork}
 	if chargeErr := budget.step(uint64(len(input))); chargeErr != nil {
@@ -1160,11 +1160,11 @@ func (p *parser) take(want rune) bool {
 }
 
 func (p *parser) syntax(message reason) error {
-	return &patternError{Kind: errorSyntax, Offset: p.pos, What: message}
+	return &patternError{kind: errorSyntax, offset: p.pos, what: message}
 }
 
 func (p *parser) limit(message reason) error {
-	return &patternError{Kind: errorLimit, Offset: p.pos, What: message}
+	return &patternError{kind: errorLimit, offset: p.pos, what: message}
 }
 
 // trackedSlots is the number of distinct threads the general runner can

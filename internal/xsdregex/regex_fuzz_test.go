@@ -32,7 +32,7 @@ func FuzzXSDRegexSyntax(f *testing.F) {
 		pattern, err := Compile(source)
 		if err != nil {
 			diagnostic, ok := errors.AsType[*patternError](err)
-			if !ok || (diagnostic.Kind != errorSyntax && diagnostic.Kind != errorLimit) {
+			if !ok || (diagnostic.kind != errorSyntax && diagnostic.kind != errorLimit) {
 				t.Fatalf("Compile(%q) returned unclassified error %T: %v", source, err, err)
 			}
 			return

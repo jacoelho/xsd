@@ -135,7 +135,7 @@ func compileNFA(root *node, plan repeatPlan, options compileLimits) (compiledNFA
 	// Admission charges the unrolled size so counted repeats admit exactly the
 	// patterns their unrolled form does.
 	if plan.unrolled > options.states {
-		return compiledNFA{}, &patternError{Kind: errorLimit, Offset: -1, What: stateLimitError}
+		return compiledNFA{}, &patternError{kind: errorLimit, offset: -1, what: stateLimitError}
 	}
 	c := nfaCompiler{limit: options.states, counted: plan.counted}
 	start, err := c.compileRoot(root)
@@ -364,7 +364,7 @@ func (c *nfaCompiler) compileRoot(root *node) (int, error) {
 
 func (c *nfaCompiler) emit(instruction instruction) (int, error) {
 	if uint64(len(c.states)) >= c.limit {
-		return -1, &patternError{Kind: errorInternal, Offset: -1, What: "NFA has more states than its repeat plan admitted"}
+		return -1, &patternError{kind: errorInternal, offset: -1, what: "NFA has more states than its repeat plan admitted"}
 	}
 	pc := len(c.states)
 	c.states = append(c.states, instruction)
@@ -395,11 +395,11 @@ func (c *nfaCompiler) join(a, b exitList) exitList {
 // patch gives every transition of exits the target, which empties the list.
 func (c *nfaCompiler) patch(exits exitList, target int) error {
 	if target < 0 || target >= len(c.states) {
-		return &patternError{Kind: errorInternal, Offset: -1, What: "invalid NFA patch target"}
+		return &patternError{kind: errorInternal, offset: -1, what: "invalid NFA patch target"}
 	}
 	for reference := exits.first; reference != 0; {
 		if reference < 0 || reference > 2*len(c.states) {
-			return &patternError{Kind: errorInternal, Offset: -1, What: "invalid NFA exit list"}
+			return &patternError{kind: errorInternal, offset: -1, what: "invalid NFA exit list"}
 		}
 		transition := c.transition(reference)
 		reference = -1 - *transition
@@ -410,7 +410,7 @@ func (c *nfaCompiler) patch(exits exitList, target int) error {
 
 func (c *nfaCompiler) compile(current *node) (fragment, error) {
 	if current == nil {
-		return fragment{}, &patternError{Kind: errorInternal, Offset: -1, What: "nil AST node"}
+		return fragment{}, &patternError{kind: errorInternal, offset: -1, what: "nil AST node"}
 	}
 	switch current.kind {
 	case nodeEmpty:
@@ -424,7 +424,7 @@ func (c *nfaCompiler) compile(current *node) (fragment, error) {
 	case nodeRepeat:
 		return c.compileRepeat(current)
 	default:
-		return fragment{}, &patternError{Kind: errorInternal, Offset: -1, What: "invalid AST node"}
+		return fragment{}, &patternError{kind: errorInternal, offset: -1, what: "invalid AST node"}
 	}
 }
 
@@ -490,7 +490,7 @@ func (c *nfaCompiler) compileAlt(children []*node) (fragment, error) {
 func (c *nfaCompiler) compileRepeat(current *node) (fragment, error) {
 	child := current.children
 	if len(child) != 1 || child[0] == nil {
-		return fragment{}, &patternError{Kind: errorInternal, Offset: -1, What: "invalid repeat node"}
+		return fragment{}, &patternError{kind: errorInternal, offset: -1, what: "invalid repeat node"}
 	}
 	if bounds, ok := c.counted[current]; ok {
 		return c.compileCounter(bounds, child[0])

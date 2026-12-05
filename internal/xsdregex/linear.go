@@ -396,7 +396,7 @@ func (s *linearMatchState) advance(p *linearPattern, index int, runes []rune, ro
 
 func (s *linearMatchState) chargeLinearAtom(rowSize int) error {
 	if uint64(rowSize) > (math.MaxUint64-1)/4 { //nolint:gosec // rowSize is a non-negative slice-derived bound
-		return &patternError{Kind: errorLimit, Offset: -1, What: matchWorkLimitError}
+		return &patternError{kind: errorLimit, offset: -1, what: matchWorkLimitError}
 	}
 	return s.budget.step(uint64(rowSize)*4 + 1) //nolint:gosec // rowSize is a non-negative slice-derived bound
 }
