@@ -70,11 +70,6 @@ func TestValueConstraintRecordProjections(t *testing.T) {
 	if read, ok := newValueConstraintReadFromConstraint(nil); ok || read != (ValueConstraintRead{}) {
 		t.Fatalf("NewValueConstraintReadFromConstraint(nil) = %+v, %v; want zero, false", read, ok)
 	}
-
-	validation := newValueConstraintValidation(vc)
-	if validation.Lexical != "p:item" || !validation.Value.Equal(v) {
-		t.Fatalf("NewValueConstraintValidation() = %+v; want projected value", validation)
-	}
 }
 
 func TestValueConstraintRead(t *testing.T) {
@@ -237,7 +232,7 @@ func TestValidateValueConstraintShape(t *testing.T) {
 	shared := completeConstraintFixtureType(t, b, value.TypeSpec{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{unionID, unionID}})
 	rt := &schemaBuild{valueBuilder: b}
 	needs := value.NeedCanonical | value.NeedIdentity
-	valid := valueConstraintValidation{Lexical: "value", Value: testBuiltinValue(t, value.BuiltinString, "value")}
+	valid := &valueConstraint{Lexical: "value", Value: testBuiltinValue(t, value.BuiltinString, "value")}
 	unionValue, err := b.Validate(unionID, "value", value.Resolver{}, needs)
 	if err != nil {
 		t.Fatal(err)
@@ -245,18 +240,18 @@ func TestValidateValueConstraintShape(t *testing.T) {
 	tests := []struct {
 		name     string
 		rt       *schemaBuild
-		vc       valueConstraintValidation
+		vc       *valueConstraint
 		expected SimpleTypeID
 		wantErr  string
 	}{
 		{"valid atomic owner", rt, valid, stringID, ""},
-		{"valid mixed lexical", nil, valueConstraintValidation{Lexical: "text", Value: value.NewUntypedValue("text")}, NoSimpleType, ""},
-		{"mixed rejects typed value", nil, valueConstraintValidation{Lexical: "text", Value: testBuiltinValue(t, value.BuiltinString, "text")}, NoSimpleType, "mixed value constraint is not untyped lexical text"},
-		{"invalid actual type", rt, valueConstraintValidation{Lexical: "value", Value: testBuiltinValue(t, value.BuiltinBoolean, "true")}, stringID, "value type does not match owner type"},
+		{"valid mixed lexical", nil, &valueConstraint{Lexical: "text", Value: value.NewUntypedValue("text")}, NoSimpleType, ""},
+		{"mixed rejects typed value", nil, &valueConstraint{Lexical: "text", Value: testBuiltinValue(t, value.BuiltinString, "text")}, NoSimpleType, "mixed value constraint is not untyped lexical text"},
+		{"invalid actual type", rt, &valueConstraint{Lexical: "value", Value: testBuiltinValue(t, value.BuiltinBoolean, "true")}, stringID, "value type does not match owner type"},
 		{"invalid expected type", rt, valid, 999, "value type does not match owner type"},
 		{"union owner rejects member actual type", rt, valid, unionID, "value type does not match owner type"},
 		{"shared union rejects member actual type", rt, valid, shared, "value type does not match owner type"},
-		{"union owner stores owner type", rt, valueConstraintValidation{Lexical: "value", Value: unionValue}, unionID, ""},
+		{"union owner stores owner type", rt, &valueConstraint{Lexical: "value", Value: unionValue}, unionID, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -382,7 +377,7 @@ func TestValueConstraintNestedSharedUnionKeepsExactOwner(t *testing.T) {
 		t.Fatalf("cached owner/canonical = %d/%q; want %d/owner-value", cached.Type(), cached.CanonicalText(), outer)
 	}
 	rt := &schemaBuild{valueBuilder: builder}
-	if shapeErr := validateValueConstraintShape(rt, valueConstraintValidation{Lexical: "owner-value", Value: cached}, outer); shapeErr != nil {
+	if shapeErr := validateValueConstraintShape(rt, &valueConstraint{Lexical: "owner-value", Value: cached}, outer); shapeErr != nil {
 		t.Fatalf("exact outer-owner cache rejected: %v", shapeErr)
 	}
 }

@@ -648,7 +648,7 @@ func validateValueConstraintRuntime(rt *schemaValidation, vc *valueConstraint, e
 	if vc == nil {
 		return nil
 	}
-	if err := validateValueConstraintShape(rt.build, newValueConstraintValidation(vc), expected); err != nil {
+	if err := validateValueConstraintShape(rt.build, vc, expected); err != nil {
 		return auditError(owner.label()+" "+vc.kind().label(), err)
 	}
 	return nil

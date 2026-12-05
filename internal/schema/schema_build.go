@@ -82,15 +82,6 @@ func (rt *schemaBuild) complexType(id complexTypeID) complexTypeMetadata {
 	return rt.ComplexTypes[id]
 }
 
-// ValueConstraintComplexType returns compiler-owned value-constraint metadata.
-func (rt *schemaBuild) ValueConstraintComplexType(id complexTypeID) (valueConstraintComplexType, bool) {
-	ct, ok := complexTypeByID(rt.ComplexTypes, id)
-	if !ok {
-		return valueConstraintComplexType{}, false
-	}
-	return newValueConstraintComplexTypeForComplexType(*ct), true
-}
-
 func (rt *schemaBuild) notationDeclared(q QName) bool {
 	_, declared := rt.Notations[q]
 	return declared
