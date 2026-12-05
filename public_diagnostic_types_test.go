@@ -68,6 +68,9 @@ func assertPublicErrorValue(t *testing.T, err error) {
 	if typ == nil {
 		t.Fatal("error type is nil")
 	}
+	for typ.Kind() == reflect.Pointer {
+		typ = typ.Elem()
+	}
 	if strings.Contains(typ.PkgPath(), "/internal/") {
 		t.Fatalf("error type leaks internal package: %T", err)
 	}
