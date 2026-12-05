@@ -32,18 +32,15 @@ func (d durationValue) coordinates() (months, seconds durationInteger) {
 	return durationInteger{small: d.months}, durationInteger{small: d.seconds}
 }
 
-// parseDurationValue parses the XSD 1.0 duration lexical space in linear work
-// and storage bounded by the lexical input length.
-func parseDurationValue(s string) (durationValue, error) {
-	return parseDurationLexical(s)
-}
-
-// validateDurationLexical accepts the same lexical space as parseDurationValue.
+// validateDurationLexical accepts the same lexical space as parseDurationLexical.
 func validateDurationLexical[T byteText](raw T) error {
 	_, err := parseDurationLexical(raw)
 	return err
 }
 
+// parseDurationLexical parses the XSD 1.0 duration lexical space in linear
+// work and storage bounded by the lexical input length.
+//
 //nolint:gocognit // One pass owns lexical state and malformed-input exits; helper splitting regressed the measured hot path.
 func parseDurationLexical[T byteText](raw T) (durationValue, error) {
 	i := 0

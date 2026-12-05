@@ -9,9 +9,6 @@ import (
 	"github.com/jacoelho/xsd/internal/lex"
 )
 
-// binaryValue is the value-space projection for binary primitive values.
-type binaryValue lexicalValue
-
 // equalHexBinaryValues reports whether two xs:hexBinary values hold the same
 // octets; their digits may differ in letter case.
 func equalHexBinaryValues(a, b *lexicalValue) bool {
@@ -54,7 +51,7 @@ func appendBase64BinaryEnumerationKey(b []byte, v *lexicalValue) []byte {
 }
 
 // parseBinaryValue parses normalized as an XML Schema binary primitive value.
-func parseBinaryValue(kind primitiveKind, normalized string, needs primitiveValueNeed) (binaryValue, error) {
+func parseBinaryValue(kind primitiveKind, normalized string, needs primitiveValueNeed) (lexicalValue, error) {
 	switch kind {
 	case primitiveHexBinary:
 		return parseHexBinaryValue(normalized, needs)
@@ -64,10 +61,10 @@ func parseBinaryValue(kind primitiveKind, normalized string, needs primitiveValu
 		primitiveDuration, primitiveDateTime, primitiveTime, primitiveDate,
 		primitiveGYearMonth, primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth,
 		primitiveAnyURI, primitiveQName, primitiveNotation:
-		return binaryValue{}, errInvalidBinaryPrimitive
+		return lexicalValue{}, errInvalidBinaryPrimitive
 	default:
 	}
-	return binaryValue{}, errInvalidBinaryPrimitive
+	return lexicalValue{}, errInvalidBinaryPrimitive
 }
 
 // validateHexBinaryLexical validates raw as an XML Schema hexBinary lexical
@@ -84,16 +81,16 @@ func validateHexBinaryLexical[T byteText](raw T) error {
 	return nil
 }
 
-func parseHexBinaryValue(normalized string, needs primitiveValueNeed) (binaryValue, error) {
+func parseHexBinaryValue(normalized string, needs primitiveValueNeed) (lexicalValue, error) {
 	length, err := hexBinaryLength(normalized)
 	if err != nil {
-		return binaryValue{}, err
+		return lexicalValue{}, err
 	}
 	canonical := normalized
 	if needs.has(primitiveNeedCanonical) {
 		canonical = strings.ToUpper(normalized)
 	}
-	return binaryValue{canonical: canonical, length: length}, nil
+	return lexicalValue{canonical: canonical, length: length}, nil
 }
 
 func hexBinaryLength(normalized string) (uint32, error) {
@@ -110,23 +107,23 @@ func validateBase64BinaryLexical[T byteText](raw T) error {
 	return err
 }
 
-func parseBase64BinaryValue(normalized string, needs primitiveValueNeed) (binaryValue, error) {
+func parseBase64BinaryValue(normalized string, needs primitiveValueNeed) (lexicalValue, error) {
 	scan, err := scanBase64BinaryLexical(normalized)
 	if err != nil {
-		return binaryValue{}, err
+		return lexicalValue{}, err
 	}
 	length, err := checkedUint32(scan.cleanLen/4*3-scan.pads, errBase64BinaryLengthLimit)
 	if err != nil {
-		return binaryValue{}, err
+		return lexicalValue{}, err
 	}
 	if needs.has(primitiveNeedCanonical) {
-		return binaryValue{
+		return lexicalValue{
 			canonical:      removeXMLWhitespace(normalized),
 			length:         length,
 			canonicalReady: true,
 		}, nil
 	}
-	return binaryValue{canonical: normalized, length: length}, nil
+	return lexicalValue{canonical: normalized, length: length}, nil
 }
 
 func decodeBase64Binary(normalized string) ([]byte, error) {

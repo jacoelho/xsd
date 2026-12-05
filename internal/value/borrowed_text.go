@@ -231,7 +231,7 @@ func validateNameLexicalBytes(builtin builtinKind, text []byte) error {
 	return nil
 }
 
-// validateAnyURIText checks text as parseAnyURITextValue does and applies the
+// validateAnyURIText checks text as parseAnyURIValue does and applies the
 // length facets to its character count.
 func validateAnyURIText(f *facetProgram, text []byte) error {
 	characters, err := uriref.Check(text)

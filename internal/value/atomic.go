@@ -104,9 +104,13 @@ func parseAtomic(out *parsedValue, t *typeDef, normalized string, resolver Resol
 func parseScalarAtomic(out *parsedValue, kind primitiveKind, normalized string, needs primitiveValueNeed) error {
 	//nolint:exhaustive // parseAtomic routes only scalar primitive kinds here.
 	switch kind {
-	case primitiveString, primitiveAnyURI:
-		v, err := parseTextValue(kind, normalized, needs)
-		out.atom.lexical = lexicalValue{canonical: v.canonical, length: v.length}
+	case primitiveString:
+		v, err := parseStringValue(normalized, needs)
+		out.atom.lexical = v
+		return err
+	case primitiveAnyURI:
+		v, err := parseAnyURIValue(normalized, needs)
+		out.atom.lexical = v
 		return err
 	case primitiveBoolean:
 		v, err := ParseBooleanValue(normalized)
@@ -126,7 +130,7 @@ func parseScalarAtomic(out *parsedValue, kind primitiveKind, normalized string, 
 		out.canonical = v.canonical
 		return err
 	case primitiveDuration:
-		v, err := parseDurationValue(normalized)
+		v, err := parseDurationLexical(normalized)
 		out.atom.duration = v
 		return err
 	default:
@@ -172,7 +176,7 @@ func parseTemporalAtomic(out *parsedValue, kind primitiveKind, normalized string
 
 func parseBinaryAtomic(out *atomicValue, kind primitiveKind, normalized string, needs primitiveValueNeed) error {
 	v, err := parseBinaryValue(kind, normalized, needs)
-	out.lexical = lexicalValue(v)
+	out.lexical = v
 	return err
 }
 
@@ -268,7 +272,7 @@ func equalAtomic(a, b *atomicValue) bool {
 	case primitiveBase64Binary:
 		return equalBase64BinaryValues(&a.lexical, &b.lexical)
 	case primitiveQName, primitiveNotation:
-		return equalExpandedNames(a.expandedName, b.expandedName)
+		return a.expandedName == b.expandedName
 	default:
 		return false
 	}

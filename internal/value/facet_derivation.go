@@ -1,14 +1,14 @@
 package value
 
 // validateFacetSource checks the facet families declared by one type before
-// typed facet literals are compiled.  Type shape is the source of truth for
+// typed facet literals are compiled. Type shape is the source of truth for
 // facet applicability; restriction derivation checks the declared facets
 // against the inherited ones (deriveFacetProgram).
-func validateFacetSource(spec typeDef, facets FacetSpec, declared FacetMask, own facetProgram) error {
-	if err := validateFacetShape(spec, own); err != nil {
+func validateFacetSource(t typeDef, facets FacetSpec, declared FacetMask, own facetProgram) error {
+	if err := validateFacetShape(t, own); err != nil {
 		return err
 	}
-	if declared&^allowedFacetMask(spec.variety, spec.primitive) != 0 {
+	if declared&^allowedFacetMask(t.variety, t.primitive) != 0 {
 		return errFacetNotAllowed
 	}
 	if facets.Fixed&(FacetPattern|FacetEnumeration) != 0 {
@@ -57,10 +57,9 @@ func allowedFacetMask(variety Variety, primitive primitiveKind) FacetMask {
 	}
 }
 
-// deriveFacetProgram owns the restriction contract between a type and
-// its direct base. Source shape has already been validated before typed facet
-// values are compiled; keeping this step focused on inheritance avoids
-// repeating that validation while preserving its original error ordering.
+// deriveFacetProgram owns the restriction contract between a type and its
+// direct base. validateFacetSource has checked the declared facets' shape, so
+// this step checks only what they inherit.
 // An enumeration literal was admitted as a value of the base, so it already
 // satisfies every enumeration the base inherits.
 func deriveFacetProgram(derived, base typeDef, own facetProgram) (facetProgram, error) {

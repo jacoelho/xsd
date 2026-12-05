@@ -6,10 +6,8 @@ import "unsafe"
 // and what it declares. What it inherits it shares with its base, the union
 // members of a restricted union included.
 func typeSpecStorage(spec TypeSpec) (uint64, bool) {
-	// This is a conservative admission estimate for copied source metadata and
-	// the immutable facet records produced by SealKeeping. It charges bound
-	// text twice because both source and sealed records may retain it during
-	// construction.
+	// The estimate is conservative: it charges a bound twice its text, more
+	// than its parsed record retains.
 	estimate := storageEstimate{total: typeStorageBase}
 	if !estimate.addCount(uint64(len(spec.Union)), 4) {
 		return 0, false
