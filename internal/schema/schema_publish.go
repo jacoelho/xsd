@@ -27,8 +27,8 @@ func sealSchemaProgram(build *schemaBuild, work contentModelWork) (*Schema, erro
 	if err := validateSchemaBuildOwnership(build); err != nil {
 		return nil, err
 	}
-	validation := schemaValidation{build: build, contentModelWork: work}
-	if err := validateSchema(&validation); err != nil {
+	audit := publicationAudit{build: build, contentModelWork: work}
+	if err := validateSchema(&audit); err != nil {
 		return nil, err
 	}
 	program, err := newSchemaProgram(build, work)
@@ -172,7 +172,7 @@ func newSchemaProgram(build *schemaBuild, work contentModelWork) (schemaProgram,
 		Attributes:            newAttributeDeclReadsForDecls(build.Attributes),
 		TypeDerivations:       typeDerivations,
 		SimpleTypeUnavailable: append([]bool(nil), build.simpleTypeUnavailable...),
-		Wildcards:             newWildcardViews(&build.Names, build.Wildcards),
+		Wildcards:             newWildcardViews(build.Wildcards),
 		CompiledModels:        elementReads.models,
 		Elements:              elementReads.elements,
 		IdentityDispatch:      newIdentityDispatchRead(build.Identities),

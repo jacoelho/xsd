@@ -146,7 +146,7 @@ func TestDenseDFAExcludesWildcardAndAmbiguousRows(t *testing.T) {
 			}
 			if !ambiguous {
 				rt := contentContractSchema(build, reads)
-				rt.program.Wildcards = []WildcardView{newWildcardView(nil, &wildcardComponent{Mode: wildcardAny, Process: ProcessSkip})}
+				rt.program.Wildcards = []WildcardView{newWildcardView(&wildcardComponent{Mode: wildcardAny, Process: ProcessSkip})}
 				st := ContentState{model: 0, present: true}
 				kind, _ := rt.NextContent(&st, ContentInput{Name: RuntimeName{ns: "urn:unknown"}}, &ContentScratch{})
 				if kind != ContentMatchSkip {
@@ -264,7 +264,7 @@ func TestPublishedMapIndexPreservesWildcardOrder(t *testing.T) {
 				}
 				build := contentContractBuildFor(names, model)
 				rt := contentContractSchema(build, testCompiledModelReads(build.CompiledContent.Models))
-				rt.program.Wildcards = []WildcardView{newWildcardView(nil, &wildcardComponent{Mode: wildcardAny, Process: ProcessSkip})}
+				rt.program.Wildcards = []WildcardView{newWildcardView(&wildcardComponent{Mode: wildcardAny, Process: ProcessSkip})}
 				st := ContentState{model: 0, present: true}
 				kind, element := rt.NextContent(&st, ContentInput{Name: RuntimeName{known: true, name: QName{local: 1}}}, &ContentScratch{})
 				if (before && kind != ContentMatchSkip) || (!before && (kind != ContentMatchDeclared || element != 0)) {

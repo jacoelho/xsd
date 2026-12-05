@@ -59,64 +59,31 @@ type WildcardView struct {
 	otherThan  namespaceID
 	mode       wildcardMode
 	process    ProcessContents
-	valid      bool
 }
 
-// newWildcardView returns a read-only validation view over wildcard.
-func newWildcardView(names *nameTable, wildcard *wildcardComponent) WildcardView {
-	view := WildcardView{
-		mode:    wildcard.Mode,
-		process: wildcard.Process,
-		valid:   true,
+// newWildcardView returns a read-only validation view over wildcard, which
+// the publication audit has proved well formed (validateWildcard). The view
+// shares the admitted namespace list, which is immutable and sorted.
+func newWildcardView(wildcard *wildcardComponent) WildcardView {
+	return WildcardView{
+		namespaces: wildcard.Namespaces,
+		otherThan:  wildcard.OtherThan,
+		mode:       wildcard.Mode,
+		process:    wildcard.Process,
 	}
-	switch wildcard.Mode {
-	case wildcardAny:
-		return view
-	case wildcardOther:
-		return newOtherWildcardView(view, names, wildcard.OtherThan)
-	case wildcardList:
-		return newFiniteWildcardView(view, names, wildcard.Namespaces)
-	default:
-		view.valid = false
-		return view
-	}
-}
-
-func newOtherWildcardView(view WildcardView, names *nameTable, otherThan namespaceID) WildcardView {
-	if !names.ValidNamespaceID(otherThan) {
-		view.valid = false
-		return view
-	}
-	view.otherThan = otherThan
-	return view
-}
-
-func newFiniteWildcardView(view WildcardView, names *nameTable, namespaces []namespaceID) WildcardView {
-	for _, ns := range namespaces {
-		if !names.ValidNamespaceID(ns) {
-			view.valid = false
-			return view
-		}
-	}
-	view.namespaces = slices.Clone(namespaces)
-	slices.Sort(view.namespaces)
-	return view
 }
 
 // newWildcardViews returns read-only validation views over wildcards.
-func newWildcardViews(names *nameTable, wildcards []wildcardComponent) []WildcardView {
+func newWildcardViews(wildcards []wildcardComponent) []WildcardView {
 	out := make([]WildcardView, len(wildcards))
 	for i := range wildcards {
-		out[i] = newWildcardView(names, &wildcards[i])
+		out[i] = newWildcardView(&wildcards[i])
 	}
 	return out
 }
 
 // Process reports the wildcard processContents mode.
 func (v WildcardView) Process() ProcessContents {
-	if !v.valid {
-		return ProcessStrict
-	}
 	return v.process
 }
 
@@ -124,9 +91,6 @@ func (v WildcardView) Process() ProcessContents {
 // namespace the schema does not intern is in no list and is not the one a
 // wildcard of other namespaces excludes.
 func (v WildcardView) Allows(name RuntimeName) bool {
-	if !v.valid {
-		return false
-	}
 	namespace := name.name.namespace
 	switch v.mode {
 	case wildcardAny:

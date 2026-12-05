@@ -344,9 +344,6 @@ func (p *contentExpectationProjection) particle(particle compiledParticleRead) b
 		if !validWildcardID(particle.Wildcard, len(p.schema.program.Wildcards)) || !validWildcardID(particle.Wildcard, len(p.schema.program.DiagnosticNames.wildcards)) {
 			return false
 		}
-		if !p.schema.program.Wildcards[particle.Wildcard].valid {
-			return false
-		}
 		p.add(ContentExpectation{IsWildcard: true, wildcard: p.schema.program.DiagnosticNames.wildcards[particle.Wildcard]})
 		return true
 	case particleModel:
