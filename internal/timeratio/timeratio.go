@@ -25,14 +25,14 @@ const ratio = 1.5
 const firstVerdict, rounds = 3, 12
 
 // WithinControls fails tb when work takes more than one and a half times as
-// long as the controls take together. A round runs work and every control,
+// long as control and the other controls take together. A round runs work and every control,
 // and the time of each is the shortest of its rounds, so load on the machine
 // reaches them alike. Load only lengthens a run, so a round over the bound is
 // followed by another: work passes at the first round from the third that is
 // within the bound, and fails when the twelfth is over it.
-func WithinControls(tb testing.TB, work func(), controls ...func()) {
+func WithinControls(tb testing.TB, work, control func(), controls ...func()) {
 	tb.Helper()
-	withinMeasured(tb, elapsed, work, controls)
+	withinMeasured(tb, elapsed, work, append([]func(){control}, controls...))
 }
 
 // withinMeasured is WithinControls over the time measure reports for each
