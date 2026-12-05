@@ -155,11 +155,11 @@ func (c *compiler) reachSimpleType(r *componentReach, id SimpleTypeID) error {
 // markSimpleType records a user-defined simple type as reached and reports
 // whether it was not reached before.
 func (r *componentReach) markSimpleType(id SimpleTypeID) (bool, error) {
-	if id == NoSimpleType || id < value.BuiltinTypeCount {
+	user, ok := userSimpleTypeIndex(id)
+	if !ok {
 		return false, nil
 	}
-	user := int(id - value.BuiltinTypeCount)
-	if uint64(id-value.BuiltinTypeCount) >= uint64(len(r.simpleTypes)) {
+	if user >= uint64(len(r.simpleTypes)) {
 		return false, xsderrors.InternalInvariant("simple type reference is invalid", nil)
 	}
 	if r.simpleTypes[user] {
@@ -499,11 +499,18 @@ func validatePublishedSimpleTypes(p *schemaProgram, build *schemaBuild) error {
 type reachedSimpleTypes []bool
 
 func (r reachedSimpleTypes) keeps(id SimpleTypeID) bool {
+	user, ok := userSimpleTypeIndex(id)
+	return !ok || user < uint64(len(r)) && r[user]
+}
+
+// userSimpleTypeIndex returns the position of id among the user-defined
+// simple types, which follow the builtins, and false for a builtin or
+// NoSimpleType.
+func userSimpleTypeIndex(id SimpleTypeID) (uint64, bool) {
 	if id == NoSimpleType || id < value.BuiltinTypeCount {
-		return true
+		return 0, false
 	}
-	user := uint64(id - value.BuiltinTypeCount)
-	return user < uint64(len(r)) && r[user]
+	return uint64(id - value.BuiltinTypeCount), true
 }
 
 func (r reachedSimpleTypes) keepsType(typ TypeID) bool {
