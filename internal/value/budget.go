@@ -37,11 +37,8 @@ func (a *PatternAccount) Reset(limit uint64) {
 	a.limit, a.used = limit, 0
 }
 
-// Limit returns the account's limit; a nil account has none.
+// Limit returns the account's limit.
 func (a *PatternAccount) Limit() uint64 {
-	if a == nil {
-		return 0
-	}
 	return a.limit
 }
 

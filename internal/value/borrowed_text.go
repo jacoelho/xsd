@@ -278,7 +278,7 @@ func hasXMLWhitespaceBytes(raw []byte) bool {
 
 func prepareRawValuePlans(p *Program, t *typeDef) {
 	var item *typeDef
-	if p != nil && t != nil && t.listItem != NoType {
+	if t.listItem != NoType {
 		item, _ = p.typeDef(t.listItem)
 	}
 	prepareRawValuePlan(t, item)
@@ -300,9 +300,6 @@ func prepareRawBuiltinValuePlans(definitions *[BuiltinTypeCount]typeDef) {
 // every facet it carries has a check on that text; any other atomic type
 // keeps rawPlanNone and the typed evaluator.
 func prepareRawValuePlan(t, item *typeDef) {
-	if t == nil {
-		return
-	}
 	t.facets.raw = rawPlanNone
 	switch t.variety { //nolint:exhaustive // unions select a member; they have no plan of their own.
 	case List:
