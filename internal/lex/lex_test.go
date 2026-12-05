@@ -43,14 +43,14 @@ func TestStringNameValidatorsRejectMalformedUTF8(t *testing.T) {
 func TestXMLWhitespaceHelpers(t *testing.T) {
 	t.Parallel()
 
-	if got := TrimXMLWhitespaceString("\t\r a \n"); got != "a" {
-		t.Fatalf("TrimXMLWhitespaceString() = %q, want %q", got, "a")
+	if got := TrimXMLWhitespace("\t\r a \n"); got != "a" {
+		t.Fatalf("TrimXMLWhitespace(string) = %q, want %q", got, "a")
 	}
-	if got := TrimXMLWhitespaceString("\u00a0a\u00a0"); got != "\u00a0a\u00a0" {
-		t.Fatalf("TrimXMLWhitespaceString() = %q, want NBSPs preserved", got)
+	if got := TrimXMLWhitespace("\u00a0a\u00a0"); got != "\u00a0a\u00a0" {
+		t.Fatalf("TrimXMLWhitespace(string) = %q, want NBSPs preserved", got)
 	}
-	if got := string(TrimXMLWhitespaceBytes([]byte("\t\r a \n"))); got != "a" {
-		t.Fatalf("TrimXMLWhitespaceBytes() = %q, want %q", got, "a")
+	if got := string(TrimXMLWhitespace([]byte("\t\r a \n"))); got != "a" {
+		t.Fatalf("TrimXMLWhitespace([]byte) = %q, want %q", got, "a")
 	}
 	byteTests := []struct {
 		name string

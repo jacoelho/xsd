@@ -24,8 +24,8 @@ func IsXMLWhitespaceBytes(data []byte) bool {
 	return true
 }
 
-// TrimXMLWhitespaceString trims XML whitespace from both ends of s.
-func TrimXMLWhitespaceString(s string) string {
+// TrimXMLWhitespace trims XML whitespace from both ends of s.
+func TrimXMLWhitespace[T ~string | ~[]byte](s T) T {
 	start := 0
 	for start < len(s) && IsXMLWhitespaceByte(s[start]) {
 		start++
@@ -35,19 +35,6 @@ func TrimXMLWhitespaceString(s string) string {
 		end--
 	}
 	return s[start:end]
-}
-
-// TrimXMLWhitespaceBytes trims XML whitespace from both ends of b.
-func TrimXMLWhitespaceBytes(b []byte) []byte {
-	start := 0
-	for start < len(b) && IsXMLWhitespaceByte(b[start]) {
-		start++
-	}
-	end := len(b)
-	for end > start && IsXMLWhitespaceByte(b[end-1]) {
-		end--
-	}
-	return b[start:end]
 }
 
 // ReplaceXMLWhitespace replaces non-space XML whitespace with spaces.

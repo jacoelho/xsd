@@ -208,7 +208,7 @@ func (e *xsiEvaluation) checkSchemaLocationHint(lexical string) error {
 	if err != nil || !v.invalid {
 		return err
 	}
-	return validation(e.ctx, xsderrors.CodeValidationAttribute, invalidURIMessage("xsi:"+e.name.Local, lex.TrimXMLWhitespaceString(v.invalidItem)))
+	return validation(e.ctx, xsderrors.CodeValidationAttribute, invalidURIMessage("xsi:"+e.name.Local, lex.TrimXMLWhitespace(v.invalidItem)))
 }
 
 // value evaluates lexical in typ and returns an error only for a failure

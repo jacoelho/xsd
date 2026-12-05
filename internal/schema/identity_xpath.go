@@ -254,7 +254,7 @@ func parseIdentityPathsInto(xpath string, resolver tagIdentityPrefixResolver, it
 	for rest, more := xpath, true; more; {
 		var part string
 		part, rest, more = strings.Cut(rest, "|")
-		part = lex.TrimXMLWhitespaceString(part)
+		part = lex.TrimXMLWhitespace(part)
 		if part == "" {
 			return nil, xsderrors.New(xsderrors.CodeSchemaIdentity, "identity selector XPath branch is empty", nil)
 		}
@@ -304,7 +304,7 @@ func parseIdentityFieldPathsInto(xpath string, resolver tagIdentityPrefixResolve
 	for rest, more := xpath, true; more; {
 		var part string
 		part, rest, more = strings.Cut(rest, "|")
-		part = lex.TrimXMLWhitespaceString(part)
+		part = lex.TrimXMLWhitespace(part)
 		if part == "" {
 			return nil, xsderrors.New(xsderrors.CodeSchemaIdentity, "identity field XPath branch is empty", nil)
 		}
@@ -375,21 +375,21 @@ func splitIdentityLastStep(path string) (elementPath, lastStep string) {
 	if !found {
 		return "", path
 	}
-	return elementPath, lex.TrimXMLWhitespaceString(lastStep)
+	return elementPath, lex.TrimXMLWhitespace(lastStep)
 }
 
 func parseIdentityDescendantPrefix(path string) (string, bool) {
 	if rest, ok := strings.CutPrefix(path, ".//"); ok {
-		return lex.TrimXMLWhitespaceString(rest), true
+		return lex.TrimXMLWhitespace(rest), true
 	}
 	if rest, ok := strings.CutPrefix(path, ". //"); ok {
-		return lex.TrimXMLWhitespaceString(rest), true
+		return lex.TrimXMLWhitespace(rest), true
 	}
 	return path, false
 }
 
 func parseIdentityNameSyntax(lexical string, resolver tagIdentityPrefixResolver) (identityNameSyntax, error) {
-	lexical = lex.TrimXMLWhitespaceString(lexical)
+	lexical = lex.TrimXMLWhitespace(lexical)
 	if lexical == "*" {
 		return identityNameSyntax{kind: identityNameAny}, nil
 	}
@@ -448,7 +448,7 @@ func validateIdentityElementPath(path string) error {
 }
 
 func parseIdentityElementStep(part string, resolver tagIdentityPrefixResolver) (identityNameSyntax, bool, error) {
-	part = lex.TrimXMLWhitespaceString(part)
+	part = lex.TrimXMLWhitespace(part)
 	if part == "" {
 		return identityNameSyntax{}, false, xsderrors.New(xsderrors.CodeSchemaIdentity, "invalid identity XPath step", nil)
 	}
@@ -478,17 +478,17 @@ func parseIdentityChildAxisStep(part string) (string, error) {
 }
 
 func parseIdentityAxisStep(part, axis string) (string, bool) {
-	part = lex.TrimXMLWhitespaceString(part)
+	part = lex.TrimXMLWhitespace(part)
 	rest, ok := strings.CutPrefix(part, axis)
 	if !ok {
 		return "", false
 	}
-	rest = lex.TrimXMLWhitespaceString(rest)
+	rest = lex.TrimXMLWhitespace(rest)
 	rest, ok = strings.CutPrefix(rest, "::")
 	if !ok {
 		return "", false
 	}
-	return lex.TrimXMLWhitespaceString(rest), true
+	return lex.TrimXMLWhitespace(rest), true
 }
 
 func parseIdentityQNamePrefixWildcard(lexical string) (string, bool, error) {
