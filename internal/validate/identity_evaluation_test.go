@@ -90,7 +90,7 @@ func TestIdentityEvaluationAssessesValueAndClosesElement(t *testing.T) {
 	if err = evaluation.assessValue(ctx, target, rootKey, nil); err != nil {
 		t.Fatalf("assessValue() error = %v", err)
 	}
-	err = evaluation.endElement(identityElementEnd{context: ctx, element: fixture.elemID, mode: elementAssessed, contentCaptured: true}, failIdentityReport(t))
+	err = evaluation.endElement(identityElementEnd{context: ctx, mode: elementAssessed, contentCaptured: true}, failIdentityReport(t))
 	if err != nil {
 		t.Fatalf("endElement() error = %v", err)
 	}
@@ -334,7 +334,7 @@ func TestIdentityReporterAbortPreservesPendingSelections(t *testing.T) {
 	startIdentityRetryElement(t, first, &evaluation, "row")
 	captureIdentityRetryAttribute(t, first, &evaluation, "a", "first-a")
 	captureIdentityRetryAttribute(t, first, &evaluation, "id", "shared-id")
-	if err := evaluation.endElement(identityElementEnd{context: first, element: rowElementForTest(t, &evaluation), mode: elementAssessed}, failIdentityReport(t)); err != nil {
+	if err := evaluation.endElement(identityElementEnd{context: first, mode: elementAssessed}, failIdentityReport(t)); err != nil {
 		t.Fatalf("endElement(first row) error = %v", err)
 	}
 
@@ -376,15 +376,6 @@ func TestIdentityReporterAbortPreservesPendingSelections(t *testing.T) {
 	if err := evaluation.finishSelections(second, 2, identitySelectionsOwnedByAncestorScope, failIdentityReport(t)); err != nil {
 		t.Fatalf("finishSelections(after retry) error = %v", err)
 	}
-}
-
-func rowElementForTest(tb testing.TB, evaluation *identityEvaluation) schema.ElementID {
-	tb.Helper()
-	element, ok := evaluation.rt.GlobalElement(resolveKnownNameForTest(tb, evaluation.rt, "", "row"))
-	if !ok {
-		tb.Fatal(`GlobalElement("row") failed`)
-	}
-	return element
 }
 
 func startIdentityRetryElement(tb testing.TB, ctx startContext, evaluation *identityEvaluation, local string) {

@@ -197,7 +197,7 @@ func TestIdentityFieldJoinStrategiesAgree(t *testing.T) {
 	ascend := func(step string, levels int) {
 		t.Helper()
 		for range levels {
-			if err := evaluation.endElement(identityElementEnd{context: ctx, element: element, mode: elementAssessed, contentCaptured: true}, failIdentityReport(t)); err != nil {
+			if err := evaluation.endElement(identityElementEnd{context: ctx, mode: elementAssessed, contentCaptured: true}, failIdentityReport(t)); err != nil {
 				t.Fatalf("%s: endElement() error = %v", step, err)
 			}
 			if len(evaluation.path) != 0 {

@@ -20,7 +20,6 @@ func (s *session) end(line, col int) error {
 	if stop == nil && s.doc.identity.hasConstraints() {
 		stop = s.doc.identity.endElement(identityElementEnd{
 			context:           s.doc.context(line, col),
-			element:           f.element,
 			mode:              f.mode,
 			nilled:            f.nilled,
 			nillable:          f.nillable,

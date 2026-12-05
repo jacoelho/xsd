@@ -432,7 +432,6 @@ func TestIdentityStateRejectFieldsWithoutSimpleValueInvalidatesField(t *testing.
 func TestEndIdentityCapture(t *testing.T) {
 	t.Parallel()
 
-	const elem schema.ElementID = 1
 	tests := []struct {
 		name string
 		end  identityElementEnd
@@ -440,32 +439,27 @@ func TestEndIdentityCapture(t *testing.T) {
 	}{
 		{
 			name: "simple content already captured",
-			end:  identityElementEnd{element: elem, nilled: true, contentCaptured: true},
+			end:  identityElementEnd{nilled: true, contentCaptured: true},
 			want: endIdentityCaptureNone,
 		},
 		{
 			name: "nilled declared element with simple content",
-			end:  identityElementEnd{element: elem, nilled: true, simpleContent: true},
+			end:  identityElementEnd{nilled: true, simpleContent: true},
 			want: endIdentityCaptureNilledElement,
 		},
 		{
 			name: "nilled declared element with complex content",
-			end:  identityElementEnd{element: elem, nilled: true},
-			want: endIdentityCaptureComplexElement,
-		},
-		{
-			name: "nilled undeclared element without simple content",
-			end:  identityElementEnd{element: schema.NoElement, nilled: true},
+			end:  identityElementEnd{nilled: true},
 			want: endIdentityCaptureComplexElement,
 		},
 		{
 			name: "complex element",
-			end:  identityElementEnd{element: elem},
+			end:  identityElementEnd{},
 			want: endIdentityCaptureComplexElement,
 		},
 		{
 			name: "simple element without captured field",
-			end:  identityElementEnd{element: elem, simpleContent: true},
+			end:  identityElementEnd{simpleContent: true},
 			want: endIdentityCaptureNone,
 		},
 	}

@@ -39,7 +39,6 @@ type identityElementStart struct {
 // one place they are stored.
 type identityElementEnd struct {
 	context           startContext
-	element           schema.ElementID
 	mode              elementMode
 	nilled            bool
 	nillable          bool
@@ -538,7 +537,7 @@ func endIdentityCapture(in identityElementEnd) endIdentityCaptureAction {
 	if !in.simpleContent {
 		return endIdentityCaptureComplexElement
 	}
-	if in.nilled && in.element != schema.NoElement {
+	if in.nilled {
 		return endIdentityCaptureNilledElement
 	}
 	return endIdentityCaptureNone
@@ -634,7 +633,7 @@ type identitySelectionFinishResult struct {
 
 func (e *identityEvaluation) finishSelectionCandidate(ctx startContext, sel identitySelection, depth int, ownership identitySelectionOwnership, report func(error) error) (identitySelectionFinishResult, error) {
 	if sel.depth != depth {
-		return identitySelectionFinishResult{keep: true, consumed: true}, nil
+		return identitySelectionFinishResult{}, xsderrors.InternalInvariant("pending identity selection is deeper than the ending element", nil)
 	}
 	ownedHere, err := e.selectionOwnedAtDepth(sel, depth)
 	if err != nil {

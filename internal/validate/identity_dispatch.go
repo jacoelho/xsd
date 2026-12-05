@@ -19,11 +19,11 @@ type identitySelectorHit struct {
 // of a scope the element opens, and for each selector branch the element's
 // name selects from an open scope. hits is the storage of selectorHits.
 func (e *identityEvaluation) advanceIdentitySelectors(ctx startContext, hits []identitySelectorHit) error {
-	if len(e.scopes) == 0 || len(e.path) == 0 {
+	if len(e.scopes) == 0 {
 		return nil
 	}
 	depth := len(e.path)
-	name := e.path[len(e.path)-1]
+	name := e.path[depth-1]
 	q, known := name.QName()
 	if known {
 		hits = e.appendIdentitySelectorHits(hits, e.dispatch.SelectorExact(q), depth)
@@ -148,9 +148,6 @@ func attributeFieldNameOf(rn schema.RuntimeName) attributeFieldName {
 }
 
 func (e *identityEvaluation) dispatchElementFieldMatches() []identityFieldMatch {
-	if len(e.path) == 0 {
-		return nil
-	}
 	matches := e.matches[:0]
 	pending := len(e.selections)
 	if pending == 0 {
@@ -170,7 +167,7 @@ func (e *identityEvaluation) dispatchElementFieldMatches() []identityFieldMatch 
 }
 
 func (e *identityEvaluation) dispatchAttributeFieldMatches(name attributeFieldName) []identityFieldMatch {
-	if len(e.path) == 0 || len(e.selections) == 0 {
+	if len(e.selections) == 0 {
 		return nil
 	}
 	depth := len(e.path)
