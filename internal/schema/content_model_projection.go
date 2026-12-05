@@ -188,11 +188,23 @@ func validatePublishedEdges(edges []compiledModelEdgeRead, count, rows int) erro
 	return nil
 }
 
+// validatePublishedParticle checks that particle is a wildcard or names one of
+// count published declarations. A published particle holds no nested model
+// (enterContentModels).
 func validatePublishedParticle(particle compiledParticleRead, count int) error {
-	if particle.Kind == particleElement && !validElementID(ElementID(particle.Element), count) {
-		return xsderrors.InternalInvariant("published content model references an invalid element declaration", nil)
+	switch particle.Kind {
+	case particleWildcard:
+		return nil
+	case particleElement:
+		if !validElementID(ElementID(particle.Element), count) {
+			return xsderrors.InternalInvariant("published content model references an invalid element declaration", nil)
+		}
+		return nil
+	case particleModel:
+		return xsderrors.InternalInvariant("published content model particle names a nested model", nil)
+	default:
+		return xsderrors.InternalInvariant("published content model particle has an unknown kind", nil)
 	}
-	return nil
 }
 
 // isRunWindow reports whether row is empty or a window of run located by its

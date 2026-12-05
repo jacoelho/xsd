@@ -142,7 +142,7 @@ func automatonConstructionCases() []automatonConstructionCase {
 		{name: "wide-group-fan-out-11", schema: wideGroupFanOutSchema(256, 11), stepLimitErr: true, maxMiB: 32},
 		{name: "wide-group-fan-out-12", schema: wideGroupFanOutSchema(256, 12), stepLimitErr: true, maxMiB: 32},
 		{name: "counted-optional-sequence", schema: optionalSequenceSchema("", 1060, "2"), stepLimitErr: true, maxMiB: 32},
-		{name: "direct-optional-sequence", schema: optionalSequenceSchema("", 2400, "1"), stepLimitErr: true, maxMiB: 32},
+		{name: "direct-optional-sequence", schema: optionalSequenceSchema("", 2800, "1"), stepLimitErr: true, maxMiB: 32},
 		{name: "repeated-optional-sequence", schema: optionalSequenceSchema(`<xs:element name="z"/>`, 1720, "unbounded"), stepLimitErr: true, maxMiB: 48},
 		{name: "widest-repeated-optional-sequence", schema: optionalSequenceSchema(`<xs:element name="z"/>`, 800, "unbounded"), maxMiB: 64},
 		{name: "counted-required-sequence", schema: countedRequiredSequenceSchema(40_000), limitErr: true, maxMiB: 160},

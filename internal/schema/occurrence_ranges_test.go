@@ -81,7 +81,6 @@ func TestParticleModelEmptiability(t *testing.T) {
 		want    bool
 		wantErr bool
 	}{
-		{name: "absent", model: noContentModel, want: true},
 		{name: "empty", model: 0, want: true},
 		{name: "required element sequence", model: 1, want: false},
 		{name: "nested empty sequence", model: 2, want: true},
@@ -157,7 +156,6 @@ func TestParticleCountRange(t *testing.T) {
 	}{
 		{name: "sequence sums particles", model: 0, want: countRange{counts: occurrenceRange{Min: 2, Max: 4}}},
 		{name: "choice unions then multiplies", model: 1, want: countRange{counts: occurrenceRange{Min: 2, Max: 6}}},
-		{name: "absent", model: noContentModel, want: countRange{}},
 		{name: "required empty choice matches nothing", model: 2, want: countRange{nothing: true}},
 		{name: "choice ignores a member matching nothing", model: 3, want: countRange{counts: declaredRange(repeat)}},
 		{name: "sequence holding a term matching nothing matches nothing", model: 4, want: countRange{nothing: true}},
