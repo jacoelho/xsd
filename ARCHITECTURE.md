@@ -1393,22 +1393,31 @@ instance validation, and formatting share one `Reader` contract:
   token for each: formatting sets it, validation and schema parsing do not.
   The token carries its kind, position and source span and no payload; the
   formatter renders it from the span.
-- A construct ends at the first byte it cannot hold. A name, a reference, a
-  processing instruction target, the XML declaration, the keyword of a
-  markup declaration or CDATA section, a tag after its name, and an
-  attribute value fail at the first byte that cannot be in them, and
-  the reader consumes that byte so the failure is positioned at it. A partial
-  closing delimiter is a state of its own: in the XML declaration a `?` is
-  admitted only as the start of `?>`, outside a quoted value. A missing
-  closing delimiter never makes the reader read on into the document and
-  report a limit far from the defect. The failure first in byte order wins:
-  the token limit applies to the bytes before the impossible byte, so a valid
-  name prefix longer than the limit fails on the limit. A name's colon
-  placement and its non-ASCII characters are judged when the name ends, so a
-  limit or read failure before its end wins over them. Comments, CDATA
-  sections, processing instruction content, and character data hold any XML
-  character up to their delimiter and end early only at a byte that is no XML
-  character.
+- A byte is judged by the reader's state in the grammar and in the document,
+  and the reader fails at the first byte no state admits, consuming it so the
+  failure is positioned at it. Grammar states include a name's position (its
+  first byte, the byte after its colon, a second colon), each state of a
+  reference (`&#`, its digits, `&#x`, an entity name), each pseudo-attribute
+  of the XML declaration in its order and the class of its value, a
+  processing instruction target, which is an NCName, a tag after its name, an
+  attribute value, and the keyword of a markup declaration or CDATA section.
+  A partial closing delimiter is a state of its own: in the XML declaration a
+  `?` is admitted only as the start of `?>`, outside a quoted value. The
+  document region adds its own states: before and after the root element,
+  character data admits only whitespace, a reference fails at its `&`, a
+  CDATA section at its `[`, and an end tag at its `/`; after the root, `<` admits only `?` or `!`, so
+  a second root fails at its name's first byte. A missing closing delimiter
+  never makes the reader read on into the document and report a limit far
+  from the defect. The failure first in byte order wins: the token limit
+  applies to the bytes before the rejected byte, so a valid name prefix
+  longer than the limit fails on the limit. A name's non-ASCII characters are
+  judged when the name ends, and a declaration's version or encoding at its
+  closing quote, so a limit or read failure before that wins over them.
+  Comments, CDATA sections, processing instruction content, and character
+  data inside the root hold any XML character up to their delimiter and end
+  early only at a byte that is no XML character. End-tag name identity and
+  namespace bindings are judged on complete tokens by `Reader.MatchEnd` and
+  `Reader.Start`.
 - `Reader.ScopedNamespace` numbers, on request, the namespace names of the
   bindings in scope: bindings with equal names share a number, which holds
   while one of them is in scope and is then free for another name. The reader
@@ -1892,7 +1901,7 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `internal/format/fuzz_test.go` | `FuzzFormatRoundTrip`, through `XML`, for a document placed anywhere across the reader's input window: the formatter fails exactly when a reader fails, with the reader's text and no output; its output reads to the same element names, attribute names and values, comments, processing instructions and character data as the input, apart from whitespace outside the root and whitespace with a line break that is outside every CDATA section and every element that says `xml:space="preserve"`; and formatting the output returns it unchanged. It is the proof that rendering reads every source span analysis accepted |
 | `internal/validate/identity_field_join_work_test.go`, `internal/validate/identity_dispatch_test.go` and `internal/schema/identity_field_order_external_test.go` | Field dispatch counted in candidates, not time: with up to 435 selections of each constraint pending below a chain of up to 30 elements, `joinsFieldsBySelection` chooses a join by selection only where it reads at most eight candidates for each field path under the name of the node, for one constraint of 100 paths, three of 30, forty of one, and one of 60 beside twenty of one, and where every selection reads the widest run it chooses that join whenever it is within that bound; both joins return the same matches at every depth of a chain of 40 elements that declare five constraints, one with four overlapping paths in a field; and the candidates of a name test are published by constraint, field and steps with the widest run of one constraint |
 | `internal/validate/identity_work_external_test.go` and `internal/validate/identity_pending_scan_test.go` | Elements and attributes that no selection captures, below 250 open elements that hold up to 93,375 selections pending, validate within the controls (`timeratio.WithinControls`) of the chain alone and the same leaves below two elements, and so do elements named by a hundred field paths of one constraint below 40 open elements, where 780 pending selections are fewer than eight for each path; one value that 31,125 pending selections capture through a field of 10,000 paths validates within the control of the same document under a field of one path, so a selection that several paths of a field match from is walked once; no function of `internal/validate` outside the listed ones ranges over the pending selections or field slots, or loops to their length; and only methods of `identityState` write the stored-entry count |
-| `internal/xmlstream/delimited_construct_end_test.go` | A construct ends at the first byte it cannot hold: every construct the reader reads up to a closing delimiter (start-tag, end-tag and attribute names, a tag after its name, an attribute value, references in text and attribute values, the comment opening, the CDATA and DOCTYPE keywords, a markup declaration keyword, a processing instruction target, the XML declaration and its `?>` after a `?`), with that delimiter missing and more than the token limit of filler after it, fails with a syntax error, not a limit, positioned at its first impossible byte. The constructs that hold any XML character up to their delimiter (comments, CDATA sections, processing instruction content, character data) have their own table, in which the filler is read as content. A new delimited construct gets a row in one of the two tables |
+| `internal/xmlstream/delimited_construct_end_test.go` | `TestReaderFailsAtTheFirstByteNoCompletionFollows`: every proper prefix of a set of well-formed seed documents, which together reach every construct the reader reads, is extended by every ASCII byte; where no completion follows the extension, alone or after one or two filler bytes, the reader fails there with a syntax error under a 1024-byte token limit and 4,096 filler bytes, not a limit. A completion is a closer and a resume point of the seed that the reader accepts as a whole document, so the guard holds the byte-level failure point to the reader's own document verdict, whose conformance the corpus owns; a completion missing from the closers fails the guard. It does not cover non-ASCII bytes, a byte the reader rejects although a completion follows it, or end-tag name identity and namespace bindings, which `Reader.MatchEnd` and `Reader.Start` judge on complete tokens. A new construct needs a seed that reaches it |
 
 | `internal/validate/session_retention_test.go` | A session that has validated documents growing every structure the reset policy caps past its cap and up to it retains at most the per-session bytes `docs/RESOURCE_LIMITS.md` publishes |
 | `internal/validate/session_pool_test.go` | The engine session pool retains a session after overlapping validations of any width; a validation without overlap reuses it and allocates nothing, and an overlap of two allocates; a sequential call after a burst allocates nothing; a panicking validation leaves the pool without its session; a session from `NewSession` whose reader panics is reset and released, and then accepts a document that repeats the ID and key of the interrupted one; a session from `NewSession` never becomes idle in the pool; a document from a `*strings.Reader` or `*bytes.Reader` larger than the first input window of a reader that states no length arrives in one read |
@@ -3174,6 +3183,13 @@ condition on a job or step and no path filter on a trigger.
 
 ### XML Stream And Namespaces
 
+- Judging each construct by a byte class of its own, the set of bytes that can
+  be in it, was rejected because a class misses grammar positions: the byte
+  after a name's colon, a character reference's digits after `&#x`, the
+  order of the XML declaration's pseudo-attributes, and the document region
+  all admit fewer bytes than the construct's class, so the reader read on and
+  failed late or on the token limit. The reader judges each byte by its state
+  in the grammar and in the document instead.
 - Publishing an immutable view of every binding in scope, kept by the schema
   parser for the values it resolves after the element closes, was rejected: a
   lookup in the view walked the declarations in scope, uncharged, so a schema

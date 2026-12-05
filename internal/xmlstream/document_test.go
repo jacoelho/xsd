@@ -53,9 +53,8 @@ func TestReaderRejectsDocumentTopologyAndOutsideRootData(t *testing.T) {
 	if err := reader.CommitEnd(frame); err != nil {
 		t.Fatal(err)
 	}
-	_ = mustNextToken(t, &reader)
-	if _, _, err := reader.Start(); !errors.Is(err, errMultipleRoots) {
-		t.Fatalf("second root Start() = %v, want %v", err, errMultipleRoots)
+	if _, err := reader.Next(); !errors.Is(err, errMultipleRoots) {
+		t.Fatalf("second root Next() = %v, want %v", err, errMultipleRoots)
 	}
 
 	var empty Reader

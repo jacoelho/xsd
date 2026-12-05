@@ -366,10 +366,11 @@ func TestParserInvalidFirstNameByteFailurePrecedence(t *testing.T) {
 }
 
 // A name whose invalid byte follows valid ones fails at the first failure in
-// byte order. A byte that cannot continue any name is decided where it is, so
-// only a token limit on the valid bytes before it wins over the syntax error.
-// A misplaced colon or a non-ASCII byte is decided by the whole name, so a token
-// limit or a read failure before the name's terminator wins.
+// byte order. An ASCII byte its position rejects, including a second colon or
+// a non-start byte after a colon, is decided where it is, so only a token limit
+// on the valid bytes before it wins over the syntax error. A non-ASCII byte is
+// decided by the whole name, so a token limit or a read failure before the
+// name's terminator wins.
 func TestParserLaterInvalidQNameFailurePrecedence(t *testing.T) {
 	readErr := errors.New("invalid QName source failed")
 	for _, test := range []struct {
@@ -380,9 +381,9 @@ func TestParserLaterInvalidQNameFailurePrecedence(t *testing.T) {
 		decidedInside bool
 	}{
 		{name: "abcd@ef", charged: 4, decidedInside: true},
-		{name: "a:b:c", charged: 5},
-		{name: "p:l:", charged: 4},
-		{name: "a-:1", charged: 4},
+		{name: "ab:c:d", charged: 4, decidedInside: true},
+		{name: "pq:l:", charged: 4, decidedInside: true},
+		{name: "ab-:1", charged: 4, decidedInside: true},
 		{name: "ab\xffc", charged: 4},
 	} {
 		name := test.name

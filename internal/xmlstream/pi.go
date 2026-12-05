@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"unicode/utf8"
 
 	"github.com/jacoelho/xsd/internal/lex"
 	"github.com/jacoelho/xsd/internal/vocab"
@@ -16,11 +17,13 @@ const (
 	processingInstructionAtDocumentStart
 )
 
-// readPI reads a processing instruction after its '<?'. Its target ends at
-// '?' or whitespace, and the reader fails at the first byte that can be in no
-// target, so a malformed target reads none of the markup after it.
+// readPI reads a processing instruction after its '<?'. Its target is an
+// NCName (Namespaces in XML §7) ending at '?' or whitespace, and the reader
+// fails at the first ASCII byte its position in the target does not admit, so
+// a malformed target reads none of the markup after it.
 func (p *parser) readPI(dst *Token, position processingInstructionPosition, line, col int) (bool, error) {
 	p.nameBuf = p.nameBuf[:0]
+	need := nameByteStart
 	for {
 		b, err := p.br.readByte()
 		if err != nil {
@@ -31,9 +34,10 @@ func (p *parser) readPI(dst *Token, position processingInstructionPosition, line
 			return p.finishPIWithoutContent(dst, position, line, col)
 		case lex.IsXMLWhitespaceByte(b):
 			return p.finishPIAfterWhitespace(dst, position, line, col, b)
-		case !continuesName(b):
+		case b < utf8.RuneSelf && nameByteClasses[b]&need == 0:
 			return false, errInvalidPITarget
 		}
+		need = nameByteChar
 		if err := p.appendTokenByte(&p.nameBuf, b); err != nil {
 			return false, err
 		}

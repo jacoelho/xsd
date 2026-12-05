@@ -148,6 +148,7 @@ func (r *Reader) Next() (*Token, error) {
 	}
 	r.lastStartSerial = 0
 	r.parser.expectedEnd = r.ns.currentLexical()
+	r.parser.region = r.documentRegion()
 	err := r.parser.next(&r.token)
 	if err != nil {
 		if IsEOF(err) {
@@ -165,10 +166,7 @@ func (r *Reader) Next() (*Token, error) {
 		return nil, positionedParserError(err, line, column)
 	}
 	r.lastLine, r.lastColumn = r.token.Line, r.token.Column
-	if err := r.acceptToken(&r.token); err != nil {
-		r.fail()
-		return nil, err
-	}
+	r.acceptToken(&r.token)
 	return &r.token, nil
 }
 
@@ -179,25 +177,26 @@ func (r *Reader) inactiveNextError() error {
 	return misuseError(errReaderState, 0, 0)
 }
 
-func (r *Reader) acceptToken(tok *Token) error {
+func (r *Reader) acceptToken(tok *Token) {
 	switch tok.Kind {
 	case KindStart:
 		r.pending = pendingEvent{kind: pendingStart}
 	case KindEnd:
 		r.pending = pendingEvent{kind: pendingEnd}
-		if r.ns.depth() == 0 {
-			return positionedParserError(errUnexpectedEnd, tok.Line, tok.Column)
-		}
-	case KindComment, KindPI:
-		// Comments and processing instructions do not affect document state.
-	case KindCharData:
-		if r.ns.depth() == 0 {
-			if line, column, textErr := r.parser.outsideRootFailure(tok); textErr != nil {
-				return positionedParserError(textErr, line, column)
-			}
-		}
+	case KindComment, KindPI, KindCharData:
+		// The parser judged them against the document region.
 	}
-	return nil
+}
+
+func (r *Reader) documentRegion() documentRegion {
+	switch {
+	case r.ns.depth() > 0:
+		return regionElement
+	case r.root == rootNotSeen:
+		return regionProlog
+	default:
+		return regionEpilogue
+	}
 }
 
 // Start admits the current borrowed start token, expands its names in place,
@@ -209,9 +208,6 @@ func (r *Reader) Start() (Handle, xml.Name, error) {
 	}
 	if r.pending.kind != pendingStart {
 		return Handle{}, xml.Name{}, misuseError(errPendingStart, r.lastLine, r.lastColumn)
-	}
-	if r.root == rootClosed && r.ns.depth() == 0 {
-		return Handle{}, xml.Name{}, r.failStart(errMultipleRoots)
 	}
 	if r.limits.MaxDepth > 0 && r.ns.depth()+1 > r.limits.MaxDepth {
 		return Handle{}, xml.Name{}, r.failStart(errXMLDepthLimit)

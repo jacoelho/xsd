@@ -46,7 +46,7 @@ func TestParserWindowNameLimitPrecedence(t *testing.T) {
 		charged int
 	}{
 		{name: "e", valid: true}, {name: "ab", valid: true}, {name: "p:l", valid: true}, {name: "π:名", valid: true},
-		{name: "é", valid: true}, {name: "·a"}, {name: "1bc", charged: 1}, {name: "a:b:c"}, {name: "a:"},
+		{name: "é", valid: true}, {name: "·a"}, {name: "1bc", charged: 1}, {name: "a:b:c", charged: 3}, {name: "a:"},
 		{name: "1", charged: 1}, {name: "-", charged: 1}, {name: "ab@c", charged: 2},
 	} {
 		document := "<r><" + test.name + "/>"

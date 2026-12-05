@@ -1,97 +1,226 @@
 package xmlstream
 
 import (
+	"errors"
 	"strings"
+	"sync"
 	"testing"
 )
 
-// Every construct the reader reads up to a closing delimiter ends at the first
-// byte it cannot hold. With that delimiter missing and more than a token limit
-// of filler after it, the reader reports a syntax error at that byte instead of
-// reading on into the filler and reporting the limit.
-func TestDelimitedConstructsFailAtTheirFirstImpossibleByte(t *testing.T) {
+// viabilitySeeds are well-formed documents, or documents a DOCTYPE ends as
+// unsupported, that together reach every construct the reader reads. Every
+// proper prefix of a seed is therefore viable: some bytes complete it.
+var viabilitySeeds = []string{
+	`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><r/>`,
+	`<?xml version='1.0' encoding='utf8' standalone='no' ?> <r/> `,
+	`<?xml version="1.0" standalone="no"?><r/>`,
+	"<?xml\tversion = '1.0'\tencoding = \"UTF-8\" ?>\t<r/>",
+	`<?xml version="1.0" ?><!-- c- --><?p d?>	<r xmlns="urn:d" xmlns:p="urn:p" p:a="x&amp;&#65;&#x4a;y" b='&lt;&#9;'>t&gt;&#10;&#x3B;a]b<p:c d="1"/><e:f xmlns:e='urn:e'></e:f><![CDATA[x]]]><!--y--><?q?><?q r?>u</r>	<!--z--><?e f?> `,
+	`<r a = 'v' ></r >`,
+	`<r>&quot;&apos;&lt;&gt;&amp;<a-b.c_d1:e2 xmlns:a-b.c_d1='u' a-b.c_d1:f='&#x10FFFF;'/></r>`,
+	`<?pi?><r/>`,
+	`<!DOCTYPE r><r/>`,
+}
+
+// viabilityClosers end a viable prefix: each is tried after the prefix and
+// before one of the seed's resume points.
+var viabilityClosers = []string{
+	"", "---->", "[CDATA[]]>", "p?>", "?p?>", "!---->", "OCTYPE r>", ";", "0;", "9;", "a;", "'", "\"", "=''", "='v'", "/>", ">", "-->", "?>", "]]>",
+	"'/>", "\"/>", "=''/>", "''/>", "\"\"/>", "'?>", "\"?>", " ?>", "=''?>", "?><r/>", "<r/>",
+	"/></r>", "></r>", "</r>", ";</r>", "a;</r>", "0;</r>", "9;</r>", "'/></r>", "\"/></r>", "a/>",
+	"a'?>", "a\"?>", "1.0'?>", "1.0\"?>", "s'?>", "s\"?>", "es'?>", "es\"?>", "o'?>", "o\"?>",
+	"no'?>", "no\"?>", "tandalone='no'?>", "--->", "r>", "a>", "a=''/>", "00;", "CDATA[]]>",
+}
+
+// A byte is admissible exactly when some bytes after it complete a document,
+// so a reader that judges each byte by its state in the grammar and in the
+// document fails at the first byte no completion follows. Each proper prefix
+// of a seed is extended by every ASCII byte; when that extension, or the
+// extension followed by one or two filler bytes, has no completion, the
+// reader must fail there with a syntax error and not read on into a token
+// limit of filler. A completion is a closer and a resume point the reader
+// accepts as a whole document, so the test holds the byte-level failure point
+// to the reader's own document verdict; the corpus owns that verdict's
+// conformance. A completion missing from the closers fails the test rather
+// than hiding a defect.
+func TestReaderFailsAtTheFirstByteNoCompletionFollows(t *testing.T) {
 	t.Parallel()
-	filler := strings.Repeat("a", 4096)
-	for _, test := range []struct {
-		construct string
-		input     string
-		column    int
-	}{
-		{construct: "start-tag name", input: "<r><a\"" + filler, column: 6},
-		{construct: "start-tag name first byte", input: "<r>< " + filler, column: 5},
-		{construct: "end-tag name", input: "<r></r\"" + filler, column: 7},
-		{construct: "end tag after its name", input: "<r></r " + filler, column: 8},
-		{construct: "empty-element tag", input: "<r/" + filler, column: 4},
-		{construct: "attribute name", input: "<r a\"" + filler, column: 5},
-		{construct: "attribute value", input: "<r a='v<" + filler, column: 8},
-		{construct: "reference in text", input: "<r>&amp<" + filler, column: 8},
-		{construct: "reference in attribute value", input: "<r a='&amp<" + filler, column: 11},
-		{construct: "character reference", input: "<r>&#65<" + filler, column: 8},
-		{construct: "comment opening", input: "<r><!-" + filler, column: 7},
-		{construct: "CDATA section keyword", input: "<r><![CDATA" + filler, column: 12},
-		{construct: "markup declaration keyword", input: "<!X" + filler, column: 3},
-		{construct: "DOCTYPE keyword", input: "<!DOCX" + filler, column: 6},
-		{construct: "processing instruction target", input: "<r><?p<" + filler, column: 7},
-		{construct: "XML declaration end delimiter", input: "<?xml version=\"1.0\"?" + filler, column: 21},
-		{construct: "XML declaration end delimiter in a value", input: "<?xml version=\"1.0?" + filler, column: 19},
-		{construct: "XML declaration", input: "<?xml version=\"1.0\"><r>" + filler, column: 20},
-	} {
-		t.Run(test.construct, func(t *testing.T) {
+	for _, seed := range viabilitySeeds {
+		if !viable(seed) {
+			t.Fatalf("seed %q is not accepted", seed)
+		}
+	}
+	var checked sync.Map
+	for _, seed := range viabilitySeeds {
+		t.Run(seed, func(t *testing.T) {
 			t.Parallel()
-			line, column, err := readWithTokenLimit(t, test.input)
-			if err == nil {
-				t.Fatal("reader accepted a construct without its closing delimiter")
-			}
-			if limit, ok := LimitOf(err); ok {
-				t.Errorf("LimitOf(%v) = %v; want a syntax error", err, limit)
-			}
-			if feature, ok := UnsupportedFeatureOf(err); ok {
-				t.Errorf("UnsupportedFeatureOf(%v) = %v; want a syntax error", err, feature)
-			}
-			if IsInputFailure(err) {
-				t.Errorf("IsInputFailure(%v) = true; want a syntax error", err)
-			}
-			if line != 1 || column != test.column {
-				t.Errorf("ErrorPos(%v) = %d:%d, want 1:%d", err, line, column, test.column)
+			oracle := newViabilityOracle(seed)
+			for i := range len(seed) {
+				prefix := seed[:i]
+				for b := range byte(0x80) {
+					extended := prefix + string(b)
+					if _, seen := checked.LoadOrStore(extended, true); seen {
+						continue
+					}
+					if b == seed[i] {
+						continue
+					}
+					oracle.check(t, extended, i)
+				}
 			}
 		})
 	}
 }
 
-// These constructs hold any XML character up to their closing delimiter, so
-// filler after a missing delimiter is their content: the reader reads it all,
-// failing on a token limit or at the end of input. A byte that is no XML
-// character ends them where it is, as the character tests check.
-func TestContentConstructsHoldFillerUpToTheirDelimiter(t *testing.T) {
-	t.Parallel()
+type viabilityOracle struct {
+	seed string
+}
+
+func newViabilityOracle(seed string) *viabilityOracle {
+	return &viabilityOracle{seed: seed}
+}
+
+// viableAt reports whether prefix, which deviates from seed at index i, has
+// a completion among the closers and the seed's own continuations.
+func (o *viabilityOracle) viableAt(prefix string, i int) bool {
+	for _, other := range viabilitySeeds {
+		if strings.HasPrefix(other, prefix) {
+			return true
+		}
+	}
+	resumes := []string{"", "<r/>", "</r>", o.seed[min(i, len(o.seed)):], o.seed[min(i+1, len(o.seed)):], o.seed[min(i+2, len(o.seed)):]}
+	if gt := strings.IndexByte(o.seed[min(i, len(o.seed)):], '>'); gt >= 0 {
+		resumes = append(resumes, o.seed[i+gt+1:])
+	}
+	for _, closer := range viabilityClosers {
+		for _, resume := range resumes {
+			if viable(prefix + closer + resume) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (o *viabilityOracle) check(t *testing.T, extended string, i int) {
+	t.Helper()
 	filler := strings.Repeat("a", 4096)
-	for _, test := range []struct {
-		construct string
-		input     string
-	}{
-		{construct: "comment", input: "<r><!--" + filler},
-		{construct: "CDATA section", input: "<r><![CDATA[" + filler},
-		{construct: "processing instruction content", input: "<r><?p " + filler},
-		{construct: "character data", input: "<r>" + filler},
-	} {
-		t.Run(test.construct, func(t *testing.T) {
-			t.Parallel()
-			line, column, err := readWithTokenLimit(t, test.input)
-			if err == nil {
-				t.Fatal("reader accepted a construct without its closing delimiter")
+	line, column, err := readWithTokenLimit(t, extended+filler)
+	if err != nil && isSyntaxFailure(err) {
+		if wantLine, wantColumn := lastBytePosition(extended); line == wantLine && column == wantColumn {
+			return
+		}
+	}
+	failAt := extended
+	switch {
+	case !o.viableAt(extended, i):
+	case !o.viableAt(extended+"a", i):
+		failAt = extended + "a"
+	case !o.viableAt(extended+"aa", i):
+		failAt = extended + "aa"
+	default:
+		return
+	}
+	if err == nil {
+		t.Errorf("%q: reader accepted bytes no completion follows", failAt)
+		return
+	}
+	if !isSyntaxFailure(err) {
+		t.Errorf("%q: %v; want a syntax error at its last byte", failAt, err)
+		return
+	}
+	wantLine, wantColumn := lastBytePosition(failAt)
+	if line != wantLine || column != wantColumn {
+		t.Errorf("%q: ErrorPos(%v) = %d:%d, want %d:%d", failAt, err, line, column, wantLine, wantColumn)
+	}
+}
+
+func isSyntaxFailure(err error) bool {
+	if _, ok := LimitOf(err); ok {
+		return false
+	}
+	if _, ok := UnsupportedFeatureOf(err); ok {
+		return false
+	}
+	return !IsInputFailure(err)
+}
+
+// lastBytePosition is the position the reader records for a failure at the
+// last byte of input: a line break moves to column 0 of the next line, before
+// any byte of it.
+func lastBytePosition(input string) (line, column int) {
+	line = 1
+	for i := range len(input) {
+		switch {
+		case input[i] == '\r' && i+1 < len(input) && input[i+1] == '\n':
+		case input[i] == '\r' || input[i] == '\n':
+			line++
+			column = 0
+		default:
+			column++
+		}
+	}
+	return line, column
+}
+
+// viable reports whether the reader accepts input, or rejects it only as an
+// unsupported feature, which ends what the reader judges, or only in Start or
+// MatchEnd, which judge names' bindings and identities on complete tokens
+// that another spelling of the same names would satisfy.
+func viable(input string) bool {
+	var reader Reader
+	defer reader.Detach()
+	err := reader.Reset(strings.NewReader(input), Config{})
+	if err == nil {
+		var tokenJudged bool
+		tokenJudged, err = drainJudgingNames(&reader)
+		if tokenJudged {
+			return true
+		}
+	}
+	if err == nil {
+		return true
+	}
+	_, unsupported := UnsupportedFeatureOf(err)
+	return unsupported
+}
+
+// drainJudgingNames reads reader to its end, and reports whether it failed in
+// Start or MatchEnd.
+func drainJudgingNames(reader *Reader) (bool, error) {
+	var handles []Handle
+	for {
+		tok, err := reader.Next()
+		if IsEOF(err) {
+			return false, reader.Complete()
+		}
+		if err != nil {
+			return false, err
+		}
+		switch tok.Kind {
+		case KindStart:
+			handle, _, err := reader.Start()
+			if err != nil {
+				return true, err
 			}
-			if _, ok := LimitOf(err); ok {
-				return
+			handles = append(handles, handle)
+		case KindEnd:
+			handle := handles[len(handles)-1]
+			if err := reader.MatchEnd(handle); err != nil {
+				return true, err
 			}
-			if line != 1 || column < len(test.input) {
-				t.Errorf("ErrorPos(%v) = %d:%d, want the end of input at column %d", err, line, column, len(test.input))
+			if err := reader.CommitEnd(handle); err != nil {
+				return false, err
 			}
-		})
+			handles = handles[:len(handles)-1]
+		case KindCharData, KindComment, KindPI:
+		}
 	}
 }
 
 // readWithTokenLimit reads input to its first failure under a 1024-byte token
-// limit and returns that failure with its position.
+// limit and returns that failure with the position the reader recorded, which
+// tells a failure at a line break from one at the byte after it.
 func readWithTokenLimit(t *testing.T, input string) (line, column int, err error) {
 	t.Helper()
 	var reader Reader
@@ -102,6 +231,9 @@ func readWithTokenLimit(t *testing.T, input string) (line, column int, err error
 	}
 	if err == nil {
 		return 0, 0, nil
+	}
+	if boundary, ok := errors.AsType[*boundaryError](err); ok && boundary.line > 0 {
+		return boundary.line, boundary.column, err
 	}
 	line, column = reader.ErrorPos(err)
 	return line, column, err
