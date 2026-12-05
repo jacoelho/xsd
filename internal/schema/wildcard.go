@@ -171,6 +171,12 @@ func validProcessContents(process ProcessContents) bool {
 	}
 }
 
+// weakerThan reports whether p validates less strictly than base, which a
+// wildcard restricting base may not.
+func (p ProcessContents) weakerThan(base ProcessContents) bool {
+	return p > base
+}
+
 func validateWildcardNamespaceShape(names *nameTable, w wildcardComponent) error {
 	switch w.Mode {
 	case wildcardAny:
@@ -274,7 +280,7 @@ func wildcardAllowsNamespace(w wildcardComponent, ns namespaceID) bool {
 // wildcardSubset reports whether derived admits only namespaces admitted by
 // base and is no less strict in processContents.
 func wildcardSubset(derived, base wildcardComponent, spend func(int) error) (bool, error) {
-	if derived.Process > base.Process {
+	if derived.Process.weakerThan(base.Process) {
 		return false, nil
 	}
 	return wildcardNamespaceSubset(derived, base, spend)
