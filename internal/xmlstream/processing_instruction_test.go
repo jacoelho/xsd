@@ -195,6 +195,10 @@ func TestProcessingInstructionTargetFailsAtItsFirstImpossibleByte(t *testing.T) 
 		{name: "markup after the target", input: "<r><?p<x>" + past + "</x></r>", column: 7},
 		{name: "quote in the target", input: "<r><?p\"" + past + " ?></r>", column: 7},
 		{name: "semicolon in the target", input: "<r><?p;q ?></r>", column: 7},
+		{name: "digit starting the target", input: "<r><?1" + past + " ?></r>", column: 6},
+		{name: "hyphen starting the target", input: "<r><?-" + past + " ?></r>", column: 6},
+		{name: "colon in the target", input: "<r><?p:" + past + " ?></r>", column: 7},
+		{name: "colon after xml", input: "<r><?xml:" + past + " ?></r>", column: 9},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
