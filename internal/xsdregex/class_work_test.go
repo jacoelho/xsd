@@ -52,7 +52,7 @@ func TestSetStepBoundAdmitsExactlyTheStepsAPatternSpends(t *testing.T) {
 		}
 		limits.setSteps = spent - 1
 		_, err := compileWithLimits(source, limits)
-		if failure, ok := errors.AsType[*patternError](err); !ok || failure.Kind != errorLimit || failure.What != setStepLimitError {
+		if failure, ok := errors.AsType[*patternError](err); !ok || failure.kind != errorLimit || failure.what != setStepLimitError {
 			t.Errorf("%q under %d set steps, one fewer than it spends: error = %v, want the set-step limit", source, spent-1, err)
 		}
 	}

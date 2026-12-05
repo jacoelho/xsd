@@ -11,27 +11,6 @@ import (
 // against a non-hierarchical base URI.
 var ErrOpaqueBase = errors.New("relative URI reference cannot be resolved against an opaque base")
 
-// Parts is the parsed component view of a validated Reference, each component
-// spelled as Raw spells it. Presence flags preserve the distinction between
-// absent and explicitly empty components.
-type Parts struct {
-	Scheme    string
-	Authority string
-	Path      string
-	Query     string
-	Fragment  string
-
-	HasScheme    bool
-	HasAuthority bool
-	HasQuery     bool
-	HasFragment  bool
-}
-
-// Parts returns a copy of the reference's parsed components.
-func (r Reference) Parts() Parts {
-	return r.layout.parts(r.raw)
-}
-
 // Resolve resolves ref against base using the validating RFC 2396 section 5.2
 // algorithm with the repairs that I-058 in docs/spec/INTERPRETATIONS.md lists.
 // One of them changes an RFC 2396 Appendix C result: a reference with an empty
@@ -63,6 +42,26 @@ func Resolve(base, ref Reference) (Reference, error) {
 		return Parse(spellMerged(r, mergeDirectory(b)))
 	}
 	return compose(r)
+}
+
+// IndexDotSegment returns the offset of the first "." or ".." segment of
+// path, or -1 when path has none.
+func IndexDotSegment[T byteText](path T) int {
+	for i := range len(path) {
+		if path[i] == '.' && (i == 0 || path[i-1] == '/') && endsSegment(path, i+1) {
+			return i
+		}
+	}
+	return -1
+}
+
+// endsSegment reports whether the segment of path that holds the offset i
+// ends there or after one more ".".
+func endsSegment[T byteText](path T, i int) bool {
+	if i < len(path) && path[i] == '.' {
+		i++
+	}
+	return i == len(path) || path[i] == '/'
 }
 
 func isSameDocumentReference(c Parts) bool {
@@ -182,26 +181,6 @@ func spellMerged(c Parts, dir string) string {
 func mergesAsSpelled(dir, ref string, hasAuthority bool) bool {
 	readsAsAuthority := !hasAuthority && (strings.HasPrefix(dir, "//") || dir == "/" && strings.HasPrefix(ref, "/"))
 	return strings.HasPrefix(dir, "/") && !readsAsAuthority && IndexDotSegment(dir) < 0 && IndexDotSegment(ref) < 0
-}
-
-// IndexDotSegment returns the offset of the first "." or ".." segment of
-// path, or -1 when path has none.
-func IndexDotSegment[T byteText](path T) int {
-	for i := range len(path) {
-		if path[i] == '.' && (i == 0 || path[i-1] == '/') && endsSegment(path, i+1) {
-			return i
-		}
-	}
-	return -1
-}
-
-// endsSegment reports whether the segment of path that holds the offset i
-// ends there or after one more ".".
-func endsSegment[T byteText](path T, i int) bool {
-	if i < len(path) && path[i] == '.' {
-		i++
-	}
-	return i == len(path) || path[i] == '/'
 }
 
 // appendMergedPath appends the path that ref has under dir, which is empty or

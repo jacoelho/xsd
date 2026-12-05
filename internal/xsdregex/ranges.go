@@ -4,6 +4,8 @@ import (
 	"math"
 	"math/bits"
 	"sort"
+
+	"github.com/jacoelho/xsd/internal/lex"
 )
 
 // runeRange is inclusive. A rangeSet is kept sorted, disjoint, and immutable
@@ -74,6 +76,21 @@ func unionSets(a, b rangeSet) rangeSet {
 	ranges = append(ranges, a.ranges...)
 	ranges = append(ranges, b.ranges...)
 	return setFromRanges(ranges)
+}
+
+// buildBudget meters one phase of compiling a pattern in steps of bounded cost:
+// the set algebra of parsing, or DFA construction. Each phase costs at most a
+// fixed amount whatever the pattern holds.
+type buildBudget struct {
+	remaining uint64
+}
+
+func (b *buildBudget) spend(steps int) bool {
+	if steps < 0 || uint64(steps) > b.remaining {
+		return false
+	}
+	b.remaining -= uint64(steps)
+	return true
 }
 
 // unionMany, intersectSets, subtractSets and complementXML are the set algebra
@@ -388,3 +405,18 @@ var xsdBlocks = func() map[string]rangeSet {
 	}
 	return result
 }()
+
+// XSD's name escapes use the XML name classes owned by internal/lex, built
+// once from its range tables so matching remains a binary search over ranges.
+var (
+	xmlNameChars      = setFromLexRanges(lex.XMLNameCharRanges())
+	xmlNameStartChars = setFromLexRanges(lex.XMLNameStartCharRanges())
+)
+
+func setFromLexRanges(in []lex.RuneRange) rangeSet {
+	ranges := make([]runeRange, len(in))
+	for i, r := range in {
+		ranges[i] = runeRange{lo: r.Lo, hi: r.Hi}
+	}
+	return setFromRanges(ranges)
+}

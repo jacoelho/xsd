@@ -1,9 +1,20 @@
 package uriref
 
-import "math"
+import (
+	"math"
+	"unicode/utf8"
+)
 
 type byteText interface {
 	~string | ~[]byte
+}
+
+// HasScheme reports whether text starts with an RFC 2396 scheme and its ":"
+// separator. It reads nothing after the separator, so it also classifies text
+// that Parse rejects.
+func HasScheme[T byteText](text T) bool {
+	separator := schemeSeparator(text, len(text))
+	return separator > 0 && validScheme(text, 0, separator)
 }
 
 // analyze validates text as an RFC 2396 URI reference, as amended by RFC
@@ -190,14 +201,6 @@ func validSchemePath[T byteText](text T, l layout) bool {
 func validOpaque[T byteText](text T, start, end int) bool {
 	b := text[start]
 	return b != '[' && b != ']' && validComponent(text, start, end, &uricChars)
-}
-
-// HasScheme reports whether text starts with an RFC 2396 scheme and its ":"
-// separator. It reads nothing after the separator, so it also classifies text
-// that Parse rejects.
-func HasScheme[T byteText](text T) bool {
-	separator := schemeSeparator(text, len(text))
-	return separator > 0 && validScheme(text, 0, separator)
 }
 
 func validScheme[T byteText](text T, start, end int) bool {
@@ -410,47 +413,20 @@ var (
 )
 
 func isAlpha(b byte) bool { return b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' }
-func isDigit(b byte) bool { return b >= '0' && b <= '9' }
-func isHex(b byte) bool   { return isDigit(b) || b >= 'a' && b <= 'f' || b >= 'A' && b <= 'F' }
 
+func isDigit(b byte) bool { return b >= '0' && b <= '9' }
+
+func isHex(b byte) bool { return isDigit(b) || b >= 'a' && b <= 'f' || b >= 'A' && b <= 'F' }
+
+// utf8SequenceLen returns the width of the well-formed UTF-8 sequence at
+// text[i], or 0 when none starts there.
 func utf8SequenceLen[T byteText](text T, i int) int {
-	width, secondMin, secondMax := utf8SequenceShape(text[i])
-	if width == 0 || i+width > len(text) {
+	r, width := utf8.DecodeRuneInString(string(text[i:min(i+utf8.UTFMax, len(text))]))
+	if r == utf8.RuneError && width == 1 {
 		return 0
-	}
-	if text[i+1] < secondMin || text[i+1] > secondMax {
-		return 0
-	}
-	for j := i + 2; j < i+width; j++ {
-		if !continuation(text[j]) {
-			return 0
-		}
 	}
 	return width
 }
-
-func utf8SequenceShape(b byte) (width int, secondMin, secondMax byte) {
-	switch {
-	case b >= 0xc2 && b <= 0xdf:
-		return 2, 0x80, 0xbf
-	case b == 0xe0:
-		return 3, 0xa0, 0xbf
-	case b >= 0xe1 && b <= 0xec, b >= 0xee && b <= 0xef:
-		return 3, 0x80, 0xbf
-	case b == 0xed:
-		return 3, 0x80, 0x9f
-	case b == 0xf0:
-		return 4, 0x90, 0xbf
-	case b >= 0xf1 && b <= 0xf3:
-		return 4, 0x80, 0xbf
-	case b == 0xf4:
-		return 4, 0x80, 0x8f
-	default:
-		return 0, 0, 0
-	}
-}
-
-func continuation(b byte) bool { return b >= 0x80 && b <= 0xbf }
 
 func indexByte[T byteText](text T, want byte) int {
 	return indexByteRange(text, want, 0, len(text))

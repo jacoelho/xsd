@@ -106,21 +106,6 @@ type classes struct {
 	count    int
 }
 
-// buildBudget meters one phase of compiling a pattern in steps of bounded cost:
-// the set algebra of parsing, or DFA construction. Each phase costs at most a
-// fixed amount whatever the pattern holds.
-type buildBudget struct {
-	remaining uint64
-}
-
-func (b *buildBudget) spend(steps int) bool {
-	if steps < 0 || uint64(steps) > b.remaining {
-		return false
-	}
-	b.remaining -= uint64(steps)
-	return true
-}
-
 // newClasses sweeps the range boundaries of sets in code-point order. It
 // reports false when the budget runs out or the sets induce more than
 // maxClasses classes.
