@@ -9,8 +9,9 @@ const (
 	denseEdgeSlotsOffset = 2
 )
 
-// Optional conversion owns no published state or hard content-work allowance.
-// Its byte cap counts requested array backing, including both metadata cells.
+// denseIndexBudget bounds the optional conversion of DFA rows to dense
+// indexes, which charges no content-work budget: bytes counts the requested
+// array backing, including both metadata cells, and work the conversion steps.
 type denseIndexBudget struct {
 	bytes uint64
 	work  uint64
