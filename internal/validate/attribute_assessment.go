@@ -277,6 +277,14 @@ func (s *session) validateWildcardAttribute(
 
 type attributeWildcardDisposition uint8
 
+const (
+	attributeWildcardNoMatch attributeWildcardDisposition = iota
+	attributeWildcardSkip
+	attributeWildcardDeclared
+	attributeWildcardLaxMissing
+	attributeWildcardStrictMissing
+)
+
 type attributeWildcardMatch struct {
 	attribute   schema.AttributeID
 	disposition attributeWildcardDisposition

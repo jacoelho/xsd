@@ -68,11 +68,3 @@ func (s *attributeSeen) has(slot int) bool {
 	}
 	return s.mask&(uint64(1)<<slot) != 0
 }
-
-const (
-	attributeWildcardNoMatch attributeWildcardDisposition = iota
-	attributeWildcardSkip
-	attributeWildcardDeclared
-	attributeWildcardLaxMissing
-	attributeWildcardStrictMissing
-)
