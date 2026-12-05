@@ -98,12 +98,14 @@ func (e *identityEvaluation) registerIdentityScope(scopeIndex int) error {
 	return nil
 }
 
-// unregisterIdentityScope removes only this scope's entries, from the tail in
-// reverse order, so it also unwinds a partial registration.
-func (e *identityEvaluation) unregisterIdentityScope(scopeIndex int, constraints schema.IdentityConstraintIDs) {
+// unregisterIdentityScope removes this scope's entries, from the tail in
+// reverse order. Scopes close in the reverse of their registration and a
+// failed registration ends the document, so each entry is the last of its
+// activity; any other state is an internal invariant.
+func (e *identityEvaluation) unregisterIdentityScope(scopeIndex int, constraints schema.IdentityConstraintIDs) error {
 	for order, id := range constraints.Backward() {
 		if !e.popActiveScope(id, identityActiveScope{index: scopeIndex, order: order}) {
-			continue
+			return xsderrors.InternalInvariant("closing identity scope is not the last registration of its constraint", nil)
 		}
 		// Registration adds the scope to a constraint only after reading its
 		// program, so a constraint the scope is popped from has one.
@@ -112,6 +114,7 @@ func (e *identityEvaluation) unregisterIdentityScope(scopeIndex int, constraints
 			e.activeConstraint(program.Refer()).referringScopes--
 		}
 	}
+	return nil
 }
 
 func (e *identityEvaluation) popActiveScope(id schema.IdentityConstraintID, scope identityActiveScope) bool {
