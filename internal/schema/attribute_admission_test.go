@@ -44,91 +44,82 @@ func TestParseAttributeUseMode(t *testing.T) {
 	}
 }
 
-func TestValidateAttributeUseValueConstraintAdmission(t *testing.T) {
+func TestValidateAttributeUseValueConstraintAtNode(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name      string
-		admission attributeUseValueConstraintAdmission
-		wantErr   string
+		name        string
+		hasDefault  bool
+		refHasFixed bool
+		wantErr     string
 	}{
 		{name: "no default"},
-		{name: "default on an unfixed declaration", admission: attributeUseValueConstraintAdmission{HasDefault: true}},
-		{name: "no default on a fixed declaration", admission: attributeUseValueConstraintAdmission{ReferencedDeclHasFixed: true}},
+		{name: "default on an unfixed declaration", hasDefault: true},
+		{name: "no default on a fixed declaration", refHasFixed: true},
 		{
-			name:      "default conflicts with declaration fixed",
-			admission: attributeUseValueConstraintAdmission{HasDefault: true, ReferencedDeclHasFixed: true},
-			wantErr:   "attribute use default conflicts with fixed attribute declaration",
+			name:        "default conflicts with declaration fixed",
+			hasDefault:  true,
+			refHasFixed: true,
+			wantErr:     "attribute use default conflicts with fixed attribute declaration",
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			err := validateAttributeUseValueConstraintAdmission(tt.admission)
+			err := validateAttributeUseValueConstraintAtNode(nil, tt.hasDefault, tt.refHasFixed)
 			if tt.wantErr == "" {
 				if err != nil {
-					t.Fatalf("ValidateAttributeUseValueConstraintAdmission() error = %v", err)
+					t.Fatalf("validateAttributeUseValueConstraintAtNode() error = %v", err)
 				}
 				return
 			}
-			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-				t.Fatalf("ValidateAttributeUseValueConstraintAdmission() error = %v, want %q", err, tt.wantErr)
-			}
+			expectCompileDiagnostic(t, err, xsderrors.CodeSchemaInvalidAttribute, tt.wantErr)
 		})
 	}
 }
 
-func TestValidateAttributeUseFixedValueAdmission(t *testing.T) {
+func TestValidateAttributeUseFixedValueAtNode(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name      string
-		admission attributeUseFixedValueAdmission
-		wantErr   string
+		name     string
+		fixed    *valueConstraint
+		refFixed *valueConstraint
+		wantErr  string
 	}{
 		{
-			name: "no referenced fixed",
-			admission: attributeUseFixedValueAdmission{
-				Fixed: fixedConstraintForTest(t, "string", "x"),
-			},
+			name:  "no referenced fixed",
+			fixed: fixedConstraintForTest(t, "string", "x"),
 		},
 		{
-			name: "matching referenced fixed",
-			admission: attributeUseFixedValueAdmission{
-				Fixed:               fixedConstraintForTest(t, "integer", "5"),
-				ReferencedDeclFixed: fixedConstraintForTest(t, "decimal", "5"),
-			},
+			name:     "matching referenced fixed",
+			fixed:    fixedConstraintForTest(t, "integer", "5"),
+			refFixed: fixedConstraintForTest(t, "decimal", "5"),
 		},
 		{
-			name: "conflicting referenced fixed",
-			admission: attributeUseFixedValueAdmission{
-				Fixed:               fixedConstraintForTest(t, "boolean", "true"),
-				ReferencedDeclFixed: fixedConstraintForTest(t, "string", "true"),
-			},
-			wantErr: "attribute use fixed value conflicts with fixed attribute declaration",
+			name:     "conflicting referenced fixed",
+			fixed:    fixedConstraintForTest(t, "boolean", "true"),
+			refFixed: fixedConstraintForTest(t, "string", "true"),
+			wantErr:  "attribute use fixed value conflicts with fixed attribute declaration",
 		},
 		{
-			name: "inherits referenced fixed",
-			admission: attributeUseFixedValueAdmission{
-				ReferencedDeclFixed: fixedConstraintForTest(t, "string", "x"),
-			},
+			name:     "inherits referenced fixed",
+			refFixed: fixedConstraintForTest(t, "string", "x"),
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			err := validateAttributeUseFixedValueAdmission(tt.admission, func(int) error { return nil })
+			err := validateAttributeUseFixedValueAtNode(nil, tt.fixed, tt.refFixed, func(int) error { return nil })
 			if tt.wantErr == "" {
 				if err != nil {
-					t.Fatalf("ValidateAttributeUseFixedValueAdmission() error = %v", err)
+					t.Fatalf("validateAttributeUseFixedValueAtNode() error = %v", err)
 				}
 				return
 			}
-			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-				t.Fatalf("ValidateAttributeUseFixedValueAdmission() error = %v, want %q", err, tt.wantErr)
-			}
+			expectCompileDiagnostic(t, err, xsderrors.CodeSchemaInvalidAttribute, tt.wantErr)
 		})
 	}
 }

@@ -2,6 +2,7 @@ package schema
 
 import (
 	"encoding/xml"
+	"errors"
 
 	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/vocab"
@@ -626,16 +627,7 @@ func (c *compiler) compileAttributeGroupUseID(ctx *schemaSetDocument, n *schemaN
 	if err != nil {
 		return noAttributeUseSet, err
 	}
-	return c.compileAttributeGroupByQNameID(q)
-}
-
-func (c *compiler) compileAttributeGroupByQName(q QName) ([]attributeUse, WildcardID, error) {
-	id, err := c.compileAttributeGroupByQNameID(q)
-	if err != nil {
-		return nil, NoWildcard, err
-	}
-	uses, wildcard := c.rt.attributeUsesAndWildcardForCompilation(id)
-	return uses, wildcard, nil
+	return c.compileAttributeGroupByQName(q)
 }
 
 // compiledAttributeGroup is the attribute-use set a named attribute group
@@ -647,7 +639,7 @@ type compiledAttributeGroup struct {
 	dependencyDepth uint16
 }
 
-func (c *compiler) compileAttributeGroupByQNameID(q QName) (result attributeUseSetID, err error) {
+func (c *compiler) compileAttributeGroupByQName(q QName) (result attributeUseSetID, err error) {
 	raw, exists := c.attributeGroupComponents[q]
 	if c.compilingAttrGrp[q] {
 		err = schemaComponentRecursionError(schemaComponentAttributeGroup, c.rt.formatName(q))
@@ -693,25 +685,31 @@ func (c *compiler) validateAttributeDeclName(n *schemaNode, q QName) error {
 	return nil
 }
 
+// validateAttributeUseValueConstraintAtNode rejects the default of the
+// attribute use n when the declaration it references is fixed.
 func validateAttributeUseValueConstraintAtNode(n *schemaNode, hasDefault, refHasFixed bool) error {
-	if err := validateAttributeUseValueConstraintAdmission(attributeUseValueConstraintAdmission{
-		HasDefault:             hasDefault,
-		ReferencedDeclHasFixed: refHasFixed,
-	}); err != nil {
-		return withSchemaCompileLocation(n, invalidAttributeError(err))
+	if hasDefault && refHasFixed {
+		return withSchemaCompileLocation(n, xsderrors.New(xsderrors.CodeSchemaInvalidAttribute, "attribute use default conflicts with fixed attribute declaration", nil))
 	}
 	return nil
 }
 
+// validateAttributeUseFixedValueAtNode rejects the fixed value of the
+// attribute use n when it differs from the fixed value of the declaration it
+// references, charging the comparison to spend.
 func validateAttributeUseFixedValueAtNode(
 	n *schemaNode,
 	fixed, refFixed *valueConstraint,
 	spend func(steps int) error,
 ) error {
-	if err := validateAttributeUseFixedValueAdmission(attributeUseFixedValueAdmission{
-		Fixed:               fixed,
-		ReferencedDeclFixed: refFixed,
-	}, spend); err != nil {
+	if refFixed == nil || fixed == nil {
+		return nil
+	}
+	preserved, err := fixedValueConstraintEqual(refFixed, fixed, spend)
+	if err == nil && !preserved {
+		err = errors.New("attribute use fixed value conflicts with fixed attribute declaration")
+	}
+	if err != nil {
 		return withSchemaCompileLocation(n, invalidAttributeError(err))
 	}
 	return nil
