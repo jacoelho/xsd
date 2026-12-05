@@ -98,6 +98,19 @@ func (p *Program) typeDef(id TypeID) (*typeDef, bool) {
 	return &p.types[i], true
 }
 
+// recordedTypeDef returns the definition of id, a type the program recorded
+// as the base, list item or union member of a type it holds, or the type under
+// evaluation after a lookup admitted it. Complete commits a type only after the
+// types it names, Truncate removes no type a remaining type names, and
+// SealKeeping keeps every type a kept type names, so the definition exists and
+// a miss is a corrupt program: an ID past the table panics on the index.
+func (p *Program) recordedTypeDef(id TypeID) *typeDef {
+	if id < BuiltinTypeCount {
+		return &builtinDefinitions[id]
+	}
+	return &p.types[id-BuiltinTypeCount]
+}
+
 // definition returns the definition spec describes. A list or union is a
 // restriction of anySimpleType that chooses its variety; any other
 // restriction keeps the value structure of its base and shares its base's

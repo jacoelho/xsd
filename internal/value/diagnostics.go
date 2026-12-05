@@ -65,6 +65,11 @@ func describeTypeValueFailure[T byteText](program *Program, id TypeID, t *typeDe
 		message = unionDiagnostic(program, t, lexical)
 	case failedListItem(t, parsed, cause):
 		message = fmt.Sprintf("value %s is not a valid list of %s: %s", diagnostictext.Quote(lexical), diagnosticTypeDescription(program, t.listItem, 0), cause.Error())
+	case errors.Is(cause, errDigitFacet):
+		var err error
+		if message, err = digitDiagnostic(t, lexical, parsed); err != nil {
+			return err
+		}
 	default:
 		message = facetDiagnostic(t, lexical, parsed, cause)
 	}
@@ -89,10 +94,7 @@ func diagnosticTypeName(program *Program, id TypeID) string {
 	if name, ok := BuiltinTypeName(id); ok {
 		return "xs:" + name
 	}
-	t, ok := program.typeDef(id)
-	if !ok {
-		return "the declared type"
-	}
+	t := program.recordedTypeDef(id)
 	if t.variety == Union {
 		return "a union member type"
 	}
@@ -108,7 +110,7 @@ func diagnosticTypeName(program *Program, id TypeID) string {
 		if name, ok := BuiltinTypeName(t.base); ok {
 			return "xs:" + name
 		}
-		t, _ = program.typeDef(t.base)
+		t = program.recordedTypeDef(t.base)
 	}
 }
 
@@ -138,8 +140,6 @@ func facetDiagnostic[T byteText](t *typeDef, lexical T, parsed *parsedValue, cau
 		}
 	case errors.Is(cause, errLengthFacet):
 		return lengthDiagnostic(t, lexical, normal, parsed)
-	case errors.Is(cause, errDigitFacet):
-		return digitDiagnostic(&t.facets, lexical, normal, parsed)
 	case errors.Is(cause, errPatternFacet):
 		return "value " + diagnostictext.Quote(lexical) + " does not satisfy pattern groups " + diagnosticPatternGroups(t.facets.patterns)
 	case errors.Is(cause, errLowerBoundFacet):
@@ -154,29 +154,35 @@ func facetDiagnostic[T byteText](t *typeDef, lexical T, parsed *parsedValue, cau
 	return ""
 }
 
-func digitDiagnostic[T byteText](f *facetProgram, lexical T, normal []byte, parsed *parsedValue) string {
-	total, fraction, ok := diagnosticDigits(normal, parsed)
-	if !ok {
-		return ""
+func digitDiagnostic[T byteText](t *typeDef, lexical T, parsed *parsedValue) (string, error) {
+	total, fraction, err := diagnosticDigits(t, lexical, parsed)
+	if err != nil {
+		return "", err
 	}
+	f := &t.facets
 	if f.totalDigits.Present && total > f.totalDigits.Value {
-		return fmt.Sprintf("value %s has %d total digits; totalDigits permits at most %d", diagnostictext.Quote(lexical), total, f.totalDigits.Value)
+		return fmt.Sprintf("value %s has %d total digits; totalDigits permits at most %d", diagnostictext.Quote(lexical), total, f.totalDigits.Value), nil
 	}
-	return fmt.Sprintf("value %s has %d fractional digits; fractionDigits permits at most %d", diagnostictext.Quote(lexical), fraction, f.fractionDigits.Value)
+	return fmt.Sprintf("value %s has %d fractional digits; fractionDigits permits at most %d", diagnostictext.Quote(lexical), fraction, f.fractionDigits.Value), nil
 }
 
 // diagnosticDigits returns the digit counts of a decimal: those of parsed, or
-// of the normal form of a value rejected from borrowed text.
-func diagnosticDigits(normal []byte, parsed *parsedValue) (total, fraction uint32, ok bool) {
+// of the normal form of a value rejected from borrowed text. The borrowed
+// check counted the digits of that form before it rejected the value, so a
+// form that does not count again is a corrupt program, ErrMetadata.
+func diagnosticDigits[T byteText](t *typeDef, lexical T, parsed *parsedValue) (total, fraction uint32, err error) {
 	if parsed != nil {
-		return parsed.atom.decimal.totalDigits, parsed.atom.decimal.fractionDigits, true
+		return parsed.atom.decimal.totalDigits, parsed.atom.decimal.fractionDigits, nil
 	}
+	normal := trimCollapsedBytes(t.whitespace, []byte(lexical))
 	scan, err := scanDecimalText(normal)
-	if err != nil {
-		return 0, 0, false
+	if err == nil {
+		total, fraction, err = significantDecimalDigits(normal, scan).counts(scan)
 	}
-	total, fraction, err = significantDecimalDigits(normal, scan).counts(scan)
-	return total, fraction, err == nil
+	if err != nil {
+		return 0, 0, fmt.Errorf("%w: digits of a decimal the borrowed check counted: %w", ErrMetadata, err)
+	}
+	return total, fraction, nil
 }
 
 func lengthDiagnostic[T byteText](t *typeDef, lexical T, normal []byte, parsed *parsedValue) string {
@@ -253,10 +259,7 @@ func diagnosticTypeDescription(program *Program, id TypeID, depth int) string {
 	if depth == 3 {
 		return name + " (" + diagnostictext.Omitted + ")"
 	}
-	t, ok := program.typeDef(id)
-	if !ok {
-		return name
-	}
+	t := program.recordedTypeDef(id)
 	if t.variety == List {
 		name = "list of " + diagnosticTypeDescription(program, t.listItem, depth+1)
 	}
@@ -343,9 +346,10 @@ func boundDiagnostic[T byteText](t *typeDef, lexical T, name string, bound *boun
 // restricted type, so integer-family bounds carry no fractional part.
 func diagnosticBoundValue(builtin builtinKind, atom *atomicValue) string {
 	switch atom.kind {
-	case primitiveFloat, primitiveDouble:
-		bits, _ := floatBits(atom.kind)
-		return diagnostictext.Quote(formatFloatCanonical(atom.float, bits))
+	case primitiveFloat:
+		return diagnostictext.Quote(formatFloatCanonical(atom.float, 32))
+	case primitiveDouble:
+		return diagnostictext.Quote(formatFloatCanonical(atom.float, 64))
 	case primitiveDate:
 		return diagnostictext.Quote((dateValue{point: atom.temporal.instant, hasTZ: atom.temporal.hasTZ}).canonicalText())
 	case primitiveDateTime:

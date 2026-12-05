@@ -706,7 +706,10 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   structure or presence that disagrees with the builder's.
   `SealKeeping` keeps every type's ID but drops the definition of each type
   the compiler did not reach, after checking that no kept type's base, list
-  item or union member is dropped. Those references between committed types
+  item or union member is dropped. Evaluation and diagnostics read those
+  references, and the type under evaluation once a lookup admitted it, with
+  `recordedTypeDef`, which has no miss; a lookup of a caller's ID reports its
+  miss as `ErrMetadata` or a false `ok`. Those references between committed types
   form no cycle, so `internal/schema` walks them without a cycle guard:
   `Complete` commits a type only after the types it names, and `Truncate`
   refuses to remove a type that a remaining type names. `Complete` also
@@ -1784,7 +1787,10 @@ Every packet follows these design rules:
   When admission or compile order excludes that state, the branch reports an
   internal invariant instead; a tolerated miss names the contract that permits
   it in the list of `internal/schema/lookup_miss_guard_external_test.go`.
-  The guard covers only that shape. A sentinel comparison (`id == NoWildcard`)
+  The guard covers only that shape. `internal/value` reads a type the program
+  recorded through `recordedTypeDef`, which has no miss, and
+  `internal/value/type_lookup_miss_guard_test.go` rejects any read of a type
+  lookup's miss flag but one that reports the miss. A sentinel comparison (`id == NoWildcard`)
   or a flag that answers a question (`!overlap`, `!derived`) usually encodes an
   absence or an answer the schema allows, and syntax cannot tell it from an
   excluded state, so review judges those: the branch names the contract or
@@ -1945,6 +1951,7 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `internal/schema/attribute_derivation_work_external_test.go` with `internal/schema/internal/compilework` | Pins the compilation of a derived attribute-use set to index lookups: the statements of `internal/schema` per charged step of an added extension declaring one attribute, or of an added restriction redeclaring every base attribute, may grow by at most 1.4 when the base grows from 128 to 2048 attributes. It has the measurement limits of the row above |
 | `internal/schema/identity_restriction_work_external_test.go` with `internal/schema/internal/compilework` | Comparing the identity constraints of a restricted element declaration with its base's is constant work: each constraint has one declarer (`validateIdentityConstraintOwnership`), so a declaration other than the base holds none of its constraints. The statements of `internal/schema` per charged step of two added restrictions of a type whose element declares unique constraints may grow by at most 1.4 when the constraints grow from 64 to 4096. It has the measurement limits of the content-model row above, and sees the search of a subset test only by the statement around it |
 | `internal/schema/lookup_miss_guard_external_test.go` | In the non-test files of `internal/schema`, an `if` whose condition is `!ok`, alone or as an operand of `||`, where `ok` is the second value of a two-value assignment from a call, a map index or a type assertion, and whose body is a single return reporting success (a bare return in a function with an error result, or a return whose error result is `nil` and whose other results are zero literals) belongs to a function listed in `toleratedMisses` with the contract that permits the miss; a listed function with no such branch fails as stale. A fixture proves it reports the shape `base, ok := ct.Base.complexID(); if !ok { return nil }`. It does not see a miss flag copied to another variable, one tested with `== false`, or a success return that names a variable |
+| `internal/value/type_lookup_miss_guard_test.go` | In the non-test files of `internal/value`, a type lookup (a call returning a `*typeDef` and a `bool`) whose `bool` is discarded with `_`, and any read of that `bool` other than a `!ok` condition, alone or as an operand of `||`, of an `if` whose body is a single return reporting the miss (a non-nil error result, or `false` as the last result of a function without one) or a return passing it on as the last result, belongs to a function listed in `toleratedTypeLookupMisses` with the contract that permits the miss; a listed function with no such read fails as stale. A type the program recorded (a base, list item or union member, or the type under evaluation after a lookup admitted it) is read with `recordedTypeDef`, which has no miss. A fixture proves it reports `t, _ := p.typeDef(id)`, `return ok && t.base == 0`, and `if !ok` branches returning a placeholder string or a nil error |
 | `internal/schema/linear_search_loop_external_test.go` | No for or range statement of the non-test files of `internal/schema` calls the linear searches of the standard `slices` package (Contains, ContainsFunc, Index and IndexFunc), unless its function is listed in `linearSearchesInLoops` with the bound that keeps the product of loop and search from growing with the schema; a listed function that no longer searches in a loop fails as stale. It sees only a search written in the loop, not one in a function the loop calls |
 | `internal/schema/shared_attribute_group_work_external_test.go` with `internal/schema/internal/compilework` | Types that share one attribute-use set read it once: the statements of `internal/schema` per charged step of two added types referencing one attribute group may grow by at most 1.4 when the group grows from 64 to 2048 attributes, so the reachability walk does not reread the shared uses for each type. It has the measurement limits of the content-model row above |
 | `internal/schema/diagnostic_label_external_test.go` | In the non-test files of `internal/schema`, no assignment or variable declaration binds the result of `nameTable.Format`, so a name is formatted where its diagnostic is built and a reference or declaration that reports nothing allocates no label. It does not see a label formatted as the argument of a call that reports only on some path |
