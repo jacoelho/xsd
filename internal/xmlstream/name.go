@@ -37,76 +37,6 @@ var nameByteClasses = func() (classes [256]uint8) {
 	return classes
 }()
 
-// qnameScan carries the ASCII QName verdict of a name read in chunks. The
-// verdict is consulted only at the terminator, so token-limit and read errors
-// before it keep precedence over invalid syntax.
-type qnameScan struct {
-	// colon is the name index of the last colon; zero means none, because a
-	// leading colon already fails the start-byte rule. A second colon sets
-	// bad, so a valid name's colon is its only one.
-	colon int
-	// need is the class the next byte must carry: start after a colon, char
-	// otherwise.
-	need uint8
-	// bad is nonzero once any byte lacked its required class or a second colon
-	// appeared.
-	bad uint8
-	// high is the OR of every name byte; its top bit marks non-ASCII input,
-	// which the Unicode split judges instead.
-	high byte
-}
-
-// startQNameScan classifies the first name byte, which the caller has already
-// consumed and which counts as a name byte even when it is a terminator.
-func startQNameScan(first byte) qnameScan {
-	return qnameScan{
-		need: nameByteChar,
-		bad:  nameByteStart &^ nameByteClasses[first],
-		high: first,
-	}
-}
-
-// scan classifies chunk up to its first name terminator and returns the number
-// of name bytes. base is the name index of chunk[0].
-func (s *qnameScan) scan(chunk []byte, base int) int {
-	need, bad, high := s.need, s.bad, s.high
-	n := len(chunk)
-	for i, b := range chunk {
-		class := nameByteClasses[b]
-		if class&(nameByteTerminator|nameByteColon) != 0 {
-			if class&nameByteTerminator != 0 {
-				n = i
-				break
-			}
-			if s.colon != 0 {
-				bad |= nameByteColon
-			}
-			s.colon = base + i
-			need = nameByteStart
-			continue
-		}
-		bad |= need &^ class
-		need = nameByteChar
-		high |= b
-	}
-	s.need, s.bad, s.high = need, bad, high
-	return n
-}
-
-// split returns the QName parts of name, the bytes this scan classified.
-func (s *qnameScan) split(name []byte) (prefix, local []byte, valid bool) {
-	if s.high >= utf8.RuneSelf {
-		return splitUnicodeQName(name)
-	}
-	if s.bad != 0 || s.need == nameByteStart {
-		return nil, nil, false
-	}
-	if s.colon == 0 {
-		return nil, name, true
-	}
-	return name[:s.colon], name[s.colon+1:], true
-}
-
 func (p *parser) readName(first byte) (xml.Name, error) {
 	if name, ok, err := p.readWindowName(first); ok {
 		return name, err
@@ -183,6 +113,76 @@ func xmlNameReadError(err error) error {
 		return fmt.Errorf("unexpected EOF in XML name")
 	}
 	return err
+}
+
+// qnameScan carries the ASCII QName verdict of a name read in chunks. The
+// verdict is consulted only at the terminator, so token-limit and read errors
+// before it keep precedence over invalid syntax.
+type qnameScan struct {
+	// colon is the name index of the last colon; zero means none, because a
+	// leading colon already fails the start-byte rule. A second colon sets
+	// bad, so a valid name's colon is its only one.
+	colon int
+	// need is the class the next byte must carry: start after a colon, char
+	// otherwise.
+	need uint8
+	// bad is nonzero once any byte lacked its required class or a second colon
+	// appeared.
+	bad uint8
+	// high is the OR of every name byte; its top bit marks non-ASCII input,
+	// which the Unicode split judges instead.
+	high byte
+}
+
+// startQNameScan classifies the first name byte, which the caller has already
+// consumed and which counts as a name byte even when it is a terminator.
+func startQNameScan(first byte) qnameScan {
+	return qnameScan{
+		need: nameByteChar,
+		bad:  nameByteStart &^ nameByteClasses[first],
+		high: first,
+	}
+}
+
+// scan classifies chunk up to its first name terminator and returns the number
+// of name bytes. base is the name index of chunk[0].
+func (s *qnameScan) scan(chunk []byte, base int) int {
+	need, bad, high := s.need, s.bad, s.high
+	n := len(chunk)
+	for i, b := range chunk {
+		class := nameByteClasses[b]
+		if class&(nameByteTerminator|nameByteColon) != 0 {
+			if class&nameByteTerminator != 0 {
+				n = i
+				break
+			}
+			if s.colon != 0 {
+				bad |= nameByteColon
+			}
+			s.colon = base + i
+			need = nameByteStart
+			continue
+		}
+		bad |= need &^ class
+		need = nameByteChar
+		high |= b
+	}
+	s.need, s.bad, s.high = need, bad, high
+	return n
+}
+
+// split returns the QName parts of name, the bytes this scan classified.
+func (s *qnameScan) split(name []byte) (prefix, local []byte, valid bool) {
+	if s.high >= utf8.RuneSelf {
+		return splitUnicodeQName(name)
+	}
+	if s.bad != 0 || s.need == nameByteStart {
+		return nil, nil, false
+	}
+	if s.colon == 0 {
+		return nil, name, true
+	}
+	return name[:s.colon], name[s.colon+1:], true
 }
 
 func (p *parser) internQName(name []byte, scan qnameScan) (xml.Name, error) {
