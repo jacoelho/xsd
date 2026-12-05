@@ -7,8 +7,8 @@ import (
 )
 
 // Reader owns one XML tokenizer, namespace stack, document topology, and the
-// current borrowed token. It is reusable only through Reset after the previous
-// input has reached EOF or has been detached. A document error from Next,
+// current borrowed token. Reset starts a new input at any time, ending the
+// current one as Detach does. A document error from Next,
 // Start or MatchEnd ends the input: the reader then answers ErrorPos and
 // DiagnosticPos, holds no token and no namespace binding, and every later
 // token transition is misuse until Reset or Detach. The pointer returned by
@@ -378,9 +378,10 @@ func (r *Reader) AttrRawValue(attr *Attr) ([]byte, bool) {
 	return r.parser.attrValueBuf[attr.rawStart:attr.rawEnd], true
 }
 
-// InternBytes returns a session-owned string for borrowed bytes. Short values
-// are interned in the reader's bounded value cache so repeated projections can
-// reuse their storage across Reset calls; larger values are copied once.
+// InternBytes returns an owned string with the bytes of raw, which may be
+// borrowed. Short values are interned in the reader's bounded value cache so
+// repeated projections can reuse their storage across Reset calls; larger
+// values are copied once.
 func (r *Reader) InternBytes(raw []byte) string {
 	return r.values.intern(raw)
 }
