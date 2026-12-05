@@ -168,7 +168,7 @@ func scanCharDataChunk(data []byte, cdataEnd int) (chunkEnd, nextCDataEnd int) {
 	for cdataEnd == 0 && len(data)-i >= 8 {
 		x := binary.LittleEndian.Uint64(data[i:])
 		if x&asciiHighBits != 0 ||
-			hasByteLessThan(x, 0x20) ||
+			hasControlByte(x) ||
 			hasByte(x, '<') ||
 			hasByte(x, '&') ||
 			hasByte(x, ']') {
@@ -251,9 +251,10 @@ func hasByte(x uint64, b byte) bool {
 	return hasZeroByte(x ^ (asciiLowBits * uint64(b)))
 }
 
-// hasByteLessThan uses the standard zero-byte trick across eight ASCII bytes.
-func hasByteLessThan(x uint64, b byte) bool {
-	return ((x - asciiLowBits*uint64(b)) &^ x & asciiHighBits) != 0
+// hasControlByte reports whether one of eight ASCII bytes is below 0x20, by
+// the standard zero-byte trick.
+func hasControlByte(x uint64) bool {
+	return ((x - asciiLowBits*0x20) &^ x & asciiHighBits) != 0
 }
 
 // hasZeroByte is the shared bit-parallel zero-byte primitive.
