@@ -197,7 +197,7 @@ func TestCounterFreeMachineOfAtMost64StatesRunsOnBitsets(t *testing.T) {
 	}
 	for _, source := range sources {
 		pattern := mustCompileWithoutDFA(t, source)
-		if pattern.mode == modeLinear {
+		if pattern.mode == modeRunLength {
 			continue
 		}
 		wantBitset := pattern.counted == nil && len(pattern.states) <= compactStateLimit

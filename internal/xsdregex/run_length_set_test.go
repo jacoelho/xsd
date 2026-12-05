@@ -60,11 +60,11 @@ func TestRunLengthMatcherAcceptsWhatTheTableAccepts(t *testing.T) {
 			source := fmt.Sprintf(shape.format, set)
 			t.Run(source, func(t *testing.T) {
 				t.Parallel()
-				runLength := mustCompileWithoutDFA(t, source)
-				if runLength.mode != modeLinear || runLength.linear.fixed != shape.exact {
-					t.Fatalf("precondition: %q without a table runs on the %s runner, want linear with exact counts %v", source, modeName(runLength), shape.exact)
+				withoutTable := mustCompileWithoutDFA(t, source)
+				if withoutTable.mode != modeRunLength || withoutTable.runLength.fixed != shape.exact {
+					t.Fatalf("precondition: %q without a table runs on the %s runner, want run-length with exact counts %v", source, modeName(withoutTable), shape.exact)
 				}
-				patterns := map[string]*Pattern{"table": mustCompileDFA(t, source), "run-length": runLength}
+				patterns := map[string]*Pattern{"table": mustCompileDFA(t, source), "run-length": withoutTable}
 				for _, input := range inputs {
 					matchAgreed(t, source, input, patterns)
 				}

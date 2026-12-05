@@ -6,35 +6,35 @@ import (
 	"unicode/utf8"
 )
 
-// linearAtoms returns the atoms of a pattern that is a concatenation of
+// runLengthAtoms returns the atoms of a pattern that is a concatenation of
 // character sets and their repeats. It reports false for any other pattern.
 // A repeat count has no bound here: the run-length matcher keeps one atom per
 // repeat whatever its count.
-func linearAtoms(root *node) ([]linearAtom, bool) {
-	var collector linearCollector
+func runLengthAtoms(root *node) ([]runLengthAtom, bool) {
+	var collector runLengthCollector
 	if !collector.visit(root) {
 		return nil, false
 	}
 	return collector.atoms, true
 }
 
-type linearAtom struct {
+type runLengthAtom struct {
 	set       rangeSet
 	min       uint64
 	max       uint64
 	unbounded bool
 }
 
-type linearCollector struct {
-	atoms []linearAtom
+type runLengthCollector struct {
+	atoms []runLengthAtom
 }
 
-func (c *linearCollector) visit(current *node) bool {
+func (c *runLengthCollector) visit(current *node) bool {
 	switch current.kind {
 	case nodeEmpty:
 		return true
 	case nodeSet:
-		c.atoms = append(c.atoms, linearAtom{set: current.set, min: 1, max: 1})
+		c.atoms = append(c.atoms, runLengthAtom{set: current.set, min: 1, max: 1})
 		return true
 	case nodeConcat:
 		return c.visitConcat(current.children)
@@ -46,7 +46,7 @@ func (c *linearCollector) visit(current *node) bool {
 	return false
 }
 
-func (c *linearCollector) visitConcat(children []*node) bool {
+func (c *runLengthCollector) visitConcat(children []*node) bool {
 	for _, child := range children {
 		if !c.visit(child) {
 			return false
@@ -55,11 +55,11 @@ func (c *linearCollector) visitConcat(children []*node) bool {
 	return true
 }
 
-func (c *linearCollector) visitRepeat(current *node) bool {
+func (c *runLengthCollector) visitRepeat(current *node) bool {
 	if current.body.kind != nodeSet {
 		return false
 	}
-	c.atoms = append(c.atoms, linearAtom{
+	c.atoms = append(c.atoms, runLengthAtom{
 		set:       current.body.set,
 		min:       current.min,
 		max:       current.max,
@@ -68,7 +68,7 @@ func (c *linearCollector) visitRepeat(current *node) bool {
 	return true
 }
 
-func linearLiteral(atoms []linearAtom) (string, bool) {
+func runLengthLiteral(atoms []runLengthAtom) (string, bool) {
 	var literal strings.Builder
 	for _, atom := range atoms {
 		if atom.min != atom.max || atom.unbounded || atom.min > 1 || len(atom.set.ranges) != 1 || atom.set.ranges[0].lo != atom.set.ranges[0].hi {
@@ -82,25 +82,25 @@ func linearLiteral(atoms []linearAtom) (string, bool) {
 // newRunLengthPattern returns the matcher of atoms that are not a literal.
 // Compile calls it once it has selected the run-length matcher, so a pattern
 // that compiles to a table builds no ASCII sets.
-func newRunLengthPattern(atoms []linearAtom) *linearPattern {
-	return &linearPattern{atoms: exactly(atoms), fixed: linearFixed(atoms), ascii: newASCIISets(atoms)}
+func newRunLengthPattern(atoms []runLengthAtom) *runLengthPattern {
+	return &runLengthPattern{atoms: exactly(atoms), fixed: runLengthFixed(atoms), ascii: newASCIISets(atoms)}
 }
 
-// linearPattern matches a concatenation of character sets and their repeats
+// runLengthPattern matches a concatenation of character sets and their repeats
 // that Compile builds no table for, by run lengths.
 //
 // A fixed pattern (every atom has equal minimum and maximum counts) is matched
 // by one cursor over the atom sets; repetition counts never expand into
 // per-position instructions.
-type linearPattern struct {
-	atoms []linearAtom
+type runLengthPattern struct {
+	atoms []runLengthAtom
 	// ascii holds the ASCII members of each atom's set, one entry per atom.
 	// It is nil when every set is one range, which a comparison tests.
 	ascii []asciiSet
 	fixed bool
 }
 
-func linearFixed(atoms []linearAtom) bool {
+func runLengthFixed(atoms []runLengthAtom) bool {
 	for _, atom := range atoms {
 		if atom.unbounded || atom.min != atom.max {
 			return false
@@ -111,7 +111,7 @@ func linearFixed(atoms []linearAtom) bool {
 
 // newASCIISets returns the ASCII members of each atom's set, or nil when every
 // set is one range.
-func newASCIISets(atoms []linearAtom) []asciiSet {
+func newASCIISets(atoms []runLengthAtom) []asciiSet {
 	multi := false
 	for _, atom := range atoms {
 		multi = multi || len(atom.set.ranges) != 1
@@ -154,61 +154,61 @@ func isASCII(r rune) bool {
 
 // matchString and matchBytes run with budget already charged for the input
 // bytes; they charge the per-row work of the dynamic program on top of it.
-func (p *linearPattern) matchString(input string, budget *matchBudget, scratch *Scratch) (bool, error) {
-	if len(input) <= linearStackRunes {
-		return p.matchShortInput(linearInput{stringInput: input}, budget)
+func (p *runLengthPattern) matchString(input string, budget *matchBudget, scratch *Scratch) (bool, error) {
+	if len(input) <= runLengthStackRunes {
+		return p.matchShortInput(runLengthInput{stringInput: input}, budget)
 	}
-	runes := scratch.linear.decodeString(input)
-	return p.matchPreparedRunes(runes, budget, scratch.linear.rows(len(runes)))
+	runes := scratch.runLength.decodeString(input)
+	return p.matchPreparedRunes(runes, budget, scratch.runLength.rows(len(runes)))
 }
 
-func (p *linearPattern) matchBytes(input []byte, budget *matchBudget, scratch *Scratch) (bool, error) {
-	if len(input) <= linearStackRunes {
-		return p.matchShortInput(linearInput{bytesInput: input, isBytes: true}, budget)
+func (p *runLengthPattern) matchBytes(input []byte, budget *matchBudget, scratch *Scratch) (bool, error) {
+	if len(input) <= runLengthStackRunes {
+		return p.matchShortInput(runLengthInput{bytesInput: input, isBytes: true}, budget)
 	}
-	runes := scratch.linear.decodeBytes(input)
-	return p.matchPreparedRunes(runes, budget, scratch.linear.rows(len(runes)))
+	runes := scratch.runLength.decodeBytes(input)
+	return p.matchPreparedRunes(runes, budget, scratch.runLength.rows(len(runes)))
 }
 
 const (
-	linearStackRunes  = 128
-	linearStackStates = 2 * (linearStackRunes + 1)
+	runLengthStackRunes  = 128
+	runLengthStackStates = 2 * (runLengthStackRunes + 1)
 )
 
-// linearInput is the runtime-tagged string/byte carrier for the linear
+// runLengthInput is the runtime-tagged string/byte carrier for the run-length
 // matcher's path that decodes onto the stack. Rejected: extending it to all regex loops,
 // because matched small-machine and retained-scratch workloads exceeded the allowed
 // 3% median CPU loss; representation-specific rune loops keep compiler
 // specialization.
-type linearInput struct {
+type runLengthInput struct {
 	stringInput string
 	bytesInput  []byte
 	isBytes     bool
 }
 
-func (p *linearPattern) matchShortInput(input linearInput, budget *matchBudget) (bool, error) {
-	var runes [linearStackRunes]rune
-	decodedCount := decodeLinearInput(input, runes[:])
-	var states [linearStackStates]bool
-	return p.matchPreparedRunes(runes[:decodedCount], budget, prepareLinearStates(decodedCount, states[:0]))
+func (p *runLengthPattern) matchShortInput(input runLengthInput, budget *matchBudget) (bool, error) {
+	var runes [runLengthStackRunes]rune
+	decodedCount := decodeRunLengthInput(input, runes[:])
+	var states [runLengthStackStates]bool
+	return p.matchPreparedRunes(runes[:decodedCount], budget, prepareRunLengthStates(decodedCount, states[:0]))
 }
 
-func (input linearInput) length() int {
+func (input runLengthInput) length() int {
 	if input.isBytes {
 		return len(input.bytesInput)
 	}
 	return len(input.stringInput)
 }
 
-func (input linearInput) runeAt(offset int) (rune, int) {
+func (input runLengthInput) runeAt(offset int) (rune, int) {
 	if input.isBytes {
 		return utf8.DecodeRune(input.bytesInput[offset:])
 	}
 	return utf8.DecodeRuneInString(input.stringInput[offset:])
 }
 
-// decodeLinearInput fills dst, which must hold every rune of input.
-func decodeLinearInput(input linearInput, dst []rune) int {
+// decodeRunLengthInput fills dst, which must hold every rune of input.
+func decodeRunLengthInput(input runLengthInput, dst []rune) int {
 	count := 0
 	for offset := 0; offset < input.length(); {
 		value, size := input.runeAt(offset)
@@ -219,14 +219,14 @@ func decodeLinearInput(input linearInput, dst []rune) int {
 	return count
 }
 
-// linearScratch is the storage of the run-length matcher that a Scratch keeps
+// runLengthScratch is the storage of the run-length matcher that a Scratch keeps
 // between matches. A match reads nothing a match before it left there.
-type linearScratch struct {
+type runLengthScratch struct {
 	runes  []rune
 	states []bool
 }
 
-func (s *linearScratch) reset(maxRetainedRunes int) {
+func (s *runLengthScratch) reset(maxRetainedRunes int) {
 	s.runes = resetRetained(s.runes, maxRetainedRunes)
 	s.states = resetRetained(s.states, retainedStateLimit(maxRetainedRunes))
 }
@@ -247,7 +247,7 @@ func retainedStateLimit(maxRetainedRunes int) int {
 	return 2 * (maxRetainedRunes + 1)
 }
 
-func (s *linearScratch) decodeString(input string) []rune {
+func (s *runLengthScratch) decodeString(input string) []rune {
 	runes := s.runes[:0]
 	for offset := 0; offset < len(input); {
 		value, size := utf8.DecodeRuneInString(input[offset:])
@@ -258,7 +258,7 @@ func (s *linearScratch) decodeString(input string) []rune {
 	return runes
 }
 
-func (s *linearScratch) decodeBytes(input []byte) []rune {
+func (s *runLengthScratch) decodeBytes(input []byte) []rune {
 	runes := s.runes[:0]
 	for offset := 0; offset < len(input); {
 		value, size := utf8.DecodeRune(input[offset:])
@@ -271,14 +271,14 @@ func (s *linearScratch) decodeBytes(input []byte) []rune {
 
 // rows returns the two dynamic-programming rows for runeCount runes, holding
 // whatever the match before left in them.
-func (s *linearScratch) rows(runeCount int) []bool {
-	s.states = prepareLinearStates(runeCount, s.states)
+func (s *runLengthScratch) rows(runeCount int) []bool {
+	s.states = prepareRunLengthStates(runeCount, s.states)
 	return s.states
 }
 
-// prepareLinearStates sizes the two dynamic-programming rows. The row size is
+// prepareRunLengthStates sizes the two dynamic-programming rows. The row size is
 // bounded by the input length, which the caller has already charged.
-func prepareLinearStates(runeCount int, states []bool) []bool {
+func prepareRunLengthStates(runeCount int, states []bool) []bool {
 	size := 2 * (runeCount + 1)
 	if cap(states) < size {
 		return make([]bool, size)
@@ -286,14 +286,14 @@ func prepareLinearStates(runeCount int, states []bool) []bool {
 	return states[:size]
 }
 
-func (p *linearPattern) matchPreparedRunes(runes []rune, budget *matchBudget, states []bool) (bool, error) {
+func (p *runLengthPattern) matchPreparedRunes(runes []rune, budget *matchBudget, states []bool) (bool, error) {
 	rowSize := len(runes) + 1
 	if p.fixed {
-		state := linearMatchState{budget: budget}
-		// Preserve the general linear quota even when an exact-count mismatch
-		// could finish without visiting every atom.
+		state := runLengthMatchState{budget: budget}
+		// Charge every atom as the run scan does, even when an exact-count
+		// mismatch could finish without visiting every atom.
 		for range p.atoms {
-			if err := state.chargeLinearAtom(rowSize); err != nil {
+			if err := state.chargeAtom(rowSize); err != nil {
 				return false, err
 			}
 		}
@@ -302,7 +302,7 @@ func (p *linearPattern) matchPreparedRunes(runes []rune, budget *matchBudget, st
 	prev, next := states[:rowSize], states[rowSize:]
 	clear(prev)
 	prev[0] = true
-	state := linearMatchState{prev: prev, next: next, budget: budget}
+	state := runLengthMatchState{prev: prev, next: next, budget: budget}
 	for index := range p.atoms {
 		if err := state.advance(p, index, runes, rowSize); err != nil {
 			return false, err
@@ -311,7 +311,7 @@ func (p *linearPattern) matchPreparedRunes(runes []rune, budget *matchBudget, st
 	return state.prev[len(runes)], nil
 }
 
-func (p *linearPattern) matchFixedRunes(runes []rune) bool {
+func (p *runLengthPattern) matchFixedRunes(runes []rune) bool {
 	offset := 0
 	for index, atom := range p.atoms {
 		if atom.min > uint64(len(runes)-offset) {
@@ -326,7 +326,7 @@ func (p *linearPattern) matchFixedRunes(runes []rune) bool {
 	return offset == len(runes)
 }
 
-func (p *linearPattern) allInSet(index int, runes []rune) bool {
+func (p *runLengthPattern) allInSet(index int, runes []rune) bool {
 	set := p.atoms[index].set
 	if len(set.ranges) != 1 {
 		members := p.multiRange(index)
@@ -342,7 +342,7 @@ func (p *linearPattern) allInSet(index int, runes []rune) bool {
 }
 
 // multiRange returns the set of atom index, which is not one range.
-func (p *linearPattern) multiRange(index int) multiRangeSet {
+func (p *runLengthPattern) multiRange(index int) multiRangeSet {
 	return multiRangeSet{ranges: p.atoms[index].set, ascii: p.ascii[index]}
 }
 
@@ -351,7 +351,7 @@ func (p *linearPattern) multiRange(index int) multiRangeSet {
 // spells the test out, because one method holding both branches exceeds the
 // compiler's inlining budget and would cost a call per rune.
 //
-// Rejected: the bits inside linearAtom, because an atom of one range, which a
+// Rejected: the bits inside runLengthAtom, because an atom of one range, which a
 // comparison tests, would retain bits it never reads; inside rangeSet, because every NFA instruction
 // holds one and would grow by a third; built per match, because the work
 // charged per atom does not cover building them.
@@ -375,16 +375,16 @@ func (s *multiRangeSet) containsAll(runes []rune) bool {
 	return true
 }
 
-type linearMatchState struct {
+type runLengthMatchState struct {
 	budget *matchBudget
 	prev   []bool
 	next   []bool
 }
 
-func (s *linearMatchState) advance(p *linearPattern, index int, runes []rune, rowSize int) error {
+func (s *runLengthMatchState) advance(p *runLengthPattern, index int, runes []rune, rowSize int) error {
 	// The run scan and sliding-window updates each visit at most one input
 	// offset per direction. Charge that bound before doing the work.
-	if err := s.chargeLinearAtom(rowSize); err != nil {
+	if err := s.chargeAtom(rowSize); err != nil {
 		return err
 	}
 	clear(s.next)
@@ -392,21 +392,21 @@ func (s *linearMatchState) advance(p *linearPattern, index int, runes []rune, ro
 	if atom.min == 0 {
 		copy(s.next, s.prev)
 	}
-	if minCount, maxCount, ok := linearRepeatBounds(atom, len(runes)); ok {
-		p.markLinearRuns(index, runes, s.prev, s.next, minCount, maxCount)
+	if minCount, maxCount, ok := runLengthRepeatBounds(atom, len(runes)); ok {
+		p.markRuns(index, runes, s.prev, s.next, minCount, maxCount)
 	}
 	s.prev, s.next = s.next, s.prev
 	return nil
 }
 
-func (s *linearMatchState) chargeLinearAtom(rowSize int) error {
+func (s *runLengthMatchState) chargeAtom(rowSize int) error {
 	if uint64(rowSize) > (math.MaxUint64-1)/4 { //nolint:gosec // rowSize is a non-negative slice-derived bound
 		return &patternError{kind: errorLimit, offset: -1, what: matchWorkLimitError}
 	}
 	return s.budget.step(uint64(rowSize)*4 + 1) //nolint:gosec // rowSize is a non-negative slice-derived bound
 }
 
-func linearRepeatBounds(atom linearAtom, runeCount int) (minCount, maxCount int, ok bool) {
+func runLengthRepeatBounds(atom runLengthAtom, runeCount int) (minCount, maxCount int, ok bool) {
 	runes := uint64(runeCount) //nolint:gosec // runeCount is a slice length, never negative.
 	if atom.max == 0 || atom.min > runes {
 		return 0, 0, false
@@ -427,7 +427,7 @@ func linearRepeatBounds(atom linearAtom, runeCount int) (minCount, maxCount int,
 	return minCount, maxCount, true
 }
 
-func (p *linearPattern) markLinearRuns(index int, runes []rune, prev, next []bool, minRepeat, maxRepeat int) {
+func (p *runLengthPattern) markRuns(index int, runes []rune, prev, next []bool, minRepeat, maxRepeat int) {
 	if set := p.atoms[index].set; len(set.ranges) == 1 {
 		markSingleRangeRuns(runes, prev, next, set.ranges[0], minRepeat, maxRepeat)
 		return
@@ -445,12 +445,12 @@ func markSingleRangeRuns(runes []rune, prev, next []bool, match runeRange, minRe
 		for start < len(runes) && match.lo <= runes[start] && runes[start] <= match.hi {
 			start++
 		}
-		markLinearRun(prev, next, linearRun{start: runStart, end: start, minRepeat: minRepeat, maxRepeat: maxRepeat, bounded: maxRepeat < len(runes)})
+		markRun(prev, next, atomRun{start: runStart, end: start, minRepeat: minRepeat, maxRepeat: maxRepeat, bounded: maxRepeat < len(runes)})
 	}
 }
 
 func markMultiRangeRuns(runes []rune, prev, next []bool, set multiRangeSet, minRepeat, maxRepeat int) {
-	run := linearRun{start: -1, minRepeat: minRepeat, maxRepeat: maxRepeat, bounded: maxRepeat < len(runes)}
+	run := atomRun{start: -1, minRepeat: minRepeat, maxRepeat: maxRepeat, bounded: maxRepeat < len(runes)}
 	for index, r := range runes {
 		var member bool
 		if isASCII(r) {
@@ -466,16 +466,16 @@ func markMultiRangeRuns(runes []rune, prev, next []bool, set multiRangeSet, minR
 			continue
 		}
 		run.end = index
-		markLinearRun(prev, next, run)
+		markRun(prev, next, run)
 		run.start = -1
 	}
 	if run.start >= 0 {
 		run.end = len(runes)
-		markLinearRun(prev, next, run)
+		markRun(prev, next, run)
 	}
 }
 
-type linearRun struct {
+type atomRun struct {
 	start     int
 	end       int
 	minRepeat int
@@ -483,18 +483,18 @@ type linearRun struct {
 	bounded   bool
 }
 
-func markLinearRun(prev, next []bool, run linearRun) {
+func markRun(prev, next []bool, run atomRun) {
 	if run.end-run.start < run.minRepeat {
 		return
 	}
 	if run.bounded {
-		markBoundedLinearRun(prev, next, run)
+		markBoundedRun(prev, next, run)
 		return
 	}
-	markUnboundedLinearRun(prev, next, run)
+	markUnboundedRun(prev, next, run)
 }
 
-func markUnboundedLinearRun(prev, next []bool, run linearRun) {
+func markUnboundedRun(prev, next []bool, run atomRun) {
 	active := 0
 	for pos := run.start + run.minRepeat; pos <= run.end; pos++ {
 		if prev[pos-run.minRepeat] {
@@ -506,7 +506,7 @@ func markUnboundedLinearRun(prev, next []bool, run linearRun) {
 	}
 }
 
-func markBoundedLinearRun(prev, next []bool, run linearRun) {
+func markBoundedRun(prev, next []bool, run atomRun) {
 	active := 0
 	for pos := run.start + run.minRepeat; pos <= run.end; pos++ {
 		if prev[pos-run.minRepeat] {

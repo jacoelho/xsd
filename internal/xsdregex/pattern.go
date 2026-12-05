@@ -27,11 +27,11 @@ import "unicode/utf8"
 // barriers and enlarge frames active during graph and bitset allocations.
 //
 // Each runnerMode retains only the tables its runner reads: literal keeps only
-// literal; DFA keeps only dfa; linear keeps only linear; bitset keeps states, start, closureBits,
+// literal; DFA keeps only dfa; run-length keeps only runLength; bitset keeps states, start, closureBits,
 // startBits and acceptBits; general keeps states, start and, when some repeat
 // compiled to a counter, counted.
 type Pattern struct {
-	linear      *linearPattern
+	runLength   *runLengthPattern
 	dfa         *dfa
 	source      string
 	literal     string
@@ -68,8 +68,8 @@ func compileWithLimits(source string, options compileLimits) (*Pattern, error) {
 		return nil, err
 	}
 	setSteps := options.setSteps - p.sets.remaining
-	atoms, isLinear := linearAtoms(root)
-	if literal, ok := linearLiteral(atoms); isLinear && ok {
+	atoms, isRunLength := runLengthAtoms(root)
+	if literal, ok := runLengthLiteral(atoms); isRunLength && ok {
 		return &Pattern{source: source, literal: literal, mode: modeLiteral, analysisSteps: setSteps}, nil
 	}
 	plan := newRepeatPlan(root, p.nodes)
@@ -81,8 +81,8 @@ func compileWithLimits(source string, options compileLimits) (*Pattern, error) {
 	if table != nil {
 		return &Pattern{source: source, dfa: table, mode: modeDFA, analysisSteps: steps}, nil
 	}
-	if isLinear {
-		return &Pattern{source: source, linear: newRunLengthPattern(atoms), mode: modeLinear, retainedRanges: p.retainedRanges, analysisSteps: steps}, nil
+	if isRunLength {
+		return &Pattern{source: source, runLength: newRunLengthPattern(atoms), mode: modeRunLength, retainedRanges: p.retainedRanges, analysisSteps: steps}, nil
 	}
 	nfa, err := compileNFA(root, plan, options)
 	if err != nil {
@@ -152,7 +152,7 @@ var fixedCompileLimits = compileLimits{
 // runnerMode selects the matcher a Pattern runs: literal for a pattern that
 // names one text, which a comparison matches; DFA for
 // any other pattern whose deterministic automaton fits the DFA bounds of
-// compileLimits; linear for a remaining pattern linearAtoms accepts; bitset
+// compileLimits; run-length for a remaining pattern runLengthAtoms accepts; bitset
 // for a remaining NFA of at most 64 states; general for the rest, which
 // computes closures on demand. A machine with a counter is always general,
 // because the bitset runner holds no counts. The zero value is general.
@@ -160,7 +160,7 @@ type runnerMode uint8
 
 const (
 	modeGeneral runnerMode = iota
-	modeLinear
+	modeRunLength
 	modeBitset
 	modeDFA
 	modeLiteral
@@ -218,8 +218,8 @@ func (p *Pattern) MatchString(input string, options MatchOptions, scratch *Scrat
 		matched = input == p.literal
 	case modeDFA:
 		matched, err = p.dfa.matchString(input, &budget)
-	case modeLinear:
-		matched, err = p.linear.matchString(input, &budget, scratch)
+	case modeRunLength:
+		matched, err = p.runLength.matchString(input, &budget, scratch)
 	case modeBitset, modeGeneral:
 		matched, err = matchNFAString(p, input, &budget, scratch)
 	}
@@ -239,8 +239,8 @@ func (p *Pattern) MatchBytes(input []byte, options MatchOptions, scratch *Scratc
 		matched = string(input) == p.literal
 	case modeDFA:
 		matched, err = p.dfa.matchBytes(input, &budget)
-	case modeLinear:
-		matched, err = p.linear.matchBytes(input, &budget, scratch)
+	case modeRunLength:
+		matched, err = p.runLength.matchBytes(input, &budget, scratch)
 	case modeBitset, modeGeneral:
 		matched, err = matchNFABytes(p, input, &budget, scratch)
 	}

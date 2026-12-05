@@ -8,9 +8,9 @@ import (
 
 func retainedCapacityOracle(p *Pattern) uint64 {
 	total := uint64(len(p.source)) + uint64(len(p.literal))
-	if p.linear != nil {
-		total += uint64(cap(p.linear.atoms)) * uint64(unsafe.Sizeof(linearAtom{}))
-		total += uint64(cap(p.linear.ascii)) * uint64(unsafe.Sizeof(asciiSet{}))
+	if p.runLength != nil {
+		total += uint64(cap(p.runLength.atoms)) * uint64(unsafe.Sizeof(runLengthAtom{}))
+		total += uint64(cap(p.runLength.ascii)) * uint64(unsafe.Sizeof(asciiSet{}))
 	}
 	total += uint64(cap(p.states)) * uint64(unsafe.Sizeof(instruction{}))
 	total += uint64(cap(p.closureBits)) * uint64(unsafe.Sizeof(uint64(0)))
@@ -33,7 +33,7 @@ func TestRetainedBytesCoversCapacityOfRetainedSlices(t *testing.T) {
 		{"literal", `abc`, "literal", mustCompile},
 		{"table over ASCII", `(\d{3}-){2}[a-f]{4}`, "dfa", mustCompile},
 		{"table with pages", `[\p{L}\p{N}]{1,35}`, "dfa", mustCompile},
-		{"run-length", `[A-Z]{2}\d{4}`, "linear", mustCompileWithoutDFA},
+		{"run-length", `[A-Z]{2}\d{4}`, "run-length", mustCompileWithoutDFA},
 		{"small bitset", `(a|b)*c`, "bitset", mustCompileWithoutDFA},
 		{"large NFA", `(a|b){33000}`, "general", mustCompile},
 	} {
@@ -57,9 +57,9 @@ func retainedSliceSlack(p *Pattern) map[string]int {
 		"states":      cap(p.states) - len(p.states),
 		"closureBits": cap(p.closureBits) - len(p.closureBits),
 	}
-	if p.linear != nil {
-		slack["linear.atoms"] = cap(p.linear.atoms) - len(p.linear.atoms)
-		slack["linear.ascii"] = cap(p.linear.ascii) - len(p.linear.ascii)
+	if p.runLength != nil {
+		slack["runLength.atoms"] = cap(p.runLength.atoms) - len(p.runLength.atoms)
+		slack["runLength.ascii"] = cap(p.runLength.ascii) - len(p.runLength.ascii)
 	}
 	if p.counted != nil {
 		slack["counted.counters"] = cap(p.counted.counters) - len(p.counted.counters)
@@ -100,7 +100,7 @@ func TestRetainedSlicesCarryNoAppendSlack(t *testing.T) {
 			}
 		}
 	}
-	for _, mode := range []string{"dfa", "linear", "bitset", "general"} {
+	for _, mode := range []string{"dfa", "run-length", "bitset", "general"} {
 		if !modes[mode] {
 			t.Errorf("no source compiled to the %s runner", mode)
 		}

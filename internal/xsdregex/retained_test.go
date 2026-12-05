@@ -10,7 +10,7 @@ func TestRetainedBytesChargesSharedRangeArrayOnce(t *testing.T) {
 	const copies = 5000
 	one := mustCompileWithoutDFA(t, `\p{L}`)
 	many := mustCompileWithoutDFA(t, strings.Repeat(`\p{L}`, copies))
-	setRanges := uint64(len(one.linear.atoms[0].set.ranges))
+	setRanges := uint64(len(one.runLength.atoms[0].set.ranges))
 	if setRanges == 0 {
 		t.Fatal("\\p{L} compiled to an empty set")
 	}
