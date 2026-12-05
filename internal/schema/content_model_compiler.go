@@ -573,18 +573,21 @@ func (c *contentModelCompiler) directParticles(model contentModelNode, add func(
 // that automaton construction compiles is never rejected for the rows of a
 // direct table, whatever the order of its particles.
 func (c *contentModelCompiler) admitDirectModel(model contentModelNode) (directModelAdmission, error) {
-	admission := directModelAdmission{compiler: c, rows: 1, supported: true}
+	admission := directModelAdmission{compiler: c, sequence: model.Kind == modelSequence, rows: 1, supported: true}
 	err := c.executionParticles(model, admission.admit)
 	return admission, err
 }
 
 // directModelAdmission owns the rules of direct compilation: which particles
-// it takes and how many rows its table holds. The build walk fails with an
-// internal invariant when it meets a particle the admission did not take, and
-// the builders when they add a row it did not count.
+// it takes and how many rows its table holds. A particle that may occur adds
+// a row, except a required choice without branches in a choice, which no item
+// enters. The build walk fails with an internal invariant when it meets a
+// particle the admission did not take, and the builders when they build other
+// than the rows it counted.
 type directModelAdmission struct {
 	compiler  *contentModelCompiler
 	rows      int
+	sequence  bool
 	supported bool
 }
 
@@ -605,7 +608,7 @@ func (a *directModelAdmission) admit(particle contentParticle) (bool, error) {
 		a.supported = false
 		return false, nil
 	}
-	if !particle.Occurs.IsAbsent() {
+	if !particle.Occurs.IsAbsent() && (a.sequence || particle.Kind != particleModel) {
 		a.rows++
 	}
 	return true, nil
@@ -631,6 +634,9 @@ func (c *contentModelCompiler) compileDirectSequenceModel(model contentModelNode
 	}
 	compilation := directSequenceCompilation{compiler: c, rows: []compiledModelRow{{}}, spans: []directSequenceSpan{{}}, admittedRows: admittedRows, blockedAt: -1}
 	if err := walk.directParticles(model, compilation.addParticle); err != nil {
+		return compiledModel{}, err
+	}
+	if err := checkAdmittedRows(compilation.rows, admittedRows); err != nil {
 		return compiledModel{}, err
 	}
 	rows := compilation.table()
@@ -829,6 +835,9 @@ func (c *contentModelCompiler) compileDirectChoiceModel(model contentModelNode, 
 	if err := walk.directParticles(model, compilation.addParticle); err != nil {
 		return compiledModel{}, err
 	}
+	if err := checkAdmittedRows(compilation.rows, admittedRows); err != nil {
+		return compiledModel{}, err
+	}
 	if err := c.checkCompiledRowsUPA(compilation.rows); err != nil {
 		return compiledModel{}, err
 	}
@@ -900,6 +909,16 @@ func (c *contentModelCompiler) appendCompiledModelRow(rows []compiledModelRow, r
 		return nil, err
 	}
 	return append(rows, row), nil
+}
+
+// checkAdmittedRows reports a direct table built with fewer rows than its
+// admission counted, which would charge MaxContentModelStates for rows the
+// table does not hold.
+func checkAdmittedRows(rows []compiledModelRow, admittedRows int) error {
+	if len(rows) != admittedRows {
+		return xsderrors.InternalInvariant("direct content model build holds fewer rows than its admission counted", nil)
+	}
+	return nil
 }
 
 type compiledRowAcceptance uint8
