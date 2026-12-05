@@ -47,10 +47,13 @@ func (inv *Inventory) ObservationPaths() []string {
 	var paths []string
 	w3c := false
 	for _, name := range inv.shards {
-		if area, ok := strings.CutPrefix(name, SourceProject.prefix()); ok {
-			paths = append(paths, areaObservationPath(area))
+		observations, ok := shardObservationPath(name)
+		switch {
+		case observations == w3cObservationPath:
+			w3c = true
+		case ok:
+			paths = append(paths, observations)
 		}
-		w3c = w3c || strings.HasPrefix(name, SourceW3C.prefix())
 	}
 	if w3c {
 		paths = append(paths, w3cObservationPath)
@@ -66,20 +69,26 @@ func ObservationPath(caseID string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if strings.HasPrefix(name, SourceW3C.prefix()) {
-		return w3cObservationPath, nil
-	}
-	area, ok := strings.CutPrefix(name, SourceProject.prefix())
+	observations, ok := shardObservationPath(name)
 	if !ok {
 		return "", fmt.Errorf("case %q is neither a project nor a W3C case", caseID)
 	}
-	return areaObservationPath(area), nil
+	return observations, nil
 }
 
 const w3cObservationPath = "oracles/" + string(SourceW3C) + ".tsv"
 
-func areaObservationPath(area string) string {
-	return "oracles/" + area + ".tsv"
+// shardObservationPath returns the observation file of the cases of the
+// inventory shard name, and false for a shard of cases no observation file
+// holds.
+func shardObservationPath(name string) (string, bool) {
+	if strings.HasPrefix(name, SourceW3C.prefix()) {
+		return w3cObservationPath, true
+	}
+	if area, ok := strings.CutPrefix(name, SourceProject.prefix()); ok {
+		return "oracles/" + area + ".tsv", true
+	}
+	return "", false
 }
 
 // Row is one observation: the verdict and first diagnostic one provider
