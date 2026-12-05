@@ -9,8 +9,6 @@ import (
 	"io"
 	"math"
 	"os"
-
-	"github.com/jacoelho/xsd/xsderrors"
 )
 
 // OpenInput opens s for bounded streaming. A non-nil Input owns the opened
@@ -27,14 +25,14 @@ func (s Source) OpenInput(maxBytes int64) (*Input, ReadResult) {
 	case sourceOpener, sourceFile:
 		if s.open == nil {
 			return nil, ReadResult{
-				Err: xsderrors.New(xsderrors.CodeSchemaRead, "schema source opener is nil", nil),
+				Err: errors.New("schema source opener is nil"),
 			}
 		}
 		return s.openSourceInput(maxBytes)
 	case sourceInvalid:
 	}
 	return nil, ReadResult{
-		Err: xsderrors.New(xsderrors.CodeSchemaRead, "schema source is invalid", nil),
+		Err: errors.New("schema source is invalid"),
 	}
 }
 
@@ -47,7 +45,7 @@ func (s Source) openSourceInput(maxBytes int64) (*Input, ReadResult) {
 	}
 	if r == nil {
 		return nil, ReadResult{
-			Err: xsderrors.New(xsderrors.CodeSchemaRead, "schema opener returned a nil reader", nil),
+			Err: errors.New("schema opener returned a nil reader"),
 		}
 	}
 	return newInput(r, maxBytes), ReadResult{}
@@ -59,9 +57,11 @@ func (s Source) openSourceInput(maxBytes int64) (*Input, ReadResult) {
 // maxBytes. An in-memory source longer than maxBytes is refused unread:
 // LimitExceeded is set and Bytes is zero. Together Bytes and Digest are the
 // content identity callers compare across reopenings; equality relies on
-// SHA-256 collision resistance, not an exact byte comparison. Err holds only
-// what the source's opener, reader and closer returned; crossing maxBytes sets
-// LimitExceeded and is not an error of the source.
+// SHA-256 collision resistance, not an exact byte comparison. Err holds what
+// the source's opener, reader and closer returned, or why the source gave no
+// reader, and carries no diagnostic code: the caller gives a read failure its
+// code. Crossing maxBytes sets LimitExceeded and is not an error of the
+// source.
 type ReadResult struct {
 	Err           error
 	Bytes         int64
@@ -79,6 +79,9 @@ const maxConsecutiveEmptySchemaReads = 100
 // names the limit from ReadResult.LimitExceeded; this error only stops the
 // reader.
 var errInputLimit = errors.New("schema input exceeds its byte bound")
+
+// errInvalidInput fails an Input that OpenInput did not build.
+var errInvalidInput = errors.New("schema input is invalid")
 
 // Input is one bounded, forward-only view of a schema source. It retains
 // reader state and digest state, never the source bytes. The owner must use
@@ -160,7 +163,7 @@ func (in *Input) Read(p []byte) (int, error) {
 	case inputFinished:
 		return 0, io.EOF
 	case inputInvalid:
-		in.fail(invalidInputError())
+		in.fail(errInvalidInput)
 		return 0, in.readErr
 	case inputReading, inputEnded, inputFailed:
 	}
@@ -205,7 +208,7 @@ func (in *Input) Finish() ReadResult {
 	case inputFinished:
 		return in.final
 	case inputInvalid:
-		in.fail(invalidInputError())
+		in.fail(errInvalidInput)
 	case inputReading:
 		if in.inMemory {
 			// Byte-backed sources are immutable and were checked against max at
@@ -381,8 +384,4 @@ func (in *Input) digestSum() [sha256.Size]byte {
 	}
 	copy(result[:], in.digest.Sum(result[:0]))
 	return result
-}
-
-func invalidInputError() error {
-	return xsderrors.New(xsderrors.CodeSchemaRead, "schema input is invalid", nil)
 }

@@ -255,10 +255,11 @@ owns no XSD vocabulary or graph policy.
   (`TestResolverFailureCarryingAnInternalDiagnosticIsAReadFailure`).
 - An `Input` knows its byte bound, not which option set it: crossing the
   bound sets `ReadResult.LimitExceeded`, and `ReadResult.Err` holds only what
-  the source's opener, reader and closer returned. The schema loader, which
+  the source's opener, reader and closer returned, or why the source gave no
+  reader, with no diagnostic code. The schema loader, which
   derives the bound from `MaxSchemaSourceBytes` and the remaining
-  `MaxSchemaTotalBytes`, names and locates the limit and joins the source's
-  errors to it.
+  `MaxSchemaTotalBytes`, names and locates the limit, gives a read failure
+  its one `schema.read` code, and joins the source's errors to it.
 - `Key` and the built-in fallback give a URI one identity spelling
   (`uriIdentity`): its XLink-escaped spelling in the normal form of RFC 3986
   section 6.2.2, which this module writes from the components `uriref`
