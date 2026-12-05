@@ -19,7 +19,7 @@ func TestNewServerServesIndexAtHostedPath(t *testing.T) {
 		t.Fatalf("WriteFile() error = %v", err)
 	}
 
-	srv := httptest.NewServer(newServer(":0", openAssetRoot(t, dir)).Handler)
+	srv := httptest.NewServer(newServer(openAssetRoot(t, dir)).Handler)
 	defer srv.Close()
 
 	for _, path := range []string{"/xsd/", "/xsd/index.html"} {
@@ -40,7 +40,7 @@ func TestNewServerServesIndexAtHostedPath(t *testing.T) {
 }
 
 func TestNewServerBoundsEveryConnectionPhase(t *testing.T) {
-	srv := newServer(defaultAddress, openAssetRoot(t, t.TempDir()))
+	srv := newServer(openAssetRoot(t, t.TempDir()))
 	if srv.ReadHeaderTimeout <= 0 || srv.ReadTimeout <= 0 || srv.WriteTimeout <= 0 || srv.IdleTimeout <= 0 {
 		t.Fatalf("server timeouts = header %s, read %s, write %s, idle %s, want every one positive",
 			srv.ReadHeaderTimeout, srv.ReadTimeout, srv.WriteTimeout, srv.IdleTimeout)
@@ -63,7 +63,7 @@ func TestServeStopsCleanlyOnCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() {
-		done <- serve(ctx, newServer(listener.Addr().String(), openAssetRoot(t, dir)), listener)
+		done <- serve(ctx, newServer(openAssetRoot(t, dir)), listener)
 	}()
 
 	client := &http.Client{Timeout: time.Second}

@@ -23,7 +23,7 @@ func run(ctx context.Context, addr, dir string) (runErr error) {
 		return err
 	}
 	defer func() { runErr = errors.Join(runErr, assets.Close()) }()
-	srv := newServer(addr, assets)
+	srv := newServer(assets)
 	var listen net.ListenConfig
 	listener, err := listen.Listen(ctx, "tcp", addr)
 	if err != nil {
@@ -59,9 +59,8 @@ func serve(ctx context.Context, srv *http.Server, listener net.Listener) error {
 	}
 }
 
-func newServer(addr string, assets *os.Root) *http.Server {
+func newServer(assets *os.Root) *http.Server {
 	return &http.Server{
-		Addr:              addr,
 		Handler:           assetHandler{assets: assets},
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
