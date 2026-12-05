@@ -99,8 +99,9 @@ func (u *contentModelUPACheck) checkModel(id contentModelID, typ complexTypeLabe
 // the table compileContentModel builds a model that reaches a repeated choice
 // with a non-unit particle (modelNeedsRuntimeSplitSeen): the rows of a direct
 // table (directSequenceCompilation.checkRowsUPA for a sequence,
-// checkCompiledRowsUPA for a choice), or the source rows (checkUPA) and
-// determinized rows (checkSharedTermUPA) of an automaton. Those row checks run
+// checkCompiledRowsUPA for a choice), or the source rows (checkUPA),
+// determinized rows (checkCompiledRowsUPA) and the edges that join one
+// transition during determinization (checkSharedTermUPA) of an automaton. Those row checks run
 // on every other compiled model too. Every check compares positions, not
 // terms (I-028 of docs/spec/INTERPRETATIONS.md).
 func (c *contentModelCompiler) checkContentModelUPA(id contentModelID, seen []uint64, tag uint64) error {
@@ -1221,7 +1222,11 @@ func (c *contentModelCompiler) checkParticlePairUPA(particle, next contentPartic
 // upaError reports the two competing particles every check finds through
 // upaViolation.
 func (c *contentModelCompiler) upaError(overlap particleOverlap) error {
-	return upaViolation(c.rt, c.typeLabel, c.analysis.declaredNameOverlap(overlap))
+	named, err := c.analysis.declaredNameOverlap(overlap)
+	if err != nil {
+		return err
+	}
+	return upaViolation(c.rt, c.typeLabel, named)
 }
 
 func (c *contentModelCompiler) sourceRowNeedsUPACheck(row dfaSourceRow) (bool, error) {

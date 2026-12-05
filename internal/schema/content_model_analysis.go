@@ -273,35 +273,48 @@ func (a *contentModelAnalysis) Overlap(left, right contentParticle) (particleOve
 // share no declaration name. It reads only the accepted names Overlap cached
 // for the pair and spends no work, so reporting a violation cannot turn it
 // into a limit failure.
-func (a *contentModelAnalysis) declaredNameOverlap(overlap particleOverlap) particleOverlap {
+func (a *contentModelAnalysis) declaredNameOverlap(overlap particleOverlap) (particleOverlap, error) {
 	for _, pair := range [2][2]contentParticle{{overlap.left, overlap.right}, {overlap.right, overlap.left}} {
 		if pair[0].Kind != particleElement {
 			continue
 		}
 		name, ok := a.rt.ElementName(pair[0].Element)
-		if ok && a.cachedParticleAccepts(pair[1], name) {
+		if !ok {
+			return particleOverlap{}, xsderrors.InternalInvariant("content model overlap names a missing element", nil)
+		}
+		accepts, err := a.cachedParticleAccepts(pair[1], name)
+		if err != nil {
+			return particleOverlap{}, err
+		}
+		if accepts {
 			overlap.name = name
-			return overlap
+			return overlap, nil
 		}
 	}
-	return overlap
+	return overlap, nil
 }
 
 // cachedParticleAccepts reports whether particle, one of a pair Overlap found
-// to overlap, accepts name. Overlap resolved the pair, so the accepted names
-// of an element are cached and a wildcard is in its table; it returned a build
-// defect for a pair it could not resolve, which is why a miss here is not one.
-func (a *contentModelAnalysis) cachedParticleAccepts(particle contentParticle, name QName) bool {
+// to overlap, accepts name. Overlap resolves both particles of a pair before
+// it reports an overlap, caching the accepted names of an element and finding
+// a wildcard in its table, so a miss is corrupt analysis state.
+func (a *contentModelAnalysis) cachedParticleAccepts(particle contentParticle, name QName) (bool, error) {
 	switch particle.Kind {
 	case particleElement:
 		accepted, ok := a.cachedAcceptedNames(particle.Element)
-		return ok && accepted.accepts(name)
+		if !ok {
+			return false, xsderrors.InternalInvariant("content model overlap names an element the analysis did not resolve", nil)
+		}
+		return accepted.accepts(name), nil
 	case particleWildcard:
 		wildcard, ok := wildcardByID(a.rt.Wildcards, particle.Wildcard)
-		return ok && wildcardAllowsNamespace(wildcard, name.namespace)
+		if !ok {
+			return false, xsderrors.InternalInvariant("content model overlap analysis references missing wildcard", nil)
+		}
+		return wildcardAllowsNamespace(wildcard, name.namespace), nil
 	case particleModel:
 	}
-	return false
+	return false, xsderrors.InternalInvariant("content model overlap names a model particle", nil)
 }
 
 func (a *contentModelAnalysis) wildcardOverlap(left, right contentParticle) (particleOverlap, bool, error) {
