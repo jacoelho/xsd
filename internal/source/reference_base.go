@@ -230,8 +230,8 @@ func uriResolveInvariant(err error) error {
 }
 
 func withoutFragment(uri string) string {
-	if withoutFragment, _, present := strings.Cut(uri, "#"); present {
-		return withoutFragment
+	if before, _, found := strings.Cut(uri, "#"); found {
+		return before
 	}
 	return uri
 }
