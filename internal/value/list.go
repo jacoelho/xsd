@@ -221,9 +221,7 @@ func (b *listValueBuilder) keyNamespaceOf(namespace string, id uint32) bool {
 }
 
 func (b *listValueBuilder) appendCanonical(text string) {
-	if b.canonical.Len() != 0 {
-		b.canonical.WriteByte(' ')
-	}
+	b.separateCanonical()
 	b.canonical.WriteString(text)
 }
 

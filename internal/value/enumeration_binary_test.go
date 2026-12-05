@@ -438,8 +438,8 @@ func TestBinaryValueCanonicalReadyFitsSupportedLayouts(t *testing.T) {
 	if unsafe.Sizeof(uintptr(0)) == 8 {
 		want = 24
 	}
-	if got := unsafe.Sizeof(binaryValue{}); got > want {
-		t.Fatalf("BinaryValue size = %d, want at most %d for pointer size %d", got, want, unsafe.Sizeof(uintptr(0)))
+	if got := unsafe.Sizeof(lexicalValue{}); got > want {
+		t.Fatalf("lexicalValue size = %d, want at most %d for pointer size %d", got, want, unsafe.Sizeof(uintptr(0)))
 	}
 	if unsafe.Sizeof(uintptr(0)) == 8 && unsafe.Sizeof(parsedValue{}) > 648 {
 		t.Fatalf("parsedValue size = %d, want at most 648 bytes", unsafe.Sizeof(parsedValue{}))
@@ -622,7 +622,7 @@ func TestBinaryParserRejectsMisplacedPaddingAndInvalidAlphabet(t *testing.T) {
 			if err == nil || err.Error() != "invalid base64Binary" {
 				t.Fatalf("input=%q needs=%d error = %v, want invalid base64Binary", input, needs, err)
 			}
-			if got != (binaryValue{}) {
+			if got != (lexicalValue{}) {
 				t.Fatalf("input=%q needs=%d value = %#v, want zero after failure", input, needs, got)
 			}
 		}
