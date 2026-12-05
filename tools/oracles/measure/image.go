@@ -26,11 +26,11 @@ const dockerForce = "--force"
 
 // printImage builds the image and prints its ID.
 func printImage(ctx context.Context) error {
-	inputs, err := readImageInputs(ctx, imageDir)
+	inputs, err := readImageInputs(ctx)
 	if err != nil {
 		return err
 	}
-	imageID, err := buildImage(ctx, imageDir, inputs)
+	imageID, err := buildImage(ctx, inputs)
 	if err != nil {
 		return err
 	}
@@ -45,15 +45,15 @@ type imageInput struct {
 	data []byte
 }
 
-// readImageInputs reads every file git tracks under dir except this command's
-// own directory, so untracked scratch files can neither change the digest nor
-// enter the image.
-func readImageInputs(ctx context.Context, dir string) ([]imageInput, error) {
-	out, err := exec.CommandContext(ctx, "git", "ls-files", "-z", "--", dir).Output() //nolint:gosec // dir is the fixed tools/oracles path.
+// readImageInputs reads every file git tracks under imageDir except this
+// command's own directory, so untracked scratch files can neither change the
+// digest nor enter the image.
+func readImageInputs(ctx context.Context) ([]imageInput, error) {
+	out, err := exec.CommandContext(ctx, "git", "ls-files", "-z", "--", imageDir).Output()
 	if err != nil {
-		return nil, fmt.Errorf("git ls-files %s: %w", dir, err)
+		return nil, fmt.Errorf("git ls-files %s: %w", imageDir, err)
 	}
-	own := dir + "/measure/"
+	own := imageDir + "/measure/"
 	var inputs []imageInput
 	for name := range strings.SplitSeq(strings.TrimSuffix(string(out), "\x00"), "\x00") {
 		if name == "" || strings.HasPrefix(name, own) {
@@ -97,8 +97,8 @@ const imageTag = "xsd-oracles:local"
 
 // buildImage builds the image from exactly inputs, sent as the build context
 // on standard input, tags it imageTag and returns its ID.
-func buildImage(ctx context.Context, dir string, inputs []imageInput) (string, error) {
-	buildCtx, err := buildContext(dir, inputs)
+func buildImage(ctx context.Context, inputs []imageInput) (string, error) {
+	buildCtx, err := buildContext(inputs)
 	if err != nil {
 		return "", err
 	}
@@ -118,15 +118,15 @@ func buildImage(ctx context.Context, dir string, inputs []imageInput) (string, e
 // executable so scripts run whatever their checkout mode.
 const contextFileMode = 0o755
 
-// buildContext returns a tar archive of inputs with paths relative to dir, the
-// build context docker reads from standard input.
-func buildContext(dir string, inputs []imageInput) ([]byte, error) {
+// buildContext returns a tar archive of inputs with paths relative to
+// imageDir, the build context docker reads from standard input.
+func buildContext(inputs []imageInput) ([]byte, error) {
 	var buf bytes.Buffer
 	tw := tar.NewWriter(&buf)
 	for _, in := range inputs {
-		name, ok := strings.CutPrefix(in.path, dir+"/")
+		name, ok := strings.CutPrefix(in.path, imageDir+"/")
 		if !ok {
-			return nil, fmt.Errorf("image input %s is outside %s", in.path, dir)
+			return nil, fmt.Errorf("image input %s is outside %s", in.path, imageDir)
 		}
 		if err := tw.WriteHeader(&tar.Header{Typeflag: tar.TypeReg, Name: name, Mode: contextFileMode, Size: int64(len(in.data))}); err != nil {
 			return nil, err
