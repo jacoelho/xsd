@@ -1732,6 +1732,13 @@ Every packet follows these design rules:
   false coupling; centralize duplicated policy and invariants.
 - Use one term per concept. Name modules for owned capabilities, not vague
   roles such as `manager`, `core`, `common`, `engine`, or `utils`.
+- Within a package, files are named for the capability or component they
+  own, never for a processing tier (parse, compile, audit, read). Every
+  function in a file serves that file's capability; a helper serving several
+  capabilities lives with the concept it operates on. A review finding on file
+  layout is a file whose declarations serve two capabilities under this axis,
+  or a file named for something it does not hold. Helper placement within a
+  capability and declaration order within a file are not findings.
 - Bound work, retained memory, queues, batches, recursion, retries,
   concurrency, and I/O at the admitting owner. Caches and projections remain
   reproducible from an explicit source and have bounded retention.
@@ -3542,6 +3549,16 @@ condition on a job or step and no path filter on a trigger.
 - A universal low cognitive-complexity limit was rejected because it fragments
   cohesive parsers, state machines, and invariant audits; the configured
   `gocognit` limit flags exceptional review targets only.
+- Naming files by processing tier was rejected: it oscillates with the
+  component axis. b2f8bc107 grouped wildcard parsing by component, and a later
+  review proposed regrouping it by tier, so each pass would undo the last.
+- Placing a helper in the file of its only caller was rejected: measured, it
+  is wrong for most helpers. In `internal/xmlstream` 26 of 29 helpers called
+  from one other file were correctly placed by capability, and in
+  `internal/value` at least 7 of 12 were.
+- A test-enforced table from each file to its capability was rejected: its
+  upkeep costs more than the misplacements it prevents. The file-placement
+  rule is not mechanically checkable; review applies it at file level only.
 - Linter import rules for one package were rejected because
   `tests/phase_import_graph_test.go` holds a row for every package and fails on
   a package without one. A lint rule beside a row would restate the row or an

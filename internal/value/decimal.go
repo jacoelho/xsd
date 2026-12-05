@@ -226,13 +226,6 @@ func compareDecimalFractionValues(a, b decimalValue) int {
 	return compareFraction(a.text[a.fracStart:a.fracTrimEnd], b.text[b.fracStart:b.fracTrimEnd])
 }
 
-func checkedUint32(n int, exceeded error) (uint32, error) {
-	if n < 0 || uint64(n) > uint64(^uint32(0)) {
-		return 0, exceeded
-	}
-	return uint32(n), nil
-}
-
 // compareFraction orders the fraction digits of decimal, temporal and duration
 // values; compareDecimalFractionText applies the same order to borrowed
 // decimal text. Fractions are normalized without trailing zeroes, and empty

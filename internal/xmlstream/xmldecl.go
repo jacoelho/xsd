@@ -111,6 +111,47 @@ func (p *parser) readXMLDeclContent() error {
 	return validateXMLDeclContent(p.directive)
 }
 
+func (p *parser) readPIContent(dst []byte) ([]byte, error) {
+	pendingQuestion := false
+	for {
+		done, err := p.readPIContentByte(&dst, &pendingQuestion)
+		if err != nil {
+			return nil, err
+		}
+		if done {
+			if err := validateXMLChars(dst); err != nil {
+				return nil, err
+			}
+			return dst, nil
+		}
+	}
+}
+
+func (p *parser) readPIContentByte(dst *[]byte, pendingQuestion *bool) (bool, error) {
+	b, err := p.br.readByte()
+	if err != nil {
+		return false, streamSyntaxError("unexpected EOF", err)
+	}
+	if *pendingQuestion {
+		if b == '>' {
+			return true, nil
+		}
+		if err := p.appendTokenByte(dst, '?'); err != nil {
+			return false, err
+		}
+		*pendingQuestion = false
+	}
+	switch b {
+	case '?':
+		*pendingQuestion = true
+		return false, nil
+	case '\r':
+		return false, p.appendNormalizedLineFeed(dst)
+	default:
+		return false, p.appendTokenByte(dst, b)
+	}
+}
+
 var errInvalidXMLDeclaration = errors.New("invalid XML declaration")
 
 // validateXMLDeclContent validates the content inside an XML declaration.

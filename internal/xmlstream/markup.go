@@ -119,6 +119,19 @@ func (p *parser) readDirectivePrefix() error {
 	return nil
 }
 
+func (p *parser) expectString(s string) error {
+	for i := range len(s) {
+		b, err := p.br.readByte()
+		if err != nil {
+			return streamSyntaxError("unexpected EOF", err)
+		}
+		if b != s[i] {
+			return errInvalidMarkupDeclaration
+		}
+	}
+	return nil
+}
+
 var doctypeDirective = []byte("DOCTYPE")
 
 var (

@@ -240,19 +240,6 @@ func (p *parser) pos() (line, column int) {
 	return p.br.pos()
 }
 
-func (p *parser) expectString(s string) error {
-	for i := range len(s) {
-		b, err := p.br.readByte()
-		if err != nil {
-			return streamSyntaxError("unexpected EOF", err)
-		}
-		if b != s[i] {
-			return errInvalidMarkupDeclaration
-		}
-	}
-	return nil
-}
-
 func streamSyntaxError(msg string, err error) error {
 	if IsEOF(err) {
 		return errors.New(msg)
