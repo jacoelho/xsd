@@ -6,117 +6,6 @@ import (
 	"unicode/utf8"
 )
 
-// linearPattern matches a concatenation of character sets and their repeats
-// that Compile builds no table for, by run lengths.
-//
-// A fixed pattern (every atom has equal minimum and maximum counts) is matched
-// by one cursor over the atom sets; repetition counts never expand into
-// per-position instructions.
-type linearPattern struct {
-	atoms []linearAtom
-	// ascii holds the ASCII members of each atom's set, one entry per atom.
-	// It is nil when every set is one range, which a comparison tests.
-	ascii []asciiSet
-	fixed bool
-}
-
-// asciiSet holds the members of a set below utf8.RuneSelf, one bit each.
-type asciiSet [2]uint64
-
-func newASCIISet(set rangeSet) asciiSet {
-	var members asciiSet
-	for _, current := range set.ranges {
-		if current.lo >= utf8.RuneSelf {
-			break
-		}
-		for r := current.lo; r <= min(current.hi, utf8.RuneSelf-1); r++ {
-			members[r>>6] |= 1 << (r & 63)
-		}
-	}
-	return members
-}
-
-// has reports whether r is a member. It requires isASCII(r); masking the word
-// index spares the bounds check that requirement makes redundant.
-func (s *asciiSet) has(r rune) bool {
-	return s[r>>6&1]>>(r&63)&1 != 0
-}
-
-func isASCII(r rune) bool {
-	return uint32(r) < utf8.RuneSelf //nolint:gosec // A negative rune converts above utf8.RuneSelf, so it is not ASCII.
-}
-
-// multiRangeSet tests membership of a set that is not one range: an ASCII
-// rune by its bit, any other by searching the ranges. Each loop over runes
-// spells the test out, because one method holding both branches exceeds the
-// compiler's inlining budget and would cost a call per rune.
-//
-// Rejected: the bits inside linearAtom, because an atom of one range, which a
-// comparison tests, would retain bits it never reads; inside rangeSet, because every NFA instruction
-// holds one and would grow by a third; built per match, because the work
-// charged per atom does not cover building them.
-type multiRangeSet struct {
-	ranges rangeSet
-	ascii  asciiSet
-}
-
-func (s *multiRangeSet) containsAll(runes []rune) bool {
-	for _, r := range runes {
-		var member bool
-		if isASCII(r) {
-			member = s.ascii.has(r)
-		} else {
-			member = s.ranges.contains(r)
-		}
-		if !member {
-			return false
-		}
-	}
-	return true
-}
-
-// newASCIISets returns the ASCII members of each atom's set, or nil when every
-// set is one range.
-func newASCIISets(atoms []linearAtom) []asciiSet {
-	multi := false
-	for _, atom := range atoms {
-		multi = multi || len(atom.set.ranges) != 1
-	}
-	if !multi {
-		return nil
-	}
-	sets := make([]asciiSet, len(atoms))
-	for index, atom := range atoms {
-		sets[index] = newASCIISet(atom.set)
-	}
-	return sets
-}
-
-// multiRange returns the set of atom index, which is not one range.
-func (p *linearPattern) multiRange(index int) multiRangeSet {
-	return multiRangeSet{ranges: p.atoms[index].set, ascii: p.ascii[index]}
-}
-
-type linearAtom struct {
-	set       rangeSet
-	min       uint64
-	max       uint64
-	unbounded bool
-}
-
-type linearRun struct {
-	start     int
-	end       int
-	minRepeat int
-	maxRepeat int
-	bounded   bool
-}
-
-const (
-	linearStackRunes  = 128
-	linearStackStates = 2 * (linearStackRunes + 1)
-)
-
 // linearAtoms returns the atoms of a pattern that is a concatenation of
 // character sets and their repeats. It reports false for any other pattern.
 // A repeat count has no bound here: the run-length matcher keeps one atom per
@@ -129,20 +18,11 @@ func linearAtoms(root *node) ([]linearAtom, bool) {
 	return collector.atoms, true
 }
 
-// newRunLengthPattern returns the matcher of atoms that are not a literal.
-// Compile calls it once it has selected the run-length matcher, so a pattern
-// that compiles to a table builds no ASCII sets.
-func newRunLengthPattern(atoms []linearAtom) *linearPattern {
-	return &linearPattern{atoms: atoms, fixed: linearFixed(atoms), ascii: newASCIISets(atoms)}
-}
-
-func linearFixed(atoms []linearAtom) bool {
-	for _, atom := range atoms {
-		if atom.unbounded || atom.min != atom.max {
-			return false
-		}
-	}
-	return true
+type linearAtom struct {
+	set       rangeSet
+	min       uint64
+	max       uint64
+	unbounded bool
 }
 
 type linearCollector struct {
@@ -202,6 +82,79 @@ func linearLiteral(atoms []linearAtom) (string, bool) {
 	return literal.String(), true
 }
 
+// newRunLengthPattern returns the matcher of atoms that are not a literal.
+// Compile calls it once it has selected the run-length matcher, so a pattern
+// that compiles to a table builds no ASCII sets.
+func newRunLengthPattern(atoms []linearAtom) *linearPattern {
+	return &linearPattern{atoms: atoms, fixed: linearFixed(atoms), ascii: newASCIISets(atoms)}
+}
+
+// linearPattern matches a concatenation of character sets and their repeats
+// that Compile builds no table for, by run lengths.
+//
+// A fixed pattern (every atom has equal minimum and maximum counts) is matched
+// by one cursor over the atom sets; repetition counts never expand into
+// per-position instructions.
+type linearPattern struct {
+	atoms []linearAtom
+	// ascii holds the ASCII members of each atom's set, one entry per atom.
+	// It is nil when every set is one range, which a comparison tests.
+	ascii []asciiSet
+	fixed bool
+}
+
+func linearFixed(atoms []linearAtom) bool {
+	for _, atom := range atoms {
+		if atom.unbounded || atom.min != atom.max {
+			return false
+		}
+	}
+	return true
+}
+
+// newASCIISets returns the ASCII members of each atom's set, or nil when every
+// set is one range.
+func newASCIISets(atoms []linearAtom) []asciiSet {
+	multi := false
+	for _, atom := range atoms {
+		multi = multi || len(atom.set.ranges) != 1
+	}
+	if !multi {
+		return nil
+	}
+	sets := make([]asciiSet, len(atoms))
+	for index, atom := range atoms {
+		sets[index] = newASCIISet(atom.set)
+	}
+	return sets
+}
+
+// asciiSet holds the members of a set below utf8.RuneSelf, one bit each.
+type asciiSet [2]uint64
+
+func newASCIISet(set rangeSet) asciiSet {
+	var members asciiSet
+	for _, current := range set.ranges {
+		if current.lo >= utf8.RuneSelf {
+			break
+		}
+		for r := current.lo; r <= min(current.hi, utf8.RuneSelf-1); r++ {
+			members[r>>6] |= 1 << (r & 63)
+		}
+	}
+	return members
+}
+
+// has reports whether r is a member. It requires isASCII(r); masking the word
+// index spares the bounds check that requirement makes redundant.
+func (s *asciiSet) has(r rune) bool {
+	return s[r>>6&1]>>(r&63)&1 != 0
+}
+
+func isASCII(r rune) bool {
+	return uint32(r) < utf8.RuneSelf //nolint:gosec // A negative rune converts above utf8.RuneSelf, so it is not ASCII.
+}
+
 // matchString and matchBytes run with budget already charged for the input
 // bytes; they charge the per-row work of the dynamic program on top of it.
 func (p *linearPattern) matchString(input string, budget *matchBudget, scratch *Scratch) (bool, error) {
@@ -219,6 +172,11 @@ func (p *linearPattern) matchBytes(input []byte, budget *matchBudget, scratch *S
 	runes := scratch.linear.decodeBytes(input)
 	return p.matchPreparedRunes(runes, budget, scratch.linear.rows(len(runes)))
 }
+
+const (
+	linearStackRunes  = 128
+	linearStackStates = 2 * (linearStackRunes + 1)
+)
 
 // linearInput is the runtime-tagged string/byte carrier for the linear
 // matcher's path that decodes onto the stack. Rejected: extending it to all regex loops,
@@ -276,6 +234,22 @@ func (s *linearScratch) reset(maxRetainedRunes int) {
 	s.states = resetRetained(s.states, retainedStateLimit(maxRetainedRunes))
 }
 
+func resetRetained[T any](values []T, maxCapacity int) []T {
+	if cap(values) > maxCapacity {
+		return nil
+	}
+	return values[:0]
+}
+
+// retainedStateLimit returns the size of the two rows of maxRetainedRunes
+// runes. It saturates, so a bound too large to double keeps every row.
+func retainedStateLimit(maxRetainedRunes int) int {
+	if maxRetainedRunes > (math.MaxInt-2)/2 {
+		return math.MaxInt
+	}
+	return 2 * (maxRetainedRunes + 1)
+}
+
 func (s *linearScratch) decodeString(input string) []rune {
 	runes := s.runes[:0]
 	for offset := 0; offset < len(input); {
@@ -303,6 +277,16 @@ func (s *linearScratch) decodeBytes(input []byte) []rune {
 func (s *linearScratch) rows(runeCount int) []bool {
 	s.states = prepareLinearStates(runeCount, s.states)
 	return s.states
+}
+
+// prepareLinearStates sizes the two dynamic-programming rows. The row size is
+// bounded by the input length, which the caller has already charged.
+func prepareLinearStates(runeCount int, states []bool) []bool {
+	size := 2 * (runeCount + 1)
+	if cap(states) < size {
+		return make([]bool, size)
+	}
+	return states[:size]
 }
 
 func (p *linearPattern) matchPreparedRunes(runes []rune, budget *matchBudget, states []bool) (bool, error) {
@@ -360,20 +344,44 @@ func (p *linearPattern) allInSet(index int, runes []rune) bool {
 	return true
 }
 
+// multiRange returns the set of atom index, which is not one range.
+func (p *linearPattern) multiRange(index int) multiRangeSet {
+	return multiRangeSet{ranges: p.atoms[index].set, ascii: p.ascii[index]}
+}
+
+// multiRangeSet tests membership of a set that is not one range: an ASCII
+// rune by its bit, any other by searching the ranges. Each loop over runes
+// spells the test out, because one method holding both branches exceeds the
+// compiler's inlining budget and would cost a call per rune.
+//
+// Rejected: the bits inside linearAtom, because an atom of one range, which a
+// comparison tests, would retain bits it never reads; inside rangeSet, because every NFA instruction
+// holds one and would grow by a third; built per match, because the work
+// charged per atom does not cover building them.
+type multiRangeSet struct {
+	ranges rangeSet
+	ascii  asciiSet
+}
+
+func (s *multiRangeSet) containsAll(runes []rune) bool {
+	for _, r := range runes {
+		var member bool
+		if isASCII(r) {
+			member = s.ascii.has(r)
+		} else {
+			member = s.ranges.contains(r)
+		}
+		if !member {
+			return false
+		}
+	}
+	return true
+}
+
 type linearMatchState struct {
 	budget *matchBudget
 	prev   []bool
 	next   []bool
-}
-
-// prepareLinearStates sizes the two dynamic-programming rows. The row size is
-// bounded by the input length, which the caller has already charged.
-func prepareLinearStates(runeCount int, states []bool) []bool {
-	size := 2 * (runeCount + 1)
-	if cap(states) < size {
-		return make([]bool, size)
-	}
-	return states[:size]
 }
 
 func (s *linearMatchState) advance(p *linearPattern, index int, runes []rune, rowSize int) error {
@@ -467,6 +475,14 @@ func markMultiRangeRuns(runes []rune, prev, next []bool, set multiRangeSet, minR
 		run.end = len(runes)
 		markLinearRun(prev, next, run)
 	}
+}
+
+type linearRun struct {
+	start     int
+	end       int
+	minRepeat int
+	maxRepeat int
+	bounded   bool
 }
 
 func markLinearRun(prev, next []bool, run linearRun) {

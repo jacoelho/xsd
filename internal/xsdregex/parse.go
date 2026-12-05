@@ -52,44 +52,6 @@ func newParser(source []rune, limits compileLimits) parser {
 	return parser{source: source, limits: limits, sets: buildBudget{remaining: limits.setSteps}}
 }
 
-const simpleSetCacheCapacity = 10 // d, D, s, S, w, W, i, I, c, and C.
-
-// escapeSetCapacity is the most distinct sets the multi-character escapes of
-// one parse name: every key of its two caches.
-func escapeSetCapacity() int {
-	return simpleSetCacheCapacity + categorySetCacheCapacity()
-}
-
-// namedCategorySet accepts the closed category and block catalogs. Both p/P
-// polarities are cached, so this is the exact maximum number of valid keys.
-func categorySetCacheCapacity() int {
-	return 2 * (len(generalCategories) + len(xsdBlocks))
-}
-
-type categoryCacheKey struct {
-	name string
-	kind rune
-}
-
-type categorySetCache struct {
-	values map[categoryCacheKey]rangeSet
-}
-
-func (c *categorySetCache) lookup(kind rune, name string) (rangeSet, bool) {
-	if c.values == nil {
-		return rangeSet{}, false
-	}
-	set, ok := c.values[categoryCacheKey{kind: kind, name: name}]
-	return set, ok
-}
-
-func (c *categorySetCache) store(kind rune, name string, set rangeSet) {
-	if c.values == nil {
-		c.values = make(map[categoryCacheKey]rangeSet, categorySetCacheCapacity())
-	}
-	c.values[categoryCacheKey{kind: kind, name: name}] = set
-}
-
 func (p *parser) parse() (*node, error) {
 	root, err := p.parseRegexp(0)
 	if err != nil {
@@ -456,6 +418,45 @@ func namedCategorySet(name string) (rangeSet, bool) {
 	}
 	set, ok := generalCategories[name]
 	return set, ok
+}
+
+const simpleSetCacheCapacity = 10 // d, D, s, S, w, W, i, I, c, and C.
+
+type categoryCacheKey struct {
+	name string
+	kind rune
+}
+
+type categorySetCache struct {
+	values map[categoryCacheKey]rangeSet
+}
+
+func (c *categorySetCache) lookup(kind rune, name string) (rangeSet, bool) {
+	if c.values == nil {
+		return rangeSet{}, false
+	}
+	set, ok := c.values[categoryCacheKey{kind: kind, name: name}]
+	return set, ok
+}
+
+func (c *categorySetCache) store(kind rune, name string, set rangeSet) {
+	if c.values == nil {
+		c.values = make(map[categoryCacheKey]rangeSet, categorySetCacheCapacity())
+	}
+	c.values[categoryCacheKey{kind: kind, name: name}] = set
+}
+
+// categorySetCacheCapacity is the number of keys the category cache can hold:
+// namedCategorySet accepts only the closed category and block catalogs, each
+// cached under both the p and the P polarity.
+func categorySetCacheCapacity() int {
+	return 2 * (len(generalCategories) + len(xsdBlocks))
+}
+
+// escapeSetCapacity is the most distinct sets the multi-character escapes of
+// one parse name: every key of its two caches.
+func escapeSetCapacity() int {
+	return simpleSetCacheCapacity + categorySetCacheCapacity()
 }
 
 func (p *parser) parseClass() (rangeSet, error) {

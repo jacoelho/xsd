@@ -67,6 +67,8 @@ type nfaRunner struct {
 	bitset  bool
 }
 
+const countedPopCost = 2
+
 func newRunner(pattern *Pattern, budget *matchBudget, threads *nfaScratch) (nfaRunner, error) {
 	if len(pattern.states) == 0 || pattern.start < 0 || pattern.start >= len(pattern.states) {
 		return nfaRunner{}, &patternError{kind: errorInternal, offset: -1, what: "invalid compiled pattern"}
@@ -89,16 +91,6 @@ func newRunner(pattern *Pattern, budget *matchBudget, threads *nfaScratch) (nfaR
 	return runner, nil
 }
 
-// sizeMarkers reslices markers to n slots, keeping the backing array when it
-// is large enough. Slots past the old length hold markers below the current
-// generation, because nfaScratch clears to capacity.
-func sizeMarkers[T any](markers []T, n int) []T {
-	if cap(markers) >= n {
-		return markers[:n]
-	}
-	return make([]T, n)
-}
-
 func (r *nfaRunner) addClosure(start thread) error {
 	if int(start.pc) >= len(r.pattern.states) {
 		return &patternError{kind: errorInternal, offset: -1, what: invalidTransitionError}
@@ -109,6 +101,8 @@ func (r *nfaRunner) addClosure(start thread) error {
 	r.threads.push(start)
 	return r.drainClosure()
 }
+
+const invalidTransitionError = "invalid NFA transition"
 
 func (r *nfaRunner) drainClosure() error {
 	for current, ok := r.threads.pop(); ok; current, ok = r.threads.pop() {
@@ -130,10 +124,6 @@ func (r *nfaRunner) drainClosure() error {
 	}
 	return nil
 }
-
-const invalidTransitionError = "invalid NFA transition"
-
-const countedPopCost = 2
 
 // claimCounted marks the thread visited in this generation and reports whether the
 // closure walk should expand it: it was not visited before and no smaller
@@ -361,6 +351,16 @@ func (s *nfaScratch) prepare(pattern *Pattern) {
 	}
 	s.next = s.next[:0]
 	s.stack = s.stack[:0]
+}
+
+// sizeMarkers reslices markers to n slots, keeping the backing array when it
+// is large enough. Slots past the old length hold markers below the current
+// generation, because nfaScratch clears to capacity.
+func sizeMarkers[T any](markers []T, n int) []T {
+	if cap(markers) >= n {
+		return markers[:n]
+	}
+	return make([]T, n)
 }
 
 // begin starts a closure generation, in which no slot is visited.

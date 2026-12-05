@@ -22,7 +22,7 @@ func Resolve(base, ref Reference) (Reference, error) {
 	b := base.Parts()
 	r := ref.Parts()
 	if isSameDocumentReference(r) {
-		return resolveSameDocumentReference(base, r)
+		return resolveSameDocumentReference(base, b, r)
 	}
 	if r.HasScheme {
 		return ref, nil
@@ -68,12 +68,10 @@ func isSameDocumentReference(c Parts) bool {
 	return c.Path == "" && !c.HasScheme && !c.HasAuthority && !c.HasQuery
 }
 
-func resolveSameDocumentReference(base Reference, ref Parts) (Reference, error) {
-	without := base.WithoutFragment()
+func resolveSameDocumentReference(base Reference, b, ref Parts) (Reference, error) {
 	if !ref.HasFragment {
-		return without, nil
+		return base.WithoutFragment(), nil
 	}
-	b := base.Parts()
 	return compose(Parts{
 		Scheme: b.Scheme, Authority: b.Authority, Path: b.Path, Query: b.Query,
 		Fragment: ref.Fragment, HasScheme: b.HasScheme, HasAuthority: b.HasAuthority,
@@ -85,7 +83,10 @@ func compose(c Parts) (Reference, error) {
 	return Parse(spell(c, ""))
 }
 
-// spell spells c with dir written before its path.
+// spell spells c with dir written before its path, allocating the text once.
+// spellMerged repeats the component spelling over bytes, because removing dot
+// segments needs a buffer it can cut; spelling through such a buffer here
+// would allocate the text twice (TestResolveAllocatesInProportionToItsText).
 func spell(c Parts, dir string) string {
 	var out strings.Builder
 	out.Grow(spelledLen(c) + len(dir))

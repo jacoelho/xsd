@@ -37,6 +37,19 @@ type repeatPlan struct {
 	unrolled uint64
 }
 
+// newRepeatPlan plans the repeats under root. nodes sizes lengths, which holds
+// one entry per node under root; the parser's node count is at least that.
+func newRepeatPlan(root *node, nodes uint64) repeatPlan {
+	plan := repeatPlan{lengths: make(map[*node]matchLength, nodes)}
+	plan.measure(root)
+	cost := plan.visit(root, entryFixed)
+	plan.unrolled = saturatingAdd(cost.unrolled, 1)
+	if plan.unrolled <= compactStateLimit {
+		clear(plan.counted)
+	}
+	return plan
+}
+
 type matchLength struct {
 	min, max  uint64
 	unbounded bool
@@ -92,6 +105,14 @@ func (p *repeatPlan) measureAlt(children []*node) matchLength {
 	return total
 }
 
+// entryPosition says whether a node always starts at the same input position.
+type entryPosition uint8
+
+const (
+	entryVaries entryPosition = iota
+	entryFixed
+)
+
 type planCost struct {
 	unrolled uint64
 	planned  uint64
@@ -100,27 +121,6 @@ type planCost struct {
 func (c planCost) add(other planCost) planCost {
 	return planCost{unrolled: saturatingAdd(c.unrolled, other.unrolled), planned: saturatingAdd(c.planned, other.planned)}
 }
-
-// newRepeatPlan plans the repeats under root. nodes sizes lengths, which holds
-// one entry per node under root; the parser's node count is at least that.
-func newRepeatPlan(root *node, nodes uint64) repeatPlan {
-	plan := repeatPlan{lengths: make(map[*node]matchLength, nodes)}
-	plan.measure(root)
-	cost := plan.visit(root, entryFixed)
-	plan.unrolled = saturatingAdd(cost.unrolled, 1)
-	if plan.unrolled <= compactStateLimit {
-		clear(plan.counted)
-	}
-	return plan
-}
-
-// entryPosition says whether a node always starts at the same input position.
-type entryPosition uint8
-
-const (
-	entryVaries entryPosition = iota
-	entryFixed
-)
 
 // Counters do not nest, so a counted repeat's body is charged unrolled.
 func (p *repeatPlan) visit(current *node, entry entryPosition) planCost {

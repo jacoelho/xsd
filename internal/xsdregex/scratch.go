@@ -1,7 +1,5 @@
 package xsdregex
 
-import "math"
-
 // Scratch owns the temporary storage used by one matcher. It may be reused
 // sequentially, but a Scratch value must not be shared by concurrent calls.
 // Pattern instances are immutable and can be matched concurrently when each
@@ -24,20 +22,4 @@ type Scratch struct {
 // appending). docs/RESOURCE_LIMITS.md publishes the bound.
 func (s *Scratch) Reset(maxRetainedRunes int) {
 	s.linear.reset(maxRetainedRunes)
-}
-
-func resetRetained[T any](values []T, maxCapacity int) []T {
-	if cap(values) > maxCapacity {
-		return nil
-	}
-	return values[:0]
-}
-
-// retainedStateLimit returns the size of the two rows of maxRetainedRunes
-// runes. It saturates, so a bound too large to double keeps every row.
-func retainedStateLimit(maxRetainedRunes int) int {
-	if maxRetainedRunes > (math.MaxInt-2)/2 {
-		return math.MaxInt
-	}
-	return 2 * (maxRetainedRunes + 1)
 }
