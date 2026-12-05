@@ -2,8 +2,6 @@ package value
 
 import (
 	"strings"
-
-	"github.com/jacoelho/xsd/internal/xsdregex"
 )
 
 // TypeID indexes a simple type in a Program. IDs are stable within one
@@ -206,11 +204,6 @@ type Resolver struct {
 	QName    QNameResolver
 	Notation func(name ExpandedName) bool
 }
-
-// Scratch is caller-owned reusable matcher state. It may be reused
-// sequentially, but not concurrently, across Validate calls. Every evaluation
-// requires one; its zero value is ready to use.
-type Scratch = xsdregex.Scratch
 
 // PatternAccount is caller-owned pattern work shared by many top-level
 // evaluations. Program.Validate mutates it through the pointer in

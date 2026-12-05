@@ -2,17 +2,9 @@ package value
 
 import (
 	"fmt"
-	"iter"
 	"slices"
 	"unsafe"
-
-	"github.com/jacoelho/xsd/internal/xsdregex"
 )
-
-// Pattern is the compiled XSD regular-expression implementation. Syntax and
-// matching resource policy belong to internal/xsdregex; value owns only facet
-// grouping and inheritance.
-type Pattern = xsdregex.Pattern
 
 // EnumerationLiteral is an enumeration facet value that a Builder admitted
 // against a restriction base (Builder.AdmitEnumeration). Only Complete of a
@@ -1044,40 +1036,6 @@ const (
 	patternGroupBytes     = uint64(unsafe.Sizeof(patternGroup{}))
 	patternReferenceBytes = uint64(unsafe.Sizeof((*Pattern)(nil)))
 )
-
-// patternGroup is one group of alternative patterns that a value must match
-// and the group before it: a restriction adds its group to its base's by
-// naming them, so every type derived from a base shares the base's groups. A
-// type declares at most one group (FacetSpec.Patterns), so a type's groups
-// number at most the user types on its base chain. A group is not written
-// once a type holds it.
-type patternGroup struct {
-	inherited    *patternGroup
-	alternatives []*Pattern
-}
-
-// restrictedBy returns the groups ending at g followed by the group of
-// alternatives a restriction declares, or g when it declares none. The group
-// holds a copy of alternatives without spare capacity.
-func (g *patternGroup) restrictedBy(alternatives []*Pattern) *patternGroup {
-	if len(alternatives) == 0 {
-		return g
-	}
-	group := &patternGroup{inherited: g, alternatives: make([]*Pattern, len(alternatives))}
-	copy(group.alternatives, alternatives)
-	return group
-}
-
-// baseFirst yields the alternatives of each group ending at g in the order a
-// value is matched against them: a base's groups before those a restriction
-// adds.
-func (g *patternGroup) baseFirst() iter.Seq[[]*Pattern] {
-	return func(yield func([]*Pattern) bool) { g.yieldBaseFirst(yield) }
-}
-
-func (g *patternGroup) yieldBaseFirst(yield func([]*Pattern) bool) bool {
-	return g == nil || g.inherited.yieldBaseFirst(yield) && yield(g.alternatives)
-}
 
 func overrideCardinality(base, own CardinalityFacet) CardinalityFacet {
 	if own.Present {
