@@ -3577,6 +3577,11 @@ condition on a job or step and no path filter on a trigger.
   wrapper that translates a conversion, location or error is a boundary. The
   finding is the forwarder shape, which `tests/forwarding_functions_test.go`
   rejects whatever the number of callers.
+- A comment line width was rejected as a review finding and as a lint
+  (`lll`): gofmt owns Go formatting and sets no width, and the option doc
+  comments of `compile.go` and `session.go` keep one sentence per line beside
+  their `docs/RESOURCE_LIMITS.md` link, which a width would split. Rewrapping
+  a comment the change does not otherwise touch is not a finding.
 - `default-signifies-exhaustive: true` for `exhaustive` was rejected because
   a default arm would then hide a new kind from every switch that has one.
 - Naming files by processing tier was rejected: it oscillates with the
