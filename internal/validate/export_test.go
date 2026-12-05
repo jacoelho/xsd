@@ -105,11 +105,10 @@ func (r *IdentityRecorderForTest) RecordIdentityValue(v value.Value, line, col i
 }
 
 // testIdentityLimits admits everything the identity unit tests build.
-var testIdentityLimits = identityLimits{entries: defaultMaxIdentityEntries, tupleBytes: defaultMaxIdentityTupleBytes}
+var testIdentityLimits = identityLimits{entries: defaultMaxIdentityEntries, tupleBytes: defaultMaxIdentityTupleBytes, scopes: defaultMaxIdentityScopes}
 
 func newIdentityEvaluationForTest(rt *schema.Schema) identityEvaluation {
 	evaluation := newIdentityEvaluation(rt)
 	evaluation.limits = testIdentityLimits
-	evaluation.maxScopes = defaultMaxIdentityScopes
 	return evaluation
 }

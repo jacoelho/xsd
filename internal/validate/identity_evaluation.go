@@ -62,7 +62,6 @@ type identityEvaluation struct {
 	// generation outlives a document so a target borrowed before a reset or
 	// discard never matches a later one.
 	generation         uint64
-	maxScopes          int
 	constraintsEnabled bool
 }
 
@@ -125,7 +124,7 @@ func (e *identityEvaluation) startElement(in identityElementStart) error {
 	}
 	depth := len(e.path)
 	scopesBefore := len(e.scopes)
-	if err := e.startElementScope(in.context, e.rt, in.element, depth, e.maxScopes); err != nil {
+	if err := e.startElementScope(in.context, e.rt, in.element, depth, e.limits.scopes); err != nil {
 		return err
 	}
 	selfHits := e.selectorHits[:0]

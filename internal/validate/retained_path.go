@@ -460,20 +460,17 @@ func (s *documentPathStore) truncateNamespaces(length int) {
 }
 
 func (s *documentPathStore) reset(maxRetainedCap int) {
-	oversizedNamespaces := cap(s.namespaces) > maxRetainedCap
 	if cap(s.nodes) > maxRetainedCap {
 		s.nodes = nil
 	} else {
 		s.truncate(0)
 	}
-	if oversizedNamespaces {
+	// The scratch map holds at most one entry for each namespace of a suffix.
+	if cap(s.namespaces) > maxRetainedCap {
 		s.namespaces = nil
-	} else {
-		s.truncateNamespaces(0)
-	}
-	if oversizedNamespaces {
 		s.namespaceScratch = nil
 	} else {
+		s.truncateNamespaces(0)
 		clear(s.namespaceScratch)
 	}
 	if cap(s.expanded) > maxRetainedCap {
