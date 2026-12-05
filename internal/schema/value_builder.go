@@ -17,7 +17,7 @@ func newSchemaValueBuilder(limits compileLimits) *value.Builder {
 	// intrinsic types, including the anonymous XSI list, do not consume that
 	// source-node allowance.
 	maxTypes := uint64(builtinSchemaSimpleTypeCount)
-	maxTypes = addBounded(maxTypes, nonNegativeLimit(limits.MaxSchemaInstantiatedNodes))
+	maxTypes = addBounded(maxTypes, limitBound(limits.MaxSchemaInstantiatedNodes))
 	maxTypes = min(maxTypes, uint64(^uint32(0)))
 
 	// A value dependency chain is bounded by the compiler's component-depth
@@ -38,8 +38,8 @@ func newSchemaValueBuilder(limits compileLimits) *value.Builder {
 }
 
 func valueEvalWorkBound(limits compileLimits) uint64 {
-	input := uint64(max(0, limits.MaxSchemaTokenBytes)) + 1
-	types := addBounded(uint64(builtinSchemaSimpleTypeCount), nonNegativeLimit(limits.MaxSchemaInstantiatedNodes))
+	input := limitBound(limits.MaxSchemaTokenBytes) + 1
+	types := addBounded(uint64(builtinSchemaSimpleTypeCount), limitBound(limits.MaxSchemaInstantiatedNodes))
 	return multiplyBounded(input, types)
 }
 
@@ -60,8 +60,8 @@ func valueStorageBound(limits compileLimits) uint64 {
 	// node term covers the records and slice metadata. Checked arithmetic
 	// keeps the bound itself from becoming an accidental overflow.
 	const perNode = uint64(1024)
-	nodes := nonNegativeLimit(limits.MaxSchemaInstantiatedNodes)
-	sourceBytes := uint64(max(0, limits.MaxSchemaTotalBytes))
+	nodes := limitBound(limits.MaxSchemaInstantiatedNodes)
+	sourceBytes := limitBound(limits.MaxSchemaTotalBytes)
 	bound := addBounded(multiplyBounded(sourceBytes, 2), multiplyBounded(nodes, perNode))
 	if bound < uint64(builtinSchemaSimpleTypeCount)+1 {
 		return uint64(builtinSchemaSimpleTypeCount) + 1
@@ -69,11 +69,8 @@ func valueStorageBound(limits compileLimits) uint64 {
 	return bound
 }
 
-func nonNegativeLimit(limit int) uint64 {
-	if limit < 0 {
-		return 0
-	}
-	// normalizeOptions rejects negative limits before this helper is reached.
+// limitBound returns limit, a normalized limit, as a bound.
+func limitBound[L int | int64](limit L) uint64 {
 	return uint64(limit)
 }
 

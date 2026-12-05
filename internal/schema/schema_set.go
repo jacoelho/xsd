@@ -532,8 +532,8 @@ const referenceTextBytesPerReference = 4096
 // referenceTextBound is the reference text budget of one compilation; see
 // docs/RESOURCE_LIMITS.md.
 func referenceTextBound(limits compileLimits) uint64 {
-	perReference := multiplyBounded(nonNegativeLimit(limits.MaxSchemaReferences), referenceTextBytesPerReference)
-	return addBounded(uint64(max(0, limits.MaxSchemaTotalBytes)), perReference)
+	perReference := multiplyBounded(limitBound(limits.MaxSchemaReferences), referenceTextBytesPerReference)
+	return addBounded(limitBound(limits.MaxSchemaTotalBytes), perReference)
 }
 
 // chargeReferenceText charges one composition of reference with base before it
