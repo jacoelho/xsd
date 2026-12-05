@@ -5,33 +5,241 @@ import (
 	"slices"
 
 	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/xsderrors"
 )
 
-// noIdentitySelection ends a chain of pending selections.
-const noIdentitySelection int32 = -1
+type identitySelectorHit struct {
+	scope      int
+	order      int
+	constraint schema.IdentityConstraintID
+	activity   identityActivityIndex
+}
+
+// advanceIdentitySelectors starts a selection for each of hits, the self hits
+// of a scope the element opens, and for each selector branch the element's
+// name selects from an open scope. hits is the storage of selectorHits.
+func (e *identityEvaluation) advanceIdentitySelectors(ctx startContext, hits []identitySelectorHit) error {
+	if len(e.scopes) == 0 || len(e.path) == 0 {
+		return nil
+	}
+	depth := len(e.path)
+	name := e.path[len(e.path)-1]
+	q, known := name.QName()
+	if known {
+		hits = e.appendIdentitySelectorHits(hits, e.dispatch.SelectorExact(q), depth)
+	}
+	hits = e.appendIdentitySelectorHits(hits, e.dispatch.SelectorNamespace(q), depth)
+	hits = e.appendIdentitySelectorHits(hits, e.dispatch.SelectorAny(), depth)
+	err := e.startSelectorHits(ctx, hits, depth)
+	e.selectorHits = hits[:0]
+	return err
+}
+
+func (e *identityEvaluation) startSelectorHits(ctx startContext, hits []identitySelectorHit, depth int) error {
+	if len(hits) > 1 {
+		sortIdentitySelectorHits(hits)
+	}
+	for index, hit := range hits {
+		if index != 0 && hits[index-1].scope == hit.scope && hits[index-1].constraint == hit.constraint {
+			continue
+		}
+		if err := e.startIdentitySelectorHit(ctx, hit, depth); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func sortIdentitySelectorHits(hits []identitySelectorHit) {
+	slices.SortStableFunc(hits, func(a, b identitySelectorHit) int {
+		if a.scope < b.scope {
+			return -1
+		}
+		if a.scope > b.scope {
+			return 1
+		}
+		if a.order < b.order {
+			return -1
+		}
+		if a.order > b.order {
+			return 1
+		}
+		return 0
+	})
+}
+
+func (e *identityEvaluation) startIdentitySelectorHit(ctx startContext, hit identitySelectorHit, depth int) error {
+	program, ok := e.dispatch.Program(hit.constraint)
+	if !ok {
+		return xsderrors.InternalInvariant("identity field count metadata is invalid", nil)
+	}
+	if err := e.startSelection(ctx, hit.scope, depth, hit.constraint, program.FieldCount(), e.limits.entries); err != nil {
+		return err
+	}
+	e.linkSelection(len(e.selections)-1, hit.activity)
+	return nil
+}
+
+func (e *identityEvaluation) appendIdentitySelectorHits(
+	hits []identitySelectorHit,
+	branches schema.IdentitySelectorDispatchReads,
+	depth int,
+) []identitySelectorHit {
+	for index := range branches.Len() {
+		branch, ok := branches.At(index)
+		if !ok {
+			continue
+		}
+		hits = e.appendSelectorBranchHits(hits, branch, depth)
+	}
+	return hits
+}
+
+func (e *identityEvaluation) appendSelectorBranchHits(
+	hits []identitySelectorHit,
+	branch schema.IdentitySelectorDispatchRead,
+	depth int,
+) []identitySelectorHit {
+	constraint := branch.Constraint()
+	activity, ok := e.activityByConstraint[constraint]
+	if !ok || len(e.activities[activity].scopes) == 0 {
+		return hits
+	}
+	path := branch.Path()
+	from, to := path.BaseDepths(e.path, depth)
+	if from == to {
+		return hits
+	}
+	return e.appendScopeHits(hits, activity, constraint, from, to)
+}
+
+// appendScopeHits adds a hit for each open scope of the constraint at a depth
+// in [from, to). The scopes of a constraint are one for each depth,
+// shallowest first, so at most one for each step of the selector path is
+// passed before the range.
+func (e *identityEvaluation) appendScopeHits(
+	hits []identitySelectorHit,
+	activity identityActivityIndex,
+	constraint schema.IdentityConstraintID,
+	from, to int,
+) []identitySelectorHit {
+	first := len(hits)
+	for _, active := range slices.Backward(e.activities[activity].scopes) {
+		if active.index < 0 || active.index >= len(e.scopes) {
+			continue
+		}
+		scopeDepth := e.scopes[active.index].depth
+		if scopeDepth < from {
+			break
+		}
+		if scopeDepth < to {
+			hits = append(hits, identitySelectorHit{activity: activity, scope: active.index, order: active.order, constraint: constraint})
+		}
+	}
+	slices.Reverse(hits[first:])
+	return hits
+}
+
+// attributeFieldName is what attribute field paths match in an attribute
+// name: its QName, which finds the tests of its namespace whether or not the
+// schema knows the name. It carries no rendering text, so field dispatch
+// reads no name.
+type attributeFieldName struct {
+	name  schema.QName
+	known bool
+}
+
+func attributeFieldNameOf(rn schema.RuntimeName) attributeFieldName {
+	q, known := rn.QName()
+	return attributeFieldName{name: q, known: known}
+}
+
+func (e *identityEvaluation) dispatchElementFieldMatches() []identityFieldMatch {
+	if len(e.path) == 0 {
+		return nil
+	}
+	matches := e.matches[:0]
+	pending := len(e.selections)
+	if pending == 0 {
+		e.matches = matches
+		return matches
+	}
+	depth := len(e.path)
+	name := e.path[depth-1]
+	matches = e.appendFieldMatches(matches, e.dispatch.ElementSelf(), 0, pending, depth)
+	q, known := name.QName()
+	if known {
+		matches = e.appendFieldMatches(matches, e.dispatch.ElementExact(q), 0, pending, depth)
+	}
+	matches = e.appendFieldMatches(matches, e.dispatch.ElementNamespace(q), 0, pending, depth)
+	matches = e.appendFieldMatches(matches, e.dispatch.ElementAny(), 0, pending, depth)
+	return e.collectedFieldMatches(matches)
+}
+
+func (e *identityEvaluation) dispatchAttributeFieldMatches(name attributeFieldName) []identityFieldMatch {
+	if len(e.path) == 0 || len(e.selections) == 0 {
+		return nil
+	}
+	depth := len(e.path)
+	// Selections are ordered by depth, so the schema-wide base-depth window is
+	// one contiguous run; an empty run reads no field path.
+	start, end := e.selectionWindow(e.dispatch.AttributeFieldBaseDepths(depth))
+	matches := e.matches[:0]
+	if start == end {
+		e.matches = matches
+		return matches
+	}
+	if name.known {
+		matches = e.appendFieldMatches(matches, e.dispatch.AttributeExact(name.name), start, end, depth)
+	}
+	matches = e.appendFieldMatches(matches, e.dispatch.AttributeNamespace(name.name), start, end, depth)
+	matches = e.appendFieldMatches(matches, e.dispatch.AttributeAny(), start, end, depth)
+	return e.collectedFieldMatches(matches)
+}
+
+// awaitsAttributeFields reports whether a pending selection can take an
+// attribute of the current element in a field: whether the window that
+// dispatchAttributeFieldMatches reads holds a selection. A helper shared
+// with it would add a call to every attribute dispatch.
+func (e *identityEvaluation) awaitsAttributeFields() bool {
+	start, end := e.selectionWindow(e.dispatch.AttributeFieldBaseDepths(len(e.path)))
+	return start != end
+}
+
+func (e *identityEvaluation) collectedFieldMatches(matches []identityFieldMatch) []identityFieldMatch {
+	if len(matches) > 1 {
+		sortIdentityFieldMatches(matches)
+	}
+	e.clearIdentityFieldMatches(matches)
+	e.matches = matches
+	return matches
+}
+
+// sortIdentityFieldMatches orders matches by selection, then field, which is
+// the diagnostic precedence of field cardinality and value errors.
+func sortIdentityFieldMatches(matches []identityFieldMatch) {
+	slices.SortStableFunc(matches, func(a, b identityFieldMatch) int {
+		if a.selection < b.selection {
+			return -1
+		}
+		if a.selection > b.selection {
+			return 1
+		}
+		if a.field < b.field {
+			return -1
+		}
+		if a.field > b.field {
+			return 1
+		}
+		return 0
+	})
+}
 
 // selectionProbeFactor is how many field path candidates field dispatch reads
 // from the pending selections for each candidate a node's name selects before
 // it follows the paths instead. A path that matches reads the constraint map,
 // several times the cost of reading a candidate.
 const selectionProbeFactor = 8
-
-// identityConstraintActivity is the dispatch projection of one constraint:
-// its open scopes, shallowest first, and the chain of its pending selections.
-// Scope registration and selection start and finish are its only writers.
-type identityConstraintActivity struct {
-	scopes []identityActiveScope
-	// lastSelection indexes the constraint's last pending selection, or is
-	// noIdentitySelection. identitySelection.prevSame continues the chain.
-	lastSelection int32
-	// referringScopes counts the open scopes that declare a keyref whose
-	// refer is the constraint.
-	referringScopes int32
-}
-
-// identityActivityIndex indexes identityDocument.activities. A constraint has
-// at most one activity, so the indexes fit the width of its ID.
-type identityActivityIndex uint32
 
 // identityFieldMatchMarks deduplicates the matches of one value by field slot.
 // It is pointer-free, one bit per admitted field slot; a collection without
@@ -52,67 +260,6 @@ func (s *identityFieldMatchMarks) reset() {
 	// Reset also runs while unwinding a panic that interrupted collection.
 	clear(s.matched)
 	s.matched = resetRetainedValues(s.matched, (maxRetainedSliceCap+63)/64)
-}
-
-// reserveActivities creates the activity storage of a document, sized for
-// constraints, unless the document already has it.
-func (e *identityEvaluation) reserveActivities(constraints int) {
-	if e.activityByConstraint != nil {
-		return
-	}
-	e.activityByConstraint = make(map[schema.IdentityConstraintID]identityActivityIndex, constraints)
-	e.activities = slices.Grow(e.activities, constraints)
-}
-
-// constraintActivity returns the index of the activity of a constraint,
-// which it creates on first use in a document.
-func (e *identityEvaluation) constraintActivity(id schema.IdentityConstraintID) identityActivityIndex {
-	if index, ok := e.activityByConstraint[id]; ok {
-		return index
-	}
-	index := identityActivityIndex(len(e.activities)) //nolint:gosec // One activity for each constraint ID, a uint32.
-	e.activities = append(e.activities, identityConstraintActivity{lastSelection: noIdentitySelection})
-	e.activityByConstraint[id] = index
-	return index
-}
-
-// activeConstraint returns the activity of a constraint, valid until the
-// next constraintActivity call, or nil when the document has not used it.
-func (e *identityEvaluation) activeConstraint(id schema.IdentityConstraintID) *identityConstraintActivity {
-	index, ok := e.activityByConstraint[id]
-	if !ok {
-		return nil
-	}
-	return &e.activities[index]
-}
-
-// linkSelection appends the selection at index, the last one, to the chain
-// of its constraint.
-func (e *identityEvaluation) linkSelection(index int, activityIndex identityActivityIndex) {
-	sel := &e.selections[index]
-	activity := &e.activities[activityIndex]
-	sel.activity = activityIndex
-	sel.prevSame = activity.lastSelection
-	sel.prevShallower = noIdentitySelection
-	if prev := activity.lastSelection; prev != noIdentitySelection {
-		if e.selections[prev].depth < sel.depth {
-			sel.prevShallower = prev
-		} else {
-			sel.prevShallower = e.selections[prev].prevShallower
-		}
-	}
-	activity.lastSelection = int32(index) //nolint:gosec // startSelection keeps the selections within maxIdentityEntries.
-}
-
-// unlinkSelectionsFrom removes the selections from start on from their
-// chains. The first of a constraint among them links to the chain below start.
-func (e *identityEvaluation) unlinkSelectionsFrom(start int) {
-	for index := start; index < len(e.selections); index++ {
-		sel := &e.selections[index]
-		if activity := &e.activities[sel.activity]; int(activity.lastSelection) >= start {
-			activity.lastSelection = sel.prevSame
-		}
-	}
 }
 
 // appendFieldMatches joins entries, the field paths a node's name selects,
