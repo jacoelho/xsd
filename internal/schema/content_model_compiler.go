@@ -99,7 +99,8 @@ func (u *contentModelUPACheck) checkModel(id contentModelID, typ complexTypeLabe
 // the table compileContentModel builds a model that reaches a repeated choice
 // with a non-unit particle (modelNeedsRuntimeSplitSeen) and a sequence with a
 // wildcard-equivalent overlap (sequenceHasWildcardEquivalentOverlap): the rows
-// of a direct table (checkCompiledRowsUPA), or the source rows (checkUPA) and
+// of a direct table (directSequenceCompilation.checkRowsUPA for a sequence,
+// checkCompiledRowsUPA for a choice), or the source rows (checkUPA) and
 // determinized rows (checkSharedTermUPA) of an automaton. Those row checks run
 // on every other compiled model too. Every check compares positions, not
 // terms (I-028 of docs/spec/INTERPRETATIONS.md).
@@ -235,7 +236,7 @@ func (c *contentModelCompiler) checkSequenceContinuationUPA(model contentModelNo
 		if err := c.work.spend(1); err != nil {
 			return err
 		}
-		stop, err := c.checkSequenceContinuation(candidate, model.Particles[j], model.Occurs)
+		stop, err := c.checkSequenceContinuation(candidate, model.Particles[j])
 		if err != nil {
 			return err
 		}
@@ -246,7 +247,7 @@ func (c *contentModelCompiler) checkSequenceContinuationUPA(model contentModelNo
 	return nil
 }
 
-func (c *contentModelCompiler) checkSequenceContinuation(candidate, next contentParticle, modelOccurs occurrence) (bool, error) {
+func (c *contentModelCompiler) checkSequenceContinuation(candidate, next contentParticle) (bool, error) {
 	particles, overlap, err := c.analysis.Overlap(candidate, next)
 	if err != nil {
 		return false, err
@@ -254,12 +255,6 @@ func (c *contentModelCompiler) checkSequenceContinuation(candidate, next content
 	if !overlap {
 		emptiable, err := c.analysis.ParticleEmptiable(next)
 		return !emptiable, err
-	}
-	if !modelOccurs.IsExactlyOne() {
-		equivalent, err := c.wildcardEquivalentOverlap(candidate, next)
-		if err != nil || equivalent {
-			return false, err
-		}
 	}
 	return false, c.upaError(particles)
 }
