@@ -536,7 +536,7 @@ var gridTimezones = []string{"", "Z", "+00:00", "-00:00", "+02:00", "-02:00", "+
 
 var durationGridForms = []string{
 	"P0D", "PT0S", "P1Y", "P12M", "P1M", "P28D", "P30D", "P31D", "P1D", "PT24H", "PT1440M", "PT86400S",
-	"PT1M", "PT60S", "PT1.5S", "PT1.50S", "P400Y", "P4800M", "P146097D", "P1Y1D", "P365D", "P366D", "P1Y2M3DT4H5M6.7S",
+	"PT1M", "PT60S", "PT1.5S", "PT1.50S", "PT1.25S", "P400000000000000000000Y", "P400Y", "P4800M", "P146097D", "P1Y1D", "P365D", "P366D", "P1Y2M3DT4H5M6.7S",
 }
 
 func floatGrid(large string) []string {

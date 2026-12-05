@@ -177,9 +177,6 @@ func subtractDurationMagnitudes(a, b string) string {
 }
 
 func (n durationInteger) mul(factor int64) durationInteger {
-	if factor == 0 {
-		return durationInteger{}
-	}
 	if n.digits == "" && n.small <= durationMaxInt/factor && n.small >= -durationMaxInt/factor {
 		return durationInteger{small: n.small * factor}
 	}

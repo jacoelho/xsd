@@ -82,7 +82,8 @@ type scannedEnumerationGroup[S any] struct {
 // saves the string of keys instead, because a group would then hold one of two
 // literal layouts and membership would choose between them for every value.
 func allocateEnumerationGroup(count int) *enumerationGroup {
-	// Fails to compile when a count below enumerationIndexMinLiterals has no case.
+	// Fails to compile unless enumerationIndexMinLiterals is 8, one more than
+	// the largest count with a case.
 	_ = [1]struct{}{}[enumerationIndexMinLiterals-8]
 	switch count {
 	case 1:

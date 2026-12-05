@@ -32,8 +32,9 @@ type dateTimeValue struct {
 	hasTZ   bool
 }
 
-// temporalValue is the shared ordered value projection for xs:date and
-// xs:dateTime.
+// temporalValue is the ordered value projection of xs:date, xs:dateTime and
+// the g* types, and of xs:time when compareTimePartial orders two times of
+// unequal timezone presence.
 type temporalValue struct {
 	instant xsdDateTimePoint
 	hasTZ   bool
@@ -432,12 +433,12 @@ func compareXSDDateTimePoint(a, b xsdDateTimePoint) int {
 	return compareFraction(a.frac, b.frac)
 }
 
-// appendKeyDateTimePoint appends the fields compareXSDDateTimePoint compares,
-// the year as the sign and magnitude compareYear compares.
+// appendKeyDateTimePoint appends the fields compareXSDDateTimePoint compares.
+// A year has one spelling of its digits (canonicalYearDigits), so equal years
+// append alike.
 func appendKeyDateTimePoint(b []byte, p xsdDateTimePoint) []byte {
-	year := strings.TrimLeft(p.year.digits, "0")
-	b = appendKeyBool(b, p.year.neg && year != "")
-	b = appendKeyText(b, year)
+	b = appendKeyBool(b, p.year.neg)
+	b = appendKeyText(b, p.year.digits)
 	b = binary.AppendVarint(b, int64(p.month))
 	b = binary.AppendVarint(b, int64(p.day))
 	b = binary.AppendVarint(b, int64(p.second))
