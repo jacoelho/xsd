@@ -35,3 +35,15 @@ func TestSplitQName(t *testing.T) {
 		})
 	}
 }
+
+func BenchmarkSplitQName(b *testing.B) {
+	for _, input := range []string{"purchaseOrder", "po:purchaseOrder"} {
+		b.Run(input, func(b *testing.B) {
+			for b.Loop() {
+				qnameSink, nameBytesSink = SplitQName(input)
+			}
+		})
+	}
+}
+
+var qnameSink QName

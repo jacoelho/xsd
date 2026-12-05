@@ -121,3 +121,25 @@ func TestNMTOKENValidatorsAcceptOnlyXMLNameCharacters(t *testing.T) {
 		})
 	}
 }
+
+func BenchmarkNameBytes(b *testing.B) {
+	for _, bench := range []struct {
+		name  string
+		input string
+		valid func([]byte) bool
+	}{
+		{name: "NCNameASCII", input: "purchaseOrder-2026.07", valid: IsNCNameBytes},
+		{name: "NCNameShortASCII", input: "id", valid: IsNCNameBytes},
+		{name: "XMLNameASCIIColon", input: "po:purchaseOrder-2026", valid: IsXMLNameBytes},
+		{name: "NCNameNonASCII", input: "commande-été-2026", valid: IsNCNameBytes},
+	} {
+		b.Run(bench.name, func(b *testing.B) {
+			input := []byte(bench.input)
+			for b.Loop() {
+				nameBytesSink = bench.valid(input)
+			}
+		})
+	}
+}
+
+var nameBytesSink bool

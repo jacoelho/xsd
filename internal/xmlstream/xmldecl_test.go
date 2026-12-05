@@ -288,3 +288,29 @@ func TestNextDoesNotAdoptReaderErrorFromCallerChain(t *testing.T) {
 type errReader struct{ err error }
 
 func (r *errReader) Read([]byte) (int, error) { return 0, r.err }
+
+func TestReaderRejectsXMLDeclarationAfterComment(t *testing.T) {
+	for _, config := range []Config{{}, {EmitCommentPI: true}} {
+		var reader Reader
+		if err := reader.Reset(strings.NewReader(`<!--comment--><?xml version="1.0"?><root/>`), config); err != nil {
+			t.Fatal(err)
+		}
+		if config.EmitCommentPI {
+			tok, err := reader.Next()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tok.Kind != KindComment {
+				t.Fatalf("first token kind = %v, want comment", tok.Kind)
+			}
+		}
+		if _, err := reader.Next(); err == nil {
+			t.Fatal("accepted XML declaration after a comment")
+		} else {
+			boundary, ok := errors.AsType[*boundaryError](err)
+			if !ok || boundary == nil || classOf(boundary) != failureDocument {
+				t.Fatalf("error = %T %v, want syntax boundary error", err, err)
+			}
+		}
+	}
+}

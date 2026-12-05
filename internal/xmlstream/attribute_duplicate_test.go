@@ -1,6 +1,7 @@
 package xmlstream
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -57,6 +58,40 @@ func TestStartRejectsExactlyTheAttributesWithOneExpandedName(t *testing.T) {
 					t.Fatalf("reading %s: error = %v, want %s", input.String(), err, want)
 				}
 			})
+		}
+	}
+}
+
+func TestReaderRejectsDuplicateExpandedAttributes(t *testing.T) {
+	var reader Reader
+	if err := reader.Reset(strings.NewReader(`<r xmlns:a="urn" xmlns:b="urn" a:x="1" b:x="2"/>`), Config{}); err != nil {
+		t.Fatal(err)
+	}
+	_ = mustNextToken(t, &reader)
+	if _, _, err := reader.Start(); err == nil {
+		t.Fatal("Start() accepted duplicate expanded attributes")
+	} else {
+		var boundaryErr *boundaryError
+		if !errors.As(err, &boundaryErr) || classOf(boundaryErr) != failureDocument {
+			t.Fatalf("Start() error = %T %v, want namespace boundary error", err, err)
+		}
+	}
+}
+
+func TestReaderSkipOrdinaryAttrValuesStillChecksExpandedDuplicates(t *testing.T) {
+	var reader Reader
+	if err := reader.Reset(strings.NewReader(`<r xmlns:p="urn" p:value="one" p:value="two"/>`), Config{
+		SkipOrdinaryAttrValues: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	_ = mustNextToken(t, &reader)
+	if _, _, err := reader.Start(); err == nil {
+		t.Fatal("Start() accepted duplicate expanded attributes")
+	} else {
+		var boundaryErr *boundaryError
+		if !errors.As(err, &boundaryErr) || classOf(boundaryErr) != failureDocument {
+			t.Fatalf("Start() error = %T %v, want namespace boundary error", err, err)
 		}
 	}
 }

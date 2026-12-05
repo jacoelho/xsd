@@ -1,7 +1,10 @@
 package xmlstream
 
 import (
+	"bytes"
 	"encoding/xml"
+	"errors"
+	"io"
 	"strings"
 	"testing"
 )
@@ -109,5 +112,238 @@ func TestAttrValueDoesNotAllocateAfterMaterialization(t *testing.T) {
 		}
 	}); allocs != 0 {
 		t.Fatalf("AttrValue() allocations = %g, want 0", allocs)
+	}
+}
+
+func TestReaderMaterializesBorrowedAttributeBeforeAdvance(t *testing.T) {
+	var reader Reader
+	if err := reader.Reset(strings.NewReader(`<r a="value"/>`), Config{}); err != nil {
+		t.Fatal(err)
+	}
+	tok := mustNextToken(t, &reader)
+	if len(tok.Start.Attr) != 1 {
+		t.Fatalf("attribute count = %d, want 1", len(tok.Start.Attr))
+	}
+	value, err := reader.AttrValue(&tok.Start.Attr[0])
+	if err != nil || value != "value" {
+		t.Fatalf("AttrValue() = %q, %v", value, err)
+	}
+	if _, _, err := reader.Start(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestReaderSkipsOrdinaryAttributeValuesWhileRetainingNamespaceValues(t *testing.T) {
+	t.Parallel()
+	for _, mode := range []struct {
+		name string
+		skip bool
+	}{{"retained", false}, {"skipped", true}} {
+		t.Run(mode.name, func(t *testing.T) {
+			t.Parallel()
+			input := &scriptedReader{reads: []scriptedRead{
+				{data: []byte("<r xmlns:p=\"urn:p\" a='x&am")},
+				{data: []byte("p;\r")},
+				{data: []byte("\n\xc3")},
+				{data: []byte("\xa9' xmlns=\"\" xml:space=\"preserve\" b=\"\"><p:c/></r>")},
+			}}
+			var reader Reader
+			t.Cleanup(reader.Detach)
+			if err := reader.Reset(input, Config{SkipOrdinaryAttrValues: mode.skip}); err != nil {
+				t.Fatal(err)
+			}
+			token := mustNextToken(t, &reader)
+			if token.Kind != KindStart || len(token.Start.Attr) != 5 {
+				t.Fatalf("root token = %+v, want start with five attributes", token)
+			}
+			for i, want := range [5]string{"urn:p", "x& é", "", "preserve", ""} {
+				raw, retained := reader.AttrRawValue(&token.Start.Attr[i])
+				if mode.skip && (i == 1 || i == 4) {
+					if retained || raw != nil {
+						t.Fatalf("ordinary attribute %d = %q, %v, want omitted", i, raw, retained)
+					}
+					continue
+				}
+				if want == "" {
+					text, err := reader.AttrValue(&token.Start.Attr[i])
+					if retained || raw != nil || err != nil || text != "" {
+						t.Fatalf("empty attribute %d = %q/%v, %q/%v", i, raw, retained, text, err)
+					}
+					continue
+				}
+				if !retained || string(raw) != want {
+					t.Fatalf("attribute %d = %q, %v, want retained %q", i, raw, retained, want)
+				}
+			}
+			root, _, err := reader.Start()
+			if err != nil {
+				t.Fatal(err)
+			}
+			_ = mustNextToken(t, &reader)
+			child, element, err := reader.Start()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if element != (xml.Name{Space: "urn:p", Local: "c"}) {
+				t.Fatalf("child = %+v, want {urn:p}c", element)
+			}
+			for _, handle := range [2]Handle{child, root} {
+				if token := mustNextToken(t, &reader); token.Kind != KindEnd {
+					t.Fatalf("token = %+v, want end", token)
+				}
+				if err := reader.endForTest(handle); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if token, err := reader.Next(); token != nil || !errors.Is(err, io.EOF) {
+				t.Fatalf("after root = %v, %v, want EOF", token, err)
+			}
+			if err := reader.Complete(); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestReaderSkipOrdinaryAttributeValuesStillValidatesLexicalContent(t *testing.T) {
+	var reader Reader
+	if err := reader.Reset(strings.NewReader(`<r value="&unknown;"/>`), Config{
+		SkipOrdinaryAttrValues: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reader.Next(); !unsupportedFeatureIs(err, UnsupportedEntityReference) {
+		t.Fatalf("Next() = %v, want unsupported entity reference", err)
+	}
+}
+
+func TestReaderSkipOrdinaryAttributeValuesStillEnforcesTokenLimit(t *testing.T) {
+	t.Parallel()
+	for _, mode := range []struct {
+		name string
+		skip bool
+	}{{"retained", false}, {"skipped", true}} {
+		for _, test := range []struct {
+			name  string
+			limit int64
+			valid bool
+		}{{"exact", 5, true}, {"below", 4, false}} {
+			t.Run(mode.name+"/"+test.name, func(t *testing.T) {
+				t.Parallel()
+				var reader Reader
+				t.Cleanup(reader.Detach)
+				config := Config{SkipOrdinaryAttrValues: mode.skip, Limits: Limits{MaxTokenBytes: test.limit}}
+				if err := reader.Reset(strings.NewReader(`<r a="abc"/>`), config); err != nil {
+					t.Fatal(err)
+				}
+				token, err := reader.Next()
+				if test.valid {
+					if err != nil || token == nil || token.Kind != KindStart {
+						t.Fatalf("exact admission = %v, %v, want start", token, err)
+					}
+				} else {
+					boundary, ok := errors.AsType[*boundaryError](err)
+					if token != nil || !ok || classOf(boundary) != failureLimit || !isLimit(err, LimitTokenBytes) || boundary.line != 1 || boundary.column != 6 {
+						t.Fatalf("below admission = %v, %#v, want token limit at 1:6", token, boundary)
+					}
+				}
+				assertAttributeReaderReset(t, &reader, config)
+			})
+		}
+	}
+}
+
+func TestReaderSkipOrdinaryAttrValuesValidatesReferencesAndUTF8(t *testing.T) {
+	tests := []struct {
+		name  string
+		input []byte
+		valid bool
+	}{
+		{name: "decoded references", input: []byte(`<r value="a&amp;b&#xA;"/>`), valid: true},
+		{name: "invalid character reference", input: []byte(`<r value="&#x0;"/>`)},
+		{name: "invalid XML character", input: []byte("<r value=\"\x01\"/>")},
+		{name: "invalid UTF-8", input: []byte("<r value=\"\xff\"/>")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var reader Reader
+			if err := reader.Reset(bytes.NewReader(tt.input), Config{
+				SkipOrdinaryAttrValues: true,
+			}); err != nil {
+				t.Fatal(err)
+			}
+			tok, err := reader.Next()
+			if !tt.valid {
+				if err == nil {
+					t.Fatal("Next() accepted invalid skipped attribute value")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if raw, ok := reader.AttrRawValue(&tok.Start.Attr[0]); ok || raw != nil {
+				t.Fatalf("ordinary attribute AttrRawValue() = %q, %v; want no retained value", raw, ok)
+			}
+			handle, _, err := reader.Start()
+			if err != nil {
+				t.Fatal(err)
+			}
+			_ = mustNextToken(t, &reader)
+			if err := reader.endForTest(handle); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := reader.Next(); !errors.Is(err, io.EOF) {
+				t.Fatalf("Next() after root = %v, want EOF", err)
+			}
+			if err := reader.Complete(); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestReaderSkipOrdinaryAttrValuesRetainsNamespaceInputs(t *testing.T) {
+	var reader Reader
+	if err := reader.Reset(strings.NewReader(`<r xmlns:p="urn:&amp;test" xml:space="preserve" value="&#x41;"><p:c/></r>`), Config{
+		SkipOrdinaryAttrValues: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	root := mustNextToken(t, &reader)
+	if raw, ok := reader.AttrRawValue(&root.Start.Attr[2]); ok || raw != nil {
+		t.Fatalf("ordinary attribute AttrRawValue() = %q, %v; want no retained value", raw, ok)
+	}
+	if raw, ok := reader.AttrRawValue(&root.Start.Attr[1]); !ok || string(raw) != "preserve" {
+		t.Fatalf("xml:space AttrRawValue() = %q, %v; want preserve", raw, ok)
+	}
+	rootHandle, _, err := reader.Start()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if uri, ok := reader.Lookup("p"); !ok || uri != "urn:&test" {
+		t.Fatalf("Lookup(p) = %q, %v; want decoded namespace URI", uri, ok)
+	}
+	_ = mustNextToken(t, &reader)
+	childHandle, childElement, err := reader.Start()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if childElement != (xml.Name{Space: "urn:&test", Local: "c"}) {
+		t.Fatalf("child expanded name = %+v", childElement)
+	}
+	_ = mustNextToken(t, &reader)
+	if err := reader.endForTest(childHandle); err != nil {
+		t.Fatal(err)
+	}
+	_ = mustNextToken(t, &reader)
+	if err := reader.endForTest(rootHandle); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reader.Next(); !errors.Is(err, io.EOF) {
+		t.Fatalf("Next() after root = %v, want EOF", err)
+	}
+	if err := reader.Complete(); err != nil {
+		t.Fatal(err)
 	}
 }
