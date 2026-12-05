@@ -219,7 +219,7 @@ func comparePositiveDecimalTextToBound[T byteText](raw T, intTrimStart, intEnd, 
 	if order := compareIntegerMagnitudeText(raw[intTrimStart:intEnd], bound.text[bound.intTrimStart:bound.intEnd]); order != 0 {
 		return order
 	}
-	return compareDecimalFractionText(raw, fracStart, fracTrimEnd, bound.text[bound.fracStart:bound.fracTrimEnd])
+	return compareFraction(raw[fracStart:fracTrimEnd], bound.text[bound.fracStart:bound.fracTrimEnd])
 }
 
 // compareIntegerMagnitudeText orders the digits of two integer magnitudes
@@ -232,26 +232,6 @@ func compareIntegerMagnitudeText[T byteText](a T, b string) int {
 		if comparison := cmp.Compare(a[i], b[i]); comparison != 0 {
 			return comparison
 		}
-	}
-	return 0
-}
-
-func compareDecimalFractionText[T byteText](raw T, start, end int, bound string) int {
-	fracDigits := end - start
-	common := min(fracDigits, len(bound))
-	for i := range common {
-		if raw[start+i] < bound[i] {
-			return -1
-		}
-		if raw[start+i] > bound[i] {
-			return 1
-		}
-	}
-	if fracDigits < len(bound) {
-		return -1
-	}
-	if fracDigits > len(bound) {
-		return 1
 	}
 	return 0
 }

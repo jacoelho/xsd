@@ -227,10 +227,24 @@ func compareDecimalFractionValues(a, b decimalValue) int {
 }
 
 // compareFraction orders the fraction digits of decimal, temporal and duration
-// values; compareDecimalFractionText applies the same order to borrowed
-// decimal text. Fractions are normalized without trailing zeroes, and empty
-// means zero, so lexical order agrees with order after padding the shorter
-// fraction with zeroes.
-func compareFraction(a, b string) int {
-	return strings.Compare(a, b)
+// values. Fractions are normalized without trailing zeroes, and empty means
+// zero, so lexical order agrees with order after padding the shorter fraction
+// with zeroes.
+func compareFraction[T byteText](a T, b string) int {
+	common := min(len(a), len(b))
+	for i := range common {
+		if a[i] < b[i] {
+			return -1
+		}
+		if a[i] > b[i] {
+			return 1
+		}
+	}
+	if len(a) < len(b) {
+		return -1
+	}
+	if len(a) > len(b) {
+		return 1
+	}
+	return 0
 }
