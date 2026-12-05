@@ -5,7 +5,6 @@ import (
 	"iter"
 
 	"github.com/jacoelho/xsd/internal/lex"
-
 	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
 )

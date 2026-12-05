@@ -190,13 +190,12 @@ func newRuntimeNameTable(maxNames int) (nameTable, error) {
 		maxNames,
 		requiredRuntimeNamespaces,
 		requiredRuntimeNames,
-		len(requiredRuntimeNamespaces),
 		runtimeNameLocalCapacity(),
 	)
 }
 
-func newBoundedNameTable(maxNames int, requiredNamespaces []string, requiredNames []ExpandedName, namespaceCap, localCap int) (nameTable, error) {
-	namespaceCap = max(1, namespaceCap, len(requiredNamespaces))
+func newBoundedNameTable(maxNames int, requiredNamespaces []string, requiredNames []ExpandedName, localCap int) (nameTable, error) {
+	namespaceCap := max(1, len(requiredNamespaces))
 	localCap = max(localCap, len(requiredNames))
 	n := nameTable{
 		nsIndex:    make(map[string]namespaceID, namespaceCap),

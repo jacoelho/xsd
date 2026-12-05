@@ -554,11 +554,7 @@ func (c *compiler) publishSchema() (*Schema, error) {
 	if len(c.pendingElementConstraints) != 0 {
 		return nil, xsderrors.InternalInvariant("element value constraints were not finalized", nil)
 	}
-	published, err := publishSchema(&c.rt, c.contentWork.spend)
-	if err != nil {
-		return nil, err
-	}
-	return published, nil
+	return publishSchema(&c.rt, c.contentWork.spend)
 }
 
 func (rt *schemaBuild) spendTypeDerivationWork(steps int) error {

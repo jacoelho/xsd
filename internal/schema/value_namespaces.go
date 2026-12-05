@@ -71,7 +71,7 @@ func (n *schemaNode) lookupValuePrefix(prefix string) (valueBinding, bool) {
 	return n.doc.valueNamespaces[n.valueNamespaces-1].lookup(prefix)
 }
 
-// deferredQNameValue reports whether attribute attr of an xs:element named
+// deferredQNameValue reports whether attribute attr of the XSD element named
 // element holds a value whose QName interpretation waits for the owning type:
 // a value constraint or an enumeration value.
 func deferredQNameValue(element, attr string) bool {

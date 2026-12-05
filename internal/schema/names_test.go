@@ -234,7 +234,7 @@ func TestInterningDistinctShortNamesAllocatesFarFewerTimesThanThereAreNames(t *t
 	}
 	var last QName
 	allocs := testing.AllocsPerRun(3, func() {
-		names, err := newBoundedNameTable(0, nil, nil, 1, count)
+		names, err := newBoundedNameTable(0, nil, nil, count)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -293,7 +293,7 @@ func TestTheRuntimeNameSeedFitsTheFirstArenaChunk(t *testing.T) {
 // them. Every table reserves emptyNamespaceID for the empty namespace
 // independently of the seed order.
 func newNameTable(maxNames int, requiredNamespaces []string, requiredNames []ExpandedName) (nameTable, error) {
-	return newBoundedNameTable(maxNames, requiredNamespaces, requiredNames, len(requiredNamespaces), len(requiredNames))
+	return newBoundedNameTable(maxNames, requiredNamespaces, requiredNames, len(requiredNames))
 }
 
 func TestPublishedNamespacesKeepTheirIDsAndRankInTextOrder(t *testing.T) {

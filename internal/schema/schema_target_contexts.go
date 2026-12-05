@@ -183,8 +183,12 @@ func (c *schemaTargetContexts) hasAdditional(context schemaTargetContext) bool {
 	return slices.Contains(c.additional, context)
 }
 
+// additionalContextScanLimit is how many additional contexts hasAdditional
+// scans before promoteAdditionalSet indexes them in additionalSet.
+const additionalContextScanLimit = 8
+
 func (c *schemaTargetContexts) promoteAdditionalSet() {
-	if c.additionalSet != nil || len(c.additional) != 8 {
+	if c.additionalSet != nil || len(c.additional) != additionalContextScanLimit {
 		return
 	}
 	c.additionalSet = make(map[schemaTargetContext]struct{}, len(c.additional)*2)
