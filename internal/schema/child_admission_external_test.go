@@ -65,8 +65,8 @@ func TestChildAdmissionWinsOverLaterErrors(t *testing.T) {
 		misplaced("simpleContent extension second anyAttribute", inContent("simpleContent", `<xs:extension base="B"><xs:anyAttribute/><xs:anyAttribute/></xs:extension>`), "simpleContent can contain at most one anyAttribute", 4, 7+len(`<xs:extension base="B"><xs:anyAttribute/>`)),
 		misplaced("complexContent restriction model group after attribute", inContent("complexContent", `<xs:restriction base="B"><xs:attribute name="a"/><xs:choice/></xs:restriction>`), "restriction model group is out of order", 4, 7+len(`<xs:restriction base="B"><xs:attribute name="a"/>`)),
 		misplaced("complexContent extension second anyAttribute", inContent("complexContent", `<xs:extension base="B"><xs:anyAttribute/><xs:anyAttribute/></xs:extension>`), "extension can contain at most one anyAttribute", 4, 7+len(`<xs:extension base="B"><xs:anyAttribute/>`)),
-		misplaced("complexContent restriction simpleType child", inContent("complexContent", `<xs:restriction base="B"><xs:simpleType/></xs:restriction>`), `invalid complexContent child "simpleType"`, 4, 7+len(`<xs:restriction base="B">`)),
-		misplaced("complexContent restriction unknown child", inContent("complexContent", `<xs:restriction base="B"><xs:future/></xs:restriction>`), `invalid complexContent child "future"`, 4, 7+len(`<xs:restriction base="B">`)),
+		misplaced("complexContent restriction simpleType child", inContent("complexContent", `<xs:restriction base="B"><xs:simpleType/></xs:restriction>`), `invalid complexContent restriction child "simpleType"`, 4, 7+len(`<xs:restriction base="B">`)),
+		misplaced("complexContent restriction unknown child", inContent("complexContent", `<xs:restriction base="B"><xs:future/></xs:restriction>`), `invalid complexContent restriction child "future"`, 4, 7+len(`<xs:restriction base="B">`)),
 
 		misplaced("sequence unknown child before later attribute", inSequence(`<xs:future/>`+laterBadAttribute), `invalid model group child "future"`, 4, 7),
 		misplaced("sequence complexType child", inSequence(`<xs:complexType/>`+laterBadAttribute), `invalid model group child "complexType"`, 4, 7),
@@ -114,7 +114,7 @@ func TestChildAdmissionWinsOverLaterErrors(t *testing.T) {
 		misplaced("attribute second simpleType", inTopLevel("attribute", `<xs:simpleType><xs:restriction base="xs:string"/></xs:simpleType><xs:simpleType foo="1"/>`), "attribute can contain at most one simpleType", 3, 5+len(`<xs:simpleType><xs:restriction base="xs:string"/></xs:simpleType>`)),
 		misplaced("local attribute unknown child", inComplexType(`<xs:attribute name="a"><xs:future/></xs:attribute>`), `invalid attribute child "future"`, 3, 5+len(`<xs:attribute name="a">`)),
 
-		misplaced("attributeGroup model group child", inTopLevel("attributeGroup", `<xs:sequence/>`), `invalid attribute use child "sequence"`, 3, 5),
+		misplaced("attributeGroup model group child", inTopLevel("attributeGroup", `<xs:sequence/>`), `invalid attributeGroup child "sequence"`, 3, 5),
 		misplaced("attributeGroup attribute after anyAttribute", inTopLevel("attributeGroup", `<xs:anyAttribute/><xs:attribute name="a" type="p:T"/>`), "attributeGroup attribute is out of order", 3, 5+len(`<xs:anyAttribute/>`)),
 		misplaced("attributeGroup second anyAttribute", inTopLevel("attributeGroup", `<xs:anyAttribute/><xs:anyAttribute foo="1"/>`), "attributeGroup can contain at most one anyAttribute", 3, 5+len(`<xs:anyAttribute/>`)),
 
