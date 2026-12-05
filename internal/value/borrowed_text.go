@@ -143,7 +143,7 @@ func trimCollapsedBytes(mode WhitespaceMode, lexical []byte) []byte {
 	if mode != WhitespaceCollapse {
 		return lexical
 	}
-	return lex.TrimXMLWhitespaceBytes(lexical)
+	return lex.TrimXMLWhitespace(lexical)
 }
 
 func applyTextFacetsBytes(f *facetProgram, text []byte, scratch *Scratch, budget *evaluationBudget) error {

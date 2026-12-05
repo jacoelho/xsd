@@ -60,7 +60,7 @@ func (p *parser) readName(first byte) (xml.Name, error) {
 		}
 		chunk, err = p.br.buffered()
 	}
-	return xml.Name{}, xmlNameReadError(err)
+	return xml.Name{}, streamSyntaxError("unexpected EOF in XML name", err)
 }
 
 // readWindowName admits a name whose first byte, remaining bytes, and
@@ -106,13 +106,6 @@ func (p *parser) readWindowName(first byte) (name xml.Name, ok bool, err error) 
 	b.consumeBuffered(n)
 	name, err = p.internQName(b.buf[off-1:off+n], scan)
 	return name, true, err
-}
-
-func xmlNameReadError(err error) error {
-	if IsEOF(err) {
-		return fmt.Errorf("unexpected EOF in XML name")
-	}
-	return err
 }
 
 // qnameScan carries the ASCII QName verdict of a name read in chunks. The

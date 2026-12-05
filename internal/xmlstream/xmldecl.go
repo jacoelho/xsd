@@ -164,7 +164,7 @@ func validateXMLDeclContent(content []byte) error {
 	if err != nil {
 		return err
 	}
-	if len(lex.TrimXMLWhitespaceBytes(rest)) != 0 {
+	if len(lex.TrimXMLWhitespace(rest)) != 0 {
 		return errInvalidXMLDeclaration
 	}
 	return nil

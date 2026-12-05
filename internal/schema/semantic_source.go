@@ -76,7 +76,7 @@ func (n *schemaNode) firstXS(local string) *schemaNode {
 // for no namespace. It reports false for a malformed QName or an unbound
 // prefix; the value layer owns the diagnostic.
 func (n *schemaNode) resolveQName(lexical string) (namespace valueBinding, local string, ok bool) {
-	parts, ok := lex.SplitQName(lex.TrimXMLWhitespaceString(lexical))
+	parts, ok := lex.SplitQName(lex.TrimXMLWhitespace(lexical))
 	if !ok {
 		return valueBinding{}, "", false
 	}

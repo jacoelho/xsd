@@ -171,10 +171,7 @@ func (p *parser) reserveEntityBytes(n int) error {
 	if err := p.checkRetainedPeak(len(p.entityBuf) + n); err != nil {
 		return err
 	}
-	if p.maxTokenBytes > 0 {
-		return p.reserveRetainedBytes(n)
-	}
-	return nil
+	return p.chargeTokenBytes(n)
 }
 
 func parseCharRef(s []byte) (rune, bool) {
