@@ -1,5 +1,9 @@
 package schema
 
+import (
+	"github.com/jacoelho/xsd/xsderrors"
+)
+
 // contentModelAnalysis is the bounded owner of content-model emptiability,
 // count-range, continuation, start-set, termless, substitution-name, and
 // particle-overlap facts.
@@ -165,7 +169,7 @@ func (a *contentModelAnalysis) ParticleCountRange(p contentParticle) (countRange
 			return countRange{}, err
 		}
 	default:
-		return countRange{}, newBuildDefect("content model count analysis references invalid particle kind")
+		return countRange{}, xsderrors.InternalInvariant("content model count analysis references invalid particle kind", nil)
 	}
 	return term.repeated(p.Occurs), nil
 }
@@ -175,14 +179,14 @@ func (a *contentModelAnalysis) cachedModelCountRange(id contentModelID) (countRa
 		return result, nil
 	}
 	if a.rangePath[id] {
-		return countRange{}, newBuildDefect("content model count analysis contains a cycle")
+		return countRange{}, xsderrors.InternalInvariant("content model count analysis contains a cycle", nil)
 	}
 	if err := a.work(1); err != nil {
 		return countRange{}, err
 	}
 	model, ok := a.contentModel(id)
 	if !ok {
-		return countRange{}, newBuildDefect("content model count analysis references missing content model")
+		return countRange{}, xsderrors.InternalInvariant("content model count analysis references missing content model", nil)
 	}
 	a.rangePath[id] = true
 	defer delete(a.rangePath, id)
@@ -213,7 +217,7 @@ func (a *contentModelAnalysis) modelTermCountRange(model contentModelNode) (coun
 	case modelChoice:
 		return a.choiceCountRange(model.Particles)
 	default:
-		return countRange{}, newBuildDefect("content model count analysis references invalid model kind")
+		return countRange{}, xsderrors.InternalInvariant("content model count analysis references invalid model kind", nil)
 	}
 }
 
@@ -322,7 +326,7 @@ func (a *contentModelAnalysis) wildcardOverlap(left, right contentParticle) (par
 	leftWildcard, leftOK := wildcardByID(a.rt.Wildcards, left.Wildcard)
 	rightWildcard, rightOK := wildcardByID(a.rt.Wildcards, right.Wildcard)
 	if !leftOK || !rightOK {
-		return particleOverlap{}, false, newBuildDefect("content model overlap analysis references missing wildcard")
+		return particleOverlap{}, false, xsderrors.InternalInvariant("content model overlap analysis references missing wildcard", nil)
 	}
 	overlap, err := wildcardsOverlap(leftWildcard, rightWildcard, a.work)
 	return particleOverlap{left: left, right: right}, overlap, err
@@ -344,14 +348,14 @@ func (a *contentModelAnalysis) elementParticleOverlap(left, right contentParticl
 func (a *contentModelAnalysis) modelStartOverlap(id contentModelID, particle contentParticle) (particleOverlap, bool, error) {
 	model, ok := a.contentModel(id)
 	if !ok {
-		return particleOverlap{}, false, newBuildDefect("content model overlap analysis references missing content model")
+		return particleOverlap{}, false, xsderrors.InternalInvariant("content model overlap analysis references missing content model", nil)
 	}
 	switch model.Kind {
 	case modelAll, modelChoice, modelSequence:
 	case modelEmpty:
 		return particleOverlap{}, false, nil
 	default:
-		return particleOverlap{}, false, newBuildDefect("content model overlap analysis references invalid model kind")
+		return particleOverlap{}, false, xsderrors.InternalInvariant("content model overlap analysis references invalid model kind", nil)
 	}
 	starts, err := a.modelStarts(id, model)
 	if err != nil {
@@ -401,7 +405,7 @@ func (a *contentModelAnalysis) acceptedElementOverlap(accepted particleAcceptedN
 func (a *contentModelAnalysis) acceptedWildcardOverlap(accepted particleAcceptedNames, id WildcardID) (QName, bool, error) {
 	wildcard, ok := wildcardByID(a.rt.Wildcards, id)
 	if !ok {
-		return QName{}, false, newBuildDefect("content model overlap analysis references missing wildcard")
+		return QName{}, false, xsderrors.InternalInvariant("content model overlap analysis references missing wildcard", nil)
 	}
 	var one [1]QName
 	for _, name := range accepted.list(&one) {
@@ -421,7 +425,7 @@ func (a *contentModelAnalysis) acceptedNames(id ElementID) (particleAcceptedName
 	}
 	name, ok := a.rt.ElementName(id)
 	if !ok {
-		return particleAcceptedNames{}, newBuildDefect("content model overlap analysis references missing element")
+		return particleAcceptedNames{}, xsderrors.InternalInvariant("content model overlap analysis references missing element", nil)
 	}
 	if !a.rt.Substitutions.HasMembers(id) {
 		return a.headAcceptedNames(id, name)
@@ -507,12 +511,12 @@ func (a *contentModelAnalysis) ModelTermless(id contentModelID) (bool, error) {
 	case modelHoldsTerms:
 		return false, nil
 	case termlessPending:
-		return false, newBuildDefect("content model term analysis contains a cycle")
+		return false, xsderrors.InternalInvariant("content model term analysis contains a cycle", nil)
 	case termlessUnknown:
 	}
 	model, ok := a.contentModel(id)
 	if !ok {
-		return false, newBuildDefect("content model term analysis references missing content model")
+		return false, xsderrors.InternalInvariant("content model term analysis references missing content model", nil)
 	}
 	own, err := ownTerms(model)
 	if err != nil {
@@ -567,7 +571,7 @@ func ownTerms(model contentModelNode) (ownTermsVerdict, error) {
 		return ownTermsVerdict{termless: true, decided: true}, nil
 	case modelSequence, modelAll, modelChoice:
 	default:
-		return ownTermsVerdict{}, newBuildDefect("content model term analysis references invalid model kind")
+		return ownTermsVerdict{}, xsderrors.InternalInvariant("content model term analysis references invalid model kind", nil)
 	}
 	if len(model.Particles) == 0 {
 		return ownTermsVerdict{termless: model.Kind != modelChoice, decided: true}, nil
@@ -605,7 +609,7 @@ func (a *contentModelAnalysis) ParticleEmptiable(particle contentParticle) (bool
 		}
 		return a.ModelEmptiable(particle.Model)
 	default:
-		return false, newBuildDefect("content model emptiability analysis references invalid particle kind")
+		return false, xsderrors.InternalInvariant("content model emptiability analysis references invalid particle kind", nil)
 	}
 }
 
@@ -614,11 +618,11 @@ func (a *contentModelAnalysis) cachedModelEmptiable(id contentModelID) (bool, er
 		return result, nil
 	}
 	if a.emptyPath[id] {
-		return false, newBuildDefect("content model emptiability analysis contains a cycle")
+		return false, xsderrors.InternalInvariant("content model emptiability analysis contains a cycle", nil)
 	}
 	model, ok := a.contentModel(id)
 	if !ok {
-		return false, newBuildDefect("content model emptiability analysis references missing content model")
+		return false, xsderrors.InternalInvariant("content model emptiability analysis references missing content model", nil)
 	}
 	if err := a.work(1); err != nil {
 		return false, err
@@ -648,7 +652,7 @@ func (a *contentModelAnalysis) modelEmptiableValue(model contentModelNode) (bool
 		return true, nil
 	case modelSequence, modelAll, modelChoice:
 	default:
-		return false, newBuildDefect("content model emptiability analysis references invalid model kind")
+		return false, xsderrors.InternalInvariant("content model emptiability analysis references invalid model kind", nil)
 	}
 	if model.Occurs.Min == 0 {
 		return true, nil

@@ -269,7 +269,7 @@ func buildDefectGlobalElement(t *testing.T, rt *schemaBuild, local string) Eleme
 	return rt.GlobalElements[name]
 }
 
-func TestDerivationWalksReportMissingTypesAndCyclesAsBuildDefects(t *testing.T) {
+func TestDerivationWalksReportMissingTypesAndCyclesAsInternalInvariants(t *testing.T) {
 	t.Parallel()
 	complexWalks := map[string]func(rt *schemaBuild, derived complexTypeID) error{
 		"substitution blocks": func(rt *schemaBuild, derived complexTypeID) error {
@@ -311,17 +311,13 @@ func TestDerivationWalksReportMissingTypesAndCyclesAsBuildDefects(t *testing.T) 
 				c, _ := newEmptyComplexTypePublicationCompiler(t, buildDefectSchema)
 				derived, base := buildDefectComplexType(t, &c.rt, "Derived"), buildDefectComplexType(t, &c.rt, "Base")
 				corrupt(&c.rt, derived, base)
-				if err := walk(&c.rt, derived); !isBuildDefect(err) {
-					t.Fatalf("walk error = %v, want a build defect", err)
-				}
+				expectDiagnostic(t, walk(&c.rt, derived), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 			})
 		}
 		t.Run(walkName+"/derived outside the type table", func(t *testing.T) {
 			t.Parallel()
 			c, _ := newEmptyComplexTypePublicationCompiler(t, buildDefectSchema)
-			if err := walk(&c.rt, complexTypeID(outsideTable)); !isBuildDefect(err) {
-				t.Fatalf("walk error = %v, want a build defect", err)
-			}
+			expectDiagnostic(t, walk(&c.rt, complexTypeID(outsideTable)), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 		})
 	}
 	baseWalks := map[string]func(rt *schemaBuild, derived, base complexTypeID) error{
@@ -338,9 +334,7 @@ func TestDerivationWalksReportMissingTypesAndCyclesAsBuildDefects(t *testing.T) 
 		t.Run(walkName+"/walk base outside the type table", func(t *testing.T) {
 			t.Parallel()
 			c, _ := newEmptyComplexTypePublicationCompiler(t, buildDefectSchema)
-			if err := walk(&c.rt, buildDefectComplexType(t, &c.rt, "Derived"), complexTypeID(outsideTable)); !isBuildDefect(err) {
-				t.Fatalf("walk error = %v, want a build defect", err)
-			}
+			expectDiagnostic(t, walk(&c.rt, buildDefectComplexType(t, &c.rt, "Derived"), complexTypeID(outsideTable)), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 		})
 	}
 	t.Run("simple derivation/intact", func(t *testing.T) {
@@ -356,9 +350,7 @@ func TestDerivationWalksReportMissingTypesAndCyclesAsBuildDefects(t *testing.T) 
 		t.Parallel()
 		c, _ := newEmptyComplexTypePublicationCompiler(t, buildDefectSchema)
 		_, _, err := simpleTypeDerivationMaskOf(&c.rt, SimpleTypeID(outsideTable), builtinSimpleTypeIDOf(t, &c.rt, "boolean"), unboundedTypeDerivationWork)
-		if !isBuildDefect(err) {
-			t.Fatalf("walk error = %v, want a build defect", err)
-		}
+		expectDiagnostic(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 	})
 }
 

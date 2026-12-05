@@ -573,7 +573,7 @@ func (rt *schemaBuild) spendTypeDerivationWork(steps int) error {
 
 // SimpleTypeDerivation returns the derivation of the simple type id, and
 // false for a missing type, which derives from nothing. An id outside the
-// build, or a type the value builder has not completed, is a build defect.
+// build, or a type the value builder has not completed, is an internal invariant.
 func (rt *schemaBuild) SimpleTypeDerivation(id SimpleTypeID) (simpleTypeDerivation, bool, error) {
 	st, ok := simpleTypeByID(rt.SimpleTypes, id)
 	if !ok {

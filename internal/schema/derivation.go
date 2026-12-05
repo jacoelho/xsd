@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/jacoelho/xsd/internal/value"
+	"github.com/jacoelho/xsd/xsderrors"
 )
 
 // simpleTypeDerivation is the graph metadata needed to test simple-type derivation.
@@ -78,16 +79,16 @@ type typeDerivationIndex struct {
 }
 
 var (
-	errSimpleDerivationNoValueType    = newBuildDefect("simple type has no value definition")
-	errSimpleDerivationTypeInvalid    = newBuildDefect("simple type derivation references invalid type")
-	errSimpleDerivationUnionNested    = newBuildDefect("simple type union holds a union without facets as a member")
-	errDerivationAnyTypeInvalid       = newBuildDefect("type derivation projection stores invalid anyType")
-	errSimpleDerivationCycle          = newBuildDefect("simple type derivation graph contains a cycle")
-	errComplexDerivationCycle         = newBuildDefect("complex type derivation graph contains a cycle")
-	errSimpleDerivationBaseInvalid    = newBuildDefect("simple type derivation graph references invalid base")
-	errComplexDerivationBaseInvalid   = newBuildDefect("complex type derivation graph references invalid base")
-	errComplexDerivationSimpleInvalid = newBuildDefect("complex type derivation graph references invalid simple base")
-	errDerivationKindInvalid          = newBuildDefect("complex type derivation graph stores invalid derivation kind")
+	errSimpleDerivationNoValueType    = xsderrors.InternalInvariant("simple type has no value definition", nil)
+	errSimpleDerivationTypeInvalid    = xsderrors.InternalInvariant("simple type derivation references invalid type", nil)
+	errSimpleDerivationUnionNested    = xsderrors.InternalInvariant("simple type union holds a union without facets as a member", nil)
+	errDerivationAnyTypeInvalid       = xsderrors.InternalInvariant("type derivation projection stores invalid anyType", nil)
+	errSimpleDerivationCycle          = xsderrors.InternalInvariant("simple type derivation graph contains a cycle", nil)
+	errComplexDerivationCycle         = xsderrors.InternalInvariant("complex type derivation graph contains a cycle", nil)
+	errSimpleDerivationBaseInvalid    = xsderrors.InternalInvariant("simple type derivation graph references invalid base", nil)
+	errComplexDerivationBaseInvalid   = xsderrors.InternalInvariant("complex type derivation graph references invalid base", nil)
+	errComplexDerivationSimpleInvalid = xsderrors.InternalInvariant("complex type derivation graph references invalid simple base", nil)
+	errDerivationKindInvalid          = xsderrors.InternalInvariant("complex type derivation graph stores invalid derivation kind", nil)
 )
 
 // simpleDerivationOf reads the derivation projection of one simple type of
@@ -609,7 +610,7 @@ func substitutionTypeBlocks(rt *schemaBuild, derived, base TypeID, work func(int
 		blocks |= step.block
 		current = step.parent
 	}
-	return 0, newBuildDefect("complex type derivation graph is cyclic")
+	return 0, xsderrors.InternalInvariant("complex type derivation graph is cyclic", nil)
 }
 
 func baseSubstitutionTypeBlock(rt *schemaBuild, base TypeID) (DerivationMask, error) {
@@ -619,7 +620,7 @@ func baseSubstitutionTypeBlock(rt *schemaBuild, base TypeID) (DerivationMask, er
 	}
 	baseType, ok := rt.ComplexTypeDerivation(baseID)
 	if !ok {
-		return 0, newBuildDefect("substitution type derivation references invalid base")
+		return 0, xsderrors.InternalInvariant("substitution type derivation references invalid base", nil)
 	}
 	return baseType.Block, nil
 }
@@ -637,7 +638,7 @@ func nextSubstitutionTypeBlock(
 ) (substitutionTypeBlockStep, error) {
 	typ, ok := rt.ComplexTypeDerivation(current)
 	if !ok {
-		return substitutionTypeBlockStep{}, newBuildDefect("substitution type derivation references invalid type")
+		return substitutionTypeBlockStep{}, xsderrors.InternalInvariant("substitution type derivation references invalid type", nil)
 	}
 	if typ.Base == base {
 		return substitutionTypeBlockStep{done: true}, nil
@@ -648,7 +649,7 @@ func nextSubstitutionTypeBlock(
 	}
 	parentType, ok := rt.ComplexTypeDerivation(parent)
 	if !ok {
-		return substitutionTypeBlockStep{}, newBuildDefect("substitution type derivation references invalid base")
+		return substitutionTypeBlockStep{}, xsderrors.InternalInvariant("substitution type derivation references invalid base", nil)
 	}
 	return substitutionTypeBlockStep{block: parentType.Block, parent: parent}, nil
 }
@@ -678,7 +679,7 @@ func complexSimpleContentCore(rt *schemaBuild, current complexTypeID, work func(
 		}
 		derivation, found := rt.ComplexTypeDerivation(current)
 		if !found {
-			return NoSimpleType, 0, newBuildDefect("complex type derivation references invalid type")
+			return NoSimpleType, 0, xsderrors.InternalInvariant("complex type derivation references invalid type", nil)
 		}
 		steps |= derivationKindMask(derivation.Kind)
 		if simple, isSimple := derivation.Base.simpleID(); isSimple {
@@ -689,7 +690,7 @@ func complexSimpleContentCore(rt *schemaBuild, current complexTypeID, work func(
 			return NoSimpleType, 0, nil
 		}
 	}
-	return NoSimpleType, 0, newBuildDefect("complex type derivation graph is cyclic")
+	return NoSimpleType, 0, xsderrors.InternalInvariant("complex type derivation graph is cyclic", nil)
 }
 
 func complexAnyTypeDerivationMask(
@@ -712,7 +713,7 @@ func complexAnyTypeDerivationMask(
 		}
 		derived = step.next
 	}
-	return 0, false, newBuildDefect("complex type derivation graph is cyclic")
+	return 0, false, xsderrors.InternalInvariant("complex type derivation graph is cyclic", nil)
 }
 
 type complexAnyTypeDerivationStep struct {
@@ -735,7 +736,7 @@ func nextComplexAnyTypeDerivation(
 	}
 	typ, ok := rt.ComplexTypeDerivation(derived)
 	if !ok {
-		return complexAnyTypeDerivationStep{}, newBuildDefect("complex type derivation references invalid type")
+		return complexAnyTypeDerivationStep{}, xsderrors.InternalInvariant("complex type derivation references invalid type", nil)
 	}
 	step := complexAnyTypeDerivationStep{mask: derivationKindMask(typ.Kind), valid: true}
 	if typ.Base.isSimple() {
@@ -1106,7 +1107,7 @@ func complexTypeDerivationMask(
 	work func(int) error,
 ) (DerivationMask, bool, error) {
 	if !validComplexTypeID(base, len(rt.ComplexTypes)) {
-		return 0, false, newBuildDefect("complex type derivation references invalid base")
+		return 0, false, xsderrors.InternalInvariant("complex type derivation references invalid base", nil)
 	}
 	var mask DerivationMask
 	for range len(rt.ComplexTypes) {
@@ -1123,7 +1124,7 @@ func complexTypeDerivationMask(
 		}
 		derived = step.parent
 	}
-	return 0, false, newBuildDefect("complex type derivation graph is cyclic")
+	return 0, false, xsderrors.InternalInvariant("complex type derivation graph is cyclic", nil)
 }
 
 type complexParentDerivationStep struct {
@@ -1141,7 +1142,7 @@ func complexParentDerivation(
 	}
 	typ, ok := rt.ComplexTypeDerivation(derived)
 	if !ok {
-		return complexParentDerivationStep{}, false, newBuildDefect("complex type derivation references invalid type")
+		return complexParentDerivationStep{}, false, xsderrors.InternalInvariant("complex type derivation references invalid type", nil)
 	}
 	parent, ok := typ.Base.complexID()
 	if !ok {

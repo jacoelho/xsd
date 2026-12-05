@@ -277,7 +277,7 @@ func TestTypeDerivationMaskFindsRestrictionOfALaterUnionMember(t *testing.T) {
 	}
 }
 
-func TestTypeDerivationIndexReportsCorruptTypeTablesAsBuildDefects(t *testing.T) {
+func TestTypeDerivationIndexReportsCorruptTypeTablesAsInternalInvariants(t *testing.T) {
 	t.Parallel()
 	type tables struct {
 		anyType complexTypeID
@@ -560,7 +560,7 @@ func buildWithUncompletedSimpleType() (*schemaBuild, SimpleTypeID) {
 	return build, uncompleted
 }
 
-func TestSimpleTypeDerivationReportsATypeWithoutAValueDefinitionAsABuildDefect(t *testing.T) {
+func TestSimpleTypeDerivationReportsATypeWithoutAValueDefinitionAsAnInternalInvariant(t *testing.T) {
 	t.Parallel()
 
 	build, uncompleted := buildWithUncompletedSimpleType()
@@ -577,7 +577,7 @@ func TestSimpleTypeDerivationReportsATypeWithoutAValueDefinitionAsABuildDefect(t
 	}
 }
 
-func TestSimpleDerivationWalksReportATypeWithoutAValueDefinitionAsABuildDefect(t *testing.T) {
+func TestSimpleDerivationWalksReportATypeWithoutAValueDefinitionAsAnInternalInvariant(t *testing.T) {
 	t.Parallel()
 
 	walks := map[string]func(rt *schemaBuild, uncompleted SimpleTypeID) error{
@@ -609,11 +609,12 @@ func TestSimpleDerivationWalksReportATypeWithoutAValueDefinitionAsABuildDefect(t
 
 			build, uncompleted := buildWithUncompletedSimpleType()
 			if err := walk(build, uncompleted); !errors.Is(err, errSimpleDerivationNoValueType) {
-				t.Fatalf("walk error = %v, want a missing value definition build defect", err)
+				t.Fatalf("walk error = %v, want a missing value definition internal invariant", err)
 			}
 			build.SimpleTypes[uncompleted].Missing = true
-			if err := walk(build, uncompleted); errors.Is(err, errSimpleDerivationNoValueType) || isBuildDefect(err) {
-				t.Fatalf("walk error over a missing type = %v, want no build defect", err)
+			err := walk(build, uncompleted)
+			if diagnostic, ok := errors.AsType[*xsderrors.Error](err); ok && diagnostic.Code() == xsderrors.CodeInternalInvariant {
+				t.Fatalf("walk error over a missing type = %v, want no internal invariant", err)
 			}
 		})
 	}

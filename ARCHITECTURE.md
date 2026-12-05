@@ -638,7 +638,7 @@ Contracts `internal/validate` relies on:
   copy of the members, since the value program keeps them in the order a
   value is tried against them; unions of one member set share one list, and
   a restriction without facets has the list of the union it restricts. A
-  member that is itself a union without facets is a build defect: the
+  member that is itself a union without facets is reported as an internal invariant: the
   compiler replaces it by its members (`appendFlattenedUnionMember`).
 - `Schema.NextContent` is the whole child step: it selects the child's
   assessment and, when a particle accepts the child, advances the parent's
