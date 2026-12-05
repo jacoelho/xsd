@@ -27,12 +27,12 @@ func TestCompileRootContentModelChargesItsRecordRowsEdgesAndTerms(t *testing.T) 
 				retained := newWorkBudget(dependencyWorkBudget, limit)
 				analysis := newContentModelAnalysis(rt.build(), work.spend)
 				cc := newContentModelCompiler(rt.build(), 32, &work, &retained, analysis)
-				_, err := cc.compileRootContentModel(0)
+				_, err := cc.compileReachedModel(0)
 				if err == nil {
 					return true
 				}
 				if diagnostic, ok := errors.AsType[*xsderrors.Error](err); !ok || diagnostic.Code() != xsderrors.CodeSchemaLimit {
-					t.Fatalf("compileRootContentModel() error = %v, want schema.limit", err)
+					t.Fatalf("compileReachedModel() error = %v, want schema.limit", err)
 				}
 				return false
 			}
@@ -65,18 +65,18 @@ func TestCompileRootContentModelChargesOnlyAutomatonTablesWhenDirectCompilationD
 				retained := newWorkBudget(dependencyWorkBudget, limit)
 				analysis := newContentModelAnalysis(rt.build(), work.spend)
 				cc := newContentModelCompiler(rt.build(), 32, &work, &retained, analysis)
-				return cc.compileRootContentModel(0)
+				return cc.compileReachedModel(0)
 			}
 			compiled, err := compile(1_000_000)
 			if err != nil {
-				t.Fatalf("compileRootContentModel() error = %v", err)
+				t.Fatalf("compileReachedModel() error = %v", err)
 			}
 			want := 2 + len(compiled.Rows)
 			for _, row := range compiled.Rows {
 				want += len(row.Edges)
 			}
 			if _, err = compile(want); err != nil {
-				t.Fatalf("compileRootContentModel() at its table's %d records error = %v", want, err)
+				t.Fatalf("compileReachedModel() at its table's %d records error = %v", want, err)
 			}
 			_, err = compile(want - 1)
 			expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)

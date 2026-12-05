@@ -26,9 +26,9 @@ func TestCompileContentModelsBuildsWideDFA(t *testing.T) {
 	work := newWorkBudget(contentModelWorkBudget, 1_000_000)
 	analysis := newContentModelAnalysis(rt.build(), work.spend)
 	cc := newContentModelCompiler(rt.build(), 32, &work, testDependencyWork(), analysis)
-	model, err := cc.compileRootContentModel(0)
+	model, err := cc.compileReachedModel(0)
 	if err != nil {
-		t.Fatalf("compileRootContentModel() error = %v", err)
+		t.Fatalf("compileReachedModel() error = %v", err)
 	}
 	if model.Kind != compiledModelDFA {
 		t.Fatalf("compiled model kind = %d, want DFA", model.Kind)
@@ -62,9 +62,9 @@ func TestCompileContentModelExecutesNestedGroupsAsTheirFlatForm(t *testing.T) {
 			work := newWorkBudget(contentModelWorkBudget, 1_000_000)
 			analysis := newContentModelAnalysis(rt.build(), work.spend)
 			cc := newContentModelCompiler(rt.build(), 32, &work, testDependencyWork(), analysis)
-			model, err := cc.compileRootContentModel(id)
+			model, err := cc.compileReachedModel(id)
 			if err != nil {
-				t.Fatalf("compileRootContentModel(%d) error = %v", id, err)
+				t.Fatalf("compileReachedModel(%d) error = %v", id, err)
 			}
 			return model
 		}
@@ -120,9 +120,9 @@ func TestCompileContentModelExecutesReducedLaxAnyContentWithoutDFA(t *testing.T)
 			work := newWorkBudget(contentModelWorkBudget, 1_000_000)
 			analysis := newContentModelAnalysis(rt.build(), work.spend)
 			cc := newContentModelCompiler(rt.build(), 32, &work, testDependencyWork(), analysis)
-			model, err := cc.compileRootContentModel(0)
+			model, err := cc.compileReachedModel(0)
 			if err != nil {
-				t.Fatalf("compileRootContentModel() error = %v", err)
+				t.Fatalf("compileReachedModel() error = %v", err)
 			}
 			if model.Kind != test.want {
 				t.Fatalf("compiled model kind = %d, want %d", model.Kind, test.want)
