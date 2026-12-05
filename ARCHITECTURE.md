@@ -1800,7 +1800,9 @@ Every packet follows these design rules:
   are named for the behavior or contract they exercise, not mirrored from
   source files; a test file named for its package or a generic component that
   holds several unrelated behaviors, or named for something it does not test,
-  is a finding.
+  is a finding. A test file named for an exported type and holding the tests of
+  that type's contract, such as `internal/xsdregex/pattern_test.go` for
+  `Pattern`, is named for the contract it exercises.
 - Bound work, retained memory, queues, batches, recursion, retries,
   concurrency, and I/O at the admitting owner. Caches and projections remain
   reproducible from an explicit source and have bounded retention.
