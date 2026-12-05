@@ -111,15 +111,3 @@ func TestAbsentDerivationAttributeTakesTheSchemaDefaultOfItsClass(t *testing.T) 
 		t.Fatalf("present block = %08b, want extension", got)
 	}
 }
-
-func TestDerivationRulesReturnIndependentValues(t *testing.T) {
-	first := complexTypeBlockDerivation()
-	want := first
-	first.Name = "poison"
-	first.Label = "poison"
-	first.Allowed = 0
-
-	if got := complexTypeBlockDerivation(); got != want {
-		t.Fatalf("complexTypeBlockDerivation() = %#v, want %#v", got, want)
-	}
-}

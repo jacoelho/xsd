@@ -3,12 +3,12 @@ package schema
 import (
 	"github.com/jacoelho/xsd/internal/diagnostictext"
 	"github.com/jacoelho/xsd/internal/lex"
-
 	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-// DerivationMask stores XSD block/final derivation set bits.
+// DerivationMask is a set of derivation methods: a block or final set, or the
+// methods a type derivation passes through.
 type DerivationMask uint8
 
 const (
@@ -131,10 +131,9 @@ func compileDerivationToken(token string) (DerivationMask, bool) {
 	}
 }
 
-// derivationAttrRule identifies one XSD derivation-set attribute and the mask
-// allowed for that attribute.
+// derivationAttrRule is the diagnostic label and the allowed mask of one XSD
+// derivation-set attribute.
 type derivationAttrRule struct {
-	Name    string
 	Label   string
 	Allowed DerivationMask
 }
@@ -151,31 +150,31 @@ const (
 )
 
 func schemaBlockDefaultDerivation() derivationAttrRule {
-	return derivationAttrRule{Name: vocab.XSDAttrBlockDefault, Label: schemaBlockDefaultLabel, Allowed: derivationBlockDefaultMask}
+	return derivationAttrRule{Label: schemaBlockDefaultLabel, Allowed: derivationBlockDefaultMask}
 }
 
 func schemaFinalDefaultDerivation() derivationAttrRule {
-	return derivationAttrRule{Name: vocab.XSDAttrFinalDefault, Label: schemaFinalDefaultLabel, Allowed: derivationFinalDefaultMask}
+	return derivationAttrRule{Label: schemaFinalDefaultLabel, Allowed: derivationFinalDefaultMask}
 }
 
 func complexTypeBlockDerivation() derivationAttrRule {
-	return derivationAttrRule{Name: vocab.XSDAttrBlock, Label: complexTypeBlockLabel, Allowed: derivationComplexMask}
+	return derivationAttrRule{Label: complexTypeBlockLabel, Allowed: derivationComplexMask}
 }
 
 func complexTypeFinalDerivation() derivationAttrRule {
-	return derivationAttrRule{Name: vocab.XSDAttrFinal, Label: complexTypeFinalLabel, Allowed: derivationComplexMask}
+	return derivationAttrRule{Label: complexTypeFinalLabel, Allowed: derivationComplexMask}
 }
 
 func simpleTypeFinalDerivation() derivationAttrRule {
-	return derivationAttrRule{Name: vocab.XSDAttrFinal, Label: simpleTypeFinalLabel, Allowed: derivationSimpleFinalMask}
+	return derivationAttrRule{Label: simpleTypeFinalLabel, Allowed: derivationSimpleFinalMask}
 }
 
 func elementBlockDerivation() derivationAttrRule {
-	return derivationAttrRule{Name: vocab.XSDAttrBlock, Label: elementBlockLabel, Allowed: derivationBlockDefaultMask}
+	return derivationAttrRule{Label: elementBlockLabel, Allowed: derivationBlockDefaultMask}
 }
 
 func elementFinalDerivation() derivationAttrRule {
-	return derivationAttrRule{Name: vocab.XSDAttrFinal, Label: elementFinalLabel, Allowed: derivationComplexMask}
+	return derivationAttrRule{Label: elementFinalLabel, Allowed: derivationComplexMask}
 }
 
 // derivationAttrRuleOf returns the rule of attr, a derivation-set attribute of
