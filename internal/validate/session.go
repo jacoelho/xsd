@@ -50,8 +50,8 @@ func (s *session) setLimits(limits validationLimits) {
 	s.doc.identity.limits = identityLimits{
 		entries:    limits.IdentityEntries,
 		tupleBytes: limits.IdentityTupleBytes,
+		scopes:     limits.IdentityScopes,
 	}
-	s.doc.identity.maxScopes = limits.IdentityScopes
 }
 
 // Validate validates one XML instance document. It clears document-local state

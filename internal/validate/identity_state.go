@@ -11,10 +11,12 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-// identityLimits bounds retained identity values while validating a document.
+// identityLimits bounds the identity state of one document: stored entries,
+// the identity text of a tuple, and declared scopes.
 type identityLimits struct {
 	entries    int
 	tupleBytes int64
+	scopes     int
 }
 
 // identityState stores the evaluator's document-wide ID/IDREF and
