@@ -7,15 +7,17 @@ import (
 	"github.com/jacoelho/xsd/internal/lex"
 )
 
-// DecodeEntityReferenceString validates and decodes one XML entity body.
-func DecodeEntityReferenceString(entity string) (rune, error) {
-	// The rules below only read body, so the compiler converts without
-	// copying and the string is decoded by the reader's own byte rules.
-	body := []byte(entity)
-	if value, ok := predefinedEntityBytes(body); ok {
+// DecodeReference decodes the body of a reference, the text between its '&'
+// and ';': a predefined entity name or a character reference. A well-formed
+// name of any other entity fails as [UnsupportedEntityReference].
+func DecodeReference(body string) (rune, error) {
+	// The rules below only read b, so the compiler converts without copying
+	// and the string is decoded by the reader's own byte rules.
+	b := []byte(body)
+	if value, ok := predefinedEntityBytes(b); ok {
 		return rune(value), nil
 	}
-	return characterReference(body)
+	return characterReference(b)
 }
 
 // characterReference decodes the body of a reference that names no

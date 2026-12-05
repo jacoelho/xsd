@@ -28,8 +28,8 @@ func IsMisuse(err error) bool {
 // two checks matter only for this package's own limit or unsupported error
 // joined with a reader failure, which keeps its precedence; a caller's reader
 // error is never classified by them. It also reports false for io.EOF itself;
-// a reader error that wraps or joins io.EOF is marked by readUnderlying like
-// any other reader error and reports true.
+// a reader error that wraps or joins io.EOF is a failure like any other and
+// reports true.
 func IsInputFailure(err error) bool {
 	if _, ok := UnsupportedFeatureOf(err); ok {
 		return false

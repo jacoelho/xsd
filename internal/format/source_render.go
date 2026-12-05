@@ -152,7 +152,7 @@ func writeSourceAttributeValue(w io.Writer, value string) error {
 			}
 			end += semi + 1
 			var err error
-			decoded, err = xmlstream.DecodeEntityReferenceString(value[i+1 : end-1])
+			decoded, err = xmlstream.DecodeReference(value[i+1 : end-1])
 			if err != nil {
 				return tapeDefect("invalid attribute entity source span")
 			}
@@ -202,7 +202,7 @@ func writeSourceText(w io.Writer, input string, event formatEvent) error {
 			return tapeDefect("invalid entity source span")
 		}
 		semi += i + 1
-		decoded, err := xmlstream.DecodeEntityReferenceString(raw[i+1 : semi])
+		decoded, err := xmlstream.DecodeReference(raw[i+1 : semi])
 		if err != nil {
 			return tapeDefect("invalid text entity source span")
 		}
