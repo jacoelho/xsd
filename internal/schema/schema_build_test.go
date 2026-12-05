@@ -215,7 +215,7 @@ func TestCachedGlobalLookupConsumesDependencyBudget(t *testing.T) {
 			return uint32(id), err
 		}},
 		{name: "complex", local: "C", lookup: func(c *compiler, q QName) (uint32, error) {
-			id, err := c.compileComplexByQName(q, nil)
+			id, err := c.compileComplexByQName(q)
 			return uint32(id), err
 		}},
 		{name: "attribute", local: "a", lookup: func(c *compiler, q QName) (uint32, error) {

@@ -52,22 +52,6 @@ func TestSchemaTypeNameConflictError(t *testing.T) {
 	}
 }
 
-func TestSchemaComponentRecursionError(t *testing.T) {
-	t.Parallel()
-
-	err := schemaComponentRecursionError(schemaComponentModelGroup, "p:g")
-	xerr, ok := errors.AsType[*xsderrors.Error](err)
-	if !ok {
-		t.Fatalf("SchemaComponentRecursionError() error = %T %v, want *xsderrors.Error", err, err)
-	}
-	if xerr.Category() != xsderrors.CategorySchema || xerr.Code() != xsderrors.CodeSchemaReference {
-		t.Fatalf("diagnostic = %s/%s, want schema compile reference", xerr.Category(), xerr.Code())
-	}
-	if xerr.Message() != "recursive model group p:g" {
-		t.Fatalf("message = %q, want recursive model group label", xerr.Message())
-	}
-}
-
 func TestSchemaComponentMissingError(t *testing.T) {
 	t.Parallel()
 

@@ -431,7 +431,13 @@ located at the innermost component being compiled, not at the referring site;
 a charge made at a reference before that component is entered keeps the
 reference location. A content-model violation inside a referenced group is
 located at the first model in compilation order whose check reaches it (see
-Rejected Alternatives). A `schema.limit` failure raised after loading and
+Rejected Alternatives). A definition cycle of complex types, simple types,
+model groups or attribute groups is a property of the definition
+(ct-props-correct.3, st-props-correct.2, mg-props-correct.2,
+ag-props-correct.3), so it is located at the top-level definition the cycle
+re-entered and names it, never at the base or group reference that closed the
+cycle: `schemaComponentCycleError` and `schemaComponentRecursionError` take
+that definition and own the location. A `schema.limit` failure raised after loading and
 outside every component is set-wide: target-context planning locates it at
 the document being added or whose references it is walking, and the rest at
 the first explicit root document by name. Loading locates its dependency

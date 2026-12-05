@@ -159,8 +159,7 @@ func (c *compiler) compileModelGroupRef(ctx *schemaSetDocument, n *schemaNode, r
 		return noContentModel, occurrence{}, err
 	}
 	if c.compilingModel[nodeKey(source.raw.ctx, source.modelNode)] {
-		err = schemaComponentRecursionError(schemaComponentModelGroup, c.rt.Names.Format(source.q))
-		return noContentModel, occurrence{}, withSchemaCompileLocation(source.modelNode, err)
+		return noContentModel, occurrence{}, schemaComponentRecursionError(source.raw, schemaComponentModelGroup, c.rt.Names.Format(source.q))
 	}
 	if dependencyErr := c.spendComponentDependency(n); dependencyErr != nil {
 		return noContentModel, occurrence{}, dependencyErr

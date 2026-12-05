@@ -433,7 +433,7 @@ func TestSchemaCompileErrorsIncludeLocation(t *testing.T) {
     <xs:simpleContent><xs:extension base="C"/></xs:simpleContent>
   </xs:complexType>
   <xs:element name="r" type="C"/>
-</xs:schema>`, code: xsderrors.CodeSchemaReference, line: 3, column: 23},
+</xs:schema>`, code: xsderrors.CodeSchemaReference, line: 2, column: 3, messageContains: `cyclic complex type "C"`},
 		{name: "simple-content-mutual", schema: `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:f="urn:foreign">
   <xs:complexType name="C">
     <xs:simpleContent><xs:extension base="B"/></xs:simpleContent>
@@ -442,7 +442,7 @@ func TestSchemaCompileErrorsIncludeLocation(t *testing.T) {
     <xs:simpleContent><xs:extension base="C"/></xs:simpleContent>
   </xs:complexType>
   <xs:element name="r" type="C"/>
-</xs:schema>`, code: xsderrors.CodeSchemaReference, line: 3, column: 23},
+</xs:schema>`, code: xsderrors.CodeSchemaReference, line: 5, column: 3, messageContains: `cyclic complex type "B"`},
 		{name: "imported attribute-group wildcard intersection", schema: `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:a="urn:a" xmlns:b="urn:b">
   <xs:import namespace="urn:a"/>
   <xs:import namespace="urn:b"/>
