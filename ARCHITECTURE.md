@@ -810,8 +810,8 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   its type's lexical space and every facet the type carries have a check on
   text (`prepareRawValuePlan`), and from a copy through the typed evaluator
   otherwise. Each date, time and g* lexical space has one scanner over
-  `string` or `[]byte` (`scanDate`, `scanDateTime`, `scanTime` and one for
-  each g* type) that returns its fields by value: the borrowed check
+  `string` or `[]byte` (`scanDate`, `scanDateTime`, `scanTime`, and `scanGValue`
+  with one for each g* type) that returns its fields by value: the borrowed check
   (`validateTemporalLexical`) discards them and the typed parser builds its
   value from them, so the two paths admit one lexical space.
 - **Work bounds.** Instance validation supplies `MaxInstanceValueWork` for each

@@ -75,6 +75,7 @@ func lexicalScannerCases() []lexicalScannerCase {
 // every text of up to six characters from an alphabet that spells each
 // space, and random edits of valid and boundary forms.
 func TestLexicalScannerAcceptsWhatTheParserParses(t *testing.T) {
+	t.Parallel()
 	const exhaustiveLength = 6
 	const editsPerSeed = 20000
 	for _, tc := range lexicalScannerCases() {
@@ -100,7 +101,7 @@ func TestLexicalScannerAcceptsWhatTheParserParses(t *testing.T) {
 				}
 			}
 			extend()
-			rng := rand.New(rand.NewPCG(1, 2))
+			rng := rand.New(rand.NewPCG(1, 2)) //nolint:gosec // A fixed seed makes the edited texts reproducible.
 			for _, seed := range tc.seeds {
 				check([]byte(seed))
 				for range editsPerSeed {

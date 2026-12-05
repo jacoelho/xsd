@@ -453,10 +453,10 @@ func (t timeFields) rawSecond() int {
 // fraction returns the fraction digits of t in s without trailing zeroes. A
 // zero fraction does not retain s.
 func (t timeFields) fraction(s string) string {
-	if t.fracEnd == t.fracStart {
+	if t.frac.end == t.frac.start {
 		return ""
 	}
-	return s[t.fracStart:t.fracEnd]
+	return s[t.frac.start:t.frac.end]
 }
 
 func xsdTimeTemporalValue(t timeValue) temporalValue {

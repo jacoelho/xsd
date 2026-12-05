@@ -17,41 +17,15 @@ type gValue struct {
 
 // parseGValue parses s as one of the XML Schema g* primitive values.
 func parseGValue(kind primitiveKind, s string) (gValue, error) {
-	//nolint:exhaustive // Only the five g* primitives are valid; any other kind is a corrupt program.
-	switch kind {
-	case primitiveGYearMonth:
-		year, month, tz, err := scanGYearMonth(s)
-		if err != nil {
-			return gValue{}, err
-		}
-		return newGValue(kind, year.in(s), month, 1, tz), nil
-	case primitiveGYear:
-		year, tz, err := scanGYear(s)
-		if err != nil {
-			return gValue{}, err
-		}
-		return newGValue(kind, year.in(s), 1, 1, tz), nil
-	case primitiveGMonthDay:
-		month, day, tz, err := scanGMonthDay(s)
-		if err != nil {
-			return gValue{}, err
-		}
-		return newGValue(kind, xsdYear{digits: "2000"}, month, day, tz), nil
-	case primitiveGDay:
-		day, tz, err := scanGDay(s)
-		if err != nil {
-			return gValue{}, err
-		}
-		return newGValue(kind, xsdYear{digits: "2000"}, 1, day, tz), nil
-	case primitiveGMonth:
-		month, tz, err := scanGMonth(s)
-		if err != nil {
-			return gValue{}, err
-		}
-		return newGValue(kind, xsdYear{digits: "2000"}, month, 1, tz), nil
-	default:
-		return gValue{}, ErrMetadata
+	date, tz, err := scanGValue(kind, s)
+	if err != nil {
+		return gValue{}, err
 	}
+	year := xsdYear{digits: "2000"}
+	if kind == primitiveGYearMonth || kind == primitiveGYear {
+		year = date.year.in(s)
+	}
+	return newGValue(kind, year, date.month, date.day, tz), nil
 }
 
 // canonicalText returns the XML Schema canonical lexical form for v.
