@@ -48,6 +48,27 @@ func TestDurationLexicalSpace(t *testing.T) {
 	}
 }
 
+func TestDurationScannerAcceptsWhatTheParserParses(t *testing.T) {
+	const alphabet = "-PTYMDHS.10"
+	text := make([]byte, 0, 6)
+	var extend func()
+	extend = func() {
+		_, parseErr := parseDurationLexical(string(text))
+		if scanErr := validateDurationLexical(text); scanErr != parseErr {
+			t.Errorf("validateDurationLexical(%q) = %v, parseDurationLexical = %v", text, scanErr, parseErr)
+		}
+		if len(text) == cap(text) {
+			return
+		}
+		for i := range len(alphabet) {
+			text = append(text, alphabet[i])
+			extend()
+			text = text[:len(text)-1]
+		}
+	}
+	extend()
+}
+
 func TestDurationEqualityAndIdentity(t *testing.T) {
 	for _, pair := range [][2]string{
 		{"P1Y", "P12M"}, {"PT1S", "PT1.0000S"}, {"-PT0.000S", "P0Y"},

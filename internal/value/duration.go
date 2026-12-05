@@ -32,10 +32,61 @@ func (d durationValue) coordinates() (months, seconds durationInteger) {
 	return durationInteger{small: d.months}, durationInteger{small: d.seconds}
 }
 
-// validateDurationLexical accepts the same lexical space as parseDurationLexical.
+// validateDurationLexical accepts the lexical space parseDurationLexical
+// parses without building the value, so borrowed text is never copied into a
+// fraction or a promoted integer.
 func validateDurationLexical[T byteText](raw T) error {
-	_, err := parseDurationLexical(raw)
-	return err
+	i := 0
+	if len(raw) != 0 && raw[0] == '-' {
+		i++
+	}
+	if i >= len(raw) || raw[i] != 'P' {
+		return errInvalidDuration
+	}
+	i++
+	var state durationParser
+	for i < len(raw) {
+		if raw[i] == 'T' {
+			if state.time {
+				return errInvalidDuration
+			}
+			state.time, state.stage = true, 3
+			i++
+			continue
+		}
+		start := i
+		for i < len(raw) && isASCIIDigit(raw[i]) {
+			i++
+		}
+		if start == i {
+			return errInvalidDuration
+		}
+		hasFrac := i < len(raw) && raw[i] == '.'
+		if hasFrac {
+			i++
+			fracStart := i
+			for i < len(raw) && isASCIIDigit(raw[i]) {
+				i++
+			}
+			if i == fracStart {
+				return errInvalidDuration
+			}
+		}
+		if i == len(raw) {
+			return errInvalidDuration
+		}
+		designator := raw[i]
+		i++
+		stage, _ := state.unit(designator)
+		if stage <= state.stage || hasFrac && designator != 'S' {
+			return errInvalidDuration
+		}
+		state.stage, state.seen = stage, true
+	}
+	if !state.seen || state.time && state.stage == 3 {
+		return errInvalidDuration
+	}
+	return nil
 }
 
 // parseDurationLexical parses the XSD 1.0 duration lexical space in linear
