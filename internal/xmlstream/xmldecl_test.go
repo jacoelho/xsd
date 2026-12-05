@@ -45,6 +45,8 @@ func TestXMLDeclarationAdmission(t *testing.T) {
 		{decl: `version="1.0" version='1.0'`, want: syntax},
 		{decl: `version="1.0" standalone="maybe"`, want: syntax},
 		{decl: `version="1.0" standalone="yes" encoding="UTF-8"`, want: syntax},
+		{decl: "version=\"1.0\" \x01", want: syntax},
+		{decl: "version=\"1.0\" \xff", want: syntax},
 
 		{decl: `version="1.1"`, version: "1.1"},
 		{decl: `version="1.5"`, version: "1.5"},

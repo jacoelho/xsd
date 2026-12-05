@@ -1,45 +1,32 @@
 package xmlstream
 
 import (
-	"fmt"
+	"errors"
 	"unicode/utf8"
 
 	"github.com/jacoelho/xsd/internal/lex"
 )
 
-func validXMLPrefix(data []byte) (int, error) {
-	for i := 0; i < len(data); {
-		size, err := validXMLRunePrefix(data[i:])
-		if err != nil {
-			return i, err
+// validateXMLChars reports the first byte sequence of data that is not
+// UTF-8 or not an XML character.
+func validateXMLChars(data []byte) error {
+	for len(data) > 0 {
+		r, size := utf8.DecodeRune(data)
+		if r == utf8.RuneError && size == 1 {
+			return errInvalidUTF8
 		}
-		if size == 0 {
-			return i, nil
+		if !lex.IsXMLChar(r) {
+			return errInvalidXMLChar
 		}
-		i += size
+		data = data[size:]
 	}
-	return len(data), nil
+	return nil
 }
 
-func validXMLRunePrefix(data []byte) (int, error) {
-	if data[0] < utf8.RuneSelf {
-		if !lex.IsXMLChar(rune(data[0])) {
-			return 0, fmt.Errorf("invalid XML character")
-		}
-		return 1, nil
-	}
-	if !utf8.FullRune(data) {
-		return 0, nil
-	}
-	r, size := utf8.DecodeRune(data)
-	if r == utf8.RuneError && size == 1 {
-		return 0, fmt.Errorf("invalid UTF-8")
-	}
-	if !lex.IsXMLChar(r) {
-		return 0, fmt.Errorf("invalid XML character")
-	}
-	return size, nil
-}
+var (
+	errInvalidUTF8    = errors.New("invalid UTF-8")
+	errInvalidXMLChar = errors.New("invalid XML character")
+)
 
 func (p *parser) consumeLineFeed() error {
 	b, err := p.br.peekByte()
@@ -72,7 +59,7 @@ func (p *parser) readXMLRune(first byte, buf *[utf8.UTFMax]byte) (int, error) {
 	buf[0] = first
 	if first < utf8.RuneSelf {
 		if !lex.IsXMLChar(rune(first)) {
-			return 0, fmt.Errorf("invalid XML character")
+			return 0, errInvalidXMLChar
 		}
 		return 1, nil
 	}
@@ -83,7 +70,7 @@ func (p *parser) readMultibyteXMLRune(buf *[utf8.UTFMax]byte) (int, error) {
 	n := 1
 	for !utf8.FullRune(buf[:n]) {
 		if n == len(buf) {
-			return 0, fmt.Errorf("invalid UTF-8")
+			return 0, errInvalidUTF8
 		}
 		b, err := p.br.readByte()
 		if err != nil {
@@ -94,10 +81,10 @@ func (p *parser) readMultibyteXMLRune(buf *[utf8.UTFMax]byte) (int, error) {
 	}
 	r, size := utf8.DecodeRune(buf[:n])
 	if r == utf8.RuneError && size == 1 {
-		return 0, fmt.Errorf("invalid UTF-8")
+		return 0, errInvalidUTF8
 	}
 	if !lex.IsXMLChar(r) {
-		return 0, fmt.Errorf("invalid XML character")
+		return 0, errInvalidXMLChar
 	}
 	return size, nil
 }

@@ -1,7 +1,7 @@
 package xmlstream
 
 import (
-	"fmt"
+	"errors"
 	"unicode/utf8"
 
 	"github.com/jacoelho/xsd/internal/lex"
@@ -27,7 +27,7 @@ func characterReference(entity []byte) (rune, error) {
 	}
 	r, ok := parseCharRef(entity[1:])
 	if !ok {
-		return 0, fmt.Errorf("invalid character entity")
+		return 0, errInvalidCharacterEntity
 	}
 	return r, nil
 }
@@ -90,8 +90,10 @@ func namedEntityError(entity []byte) error {
 	if lex.IsNCNameBytes(entity) {
 		return errUnsupportedEntityReference
 	}
-	return fmt.Errorf("invalid character entity")
+	return errInvalidCharacterEntity
 }
+
+var errInvalidCharacterEntity = errors.New("invalid character entity")
 
 func validateCharacterEntity(entity []byte) (int, error) {
 	r, err := characterReference(entity)

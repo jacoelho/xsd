@@ -3,7 +3,6 @@ package xmlstream
 import (
 	"bytes"
 	"errors"
-	"fmt"
 	"strings"
 
 	"github.com/jacoelho/xsd/internal/diagnostictext"
@@ -112,6 +111,8 @@ func (p *parser) readXMLDeclContent() error {
 	return validateXMLDeclContent(p.directive)
 }
 
+var errInvalidXMLDeclaration = errors.New("invalid XML declaration")
+
 // validateXMLDeclContent validates the content inside an XML declaration.
 func validateXMLDeclContent(content []byte) error {
 	rest, err := validateXMLVersionAttribute(content)
@@ -127,7 +128,7 @@ func validateXMLDeclContent(content []byte) error {
 		return err
 	}
 	if len(lex.TrimXMLWhitespaceBytes(rest)) != 0 {
-		return fmt.Errorf("invalid XML declaration")
+		return errInvalidXMLDeclaration
 	}
 	return nil
 }
@@ -135,7 +136,7 @@ func validateXMLDeclContent(content []byte) error {
 func validateXMLVersionAttribute(content []byte) ([]byte, error) {
 	attr := scanXMLDeclAttr(content, xmlDeclFirstAttr)
 	if !attr.valid || attr.name != "version" {
-		return nil, fmt.Errorf("invalid XML declaration")
+		return nil, errInvalidXMLDeclaration
 	}
 	if !isVersionNum(attr.value) {
 		return nil, errors.New("invalid XML declaration version " + diagnostictext.Quote(attr.value))
@@ -195,7 +196,7 @@ func validateOptionalXMLStandalone(content []byte) ([]byte, error) {
 		return content, nil
 	}
 	if attr.value != "yes" && attr.value != "no" {
-		return nil, fmt.Errorf("invalid XML declaration")
+		return nil, errInvalidXMLDeclaration
 	}
 	return attr.rest, nil
 }

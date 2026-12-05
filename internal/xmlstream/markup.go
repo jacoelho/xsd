@@ -2,7 +2,7 @@ package xmlstream
 
 import (
 	"bytes"
-	"fmt"
+	"errors"
 	"unicode/utf8"
 
 	"github.com/jacoelho/xsd/internal/lex"
@@ -29,7 +29,7 @@ func (p *parser) readCommentMarkup(dst *Token, line, col int) (bool, error) {
 		return false, streamSyntaxError("unexpected EOF in comment", err)
 	}
 	if next != '-' {
-		return false, fmt.Errorf("invalid XML comment")
+		return false, errInvalidComment
 	}
 	if err := p.scanComment(); err != nil {
 		return false, err
@@ -69,7 +69,7 @@ func (p *parser) finishCommentAfterDoubleDash() error {
 		return streamSyntaxError("unexpected EOF in comment", err)
 	}
 	if next != '>' {
-		return fmt.Errorf("invalid XML comment")
+		return errInvalidComment
 	}
 	return nil
 }
@@ -101,7 +101,7 @@ func (p *parser) readDirectiveMarkup(first byte, line, col int) (bool, error) {
 		return false, err
 	}
 	if !isDOCTYPEDeclaration(p.directive) {
-		return false, fmt.Errorf("invalid markup declaration")
+		return false, errInvalidMarkupDeclaration
 	}
 	return false, positionedParserError(errUnsupportedDTD, line, col)
 }
@@ -120,6 +120,11 @@ func (p *parser) readDirectivePrefix() error {
 }
 
 var doctypeDirective = []byte("DOCTYPE")
+
+var (
+	errInvalidComment           = errors.New("invalid XML comment")
+	errInvalidMarkupDeclaration = errors.New("invalid markup declaration")
+)
 
 // isDOCTYPEDeclaration reports whether b is a DOCTYPE declaration body.
 func isDOCTYPEDeclaration(b []byte) bool {
