@@ -4,7 +4,6 @@ import (
 	"encoding/xml"
 
 	"github.com/jacoelho/xsd/internal/diagnostictext"
-	"github.com/jacoelho/xsd/internal/lex"
 	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
 )
@@ -162,15 +161,14 @@ func checkValueConstraintAttributes(n *schemaSyntaxNode, use attributeUseMode) e
 // checkAttributeDeclarationName returns the error for n when it is an
 // attribute declaration named xmlns (xmlns Not Allowed) whose use is not
 // prohibited. A prohibited declaration corresponds to no component (I-008),
-// so its name constrains nothing. The name is compared after whitespace
-// collapse, as its NCName value. It is the only owner of the rule; use is the
+// so its name constrains nothing. It is the only owner of the rule; use is the
 // mode admitParsedAttributeValue admitted from n.
 func checkAttributeDeclarationName(n *schemaSyntaxNode, use attributeUseMode) error {
 	if n.Name.Local != vocab.XSDElemAttribute || use == attributeUseProhibited {
 		return nil
 	}
 	name, ok := n.attr(vocab.XSDAttrName)
-	if !ok || lex.CollapseXMLWhitespace(name) != vocab.XMLNSPrefix {
+	if !ok || name != vocab.XMLNSPrefix {
 		return nil
 	}
 	return schemaCompileAt(n, xsderrors.CodeSchemaInvalidAttribute, "attribute cannot be named xmlns")

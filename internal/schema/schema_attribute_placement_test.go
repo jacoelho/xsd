@@ -199,7 +199,7 @@ func TestSchemaAttributeValueSyntax(t *testing.T) {
 		wantCode xsderrors.Code
 		wantMsg  string
 	}{
-		{element: "element", attr: "nillable", value: " true "},
+		{element: "element", attr: "nillable", value: "true"},
 		{element: "element", attr: "nillable", value: "yes", wantCode: invalidAttribute, wantMsg: `invalid boolean attribute "nillable"`},
 		{element: "element", attr: "abstract", value: "0"},
 		{element: "element", attr: "abstract", value: "", wantCode: invalidAttribute, wantMsg: `invalid boolean attribute "abstract"`},

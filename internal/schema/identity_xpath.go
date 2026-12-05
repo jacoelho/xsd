@@ -492,7 +492,6 @@ func parseIdentityAxisStep(part, axis string) (string, bool) {
 }
 
 func parseIdentityQNamePrefixWildcard(lexical string) (string, bool, error) {
-	lexical = lex.TrimXMLWhitespaceString(lexical)
 	prefix, local, ok := strings.Cut(lexical, ":")
 	if !ok || local != "*" {
 		return "", false, nil

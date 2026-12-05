@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/jacoelho/xsd/internal/diagnostictext"
-	"github.com/jacoelho/xsd/internal/lex"
 	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
 )
@@ -187,7 +186,7 @@ func (a *occurrenceAdmission) complete() (occurrence, error) {
 
 // parseMinOccursLexical parses the lexical form of minOccurs.
 func parseMinOccursLexical(value string) (occurrenceCount, error) {
-	count, err := parseOccurrenceCount(lex.TrimXMLWhitespaceString(value))
+	count, err := parseOccurrenceCount(value)
 	if err != nil {
 		return occurrenceCount{}, xsderrors.New(xsderrors.CodeSchemaOccurrence, "invalid minOccurs "+diagnostictext.Quote(value), nil)
 	}
@@ -237,11 +236,10 @@ type maxOccursValue struct {
 
 // parseMaxOccursLexical parses the lexical form of maxOccurs.
 func parseMaxOccursLexical(value string) (maxOccursValue, error) {
-	trimmed := lex.TrimXMLWhitespaceString(value)
-	if trimmed == occurrenceUnboundedLexical {
+	if value == occurrenceUnboundedLexical {
 		return maxOccursValue{unbounded: true}, nil
 	}
-	count, err := parseOccurrenceCount(trimmed)
+	count, err := parseOccurrenceCount(value)
 	if err != nil {
 		return maxOccursValue{}, xsderrors.New(xsderrors.CodeSchemaOccurrence, "invalid maxOccurs "+diagnostictext.Quote(value), nil)
 	}

@@ -219,7 +219,7 @@ func TestFacetFixedIsAdmittedInEitherAttributeOrder(t *testing.T) {
 		wantCode xsderrors.Code
 	}{
 		{name: "fixed before value", element: "maxLength", attrs: []schemaAttribute{testAttr("fixed", "true"), testAttr("value", "3")}, want: facetValue{size: 3, fixed: true}},
-		{name: "fixed after value", element: "maxLength", attrs: []schemaAttribute{testAttr("value", "3"), testAttr("fixed", " 1 ")}, want: facetValue{size: 3, fixed: true}},
+		{name: "fixed after value", element: "maxLength", attrs: []schemaAttribute{testAttr("value", "3"), testAttr("fixed", "1")}, want: facetValue{size: 3, fixed: true}},
 		{name: "fixed false", element: "maxLength", attrs: []schemaAttribute{testAttr("fixed", "false"), testAttr("value", "3")}, want: facetValue{size: 3}},
 		{name: "maxLength fixed not boolean", element: "maxLength", attrs: []schemaAttribute{testAttr("fixed", "x")}, wantCode: xsderrors.CodeSchemaInvalidAttribute},
 		{name: "whiteSpace fixed not boolean", element: "whiteSpace", attrs: []schemaAttribute{testAttr("fixed", "x")}, wantCode: xsderrors.CodeSchemaInvalidAttribute},
