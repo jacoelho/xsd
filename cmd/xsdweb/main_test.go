@@ -22,7 +22,6 @@ func TestParseCommandOptions(t *testing.T) {
 		{name: "defaults", want: commandOptions{address: defaultAddress, dir: "web"}},
 		{name: "overrides", args: []string{"-addr", "127.0.0.1:9000", "-dir", "site"}, want: commandOptions{address: "127.0.0.1:9000", dir: "site"}},
 		{name: "publish", args: []string{"-publish", "out"}, want: commandOptions{address: defaultAddress, dir: "web", publish: "out"}},
-		{name: "invalid", args: []string{"-unknown"}, wantErr: flag.ErrHelp},
 		{name: "help", args: []string{"-h"}, wantErr: flag.ErrHelp},
 	}
 	for _, tt := range tests {
@@ -31,12 +30,6 @@ func TestParseCommandOptions(t *testing.T) {
 
 			var output bytes.Buffer
 			got, err := parseCommandOptions(tt.args, &output)
-			if tt.name == "invalid" {
-				if err == nil {
-					t.Fatal("parseCommandOptions() accepted unknown flag")
-				}
-				return
-			}
 			if !errors.Is(err, tt.wantErr) {
 				t.Fatalf("parseCommandOptions() error = %v, want %v", err, tt.wantErr)
 			}
@@ -44,6 +37,19 @@ func TestParseCommandOptions(t *testing.T) {
 				t.Fatalf("parseCommandOptions() = %+v, want %+v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestParseCommandOptionsRefusesAnUnknownFlag(t *testing.T) {
+	t.Parallel()
+
+	var output bytes.Buffer
+	got, err := parseCommandOptions([]string{"-unknown"}, &output)
+	if err == nil || errors.Is(err, flag.ErrHelp) {
+		t.Fatalf("parseCommandOptions(-unknown) = %+v, %v; want a refusal that is not a help request", got, err)
+	}
+	if !strings.Contains(output.String(), "-unknown") {
+		t.Fatalf("parseCommandOptions(-unknown) reported %q, want the flag named", output.String())
 	}
 }
 
