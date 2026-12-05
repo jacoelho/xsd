@@ -1061,6 +1061,9 @@ func (w *unionMemberWalk) pushUnseenMembers(rt *schemaBuild, current SimpleTypeI
 		return err
 	}
 	for _, id := range members {
+		if !validSimpleTypeID(id, len(rt.SimpleTypes)) {
+			return errSimpleDerivationTypeInvalid
+		}
 		if w.mark(id) {
 			w.pending = append(w.pending, id)
 		}
@@ -1084,11 +1087,11 @@ func (w *unionMemberWalk) reset() {
 	w.pending = w.pending[:0]
 }
 
-// markSimpleTypeSeen sets id in seen and reports whether it was unset. An ID
-// beyond seen names no simple type, so it reports false.
+// markSimpleTypeSeen sets id, a simple type of the set seen covers, in seen
+// and reports whether it was unset.
 func markSimpleTypeSeen(seen []uint64, id SimpleTypeID) bool {
 	word, bit := uint64(id)/64, uint64(1)<<(uint64(id)%64)
-	if word >= uint64(len(seen)) || seen[word]&bit != 0 {
+	if seen[word]&bit != 0 {
 		return false
 	}
 	seen[word] |= bit
