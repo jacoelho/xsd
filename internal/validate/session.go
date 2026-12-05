@@ -35,7 +35,7 @@ type Session struct {
 // initializeSession populates a newly allocated zero session. Assigning only
 // admitted configuration fills it in place; a composite literal would clear
 // the allocated session a second time.
-func initializeSession(s *session, rt *schema.Schema, limits Limits) {
+func initializeSession(s *session, rt *schema.Schema, limits validationLimits) {
 	s.rt = rt
 	s.reader.SetNameSymbols(rt)
 	s.doc.identity = newIdentityEvaluation(rt)
@@ -45,7 +45,7 @@ func initializeSession(s *session, rt *schema.Schema, limits Limits) {
 // setLimits is the only writer of a session's limits and of the identity
 // limits derived from them, so a pooled session reused with new options and a
 // fresh session enforce the same configuration.
-func (s *session) setLimits(limits Limits) {
+func (s *session) setLimits(limits validationLimits) {
 	s.limits = limits
 	s.doc.identity.limits = identityLimits{
 		entries:    limits.IdentityEntries,
@@ -84,7 +84,7 @@ type session struct {
 	valueScratch      value.Scratch
 	attributePresence attributePresence
 	reader            xmlstream.Reader
-	limits            Limits
+	limits            validationLimits
 	// patternTotal is the pattern-work account of the document in progress; it
 	// is reset at every validate entry and passed by pointer at each call.
 	patternTotal value.PatternAccount

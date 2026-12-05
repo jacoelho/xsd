@@ -12,7 +12,7 @@ import (
 // schema is being compiled. The schema graph limits are the admission bounds
 // for value types and construction storage; the value package still owns the
 // detailed type and facet checks.
-func newSchemaValueBuilder(limits Limits) *value.Builder {
+func newSchemaValueBuilder(limits compileLimits) *value.Builder {
 	// Schema component admission bounds the number of value records. The
 	// intrinsic types, including the anonymous XSI list, do not consume that
 	// source-node allowance.
@@ -37,7 +37,7 @@ func newSchemaValueBuilder(limits Limits) *value.Builder {
 	})
 }
 
-func valueEvalWorkBound(limits Limits) uint64 {
+func valueEvalWorkBound(limits compileLimits) uint64 {
 	input := uint64(max(0, limits.MaxSchemaTokenBytes)) + 1
 	types := addBounded(uint64(builtinSchemaSimpleTypeCount), nonNegativeLimit(limits.MaxSchemaInstantiatedNodes))
 	return multiplyBounded(input, types)
@@ -50,7 +50,7 @@ func addBounded(a, b uint64) uint64 {
 	return a + b
 }
 
-func valueStorageBound(limits Limits) uint64 {
+func valueStorageBound(limits compileLimits) uint64 {
 	// The builder charges a type its slot, its union member IDs, the record
 	// and text of each enumeration literal and bound, and a record for its
 	// pattern group with a reference for each pattern, whose text it does
@@ -73,7 +73,7 @@ func nonNegativeLimit(limit int) uint64 {
 	if limit < 0 {
 		return 0
 	}
-	// NormalizeOptions rejects negative limits before this helper is reached.
+	// normalizeOptions rejects negative limits before this helper is reached.
 	return uint64(limit)
 }
 
@@ -90,7 +90,7 @@ func multiplyBounded(a, b uint64) uint64 {
 // work, storage, dependency depth, any other limit), then compileRuleError.
 // Unclassified failures keep their reason under code, so no raw error escapes
 // compilation.
-func schemaValueError(limits Limits, code xsderrors.Code, subject string, err error) error {
+func schemaValueError(limits compileLimits, code xsderrors.Code, subject string, err error) error {
 	switch {
 	case err == nil:
 		return nil

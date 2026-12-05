@@ -358,7 +358,7 @@ func TestSelectorAndFieldBindTheirNamesAtTheStartTagAndEachCompilerInternsThemIn
     </xs:key>
   </xs:element>
 </xs:schema>`
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -438,7 +438,7 @@ func TestUnboundXPathPrefixIsReportedAtItsStartTag(t *testing.T) {
     </xs:key>
   </xs:element>
 </xs:schema>`
-			limits, err := NormalizeOptions(Options{})
+			limits, err := normalizeOptions(Options{})
 			if err != nil {
 				t.Fatal(err)
 			}

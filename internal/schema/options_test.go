@@ -31,9 +31,9 @@ func TestNormalizeOptionsRejectsNegativeLimits(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := NormalizeOptions(tt.opts)
+			_, err := normalizeOptions(tt.opts)
 			if err == nil {
-				t.Fatal("NormalizeOptions() succeeded")
+				t.Fatal("normalizeOptions() succeeded")
 			}
 			xerr, ok := errors.AsType[*xsderrors.Error](err)
 			if !ok {
@@ -47,9 +47,9 @@ func TestNormalizeOptionsRejectsNegativeLimits(t *testing.T) {
 }
 
 func TestNormalizeOptionsAppliesDefaultsAndCopiesLimits(t *testing.T) {
-	limits, err := NormalizeOptions(Options{MaxSchemaNames: 7, MaxFiniteOccurs: 11})
+	limits, err := normalizeOptions(Options{MaxSchemaNames: 7, MaxFiniteOccurs: 11})
 	if err != nil {
-		t.Fatalf("NormalizeOptions() error = %v", err)
+		t.Fatalf("normalizeOptions() error = %v", err)
 	}
 	if limits.MaxSchemaDepth != defaultMaxSchemaDepth {
 		t.Fatalf("MaxSchemaDepth = %d, want %d", limits.MaxSchemaDepth, defaultMaxSchemaDepth)

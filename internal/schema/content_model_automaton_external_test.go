@@ -210,7 +210,7 @@ func BenchmarkCompileContentModelAutomata(b *testing.B) {
 func TestContentModelAutomatonConstructionPeakHeapIsBounded(t *testing.T) {
 	const bytesPerStep = 3
 	const sampledFloor = 8 << 20
-	limits, err := schema.NormalizeOptions(schema.Options{})
+	limits, err := schema.NormalizeOptionsForTest(schema.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

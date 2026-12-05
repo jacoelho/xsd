@@ -20,10 +20,12 @@ type SchemaBuild = schemaBuild
 
 var PublishSchema = publishSchema
 
+var NormalizeOptionsForTest = normalizeOptions
+
 // newTestSchemaBuild returns an empty build over names with an unlimited
 // dependency budget and a value builder at the default limits.
 func newTestSchemaBuild(names nameTable) schemaBuild {
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		panic(err)
 	}
@@ -40,7 +42,7 @@ func ValidateBuildForTest(build *schemaBuild) error {
 type SchemaNode = schemaNode
 
 // NewCompilerForTest creates a compiler for package-boundary regression tests.
-func NewCompilerForTest(limits Limits) (*Compiler, error) {
+func NewCompilerForTest(limits compileLimits) (*Compiler, error) {
 	return newCompiler(limits)
 }
 
@@ -92,7 +94,7 @@ func (c *compiler) DocumentNamesForTest() []string {
 }
 
 // ParseSchemaRootForTest parses a schema document and returns its root node.
-func ParseSchemaRootForTest(data []byte, limits Limits) (*SchemaNode, error) {
+func ParseSchemaRootForTest(data []byte, limits compileLimits) (*SchemaNode, error) {
 	doc, err := parseTypedSchemaSourceDocument("test.xsd", "test.xsd", bytes.NewReader(data), limits, new(xmlstream.Reader), testSchemaPatterns(limits))
 	if err != nil {
 		return nil, err

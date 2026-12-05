@@ -29,7 +29,7 @@ var errComponentDependencyDepth = xsderrors.New(xsderrors.CodeSchemaLimit, "sche
 // Compile compiles the schema set rooted at sources under opts. It takes
 // ownership of sources and reorders the slice.
 func Compile(opts Options, sources []source.Source) (*Schema, error) {
-	limits, err := NormalizeOptions(opts)
+	limits, err := normalizeOptions(opts)
 	if err != nil {
 		return nil, err
 	}
@@ -193,7 +193,7 @@ type compiler struct {
 	rt             schemaBuild
 	contentWork    workBudget
 	dependencyWork workBudget
-	limits         Limits
+	limits         compileLimits
 	missingSimple  SimpleTypeID
 	// componentDepth counts the open component scopes. componentReach is the
 	// deepest position, counted like componentDepth, that the dependencies of
@@ -285,7 +285,7 @@ func (s componentScope) leave(errp *error) {
 	}
 }
 
-func newCompiler(limits Limits) (*compiler, error) {
+func newCompiler(limits compileLimits) (*compiler, error) {
 	names, err := newRuntimeNameTable(limits.MaxSchemaNames)
 	if err != nil {
 		return nil, err

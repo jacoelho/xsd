@@ -189,7 +189,7 @@ func TestRuntimeLimitsNameConfiguredOptionAndObservedSize(t *testing.T) {
 	if !strings.Contains(err.Error(), `3 exceeds MaxInstanceTextBytes=2`) {
 		t.Fatalf("limit diagnostic lacks observed/configured sizes: %v", err)
 	}
-	_, err = NormalizeOptions(Options{MaxErrors: -7})
+	_, err = normalizeOptions(Options{MaxErrors: -7})
 	if err == nil || !strings.Contains(err.Error(), `MaxErrors must be non-negative; got -7`) {
 		t.Fatalf("option diagnostic lacks rejected value: %v", err)
 	}

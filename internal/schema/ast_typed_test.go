@@ -12,7 +12,7 @@ import (
 )
 
 func TestTypedParserDoesNotRetainGenericSyntaxTree(t *testing.T) {
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -357,7 +357,7 @@ func TestSchemaEndAdmissionDiagnosticPrecedence(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			limits, err := NormalizeOptions(Options{})
+			limits, err := normalizeOptions(Options{})
 			if err != nil {
 				t.Fatal(err)
 			}

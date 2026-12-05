@@ -80,7 +80,7 @@ type schemaStartFixture struct {
 
 func parseSchemaStartFixture(t *testing.T, fixture schemaStartFixture) (*schemaDocument, error) {
 	t.Helper()
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

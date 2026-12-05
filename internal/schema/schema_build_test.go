@@ -54,7 +54,7 @@ func TestSchemaBuildPlaceholderCompletionKeepsStableID(t *testing.T) {
 func TestElementCompilationFailureKeepsReservedPlaceholder(t *testing.T) {
 	t.Parallel()
 
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestElementCompilationFailureKeepsReservedPlaceholder(t *testing.T) {
 func TestSchemaBuildInstallsCorrelatedSubstitutionTables(t *testing.T) {
 	t.Parallel()
 
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func TestSchemaBuildInstallsCorrelatedSubstitutionTables(t *testing.T) {
 func TestSchemaBuildBuiltinHandlesMatchRegisteredDeclarations(t *testing.T) {
 	t.Parallel()
 
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -230,7 +230,7 @@ func TestCachedGlobalLookupConsumesDependencyBudget(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			limits, err := NormalizeOptions(Options{})
+			limits, err := normalizeOptions(Options{})
 			if err != nil {
 				t.Fatal(err)
 			}

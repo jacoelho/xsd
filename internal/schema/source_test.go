@@ -8,9 +8,9 @@ import (
 )
 
 func TestLoadedSchemaDocumentsSortBySourceName(t *testing.T) {
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
-		t.Fatalf("NormalizeOptions() error = %v", err)
+		t.Fatalf("normalizeOptions() error = %v", err)
 	}
 	c, err := newCompiler(limits)
 	if err != nil {

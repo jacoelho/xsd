@@ -18,7 +18,7 @@ func newSessionForTest(rt *schema.Schema, opts Options) (*Session, error) {
 }
 
 func initializeSessionForTest(s *session, rt *schema.Schema, opts Options) error {
-	limits, err := NormalizeOptions(opts)
+	limits, err := normalizeOptions(opts)
 	if err != nil {
 		return err
 	}

@@ -285,7 +285,7 @@ func substitutionRestrictionFixture(t *testing.T, abstract bool) (rt *schemaBuil
 	}
 	text.WriteString(`<xs:complexType name="Base"><xs:sequence><xs:any minOccurs="0" maxOccurs="unbounded" processContents="skip"/></xs:sequence></xs:complexType>
 <xs:complexType name="Derived"><xs:sequence><xs:element ref="t:H"/></xs:sequence></xs:complexType></xs:schema>`)
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

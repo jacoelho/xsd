@@ -44,7 +44,7 @@ func TestParserPreflightRejectsInvalidInputs(t *testing.T) {
 			wantLine, wantColumn := direct.ErrorPos(direct.Reset(strings.NewReader(tt.in), xmlstream.Config{}))
 			var reader xmlstream.Reader
 			var doc xmlDocument[struct{}]
-			diagnostic := requireDiagnostic(t, resetInstanceReader(&reader, strings.NewReader(tt.in), &doc, Limits{}), tt.code)
+			diagnostic := requireDiagnostic(t, resetInstanceReader(&reader, strings.NewReader(tt.in), &doc, validationLimits{}), tt.code)
 			if diagnostic.Line() != wantLine || diagnostic.Column() != wantColumn || diagnostic.Path() != "/" {
 				t.Fatalf("location = %d:%d %q, want %d:%d /", diagnostic.Line(), diagnostic.Column(), diagnostic.Path(), wantLine, wantColumn)
 			}
@@ -58,7 +58,7 @@ func TestParserPreflightRejectsInvalidInputs(t *testing.T) {
 func TestParserPreflightRejectsNilReader(t *testing.T) {
 	var reader xmlstream.Reader
 	var doc xmlDocument[struct{}]
-	diagnostic := requireDiagnostic(t, resetInstanceReader(&reader, nil, &doc, Limits{}), xsderrors.CodeValidationRead)
+	diagnostic := requireDiagnostic(t, resetInstanceReader(&reader, nil, &doc, validationLimits{}), xsderrors.CodeValidationRead)
 	if diagnostic.Line() != 0 || diagnostic.Column() != 0 || diagnostic.Path() != "" {
 		t.Fatalf("location = %d:%d %q, want none", diagnostic.Line(), diagnostic.Column(), diagnostic.Path())
 	}
@@ -97,7 +97,7 @@ func TestStreamErrorClassifiesParserErrors(t *testing.T) {
 			err := parserErr(t, &reader, tt.in)
 			wantLine, wantColumn := reader.ErrorPos(err)
 			var doc xmlDocument[struct{}]
-			diagnostic := requireDiagnostic(t, streamError(&reader, err, &doc, Limits{}), tt.code)
+			diagnostic := requireDiagnostic(t, streamError(&reader, err, &doc, validationLimits{}), tt.code)
 			if diagnostic.Line() != wantLine || diagnostic.Column() != wantColumn || diagnostic.Path() != "/" {
 				t.Fatalf("location = %d:%d %q, want %d:%d /", diagnostic.Line(), diagnostic.Column(), diagnostic.Path(), wantLine, wantColumn)
 			}
@@ -112,7 +112,7 @@ func TestStreamDTDDiagnosticPreservesCause(t *testing.T) {
 	var reader xmlstream.Reader
 	streamErr := parserErr(t, &reader, "\n<!DOCTYPE root><root/>")
 	var doc xmlDocument[struct{}]
-	err := streamError(&reader, streamErr, &doc, Limits{})
+	err := streamError(&reader, streamErr, &doc, validationLimits{})
 	if feature, ok := xmlstream.UnsupportedFeatureOf(err); !ok || feature != xmlstream.UnsupportedDTD {
 		t.Fatalf("DTD cause lost: %v", err)
 	}
@@ -199,5 +199,5 @@ func TestStreamErrorMapsReaderMisuseToInternalInvariant(t *testing.T) {
 		t.Fatalf("Complete on an inactive reader = %v, want misuse", misuse)
 	}
 	var doc xmlDocument[struct{}]
-	requireCode(t, streamError(&reader, misuse, &doc, Limits{}), xsderrors.CodeInternalInvariant)
+	requireCode(t, streamError(&reader, misuse, &doc, validationLimits{}), xsderrors.CodeInternalInvariant)
 }

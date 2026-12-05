@@ -53,6 +53,7 @@ The package graph follows capability ownership:
 | `internal/format` | Repository-internal formatting and its input/output limits |
 | `internal/lex`, `internal/vocab`, `internal/uriref`, `xsderrors` | Shared lexical facts, vocabulary, URI-reference semantics, and structured errors |
 | `internal/valuebench` | Value-program benchmarks over the `internal/value` and `internal/xsdregex` interfaces, in a package of their own so that they compile only against the interface other packages consume; test files only |
+| `internal/limitsdoc` | The option-table grammar of `docs/RESOURCE_LIMITS.md`: `Defaults` reads the default of each option under a level-two heading, from a file system rooted at the module directory; imported only by the tests of other packages |
 | `internal/timeratio` | The verdict of a timing test: `WithinControls` holds the time of a workload to one and a half times the time its control workloads take together, and takes neither a duration nor a ratio; imported only by the tests of other packages |
 | `internal/corpus` | Conformance corpus file layout and grammar for tests and tools: inventory shards, observation rows and profile; read through `fs.FS` by `LoadInventory` and `LoadObservations` and formatted by `FormatRows` and `FormatProfile`; imported by no library package |
 | `internal/schema/internal/compilework` | Test-only command that compiles one schema with `schema.Compile` and reports the least analysis and dependency limits under which compilation ends other than at that limit, and whether it compiles or is rejected; built with coverage counters by `internal/schema/content_model_compile_work_external_test.go`, `internal/schema/attribute_derivation_work_external_test.go`, `internal/schema/shared_attribute_group_work_external_test.go`, `internal/schema/inherited_value_constraint_work_external_test.go`, `internal/schema/union_restriction_work_external_test.go` and `internal/schema/union_member_set_work_external_test.go`. No package imports it, and the module-wide guards read it as test code: it is no library file, and its use of an internal export is a test use |
@@ -581,9 +582,7 @@ declaration shadows it.
 
 `internal/schema`, `internal/value` and `internal/validate` export only
 identifiers consumed outside their package: for schema the published read
-surface plus `Compile` and `Options`, and `NormalizeOptions` and `Limits`,
-which only the documentation contract test
-`tests/resource_limits_doc_test.go` consumes. Types in exported signatures
+surface plus `Compile` and `Options`. Types in exported signatures
 stay exported; everything else is unexported; external test packages reach
 internals only through aliases in `export_test.go`. Comparison of an instance value with a
 fixed value, for attributes and elements, is owned by `internal/validate`
@@ -1145,14 +1144,14 @@ Cross-module contracts:
   `xsi:type` and a NOTATION value are looked up by the namespace ID their
   resolver returned (`Schema.LookupValueName`).
 - Session validation and `CheckXMLWellFormed` start the reader through one
-  limit projection (`Limits.readerConfig`, `resetInstanceReader`), so both
+  limit projection (`validationLimits.readerConfig`, `resetInstanceReader`), so both
   enforce and report the same instance syntax limits. `session.setLimits` is
   the only writer of session and identity limits, for fresh and pooled
-  sessions alike. `NormalizeOptions` is the only producer of `Limits`: the
+  sessions alike. `normalizeOptions` is the only producer of `validationLimits`: the
   helper that defaults a signed option also rejects a negative one, so every
   limit is positive and no consumer reads zero or a negative value as
   unlimited. A rejected option is `validation.option`, as a rejected compile
-  option is `schema.option` from `schema.NormalizeOptions`; `validation.limit`
+  option is `schema.option` from `normalizeOptions` of `internal/schema`; `validation.limit`
   and `schema.limit` report only a limit that was reached.
 - Instance diagnostics are located by their owner. A site attaches a location
   only when it holds one the session cannot derive: stored identity
@@ -1804,7 +1803,7 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `make wasm-test` | The tests of the facade, `xsderrors` and `cmd/wasmxsd` pass on js/wasm. `external_api_smoke_test.go` is not built there, since its test starts the go tool. No other package runs on js/wasm: `tests` and the work tests of `internal/schema` start the go tool too |
 | `tests/architecture_names_test.go` | Every code span of this file shaped like a Go name (a mixed-case identifier or a selector ending in one) is declared at package level by some Go file of the module (a function, method, type, constant, variable, or field or method of a declared type), unless the test lists it as a name the module does not declare, and a listed name that is declared or no longer named fails as stale. It checks only that a name exists, in any package and under any build constraint, not that the sentence about it is true or that it is the declaration meant. In every other Markdown file of the module it checks only the code spans that can be nothing but a Go name, so that no list of exceptions is needed there: a test, benchmark, fuzz target or example name, and a selector of an exported identifier on a package of the module, each element of which must be declared. An unqualified name in those files is not checked |
 | `tests/architecture_names_test.go` (the directories a guard reads) | A guard of `tests/` that walks the Go source of the module reads every directory the go command builds: it skips a directory whose name starts with `.` or `_` and one named `testdata`, as the go command does, and no other, so a package in a directory named `bin` or `node_modules` at any depth is guarded like every other. The Markdown guard skips in addition `web/js/node_modules`, by its path from the repository root, where npm installs documents the module does not own. A fixture tree holds each walker to both lists |
-| `tests/resource_limits_doc_test.go` | `docs/RESOURCE_LIMITS.md` option tables list every public option with its code-owned default; its session retention section states the idle-session count once, equal to the number of sessions the `idle` field of `SessionPool` can hold by its declared type, and bounds one engine's idle sessions at that count times the per-session figure, which equals `publishedSessionRetentionBytes`, the bound `internal/validate/session_retention_test.go` asserts |
+| `tests/resource_limits_doc_test.go`, `internal/schema/limits_doc_test.go` and `internal/validate/limits_doc_test.go` | `docs/RESOURCE_LIMITS.md` option tables list every public option and no other, read through `internal/limitsdoc`, each with the default the owning package normalizes the zero option to, and `0` for `MaxSchemaNames` and `MaxFiniteOccurs`; its session retention section states the idle-session count once, equal to the number of sessions the `idle` field of `SessionPool` can hold by its declared type, and bounds one engine's idle sessions at that count times the per-session figure, which equals `publishedSessionRetentionBytes`, the bound `internal/validate/session_retention_test.go` asserts |
 | `tests/root_public_shape_test.go` and the root `external_api_smoke_test.go` | External callers use only the supported public packages and interface. Root tests use `package xsd_test` and import no internal package, and a root test file that declares a test, example, fuzz target or benchmark is one of the listed facade files |
 | `tests/root_public_shape_test.go` (the file list of `tests/`) | Every file of `tests/` that declares a test, example, fuzz target or benchmark is listed with its class: corpus harness, module-wide guard or large-document benchmark. An unlisted file, a listed file that is missing or declares none, and a benchmark in a file not listed as a large-document benchmark each fail, so a test of one package added to `tests/` fails until a reviewer lists it. The guard checks the list and the benchmark rule; that a file fits its class is the reviewer's judgement |
 | `tests/fuzz_smoke_inventory_test.go` | Every fuzz target a test file of the module declares, under any build constraint, is run by exactly one line of the `fuzz-smoke` recipe of the `Makefile`, anchored to that one name in the target's package. A target with no line, a line for a target its package does not declare, which `go test` would pass while fuzzing nothing, a repeated line and a line of another shape each fail. It reads the recipe as text and does not run it |
@@ -3581,8 +3580,11 @@ condition on a job or step and no path filter on a trigger.
   `internal/validate/options.go` and `internal/schema/options.go`.
   `docs/RESOURCE_LIMITS.md` owns the public option reference (zero-value rules,
   meaning, limit interaction) and the session retention bound;
-  `tests/resource_limits_doc_test.go` checks its tables against those constants
-  through the public zero-value options, its idle-session count and memory
+  `internal/schema/limits_doc_test.go` and
+  `internal/validate/limits_doc_test.go` check the default of every option in
+  its tables against the limits zero-value options normalize to, and
+  `tests/resource_limits_doc_test.go` checks that the tables list every public
+  option and no other, its idle-session count and memory
   bound against the declared type of the pool's idle slot, which no other
   document restates, and its per-session bound against
   `publishedSessionRetentionBytes`. The

@@ -106,7 +106,7 @@ type typedSchemaParseState struct {
 	// syntax is the start tag under admission, read only until start
 	// returns. It lives here because admission lets its address escape.
 	syntax schemaSyntaxNode
-	limits Limits
+	limits compileLimits
 	nodes  int
 }
 
@@ -114,7 +114,7 @@ type typedSchemaParseState struct {
 // source records. Syntax nodes are used only as transient admission facts for
 // the active element and its direct children. The caller owns parser and may
 // reuse it sequentially; this function detaches it before returning.
-func parseTypedSchemaSourceDocument(name, key string, input io.Reader, limits Limits, parser *xmlstream.Reader, patterns *schemaPatterns) (*schemaDocument, error) {
+func parseTypedSchemaSourceDocument(name, key string, input io.Reader, limits compileLimits, parser *xmlstream.Reader, patterns *schemaPatterns) (*schemaDocument, error) {
 	doc := &schemaDocument{name: name, key: key}
 	if err := parser.Reset(input, xmlstream.Config{
 		Limits: xmlstream.Limits{

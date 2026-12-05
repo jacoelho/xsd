@@ -5,7 +5,7 @@ import "testing"
 func TestCanonicalComplexContentModelReusesValidEmptyRow(t *testing.T) {
 	t.Parallel()
 
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func TestCanonicalComplexContentModelAllocatesEmptyRowForNonCanonicalInput(t *te
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			limits, err := NormalizeOptions(Options{})
+			limits, err := normalizeOptions(Options{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -106,7 +106,7 @@ func TestCanonicalComplexContentModelAllocatesEmptyRowForNonCanonicalInput(t *te
 func TestCanonicalComplexContentModelAllocatesEmptyRowForNoModel(t *testing.T) {
 	t.Parallel()
 
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +141,7 @@ func TestCanonicalComplexContentModelAllocatesEmptyRowForNoModel(t *testing.T) {
 func TestAddModelRejectsModelWithoutSource(t *testing.T) {
 	t.Parallel()
 
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +161,7 @@ func TestAddModelRejectsModelWithoutSource(t *testing.T) {
 func TestCanonicalComplexContentModelRejectsInvalidModelID(t *testing.T) {
 	t.Parallel()
 
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

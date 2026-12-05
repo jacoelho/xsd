@@ -160,8 +160,8 @@ func xsiEvaluationForTest(ctx startContext, rt *schema.Schema, name xml.Name, re
 	return &xsiEvaluation{ctx: ctx, rt: rt, name: name, resolver: value.Resolver{QName: resolve}, eval: eval, scratch: new(value.Scratch)}
 }
 
-func testLimits() Limits {
-	return Limits{InstanceValueWork: defaultMaxInstanceValueWork, InstancePatternWork: defaultMaxInstancePatternWork}
+func testLimits() validationLimits {
+	return validationLimits{InstanceValueWork: defaultMaxInstanceValueWork, InstancePatternWork: defaultMaxInstancePatternWork}
 }
 
 func testEval() value.EvaluationLimits {

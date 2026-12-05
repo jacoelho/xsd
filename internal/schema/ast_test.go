@@ -62,7 +62,7 @@ func TestSchemaNodeResolvesADeferredQNameInItsRetainedScope(t *testing.T) {
 	t.Parallel()
 
 	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:default" xmlns:p="urn:prefixed"><xs:element name="root" default="item p:item missing:item"/></xs:schema>`
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestSchemaNodeResolvesADeferredQNameInItsRetainedScope(t *testing.T) {
 
 func TestSchemaParserReuseRetainsEarlierNamespaceContext(t *testing.T) {
 	t.Parallel()
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +130,7 @@ func TestSchemaSourceDocumentNormalizesAttributesOnceAndAssignsStableIDs(t *test
   <xs:simpleType name="value"><xs:restriction base=" xs:string "><xs:enumeration value=" a  b "/></xs:restriction></xs:simpleType>
   <xs:element name="root" type="p:value"/>
 </xs:schema>`
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +169,7 @@ func TestSchemaSemanticSourceResolvesQNameAttributes(t *testing.T) {
   <xs:element name="member" type="t:value" substitutionGroup="t:head"/>
   <xs:complexType name="container"><xs:sequence><xs:element ref="t:member" minOccurs="0"/><xs:any namespace="##other" processContents="lax"/></xs:sequence></xs:complexType>
 </xs:schema>`
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -320,7 +320,7 @@ func TestSchemaSemanticSourceTypesAllModelDispatch(t *testing.T) {
     </xs:complexType>
   </xs:element>
 </xs:schema>`
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -353,7 +353,7 @@ func TestSchemaSemanticQNameNamesRetainNodeBindings(t *testing.T) {
   <xs:element name="default" type=" T "/>
   <xs:element name="cleared" xmlns="" type=" T "/>
 </xs:schema>`
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -402,7 +402,7 @@ func schemaGlobalNodesForTest(doc *schemaDocument) []*schemaNode {
 
 func TestSchemaQNameAdmissionRejectsInvalidReferences(t *testing.T) {
 	t.Parallel()
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -451,7 +451,7 @@ func TestSchemaUnreachableReaderStatesKeepTheReaderError(t *testing.T) {
 	cause := errors.New("reader error")
 	for name, err := range map[string]error{
 		"unknown unsupported feature": unsupportedSchemaFeature(xmlstream.UnsupportedFeature(255), cause),
-		"input limit":                 schemaReaderLimitError(xmlstream.LimitInputBytes, 1, 1, cause, Limits{}),
+		"input limit":                 schemaReaderLimitError(xmlstream.LimitInputBytes, 1, 1, cause, compileLimits{}),
 	} {
 		diagnostic, ok := errors.AsType[*xsderrors.Error](err)
 		if !ok || diagnostic.Code() != xsderrors.CodeInternalInvariant || !errors.Is(err, cause) {

@@ -39,7 +39,7 @@ func TestSchemaValueError(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got := schemaValueError(Limits{MaxSchemaPatternWork: 7, MaxSchemaTotalPatternWork: 9}, xsderrors.CodeSchemaFacet, "subject", tt.err)
+			got := schemaValueError(compileLimits{MaxSchemaPatternWork: 7, MaxSchemaTotalPatternWork: 9}, xsderrors.CodeSchemaFacet, "subject", tt.err)
 			if tt.same {
 				if !errors.Is(got, tt.err) {
 					t.Fatalf("schemaValueError() = %v, want original error", got)
@@ -66,7 +66,7 @@ func TestSchemaValueError(t *testing.T) {
 		})
 	}
 
-	if err := schemaValueError(Limits{}, xsderrors.CodeSchemaFacet, "subject", nil); err != nil {
+	if err := schemaValueError(compileLimits{}, xsderrors.CodeSchemaFacet, "subject", nil); err != nil {
 		t.Fatalf("schemaValueError(nil) = %v", err)
 	}
 }

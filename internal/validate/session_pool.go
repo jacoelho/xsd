@@ -31,7 +31,7 @@ func NewSessionPool(rt *schema.Schema) *SessionPool {
 // call, and the next call allocates a session instead. When the slot is
 // already full the reset scratch is dropped.
 func (p *SessionPool) Validate(r io.Reader, opts Options) error {
-	limits, err := NormalizeOptions(opts)
+	limits, err := normalizeOptions(opts)
 	if err != nil {
 		return err
 	}
@@ -56,7 +56,7 @@ func (p *SessionPool) Validate(r io.Reader, opts Options) error {
 // NewSession creates an independently guarded reusable session for the pool's
 // immutable schema. It does not use or populate the automatic idle slot.
 func (p *SessionPool) NewSession(opts Options) (*Session, error) {
-	limits, err := NormalizeOptions(opts)
+	limits, err := normalizeOptions(opts)
 	if err != nil {
 		return nil, err
 	}

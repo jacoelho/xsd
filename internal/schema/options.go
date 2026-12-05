@@ -86,8 +86,8 @@ type Options struct {
 	MaxSchemaPatternAnalysisSteps int
 }
 
-// Limits is the normalized internal form of Options.
-type Limits struct {
+// compileLimits is the normalized internal form of Options.
+type compileLimits struct {
 	MaxSchemaDepth                int
 	MaxSchemaAttributes           int
 	MaxSchemaTokenBytes           int64
@@ -110,30 +110,30 @@ type Limits struct {
 	MaxSchemaPatternAnalysisSteps int
 }
 
-// NormalizeOptions validates options and fills default limits.
-func NormalizeOptions(opts Options) (Limits, error) {
-	var limits Limits
+// normalizeOptions validates options and fills default limits.
+func normalizeOptions(opts Options) (compileLimits, error) {
+	var limits compileLimits
 	if err := normalizeSchemaSourceLimits(opts, &limits); err != nil {
-		return Limits{}, err
+		return compileLimits{}, err
 	}
 	if err := normalizeSchemaGraphLimits(opts, &limits); err != nil {
-		return Limits{}, err
+		return compileLimits{}, err
 	}
 	if err := normalizeCompilationLimits(opts, &limits); err != nil {
-		return Limits{}, err
+		return compileLimits{}, err
 	}
 	limits.MaxFiniteOccurs = opts.MaxFiniteOccurs
 	var err error
 	if limits.MaxSchemaPatternRetainedBytes, err = byteLimitOrDefault(optionMaxSchemaPatternRetainedBytes, opts.MaxSchemaPatternRetainedBytes, defaultMaxSchemaPatternRetainedBytes); err != nil {
-		return Limits{}, err
+		return compileLimits{}, err
 	}
 	if limits.MaxSchemaPatternAnalysisSteps, err = limitOrDefault(optionMaxSchemaPatternAnalysisSteps, opts.MaxSchemaPatternAnalysisSteps, defaultMaxSchemaPatternAnalysisSteps); err != nil {
-		return Limits{}, err
+		return compileLimits{}, err
 	}
 	return limits, nil
 }
 
-func normalizeSchemaSourceLimits(opts Options, limits *Limits) error {
+func normalizeSchemaSourceLimits(opts Options, limits *compileLimits) error {
 	var err error
 	if limits.MaxSchemaDepth, err = limitOrDefault(optionMaxSchemaDepth, opts.MaxSchemaDepth, defaultMaxSchemaDepth); err != nil {
 		return err
@@ -156,7 +156,7 @@ func normalizeSchemaSourceLimits(opts Options, limits *Limits) error {
 	return nil
 }
 
-func normalizeSchemaGraphLimits(opts Options, limits *Limits) error {
+func normalizeSchemaGraphLimits(opts Options, limits *compileLimits) error {
 	var err error
 	if limits.MaxSchemaReferences, err = limitOrDefault(optionMaxSchemaReferences, opts.MaxSchemaReferences, defaultMaxSchemaReferences); err != nil {
 		return err
@@ -177,7 +177,7 @@ func normalizeSchemaGraphLimits(opts Options, limits *Limits) error {
 	return nil
 }
 
-func normalizeCompilationLimits(opts Options, limits *Limits) error {
+func normalizeCompilationLimits(opts Options, limits *compileLimits) error {
 	var err error
 	if limits.MaxContentModelStates, err = limitOrDefault(optionMaxContentModelStates, opts.MaxContentModelStates, defaultMaxContentModelStates); err != nil {
 		return err

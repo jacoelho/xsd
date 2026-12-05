@@ -70,8 +70,8 @@ type Options struct {
 	MaxInstanceTotalPatternWork uint64
 }
 
-// Limits is the normalized internal form of Options.
-type Limits struct {
+// validationLimits is the normalized internal form of Options.
+type validationLimits struct {
 	Errors                   int
 	IdentityScopes           int
 	IdentityEntries          int
@@ -89,12 +89,12 @@ type Limits struct {
 // evaluation projects the work limits onto the value program. total is the
 // calling session's document account; it is passed by pointer at each call so
 // every evaluation draws on the live account.
-func (l Limits) evaluation(total *value.PatternAccount) value.EvaluationLimits {
+func (l validationLimits) evaluation(total *value.PatternAccount) value.EvaluationLimits {
 	return value.EvaluationLimits{Work: l.InstanceValueWork, PatternWork: l.InstancePatternWork, PatternTotal: total}
 }
 
 // readerConfig projects the instance syntax limits onto the stream reader.
-func (l Limits) readerConfig() xmlstream.Config {
+func (l validationLimits) readerConfig() xmlstream.Config {
 	return xmlstream.Config{
 		Limits: xmlstream.Limits{
 			MaxInputBytes: l.InstanceBytes,
@@ -105,12 +105,13 @@ func (l Limits) readerConfig() xmlstream.Config {
 	}
 }
 
-// NormalizeOptions validates options and returns runtime limits. A signed
-// option is checked by the helper that defaults it, so every Limits field is
-// positive and consumers compare against it without testing for "unset".
-func NormalizeOptions(opts Options) (Limits, error) {
+// normalizeOptions validates options and returns runtime limits. A signed
+// option is checked by the helper that defaults it, so every validationLimits
+// field is positive and consumers compare against it without testing for
+// "unset".
+func normalizeOptions(opts Options) (validationLimits, error) {
 	var negative error
-	limits := Limits{
+	limits := validationLimits{
 		Errors:                   signedLimit(&negative, optionMaxErrors, opts.MaxErrors, defaultMaxErrors),
 		IdentityScopes:           signedLimit(&negative, optionMaxIdentityScopes, opts.MaxIdentityScopes, defaultMaxIdentityScopes),
 		IdentityEntries:          min(signedLimit(&negative, optionMaxIdentityEntries, opts.MaxIdentityEntries, defaultMaxIdentityEntries), maxIdentityEntries),
@@ -125,7 +126,7 @@ func NormalizeOptions(opts Options) (Limits, error) {
 		InstanceTotalPatternWork: unsignedLimit(opts.MaxInstanceTotalPatternWork, defaultMaxInstanceTotalPatternWork),
 	}
 	if negative != nil {
-		return Limits{}, negative
+		return validationLimits{}, negative
 	}
 	return limits, nil
 }

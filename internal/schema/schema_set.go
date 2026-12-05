@@ -23,7 +23,7 @@ type loadedSchemaGraph struct {
 	byKey          map[string]loadedSchemaDocument
 	dependencyWork *workBudget
 	documents      []schemaSetDocument
-	limits         Limits
+	limits         compileLimits
 }
 
 // locateSetWide locates a failure that belongs to no single document at the
@@ -73,7 +73,7 @@ type schemaSetLoader struct {
 	patterns          *schemaPatterns
 	documents         []schemaSetDocument
 	parser            xmlstream.Reader
-	limits            Limits
+	limits            compileLimits
 	totalBytes        int64
 	referenceText     uint64
 	references        int
@@ -166,7 +166,7 @@ type resolvedSchemaReferenceSpan struct {
 
 func loadSchemaGraphOwned(
 	sources []source.Source,
-	limits Limits,
+	limits compileLimits,
 	dependencyWork *workBudget,
 	patterns *schemaPatterns,
 ) (loadedSchemaGraph, error) {
@@ -531,7 +531,7 @@ const referenceTextBytesPerReference = 4096
 
 // referenceTextBound is the reference text budget of one compilation; see
 // docs/RESOURCE_LIMITS.md.
-func referenceTextBound(limits Limits) uint64 {
+func referenceTextBound(limits compileLimits) uint64 {
 	perReference := multiplyBounded(nonNegativeLimit(limits.MaxSchemaReferences), referenceTextBytesPerReference)
 	return addBounded(uint64(max(0, limits.MaxSchemaTotalBytes)), perReference)
 }

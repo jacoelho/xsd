@@ -79,9 +79,9 @@ func liveHeapBytes() int64 {
 	return int64(stats.HeapAlloc) //nolint:gosec // The live heap of a test process is far below math.MaxInt64.
 }
 
-func mustNormalizeOptions(t *testing.T, opts Options) Limits {
+func mustNormalizeOptions(t *testing.T, opts Options) validationLimits {
 	t.Helper()
-	limits, err := NormalizeOptions(opts)
+	limits, err := normalizeOptions(opts)
 	if err != nil {
 		t.Fatal(err)
 	}

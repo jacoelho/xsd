@@ -41,7 +41,7 @@ func TestStartFailureIsLocatedAtTheReaderErrorPosition(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			limits, err := NormalizeOptions(tt.opts)
+			limits, err := normalizeOptions(tt.opts)
 			if err != nil {
 				t.Fatal(err)
 			}

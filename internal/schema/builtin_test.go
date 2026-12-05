@@ -43,7 +43,7 @@ func TestValidateBuiltinDeclarationCounts(t *testing.T) {
 
 func TestBuiltinXSIAttributeDeclarations(t *testing.T) {
 	t.Parallel()
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -17,7 +17,7 @@ import (
 // document-structure failures (xmlstream.DocumentFailureOf), and finally well-formedness failures.
 // A failure is located at reader.ErrorPos(err) and the current path of
 // document; a nil input reader stays unlocated.
-func streamError(reader *xmlstream.Reader, err error, document pathSource, limits Limits) error {
+func streamError(reader *xmlstream.Reader, err error, document pathSource, limits validationLimits) error {
 	if xmlstream.IsMisuse(err) {
 		return xsderrors.InternalInvariant("xml reader lifecycle misuse", err)
 	}
@@ -85,7 +85,7 @@ func unsupportedInstanceFeature(feature xmlstream.UnsupportedFeature, err error)
 // both start here, so they enforce the same reader limits and classify reset
 // failures the same way. document holds no open element, so a prologue
 // failure is located at the document root path.
-func resetInstanceReader(reader *xmlstream.Reader, r io.Reader, document pathSource, limits Limits) error {
+func resetInstanceReader(reader *xmlstream.Reader, r io.Reader, document pathSource, limits validationLimits) error {
 	if err := reader.Reset(r, limits.readerConfig()); err != nil {
 		return streamError(reader, err, document, limits)
 	}
@@ -94,7 +94,7 @@ func resetInstanceReader(reader *xmlstream.Reader, r io.Reader, document pathSou
 
 // readerLimitOption maps every reader limit to the instance option that
 // configured it, and reports false for a limit the reader does not define.
-func readerLimitOption(limit xmlstream.Limit, limits Limits) (option string, configured int64, ok bool) {
+func readerLimitOption(limit xmlstream.Limit, limits validationLimits) (option string, configured int64, ok bool) {
 	switch limit {
 	case xmlstream.LimitInputBytes:
 		return optionMaxInstanceBytes, limits.InstanceBytes, true

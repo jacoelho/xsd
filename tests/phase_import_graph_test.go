@@ -54,7 +54,7 @@ func TestModuleImportAllowlist(t *testing.T) {
 		module + "/cmd/xmllint": allowProjectImports("", "xsderrors"),
 		module + "/cmd/xsdweb":  {},
 		module + "/tests": testOnlyImports(
-			"", "internal/corpus", "internal/schema", "internal/validate", "xsderrors"),
+			"", "internal/corpus", "internal/limitsdoc", "xsderrors"),
 		module + "/tools/oracles/measure": allowProjectImports("internal/corpus"),
 
 		module + "/internal/corpus":         {},
@@ -62,12 +62,13 @@ func TestModuleImportAllowlist(t *testing.T) {
 		module + "/internal/schema": allowProjectImports(
 			"internal/diagnostictext", "internal/lex", "internal/source", "internal/uriref", "internal/vocab",
 			"internal/value", "internal/xmlstream", "internal/xsdregex", "xsderrors").
-			withTestImports("internal/timeratio", "internal/validate"),
+			withTestImports("internal/limitsdoc", "internal/timeratio", "internal/validate"),
 		module + "/internal/schema/internal/compilework": allowProjectImports(
 			"internal/schema", "internal/source", "xsderrors"),
 		module + "/internal/format": allowProjectImports(
 			"internal/lex", "internal/vocab", "internal/xmlstream"),
 		module + "/internal/lex":       {},
+		module + "/internal/limitsdoc": {},
 		module + "/internal/source":    allowProjectImports("internal/uriref", "xsderrors"),
 		module + "/internal/timeratio": {},
 		module + "/internal/value": allowProjectImports("internal/diagnostictext", "internal/lex", "internal/uriref", "internal/xsdregex", "xsderrors").
@@ -77,7 +78,7 @@ func TestModuleImportAllowlist(t *testing.T) {
 		module + "/internal/validate": allowProjectImports(
 			"internal/diagnostictext", "internal/lex", "internal/schema",
 			"internal/value", "internal/vocab", "internal/xmlstream", "xsderrors").
-			withTestImports("internal/source", "internal/timeratio"),
+			withTestImports("internal/limitsdoc", "internal/source", "internal/timeratio"),
 		module + "/internal/vocab":     {},
 		module + "/internal/xmlstream": allowProjectImports("internal/diagnostictext", "internal/lex", "internal/vocab"),
 		module + "/internal/xsdregex":  allowProjectImports("internal/lex"),

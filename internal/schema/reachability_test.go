@@ -29,7 +29,7 @@ const reachabilityFixture = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSche
 func TestDetachingUnreachableComponentsSpendsNoBudget(t *testing.T) {
 	t.Parallel()
 
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -149,7 +149,7 @@ func (n *schemaSyntaxNode) schemaLocation() (path string, line int, column int) 
 
 // parseSchemaDocument parses one source with the caller-owned parser. The
 // parser is detached before this function returns and may be reused.
-func parseSchemaDocument(name, key string, input io.Reader, limits Limits, parser *xmlstream.Reader, patterns *schemaPatterns) (*schemaDocument, error) {
+func parseSchemaDocument(name, key string, input io.Reader, limits compileLimits, parser *xmlstream.Reader, patterns *schemaPatterns) (*schemaDocument, error) {
 	doc, err := parseTypedSchemaSourceDocument(name, key, input, limits, parser, patterns)
 	if err != nil {
 		return nil, err
@@ -170,7 +170,7 @@ func parseDocumentDefaultsNode(root *schemaNode) (schemaDefaults, error) {
 	return source.Defaults, nil
 }
 
-func schemaStreamError(reader *xmlstream.Reader, err error, limits Limits) error {
+func schemaStreamError(reader *xmlstream.Reader, err error, limits compileLimits) error {
 	if xmlstream.IsMisuse(err) {
 		return xsderrors.InternalInvariant("xml reader lifecycle misuse", err)
 	}
@@ -196,7 +196,7 @@ func schemaStreamError(reader *xmlstream.Reader, err error, limits Limits) error
 
 // schemaReaderLimitError maps every reader limit to the schema option that
 // configured it. The schema reader sets no input-byte limit.
-func schemaReaderLimitError(limit xmlstream.Limit, line, col int, err error, limits Limits) error {
+func schemaReaderLimitError(limit xmlstream.Limit, line, col int, err error, limits compileLimits) error {
 	var option string
 	var configured int64
 	switch limit {

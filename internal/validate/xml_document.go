@@ -136,7 +136,7 @@ type preparedXMLStart struct {
 	handle xmlstream.Handle
 }
 
-func (d *xmlDocument[P]) prepareStart(reader *xmlstream.Reader, limits Limits) (preparedXMLStart, error) {
+func (d *xmlDocument[P]) prepareStart(reader *xmlstream.Reader, limits validationLimits) (preparedXMLStart, error) {
 	handle, element, err := reader.Start()
 	if err != nil {
 		return preparedXMLStart{}, streamError(reader, err, d, limits)
@@ -204,7 +204,7 @@ func (d *xmlDocument[P]) commitEnd(reader *xmlstream.Reader) error {
 
 // syntaxStart admits an element start that nothing assesses and pushes it
 // with a zero payload.
-func (d *xmlDocument[P]) syntaxStart(reader *xmlstream.Reader, limits Limits) error {
+func (d *xmlDocument[P]) syntaxStart(reader *xmlstream.Reader, limits validationLimits) error {
 	start, err := d.prepareStart(reader, limits)
 	if err != nil {
 		return err
@@ -214,7 +214,7 @@ func (d *xmlDocument[P]) syntaxStart(reader *xmlstream.Reader, limits Limits) er
 }
 
 // syntaxEnd checks and pops the end of an element that nothing assesses.
-func (d *xmlDocument[P]) syntaxEnd(reader *xmlstream.Reader, limits Limits) error {
+func (d *xmlDocument[P]) syntaxEnd(reader *xmlstream.Reader, limits validationLimits) error {
 	if err := d.validateEnd(reader); err != nil {
 		return streamError(reader, err, d, limits)
 	}

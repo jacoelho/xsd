@@ -3625,7 +3625,7 @@ func TestCompileOptionsSchemaXMLLimits(t *testing.T) {
 }
 
 func TestSchemaParserDoesNotRetainOpaqueAnnotationPayload(t *testing.T) {
-	limits, err := schema.NormalizeOptions(schema.Options{})
+	limits, err := schema.NormalizeOptionsForTest(schema.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -3653,9 +3653,9 @@ func TestCompileOptionsSchemaSourceByteLimit(t *testing.T) {
 }
 
 func TestSchemaNamespaceContextsAreIsolated(t *testing.T) {
-	limits, err := schema.NormalizeOptions(schema.Options{})
+	limits, err := schema.NormalizeOptionsForTest(schema.Options{})
 	if err != nil {
-		t.Fatalf("NormalizeOptions() error = %v", err)
+		t.Fatalf("NormalizeOptionsForTest() error = %v", err)
 	}
 	root, err := schema.ParseSchemaRootForTest([]byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
@@ -3945,7 +3945,7 @@ func validationRuntimeForTest(tb testing.TB, rt *schema.Schema) *schema.Schema {
 
 func compiledCompilerRuntime(t *testing.T, xsdText string) *schema.Compiler {
 	t.Helper()
-	limits, err := schema.NormalizeOptions(schema.Options{})
+	limits, err := schema.NormalizeOptionsForTest(schema.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

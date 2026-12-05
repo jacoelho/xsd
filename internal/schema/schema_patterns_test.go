@@ -11,14 +11,14 @@ import (
 
 // defaultPatternLimits holds the default pattern admission limits, for tests
 // that admit patterns without normalized options.
-var defaultPatternLimits = Limits{
+var defaultPatternLimits = compileLimits{
 	MaxSchemaPatternRetainedBytes: defaultMaxSchemaPatternRetainedBytes,
 	MaxSchemaPatternAnalysisSteps: defaultMaxSchemaPatternAnalysisSteps,
 }
 
 // testSchemaPatterns returns the pattern admission a compiler with limits
 // lends to start-tag admission.
-func testSchemaPatterns(limits Limits) *schemaPatterns {
+func testSchemaPatterns(limits compileLimits) *schemaPatterns {
 	patterns := newSchemaPatterns(limits)
 	return &patterns
 }

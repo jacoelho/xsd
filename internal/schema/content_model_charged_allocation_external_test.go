@@ -97,7 +97,7 @@ func chargedAllocationCases() []chargedAllocationCase {
 // 31 bytes per step docs/RESOURCE_LIMITS.md gives for automaton construction.
 func TestCompileAllocationFollowsAnalysisStepsAndSourceBytes(t *testing.T) {
 	const bytesPerStep = 32
-	defaults, err := schema.NormalizeOptions(schema.Options{})
+	defaults, err := schema.NormalizeOptionsForTest(schema.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

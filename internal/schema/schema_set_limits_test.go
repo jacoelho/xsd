@@ -17,7 +17,7 @@ import (
 
 func TestTargetContextViewsShareSemanticSourceArena(t *testing.T) {
 	t.Parallel()
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -658,7 +658,7 @@ func (r closeErrorReadCloser) Close() error { return r.err }
 
 func TestTargetReferencePlanningChargesOnlyResolvedEdges(t *testing.T) {
 	t.Parallel()
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

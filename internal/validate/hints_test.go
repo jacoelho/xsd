@@ -102,7 +102,7 @@ func TestSchemaLocationHintItemsEachGetTheValueWorkBudget(t *testing.T) {
 
 	rt := compileRuntimeForTest(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`)
 	name := xml.Name{Space: vocab.XSINamespaceURI, Local: vocab.XSIAttrSchemaLocation}
-	eval := Limits{InstanceValueWork: 2, InstancePatternWork: defaultMaxInstancePatternWork}.evaluation(testPatternTotal())
+	eval := validationLimits{InstanceValueWork: 2, InstancePatternWork: defaultMaxInstancePatternWork}.evaluation(testPatternTotal())
 	if err := xsiEvaluationForTest(startContext{}, rt, name, nil, eval).checkSchemaLocationHint("a b c"); err != nil {
 		t.Fatalf("three one-byte items under a two-unit budget: %v", err)
 	}

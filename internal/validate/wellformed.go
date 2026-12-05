@@ -9,7 +9,7 @@ import (
 
 // CheckXMLWellFormed checks XML instance syntax without compiling or using a sealed validation schema.
 func CheckXMLWellFormed(r io.Reader, opts Options) error {
-	limits, err := NormalizeOptions(opts)
+	limits, err := normalizeOptions(opts)
 	if err != nil {
 		return err
 	}
@@ -23,7 +23,7 @@ func CheckXMLWellFormed(r io.Reader, opts Options) error {
 type xmlWellFormedChecker struct {
 	doc    xmlDocument[struct{}]
 	reader xmlstream.Reader
-	limits Limits
+	limits validationLimits
 }
 
 func (c *xmlWellFormedChecker) check(r io.Reader) error {
