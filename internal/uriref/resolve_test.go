@@ -51,6 +51,26 @@ func TestResolveKeepsAnEmptySegmentBeforeAFinalDotSegment(t *testing.T) {
 	}
 }
 
+func TestResolveEndsThePathAtAFinalParentSegmentThatStays(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ base, ref, want string }{
+		{base: "http://a/b", ref: "..", want: "http://a/.."},
+		{base: "http://a/b/c/d;p?q", ref: "../../..", want: "http://a/.."},
+		{base: "http://a/b/c/d;p?q", ref: "../../../..", want: "http://a/../.."},
+		{base: "http://a/b/c/d;p?q", ref: "../../../..?y", want: "http://a/../..?y"},
+		{base: "x/y", ref: "../..", want: ".."},
+		{base: "../y", ref: "..", want: "../.."},
+		{base: "http://a/b", ref: "../.", want: "http://a/../"},
+		{base: "http://a/b", ref: "..//..", want: "http://a/../"},
+		{base: "http://a/b", ref: "../g/..", want: "http://a/../"},
+	} {
+		got, err := Resolve(mustParse(t, tc.base), mustParse(t, tc.ref))
+		if err != nil || got.Raw() != tc.want {
+			t.Errorf("Resolve(%q, %q) = %q, %v; want %q", tc.base, tc.ref, got.Raw(), err, tc.want)
+		}
+	}
+}
+
 func TestResolveKeepsEmptyLeadingSegmentsOutOfTheAuthority(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ base, ref, want string }{
@@ -261,17 +281,20 @@ func segmentListDotSegmentRemoval(path string) string {
 		segments = segments[1:]
 	}
 	var kept []string
+	lastRemoved := false
 	for _, segment := range segments {
+		lastRemoved = true
 		switch {
 		case segment == ".":
 		case segment == ".." && len(kept) > 0 && kept[len(kept)-1] != "..":
 			kept = kept[:len(kept)-1]
 		default:
 			kept = append(kept, segment)
+			lastRemoved = false
 		}
 	}
 	result := strings.Join(kept, "/")
-	if (last == "." || last == "..") && len(kept) > 0 {
+	if (last == "." || last == "..") && lastRemoved && len(kept) > 0 {
 		result += "/"
 	}
 	if absolute {

@@ -186,7 +186,10 @@ func mergesAsSpelled(dir, ref string, hasAuthority bool) bool {
 
 // appendMergedPath appends the path that ref has under dir, which is empty or
 // ends in "/": each "." segment is removed, and each ".." segment together
-// with the segment before it; a ".." segment with none before it stays.
+// with the segment before it; a ".." segment with none before it stays. A
+// final dot segment that is removed leaves the "/" before it, and a final ".."
+// segment that stays ends the path, as RFC 2396 section 5.2 steps 6c and 6f
+// leave them.
 func appendMergedPath(dst []byte, dir, ref string, hasAuthority bool) []byte {
 	start := len(dst)
 	absolute := strings.HasPrefix(dir, "/")
@@ -200,7 +203,7 @@ func appendMergedPath(dst []byte, dir, ref string, hasAuthority bool) []byte {
 	}
 	kept.addEach(ref)
 	dst = kept.joined
-	if kept.endsInDotSegment && kept.count > 0 {
+	if kept.endsInRemovedDotSegment && kept.count > 0 {
 		dst = append(dst, '/')
 	}
 	path := dst[start:]
@@ -233,10 +236,10 @@ func readsAsAuthorityOrScheme(relative []byte) bool {
 // by "/" from the offset first of joined, so removing the last of them
 // truncates that text at its last "/".
 type keptSegments struct {
-	joined           []byte
-	first            int
-	count            int
-	endsInDotSegment bool
+	joined                  []byte
+	first                   int
+	count                   int
+	endsInRemovedDotSegment bool
 }
 
 func (k *keptSegments) addEach(path string) {
@@ -246,13 +249,14 @@ func (k *keptSegments) addEach(path string) {
 }
 
 func (k *keptSegments) add(segment string) {
-	k.endsInDotSegment = segment == "." || segment == ".."
+	k.endsInRemovedDotSegment = true
 	switch {
 	case segment == ".":
 	case segment == ".." && k.count > 0 && !k.lastIsDotDot():
 		k.joined = k.joined[:k.first+max(bytes.LastIndexByte(k.joined[k.first:], '/'), 0)]
 		k.count--
 	default:
+		k.endsInRemovedDotSegment = false
 		if k.count > 0 {
 			k.joined = append(k.joined, '/')
 		}
