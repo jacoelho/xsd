@@ -405,7 +405,7 @@ func gitIgnoredDirectoryNames(t *testing.T, root string) map[string]bool {
 	}
 	names := make(map[string]bool)
 	for line := range strings.Lines(string(data)) {
-		name, ok := strings.CutSuffix(strings.TrimSpace(line), "/")
+		name, ok := strings.CutSuffix(strings.TrimRight(line, " \r\n"), "/")
 		if ok && name != "" && !strings.ContainsAny(name, "/*?[!#\\") {
 			names[name] = true
 		}
