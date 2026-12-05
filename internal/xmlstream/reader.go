@@ -75,7 +75,7 @@ func (r *Reader) resetParser(input io.Reader, config Config) error {
 func validateConfig(config Config) error {
 	limits := config.Limits
 	if limits.MaxInputBytes < 0 || limits.MaxTokenBytes < 0 || limits.MaxAttrs < 0 || limits.MaxDepth < 0 {
-		return &boundaryError{misuse: true, cause: errXMLNegativeLimit}
+		return misuseError(errXMLNegativeLimit, 0, 0)
 	}
 	return nil
 }
@@ -139,10 +139,10 @@ func (r *Reader) Next() (*Token, error) {
 		return nil, r.inactiveNextError()
 	}
 	if r.pending.kind == pendingStart {
-		return nil, &boundaryError{misuse: true, line: r.lastLine, column: r.lastColumn, cause: errPendingStart}
+		return nil, misuseError(errPendingStart, r.lastLine, r.lastColumn)
 	}
 	if r.pending.kind == pendingEnd {
-		return nil, &boundaryError{misuse: true, line: r.lastLine, column: r.lastColumn, cause: errPendingEnd}
+		return nil, misuseError(errPendingEnd, r.lastLine, r.lastColumn)
 	}
 	r.lastStartSerial = 0
 	r.parser.expectedEnd = r.ns.currentLexical()
@@ -174,7 +174,7 @@ func (r *Reader) inactiveNextError() error {
 	if r.phase == readerEnded {
 		return io.EOF
 	}
-	return &boundaryError{misuse: true, cause: errReaderState}
+	return misuseError(errReaderState, 0, 0)
 }
 
 func (r *Reader) acceptToken(tok *Token) error {
@@ -184,14 +184,14 @@ func (r *Reader) acceptToken(tok *Token) error {
 	case KindEnd:
 		r.pending = pendingEvent{kind: pendingEnd}
 		if r.ns.depth() == 0 {
-			return &boundaryError{line: tok.Line, column: tok.Column, cause: errUnexpectedEnd}
+			return positionedParserError(errUnexpectedEnd, tok.Line, tok.Column)
 		}
 	case KindComment, KindPI:
 		// Comments and processing instructions do not affect document state.
 	case KindCharData:
 		if r.ns.depth() == 0 {
 			if line, column, textErr := r.parser.outsideRootFailure(tok); textErr != nil {
-				return &boundaryError{line: line, column: column, cause: textErr}
+				return positionedParserError(textErr, line, column)
 			}
 		}
 	}
@@ -203,10 +203,10 @@ func (r *Reader) acceptToken(tok *Token) error {
 // end tag, whatever the consumer decides about the element.
 func (r *Reader) Start() (Handle, xml.Name, error) {
 	if r.phase != readerActive {
-		return Handle{}, xml.Name{}, &boundaryError{misuse: true, line: r.lastLine, column: r.lastColumn, cause: errReaderState}
+		return Handle{}, xml.Name{}, misuseError(errReaderState, r.lastLine, r.lastColumn)
 	}
 	if r.pending.kind != pendingStart {
-		return Handle{}, xml.Name{}, &boundaryError{misuse: true, line: r.lastLine, column: r.lastColumn, cause: errPendingStart}
+		return Handle{}, xml.Name{}, misuseError(errPendingStart, r.lastLine, r.lastColumn)
 	}
 	if r.root == rootClosed && r.ns.depth() == 0 {
 		return Handle{}, xml.Name{}, r.failStart(errMultipleRoots)
@@ -228,7 +228,7 @@ func (r *Reader) Start() (Handle, xml.Name, error) {
 
 func (r *Reader) failStart(cause error) error {
 	r.fail()
-	return &boundaryError{line: r.lastLine, column: r.lastColumn, cause: cause}
+	return positionedParserError(cause, r.lastLine, r.lastColumn)
 }
 
 // StartSymbols returns the namespace and local symbols of the admitted
@@ -255,14 +255,14 @@ type StartLocation struct {
 // Detach.
 func (r *Reader) StartLocation() (StartLocation, error) {
 	if r.phase != readerActive {
-		return StartLocation{}, &boundaryError{misuse: true, cause: errReaderState}
+		return StartLocation{}, misuseError(errReaderState, 0, 0)
 	}
 	if r.lastStartSerial == 0 || r.token.Kind != KindStart {
-		return StartLocation{}, &boundaryError{misuse: true, line: r.lastLine, column: r.lastColumn, cause: errPendingStart}
+		return StartLocation{}, misuseError(errPendingStart, r.lastLine, r.lastColumn)
 	}
 	element, err := r.ns.resolveElement(lexicalOf(r.token.Start.name))
 	if err != nil {
-		return StartLocation{}, &boundaryError{line: r.lastLine, column: r.lastColumn, cause: err}
+		return StartLocation{}, positionedParserError(err, r.lastLine, r.lastColumn)
 	}
 	return StartLocation{Name: element, Line: r.token.Line, Column: r.token.Column}, nil
 }
@@ -296,19 +296,19 @@ func (r *Reader) StartNamespaceDeclaration() uint64 {
 // this call.
 func (r *Reader) MatchEnd(opaque Handle) error {
 	if r.phase != readerActive {
-		return &boundaryError{misuse: true, line: r.lastLine, column: r.lastColumn, cause: errReaderState}
+		return misuseError(errReaderState, r.lastLine, r.lastColumn)
 	}
 	if r.pending.kind != pendingEnd {
-		return &boundaryError{misuse: true, line: r.lastLine, column: r.lastColumn, cause: errPendingEnd}
+		return misuseError(errPendingEnd, r.lastLine, r.lastColumn)
 	}
 	f := opaque.frame
 	current, err := r.ns.ownedTop(f)
 	if err != nil {
-		return &boundaryError{misuse: true, line: r.lastLine, column: r.lastColumn, cause: errInvalidFrame}
+		return misuseError(errInvalidFrame, r.lastLine, r.lastColumn)
 	}
 	if err := r.ns.matchClosingName(current, lexicalOf(r.token.end.name)); err != nil {
 		r.fail()
-		return &boundaryError{line: r.lastLine, column: r.lastColumn, cause: err}
+		return positionedParserError(err, r.lastLine, r.lastColumn)
 	}
 	r.pending.matchedSerial = f.serial
 	return nil
@@ -319,7 +319,7 @@ func (r *Reader) MatchEnd(opaque Handle) error {
 // namespace stack.
 func (r *Reader) CommitEnd(opaque Handle) error {
 	if r.phase != readerActive {
-		return &boundaryError{misuse: true, line: r.lastLine, column: r.lastColumn, cause: errReaderState}
+		return misuseError(errReaderState, r.lastLine, r.lastColumn)
 	}
 	f := opaque.frame
 	if r.pending.kind == pendingEnd && r.pending.matchedSerial != 0 &&
@@ -335,23 +335,23 @@ func (r *Reader) CommitEnd(opaque Handle) error {
 		return nil
 	}
 	if _, err := r.ns.ownedTop(f); err != nil {
-		return &boundaryError{misuse: true, line: r.lastLine, column: r.lastColumn, cause: errInvalidFrame}
+		return misuseError(errInvalidFrame, r.lastLine, r.lastColumn)
 	}
-	return &boundaryError{misuse: true, line: r.lastLine, column: r.lastColumn, cause: errPendingEnd}
+	return misuseError(errPendingEnd, r.lastLine, r.lastColumn)
 }
 
 // Complete validates document topology after Next has returned io.EOF. A call
 // at any other time is misuse.
 func (r *Reader) Complete() error {
 	if r.phase != readerEnded {
-		return &boundaryError{misuse: true, line: r.lastLine, column: r.lastColumn, cause: errNotEnded}
+		return misuseError(errNotEnded, r.lastLine, r.lastColumn)
 	}
 	line, column := r.parser.pos()
 	switch r.root {
 	case rootNotSeen:
-		return &boundaryError{line: line, column: column, cause: errNoRoot}
+		return positionedParserError(errNoRoot, line, column)
 	case rootOpen:
-		return &boundaryError{line: line, column: column, cause: errUnclosedElements}
+		return positionedParserError(errUnclosedElements, line, column)
 	case rootClosed:
 		return nil
 	}

@@ -46,7 +46,9 @@ var ErrXMLInputNilReader = errors.New("xml input reader is nil")
 
 // boundaryError is a positioned XML boundary failure. It wraps the tokenizer or
 // namespace failure so errors.Is/errors.As continue to expose its details.
-// [Reader.ErrorPos] reports its position.
+// [Reader.ErrorPos] reports its position. Its cause is never nil:
+// positionedParserError and misuseError build every boundaryError, and each
+// caller passes a non-nil cause.
 type boundaryError struct {
 	cause  error
 	line   int
@@ -54,25 +56,19 @@ type boundaryError struct {
 	misuse bool
 }
 
-func (e *boundaryError) Error() string {
-	if e == nil {
-		return "<nil>"
-	}
-	if e.cause == nil {
-		return "invalid XML stream"
-	}
-	return e.cause.Error()
+func (e *boundaryError) Error() string { return e.cause.Error() }
+
+func (e *boundaryError) Unwrap() error { return e.cause }
+
+// positionedParserError reports a failure of the document at line and column.
+func positionedParserError(cause error, line, column int) error {
+	return &boundaryError{line: line, column: column, cause: cause}
 }
 
-func (e *boundaryError) Unwrap() error {
-	if e == nil {
-		return nil
-	}
-	return e.cause
-}
-
-func positionedParserError(err error, line, column int) error {
-	return &boundaryError{line: line, column: column, cause: err}
+// misuseError reports a misuse of the reader, at line and column when the
+// reader has a position.
+func misuseError(cause error, line, column int) error {
+	return &boundaryError{misuse: true, line: line, column: column, cause: cause}
 }
 
 // inputError marks a failure of the caller's io.Reader, as opposed to a
