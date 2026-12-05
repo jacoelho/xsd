@@ -37,6 +37,13 @@ var nameByteClasses = func() (classes [256]uint8) {
 	return classes
 }()
 
+// continuesName reports whether b can be a byte of a name that a token reads
+// to its own delimiter: an ASCII name character, a colon, or any byte of a
+// non-ASCII character, which the name's own check judges.
+func continuesName(b byte) bool {
+	return b >= utf8.RuneSelf || nameByteClasses[b]&(nameByteChar|nameByteColon) != 0
+}
+
 func (p *parser) readName(first byte) (xml.Name, error) {
 	if name, ok, err := p.readWindowName(first); ok {
 		return name, err

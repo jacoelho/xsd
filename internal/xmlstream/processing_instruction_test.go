@@ -183,3 +183,36 @@ func TestReaderSkippedProcessingInstructionBoundaries(t *testing.T) {
 		})
 	}
 }
+
+func TestProcessingInstructionTargetFailsAtItsFirstImpossibleByte(t *testing.T) {
+	t.Parallel()
+	past := strings.Repeat("a", 4096)
+	for _, test := range []struct {
+		name   string
+		input  string
+		column int
+	}{
+		{name: "markup after the target", input: "<r><?p<x>" + past + "</x></r>", column: 7},
+		{name: "quote in the target", input: "<r><?p\"" + past + " ?></r>", column: 7},
+		{name: "semicolon in the target", input: "<r><?p;q ?></r>", column: 7},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			var reader Reader
+			defer reader.Detach()
+			if err := reader.Reset(strings.NewReader(test.input), Config{Limits: Limits{MaxTokenBytes: 1024}}); err != nil {
+				t.Fatal(err)
+			}
+			err := drainReader(&reader)
+			if err == nil {
+				t.Fatal("reader accepted an invalid processing instruction target")
+			}
+			if limit, ok := LimitOf(err); ok {
+				t.Errorf("LimitOf(%v) = %v; want a syntax error", err, limit)
+			}
+			if line, column := reader.ErrorPos(err); line != 1 || column != test.column {
+				t.Errorf("ErrorPos(%v) = %d:%d, want 1:%d", err, line, column, test.column)
+			}
+		})
+	}
+}

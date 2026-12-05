@@ -33,21 +33,12 @@ func decodeReferenceBytes(entity []byte) (rune, error) {
 
 // readEntity reads a reference after its '&' and appends the decoded
 // character to dst, or only checks and charges it when dst is nil, as for a
-// skipped attribute value.
+// skipped attribute value. It fails at the first byte that can be in no
+// reference body, so a reference without its ';' is located where it ends and
+// reads none of the markup after it.
 func (p *parser) readEntity(dst *[]byte) error {
-	p.entityBuf = p.entityBuf[:0]
-	for {
-		b, err := p.br.readByte()
-		if err != nil {
-			return streamSyntaxError("unexpected EOF in entity reference", err)
-		}
-		if b == ';' {
-			break
-		}
-		if err := p.checkRetainedPeak(len(p.entityBuf) + 1); err != nil {
-			return err
-		}
-		p.entityBuf = append(p.entityBuf, b)
+	if err := p.readReferenceBody(); err != nil {
+		return err
 	}
 	r, err := decodeReferenceBytes(p.entityBuf)
 	if err != nil {
@@ -73,7 +64,37 @@ func namedEntityError(entity []byte) error {
 	return errInvalidCharacterEntity
 }
 
-var errInvalidCharacterEntity = errors.New("invalid character entity")
+// readReferenceBody reads the body of a reference and its ';' into entityBuf.
+func (p *parser) readReferenceBody() error {
+	p.entityBuf = p.entityBuf[:0]
+	for {
+		b, err := p.br.readByte()
+		if err != nil {
+			return streamSyntaxError("unexpected EOF in entity reference", err)
+		}
+		switch {
+		case b == ';':
+			return nil
+		case !continuesReference(b):
+			return errUnterminatedReference
+		}
+		if err := p.checkRetainedPeak(len(p.entityBuf) + 1); err != nil {
+			return err
+		}
+		p.entityBuf = append(p.entityBuf, b)
+	}
+}
+
+// continuesReference reports whether b can be a byte of a reference body: a
+// name byte or the '#' of a character reference.
+func continuesReference(b byte) bool {
+	return b == '#' || continuesName(b)
+}
+
+var (
+	errInvalidCharacterEntity = errors.New("invalid character entity")
+	errUnterminatedReference  = errors.New("reference is not terminated by ';'")
+)
 
 const (
 	predefinedLT   uint32 = 'l'<<8 | 't'
