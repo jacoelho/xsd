@@ -265,10 +265,7 @@ func (b *Builder) Complete(id TypeID, spec TypeSpec) error {
 	if err != nil {
 		return err
 	}
-	d, ok := b.program.definition(spec)
-	if !ok {
-		return ErrMetadata
-	}
+	d := b.program.definition(spec)
 	if d.variety == Atomic && d.carriers == carriesID|carriesIDREF {
 		return ErrMetadata
 	}
