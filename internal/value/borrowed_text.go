@@ -81,7 +81,7 @@ func (p *Program) evalUnionBytes(t *typeDef, lexical []byte, scratch *Scratch, b
 	if err := budget.charge(lexicalLength(len(lexical))); err != nil {
 		return true, err
 	}
-	var last, unsupported error
+	var first, unsupported error
 	for _, member := range t.union {
 		handled, err := p.evalBytes(member, lexical, scratch, budget)
 		if !handled {
@@ -93,9 +93,9 @@ func (p *Program) evalUnionBytes(t *typeDef, lexical []byte, scratch *Scratch, b
 		if unionTerminalError(err) {
 			return true, err
 		}
-		last, unsupported = rememberUnionError(err, last, unsupported)
+		first, unsupported = rememberUnionError(err, first, unsupported)
 	}
-	return true, unionFailure(last, unsupported)
+	return true, unionFailure(first, unsupported)
 }
 
 // validateAtomicBytesFast validates lexical against an atomic type from the

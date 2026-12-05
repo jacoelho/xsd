@@ -9,7 +9,7 @@ func (p *Program) evalUnion(id TypeID, t *typeDef, normalized string, options ev
 		// nested unions inherit this demand through the copied options.
 		options.listItemLimit = t.facets.enumItemLimit
 	}
-	var last error
+	var first error
 	var unsupported error
 	childOptions := options
 	// Literal construction may skip the containing union's own facets, but
@@ -24,31 +24,31 @@ func (p *Program) evalUnion(id TypeID, t *typeDef, normalized string, options ev
 		if unionTerminalError(err) {
 			return "", err
 		}
-		last, unsupported = rememberUnionError(err, last, unsupported)
+		first, unsupported = rememberUnionError(err, first, unsupported)
 	}
-	return "", unionFailure(last, unsupported)
+	return "", unionFailure(first, unsupported)
 }
 
 func unionTerminalError(err error) bool {
 	return errors.Is(err, ErrLimit) || errors.Is(err, ErrMetadata)
 }
 
-func rememberUnionError(err, last, unsupported error) (lastErr, unsupportedErr error) {
+func rememberUnionError(err, first, unsupported error) (firstErr, unsupportedErr error) {
 	if err == errUnsupportedEntity { //nolint:errorlint // Evaluation returns the diagnostic unwrapped (errUnsupportedEntity).
 		unsupported = err
 	}
-	if last == nil {
-		last = err
+	if first == nil {
+		first = err
 	}
-	return last, unsupported
+	return first, unsupported
 }
 
-func unionFailure(last, unsupported error) error {
+func unionFailure(first, unsupported error) error {
 	if unsupported != nil {
 		return unsupported
 	}
-	if last != nil {
-		return last
+	if first != nil {
+		return first
 	}
 	return ErrMetadata
 }
