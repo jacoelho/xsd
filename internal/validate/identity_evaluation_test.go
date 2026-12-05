@@ -378,15 +378,6 @@ func TestIdentityReporterAbortPreservesPendingSelections(t *testing.T) {
 	}
 }
 
-func rowElementForTest(tb testing.TB, evaluation *identityEvaluation) schema.ElementID {
-	tb.Helper()
-	element, ok := evaluation.rt.GlobalElement(resolveKnownNameForTest(tb, evaluation.rt, "", "row"))
-	if !ok {
-		tb.Fatal(`GlobalElement("row") failed`)
-	}
-	return element
-}
-
 func startIdentityRetryElement(tb testing.TB, ctx startContext, evaluation *identityEvaluation, local string) {
 	tb.Helper()
 	runtimeName := resolveKnownNameForTest(tb, evaluation.rt, "", local)

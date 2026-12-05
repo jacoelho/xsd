@@ -432,7 +432,6 @@ func TestIdentityStateRejectFieldsWithoutSimpleValueInvalidatesField(t *testing.
 func TestEndIdentityCapture(t *testing.T) {
 	t.Parallel()
 
-	const elem schema.ElementID = 1
 	tests := []struct {
 		name string
 		end  identityElementEnd
