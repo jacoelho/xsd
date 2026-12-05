@@ -66,7 +66,7 @@ func (s Source) openSourceInput(maxBytes int64) (*Input, ReadResult) {
 type ReadResult struct {
 	Err           error
 	Bytes         int64
-	Digest        [32]byte
+	Digest        [sha256.Size]byte
 	LimitExceeded bool
 	// OpenNotFound reports an exclusively not-found opener error.
 	OpenNotFound bool

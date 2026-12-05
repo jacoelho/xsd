@@ -1,4 +1,10 @@
-// Package source defines internal schema source and resolver primitives.
+// Package source acquires schema documents for compilation. It holds the
+// sources a caller names (bytes, an opener or a file), opens each within a
+// byte bound, resolves include and import locations through a custom
+// resolver and the built-in backends, and gives every source name its
+// identity (Key). It knows no XSD vocabulary and no schema graph:
+// internal/schema decides which references to follow, charges their text and
+// names the limit a read crosses. It loads nothing over a network.
 //
 // Source names are identities, not schema-provided URI syntax. Local names
 // (absolute paths and scheme-less names) are handled as paths and never parsed
