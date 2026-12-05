@@ -6,31 +6,6 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-// modelChildAdmission is a child term offered to a model group: its particle
-// kind and, for a nested model group, the group's kind.
-type modelChildAdmission struct {
-	Kind      particleKind
-	ModelKind modelKind
-}
-
-// modelChildAdmissionForModelKind classifies a compiled nested model group.
-func modelChildAdmissionForModelKind(kind modelKind) modelChildAdmission {
-	return modelChildAdmission{Kind: particleModel, ModelKind: kind}
-}
-
-// validateModelGroupChildAdmission rejects a child other than an element in
-// an xs:all group and an xs:all group nested in any group (All Group
-// Limited).
-func validateModelGroupChildAdmission(parent modelKind, child modelChildAdmission) error {
-	if parent == modelAll && child.Kind != particleElement {
-		return xsderrors.New(xsderrors.CodeSchemaContentModel, "xs:all can contain only element particles", nil)
-	}
-	if child.Kind == particleModel && child.ModelKind == modelAll {
-		return xsderrors.New(xsderrors.CodeSchemaContentModel, "xs:all cannot be nested in model groups", nil)
-	}
-	return nil
-}
-
 // appendModelParticles is the only append to the particles of a model the
 // model table retains. It charges one MaxSchemaDependencySteps step per
 // particle before it allocates, so no model under construction retains memory
@@ -64,13 +39,12 @@ func nonUnitParticle(p contentParticle) bool {
 	return !p.Occurs.IsExactlyOne()
 }
 
-// appendParticle admits p as a child of model and appends it. Zero-count
-// particles are omitted from the lowered model. The occurrence range of an
-// xs:all member was admitted at its start tag; see occurrenceAdmission.
+// appendParticle appends p to model unless p has a zero count, which the
+// lowered model omits. The start tags admitted p as a child of model: the
+// child order of a model group (allModelGroupChildOrder,
+// nestedModelGroupChildOrder) and the occurrence range of an xs:all member
+// (occurrenceAdmission).
 func appendParticle(work *workBudget, models []contentModelNode, model *contentModelNode, p contentParticle) error {
-	if err := validateModelGroupChildAdmission(model.Kind, modelChildAdmission{Kind: p.Kind}); err != nil {
-		return err
-	}
 	if p.Occurs.IsAbsent() {
 		return nil
 	}

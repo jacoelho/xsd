@@ -180,13 +180,16 @@ func (c *compiler) compileGroupModel(ctx *schemaSetDocument, modelNode *schemaNo
 	return id, err
 }
 
-// admitModelGroupRef admits a group of kind, referenced by n, as a child of a
-// model group of kind parent; a reference with no parent is admitted.
+// admitModelGroupRef rejects a reference n, inside a model group when parent
+// is not nil, to a group of kind xs:all (All Group Limited). The child order
+// of a model group rejects every other misplaced child at its start tag
+// (nestedModelGroupChildOrder, allModelGroupChildOrder); only a reference
+// needs the group it resolves to.
 func admitModelGroupRef(n *schemaNode, kind modelKind, parent *modelKind) error {
-	if parent == nil {
+	if parent == nil || kind != modelAll {
 		return nil
 	}
-	return validateModelGroupChildAtNode(n, *parent, modelChildAdmissionForModelKind(kind))
+	return withSchemaCompileLocation(n, xsderrors.New(xsderrors.CodeSchemaContentModel, allNestedInModelGroupMessage, nil))
 }
 
 type modelGroupRefSource struct {
@@ -282,13 +285,6 @@ func (c *compiler) compileNestedModelChild(ctx *schemaSetDocument, child *schema
 	if source, isGroup := semanticSource[*schemaGroupSource](&child.semantic); isGroup && source.Ref.Lexical.Present {
 		return c.compileModelGroupRef(ctx, child, source.Ref.Name, &parent)
 	}
-	kind, err := modelKindForNode(child)
-	if err != nil {
-		return noContentModel, occurrence{}, err
-	}
-	if err = validateModelGroupChildAtNode(child, parent, modelChildAdmissionForModelKind(kind)); err != nil {
-		return noContentModel, occurrence{}, err
-	}
 	return c.compileCompositor(ctx, child, modelTerm, owner)
 }
 
@@ -329,10 +325,6 @@ func (c *compiler) compileDeferredModelChildren(source schemaComponent) error {
 		}
 	}
 	return nil
-}
-
-func validateModelGroupChildAtNode(n *schemaNode, parent modelKind, child modelChildAdmission) error {
-	return withSchemaCompileLocation(n, validateModelGroupChildAdmission(parent, child))
 }
 
 // modelGroupRefOccurrence returns the occurrence admission of the model group
