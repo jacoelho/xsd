@@ -162,13 +162,6 @@ func (p *parser) borrowCharData(dst *Token, chunk []byte, n, line, col int) (boo
 	return true, nil
 }
 
-func (p *parser) appendNormalizedLineFeed(dst *[]byte) error {
-	if err := p.consumeLineFeed(); err != nil {
-		return err
-	}
-	return p.appendTokenByte(dst, '\n')
-}
-
 //nolint:gocognit // One pass keeps ASCII and UTF-8 scan state local and avoids per-byte calls.
 func scanCharDataChunk(data []byte, cdataEnd int) (chunkEnd, nextCDataEnd int) {
 	i := 0

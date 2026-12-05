@@ -43,6 +43,13 @@ func (p *parser) consumeLineFeed() error {
 	return nil
 }
 
+func (p *parser) appendNormalizedLineFeed(dst *[]byte) error {
+	if err := p.consumeLineFeed(); err != nil {
+		return err
+	}
+	return p.appendTokenByte(dst, '\n')
+}
+
 func (p *parser) appendXMLRune(dst *[]byte, first byte) error {
 	var buf [utf8.UTFMax]byte
 	n, err := p.readXMLRune(first, &buf)
