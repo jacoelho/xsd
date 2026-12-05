@@ -8,11 +8,73 @@ import (
 	"hash"
 	"io"
 	"math"
+	"os"
 
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
+// OpenInput opens s for bounded streaming. A non-nil Input owns the opened
+// source until Finish or Discard is called. The returned result is non-zero only when
+// opening or source admission fails before an Input can be returned. maxBytes
+// is a normalized limit and is never negative.
+func (s Source) OpenInput(maxBytes int64) (*Input, ReadResult) {
+	switch s.kind {
+	case sourceBytes:
+		if int64(len(s.data)) > maxBytes {
+			return nil, ReadResult{LimitExceeded: true}
+		}
+		return newBytesInput(s.data, s.digest, maxBytes), ReadResult{}
+	case sourceOpener, sourceFile:
+		if s.open == nil {
+			return nil, ReadResult{
+				Err: xsderrors.New(xsderrors.CodeSchemaRead, "schema source opener is nil", nil),
+			}
+		}
+		return s.openSourceInput(maxBytes)
+	case sourceInvalid:
+	}
+	return nil, ReadResult{
+		Err: xsderrors.New(xsderrors.CodeSchemaRead, "schema source is invalid", nil),
+	}
+}
+
+func (s Source) openSourceInput(maxBytes int64) (*Input, ReadResult) {
+	r, err := s.open()
+	if err != nil {
+		// An opener error makes the reader meaningless; the opener owns any
+		// resource it acquired before failing.
+		return nil, ReadResult{Err: err, OpenNotFound: errorIsOnly(err, os.ErrNotExist)}
+	}
+	if r == nil {
+		return nil, ReadResult{
+			Err: xsderrors.New(xsderrors.CodeSchemaRead, "schema opener returned a nil reader", nil),
+		}
+	}
+	return newInput(r, maxBytes), ReadResult{}
+}
+
+// ReadResult reports a bounded source acquisition. Bytes and Digest describe
+// the raw source bytes consumed, including a first byte beyond maxBytes when
+// a streamed source exceeds the limit, the only case in which Bytes exceeds
+// maxBytes. An in-memory source longer than
+// maxBytes is refused unread: LimitExceeded is set and Bytes is zero.
+// Together Bytes and Digest are the content identity callers
+// compare across reopenings; equality relies on SHA-256 collision resistance,
+// not an exact byte comparison. Err holds only what the source's opener,
+// reader and closer returned; crossing maxBytes sets LimitExceeded and is not
+// an error of the source.
+type ReadResult struct {
+	Err           error
+	Bytes         int64
+	Digest        [32]byte
+	LimitExceeded bool
+	// OpenNotFound reports an exclusively not-found opener error.
+	OpenNotFound bool
+}
+
 const sourceInputBufferSize = 32 << 10
+
+const maxConsecutiveEmptySchemaReads = 100
 
 // errInputLimit ends a Read that crossed the byte bound. The bound's owner
 // names the limit from ReadResult.LimitExceeded; this error only stops the
