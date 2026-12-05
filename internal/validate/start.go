@@ -93,17 +93,28 @@ type elementEffectiveState struct {
 	typeInfo    schema.TypeInfo
 }
 
-func (state elementEffectiveState) issue() validationIssue {
-	if issue := elementEffectiveTypeIssue(state.typeID, state.typeInfo); issue.present() {
-		return issue
+// elementStartIssue is what makes an element start's effective type or
+// xsi:nil invalid; elementStartDiagnosticIssue renders it.
+type elementStartIssue uint8
+
+const (
+	noElementStartIssue elementStartIssue = iota
+	abstractTypeIssue
+	notNillableIssue
+	nilledFixedIssue
+)
+
+func (state elementEffectiveState) issue() elementStartIssue {
+	if abstractComplexType(state.typeID, state.typeInfo) {
+		return abstractTypeIssue
 	}
 	if state.nil.specified && state.declaration.present && !state.declaration.nillable {
-		return validationIssue{code: xsderrors.CodeValidationNil, message: elementNotNillableMessage}
+		return notNillableIssue
 	}
 	if state.nilled() && state.declaration.fixed {
-		return validationIssue{code: xsderrors.CodeValidationNil, message: msgNilledFixed}
+		return nilledFixedIssue
 	}
-	return validationIssue{}
+	return noElementStartIssue
 }
 
 // nilled reports whether the element is nilled. Only a governing element
@@ -114,11 +125,8 @@ func (state elementEffectiveState) nilled() bool {
 	return state.nil.value && state.declaration.present
 }
 
-func elementEffectiveTypeIssue(typeID schema.TypeID, info schema.TypeInfo) validationIssue {
-	if typeID.IsComplex() && info.Abstract {
-		return validationIssue{code: xsderrors.CodeValidationType, message: msgAbstractType}
-	}
-	return validationIssue{}
+func abstractComplexType(typeID schema.TypeID, info schema.TypeInfo) bool {
+	return typeID.IsComplex() && info.Abstract
 }
 
 type xsiTypeOverrideInput struct {

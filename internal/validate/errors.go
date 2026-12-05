@@ -18,7 +18,6 @@ import (
 const (
 	elementNotNillableMessage     = "xsi:nil is not allowed because the element declaration is not nillable"
 	msgNilledFixed                = "xsi:nil cannot be true because the element has a fixed value"
-	msgAbstractType               = "the selected complex type is abstract; use a concrete derived xsi:type"
 	msgNilledContent              = "an element with xsi:nil=\"true\" must have no text or child elements"
 	msgSimpleTypeChild            = "child elements are not allowed because the element has a simple type"
 	msgSimpleContentChild         = "child elements are not allowed because the element has simple content"
@@ -290,10 +289,17 @@ func abstractElementMessage(rt *schema.Schema, id schema.ElementID) string {
 	}
 	return msgAbstractElement
 }
-func elementStartDiagnosticIssue(rt *schema.Schema, start *schemaStart, issue validationIssue) validationIssue {
-	if issue.code == xsderrors.CodeValidationType {
-		issue.message = "complex type " + typeDiagnosticLabel(rt, start.selected.Type) + " is abstract; use a concrete derived xsi:type"
-		return issue
+func elementStartDiagnosticIssue(rt *schema.Schema, start *schemaStart, startIssue elementStartIssue) validationIssue {
+	issue := validationIssue{code: xsderrors.CodeValidationNil}
+	switch startIssue {
+	case abstractTypeIssue:
+		return validationIssue{code: xsderrors.CodeValidationType, message: "complex type " + typeDiagnosticLabel(rt, start.selected.Type) + " is abstract; use a concrete derived xsi:type"}
+	case notNillableIssue:
+		issue.message = elementNotNillableMessage
+	case nilledFixedIssue:
+		issue.message = msgNilledFixed
+	case noElementStartIssue:
+		return validationIssue{}
 	}
 	if name, ok := rt.DiagnosticElementName(start.element); ok {
 		issue.message = "element " + diagnostictext.ExpandedName(name.Namespace, name.Local) + ": " + issue.message

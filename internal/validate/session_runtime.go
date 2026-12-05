@@ -380,11 +380,10 @@ func (s *session) assessElementStart(
 	// Initial assessment may replace the start, so read it after.
 	selected := &start.selected
 	if !flags.Nil && !flags.Type {
-		issue := elementEffectiveTypeIssue(selected.Type, selected.Info)
-		if !issue.present() {
+		if !abstractComplexType(selected.Type, selected.Info) {
 			return false, nil
 		}
-		issue = elementStartDiagnosticIssue(s.rt, start, issue)
+		issue := elementStartDiagnosticIssue(s.rt, start, abstractTypeIssue)
 		err := validation(startContext{}, issue.code, issue.message)
 		return false, s.recoverElementStartAssessment(start, err)
 	}
@@ -453,11 +452,11 @@ func (s *session) xsiStartValues(attrs []xmlstream.Attr) (nilValue, typeValue st
 }
 
 func (s *session) completeElementStartAssessment(start *schemaStart, state elementEffectiveState) (bool, error) {
-	issue := state.issue()
-	if !issue.present() {
+	startIssue := state.issue()
+	if startIssue == noElementStartIssue {
 		return state.nilled(), nil
 	}
-	issue = elementStartDiagnosticIssue(s.rt, start, issue)
+	issue := elementStartDiagnosticIssue(s.rt, start, startIssue)
 	err := validation(startContext{}, issue.code, issue.message)
 	return state.nilled(), s.recoverElementStartAssessment(start, err)
 }
