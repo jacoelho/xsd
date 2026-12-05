@@ -16,6 +16,9 @@ func (p *parser) readMarkup(dst *Token, line, col int) (bool, error) {
 	case '-':
 		return p.readCommentMarkup(dst, line, col)
 	case '[':
+		if p.region != regionElement {
+			return false, errCDATAOutsideRoot
+		}
 		return p.readCDATAMarkup(dst, line, col)
 	case doctypeKeyword[0]:
 		return false, p.rejectDOCTYPE(line, col)

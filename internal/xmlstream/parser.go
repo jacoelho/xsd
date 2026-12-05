@@ -3,6 +3,7 @@ package xmlstream
 import (
 	"errors"
 	"io"
+	"unicode/utf8"
 )
 
 // parser tokenizes XML into borrowed stream tokens for Reader.
@@ -38,6 +39,9 @@ type parser struct {
 	tokenBoundsAttrs       bool
 	emitCommentPI          bool
 	skipOrdinaryAttrValues bool
+	// region is where the next token starts in the document, supplied by
+	// Reader before each token; its zero value is inside the root element.
+	region documentRegion
 }
 
 // reset atomically prepares p to read r with one validated configuration.
@@ -68,6 +72,7 @@ func (p *parser) detach() {
 	p.resetBuffers()
 	p.names = nil
 	p.expectedEnd = lexicalName{}
+	p.region = regionElement
 	p.pendingEnd = endElement{}
 	p.pendingEndOffset = 0
 	p.inCDATA = false
@@ -152,6 +157,13 @@ func (p *parser) next(dst *Token) error {
 		}
 		if b != '<' {
 			p.atStart = false
+			if p.region != regionElement {
+				if outsideErr := p.readOutsideRootWhitespace(dst, b, line, col); outsideErr != nil {
+					return outsideErr
+				}
+				p.withTokenSpan(dst, tokenStart)
+				return nil
+			}
 			if charErr := p.readCharData(dst, b, line, col); charErr != nil {
 				return charErr
 			}
@@ -161,6 +173,9 @@ func (p *parser) next(dst *Token) error {
 		next, err := p.br.readByte()
 		if err != nil {
 			return streamSyntaxError("unexpected EOF after <", err)
+		}
+		if err := p.admitMarkupOpen(next); err != nil {
+			return err
 		}
 		switch next {
 		case '/':
@@ -217,6 +232,31 @@ func (p *parser) next(dst *Token) error {
 			return nil
 		}
 	}
+}
+
+// documentRegion is the part of the document a token starts in (XML 1.0
+// [1]): the prolog before the root element, the root element's content, or
+// the epilogue after it.
+type documentRegion uint8
+
+const (
+	regionElement documentRegion = iota
+	regionProlog
+	regionEpilogue
+)
+
+// admitMarkupOpen judges the byte after '<' by the document region: outside
+// the root element no end tag opens, and after it no element opens.
+func (p *parser) admitMarkupOpen(next byte) error {
+	switch {
+	case p.region == regionElement:
+		return nil
+	case next == '/':
+		return errUnexpectedEnd
+	case p.region == regionEpilogue && (next >= utf8.RuneSelf || nameByteClasses[next]&nameByteStart != 0):
+		return errMultipleRoots
+	}
+	return nil
 }
 
 func (p *parser) withTokenSpan(token *Token, start int) {

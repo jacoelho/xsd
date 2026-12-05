@@ -206,7 +206,7 @@ func TestContentPosSkipsLeadingWhitespaceAfterDecoding(t *testing.T) {
 	}
 }
 
-func TestOutsideRootFailureLocatedAtFirstContentByte(t *testing.T) {
+func TestOutsideRootFailureLocatedAtTheByteTheRegionRejects(t *testing.T) {
 	t.Parallel()
 
 	for _, test := range []struct {
@@ -221,7 +221,10 @@ func TestOutsideRootFailureLocatedAtFirstContentByte(t *testing.T) {
 		{"reference after whitespace", "\r\n  &#32;", errReferenceOutsideRoot, 2, 3},
 		{"whitespace reference before text", "\n &#32;x", errReferenceOutsideRoot, 2, 2},
 		{"text before reference", "\n x&amp;", errTextOutsideRoot, 2, 2},
-		{"cdata after lf", "\n<![CDATA[x]]>", errCDATAOutsideRoot, 2, 1},
+		{"cdata after lf", "\n<![CDATA[x]]>", errCDATAOutsideRoot, 2, 3},
+		{"second root", " <s/>", errMultipleRoots, 1, 7},
+		{"end tag", "\n</r>", errUnexpectedEnd, 2, 2},
+		{"non-ascii text", "\u00a0", errTextOutsideRoot, 1, 5},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()

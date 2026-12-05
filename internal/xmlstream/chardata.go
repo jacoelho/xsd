@@ -268,8 +268,6 @@ func hasZeroByte(x uint64) bool {
 // references are literal and are walked when the next reference arrives or
 // when a diagnostic asks.
 type referenceContent struct {
-	// firstReference is the Data index of the token's first decoded reference.
-	firstReference int
 	// Data[:scanned] is whitespace and Data[scanned] is at line:column,
 	// unless found, when line:column is the content position itself.
 	scanned      int
@@ -282,7 +280,7 @@ type referenceContent struct {
 // token is a characterDataReference token from then on.
 func (p *parser) readCharDataReference(kind characterDataKind, line, column int) error {
 	if kind != characterDataReference {
-		p.reference = referenceContent{firstReference: len(p.textBuf), line: line, column: column}
+		p.reference = referenceContent{line: line, column: column}
 	}
 	content := &p.reference
 	if content.found {
@@ -335,31 +333,54 @@ func (p *parser) contentPos(t *Token) (line, column int) {
 	return line, column
 }
 
-// outsideRootFailure classifies character data t outside the document element
-// by its first source byte that is not literal whitespace, since a reference
-// is forbidden there even when it decodes to whitespace. It returns nil for
-// literal whitespace.
-func (p *parser) outsideRootFailure(t *Token) (line, column int, cause error) {
-	switch t.textKind {
-	case characterDataCDATA:
-		return t.Line, t.Column, errCDATAOutsideRoot
-	case characterDataInvalid:
-		return t.Line, t.Column, errTextOutsideRoot
-	case characterDataText:
-		n, line, column := skipWhitespace(t.Data, t.Line, t.Column)
-		if n == len(t.Data) {
-			return 0, 0, nil
+// readOutsideRootWhitespace reads character data outside the root element,
+// where only XML whitespace is admitted (XML 1.0 [1], [27]); it fails at the
+// first other byte, a reference's '&' included.
+func (p *parser) readOutsideRootWhitespace(dst *Token, first byte, line, col int) error {
+	p.textBuf = p.textBuf[:0]
+	for b, more := first, true; more; {
+		if err := p.appendOutsideRootByte(b); err != nil {
+			return err
 		}
-		return line, column, errTextOutsideRoot
-	case characterDataReference:
-		literal := t.Data[:p.reference.firstReference]
-		n, line, column := skipWhitespace(literal, t.Line, t.Column)
-		if n == len(literal) {
-			return line, column, errReferenceOutsideRoot
+		var err error
+		if b, more, err = p.nextOutsideRootByte(); err != nil {
+			return err
 		}
-		return line, column, errTextOutsideRoot
 	}
-	return t.Line, t.Column, errTextOutsideRoot
+	dst.begin(KindCharData, line, col)
+	dst.textKind = characterDataText
+	dst.Data = p.textBuf
+	return nil
+}
+
+// nextOutsideRootByte reads the next byte of character data outside the root
+// element; more is false at '<' or the end of input, which end it.
+func (p *parser) nextOutsideRootByte() (b byte, more bool, err error) {
+	next, err := p.br.peekByte()
+	if IsEOF(err) || err == nil && next == '<' {
+		return 0, false, nil
+	}
+	if err != nil {
+		return 0, false, err
+	}
+	b, err = p.br.readByte()
+	return b, err == nil, err
+}
+
+func (p *parser) appendOutsideRootByte(b byte) error {
+	switch b {
+	case ' ', '\t', '\n':
+		return p.appendTokenByte(&p.textBuf, b)
+	case '\r':
+		if err := p.consumeLineFeed(); err != nil {
+			return err
+		}
+		return p.appendTokenByte(&p.textBuf, '\n')
+	case '&':
+		return errReferenceOutsideRoot
+	default:
+		return errTextOutsideRoot
+	}
 }
 
 // skipWhitespace walks the literal XML whitespace that starts data from source
