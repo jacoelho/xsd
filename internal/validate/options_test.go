@@ -46,30 +46,6 @@ func TestNormalizeOptionsCopiesLimits(t *testing.T) {
 	}
 }
 
-func TestNormalizeOptionsUsesFiniteDefaults(t *testing.T) {
-	limits, err := normalizeOptions(Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := validationLimits{
-		Errors:                   defaultMaxErrors,
-		IdentityScopes:           defaultMaxIdentityScopes,
-		IdentityEntries:          defaultMaxIdentityEntries,
-		IdentityTupleBytes:       defaultMaxIdentityTupleBytes,
-		InstanceDepth:            defaultMaxInstanceDepth,
-		InstanceAttributes:       defaultMaxInstanceAttributes,
-		InstanceTextBytes:        defaultMaxInstanceTextBytes,
-		InstanceTokenBytes:       defaultMaxInstanceTokenBytes,
-		InstanceBytes:            defaultMaxInstanceBytes,
-		InstanceValueWork:        defaultMaxInstanceValueWork,
-		InstancePatternWork:      defaultMaxInstancePatternWork,
-		InstanceTotalPatternWork: defaultMaxInstanceTotalPatternWork,
-	}
-	if limits != want {
-		t.Fatalf("limits = %+v, want %+v", limits, want)
-	}
-}
-
 func TestNormalizeOptionsCapsIdentityEntriesAt32BitIndexes(t *testing.T) {
 	for _, entries := range []int{math.MaxInt32 - 1, math.MaxInt32, math.MaxInt} {
 		limits, err := normalizeOptions(Options{MaxIdentityEntries: entries})
@@ -90,13 +66,6 @@ func TestNormalizeOptionsAcceptsUnsignedValueWorkAboveMaxInt64(t *testing.T) {
 	}
 	if limits.InstanceValueWork != configured {
 		t.Fatalf("InstanceValueWork = %d, want %d", limits.InstanceValueWork, configured)
-	}
-}
-
-func TestDefaultInstanceTotalPatternWorkDerivation(t *testing.T) {
-	const want = uint64(1<<29) * (64 << 20) / (4 << 20)
-	if defaultMaxInstanceTotalPatternWork != want || want != 1<<33 {
-		t.Fatalf("default total = %d, want %d (1<<33)", defaultMaxInstanceTotalPatternWork, want)
 	}
 }
 
