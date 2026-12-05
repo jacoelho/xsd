@@ -15,6 +15,8 @@ type TypeView struct {
 // type. It is deliberately scalar: validation can query the completed plan
 // without copying facet, union, or dependency records.
 type InputRequirements struct {
+	// NeedsQName reports that a value of the type can hold a QName or
+	// NOTATION, so validation needs a Resolver with namespace context.
 	NeedsQName bool
 	// DocumentIdentity reports that values can project xs:ID or xs:IDREF
 	// through the type, a list item, or a union member.
