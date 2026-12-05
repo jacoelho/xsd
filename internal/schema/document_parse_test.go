@@ -164,7 +164,7 @@ func TestSchemaEndAdmissionDiagnosticPrecedence(t *testing.T) {
     <xs:documentation xml:lang=" "/>
   </xs:annotation>`,
 			wantLine: 3, wantCol: 5, wantCode: xsderrors.CodeSchemaInvalidAttribute,
-			wantMsg: "invalid xml:lang on xs:documentation",
+			wantMsg: `invalid xml:lang ""`,
 		},
 		{
 			name: "annotation child grammar before child attributes",

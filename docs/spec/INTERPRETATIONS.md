@@ -511,7 +511,7 @@ Fixture outcomes remain in the corpus manifest.
 | IBS-Q001 — root ID eligibility and successful declaration validation | [Eligibility](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#key-eas) depends on successful declaration validation; [bindings](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#iib-binding) use ID-valued attributes/children, while [cvc-id](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-id) forbids empty bindings. A directly ID-typed root's own value can create an ownerless key conditional on that same success. Preserve the success/contribution question; invent no phase, root-self owner or blanket ID-element rejection. An independently eligible IDREF can create an unambiguously empty binding. |
 | <a id="ids-q001"></a>IDS-Q001 — identity-component resolution | The later `src-resolve` list repairs the omitted identity-component kind. Adopt that clarification, already implemented: keyrefs resolve to supplied key/unique definitions; wrong category, missing target, arity and tuple checks remain. Existing `idH035` protects keyref-to-keyref rejection. No new indexing algorithm follows. Xerces-J accepts a global keyref whose `refer` names a keyref declared in a named model group, while .NET, xmlschema and libxml2 reject it (`project/identity/keyref-refer-resolution/refer-category/global-keyref-refers-keyref-in-group`). |
 | Selector/field XPath spelling | [Selector](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#c-selector-xpath)/[field](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#c-fields-xpaths) components allow whitespace/expanded axes more broadly than normative Appendix A patterns. Distinct component and XML-representation phases must both be reconciled; component permission alone does not prove XML spelling admission. |
-| Empty `xml:lang` in documentation | Dated [documentation mapping](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#element-documentation) and XML Second Edition support nonempty xml:lang; Appendix A imports an XML declaration. The 2009 revision of xml.xsd allows empty but does not establish the 2004 imported body. Preserve source selection, not generic XML rejection or automatic later-version acceptance. |
+| Empty `xml:lang` in schema documents | Dated [documentation mapping](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#element-documentation) and XML Second Edition support nonempty xml:lang; Appendix A imports an XML declaration. The 2009 revision of xml.xsd allows empty but does not establish the 2004 imported body. Preserve source selection, not generic XML rejection or automatic later-version acceptance. |
 | CMP-Q001 — empty import namespace | An [import](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-import) with present-empty namespace has anyURI syntax, and no Structures constraint names it, so the text alone is doubtful. Accepted W3C `msMeta/Schema_w3c.xml` schZ014_a, a schema without targetNamespace whose only child is `<xsd:import namespace=""/>`, expects invalid (accepted 2006-07-16), and that expectation decides it, as its sibling schZ014_b decides the empty targetNamespace in [I-041](#i-041--empty-target-namespace): a present `namespace` whose collapsed value is empty is a schema error, used or not. Empty is not absent; ordinary obtained-referent matching still applies. Observed on the same document (`project/namespace-schema-import-namespace-cannot-be-empty`): Xerces-J 2.12.2 and libxml2 2.9.13 accept, .NET 10.0.14 rejects the empty value and xmlschema 4.3.2 rejects it under its absent-namespace rule. With a targetNamespace present, Xerces-J, xmlschema and libxml2 accept and only .NET rejects. |
 | Attribute-group redefine contributions | Attribute-group [redefine clause 7.2](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#c-agrere) uses ordinary mapping, including nonself group contributions; its note describes explicit-only children. No inheritance from the original group is settled. The note alone does not justify rejecting otherwise matching nonself references. |
 | <a id="dcs-q001"></a>DCS-Q001 — value-constraint type validity | Local [attribute mapping](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#declare-attribute) puts a constraint on the use, while declaration rules ([a-props-correct](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#a-props-correct) and [e-props-correct](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#e-props-correct) clause 2) require "the canonical lexical representation of its value" to be valid, and [Use correctness](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#au-props-correct) has no type-validity clause. The 1.0 canonical rule is undefined for types without a canonical representation (duration, the g* types, anyURI, QName, NOTATION, the string family). **Type validity:** the selected [Simple Default Valid](SOURCES.md#selected-corrections) correction decides it at element declarations, attribute declarations and attribute uses alike: "V.{lexical form} is ·valid· with respect to T" and "V.{lexical form} maps to V.{value}"; the canonical form is not checked. This is an adopted correction, so the processor tie-break is not reached. Present fixed values use the selected typed equality in I-009. Case: `project/corrections-fixed-pattern-type-validity` (local attribute `fixed="1"` on a boolean restricted by pattern `1`: valid; Xerces-J rejects it, checking the canonical `true` against the pattern). Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13 on 56 controls (`project/attributes/value-constraint-type-validity/*`) covering local, global and referenced attributes, global and local elements, default and fixed, and boolean, decimal, float, integer, dateTime, hexBinary, duration, gYear, list and union types: Xerces-J checks its canonical string, so it rejects every control whose literal satisfies the pattern while that string does not, including duration (`PT60S` as `P0Y0M0DT0H0M60S`) and gYear (`2000+00:00` as `2000Z`), which have no 1.0 canonical representation; .NET, xmlschema and libxml2 accept them. When the literal fails the pattern and the canonical form satisfies it, every provider rejects, except libxml2, which does not check a use-level `fixed` on an attribute reference. **ID defaults:** whether declaration-only ID-default prohibitions transfer to attribute uses remains source-qualified; preserve the ID-default probes as qualified, not universal acceptance or rejection. DTD ID-default rules and E1-56 do not bridge these properties. |
@@ -3800,3 +3800,57 @@ gYear against it. libxml2 compares element fixed values by spelling
 ([I-030](#i-030--value-constraints-compare-values)), so it rejects
 `--01-01-10:00` and `---01-10:00`, and the +00:00 spelling against a fixed
 `Z` spelling in every case.
+
+## I-060 — XML namespace attributes on schema documents
+
+**Status:** the schema for schemas and the schema of the XML namespace decide
+the attributes of XSD elements, so the
+[processor tie-break](#processor-tie-break) is not reached there; it decides
+the attributes of annotation payload, where the text leaves lax assessment
+optional.
+
+The [schema for schemas](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema)
+imports the schema of the XML namespace, which declares `xml:lang` as an
+`xs:language` and `xml:space` as an `NCName` enumeration of `default` and
+`preserve`. `xs:schema` and `xs:documentation` declare `xml:lang` by
+reference. Every element admits the other attributes of the namespace through
+a lax `##other` attribute wildcard (`xs:openAttrs`, and the wildcards of
+`xs:appinfo` and `xs:documentation`), and a lax
+[wildcard](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#Wildcards)
+validates an attribute whose declaration it finds. So on every XSD element of
+a schema document an `xml:lang` that is not a language, after whitespace
+collapse, and an `xml:space` other than `default` or `preserve`, after
+whitespace collapse, are schema errors (`schema.invalid_attribute`), as
+`xml:base` is read as a collapsed `anyURI` everywhere
+([I-033](#i-033--whitespace-normalization)). An empty `xml:lang` is not a
+language: the dated schema of the XML namespace types it as `xs:language`
+(see the [empty `xml:lang` qualification](#remaining-source-integration-boundaries)).
+That schema declares no `xml:id`, so the wildcard skips `xml:id` as it
+skips any undeclared attribute of the namespace.
+
+The content of `xs:appinfo` and `xs:documentation` is admitted by a lax
+element wildcard, and a payload element has no declaration. Its attributes are
+assessed only if the element is
+[laxly assessed](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-assess-elt)
+against the ur-type, which the text permits ("may be laxly assessed") and does
+not require. The tie-break follows Xerces-J, which does not assess payload
+attributes, so an `xml:lang` or `xml:space` on a payload element is not
+checked.
+
+Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13:
+
+- Xerces-J checks `xml:lang` only where the schema for schemas declares it,
+  on `xs:schema` and `xs:documentation`, rejecting an empty value on
+  `xs:schema`, and checks no `xml:space`.
+- .NET checks `xml:lang` only on `xs:documentation`. Its XML reader rejects an
+  `xml:space` other than `default` or `preserve` on any element, payload
+  included, and with `xml:space="preserve"` it rejects the white space between
+  the children of element-only content as text.
+- xmlschema checks both attributes on every element, payload included, accepts
+  an empty `xml:lang` under the later schema of the XML namespace, and rejects
+  an `xml:id` that is not an `NCName` under the `xml:id` declaration that
+  schema adds.
+- libxml2 checks `xml:lang` only on `xs:documentation`, and only warns about
+  an invalid `xml:space`.
+
+Cases: `project/schema-syntax/xml-namespace-attributes/*`.

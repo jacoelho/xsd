@@ -315,7 +315,7 @@ func TestSchemaAnnotationStartAttributes(t *testing.T) {
 		{
 			name: "documentation invalid lang", local: vocab.XSDElemDocumentation,
 			attrs:    []testSchemaAttr{testRawAttr(vocab.XMLNamespaceURI, vocab.XMLAttrLang, " ")},
-			validate: checkElementChildAttributes, wantMsg: "invalid xml:lang on xs:documentation",
+			validate: checkElementChildAttributes, wantMsg: `invalid xml:lang ""`,
 		},
 	}
 	for _, tt := range tests {

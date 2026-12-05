@@ -38,21 +38,35 @@ func checkSchemaAttributesSyntax(n *schemaSyntaxNode, placement schemaElementPla
 	return nil
 }
 
+// admitXMLAttribute checks attr, an attribute of the XML namespace on an
+// element of a schema document, against its declaration in the schema of the
+// XML namespace that the schema for schemas imports, and admits xml:base into
+// values. xs:schema and xs:documentation declare xml:lang, and every other
+// element admits the three declared attributes through a lax ##other wildcard,
+// which validates an attribute whose declaration it finds (I-060 in
+// docs/spec/INTERPRETATIONS.md). Other attributes of the namespace have no
+// declaration there and are admitted unread.
 func admitXMLAttribute(n *schemaSyntaxNode, attr schemaAttribute, values *admittedValues) error {
-	switch {
-	case attr.Name.Local == vocab.XMLAttrBase:
+	switch attr.Name.Local {
+	case vocab.XMLAttrBase:
 		base, err := uriref.Parse(attr.Value)
 		if err != nil {
 			return schemaCompileAt(n, xsderrors.CodeSchemaReference, "invalid xml:base: "+err.Error())
 		}
 		values.xmlBase = optionalURI{Reference: base, Present: true}
-	case attr.Name.Local == vocab.XMLAttrLang && n.Name.Local == vocab.XSDElemDocumentation:
-		if !lex.IsLanguage(lex.CollapseXMLWhitespace(attr.Value)) {
-			return schemaCompileAt(n, xsderrors.CodeSchemaInvalidAttribute, "invalid xml:lang on xs:documentation")
+	case vocab.XMLAttrLang:
+		if !lex.IsLanguage(attr.Value) {
+			return schemaCompileAt(n, xsderrors.CodeSchemaInvalidAttribute, "invalid xml:lang "+diagnostictext.Quote(attr.Value))
+		}
+	case vocab.XMLAttrSpace:
+		if attr.Value != xmlSpaceDefault && attr.Value != vocab.XMLValuePreserve {
+			return schemaCompileAt(n, xsderrors.CodeSchemaInvalidAttribute, "invalid xml:space "+diagnostictext.Quote(attr.Value))
 		}
 	}
 	return nil
 }
+
+const xmlSpaceDefault = "default"
 
 func checkSchemaAttributeSyntax(n *schemaSyntaxNode, attr schemaAttribute, placement schemaElementPlacement, admitted startTagAttributes) error {
 	if !schemaElementAttributeAllowed(n.Name.Local, attr.Name.Local) {
