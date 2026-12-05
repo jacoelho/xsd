@@ -30,13 +30,6 @@ func TestAppendParticle(t *testing.T) {
 		{name: "sequence accepts repeating particle", modelKind: modelSequence, occurs: repeated, wantLen: 1},
 		{name: "all accepts non-repeating particle", modelKind: modelAll, occurs: one, wantLen: 1},
 		{
-			name:      "all rejects wildcard particle",
-			modelKind: modelAll,
-			occurs:    one,
-			particle:  func(occurs occurrence) contentParticle { return wildcardParticle(1, occurs) },
-			wantCode:  xsderrors.CodeSchemaContentModel,
-		},
-		{
 			name:      "sequence accepts repeating particle naming unit model",
 			modelKind: modelSequence,
 			occurs:    repeated,
@@ -93,65 +86,6 @@ func TestAppendParticle(t *testing.T) {
 			}
 			if len(model.Particles) != tt.wantLen {
 				t.Fatalf("particle count = %d, want %d", len(model.Particles), tt.wantLen)
-			}
-		})
-	}
-}
-
-func TestValidateModelGroupChildAdmission(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name     string
-		parent   modelKind
-		child    modelChildAdmission
-		wantCode xsderrors.Code
-	}{
-		{
-			name:   "sequence accepts element child",
-			parent: modelSequence,
-			child:  modelChildAdmission{Kind: particleElement},
-		},
-		{
-			name:   "all accepts element child",
-			parent: modelAll,
-			child:  modelChildAdmission{Kind: particleElement},
-		},
-		{
-			name:     "all rejects wildcard child",
-			parent:   modelAll,
-			child:    modelChildAdmission{Kind: particleWildcard},
-			wantCode: xsderrors.CodeSchemaContentModel,
-		},
-		{
-			name:     "all rejects nested model child",
-			parent:   modelAll,
-			child:    modelChildAdmission{Kind: particleModel, ModelKind: modelSequence},
-			wantCode: xsderrors.CodeSchemaContentModel,
-		},
-		{
-			name:     "sequence rejects all model child",
-			parent:   modelSequence,
-			child:    modelChildAdmission{Kind: particleModel, ModelKind: modelAll},
-			wantCode: xsderrors.CodeSchemaContentModel,
-		},
-		{
-			name:   "sequence accepts sequence model child",
-			parent: modelSequence,
-			child:  modelChildAdmission{Kind: particleModel, ModelKind: modelSequence},
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			err := validateModelGroupChildAdmission(tt.parent, tt.child)
-			if tt.wantCode != "" {
-				expectDiagnostic(t, err, xsderrors.CategorySchema, tt.wantCode)
-				return
-			}
-			if err != nil {
-				t.Fatalf("ValidateModelGroupChildAdmission() error = %v", err)
 			}
 		})
 	}

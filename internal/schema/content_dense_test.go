@@ -178,7 +178,7 @@ func TestDenseDFAEffectiveSubstitutionReturnsActualMember(t *testing.T) {
 			elements[16].SubstitutionGroupAffiliation = 0
 			elements[16].Abstract = exclusion == "abstract"
 			if exclusion == "blocked" {
-				elements[0].Block = DerivationSubstitution
+				elements[0].Block = derivationSubstitution
 			}
 			derivations := derivationFixture{anyType: 0, complex: []complexTypeDerivation{{Kind: derivationKindNone}}}
 			table, tableErr := buildSubstitutionTable(derivations.build(), &names, elements, substitutionGlobals(elements), 1, unboundedTypeDerivationWork)

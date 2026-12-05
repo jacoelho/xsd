@@ -80,7 +80,7 @@ func TestValidateElementDeclRuntime(t *testing.T) {
 			decl: elementDecl{
 				Name:  validName,
 				Type:  simpleRef(0),
-				Block: DerivationList,
+				Block: derivationList,
 			},
 			wantErr: "element declaration block mask contains invalid derivation",
 		},
@@ -89,7 +89,7 @@ func TestValidateElementDeclRuntime(t *testing.T) {
 			decl: elementDecl{
 				Name:  validName,
 				Type:  simpleRef(0),
-				Final: DerivationUnion,
+				Final: derivationUnion,
 			},
 			wantErr: "element declaration final mask contains invalid derivation",
 		},

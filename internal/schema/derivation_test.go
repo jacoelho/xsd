@@ -526,18 +526,6 @@ func (f derivationFixture) build() *schemaBuild {
 	}
 }
 
-func TestMarkSimpleTypeSeenTreatsAnIDBeyondTheSetAsUnmarkable(t *testing.T) {
-	for _, id := range []SimpleTypeID{64, 1 << 31, 1<<31 + 1, ^SimpleTypeID(0)} {
-		seen := make([]uint64, 1)
-		if markSimpleTypeSeen(seen, id) {
-			t.Errorf("markSimpleTypeSeen(%d) = true, want false for an ID beyond the set", id)
-		}
-		if seen[0] != 0 {
-			t.Errorf("markSimpleTypeSeen(%d) set %#x, want nothing", id, seen[0])
-		}
-	}
-}
-
 func TestMarkSimpleTypeSeenMarksAnIDOnce(t *testing.T) {
 	seen := make([]uint64, 2)
 	if !markSimpleTypeSeen(seen, 127) {

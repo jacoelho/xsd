@@ -40,7 +40,7 @@ var particleListReaders = map[string]string{
 	"contentModelCompiler.checkDirectUPA":               "callees checkPairwiseUPA and checkSequenceUPA charge each pair and member",
 	"contentModelCompiler.checkSequenceUPA":             "callee ParticleContinuations charges each member",
 	"contentModelCompiler.checkSequenceContinuationUPA": "charges each following member it reads",
-	"contentModelCompiler.compileAllModel":              "callee checkPairwiseUPA charges every pair before the term loop reads the same particles",
+	"contentModelCompiler.compileAllModel":              "charges each particle to the retained budget before the term loop reads it",
 	"contentModelCompiler.modelNeedsRuntimeSplitSeen":   "callee particleNeedsRuntimeSplit charges each particle, once per model per root",
 	"contentModelCompiler.yieldExecutionParticles":      "callee yieldExecutionParticle charges each particle",
 	"dfaBuilder.groupNode":                              "callees sequenceNode and choiceNode charge each particle through particleNode",

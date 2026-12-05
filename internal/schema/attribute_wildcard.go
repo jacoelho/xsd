@@ -47,9 +47,6 @@ func (b *attributeWildcardBuilder) addGroup(c *compiler, id WildcardID) error {
 // addAnyAttribute merges a local anyAttribute wildcard into the local
 // declaration.
 func (b *attributeWildcardBuilder) addAnyAttribute(c *compiler, id WildcardID) error {
-	if id == NoWildcard {
-		return nil
-	}
 	wildcard, err := requiredAttributeWildcard(c, id)
 	if err != nil {
 		return err

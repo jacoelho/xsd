@@ -26,7 +26,7 @@ func TestBuildSubstitutionTableBuildsSortedRawAndEffectiveEntries(t *testing.T) 
 	}
 	elements := []elementDecl{
 		{Name: qnames["head"], Type: complexRef(0), SubstitutionGroupAffiliation: NoElement},
-		{Name: qnames["member"], Type: complexRef(1), SubstitutionGroupAffiliation: 0, Abstract: true, Block: DerivationSubstitution},
+		{Name: qnames["member"], Type: complexRef(1), SubstitutionGroupAffiliation: 0, Abstract: true, Block: derivationSubstitution},
 		{Name: qnames["child"], Type: complexRef(2), SubstitutionGroupAffiliation: 1},
 	}
 	table, err := buildSubstitutionTable(rt.build(), &names, elements, substitutionGlobals(elements), 3, unboundedTypeDerivationWork)
@@ -246,7 +246,7 @@ func TestBuildSubstitutionTableClosureLimitIsExactAndTyped(t *testing.T) {
 		},
 	}
 	elements := []elementDecl{
-		{Name: qnames["head"], Type: complexRef(0), SubstitutionGroupAffiliation: NoElement, Block: DerivationSubstitution},
+		{Name: qnames["head"], Type: complexRef(0), SubstitutionGroupAffiliation: NoElement, Block: derivationSubstitution},
 		{Name: qnames["member"], Type: complexRef(1), SubstitutionGroupAffiliation: 0, Abstract: true},
 		{Name: qnames["child"], Type: complexRef(2), SubstitutionGroupAffiliation: 1, Abstract: true},
 	}
@@ -316,7 +316,7 @@ func TestBuildSubstitutionTableRejectsInvalidDirectEdgeBeforeEffectiveFiltering(
 		},
 	}
 	elements := []elementDecl{
-		{Name: qnames["head"], Type: complexRef(1), SubstitutionGroupAffiliation: NoElement, Block: DerivationSubstitution},
+		{Name: qnames["head"], Type: complexRef(1), SubstitutionGroupAffiliation: NoElement, Block: derivationSubstitution},
 		{Name: qnames["member"], Type: complexRef(2), SubstitutionGroupAffiliation: 0, Abstract: true},
 	}
 	_, err := buildSubstitutionTable(rt.build(), &names, elements, substitutionGlobals(elements), 1, unboundedTypeDerivationWork)

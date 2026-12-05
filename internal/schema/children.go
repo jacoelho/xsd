@@ -193,12 +193,12 @@ var elementDeclarationChildOrder = checkedChildOrder(childOrder{
 // whose particles are nestedParticle in the schema for schemas: no xs:all.
 // allModelGroupChildOrder is the content of xs:all, whose particles are
 // element declarations only. A model group reference that resolves to xs:all
-// is checked when the content model compiles.
+// is checked when the content model compiles (admitModelGroupRef).
 var (
 	nestedModelGroupChildOrder = checkedChildOrder(childOrder{
 		Rules: []childRule{
 			{Match: matchChildLocal(vocab.XSDElemElement, vocab.XSDElemSequence, vocab.XSDElemChoice, vocab.XSDElemGroup, vocab.XSDElemAny)},
-			{Match: matchChildLocal(vocab.XSDElemAll), ForbiddenMsg: "xs:all cannot be nested in model groups"},
+			{Match: matchChildLocal(vocab.XSDElemAll), ForbiddenMsg: allNestedInModelGroupMessage},
 		},
 		Label: schemaComponentModelGroupLabel,
 	})
@@ -210,6 +210,10 @@ var (
 		Label: schemaComponentModelGroupLabel,
 	})
 )
+
+// allNestedInModelGroupMessage reports an xs:all inside a model group, written
+// there or reached through a group reference (admitModelGroupRef).
+const allNestedInModelGroupMessage = "xs:all cannot be nested in model groups"
 
 var topLevelGroupChildOrder = checkedChildOrder(childOrder{
 	Rules: []childRule{
