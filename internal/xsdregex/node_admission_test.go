@@ -102,8 +102,8 @@ func TestNodeAdmissionErrorPrecedence(t *testing.T) {
 			name:   "byte precedes parsing",
 			source: "ab",
 			options: compileLimits{
-				nodes:        1,
-				patternBytes: 1,
+				nodes:       1,
+				sourceBytes: 1,
 			},
 			kind:   errorLimit,
 			what:   "pattern exceeds byte limit",
@@ -169,8 +169,8 @@ func TestNodeAdmissionStopsParserAllocation(t *testing.T) {
 // one bound without zeroing the others.
 func (l compileLimits) withDefaults() compileLimits {
 	f := fixedCompileLimits
-	if l.patternBytes == 0 {
-		l.patternBytes = f.patternBytes
+	if l.sourceBytes == 0 {
+		l.sourceBytes = f.sourceBytes
 	}
 	if l.nodes == 0 {
 		l.nodes = f.nodes
