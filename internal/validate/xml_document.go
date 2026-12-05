@@ -142,10 +142,10 @@ func (d *xmlDocument[P]) truncatePathText(depth int) {
 
 // reset rebuilds the document for the next one. Fields named in the literal
 // keep bounded capacity; every other field is zero.
-func (d *xmlDocument[P]) reset(maxRetainedCap int) {
-	d.retainedPaths.reset(maxRetainedCap)
+func (d *xmlDocument[P]) reset() {
+	d.retainedPaths.reset()
 	*d = xmlDocument[P]{
-		elements:      resetRetainedReferences(d.elements, maxRetainedCap),
+		elements:      resetRetainedReferences(d.elements),
 		retainedPaths: d.retainedPaths,
 		pathScratch:   d.pathScratch,
 	}

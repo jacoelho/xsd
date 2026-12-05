@@ -48,8 +48,8 @@ func (p *attributePresence) next(uses int) attributeSeen {
 	return attributeSeen{stamps: p.stamps, generation: p.generation}
 }
 
-func (p *attributePresence) release(maxRetainedLen int) {
-	if len(p.stamps) > maxRetainedLen {
+func (p *attributePresence) release() {
+	if len(p.stamps) > maxRetainedSliceCap {
 		p.stamps = nil
 	}
 }

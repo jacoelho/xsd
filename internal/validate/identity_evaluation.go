@@ -680,7 +680,7 @@ func (e *identityEvaluation) reset() {
 	activities, activityByConstraint := e.recycleActivities()
 	e.identityDocument = identityDocument{
 		identityState:        e.recycled(),
-		path:                 resetRetainedReferences(e.path, maxRetainedSliceCap),
+		path:                 resetRetainedReferences(e.path),
 		fieldMatchMarks:      e.fieldMatchMarks,
 		activities:           activities,
 		activityByConstraint: activityByConstraint,

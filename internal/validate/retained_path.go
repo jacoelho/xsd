@@ -445,13 +445,13 @@ func (d *xmlDocument[P]) discardRetainedPaths() {
 		d.elements[i].pathRef = documentPathRef{}
 		d.elements[i].childPathNode = 0
 	}
-	d.retainedPaths.truncate(0)
+	d.retainedPaths.clearNodes()
 	d.retainedPaths.truncateNamespaces(0)
 }
 
-func (s *documentPathStore) truncate(length int) {
-	clear(s.nodes[length:])
-	s.nodes = s.nodes[:length]
+func (s *documentPathStore) clearNodes() {
+	clear(s.nodes)
+	s.nodes = s.nodes[:0]
 }
 
 func (s *documentPathStore) truncateNamespaces(length int) {
@@ -459,21 +459,21 @@ func (s *documentPathStore) truncateNamespaces(length int) {
 	s.namespaces = s.namespaces[:length]
 }
 
-func (s *documentPathStore) reset(maxRetainedCap int) {
-	if cap(s.nodes) > maxRetainedCap {
+func (s *documentPathStore) reset() {
+	if cap(s.nodes) > maxRetainedSliceCap {
 		s.nodes = nil
 	} else {
-		s.truncate(0)
+		s.clearNodes()
 	}
 	// The scratch map holds at most one entry for each namespace of a suffix.
-	if cap(s.namespaces) > maxRetainedCap {
+	if cap(s.namespaces) > maxRetainedSliceCap {
 		s.namespaces = nil
 		s.namespaceScratch = nil
 	} else {
 		s.truncateNamespaces(0)
 		clear(s.namespaceScratch)
 	}
-	if cap(s.expanded) > maxRetainedCap {
+	if cap(s.expanded) > maxRetainedSliceCap {
 		s.expanded = nil
 	} else {
 		s.expanded = s.expanded[:0]

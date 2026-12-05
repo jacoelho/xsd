@@ -234,7 +234,7 @@ func (s *session) attributeValueError(ctx startContext, plan *attributeValuePlan
 	if plan.wildcard {
 		message = invalidWildcardAttributeMessage(rn)
 	}
-	return simpleValueError(ctx, xsderrors.CodeValidationFacet, message, err, s.limits.evaluation(&s.patternTotal))
+	return simpleValueError(ctx, message, err, s.limits.evaluation(&s.patternTotal))
 }
 
 func (s *session) rejectAttributeIdentityValue(target identityValueTarget, reason error) error {

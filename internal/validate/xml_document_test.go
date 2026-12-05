@@ -199,8 +199,8 @@ func (d *emptyXMLDocument) Complete() error {
 	return d.reader.Complete()
 }
 
-func (d *emptyXMLDocument) Reset(maxRetainedCap int) {
-	d.reset(maxRetainedCap)
+func (d *emptyXMLDocument) Reset() {
+	d.reset()
 	d.reader.Detach()
 	d.input = testXMLInput{}
 	clear(d.lexicalEnds)
@@ -407,7 +407,7 @@ func TestXMLDocumentStatePathsStayLazyAndRecoverAcrossTransitions(t *testing.T) 
 	}
 
 	capacity := cap(doc.elements)
-	doc.Reset(maxRetainedSliceCap)
+	doc.Reset()
 	if doc.depth() != 0 {
 		t.Fatalf("Reset() retained document state: %+v", doc)
 	}
@@ -761,7 +761,7 @@ func TestXMLDocumentResetDropsOversizedPathNamespaceState(t *testing.T) {
 		t.Fatal("path namespace scratch retained keys after encoding")
 	}
 
-	doc.Reset(maxRetainedSliceCap)
+	doc.Reset()
 	if cap(doc.retainedPaths.namespaces) != 0 || doc.retainedPaths.namespaceScratch != nil {
 		t.Fatal("reset retained oversized path namespace state")
 	}

@@ -49,7 +49,7 @@ func (s *identityFieldStaging) reset() {
 	} else {
 		clear(s.ids)
 	}
-	s.values = resetRetainedReferences(s.values, maxRetainedSliceCap)
+	s.values = resetRetainedReferences(s.values)
 }
 
 type identityRef struct {
@@ -182,13 +182,13 @@ func (s *identityState) recycled() identityState {
 	}
 	return identityState{
 		ids:          ids,
-		idrefs:       resetRetainedReferences(s.idrefs, maxRetainedSliceCap),
+		idrefs:       resetRetainedReferences(s.idrefs),
 		idleRefs:     s.idleRefs,
 		idleTable:    s.idleTable,
 		fieldStaging: s.fieldStaging,
-		scopes:       resetRetainedReferences(s.scopes, maxRetainedSliceCap),
-		selections:   resetRetainedReferences(s.selections, maxRetainedSliceCap),
-		fieldValues:  resetRetainedReferences(s.fieldValues, maxRetainedSliceCap),
+		scopes:       resetRetainedReferences(s.scopes),
+		selections:   resetRetainedReferences(s.selections),
+		fieldValues:  resetRetainedReferences(s.fieldValues),
 		matches:      resetRetainedValues(s.matches, maxRetainedSliceCap),
 	}
 }

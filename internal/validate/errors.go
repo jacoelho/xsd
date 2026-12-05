@@ -218,11 +218,11 @@ func terminalValueError(ctx startContext, err error, eval value.EvaluationLimits
 	return nil
 }
 
-func simpleValueError(ctx startContext, code xsderrors.Code, message string, err error, eval value.EvaluationLimits) error {
+func simpleValueError(ctx startContext, message string, err error, eval value.EvaluationLimits) error {
 	if terminalErr := terminalValueError(ctx, err, eval); terminalErr != nil {
 		return terminalErr
 	}
-	return validation(ctx, code, message+": "+err.Error())
+	return validation(ctx, xsderrors.CodeValidationFacet, message+": "+err.Error())
 }
 
 func optionError(msg string) error {

@@ -56,7 +56,7 @@ func (s *session) validateSimpleContent(f *frame, line, col int) (bool, error) {
 	if !needsIdentity && !hasValueConstraint {
 		v, err := s.validateSimpleValueBytes(typeID, rawText, input, valueUse{target: identityTarget, input: input}.elementRequest())
 		if err != nil {
-			return false, simpleValueError(ctx, xsderrors.CodeValidationFacet, msgInvalidSimpleContent, err, s.limits.evaluation(&s.patternTotal))
+			return false, simpleValueError(ctx, msgInvalidSimpleContent, err, s.limits.evaluation(&s.patternTotal))
 		}
 		return true, s.doc.identity.assessValue(ctx, identityTarget, v, nil)
 	}
@@ -113,7 +113,7 @@ func (s *session) elementSimpleContentValueError(ctx startContext, target identi
 	if rejectErr := s.doc.identity.rejectValue(target); rejectErr != nil {
 		return rejectErr
 	}
-	return simpleValueError(ctx, xsderrors.CodeValidationFacet, msgInvalidSimpleContent, err, s.limits.evaluation(&s.patternTotal))
+	return simpleValueError(ctx, msgInvalidSimpleContent, err, s.limits.evaluation(&s.patternTotal))
 }
 
 func (s *session) commitElementSimpleContentValue(ctx startContext, result value.Value, constraints schema.ElementValueConstraints, target identityValueTarget) (bool, error) {
