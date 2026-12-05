@@ -2,7 +2,6 @@ package schema
 
 import (
 	"cmp"
-	"slices"
 	"strings"
 
 	"github.com/jacoelho/xsd/internal/diagnostictext"
@@ -122,30 +121,16 @@ type nameReadView struct {
 type publishedNamespace struct {
 	name string
 	rank uint32
-	// id is the ID of the namespace, the index of its entry.
-	// newNameReadView finds the entry by it after ordering the entries by
-	// name.
-	id namespaceID
 }
 
 // newNameReadView returns the read view of names. It shares the indexes of
 // names, which must not intern another name afterwards, and copies the
 // namespace list to drop the capacity interning grew it with.
 func newNameReadView(names *nameTable) nameReadView {
+	ranks := names.namespaceRanks()
 	namespaces := make([]publishedNamespace, len(names.namespaces))
 	for id, name := range names.namespaces {
-		namespaces[id] = publishedNamespace{name: name, id: namespaceID(id)}
-	}
-	slices.SortFunc(namespaces, func(a, b publishedNamespace) int {
-		return cmp.Compare(a.name, b.name)
-	})
-	for rank := range namespaces {
-		namespaces[rank].rank = uint32(rank)
-	}
-	for at := range namespaces {
-		for id := namespaces[at].id; int(id) != at; id = namespaces[at].id {
-			namespaces[at], namespaces[id] = namespaces[id], namespaces[at]
-		}
+		namespaces[id] = publishedNamespace{name: name, rank: ranks[id]}
 	}
 	return nameReadView{
 		nsIndex:    names.nsIndex,
@@ -203,9 +188,6 @@ func newRuntimeNameTable(maxNames int) (nameTable, error) {
 		maxNames:   maxNames,
 	}
 	interner := newNameInterner(&n)
-	if _, err := interner.InternNamespace(vocab.EmptyNamespaceURI); err != nil {
-		return nameTable{}, err
-	}
 	for _, uri := range requiredRuntimeNamespaces {
 		if _, err := interner.InternNamespace(uri); err != nil {
 			return nameTable{}, err
