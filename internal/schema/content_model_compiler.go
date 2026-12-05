@@ -406,13 +406,12 @@ func (c *contentModelCompiler) yieldExecutionParticle(parent modelKind, p conten
 	return true, nil
 }
 
-// groupTermless reports ModelTermless for model id. It asks the analysis,
-// which caches the answer, only about a model whose groups include a model of
-// groups, so the direct model build spends on it what its admission walk
-// spent, and a model whose groups decide it allocates no cache. The particles
-// it reads of a model with terms are charged by the walk that then descends
-// into that model and its groups; the groups of a termless model, which no
-// walk visits, are charged here.
+// groupTermless reports ModelTermless for model id. A model its own
+// particles decide is answered here, and the walk that then descends into a
+// model with terms charges the particles read. A model of groups is asked of
+// the analysis, which decides and charges it once and caches the answer, so
+// the direct model build, whose admission walk asked first, spends nothing on
+// it. The groups of a termless model, which no walk visits, are charged here.
 func (c *contentModelCompiler) groupTermless(id contentModelID) (bool, error) {
 	model, ok := contentModelByID(c.rt.Models, id)
 	if !ok {
@@ -422,41 +421,11 @@ func (c *contentModelCompiler) groupTermless(id contentModelID) (bool, error) {
 	if err != nil || own.decided {
 		return own.termless, err
 	}
-	own, err = c.groupsTerms(model.Particles)
-	if err != nil || (own.decided && !own.termless) {
-		return false, err
-	}
-	termless := own.termless
-	if !own.decided {
-		termless, err = c.analysis.ModelTermless(id)
-	}
+	termless, err := c.analysis.ModelTermless(id)
 	if err != nil || !termless {
 		return false, err
 	}
 	return true, c.work.spend(len(model.Particles))
-}
-
-// groupsTerms decides whether groups, the particles of a model of groups,
-// match only the empty sequence from their own particles, leaving it undecided
-// when some group is itself a model of groups and none holds a term.
-func (c *contentModelCompiler) groupsTerms(groups []contentParticle) (ownTermsVerdict, error) {
-	verdict := ownTermsVerdict{termless: true, decided: true}
-	for _, group := range groups {
-		model, ok := contentModelByID(c.rt.Models, group.Model)
-		if !ok {
-			return ownTermsVerdict{}, xsderrors.InternalInvariant("content model compiler references missing content model", nil)
-		}
-		own, err := ownTerms(model)
-		switch {
-		case err != nil:
-			return ownTermsVerdict{}, err
-		case !own.decided:
-			verdict.decided = false
-		case !own.termless:
-			return own, nil
-		}
-	}
-	return verdict, nil
 }
 
 // executionGroup returns the group p contributes to a parent of kind parent

@@ -359,6 +359,23 @@ var contentModelWorkFamilies = []contentModelWorkFamily{
 		growthLimit: 1.3,
 	},
 	{
+		name: "sequence of references to a group of groups of empty groups",
+		schema: func(components, size int) string {
+			var b strings.Builder
+			b.WriteString(workSchemaOpen + `<xs:group name="E"><xs:sequence/></xs:group><xs:group name="M"><xs:sequence>`)
+			b.WriteString(strings.Repeat(`<xs:group ref="t:E"/>`, size))
+			b.WriteString(`</xs:sequence></xs:group><xs:group name="C"><xs:sequence><xs:group ref="t:M"/><xs:group ref="t:M"/></xs:sequence></xs:group>`)
+			for c := range components {
+				fmt.Fprintf(&b, `<xs:complexType name="T%d"><xs:sequence><xs:element name="x" maxOccurs="unbounded"/>`, c)
+				b.WriteString(strings.Repeat(`<xs:group ref="t:C"/>`, size))
+				b.WriteString(`<xs:element name="y"/></xs:sequence></xs:complexType>`)
+			}
+			return b.String() + `</xs:schema>`
+		},
+		small: 64, large: 1024,
+		growthLimit: 1.3,
+	},
+	{
 		name: "sequence of counted particles",
 		schema: func(components, size int) string {
 			var b strings.Builder

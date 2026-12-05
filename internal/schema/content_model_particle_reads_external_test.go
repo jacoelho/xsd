@@ -91,8 +91,6 @@ var particleListReaders = map[string]string{
 	"contentModelAnalysis.mergeStarts":                           "caller modelStarts reads the start particles startParticles charged; the merge charges each set it copies",
 	"contentModelAnalysis.ModelTermless":                         "charges each particle ownTerms read, once per model of groups",
 	"contentModelAnalysis.allGroupsTermless":                     "caller ModelTermless charges each group",
-	"contentModelCompiler.groupTermless":                         "passes the groups of a model to groupsTerms and charges them when the model is termless",
-	"contentModelCompiler.groupsTerms":                           "reads the groups of a model that the walk then descends into and charges, or that caller groupTermless charges when the model is termless",
 	"ownTerms":                                                   "reports the particles it read; ModelTermless charges them, and groupTermless leaves them to the walk that reads the same particles",
 }
 
