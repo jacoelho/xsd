@@ -1,10 +1,14 @@
 package main
 
 import (
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/corpus"
@@ -331,11 +335,8 @@ func TestRecordAllWritesTheProfileOnlyAfterEveryObservationFile(t *testing.T) {
 		"manifest/project/zz.json":        `{"cases":[{"id":"project/zz/b","expectedSource":"project","schema":{"expected":"valid","documents":[{"file":"corpus/b.xsd"}]}}]}`,
 		corpus.ProfilePath:                testProfile,
 		"oracles/top-level.tsv":           "",
-		"oracles/zz.tsv":                  "",
+		"oracles/zz.tsv/occupied":         "",
 	})
-	if err := os.Mkdir(filepath.Join("tests", "oracles", "zz.tsv.tmp"), 0o750); err != nil {
-		t.Fatal(err)
-	}
 	inv, err := corpus.LoadInventory(os.DirFS("tests"))
 	if err != nil {
 		t.Fatal(err)
@@ -352,5 +353,43 @@ func TestRecordAllWritesTheProfileOnlyAfterEveryObservationFile(t *testing.T) {
 
 	if got := readTestTree(t, corpus.ProfilePath); got != testProfile {
 		t.Fatalf("profile after a failed observation write = %q, want the earlier %q", got, testProfile)
+	}
+}
+
+func TestWriteFileConcurrentWritersOfOneNameAllSucceed(t *testing.T) {
+	dir := t.TempDir()
+	name := filepath.Join(dir, "run.tsv")
+	const writers, writes = 8, 50
+	contents := make([]string, writers)
+	errs := make(chan error, writers*writes)
+	var wg sync.WaitGroup
+	for w := range writers {
+		contents[w] = strings.Repeat(strconv.Itoa(w), 1<<12)
+		wg.Go(func() {
+			for range writes {
+				errs <- writeFile(name, []byte(contents[w]))
+			}
+		})
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatalf("writeFile() error = %v", err)
+		}
+	}
+	data, err := fs.ReadFile(os.DirFS(dir), filepath.Base(name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(contents, string(data)) {
+		t.Fatalf("file holds %d bytes that no single write wrote", len(data))
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("directory holds %d entries, want only %s", len(entries), filepath.Base(name))
 	}
 }
