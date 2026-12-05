@@ -64,17 +64,17 @@ type limits struct {
 func defaultLimits() limits {
 	return limits{
 		depth:       maxFormatDepth,
-		nodes:       defaultMaxFormatNodes,
-		inputBytes:  defaultMaxFormatInputBytes,
+		nodes:       maxFormatNodes,
+		inputBytes:  maxFormatInputBytes,
 		outputBytes: defaultMaxFormatOutputBytes,
-		tokenBytes:  defaultMaxFormatTokenBytes,
+		tokenBytes:  maxFormatTokenBytes,
 	}
 }
 
 const (
 	maxFormatDepth              = 4096
-	defaultMaxFormatNodes       = 1_000_000
-	defaultMaxFormatInputBytes  = int64(64 << 20)
+	maxFormatNodes              = 1_000_000
+	maxFormatInputBytes         = int64(64 << 20)
 	defaultMaxFormatOutputBytes = int64(64 << 20)
-	defaultMaxFormatTokenBytes  = int64(4 << 20)
+	maxFormatTokenBytes         = int64(4 << 20)
 )

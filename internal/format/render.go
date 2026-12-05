@@ -1,7 +1,6 @@
 package format
 
 import (
-	"errors"
 	"io"
 
 	"github.com/jacoelho/xsd/internal/xmlstream"
@@ -40,7 +39,7 @@ func (f *xmlFormatter) renderEvent(event formatEvent) error {
 	case xmlstream.KindComment, xmlstream.KindPI:
 		return f.renderMisc(event)
 	default:
-		return errors.New("format tape holds an unknown XML token")
+		return tapeDefect("tape holds an unknown XML token")
 	}
 }
 
@@ -89,7 +88,7 @@ func (f *xmlFormatter) renderChars(event formatEvent) error {
 	}
 	if !f.stack[len(f.stack)-1].inline {
 		if !event.layout {
-			return errors.New("format tape holds content character data in a block element")
+			return tapeDefect("tape holds content character data in a block element")
 		}
 		return nil
 	}

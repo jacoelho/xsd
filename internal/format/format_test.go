@@ -1102,7 +1102,7 @@ func TestFormatReaderLimitsNameOptions(t *testing.T) {
 		{name: "depth", input: `<a><b><c/></b></a>`, limits: limitsWith(func(l *limits) { l.depth = 2 }), option: "MaxDepth=2 exceeded"},
 		{name: "input", input: `<a>xx</a>`, limits: limitsWith(func(l *limits) { l.inputBytes = 4 }), option: "MaxInputBytes=4 exceeded"},
 		{name: "token", input: `<a>` + strings.Repeat("x", 17) + `</a>`, limits: limitsWith(func(l *limits) { l.tokenBytes = 16 }), option: "MaxTokenBytes=16 exceeded"},
-		{name: "token default", input: `<a>` + strings.Repeat("x", int(defaultMaxFormatTokenBytes)+1) + `</a>`, limits: defaultLimits(), option: "MaxTokenBytes=" + strconv.FormatInt(defaultMaxFormatTokenBytes, 10) + " exceeded"},
+		{name: "token default", input: `<a>` + strings.Repeat("x", int(maxFormatTokenBytes)+1) + `</a>`, limits: defaultLimits(), option: "MaxTokenBytes=" + strconv.FormatInt(maxFormatTokenBytes, 10) + " exceeded"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

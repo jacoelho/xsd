@@ -86,24 +86,25 @@ var errInputLimit = errors.New("schema input exceeds its byte bound")
 // ends the input with Finish or Discard on every exit; the first of them
 // closes the source and a later Discard does nothing. Discard is only for an
 // input whose content and read failures are irrelevant, because a limit has
-// already ended the load or a panic is unwinding the owner; it is not a way
-// around the Finish precedence rule for parse failures.
+// already ended the load or a panic is unwinding the owner. An owner whose
+// parse of the input fails still calls Finish, whose read, close and limit
+// failures take precedence over the parse failure.
 type Input struct {
-	stream       io.ReadCloser
-	digest       hash.Hash
-	readErr      error
-	staticReader bytes.Reader
-	final        ReadResult
+	stream  io.ReadCloser
+	digest  hash.Hash
+	readErr error
+	memory  bytes.Reader
+	final   ReadResult
 
-	static      [sha256.Size]byte
-	max         int64
-	staticBytes int64
-	bytes       int64
-	emptyReads  int
+	memoryDigest [sha256.Size]byte
+	max          int64
+	memoryBytes  int64
+	bytes        int64
+	emptyReads   int
 
-	hasStaticDigest bool
-	limitExceeded   bool
-	phase           inputPhase
+	inMemory      bool
+	limitExceeded bool
+	phase         inputPhase
 }
 
 // inputPhase is the Input lifecycle. Legal progress:
@@ -142,13 +143,13 @@ func newInput(reader io.ReadCloser, maxBytes int64) *Input {
 
 func newBytesInput(data []byte, digest [sha256.Size]byte, maxBytes int64) *Input {
 	input := &Input{
-		max:             maxBytes,
-		static:          digest,
-		staticBytes:     int64(len(data)),
-		hasStaticDigest: true,
-		phase:           inputReading,
+		max:          maxBytes,
+		memoryDigest: digest,
+		memoryBytes:  int64(len(data)),
+		inMemory:     true,
+		phase:        inputReading,
 	}
-	input.staticReader.Reset(data)
+	input.memory.Reset(data)
 	return input
 }
 
@@ -190,14 +191,15 @@ func (in *Input) Read(p []byte) (int, error) {
 // states nothing, for a streamed source. internal/xmlstream sizes its input
 // window from it.
 func (in *Input) Len() int {
-	if !in.hasStaticDigest {
+	if !in.inMemory {
 		return -1
 	}
-	return in.staticReader.Len()
+	return in.memory.Len()
 }
 
 // Finish drains unread input within the same bound, closes the source once,
-// detaches it, and returns a stable result on every subsequent call.
+// detaches it, and returns a stable result on every subsequent call. Draining
+// reports the read and limit failures of input a parser left unread.
 func (in *Input) Finish() ReadResult {
 	switch in.phase {
 	case inputFinished:
@@ -205,11 +207,11 @@ func (in *Input) Finish() ReadResult {
 	case inputInvalid:
 		in.fail(invalidInputError())
 	case inputReading:
-		if in.hasStaticDigest {
+		if in.inMemory {
 			// Byte-backed sources are immutable and were checked against max at
 			// open time. Their complete identity is already known, so a partial
 			// parser read needs no drain or allocation.
-			in.bytes = in.staticBytes
+			in.bytes = in.memoryBytes
 			in.phase = inputEnded
 		} else {
 			in.drain()
@@ -236,8 +238,8 @@ func (in *Input) Discard() error {
 // seal is the only transition to inputFinished: it releases the in-memory
 // source and freezes the result, including any close failure.
 func (in *Input) seal(closeErr error) ReadResult {
-	if in.hasStaticDigest {
-		in.staticReader.Reset(nil)
+	if in.inMemory {
+		in.memory.Reset(nil)
 	}
 	in.final = in.result(closeErr)
 	in.phase = inputFinished
@@ -286,8 +288,8 @@ func (in *Input) bound(p []byte) []byte {
 func (in *Input) readChunk(p []byte) (int, error) {
 	var n int
 	var err error
-	if in.hasStaticDigest {
-		n, err = in.staticReader.Read(p)
+	if in.inMemory {
+		n, err = in.memory.Read(p)
 	} else {
 		n, err = in.stream.Read(p)
 	}
@@ -343,7 +345,7 @@ func (in *Input) record(data []byte) {
 	} else {
 		in.bytes += n
 	}
-	if !in.hasStaticDigest {
+	if !in.inMemory {
 		_, _ = in.digest.Write(data)
 	}
 }
@@ -370,8 +372,8 @@ func (in *Input) result(closeErr error) ReadResult {
 }
 
 func (in *Input) digestSum() [sha256.Size]byte {
-	if in.hasStaticDigest {
-		return in.static
+	if in.inMemory {
+		return in.memoryDigest
 	}
 	var result [sha256.Size]byte
 	if in.digest == nil {
