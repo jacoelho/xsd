@@ -41,11 +41,6 @@ func modelChildAdmissionForModelKind(kind modelKind) modelChildAdmission {
 // validateModelGroupChildAdmission validates compile-time model group child
 // admission rules.
 func validateModelGroupChildAdmission(parent modelKind, child modelChildAdmission) error {
-	switch child.Kind {
-	case particleElement, particleWildcard, particleModel:
-	default:
-		return xsderrors.InternalInvariant("content model child particle has unknown kind", nil)
-	}
 	if parent == modelAll && child.Kind != particleElement {
 		return xsderrors.New(xsderrors.CodeSchemaContentModel, "xs:all can contain only element particles", nil)
 	}
