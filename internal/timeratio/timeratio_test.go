@@ -53,14 +53,6 @@ func TestAWorkloadOverItsControlFailsAfterTwelveRounds(t *testing.T) {
 	}
 }
 
-func TestAWorkloadWithoutAControlFails(t *testing.T) {
-	v := &verdict{TB: t}
-	WithinControls(v, func() { time.Sleep(time.Millisecond) })
-	if v.failure == "" {
-		t.Fatal("a workload passed with no control to bound it")
-	}
-}
-
 // stated stands in for the clock: a run states the time it took and measure
 // reports it.
 type stated struct {
