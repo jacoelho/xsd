@@ -1218,9 +1218,6 @@ func singleParticle(p contentParticle) contentParticle {
 }
 
 func (c *contentModelCompiler) compileAllModel(model contentModelNode) (compiledModel, error) {
-	if err := c.checkPairwiseUPA(model.Particles); err != nil {
-		return compiledModel{}, err
-	}
 	if err := c.retained.spend(len(model.Particles)); err != nil {
 		return compiledModel{}, err
 	}
