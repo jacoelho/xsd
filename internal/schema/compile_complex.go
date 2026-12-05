@@ -632,9 +632,6 @@ func (c *compiler) compileSimpleContentSimpleBase(child *schemaNode, kind deriva
 	if err != nil {
 		return complexTypeMetadata{}, NoSimpleType, withSchemaCompileLocation(child, err)
 	}
-	if err := checkSimpleBaseComplexExtensionFinalAllows(c.rt.simpleTypeFinalMask(simpleID)); err != nil {
-		return complexTypeMetadata{}, NoSimpleType, withSchemaCompileLocation(child, err)
-	}
 	ct.Base = simpleRef(simpleID)
 	return ct, simpleID, nil
 }
