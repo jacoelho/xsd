@@ -5,6 +5,7 @@
 // to the referencing file. Bytes copies caller-owned schema bytes. Open defers
 // repeatable stream acquisition until compilation, where compilation limits
 // apply.
+//
 // Compile reads only the sources passed to it, the local files a File source
 // reaches through xs:include and xs:import, and the sources a Resolver attached
 // with SchemaSource.WithResolver returns. The package performs no network I/O;
