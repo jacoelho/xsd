@@ -398,9 +398,6 @@ func (b *Builder) completeStorage(spec TypeSpec) (uint64, error) {
 	if !ok || storage > b.maxStorage {
 		return 0, ErrStorageLimit
 	}
-	if storage < typeStorageBase {
-		return 0, ErrMetadata
-	}
 	storage -= typeStorageBase
 	if b.storageUsed > b.maxStorage-storage {
 		return 0, ErrStorageLimit
