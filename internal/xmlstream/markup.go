@@ -19,7 +19,7 @@ func (p *parser) readMarkup(dst *Token, line, col int) (bool, error) {
 	case '[':
 		return p.readCDATAMarkup(dst, line, col)
 	default:
-		return p.readDirectiveMarkup(b, line, col)
+		return p.readMarkupDeclaration(b, line, col)
 	}
 }
 
@@ -92,27 +92,27 @@ func (p *parser) scanMarkupRuneSlow(first byte) error {
 	return p.consumeXMLRune(first)
 }
 
-func (p *parser) readDirectiveMarkup(first byte, line, col int) (bool, error) {
-	p.directive = p.directive[:0]
-	if err := p.appendTokenByte(&p.directive, first); err != nil {
+func (p *parser) readMarkupDeclaration(first byte, line, col int) (bool, error) {
+	p.declaration = p.declaration[:0]
+	if err := p.appendTokenByte(&p.declaration, first); err != nil {
 		return false, err
 	}
-	if err := p.readDirectivePrefix(); err != nil {
+	if err := p.readMarkupDeclarationPrefix(); err != nil {
 		return false, err
 	}
-	if !isDOCTYPEDeclaration(p.directive) {
+	if !isDOCTYPEDeclaration(p.declaration) {
 		return false, errInvalidMarkupDeclaration
 	}
 	return false, positionedParserError(errUnsupportedDTD, line, col)
 }
 
-func (p *parser) readDirectivePrefix() error {
-	for len(p.directive) <= len(doctypeDirective) {
+func (p *parser) readMarkupDeclarationPrefix() error {
+	for len(p.declaration) <= len(doctypeKeyword) {
 		next, err := p.br.readByte()
 		if err != nil {
 			return streamSyntaxError("unexpected EOF in markup declaration", err)
 		}
-		if err := p.appendTokenByte(&p.directive, next); err != nil {
+		if err := p.appendTokenByte(&p.declaration, next); err != nil {
 			return err
 		}
 	}
@@ -132,7 +132,7 @@ func (p *parser) expectString(s string) error {
 	return nil
 }
 
-var doctypeDirective = []byte("DOCTYPE")
+var doctypeKeyword = []byte("DOCTYPE")
 
 var (
 	errInvalidComment           = errors.New("invalid XML comment")
@@ -141,8 +141,8 @@ var (
 
 // isDOCTYPEDeclaration reports whether b is a DOCTYPE declaration body.
 func isDOCTYPEDeclaration(b []byte) bool {
-	if len(b) <= len(doctypeDirective) {
+	if len(b) <= len(doctypeKeyword) {
 		return false
 	}
-	return bytes.HasPrefix(b, doctypeDirective) && lex.IsXMLWhitespaceByte(b[len(doctypeDirective)])
+	return bytes.HasPrefix(b, doctypeKeyword) && lex.IsXMLWhitespaceByte(b[len(doctypeKeyword)])
 }

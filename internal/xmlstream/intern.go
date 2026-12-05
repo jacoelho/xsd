@@ -82,7 +82,7 @@ func (c *cacheState) internHashed(b []byte) string {
 	if len(b) > maxByteStringCacheLen {
 		return string(b)
 	}
-	set := &c.table[nameHash(b)>>(64-recentCacheSetBits)]
+	set := &c.table[recentCacheSet(b)]
 	if stringBytesEqual(set[0], b) {
 		return set[0]
 	}
@@ -131,7 +131,7 @@ func (c *cacheState) promote() {
 		if s == "" {
 			continue
 		}
-		set := &c.table[nameHash([]byte(s))>>(64-recentCacheSetBits)]
+		set := &c.table[recentCacheSet([]byte(s))]
 		set[1], set[0] = set[0], s
 	}
 	c.ring = [recentRingEntries]string{}
@@ -208,7 +208,7 @@ func (c *nameCache) promote(state *cacheState) {
 	for offset := range recentRingEntries {
 		slot := (int(state.next) + offset) & recentRingMask
 		if s := state.ring[slot]; s != "" {
-			table.place(nameHash([]byte(s))>>(64-recentCacheSetBits), s, c.ringSymbols[slot])
+			table.place(recentCacheSet([]byte(s)), s, c.ringSymbols[slot])
 		}
 	}
 	c.promoted = table
@@ -232,7 +232,7 @@ func (t *symbolTable) intern(b []byte, symbols NameSymbols) (string, uint32) {
 	if len(b) > maxByteStringCacheLen {
 		return string(b), 0
 	}
-	set := nameHash(b) >> (64 - recentCacheSetBits)
+	set := recentCacheSet(b)
 	spellings, setSymbols := &t.spellings[set], &t.symbols[set]
 	if stringBytesEqual(spellings[0], b) {
 		return spellings[0], setSymbols[0]
@@ -257,6 +257,12 @@ func (t *symbolTable) place(set uint64, s string, symbol uint32) {
 	spellings, symbols := &t.spellings[set], &t.symbols[set]
 	spellings[1], spellings[0] = spellings[0], s
 	symbols[1], symbols[0] = symbols[0], symbol
+}
+
+// recentCacheSet returns the set of the two-way recent table that holds the
+// spelling b, in a cacheState and in a symbolTable alike.
+func recentCacheSet(b []byte) uint64 {
+	return nameHash(b) >> (64 - recentCacheSetBits)
 }
 
 func nameHash(b []byte) uint64 {

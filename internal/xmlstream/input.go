@@ -52,15 +52,7 @@ func (b *byteStream) reset(r io.Reader, maxBytes int64) {
 }
 
 func (b *byteStream) detach() {
-	b.r = nil
-	b.err = nil
-	b.off = 0
-	b.end = 0
-	b.line = 1
-	b.lineStart = 0
-	b.crEnd = -1
-	b.maxBytes = 0
-	b.admittedBytes = 0
+	b.reset(nil, 0)
 }
 
 // read admits at most maxBytes raw input bytes to the parser. It may consume

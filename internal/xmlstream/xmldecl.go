@@ -29,11 +29,7 @@ func (p *parser) prepareXMLProlog() error {
 	// are left to the parser so they carry a position. Admission stops at the
 	// first defect in document order, so both paths classify a declaration alike.
 	err = validateXMLDeclContent(content)
-	if err == nil {
-		return nil
-	}
-	var version unsupportedXMLVersionError
-	if errors.Is(err, errUnsupportedNonUTF8) || errors.As(err, &version) {
+	if _, unsupported := UnsupportedFeatureOf(err); unsupported {
 		return err
 	}
 	return nil
@@ -102,13 +98,13 @@ func (p *parser) peekXMLDeclaration() []byte {
 }
 
 func (p *parser) readXMLDeclContent() error {
-	p.directive = p.directive[:0]
-	data, err := p.readXMLDeclText(p.directive)
-	p.directive = data
+	p.declaration = p.declaration[:0]
+	data, err := p.readXMLDeclText(p.declaration)
+	p.declaration = data
 	if err != nil {
 		return err
 	}
-	return validateXMLDeclContent(p.directive)
+	return validateXMLDeclContent(p.declaration)
 }
 
 func (p *parser) readXMLDeclText(dst []byte) ([]byte, error) {

@@ -17,8 +17,7 @@ type Limits struct {
 	// MaxAttrs is the consumer's bound on the attributes of one start tag.
 	// The reader's memory for them is bounded by MaxTokenBytes without it.
 	MaxAttrs int
-	// MaxDepth bounds admitted element nesting. Zero leaves the bound
-	// disabled; production callers should provide a finite value.
+	// MaxDepth bounds admitted element nesting.
 	MaxDepth int
 }
 

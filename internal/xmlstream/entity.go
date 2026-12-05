@@ -60,10 +60,9 @@ func (p *parser) readEntity(dst *[]byte) error {
 	return p.appendEntityReference(dst)
 }
 
-// validateEntityReference checks a reference whose decoded bytes are not
-// retained. The analysis pass still needs the same lexical and token-limit
-// guarantees as the rendering pass, but does not need to construct a decoded
-// byte slice or compare against temporary entity byte strings.
+// validateEntityReference checks a reference in a skipped attribute value,
+// which is held to the lexical rules and token limit of a retained one without
+// decoding its bytes.
 func (p *parser) validateEntityReference() error {
 	decodedLen := predefinedEntityLength(p.entityBuf)
 	if decodedLen == 0 {
@@ -147,16 +146,7 @@ func (p *parser) appendOtherEntityReference(dst *[]byte) error {
 }
 
 func (p *parser) appendEntityBytes(dst *[]byte, data []byte) error {
-	if p.maxTokenBytes <= 0 {
-		if dst != nil {
-			*dst = append(*dst, data...)
-		}
-		return nil
-	}
-	if err := p.checkRetainedPeak(len(p.entityBuf) + len(data)); err != nil {
-		return err
-	}
-	if err := p.reserveRetainedBytes(len(data)); err != nil {
+	if err := p.reserveEntityBytes(len(data)); err != nil {
 		return err
 	}
 	if dst != nil {
@@ -166,16 +156,7 @@ func (p *parser) appendEntityBytes(dst *[]byte, data []byte) error {
 }
 
 func (p *parser) appendEntityByte(dst *[]byte, value byte) error {
-	if p.maxTokenBytes <= 0 {
-		if dst != nil {
-			*dst = append(*dst, value)
-		}
-		return nil
-	}
-	if err := p.checkRetainedPeak(len(p.entityBuf) + 1); err != nil {
-		return err
-	}
-	if err := p.reserveRetainedBytes(1); err != nil {
+	if err := p.reserveEntityBytes(1); err != nil {
 		return err
 	}
 	if dst != nil {
@@ -184,6 +165,8 @@ func (p *parser) appendEntityByte(dst *[]byte, value byte) error {
 	return nil
 }
 
+// reserveEntityBytes charges n decoded bytes of the reference in entityBuf,
+// whose name bytes the token held until it was decoded.
 func (p *parser) reserveEntityBytes(n int) error {
 	if err := p.checkRetainedPeak(len(p.entityBuf) + n); err != nil {
 		return err
