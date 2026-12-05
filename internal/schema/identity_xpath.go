@@ -375,7 +375,7 @@ func splitIdentityLastStep(path string) (elementPath, lastStep string) {
 	if !found {
 		return "", path
 	}
-	return elementPath, lastStep
+	return elementPath, lex.TrimXMLWhitespaceString(lastStep)
 }
 
 func parseIdentityDescendantPrefix(path string) (string, bool) {

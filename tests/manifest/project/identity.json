@@ -6165,6 +6165,110 @@
       ]
     },
     {
+      "id": "project/identity/field-attribute-step-whitespace",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#coss-identity-constraint",
+          "https://www.w3.org/TR/1999/REC-xpath-19991116#exprlex"
+        ],
+        "description": "Field XPaths with white space between the last / and an attribute step, written as @b, @ d or attribute:: e, read that attribute of the child a; each field reports its own duplicate, and a / @c is the control with white space on both sides of the slash.",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/identity/field-attribute-step-whitespace/schema.xsd"
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/identity/field-attribute-step-whitespace/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#coss-identity-constraint",
+          "clause": "coss-identity-constraint, whose field XPath grammar admits ExprWhitespace between tokens (XPath 1.0 §3.7), so white space after the last / of a field still names the attribute step"
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/identity/field-attribute-step-whitespace/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/identity/field-attribute-step-whitespace/distinct.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/field-attribute-step-whitespace/duplicate-after-slash.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/field-attribute-step-whitespace/duplicate-around-slash.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/field-attribute-step-whitespace/duplicate-after-slash-and-at.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/field-attribute-step-whitespace/duplicate-after-slash-axis.xml",
+          "role": "instance"
+        }
+      ],
+      "instances": [
+        {
+          "testName": "distinct",
+          "file": "corpus/project/identity/field-attribute-step-whitespace/distinct.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#coss-identity-constraint",
+            "clause": "coss-identity-constraint, whose field XPath grammar admits ExprWhitespace between tokens (XPath 1.0 §3.7), so white space after the last / of a field still names the attribute step"
+          }
+        },
+        {
+          "testName": "duplicate-after-slash",
+          "file": "corpus/project/identity/field-attribute-step-whitespace/duplicate-after-slash.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "duplicate-around-slash",
+          "file": "corpus/project/identity/field-attribute-step-whitespace/duplicate-around-slash.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "duplicate-after-slash-and-at",
+          "file": "corpus/project/identity/field-attribute-step-whitespace/duplicate-after-slash-and-at.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "duplicate-after-slash-axis",
+          "file": "corpus/project/identity/field-attribute-step-whitespace/duplicate-after-slash-axis.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.1 in XML Schema Part 1"
+          }
+        }
+      ]
+    },
+    {
       "id": "project/identity/attribute-field-namespace-wildcard",
       "expectedSource": "project",
       "source": {
