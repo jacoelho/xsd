@@ -186,7 +186,7 @@ func TestUnknownInstanceFeatureKeepsTheReaderError(t *testing.T) {
 func TestTerminalValueErrorKeepsValueMetadataFailure(t *testing.T) {
 	t.Parallel()
 
-	err := terminalValueError(startContext{}, value.ErrMetadata, testEval())
+	err := terminalValueError(identityTestContext("", 0, 0), value.ErrMetadata, testEval())
 	if xerr := requireDiagnostic(t, err, xsderrors.CodeInternalInvariant); !errors.Is(xerr, value.ErrMetadata) {
 		t.Fatalf("terminalValueError(ErrMetadata) = %v, want it to wrap value.ErrMetadata", err)
 	}

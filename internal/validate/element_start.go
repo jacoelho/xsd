@@ -199,7 +199,7 @@ func (s *session) assessElementStart(
 			return false, nil
 		}
 		issue := elementStartDiagnosticIssue(s.rt, start, abstractTypeIssue)
-		err := validation(startContext{}, issue.code, issue.message)
+		err := xsderrors.New(issue.code, issue.message, nil)
 		return false, s.recoverElementStartAssessment(start, err)
 	}
 	state := elementEffectiveState{declaration: start.declaration, typeID: selected.Type, typeInfo: selected.Info}
@@ -272,7 +272,7 @@ func (s *session) completeElementStartAssessment(start *schemaStart, state eleme
 		return state.nilled(), nil
 	}
 	issue := elementStartDiagnosticIssue(s.rt, start, startIssue)
-	err := validation(startContext{}, issue.code, issue.message)
+	err := xsderrors.New(issue.code, issue.message, nil)
 	return state.nilled(), s.recoverElementStartAssessment(start, err)
 }
 
