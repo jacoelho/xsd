@@ -22,7 +22,7 @@ func streamError(reader *xmlstream.Reader, err error, document pathSource, limit
 		return xsderrors.InternalInvariant("xml reader lifecycle misuse", err)
 	}
 	line, col := reader.ErrorPos(err)
-	path := document.PathString()
+	path := document.pathString()
 	if limit, ok := xmlstream.LimitOf(err); ok {
 		option, configured, known := readerLimitOption(limit, limits)
 		if !known {
@@ -90,4 +90,20 @@ func resetInstanceReader(reader *xmlstream.Reader, r io.Reader, document pathSou
 		return streamError(reader, err, document, limits)
 	}
 	return nil
+}
+
+// readerLimitOption maps every reader limit to the instance option that
+// configured it, and reports false for a limit the reader does not define.
+func readerLimitOption(limit xmlstream.Limit, limits Limits) (option string, configured int64, ok bool) {
+	switch limit {
+	case xmlstream.LimitInputBytes:
+		return optionMaxInstanceBytes, limits.InstanceBytes, true
+	case xmlstream.LimitTokenBytes:
+		return optionMaxInstanceTokenBytes, limits.InstanceTokenBytes, true
+	case xmlstream.LimitAttrs:
+		return optionMaxInstanceAttributes, int64(limits.InstanceAttributes), true
+	case xmlstream.LimitDepth:
+		return optionMaxInstanceDepth, int64(limits.InstanceDepth), true
+	}
+	return "", 0, false
 }

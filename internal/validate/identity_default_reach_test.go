@@ -81,7 +81,7 @@ func TestAttributeFieldsAreAwaitedOnlyWhereAnAttributeFieldPathCanReach(t *testi
 				if !ok {
 					t.Fatalf("GlobalElement(%s) failed", local)
 				}
-				if err := evaluation.startElement(identityElementStart{Context: identityTestContext("/root", 1, 1), Name: name, Element: element, Mode: elementAssessed}); err != nil {
+				if err := evaluation.startElement(identityElementStart{context: identityTestContext("/root", 1, 1), name: name, element: element, mode: elementAssessed}); err != nil {
 					t.Fatalf("startElement(%s) error = %v", local, err)
 				}
 				if depth == 0 {

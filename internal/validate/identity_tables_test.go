@@ -44,7 +44,7 @@ func TestIdentityTableReuseAdmissionAndCleanup(t *testing.T) {
 		var scope identityScope
 		selection := identitySelection{constraint: id, node: 2, depth: 1}
 		ctx := identityTestContext("/new", 2, 3)
-		if err := state.publishIdentityKey(ctx, emptySchemaForTest(), &scope, selection, "new", identityLimits{Entries: 1, TupleBytes: defaultMaxIdentityTupleBytes}); err == nil {
+		if err := state.publishIdentityKey(ctx, emptySchemaForTest(), &scope, selection, "new", identityLimits{entries: 1, tupleBytes: defaultMaxIdentityTupleBytes}); err == nil {
 			t.Fatal("publication exceeded admission limit")
 		}
 		if state.idleTable == nil || scope.tables != nil {

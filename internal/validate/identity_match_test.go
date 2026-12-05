@@ -14,25 +14,25 @@ func TestIdentityEvaluationUsesCompiledDispatchForSelectorAndFields(t *testing.T
 	fixture := compiledIdentityRuntimeForTest(t)
 	evaluation := newIdentityEvaluationForTest(fixture.rt)
 	if err := evaluation.startElement(identityElementStart{
-		Context: identityTestContext("/root", 1, 1),
-		Name:    fixture.elemName,
-		Element: fixture.elemID,
-		Mode:    elementAssessed,
+		context: identityTestContext("/root", 1, 1),
+		name:    fixture.elemName,
+		element: fixture.elemID,
+		mode:    elementAssessed,
 	}); err != nil {
 		t.Fatalf("startElement() error = %v", err)
 	}
 
 	elementMatches := evaluation.dispatchElementFieldMatches()
-	if len(elementMatches) != 1 || elementMatches[0] != (identityFieldMatch{Selection: 0, Field: 0}) {
+	if len(elementMatches) != 1 || elementMatches[0] != (identityFieldMatch{selection: 0, field: 0}) {
 		t.Fatalf("dispatchElementFieldMatches() = %+v, want selection 0 field 0", elementMatches)
 	}
 
 	attrMatches := evaluation.dispatchAttributeFieldMatches(attributeFieldName{name: fixture.attrName, known: true})
-	if len(attrMatches) != 1 || attrMatches[0] != (identityFieldMatch{Selection: 0, Field: 0}) {
+	if len(attrMatches) != 1 || attrMatches[0] != (identityFieldMatch{selection: 0, field: 0}) {
 		t.Fatalf("dispatchAttributeFieldMatches() = %+v, want one deduplicated field match", attrMatches)
 	}
 	unknownMatches := evaluation.dispatchAttributeFieldMatches(attributeFieldNameOf(fixture.rt.ResolveName("urn:a", "unknown")))
-	if len(unknownMatches) != 1 || unknownMatches[0] != (identityFieldMatch{Selection: 0, Field: 0}) {
+	if len(unknownMatches) != 1 || unknownMatches[0] != (identityFieldMatch{selection: 0, field: 0}) {
 		t.Fatalf("dispatchAttributeFieldMatches(unknown) = %+v, want namespace-wildcard match", unknownMatches)
 	}
 	wrongNamespace := evaluation.dispatchAttributeFieldMatches(attributeFieldNameOf(fixture.rt.ResolveName("urn:other", "unknown")))

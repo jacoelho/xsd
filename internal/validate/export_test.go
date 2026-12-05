@@ -67,8 +67,8 @@ func NewIdentityRecorderForTest(tb testing.TB) *IdentityRecorderForTest {
 	recorder := &IdentityRecorderForTest{}
 	recorder.session.rt = rt
 	recorder.session.doc.identity.limits = identityLimits{
-		Entries:    defaultMaxIdentityEntries,
-		TupleBytes: defaultMaxIdentityTupleBytes,
+		entries:    defaultMaxIdentityEntries,
+		tupleBytes: defaultMaxIdentityTupleBytes,
 	}
 	return recorder
 }
@@ -76,12 +76,12 @@ func NewIdentityRecorderForTest(tb testing.TB) *IdentityRecorderForTest {
 // PushPath appends a path segment and its active identity frame.
 func (r *IdentityRecorderForTest) PushPath(local string) {
 	start := preparedXMLStart{name: xml.Name{Local: local}}
-	r.session.doc.CommitStart(start)
+	r.session.doc.commitStart(start)
 	if err := r.session.doc.identity.startElement(identityElementStart{
-		Context: r.session.startContext(1, 1),
-		Name:    r.session.rt.ResolveName("", local),
-		Element: schema.NoElement,
-		Mode:    elementAssessed,
+		context: r.session.startContext(1, 1),
+		name:    r.session.rt.ResolveName("", local),
+		element: schema.NoElement,
+		mode:    elementAssessed,
 	}); err != nil {
 		panic(err)
 	}
@@ -89,7 +89,7 @@ func (r *IdentityRecorderForTest) PushPath(local string) {
 
 // PathString returns the current validation path.
 func (r *IdentityRecorderForTest) PathString() string {
-	return r.session.doc.PathString()
+	return r.session.doc.pathString()
 }
 
 // ResetIdentity resets retained identity state.
@@ -101,11 +101,11 @@ func (r *IdentityRecorderForTest) ResetIdentity() {
 
 // RecordIdentityValue records one simple value identity payload.
 func (r *IdentityRecorderForTest) RecordIdentityValue(v value.Value, line, col int) error {
-	return r.session.doc.identity.recordIdentityFields(r.session.startContext(line, col), r.session.doc.Depth(), v.IDs(), v.IDRefs())
+	return r.session.doc.identity.recordIdentityFields(r.session.startContext(line, col), r.session.doc.depth(), v.IDs(), v.IDRefs())
 }
 
 // testIdentityLimits admits everything the identity unit tests build.
-var testIdentityLimits = identityLimits{Entries: defaultMaxIdentityEntries, TupleBytes: defaultMaxIdentityTupleBytes}
+var testIdentityLimits = identityLimits{entries: defaultMaxIdentityEntries, tupleBytes: defaultMaxIdentityTupleBytes}
 
 func newIdentityEvaluationForTest(rt *schema.Schema) identityEvaluation {
 	evaluation := newIdentityEvaluation(rt)

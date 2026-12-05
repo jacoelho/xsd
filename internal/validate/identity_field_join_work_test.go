@@ -65,7 +65,7 @@ func newFieldJoinFixture(t *testing.T, fields []string) *fieldJoinFixture {
 
 func (f *fieldJoinFixture) start(t *testing.T, name schema.RuntimeName, element schema.ElementID) {
 	t.Helper()
-	if err := f.evaluation.startElement(identityElementStart{Context: identityTestContext("/n", 1, 1), Name: name, Element: element, Mode: elementAssessed}); err != nil {
+	if err := f.evaluation.startElement(identityElementStart{context: identityTestContext("/n", 1, 1), name: name, element: element, mode: elementAssessed}); err != nil {
 		t.Fatalf("startElement() error = %v", err)
 	}
 }

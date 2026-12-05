@@ -102,7 +102,7 @@ func (s *session) validateDeclaredAttribute(ctx startContext, set *schema.Attrib
 		return false, nil
 	}
 	seen.mark(slot)
-	identityTarget, err := s.doc.identity.prepareAttributeValue(rn, s.doc.Depth())
+	identityTarget, err := s.doc.identity.prepareAttributeValue(rn, s.doc.depth())
 	if err != nil {
 		return true, s.recoverAssessment(err)
 	}
@@ -291,7 +291,7 @@ func (s *session) validateWildcardAttribute(
 // captureUnknownIdentityAttribute records an attribute that a lax wildcard
 // admitted without a declaration; identity fields see it as an unknown value.
 func (s *session) captureUnknownIdentityAttribute(ctx startContext, rn schema.RuntimeName) error {
-	target, err := s.doc.identity.prepareAttributeValue(rn, s.doc.Depth())
+	target, err := s.doc.identity.prepareAttributeValue(rn, s.doc.depth())
 	if err != nil {
 		return err
 	}
@@ -301,7 +301,7 @@ func (s *session) captureUnknownIdentityAttribute(ctx startContext, rn schema.Ru
 // rejectUnassessedAttribute invalidates the identity fields that select an
 // attribute nothing assessed, and returns reason, the attribute's diagnostic.
 func (s *session) rejectUnassessedAttribute(rn schema.RuntimeName, reason error) error {
-	target, err := s.doc.identity.prepareAttributeValue(rn, s.doc.Depth())
+	target, err := s.doc.identity.prepareAttributeValue(rn, s.doc.depth())
 	if err != nil {
 		return err
 	}
@@ -319,7 +319,7 @@ func (s *session) validateKnownWildcardAttribute(
 	rn schema.RuntimeName,
 	attr *xmlstream.Attr,
 ) error {
-	identityTarget, targetErr := s.doc.identity.prepareAttributeValue(rn, s.doc.Depth())
+	identityTarget, targetErr := s.doc.identity.prepareAttributeValue(rn, s.doc.depth())
 	if targetErr != nil {
 		return targetErr
 	}
@@ -414,7 +414,7 @@ func (s *session) validateDefaultAttribute(ctx startContext, set *schema.Attribu
 }
 
 func (s *session) applyDefaultAttributeValue(ctx startContext, use schema.AttributeUseRead, v value.Value) error {
-	target, err := s.doc.identity.prepareDeclaredAttributeValue(use.Name(), s.doc.Depth())
+	target, err := s.doc.identity.prepareDeclaredAttributeValue(use.Name(), s.doc.depth())
 	if err != nil {
 		return err
 	}
@@ -423,7 +423,7 @@ func (s *session) applyDefaultAttributeValue(ctx startContext, use schema.Attrib
 
 func (s *session) captureXSIAttributeIdentity(evaluation *xsiEvaluation, lexical string) error {
 	rn := s.rt.ResolveName(evaluation.name.Space, evaluation.name.Local)
-	target, err := s.doc.identity.prepareAttributeValue(rn, s.doc.Depth())
+	target, err := s.doc.identity.prepareAttributeValue(rn, s.doc.depth())
 	if err != nil {
 		return err
 	}

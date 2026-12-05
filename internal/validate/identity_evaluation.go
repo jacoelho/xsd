@@ -45,23 +45,23 @@ func (t identityValueTarget) needsIdentity() bool {
 }
 
 type identityElementStart struct {
-	Context startContext
-	Name    schema.RuntimeName
-	Element schema.ElementID
-	Mode    elementMode
+	context startContext
+	name    schema.RuntimeName
+	element schema.ElementID
+	mode    elementMode
 }
 
 // identityElementEnd carries the ending element's facts from its frame, the
 // one place they are stored.
 type identityElementEnd struct {
-	Context           startContext
-	Element           schema.ElementID
-	Mode              elementMode
-	Nilled            bool
-	Nillable          bool
-	SimpleContent     bool
-	ContentCaptured   bool
-	AssessmentInvalid bool
+	context           startContext
+	element           schema.ElementID
+	mode              elementMode
+	nilled            bool
+	nillable          bool
+	simpleContent     bool
+	contentCaptured   bool
+	assessmentInvalid bool
 }
 
 type identityActiveScope struct {
@@ -283,7 +283,7 @@ func (e *identityEvaluation) startIdentitySelectorHit(ctx startContext, hit iden
 	if !ok {
 		return xsderrors.InternalInvariant("identity field count metadata is invalid", nil)
 	}
-	if err := e.startSelection(ctx, hit.scope, depth, hit.constraint, program.FieldCount(), e.limits.Entries); err != nil {
+	if err := e.startSelection(ctx, hit.scope, depth, hit.constraint, program.FieldCount(), e.limits.entries); err != nil {
 		return err
 	}
 	e.linkSelection(len(e.selections)-1, hit.activity)
@@ -354,16 +354,16 @@ func (e *identityEvaluation) appendScopeHits(
 // the diagnostic precedence of field cardinality and value errors.
 func sortIdentityFieldMatches(matches []identityFieldMatch) {
 	slices.SortStableFunc(matches, func(a, b identityFieldMatch) int {
-		if a.Selection < b.Selection {
+		if a.selection < b.selection {
 			return -1
 		}
-		if a.Selection > b.Selection {
+		if a.selection > b.selection {
 			return 1
 		}
-		if a.Field < b.Field {
+		if a.field < b.field {
 			return -1
 		}
-		if a.Field > b.Field {
+		if a.field > b.field {
 			return 1
 		}
 		return 0
@@ -460,21 +460,21 @@ func (e *identityEvaluation) startElement(in identityElementStart) error {
 	if e.targetActive {
 		return xsderrors.InternalInvariant("identity value target remains active at element start", nil)
 	}
-	switch in.Mode {
+	switch in.mode {
 	case elementAssessed, elementWildcardSkipped:
 	default:
 		return xsderrors.InternalInvariant("element assessment mode is invalid", nil)
 	}
-	e.path = append(e.path, in.Name)
+	e.path = append(e.path, in.name)
 	// Skipped subtrees retain structural depth for the element end, but contribute
 	// no identity nodes, scopes, or selector rows; their fields stay absent, so
 	// an assessed ancestor's key still requires complete fields.
-	if in.Mode != elementAssessed {
+	if in.mode != elementAssessed {
 		return nil
 	}
 	depth := len(e.path)
 	scopesBefore := len(e.scopes)
-	if err := e.startElementScope(in.Context, e.rt, in.Element, depth, e.maxScopes); err != nil {
+	if err := e.startElementScope(in.context, e.rt, in.element, depth, e.maxScopes); err != nil {
 		return err
 	}
 	selfHits := e.selectorHits[:0]
@@ -484,7 +484,7 @@ func (e *identityEvaluation) startElement(in identityElementStart) error {
 		}
 		selfHits = e.selectorHits
 	}
-	return e.advanceIdentitySelectors(in.Context, selfHits)
+	return e.advanceIdentitySelectors(in.context, selfHits)
 }
 
 // prepareElementValue returns the target of the element value at depth.
@@ -741,7 +741,7 @@ func (e *identityEvaluation) stageIdentityIDs(ctx startContext, ids string) (int
 			return 0, validation(ctx, xsderrors.CodeValidationType, duplicateIDMessage(canonical, ctx.retainedPathString(prev)))
 		}
 		if _, exists := e.fieldStaging.ids[canonical]; exists {
-			return 0, validation(ctx, xsderrors.CodeValidationType, duplicateIDMessage(canonical, ctx.PathString()))
+			return 0, validation(ctx, xsderrors.CodeValidationType, duplicateIDMessage(canonical, ctx.pathString()))
 		}
 		if err := e.stageIdentityField(ctx, canonical); err != nil {
 			return 0, err
@@ -785,10 +785,10 @@ func (e *identityEvaluation) commitIdentityFields(ctx startContext, pendingIDs, 
 	}
 	for _, canonical := range pendingRefs {
 		e.idrefs = append(e.idrefs, identityRef{
-			Value: canonical,
-			Path:  path,
-			Line:  ctx.Line,
-			Col:   ctx.Column,
+			value: canonical,
+			path:  path,
+			line:  ctx.line,
+			col:   ctx.column,
 		})
 	}
 }
@@ -805,35 +805,35 @@ func (e *identityEvaluation) endElement(in identityElementEnd, report func(error
 		return xsderrors.InternalInvariant("identity element stack is empty", nil)
 	}
 	defer e.popElement()
-	if in.Mode == elementWildcardSkipped {
+	if in.mode == elementWildcardSkipped {
 		return nil
 	}
 	depth := len(e.path)
 	if err := e.finishCurrentIdentityScope(in, depth, report); err != nil {
 		return err
 	}
-	scopeInvalid, err := e.closeScopes(depth, in.Context.document, report)
+	scopeInvalid, err := e.closeScopes(depth, in.context.document, report)
 	if err != nil {
 		return err
 	}
-	if scopeInvalid && in.Nillable {
+	if scopeInvalid && in.nillable {
 		if err := e.invalidateFields(e.dispatchElementFieldMatches()); err != nil {
 			return err
 		}
 	}
-	return e.finishSelections(in.Context, depth, identitySelectionsOwnedByAncestorScope, report)
+	return e.finishSelections(in.context, depth, identitySelectionsOwnedByAncestorScope, report)
 }
 
 func (e *identityEvaluation) finishCurrentIdentityScope(in identityElementEnd, depth int, report func(error) error) error {
 	if err := e.finishElementValue(in, report); err != nil {
 		return err
 	}
-	if in.Nillable {
+	if in.nillable {
 		if err := e.finishNillableElementFields(in); err != nil {
 			return err
 		}
 	}
-	return e.finishSelections(in.Context, depth, identitySelectionsOwnedByCurrentScope, report)
+	return e.finishSelections(in.context, depth, identitySelectionsOwnedByCurrentScope, report)
 }
 
 // finishNillableElementFields settles the fields that selected the ending
@@ -841,14 +841,14 @@ func (e *identityEvaluation) finishCurrentIdentityScope(in identityElementEnd, d
 // and a valid one marks the key fields among them.
 func (e *identityEvaluation) finishNillableElementFields(in identityElementEnd) error {
 	matches := e.dispatchElementFieldMatches()
-	if in.AssessmentInvalid {
+	if in.assessmentInvalid {
 		return e.invalidateFields(matches)
 	}
 	return e.markNillableKeyFields(e.rt, matches)
 }
 
 func (e *identityEvaluation) finishElementValue(in identityElementEnd, report func(error) error) error {
-	switch in.Mode {
+	switch in.mode {
 	case elementWildcardSkipped:
 		return xsderrors.InternalInvariant("skipped element reached identity value assessment", nil)
 	case elementAssessed:
@@ -860,9 +860,9 @@ func (e *identityEvaluation) finishElementValue(in identityElementEnd, report fu
 	case endIdentityCaptureNone:
 		return nil
 	case endIdentityCaptureNilledElement:
-		return reportIdentityError(e.captureFields(in.Context, e.rt, e.dispatchElementFieldMatches(), identityFieldValue{state: identityFieldNilled}), report)
+		return reportIdentityError(e.captureFields(in.context, e.rt, e.dispatchElementFieldMatches(), identityFieldValue{state: identityFieldNilled}), report)
 	case endIdentityCaptureComplexElement:
-		return reportIdentityError(e.rejectFieldsWithoutSimpleValue(in.Context, e.rt, e.dispatchElementFieldMatches()), report)
+		return reportIdentityError(e.rejectFieldsWithoutSimpleValue(in.context, e.rt, e.dispatchElementFieldMatches()), report)
 	default:
 		return xsderrors.InternalInvariant("unknown end identity capture action", nil)
 	}
@@ -999,4 +999,36 @@ func (e *identityEvaluation) discard() {
 		selectorHits:         resetRetainedValues(e.selectorHits, maxRetainedSliceCap),
 	}
 	e.generation++
+}
+
+func (s *session) checkIDRefs() error {
+	return s.doc.identity.checkIDRefs(&s.doc.xmlDocument, func(err error) error {
+		return s.recover(err)
+	})
+}
+
+// endIdentityCaptureAction identifies the identity field capture needed after
+// element content validation.
+type endIdentityCaptureAction uint8
+
+const (
+	// endIdentityCaptureNone means end-of-element handling has no identity value.
+	endIdentityCaptureNone endIdentityCaptureAction = iota
+	// endIdentityCaptureNilledElement records a selected node without a value.
+	endIdentityCaptureNilledElement
+	// endIdentityCaptureComplexElement rejects fields without simple content.
+	endIdentityCaptureComplexElement
+)
+
+func endIdentityCapture(in identityElementEnd) endIdentityCaptureAction {
+	if in.contentCaptured {
+		return endIdentityCaptureNone
+	}
+	if !in.simpleContent {
+		return endIdentityCaptureComplexElement
+	}
+	if in.nilled && in.element != schema.NoElement {
+		return endIdentityCaptureNilledElement
+	}
+	return endIdentityCaptureNone
 }

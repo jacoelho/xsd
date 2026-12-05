@@ -3,315 +3,12 @@ package validate
 import (
 	"encoding/xml"
 	"errors"
-	"io"
 	"slices"
-	"sync/atomic"
 
-	"github.com/jacoelho/xsd/internal/lex"
 	"github.com/jacoelho/xsd/internal/schema"
-	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
 )
-
-// Session high-water retention policy. Every reset, for explicit sessions and
-// the pool's idle sessions alike, drops any slice, buffer, or map larger than
-// these bounds instead of clearing it, so one large document cannot pin its
-// peak memory across later validations.
-const (
-	maxRetainedSliceCap  = 4096
-	maxRetainedBufferCap = 1 << 20
-	maxRetainedMapLen    = 4096
-)
-
-var errSemanticStop = errors.New("semantic validation stopped after reaching " + optionMaxErrors)
-
-// Session validates XML instance documents against one sealed validation schema.
-//
-// Concurrent use of one Session is rejected. Use separate sessions for
-// concurrent validation.
-type Session struct {
-	session session
-	inUse   atomic.Bool
-}
-
-// initializeSession populates a newly allocated zero session. Assigning only
-// admitted configuration fills it in place; a composite literal would clear
-// the allocated session a second time.
-func initializeSession(s *session, rt *schema.Schema, limits Limits) {
-	s.rt = rt
-	s.reader.SetNameSymbols(rt)
-	s.doc.identity = newIdentityEvaluation(rt)
-	s.setLimits(limits)
-}
-
-// Validate validates one XML instance document. It clears document-local state
-// before returning and may retain bounded scratch buffers and string caches for
-// reuse.
-func (s *Session) Validate(r io.Reader) error {
-	if s == nil {
-		return xsderrors.New(xsderrors.CodeValidationSession, msgSessionNotCreated, nil)
-	}
-	if !s.inUse.CompareAndSwap(false, true) {
-		return xsderrors.New(xsderrors.CodeValidationSession, msgSessionInUse, nil)
-	}
-	// Defers run in LIFO order: cleanup must finish before copies can enter.
-	defer s.inUse.Store(false)
-	defer s.session.reset()
-	return s.session.validate(r)
-}
-
-// session holds the state for validating documents against one sealed validation schema.
-// Per-document state lives in doc; everything else is retained across
-// documents: options, the reader buffer and parser.
-//
-// Validation work buffers (the value scratch and attribute presence) live
-// here, never in the immutable schema, so one sealed schema serves concurrent
-// sessions.
-type session struct {
-	rt                *schema.Schema
-	valueResolver     value.Resolver
-	doc               documentState
-	valueScratch      value.Scratch
-	attributePresence attributePresence
-	reader            xmlstream.Reader
-	limits            Limits
-	// patternTotal is the pattern-work account of the document in progress; it
-	// is reset at every validate entry and passed by pointer at each call.
-	patternTotal value.PatternAccount
-}
-
-// documentState is the mutable state of one document validation. XML syntax
-// and content-model frames live in one xmlDocument stack; identity evaluation
-// is owned by identity_evaluation.go, simple-content assessment by
-// session_identity.go and attribute validation by session_attributes.go.
-//
-// session.reset rebuilds the whole struct with a composite literal, so any
-// field not named there is zeroed between documents; listing a field in
-// reset only opts it into capacity reuse, never into surviving a reset.
-//
-//nolint:govet // Field order groups retained validation state by owning subsystem.
-type documentState struct {
-	xmlDocument[frame]
-
-	identity   identityEvaluation
-	allBits    []uint64
-	errors     []error
-	text       []byte
-	syntaxOnly bool
-}
-
-type frame struct {
-	BitBase           int
-	BitLen            int
-	TextStart         int
-	Content           schema.ContentState
-	Type              schema.TypeID
-	SimpleContent     schema.SimpleTypeID
-	Element           schema.ElementID
-	TextContent       schema.ElementTextContent
-	Nilled            bool
-	Nillable          bool
-	Mode              elementMode
-	HasChild          bool
-	AssessmentInvalid bool
-}
-
-type elementMode uint8
-
-// The zero mode is skipped, so an unselected start is never assessed.
-const (
-	elementWildcardSkipped elementMode = iota
-	elementAssessed
-)
-
-func (s *session) validate(r io.Reader) error {
-	// The reader owns borrowed token lifetimes; detach before any caller guard is released.
-	defer s.reader.Detach()
-	// Every entry starts a fresh document account, including after a document
-	// that failed mid-stream.
-	s.patternTotal.Reset(s.limits.InstanceTotalPatternWork)
-	if err := resetInstanceReader(&s.reader, r, &s.doc.xmlDocument, s.limits); err != nil {
-		return err
-	}
-	return s.validateTokens()
-}
-
-// validateTokens is where a semantic stop (MaxErrors reached) ends: the
-// token that reached the limit is complete, semantic state is discarded, and
-// the remaining tokens are read for XML admission only.
-func (s *session) validateTokens() error {
-	for {
-		tok, err := s.reader.Next()
-		if err != nil {
-			return s.finishTokenStream(err)
-		}
-		semantic := !s.doc.syntaxOnly
-		line, column := tok.Line, tok.Column
-		if err := s.validateToken(tok); err != nil && !errors.Is(err, errSemanticStop) {
-			return s.locateCurrent(err, line, column)
-		}
-		if semantic && s.doc.syntaxOnly {
-			s.discardSemanticState()
-		}
-	}
-}
-
-func (s *session) finishTokenStream(err error) error {
-	if xmlstream.IsEOF(err) {
-		return s.finishValidation()
-	}
-	return s.parseError(err)
-}
-
-func (s *session) validateToken(tok *xmlstream.Token) error {
-	switch tok.Kind {
-	case xmlstream.KindStart:
-		return s.start(tok.Line, tok.Column, tok.Start.Attr)
-	case xmlstream.KindEnd:
-		return s.end(tok.Line, tok.Column)
-	case xmlstream.KindCharData:
-		return s.recoverAssessment(s.chars(tok))
-	case xmlstream.KindComment, xmlstream.KindPI:
-		return nil
-	}
-	return xsderrors.InternalInvariant("unknown xmlstream token kind", nil)
-}
-
-func (s *session) parseError(err error) error {
-	return streamError(&s.reader, err, &s.doc.xmlDocument, s.limits)
-}
-
-func (s *session) finishValidation() error {
-	if err := s.reader.Complete(); err != nil {
-		return s.parseError(err)
-	}
-	if !s.doc.syntaxOnly {
-		if err := s.checkIDRefs(); err != nil {
-			if errors.Is(err, errSemanticStop) {
-				s.discardSemanticState()
-				return s.result()
-			}
-			line, col := s.reader.DiagnosticPos()
-			return s.locateCurrent(err, line, col)
-		}
-	}
-	// Recorded diagnostics were located where they were recorded; locating
-	// them here would move an unlocated one to the end of the document.
-	return s.result()
-}
-
-// reset rebuilds document state after validate detaches the XML reader.
-// Fields named in the literal recycle bounded capacity; every other documentState
-// field is zeroed by the literal itself, so omitting a field can never leak
-// state across documents.
-func (s *session) reset() {
-	// Matcher storage sized by the schema's patterns stays; the bound applies
-	// to storage sized by a value.
-	s.valueScratch.Reset(maxRetainedSliceCap)
-	s.attributePresence.release(maxRetainedSliceCap)
-	// Identity values point into the document-owned retained-path store.
-	// Clear them before resetting that store.
-	identity := s.doc.identity
-	identity.reset()
-	xmlDocument := s.doc.xmlDocument
-	xmlDocument.Reset(maxRetainedSliceCap)
-	s.doc = documentState{
-		xmlDocument: xmlDocument,
-		errors:      resetRetainedReferences(s.doc.errors, maxRetainedSliceCap),
-		text:        resetRetainedBytes(s.doc.text),
-		allBits:     resetRetainedValues(s.doc.allBits, maxRetainedSliceCap),
-		identity:    identity,
-	}
-}
-
-func resetRetainedReferences[T any](s []T, maxRetainedCap int) []T {
-	if cap(s) > maxRetainedCap {
-		return nil
-	}
-	clear(s)
-	return s[:0]
-}
-
-func resetRetainedValues[T any](s []T, maxRetainedCap int) []T {
-	if cap(s) > maxRetainedCap {
-		return nil
-	}
-	return s[:0]
-}
-
-func resetRetainedBytes(s []byte) []byte {
-	if cap(s) > maxRetainedBufferCap {
-		return nil
-	}
-	return s[:0]
-}
-
-func (s *session) result() error {
-	return xsderrors.NewErrors(s.doc.errors...)
-}
-
-// recover records a recoverable diagnostic. Collected diagnostics form the
-// invalid result, so recoverable means exactly conclusive as xsderrors
-// assesses it; any other failure aborts the document. Reaching MaxErrors
-// switches the document to syntax-only processing: semantic assessment stops,
-// but XML admission continues to EOF so a later fatal XML or limit failure
-// still takes precedence over the collected diagnostics.
-func (s *session) recover(err error) error {
-	if err == nil {
-		return nil
-	}
-	if !xsderrors.IsConclusiveValidation(err) {
-		return err
-	}
-	if len(s.doc.errors) < s.limits.Errors {
-		s.doc.errors = append(s.doc.errors, err)
-		if len(s.doc.errors) >= s.limits.Errors {
-			s.doc.syntaxOnly = true
-			return errSemanticStop
-		}
-	}
-	return nil
-}
-
-// recoverAssessment records a failed assessment of the current element and
-// reports whether validation continues, as recover does. It fits the
-// inlining budget, so an assessment that succeeds costs no call.
-func (s *session) recoverAssessment(err error) error {
-	if err == nil {
-		return nil
-	}
-	return s.recoverFailedAssessment(err)
-}
-
-func (s *session) recoverFailedAssessment(err error) error {
-	if assessmentFailure(err) {
-		if current, ok := s.doc.Current(); ok && current.Mode == elementAssessed {
-			current.AssessmentInvalid = true
-		}
-	}
-	return s.recover(err)
-}
-
-// assessmentFailure reports whether err makes the current element's own
-// assessment invalid. Identity failures belong to the constraint's scope
-// owner, not to the element whose field or selector produced them.
-func assessmentFailure(err error) bool {
-	if !xsderrors.IsConclusiveValidation(err) {
-		return false
-	}
-	diagnostic, ok := errors.AsType[*xsderrors.Error](err)
-	return ok && diagnostic.Code() != xsderrors.CodeValidationIdentity
-}
-
-func (s *session) discardSemanticState() {
-	s.doc.clearPayloads()
-	s.doc.identity.discard()
-	s.doc.discardRetainedPaths()
-	s.doc.allBits = nil
-	s.doc.text = nil
-	s.attributePresence = attributePresence{}
-}
 
 // start assesses one element start. An error ends the document: the session
 // is reset before it validates again, so no owner restores what the start
@@ -322,9 +19,9 @@ func (s *session) discardSemanticState() {
 // current element afterwards.
 func (s *session) start(line, col int, attrs []xmlstream.Attr) error {
 	if s.doc.syntaxOnly {
-		return s.doc.SyntaxStart(&s.reader, s.limits)
+		return s.doc.syntaxStart(&s.reader, s.limits)
 	}
-	se, err := s.doc.PrepareStart(&s.reader, s.limits)
+	se, err := s.doc.prepareStart(&s.reader, s.limits)
 	if err != nil {
 		return err
 	}
@@ -343,9 +40,9 @@ func (s *session) start(line, col int, attrs []xmlstream.Attr) error {
 	}
 	var schemaFrame *frame
 	if expandedInstancePath(start.mode, rn) == xmlPathExpanded {
-		schemaFrame = s.doc.CommitExpandedStart(se, s.reader.StartNamespaceDeclaration())
+		schemaFrame = s.doc.commitExpandedStart(se, s.reader.StartNamespaceDeclaration())
 	} else {
-		schemaFrame = s.doc.CommitStart(se)
+		schemaFrame = s.doc.commitStart(se)
 	}
 	s.fillSchemaFrame(schemaFrame, &start, nilled)
 	if err = s.startFrameIdentity(rn, schemaFrame, line, col); err != nil {
@@ -360,7 +57,7 @@ func (s *session) start(line, col int, attrs []xmlstream.Attr) error {
 // which the syntax-only remainder must find on the XML stack.
 func (s *session) failPendingStart(se preparedXMLStart, mode elementMode, err error) error {
 	if errors.Is(err, errSemanticStop) {
-		s.doc.CommitStart(se)
+		s.doc.commitStart(se)
 		return err
 	}
 	return s.locatePendingStart(err, mode)
@@ -379,12 +76,11 @@ func (s *session) assessElementStart(
 	}
 	// Initial assessment may replace the start, so read it after.
 	selected := &start.selected
-	if !flags.Nil && !flags.Type {
-		issue := elementEffectiveTypeIssue(selected.Type, selected.Info)
-		if !issue.present() {
+	if !flags.xsiNil && !flags.xsiType {
+		if !abstractComplexType(selected.Type, selected.Info) {
 			return false, nil
 		}
-		issue = elementStartDiagnosticIssue(s.rt, start, issue)
+		issue := elementStartDiagnosticIssue(s.rt, start, abstractTypeIssue)
 		err := validation(startContext{}, issue.code, issue.message)
 		return false, s.recoverElementStartAssessment(start, err)
 	}
@@ -405,7 +101,7 @@ func (s *session) assessXSIElementStart(
 	if err != nil {
 		return false, err
 	}
-	if flags.Nil {
+	if flags.xsiNil {
 		var nilValid bool
 		state.nil.value, nilValid = parseXSINil(nilValue)
 		state.nil.specified = true
@@ -416,7 +112,7 @@ func (s *session) assessXSIElementStart(
 			}
 		}
 	}
-	if flags.Type {
+	if flags.xsiType {
 		info, complete, err := s.assessXSIType(start, xsiTypeAssessment{
 			declaration: state.declaration,
 			lexical:     typeValue,
@@ -453,13 +149,69 @@ func (s *session) xsiStartValues(attrs []xmlstream.Attr) (nilValue, typeValue st
 }
 
 func (s *session) completeElementStartAssessment(start *schemaStart, state elementEffectiveState) (bool, error) {
-	issue := state.issue()
-	if !issue.present() {
+	startIssue := state.issue()
+	if startIssue == noElementStartIssue {
 		return state.nilled(), nil
 	}
-	issue = elementStartDiagnosticIssue(s.rt, start, issue)
+	issue := elementStartDiagnosticIssue(s.rt, start, startIssue)
 	err := validation(startContext{}, issue.code, issue.message)
 	return state.nilled(), s.recoverElementStartAssessment(start, err)
+}
+
+type startDeclaration struct {
+	block    schema.DerivationMask
+	present  bool
+	abstract bool
+	nillable bool
+	fixed    bool
+}
+
+type assessedNilValue struct {
+	value     bool
+	specified bool
+}
+
+type elementEffectiveState struct {
+	declaration startDeclaration
+	nil         assessedNilValue
+	typeID      schema.TypeID
+	typeInfo    schema.TypeInfo
+}
+
+// elementStartIssue is what makes an element start's effective type or
+// xsi:nil invalid; elementStartDiagnosticIssue renders it.
+type elementStartIssue uint8
+
+const (
+	noElementStartIssue elementStartIssue = iota
+	abstractTypeIssue
+	notNillableIssue
+	nilledFixedIssue
+)
+
+func (state elementEffectiveState) issue() elementStartIssue {
+	if abstractComplexType(state.typeID, state.typeInfo) {
+		return abstractTypeIssue
+	}
+	if state.nil.specified && state.declaration.present && !state.declaration.nillable {
+		return notNillableIssue
+	}
+	if state.nilled() && state.declaration.fixed {
+		return nilledFixedIssue
+	}
+	return noElementStartIssue
+}
+
+// nilled reports whether the element is nilled. Only a governing element
+// declaration can nil an element (cvc-elt 3.2); without one, xsi:nil is
+// checked as an xs:boolean and the element is assessed by its type alone.
+// See I-018 in docs/spec/INTERPRETATIONS.md.
+func (state elementEffectiveState) nilled() bool {
+	return state.nil.value && state.declaration.present
+}
+
+func abstractComplexType(typeID schema.TypeID, info schema.TypeInfo) bool {
+	return typeID.IsComplex() && info.Abstract
 }
 
 // expandedInstancePath selects an expanded {namespace}local path segment for an
@@ -483,10 +235,10 @@ func (s *session) startFrameIdentity(rn schema.RuntimeName, f *frame, line, col 
 
 func (s *session) startConstrainedFrameIdentity(rn schema.RuntimeName, f *frame, line, col int) error {
 	return s.doc.identity.startElement(identityElementStart{
-		Name:    rn,
-		Element: f.Element,
-		Mode:    f.Mode,
-		Context: s.startContext(line, col),
+		name:    rn,
+		element: f.element,
+		mode:    f.mode,
+		context: s.startContext(line, col),
 	})
 }
 
@@ -641,7 +393,7 @@ func wildcardSkippedSchemaStart() schemaStart {
 // and, for a child, advances the parent: its content model takes the child and
 // a recovered content failure invalidates its assessment.
 func (s *session) startType(rn schema.RuntimeName, attrs []xmlstream.Attr, flags xsiStartAttributeFlags, line, col int, start *schemaStart) error {
-	parent, ok := s.doc.Current()
+	parent, ok := s.doc.current()
 	if !ok {
 		return s.rootStartType(rn, attrs, line, col, start)
 	}
@@ -651,10 +403,10 @@ func (s *session) startType(rn schema.RuntimeName, attrs []xmlstream.Attr, flags
 			return recoverErr
 		}
 		if invalidatesParent {
-			parent.AssessmentInvalid = true
+			parent.assessmentInvalid = true
 		}
 	}
-	parent.HasChild = true
+	parent.hasChild = true
 	return nil
 }
 
@@ -706,20 +458,16 @@ func (s *session) selectRootXSIType(attr *xmlstream.Attr, start *schemaStart) er
 	return nil
 }
 
-func (s *session) startContext(line, col int) startContext {
-	return s.doc.context(line, col)
-}
-
 // fillSchemaFrame fills f, the zero frame of the element start just
 // committed, in place.
 func (s *session) fillSchemaFrame(f *frame, start *schemaStart, nilled bool) {
 	bitBase := len(s.doc.allBits)
-	f.BitBase = bitBase
-	f.TextStart = len(s.doc.text)
-	f.Mode = start.mode
+	f.bitBase = bitBase
+	f.textStart = len(s.doc.text)
+	f.mode = start.mode
 	if start.mode != elementAssessed {
-		f.Element = schema.NoElement
-		f.SimpleContent = schema.NoSimpleType
+		f.element = schema.NoElement
+		f.simpleContent = schema.NoSimpleType
 		return
 	}
 	read := &start.selected.Frame
@@ -727,60 +475,14 @@ func (s *session) fillSchemaFrame(f *frame, start *schemaStart, nilled bool) {
 		s.doc.allBits = slices.Grow(s.doc.allBits, bitLen)
 		s.doc.allBits = s.doc.allBits[:bitBase+bitLen]
 		clear(s.doc.allBits[bitBase:])
-		f.BitLen = bitLen
+		f.bitLen = bitLen
 	}
-	f.Element = start.element
-	f.Type = start.selected.Type
-	f.Content = read.Content.ContentState()
-	f.TextContent = read.TextContent
-	f.SimpleContent = read.SimpleContent
-	f.Nilled = nilled
-	f.Nillable = start.declaration.nillable
-	f.AssessmentInvalid = start.invalid
-}
-
-func (s *session) chars(tok *xmlstream.Token) error {
-	f, ok := s.doc.Current()
-	if !ok {
-		// Reader.Next admits only literal whitespace outside the document
-		// element; all other outside-root data is returned as a translated
-		// stream boundary error before this consumer sees a token.
-		return nil
-	}
-	if s.doc.syntaxOnly || len(tok.Data) == 0 || f.Mode != elementAssessed {
-		return nil
-	}
-	if f.Nilled {
-		return validation(s.startContext(tok.Line, tok.Column), xsderrors.CodeValidationNil, msgNilledContent)
-	}
-	if f.SimpleContent == schema.NoSimpleType {
-		keep, err := s.validateComplexCharacterData(f.TextContent, tok)
-		if err != nil || !keep {
-			return err
-		}
-	}
-	if int64(len(s.doc.text)) > s.limits.InstanceTextBytes-int64(len(tok.Data)) {
-		return validation(s.startContext(tok.Line, tok.Column), xsderrors.CodeValidationLimit, limitMessage("instance text byte", optionMaxInstanceTextBytes, int64(len(s.doc.text))+int64(len(tok.Data)), s.limits.InstanceTextBytes))
-	}
-	s.doc.text = append(s.doc.text, tok.Data...)
-	return nil
-}
-
-// validateComplexCharacterData applies the character policy of a complex
-// content type to tok and reports whether the element keeps the text. Empty
-// content rejects any nonempty character data, including XML whitespace;
-// element-only content permits whitespace only; mixed content keeps its text
-// when the element has a fixed value to compare it with. Comments, PIs and
-// zero-length CDATA never reach here, so they add no character content.
-func (s *session) validateComplexCharacterData(content schema.ElementTextContent, tok *xmlstream.Token) (keep bool, err error) {
-	if content.IsEmptyContent() {
-		return false, validation(s.startContext(tok.Line, tok.Column), xsderrors.CodeValidationText, msgEmptyText)
-	}
-	if content.AllowsMixedContent() {
-		return content.HasFixedElementValue(), nil
-	}
-	if !lex.IsXMLWhitespaceBytes(tok.Data) {
-		return false, validation(s.startContext(s.reader.ContentPos()), xsderrors.CodeValidationText, msgElementOnlyText)
-	}
-	return false, nil
+	f.element = start.element
+	f.typ = start.selected.Type
+	f.content = read.Content.ContentState()
+	f.textContent = read.TextContent
+	f.simpleContent = read.SimpleContent
+	f.nilled = nilled
+	f.nillable = start.declaration.nillable
+	f.assessmentInvalid = start.invalid
 }

@@ -17,7 +17,7 @@ func TestXSIAttributeIdentityKey(t *testing.T) {
 	rt := compileRuntimeForTest(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="URIs"><xs:list itemType="xs:anyURI"/></xs:simpleType>
 </xs:schema>`)
-	ctx := startContext{Line: 2, Column: 3, Path: "/root"}
+	ctx := startContext{line: 2, column: 3, path: "/root"}
 	ordinary := func(local, lexical string, resolve value.QNameResolver) value.Value {
 		t.Helper()
 		v, err := rt.ValueProgram().Validate(simpleTypeIDByNameForTest(t, rt, vocab.XSDNamespaceURI, local), lexical, value.Resolver{QName: resolve}, value.NeedIdentity, testEval(), new(value.Scratch))
@@ -114,7 +114,7 @@ func TestXSIAttributeWithoutAValidDeclaredValueHasNoIdentityKeyAndNoDiagnostic(t
 	t.Parallel()
 
 	rt := compileRuntimeForTest(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`)
-	ctx := startContext{Line: 2, Column: 3, Path: "/root"}
+	ctx := startContext{line: 2, column: 3, path: "/root"}
 	unbound := func(string) (value.ExpandedName, bool) { return value.ExpandedName{}, false }
 
 	for _, test := range []struct {
@@ -216,10 +216,10 @@ func TestCaptureXSIAttributeReportsOnlyFailuresThatEndTheDocument(t *testing.T) 
 			evaluation := newIdentityEvaluationForTest(rt)
 			ctx := identityTestContext("/root", 1, 1)
 			if err := evaluation.startElement(identityElementStart{
-				Context: ctx,
-				Name:    elemName,
-				Element: elemID,
-				Mode:    elementAssessed,
+				context: ctx,
+				name:    elemName,
+				element: elemID,
+				mode:    elementAssessed,
 			}); err != nil {
 				t.Fatalf("startElement() error = %v", err)
 			}

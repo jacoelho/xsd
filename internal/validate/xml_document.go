@@ -66,7 +66,7 @@ type documentPathStore struct {
 	namespaceScratch map[uint64]int
 	// expanded holds, by the index of an open element, the declarations
 	// that tell expanded segments apart. It is empty until an element is
-	// committed with CommitExpandedStart, so a document without one holds
+	// committed with commitExpandedStart, so a document without one holds
 	// nothing for its elements.
 	expanded   []expandedSegment
 	nodes      []documentPathNode
@@ -136,7 +136,7 @@ type preparedXMLStart struct {
 	handle xmlstream.Handle
 }
 
-func (d *xmlDocument[P]) PrepareStart(reader *xmlstream.Reader, limits Limits) (preparedXMLStart, error) {
+func (d *xmlDocument[P]) prepareStart(reader *xmlstream.Reader, limits Limits) (preparedXMLStart, error) {
 	handle, element, err := reader.Start()
 	if err != nil {
 		return preparedXMLStart{}, streamError(reader, err, d, limits)
@@ -144,17 +144,17 @@ func (d *xmlDocument[P]) PrepareStart(reader *xmlstream.Reader, limits Limits) (
 	return preparedXMLStart{name: element, handle: handle}, nil
 }
 
-// CommitStart opens start as the current element and returns its payload,
+// commitStart opens start as the current element and returns its payload,
 // zero, for the caller to fill in place. The pointer is valid until the next
 // start or end.
-func (d *xmlDocument[P]) CommitStart(start preparedXMLStart) *P {
+func (d *xmlDocument[P]) commitStart(start preparedXMLStart) *P {
 	return d.appendStart(start, xmlPathLexical)
 }
 
-// CommitExpandedStart is CommitStart for an element whose path segment
+// commitExpandedStart is commitStart for an element whose path segment
 // renders its expanded name. namespace is the number of the declaration that
 // binds the namespace of the element.
-func (d *xmlDocument[P]) CommitExpandedStart(start preparedXMLStart, namespace uint64) *P {
+func (d *xmlDocument[P]) commitExpandedStart(start preparedXMLStart, namespace uint64) *P {
 	payload := d.appendStart(start, xmlPathExpanded)
 	index := len(d.elements) - 1
 	for len(d.retainedPaths.expanded) <= index {
@@ -182,12 +182,12 @@ func (d *xmlDocument[P]) appendStart(start preparedXMLStart, pathMode xmlPathMod
 	return &element.payload
 }
 
-func (d *xmlDocument[P]) ValidateEnd(reader *xmlstream.Reader) error {
+func (d *xmlDocument[P]) validateEnd(reader *xmlstream.Reader) error {
 	return reader.MatchEnd(d.elements[len(d.elements)-1].handle)
 }
 
-func (d *xmlDocument[P]) CommitEnd(reader *xmlstream.Reader) error {
-	if d.Depth() == 0 {
+func (d *xmlDocument[P]) commitEnd(reader *xmlstream.Reader) error {
+	if d.depth() == 0 {
 		return xsderrors.InternalInvariant("cannot commit XML end element with no open element", nil)
 	}
 
@@ -202,23 +202,23 @@ func (d *xmlDocument[P]) CommitEnd(reader *xmlstream.Reader) error {
 	return nil
 }
 
-// SyntaxStart admits an element start that nothing assesses and pushes it
+// syntaxStart admits an element start that nothing assesses and pushes it
 // with a zero payload.
-func (d *xmlDocument[P]) SyntaxStart(reader *xmlstream.Reader, limits Limits) error {
-	start, err := d.PrepareStart(reader, limits)
+func (d *xmlDocument[P]) syntaxStart(reader *xmlstream.Reader, limits Limits) error {
+	start, err := d.prepareStart(reader, limits)
 	if err != nil {
 		return err
 	}
-	d.CommitStart(start)
+	d.commitStart(start)
 	return nil
 }
 
-// SyntaxEnd checks and pops the end of an element that nothing assesses.
-func (d *xmlDocument[P]) SyntaxEnd(reader *xmlstream.Reader, limits Limits) error {
-	if err := d.ValidateEnd(reader); err != nil {
+// syntaxEnd checks and pops the end of an element that nothing assesses.
+func (d *xmlDocument[P]) syntaxEnd(reader *xmlstream.Reader, limits Limits) error {
+	if err := d.validateEnd(reader); err != nil {
 		return streamError(reader, err, d, limits)
 	}
-	return d.CommitEnd(reader)
+	return d.commitEnd(reader)
 }
 
 // truncatePathText drops cached path text for elements at or above depth.
@@ -234,9 +234,9 @@ func (d *xmlDocument[P]) truncatePathText(depth int) {
 	d.pathText = d.pathText[:d.elements[depth-1].pathEnd]
 }
 
-// Reset rebuilds the document for the next one. Fields named in the literal
+// reset rebuilds the document for the next one. Fields named in the literal
 // keep bounded capacity; every other field is zero.
-func (d *xmlDocument[P]) Reset(maxRetainedCap int) {
+func (d *xmlDocument[P]) reset(maxRetainedCap int) {
 	d.retainedPaths.reset(maxRetainedCap)
 	*d = xmlDocument[P]{
 		elements:      resetRetainedReferences(d.elements, maxRetainedCap),
@@ -245,11 +245,11 @@ func (d *xmlDocument[P]) Reset(maxRetainedCap int) {
 	}
 }
 
-func (d *xmlDocument[P]) Depth() int {
+func (d *xmlDocument[P]) depth() int {
 	return len(d.elements)
 }
 
-func (d *xmlDocument[P]) Current() (*P, bool) {
+func (d *xmlDocument[P]) current() (*P, bool) {
 	if len(d.elements) == 0 {
 		return nil, false
 	}
@@ -263,15 +263,15 @@ func (d *xmlDocument[P]) clearPayloads() {
 	}
 }
 
-// PathString renders the current instance path for a diagnostic.
-func (d *xmlDocument[P]) PathString() string {
-	return d.PathStringAtDepth(d.Depth())
+// pathString renders the current instance path for a diagnostic.
+func (d *xmlDocument[P]) pathString() string {
+	return d.pathStringAtDepth(d.depth())
 }
 
 // pathStringWithChild renders the current path extended by a child that is not
 // committed yet.
 func (d *xmlDocument[P]) pathStringWithChild(name xml.Name, mode xmlPathMode) string {
-	depth := d.Depth()
+	depth := d.depth()
 	child := xmlPathSegment{name: name, mode: mode}
 	if parent, ok := d.pathPrefix(depth); ok {
 		buf := d.pathScratch[:0]
@@ -290,8 +290,8 @@ func (d *xmlDocument[P]) pathStringWithChild(name xml.Name, mode xmlPathMode) st
 	})
 }
 
-func (d *xmlDocument[P]) PathStringAtDepth(depth int) string {
-	if depth < 0 || depth > d.Depth() {
+func (d *xmlDocument[P]) pathStringAtDepth(depth int) string {
+	if depth < 0 || depth > d.depth() {
 		panic("XML path depth is invalid")
 	}
 	if depth == 0 {
@@ -336,7 +336,7 @@ func (d *xmlDocument[P]) pathSegment(i int) xmlPathSegment {
 }
 
 func (d *xmlDocument[P]) retainPathAtDepth(depth int) retainedPath {
-	if depth < 0 || depth > d.Depth() {
+	if depth < 0 || depth > d.depth() {
 		panic("XML path depth is invalid")
 	}
 	if depth == 0 {
@@ -803,5 +803,5 @@ func (s *documentPathStore) reset(maxRetainedCap int) {
 }
 
 func (d *xmlDocument[P]) context(line, col int) startContext {
-	return startContext{document: d, Line: line, Column: col}
+	return startContext{document: d, line: line, column: col}
 }

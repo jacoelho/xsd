@@ -48,11 +48,11 @@ func explicitRetainedPath(text string) retainedPath {
 	return retainedPath{ref: documentPathRef{node: len(r.texts), end: len(text)}}
 }
 
-func (*identityTestPathRegistry) PathString() string {
+func (*identityTestPathRegistry) pathString() string {
 	panic("identity test paths have no live path")
 }
 
-func (*identityTestPathRegistry) PathStringAtDepth(int) string {
+func (*identityTestPathRegistry) pathStringAtDepth(int) string {
 	panic("identity test paths have no live path")
 }
 
@@ -71,11 +71,11 @@ type identityTestPathSource struct {
 	path retainedPath
 }
 
-func (s identityTestPathSource) PathString() string {
+func (s identityTestPathSource) pathString() string {
 	return s.text
 }
 
-func (s identityTestPathSource) PathStringAtDepth(int) string {
+func (s identityTestPathSource) pathStringAtDepth(int) string {
 	return s.text
 }
 
@@ -91,9 +91,9 @@ func identityTestContext(path string, line, column int) startContext {
 	pathSource := identityTestPathSource{text: path, path: explicitRetainedPath(path)}
 	return startContext{
 		document: pathSource,
-		Path:     path,
-		Line:     line,
-		Column:   column,
+		path:     path,
+		line:     line,
+		column:   column,
 	}
 }
 
@@ -101,8 +101,8 @@ func TestIdentityStateRecordIDREFSReusesStaging(t *testing.T) {
 	for _, refs := range []int{1, 1000} {
 		t.Run(strconv.Itoa(refs), func(t *testing.T) {
 			evaluation := identityEvaluation{limits: identityLimits{
-				Entries:    defaultMaxIdentityEntries,
-				TupleBytes: defaultMaxIdentityTupleBytes,
+				entries:    defaultMaxIdentityEntries,
+				tupleBytes: defaultMaxIdentityTupleBytes,
 			}}
 			value := strings.Repeat("id ", refs)
 			ctx := identityTestContext("/refs", 2, 3)
@@ -134,8 +134,8 @@ func TestIdentityStateLimitsBoundStaging(t *testing.T) {
 		message   string
 		maxStaged int
 	}{
-		{name: "entries", limits: identityLimits{Entries: 1, TupleBytes: defaultMaxIdentityTupleBytes}, refs: "a b c", message: "identity entry limit exceeded: 2 exceeds MaxIdentityEntries=1", maxStaged: 1},
-		{name: "tuple bytes", limits: identityLimits{Entries: defaultMaxIdentityEntries, TupleBytes: 1}, refs: "aa bb", message: "identity tuple byte limit exceeded: 2 exceeds MaxIdentityTupleBytes=1", maxStaged: 0},
+		{name: "entries", limits: identityLimits{entries: 1, tupleBytes: defaultMaxIdentityTupleBytes}, refs: "a b c", message: "identity entry limit exceeded: 2 exceeds MaxIdentityEntries=1", maxStaged: 1},
+		{name: "tuple bytes", limits: identityLimits{entries: defaultMaxIdentityEntries, tupleBytes: 1}, refs: "aa bb", message: "identity tuple byte limit exceeded: 2 exceeds MaxIdentityTupleBytes=1", maxStaged: 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -276,7 +276,7 @@ func TestIdentityStateRejectsDuplicateIDWithoutMutating(t *testing.T) {
 		t.Fatalf("ids[a] = %q, want /first", got)
 	}
 
-	batch := identityEvaluation{limits: identityLimits{Entries: 1, TupleBytes: defaultMaxIdentityTupleBytes}}
+	batch := identityEvaluation{limits: identityLimits{entries: 1, tupleBytes: defaultMaxIdentityTupleBytes}}
 	err = batch.recordIdentityFields(identityTestContext("/batch", 6, 7), 0, "a a", "")
 	expectXSDCode(t, err, xsderrors.CodeValidationType)
 	expectXSDMessage(t, err, `duplicate ID "a"; first seen at /batch`)
@@ -355,7 +355,7 @@ func TestIdentityStateUsesXMLWhitespaceFields(t *testing.T) {
 func TestIdentityStateLimitFailuresDoNotAppendOrInsert(t *testing.T) {
 	t.Parallel()
 
-	evaluation := identityEvaluation{limits: identityLimits{Entries: 1, TupleBytes: defaultMaxIdentityTupleBytes}}
+	evaluation := identityEvaluation{limits: identityLimits{entries: 1, tupleBytes: defaultMaxIdentityTupleBytes}}
 	if err := evaluation.recordIdentityFields(identityTestContext("/id", 2, 3), 0, "a", ""); err != nil {
 		t.Fatalf("recordIdentityFields(ID) error = %v", err)
 	}
@@ -371,7 +371,7 @@ func TestIdentityStateLimitFailuresDoNotAppendOrInsert(t *testing.T) {
 		t.Fatalf("entry limit retained staging: %+v", evaluation.fieldStaging)
 	}
 
-	tooLong := identityEvaluation{limits: identityLimits{Entries: defaultMaxIdentityEntries, TupleBytes: 3}}
+	tooLong := identityEvaluation{limits: identityLimits{entries: defaultMaxIdentityEntries, tupleBytes: 3}}
 	err = tooLong.recordIdentityFields(identityTestContext("/ref", 2, 3), 0, "", "a abcd")
 	expectXSDCode(t, err, xsderrors.CodeValidationLimit)
 	if len(tooLong.idrefs) != 0 || tooLong.entries != 0 {
@@ -389,7 +389,7 @@ func TestIdentityStateResetClearsAndDropsOversizedState(t *testing.T) {
 	state := identityState{
 		ids: map[string]retainedPath{"a": explicitRetainedPath("/id")},
 		idrefs: append(make([]identityRef, 0, 2),
-			identityRef{Value: "a"},
+			identityRef{value: "a"},
 		),
 		fieldStaging: identityFieldStaging{
 			ids:    map[string]struct{}{"a": {}},
@@ -411,7 +411,7 @@ func TestIdentityStateResetClearsAndDropsOversizedState(t *testing.T) {
 			identityFieldValue{value: "a", state: identityFieldPresent},
 		),
 		matches: append(make([]identityFieldMatch, 0, 2),
-			identityFieldMatch{Selection: 1, Field: 2},
+			identityFieldMatch{selection: 1, field: 2},
 		),
 		entries:    3,
 		nextNodeID: 4,
@@ -462,7 +462,7 @@ func TestIdentityStateResetClearsAndDropsOversizedState(t *testing.T) {
 		state.ids[id] = explicitRetainedPath("/a")
 		stagedIDs[id] = struct{}{}
 	}
-	state.idrefs = append(make([]identityRef, 0, oversized), identityRef{Value: "a"})
+	state.idrefs = append(make([]identityRef, 0, oversized), identityRef{value: "a"})
 	state.fieldStaging = identityFieldStaging{
 		ids:    stagedIDs,
 		values: append(make([]string, 0, oversized), "a"),
@@ -526,14 +526,14 @@ func TestIdentityStateCaptureFieldsRejectsInvalidAndDuplicateMatches(t *testing.
 	startIdentityScope(t, &state, []schema.IdentityConstraintID{id}, 1, "/root")
 	state.startSelectionForTest(identityTestContext("/row", 4, 5), 0, 2, id, 1)
 
-	err := state.captureFields(identityTestContext("/row/id", 6, 7), emptySchemaForTest(), []identityFieldMatch{{Selection: 1, Field: 0}}, identityFieldValue{value: "a", state: identityFieldPresent})
+	err := state.captureFields(identityTestContext("/row/id", 6, 7), emptySchemaForTest(), []identityFieldMatch{{selection: 1, field: 0}}, identityFieldValue{value: "a", state: identityFieldPresent})
 	expectXSDCode(t, err, xsderrors.CodeInternalInvariant)
 
-	err = state.captureFields(identityTestContext("/row/id", 6, 7), emptySchemaForTest(), []identityFieldMatch{{Selection: 0, Field: 0}}, identityFieldValue{value: "a", state: identityFieldPresent})
+	err = state.captureFields(identityTestContext("/row/id", 6, 7), emptySchemaForTest(), []identityFieldMatch{{selection: 0, field: 0}}, identityFieldValue{value: "a", state: identityFieldPresent})
 	if err != nil {
 		t.Fatalf("captureFields(first) error = %v", err)
 	}
-	err = state.captureFields(identityTestContext("/row", 8, 9), emptySchemaForTest(), []identityFieldMatch{{Selection: 0, Field: 0}}, identityFieldValue{value: "b", state: identityFieldPresent})
+	err = state.captureFields(identityTestContext("/row", 8, 9), emptySchemaForTest(), []identityFieldMatch{{selection: 0, field: 0}}, identityFieldValue{value: "b", state: identityFieldPresent})
 	expectXSDCode(t, err, xsderrors.CodeValidationIdentity)
 	expectXSDMessage(t, err, "identity constraint, field 1: selects multiple nodes; at most one is allowed")
 	expectXSDLocation(t, err, "/row", 8, 9)
@@ -590,7 +590,7 @@ func TestIdentityStateRejectFieldsWithoutSimpleValueInvalidatesField(t *testing.
 	state.startSelectionForTest(identityTestContext("/root/item", 4, 5), 0, 2, id, 1)
 
 	err := state.rejectFieldsWithoutSimpleValue(identityTestContext("/root/item", 6, 7), emptySchemaForTest(),
-		[]identityFieldMatch{{Selection: 0, Field: 0}},
+		[]identityFieldMatch{{selection: 0, field: 0}},
 	)
 	expectXSDCode(t, err, xsderrors.CodeValidationIdentity)
 	expectXSDMessage(t, err, "identity constraint, field 1: selects a node without a simple value")
@@ -622,32 +622,32 @@ func TestEndIdentityCapture(t *testing.T) {
 	}{
 		{
 			name: "simple content already captured",
-			end:  identityElementEnd{Element: elem, Nilled: true, ContentCaptured: true},
+			end:  identityElementEnd{element: elem, nilled: true, contentCaptured: true},
 			want: endIdentityCaptureNone,
 		},
 		{
 			name: "nilled declared element with simple content",
-			end:  identityElementEnd{Element: elem, Nilled: true, SimpleContent: true},
+			end:  identityElementEnd{element: elem, nilled: true, simpleContent: true},
 			want: endIdentityCaptureNilledElement,
 		},
 		{
 			name: "nilled declared element with complex content",
-			end:  identityElementEnd{Element: elem, Nilled: true},
+			end:  identityElementEnd{element: elem, nilled: true},
 			want: endIdentityCaptureComplexElement,
 		},
 		{
 			name: "nilled undeclared element without simple content",
-			end:  identityElementEnd{Element: schema.NoElement, Nilled: true},
+			end:  identityElementEnd{element: schema.NoElement, nilled: true},
 			want: endIdentityCaptureComplexElement,
 		},
 		{
 			name: "complex element",
-			end:  identityElementEnd{Element: elem},
+			end:  identityElementEnd{element: elem},
 			want: endIdentityCaptureComplexElement,
 		},
 		{
 			name: "simple element without captured field",
-			end:  identityElementEnd{Element: elem, SimpleContent: true},
+			end:  identityElementEnd{element: elem, simpleContent: true},
 			want: endIdentityCaptureNone,
 		},
 	}
@@ -1115,7 +1115,7 @@ func scopeIdentityConstraintsForTest(tb testing.TB, ids ...schema.IdentityConstr
 
 func captureIdentityField(t *testing.T, state *identityState, selection int, lexical string) {
 	t.Helper()
-	err := state.captureFields(identityTestContext("/field", 1, 1), emptySchemaForTest(), []identityFieldMatch{{Selection: selection, Field: 0}}, identityFieldValue{value: lexical, state: identityFieldPresent})
+	err := state.captureFields(identityTestContext("/field", 1, 1), emptySchemaForTest(), []identityFieldMatch{{selection: selection, field: 0}}, identityFieldValue{value: lexical, state: identityFieldPresent})
 	if err != nil {
 		t.Fatalf("captureFields(selection=%d) error = %v", selection, err)
 	}

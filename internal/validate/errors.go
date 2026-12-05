@@ -9,7 +9,6 @@ import (
 	"github.com/jacoelho/xsd/internal/diagnostictext"
 	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/value"
-	"github.com/jacoelho/xsd/internal/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -18,7 +17,6 @@ import (
 const (
 	elementNotNillableMessage     = "xsi:nil is not allowed because the element declaration is not nillable"
 	msgNilledFixed                = "xsi:nil cannot be true because the element has a fixed value"
-	msgAbstractType               = "the selected complex type is abstract; use a concrete derived xsi:type"
 	msgNilledContent              = "an element with xsi:nil=\"true\" must have no text or child elements"
 	msgSimpleTypeChild            = "child elements are not allowed because the element has a simple type"
 	msgSimpleContentChild         = "child elements are not allowed because the element has simple content"
@@ -43,7 +41,7 @@ const (
 )
 
 func validation(ctx startContext, code xsderrors.Code, msg string) error {
-	return xsderrors.WithLocation(ctx.PathString(), ctx.Line, ctx.Column, xsderrors.New(code, msg, nil))
+	return xsderrors.WithLocation(ctx.pathString(), ctx.line, ctx.column, xsderrors.New(code, msg, nil))
 }
 
 // unlocated reports whether err is directly a non-internal diagnostic with
@@ -85,7 +83,7 @@ func (s *session) locateCurrent(err error, line, col int) error {
 	if !unlocated(err) {
 		return err
 	}
-	return xsderrors.WithLocation(s.doc.PathString(), line, col, err)
+	return xsderrors.WithLocation(s.doc.pathString(), line, col, err)
 }
 
 func invalidAttributeMessage(name schema.RuntimeName) string {
@@ -222,27 +220,6 @@ func duplicateIDMessage(lexical, path string) string {
 	return "duplicate ID " + diagnostictext.Quote(lexical) + "; first seen at " + path
 }
 
-func (s *session) unexpectedContentIssue(parent *frame, name schema.RuntimeName) (validationIssue, error) {
-	scratch := s.contentScratch(parent)
-	expected, valid := s.rt.ExpectedContent(parent.Content, &scratch, schema.ExpectedNextChild)
-	if !valid {
-		return validationIssue{}, xsderrors.InternalInvariant(msgContentExpectationMetadata, nil)
-	}
-	if expected.Len() == 0 && !expected.More {
-		return unexpectedChildIssue(name), nil
-	}
-	return validationIssue{code: xsderrors.CodeValidationElement, message: "unexpected child element " + name.Quoted() + "; expected next child " + contentExpectationMessage(s.rt, expected)}, nil
-}
-
-func (s *session) incompleteContentError(ctx startContext, parent *frame) error {
-	scratch := s.contentScratch(parent)
-	expected, valid := s.rt.ExpectedContent(parent.Content, &scratch, schema.MissingRequiredContent)
-	if !valid {
-		return xsderrors.InternalInvariant(msgContentExpectationMetadata, nil)
-	}
-	return validation(ctx, xsderrors.CodeValidationContent, "content is incomplete; expected next child "+contentExpectationMessage(s.rt, expected))
-}
-
 func attributeValidation(ctx startContext, msg string) error {
 	return validation(ctx, xsderrors.CodeValidationAttribute, msg)
 }
@@ -265,8 +242,8 @@ func terminalValueError(ctx startContext, err error, eval value.EvaluationLimits
 	if xsderrors.IsUnsupported(err) {
 		// WithLocation fills a direct diagnostic only, so a wrapper or
 		// join keeps its structure and causes.
-		if ctx.document != nil || ctx.Path != "" || ctx.Line > 0 {
-			return xsderrors.WithLocation(ctx.PathString(), ctx.Line, ctx.Column, err)
+		if ctx.document != nil || ctx.path != "" || ctx.line > 0 {
+			return xsderrors.WithLocation(ctx.pathString(), ctx.line, ctx.column, err)
 		}
 		return err
 	}
@@ -290,10 +267,17 @@ func abstractElementMessage(rt *schema.Schema, id schema.ElementID) string {
 	}
 	return msgAbstractElement
 }
-func elementStartDiagnosticIssue(rt *schema.Schema, start *schemaStart, issue validationIssue) validationIssue {
-	if issue.code == xsderrors.CodeValidationType {
-		issue.message = "complex type " + typeDiagnosticLabel(rt, start.selected.Type) + " is abstract; use a concrete derived xsi:type"
-		return issue
+func elementStartDiagnosticIssue(rt *schema.Schema, start *schemaStart, startIssue elementStartIssue) validationIssue {
+	issue := validationIssue{code: xsderrors.CodeValidationNil}
+	switch startIssue {
+	case abstractTypeIssue:
+		return validationIssue{code: xsderrors.CodeValidationType, message: "complex type " + typeDiagnosticLabel(rt, start.selected.Type) + " is abstract; use a concrete derived xsi:type"}
+	case notNillableIssue:
+		issue.message = elementNotNillableMessage
+	case nilledFixedIssue:
+		issue.message = msgNilledFixed
+	case noElementStartIssue:
+		return validationIssue{}
 	}
 	if name, ok := rt.DiagnosticElementName(start.element); ok {
 		issue.message = "element " + diagnostictext.ExpandedName(name.Namespace, name.Local) + ": " + issue.message
@@ -302,20 +286,4 @@ func elementStartDiagnosticIssue(rt *schema.Schema, start *schemaStart, issue va
 }
 func unavailableElementTypeMessage(rt *schema.Schema, id schema.TypeID) string {
 	return "element type " + typeDiagnosticLabel(rt, id) + " is unavailable because its schema declaration was not loaded"
-}
-
-// readerLimitOption maps every reader limit to the instance option that
-// configured it, and reports false for a limit the reader does not define.
-func readerLimitOption(limit xmlstream.Limit, limits Limits) (option string, configured int64, ok bool) {
-	switch limit {
-	case xmlstream.LimitInputBytes:
-		return optionMaxInstanceBytes, limits.InstanceBytes, true
-	case xmlstream.LimitTokenBytes:
-		return optionMaxInstanceTokenBytes, limits.InstanceTokenBytes, true
-	case xmlstream.LimitAttrs:
-		return optionMaxInstanceAttributes, int64(limits.InstanceAttributes), true
-	case xmlstream.LimitDepth:
-		return optionMaxInstanceDepth, int64(limits.InstanceDepth), true
-	}
-	return "", 0, false
 }

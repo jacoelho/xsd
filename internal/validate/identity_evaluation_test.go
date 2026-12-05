@@ -90,7 +90,7 @@ func TestIdentityEvaluationAssessesValueAndClosesElement(t *testing.T) {
 	if err = evaluation.assessValue(ctx, target, rootKey, nil); err != nil {
 		t.Fatalf("assessValue() error = %v", err)
 	}
-	err = evaluation.endElement(identityElementEnd{Context: ctx, Element: fixture.elemID, Mode: elementAssessed, ContentCaptured: true}, failIdentityReport(t))
+	err = evaluation.endElement(identityElementEnd{context: ctx, element: fixture.elemID, mode: elementAssessed, contentCaptured: true}, failIdentityReport(t))
 	if err != nil {
 		t.Fatalf("endElement() error = %v", err)
 	}
@@ -126,10 +126,10 @@ func TestIdentityEvaluationResetInvalidatesBorrowedTarget(t *testing.T) {
 		t.Fatal("reset() retained active evaluator lifecycle state")
 	}
 	err = evaluation.startElement(identityElementStart{
-		Context: identityTestContext("/root", 0, 0),
-		Name:    fixture.elemName,
-		Element: fixture.elemID,
-		Mode:    elementAssessed,
+		context: identityTestContext("/root", 0, 0),
+		name:    fixture.elemName,
+		element: fixture.elemID,
+		mode:    elementAssessed,
 	})
 	if err != nil {
 		t.Fatalf("startElement() after reset error = %v", err)
@@ -171,7 +171,7 @@ func TestIdentityEvaluationRejectsSecondIDAfterFirstIDRecordFails(t *testing.T) 
 
 	fixture := startedIdentityEvaluationForTest(t)
 	evaluation := fixture.evaluation
-	evaluation.limits.TupleBytes = 1
+	evaluation.limits.tupleBytes = 1
 	ctx := identityTestContext("/root", 2, 3)
 	target, err := evaluation.prepareAttributeValue(fixture.attrName, 1)
 	if err != nil {
@@ -228,7 +228,7 @@ func TestIdentityEvaluationRecordsIDBatchAtomically(t *testing.T) {
 
 	fixture := startedIdentityEvaluationForTest(t)
 	evaluation := fixture.evaluation
-	evaluation.limits.Entries = 1
+	evaluation.limits.entries = 1
 	target, err := evaluation.prepareAttributeValue(fixture.attrName, 1)
 	if err != nil {
 		t.Fatal(err)
@@ -294,10 +294,10 @@ func startedIdentityEvaluationWithSelectorForTest(t *testing.T, selector string)
 	fixture := compiledIdentityRuntimeWithSelectorForTest(t, selector)
 	evaluation := newIdentityEvaluationForTest(fixture.rt)
 	if err := evaluation.startElement(identityElementStart{
-		Context: identityTestContext("/root", 1, 1),
-		Name:    fixture.elemName,
-		Element: fixture.elemID,
-		Mode:    elementAssessed,
+		context: identityTestContext("/root", 1, 1),
+		name:    fixture.elemName,
+		element: fixture.elemID,
+		mode:    elementAssessed,
 	}); err != nil {
 		t.Fatalf("startElement() error = %v", err)
 	}
@@ -334,7 +334,7 @@ func TestIdentityReporterAbortPreservesPendingSelections(t *testing.T) {
 	startIdentityRetryElement(t, first, &evaluation, "row")
 	captureIdentityRetryAttribute(t, first, &evaluation, "a", "first-a")
 	captureIdentityRetryAttribute(t, first, &evaluation, "id", "shared-id")
-	if err := evaluation.endElement(identityElementEnd{Context: first, Element: rowElementForTest(t, &evaluation), Mode: elementAssessed}, failIdentityReport(t)); err != nil {
+	if err := evaluation.endElement(identityElementEnd{context: first, element: rowElementForTest(t, &evaluation), mode: elementAssessed}, failIdentityReport(t)); err != nil {
 		t.Fatalf("endElement(first row) error = %v", err)
 	}
 
@@ -395,10 +395,10 @@ func startIdentityRetryElement(tb testing.TB, ctx startContext, evaluation *iden
 		tb.Fatalf("GlobalElement(%q) failed", local)
 	}
 	if err := evaluation.startElement(identityElementStart{
-		Context: ctx,
-		Name:    runtimeName,
-		Element: element,
-		Mode:    elementAssessed,
+		context: ctx,
+		name:    runtimeName,
+		element: element,
+		mode:    elementAssessed,
 	}); err != nil {
 		tb.Fatalf("startElement(%q) error = %v", local, err)
 	}
