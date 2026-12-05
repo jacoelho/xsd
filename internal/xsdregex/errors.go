@@ -19,7 +19,8 @@ func IsInternal(err error) bool {
 	return errors.As(err, &e) && e.kind == errorInternal
 }
 
-// patternError is returned for invalid patterns and bounded resource failures.
+// patternError is returned for invalid patterns, exceeded resource limits and
+// defects of this package; kind says which.
 type patternError struct {
 	what   reason
 	offset int
