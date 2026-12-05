@@ -512,3 +512,12 @@ func (r *countingReadCloser) Close() error {
 	r.closed = true
 	return nil
 }
+
+func finishSource(t *testing.T, s Source, maxBytes int64) ReadResult {
+	t.Helper()
+	input, result := s.OpenInput(maxBytes)
+	if input != nil {
+		result = input.Finish()
+	}
+	return result
+}

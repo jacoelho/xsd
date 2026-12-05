@@ -308,3 +308,255 @@ func TestKeyOfANameEqualsKeyOfItsPercentEncodedSpelling(t *testing.T) {
 		}
 	}
 }
+
+func TestKeyCanonicalizesLoadedSourceNames(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{name: "relative path", in: "schemas/../types.xsd", want: filepath.Clean("types.xsd")},
+		{name: "explicit local path resembling opaque URI", in: "./urn:types", want: "." + string(filepath.Separator) + "urn:types"},
+		{name: "file uri", in: "file:///tmp/../tmp/types.xsd", want: filepath.Clean("/tmp/types.xsd")},
+		{name: "opaque uri", in: "urn:types", want: "urn:types"},
+		{name: "empty authority", in: "foo://", want: "foo://"},
+		{name: "empty authority query", in: "foo://?q", want: "foo://?q"},
+		{name: "empty authority path", in: "foo:///schema.xsd", want: "foo:///schema.xsd"},
+		{name: "hierarchical uri", in: "https://example.test/schemas/../types.xsd", want: "https://example.test/types.xsd"},
+		{name: "URL case and unreserved escape", in: "HTTPS://EXAMPLE.test/%74ypes.xsd", want: "https://example.test/types.xsd"},
+		{name: "IPv6 address case", in: "HTTP://[FE80::ABCD]:8080/types.xsd", want: "http://[fe80::abcd]:8080/types.xsd"},
+		{name: "name that is no URI reference", in: "HTTP://[FE80::ABCD%25Eth0]:8080/types.xsd", want: "HTTP://[FE80::ABCD%25Eth0]:8080/types.xsd"},
+		{name: "user information keeps its case and reserved characters", in: "http://U%7e!%3a@EXAMPLE.test/types.xsd", want: "http://U~!%3A@example.test/types.xsd"},
+		{name: "host outside ASCII keeps its case", in: "http://É%c3%a9.TEST/types.xsd", want: "http://%C3%89%C3%A9.test/types.xsd"},
+		{name: "empty port", in: "http://EXAMPLE.test:/types.xsd", want: "http://example.test:/types.xsd"},
+		{name: "path that would read as an authority", in: "foo:/a/..//b.xsd", want: "foo:/.//b.xsd"},
+		{name: "opaque path keeps dot segments", in: "urn:a/../b/./c", want: "urn:a/../b/./c"},
+		{name: "port that is not a number", in: "HTTP://h:abc/types.xsd", want: "HTTP://h:abc/types.xsd"},
+		{name: "escaped ASCII in host", in: "HTTP://a%41b/types.xsd", want: "HTTP://a%41b/types.xsd"},
+		{name: "escaped percent sign in host", in: "HTTP://a%25b/types.xsd", want: "HTTP://a%25b/types.xsd"},
+		{name: "character XLink escaping encodes in host", in: "HTTP://a b/types.xsd", want: "HTTP://a b/types.xsd"},
+		{name: "colon in host", in: "FOO://a:b:80/types.xsd", want: "FOO://a:b:80/types.xsd"},
+		{name: "URL query unreserved escape", in: "https://example.test/types.xsd?q=%7e", want: "https://example.test/types.xsd?q=~"},
+		{name: "opaque unreserved escape", in: "urn:item%7e", want: "urn:item~"},
+		{name: "fragment unreserved escape", in: "https://example.test/types.xsd#%7e", want: "https://example.test/types.xsd#~"},
+		{name: "empty fragment remains explicit", in: "https://example.test/types.xsd#", want: "https://example.test/types.xsd#"},
+		{name: "URL reserved escape", in: "https://EXAMPLE.test/a%3fb.xsd", want: "https://example.test/a%3Fb.xsd"},
+		{name: "URL query reserved escape", in: "https://example.test/types.xsd?q=%2f", want: "https://example.test/types.xsd?q=%2F"},
+		{name: "URL empty path segments", in: "https://example.test/a//b.xsd", want: "https://example.test/a//b.xsd"},
+		{name: "URL terminal parent preserves empty segments", in: "https://example.test/a///..", want: "https://example.test/a//"},
+		{name: "file URI empty query remains URI", in: "file:///tmp/schema.xsd?", want: "file:///tmp/schema.xsd?"},
+		{name: "file URI empty fragment remains URI", in: "file:///tmp/schema.xsd#", want: "file:///tmp/schema.xsd#"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := Key(tt.in); got != tt.want {
+				t.Fatalf("Key(%q) = %q, want %q", tt.in, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestKeyPreservesURIComponentBoundaries(t *testing.T) {
+	t.Parallel()
+	equal := [][2]string{
+		{"https://example.test/schema.xsd?q=~", "https://example.test/schema.xsd?q=%7e"},
+		{"urn:item~", "urn:item%7E"},
+		{"https://example.test/schema.xsd#~", "https://example.test/schema.xsd#%7e"},
+	}
+	for _, pair := range equal {
+		if left, right := Key(pair[0]), Key(pair[1]); left != right {
+			t.Errorf("Key(%q) = %q, Key(%q) = %q; want equal", pair[0], left, pair[1], right)
+		}
+	}
+	distinct := [][2]string{
+		{"https://example.test/schema.xsd", "https://example.test/schema.xsd?"},
+		{"https://example.test/schema.xsd", "https://example.test/schema.xsd#"},
+		{"https://example.test/schema.xsd?q=/", "https://example.test/schema.xsd?q=%2F"},
+		{"urn:item/", "urn:item%2F"},
+		{"https://example.test/schema.xsd#/", "https://example.test/schema.xsd#%2F"},
+		{"file:///tmp/schema.xsd", "file:///tmp/schema.xsd#"},
+		{"foo:", "foo://"},
+		{"file:", "file://"},
+		{"http://[fe80::1%25ZoneA]/schema.xsd", "http://[fe80::1%25zonea]/schema.xsd"},
+	}
+	for _, pair := range distinct {
+		if left, right := Key(pair[0]), Key(pair[1]); left == right {
+			t.Errorf("Key(%q) and Key(%q) both = %q; want distinct", pair[0], pair[1], left)
+		}
+	}
+}
+
+func TestKeyCanonicalizesLongDotSegmentPath(t *testing.T) {
+	t.Parallel()
+	const segments = 10_000
+	name := "https://example.test/" + strings.Repeat("a/", segments) + strings.Repeat("../", segments) + "schema.xsd"
+	if got, want := Key(name), "https://example.test/schema.xsd"; got != want {
+		t.Fatalf("Key(long dot path) = %q, want %q", got, want)
+	}
+}
+
+func TestKeyPreservesLocalMarkerForSchemeShapedInvalidURI(t *testing.T) {
+	t.Parallel()
+	local := "." + string(filepath.Separator) + "x:%zz"
+	if got := Key("./x:%zz"); got != local {
+		t.Fatalf("Key(explicit local) = %q, want %q", got, local)
+	}
+	if got := Key("x:%zz"); got != "x:%zz" {
+		t.Fatalf("Key(invalid scheme-bearing URI) = %q, want unchanged identity", got)
+	}
+	if Key("./x:%zz") == Key("x:%zz") {
+		t.Fatal("explicit local and scheme-bearing identities collided")
+	}
+}
+
+func TestACanonicalReferenceIsItsOwnIdentityWithoutACopy(t *testing.T) {
+	source := Bytes("root.xsd", nil)
+	base := source.ReferenceBase()
+	reference := mustURIReference(t, "http://example.test/"+strings.Repeat("a/", 2<<10)+"types.xsd")
+	var resolution Resolution
+	allocations := testing.AllocsPerRun(10, func() {
+		var err error
+		if resolution, err = source.ResolveFrom(base, reference); err != nil {
+			t.Fatalf("ResolveFrom() error = %v", err)
+		}
+	})
+	if resolution.Target() != reference.Raw() {
+		t.Fatalf("ResolveFrom() = target %q, want the reference itself", resolution.Target())
+	}
+	if allocations > 1 {
+		t.Fatalf("ResolveFrom() made %v allocations, want at most the one it canonicalizes in", allocations)
+	}
+}
+
+func TestRemoveURLDotSegmentsPreservesEmptySegments(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		"/a///..":  "/a//",
+		"/a//..":   "/a/",
+		"/a/..":    "/",
+		"/a//.":    "/a//",
+		"/a//b/..": "/a//",
+		"///..":    "//",
+	} {
+		if got, above := removeURLDotSegments([]byte(in)); string(got) != want || above != 0 {
+			t.Errorf("removeURLDotSegments(%q) = %q above %d parent segments, want %q above none", in, got, above, want)
+		}
+	}
+}
+
+// segmentListURLDotSegmentRemoval is the rule removeURLDotSegments implements,
+// stated over the list of segments.
+func segmentListURLDotSegmentRemoval(escaped string) (path string, above int) {
+	segments := strings.Split(escaped, "/")
+	var kept []string
+	for _, segment := range segments {
+		switch segment {
+		case ".":
+		case "..":
+			if len(kept) > 1 || len(kept) == 1 && kept[0] != "" {
+				kept = kept[:len(kept)-1]
+			} else {
+				above++
+			}
+		default:
+			kept = append(kept, segment)
+		}
+	}
+	if last := segments[len(segments)-1]; last == "." || last == ".." {
+		kept = append(kept, "")
+	}
+	return strings.Join(kept, "/"), above
+}
+
+// absoluteSegmentPaths returns every absolute path of one to maxSegments
+// segments drawn from alphabet.
+func absoluteSegmentPaths(alphabet []string, maxSegments int) []string {
+	var paths []string
+	longest := []string{""}
+	for range maxSegments {
+		var extended []string
+		for _, path := range longest {
+			for _, segment := range alphabet {
+				extended = append(extended, path+"/"+segment)
+			}
+		}
+		paths = append(paths, extended...)
+		longest = extended
+	}
+	return paths
+}
+
+func TestRemoveURLDotSegmentsAgreesWithTheSegmentListRule(t *testing.T) {
+	t.Parallel()
+	for _, absolute := range absoluteSegmentPaths([]string{"", ".", "..", "a", "..."}, 7) {
+		for _, path := range []string{absolute, absolute[1:]} {
+			got, above := removeURLDotSegments([]byte(path))
+			if want, wantAbove := segmentListURLDotSegmentRemoval(path); string(got) != want || above != wantAbove {
+				t.Fatalf("removeURLDotSegments(%q) = %q above %d parent segments, want %q above %d", path, got, above, want, wantAbove)
+			}
+		}
+	}
+}
+
+func TestOnlyAFileURIOfThisHostWithoutQueryOrFragmentNamesALocalFile(t *testing.T) {
+	t.Parallel()
+	for _, raw := range []string{
+		"file://remotehost/tmp/schema.xsd",
+		"file://user@localhost/tmp/schema.xsd",
+		"file://localhost:80/tmp/schema.xsd",
+		"file:///tmp/schema.xsd?",
+		"file:///tmp/schema.xsd?v=1",
+		"file:///tmp/schema.xsd#",
+		"file:///tmp/schema.xsd#fragment",
+		"file:tmp/schema.xsd",
+		"file://localhost",
+		"https://example.test/schema.xsd",
+	} {
+		if got := Key(raw); got != raw {
+			t.Errorf("Key(%q) = %q, want the URI itself", raw, got)
+		}
+	}
+	if got, want := Key("file:///tmp/a%2520schema.xsd"), filepath.FromSlash("/tmp/a%20schema.xsd"); got != want {
+		t.Errorf("Key(literal percent) = %q, want %q", got, want)
+	}
+}
+
+func TestFileURIQueriesHaveDistinctKeys(t *testing.T) {
+	t.Parallel()
+	first := Key("file:///tmp/schema.xsd?v=1")
+	second := Key("file:///tmp/schema.xsd?v=2")
+	if first == second {
+		t.Fatalf("file URI query keys collapsed to %q", first)
+	}
+}
+
+func TestFileURIUserinfoDoesNotAliasLocalPath(t *testing.T) {
+	t.Parallel()
+	uri := Key("file://user@localhost/tmp/schema.xsd")
+	local := Key(filepath.Clean("/tmp/schema.xsd"))
+	if uri == local {
+		t.Fatalf("file URI userinfo and local path collapsed to %q", uri)
+	}
+}
+
+func TestKeySeparatesURISchemesFromLocalPaths(t *testing.T) {
+	t.Parallel()
+	for _, scheme := range []string{"az", "za", "Az", "Za", "aZ", "zA", "a+b", "a-b", "a.b", "a0", "a9"} {
+		in := scheme + ":item%7e"
+		want := strings.ToLower(scheme) + ":item~"
+		if got := Key(in); got != want {
+			t.Errorf("Key(%q) = %q, want URI key %q", in, got, want)
+		}
+	}
+	for _, prefix := range []string{"1a", "`a", "{a", "@a", "[a", "a`", "a{", "a@", "a[", "a_b", "a~b"} {
+		in := prefix + ":x/../y.xsd"
+		if got, want := Key(in), "y.xsd"; got != want {
+			t.Errorf("Key(%q) = %q, want local path %q", in, got, want)
+		}
+	}
+	if got, want := Key("dir//a:b.xsd"), filepath.FromSlash("dir/a:b.xsd"); got != want {
+		t.Errorf("Key(colon after a separator) = %q, want local path %q", got, want)
+	}
+}
