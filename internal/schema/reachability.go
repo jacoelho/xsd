@@ -61,7 +61,10 @@ func (c *compiler) detachUnreachableComponents() error {
 	}
 	for i := range c.rt.Identities {
 		declarer := c.rt.Identities[i].Declarer
-		c.rt.Identities[i].Detached = declarer == NoElement || !validElementID(declarer, len(r.elements)) || !r.elements[declarer]
+		if declarer != NoElement && !validElementID(declarer, len(r.elements)) {
+			return xsderrors.InternalInvariant("identity constraint references invalid declaring element", nil)
+		}
+		c.rt.Identities[i].Detached = declarer == NoElement || !r.elements[declarer]
 	}
 	c.rt.ReachableElements = r.elements
 	c.rt.ReachableSimpleTypes = r.simpleTypes
