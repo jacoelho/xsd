@@ -331,9 +331,6 @@ func validateRuntimeComplexTypeRecords(rt *schemaValidation) error {
 			return err
 		}
 	}
-	if err := validateComplexTypeGraph(rt.build.ComplexTypes); err != nil {
-		return auditError("", err)
-	}
 	return nil
 }
 
