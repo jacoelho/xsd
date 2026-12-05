@@ -1,0 +1,5 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="day" type="xs:duration" fixed="P1D"/>
+  <xs:element name="year" type="xs:duration" fixed="P1Y"/>
+  <xs:element name="centuries" type="xs:duration" fixed="P400Y"/>
+</xs:schema>

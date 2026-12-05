@@ -15,10 +15,7 @@ import (
 // BenchmarkBitsetMatchUnicode/bytes); a decoder passed as an argument makes
 // the input escape, so a caller that holds a value on the stack allocates.
 func matchNFAString(pattern *Pattern, input string, budget *matchBudget, scratch *Scratch) (bool, error) {
-	runner, err := newRunner(pattern, budget, &scratch.nfa)
-	if err != nil {
-		return false, err
-	}
+	runner := newRunner(pattern, budget, &scratch.nfa)
 	if err := runner.start(); err != nil {
 		return false, err
 	}
@@ -34,10 +31,7 @@ func matchNFAString(pattern *Pattern, input string, budget *matchBudget, scratch
 }
 
 func matchNFABytes(pattern *Pattern, input []byte, budget *matchBudget, scratch *Scratch) (bool, error) {
-	runner, err := newRunner(pattern, budget, &scratch.nfa)
-	if err != nil {
-		return false, err
-	}
+	runner := newRunner(pattern, budget, &scratch.nfa)
 	if err := runner.start(); err != nil {
 		return false, err
 	}
@@ -69,10 +63,7 @@ type nfaRunner struct {
 
 const countedPopCost = 2
 
-func newRunner(pattern *Pattern, budget *matchBudget, threads *nfaScratch) (nfaRunner, error) {
-	if len(pattern.states) == 0 || pattern.start < 0 || pattern.start >= len(pattern.states) {
-		return nfaRunner{}, &patternError{kind: errorInternal, offset: -1, what: "invalid compiled pattern"}
-	}
+func newRunner(pattern *Pattern, budget *matchBudget, threads *nfaScratch) nfaRunner {
 	if pattern.mode != modeBitset {
 		threads.prepare(pattern)
 	}
@@ -88,21 +79,16 @@ func newRunner(pattern *Pattern, budget *matchBudget, threads *nfaScratch) (nfaR
 		runner.counters = pattern.counted.counters
 		runner.popCost = countedPopCost
 	}
-	return runner, nil
+	return runner
 }
 
 func (r *nfaRunner) addClosure(start thread) error {
-	if int(start.pc) >= len(r.pattern.states) {
-		return &patternError{kind: errorInternal, offset: -1, what: invalidTransitionError}
-	}
 	if err := r.budget.step(1); err != nil {
 		return err
 	}
 	r.threads.push(start)
 	return r.drainClosure()
 }
-
-const invalidTransitionError = "invalid NFA transition"
 
 func (r *nfaRunner) drainClosure() error {
 	for current, ok := r.threads.pop(); ok; current, ok = r.threads.pop() {
@@ -143,19 +129,14 @@ func (r *nfaRunner) processClosureInstruction(current thread) error {
 		return r.processClosureSplit(state, current.count)
 	case instructionJump:
 		return r.processClosureJump(state, current.count)
-	case instructionSet, instructionAccept:
-		return r.processClosureTarget(current)
 	case instructionCountHead:
 		return r.processClosureHead(state, current)
-	default:
-		return &patternError{kind: errorInternal, offset: -1, what: "invalid NFA instruction"}
+	case instructionSet, instructionAccept:
 	}
+	return r.processClosureTarget(current)
 }
 
 func (r *nfaRunner) processClosureSplit(instruction instruction, count uint32) error {
-	if instruction.out|instruction.out1 < 0 {
-		return &patternError{kind: errorInternal, offset: -1, what: "incomplete split instruction"}
-	}
 	r.threads.pushBoth(
 		thread{pc: uint32(instruction.out), count: count},  //nolint:gosec // states are bounded by the compile limit.
 		thread{pc: uint32(instruction.out1), count: count}) //nolint:gosec // states are bounded by the compile limit.
@@ -163,9 +144,6 @@ func (r *nfaRunner) processClosureSplit(instruction instruction, count uint32) e
 }
 
 func (r *nfaRunner) processClosureJump(instruction instruction, count uint32) error {
-	if instruction.out < 0 {
-		return &patternError{kind: errorInternal, offset: -1, what: "incomplete jump instruction"}
-	}
 	if err := r.budget.step(1); err != nil {
 		return err
 	}
@@ -174,9 +152,6 @@ func (r *nfaRunner) processClosureJump(instruction instruction, count uint32) er
 }
 
 func (r *nfaRunner) processClosureHead(instruction instruction, current thread) error {
-	if instruction.out|instruction.out1 < 0 {
-		return &patternError{kind: errorInternal, offset: -1, what: "incomplete counter head"}
-	}
 	if err := r.budget.step(2); err != nil {
 		return err
 	}
@@ -208,7 +183,7 @@ func (r *nfaRunner) start() error {
 		return nil
 	}
 	r.threads.begin()
-	if err := r.addClosure(thread{pc: uint32(r.pattern.start)}); err != nil { //nolint:gosec // newRunner checked start against the state count.
+	if err := r.addClosure(thread{pc: uint32(r.pattern.start)}); err != nil { //nolint:gosec // states are bounded by the compile limit.
 		return err
 	}
 	r.threads.advance(r.slots)
@@ -266,9 +241,6 @@ func (r *nfaRunner) advanceNFAState(value rune, current thread) error {
 	state := r.pattern.states[current.pc]
 	if state.kind != instructionSet || !state.set.contains(value) {
 		return nil
-	}
-	if state.out < 0 {
-		return &patternError{kind: errorInternal, offset: -1, what: invalidTransitionError}
 	}
 	return r.addClosure(thread{pc: uint32(state.out), count: current.count}) //nolint:gosec // states are bounded by the compile limit.
 }

@@ -12,8 +12,8 @@ func IsLimit(err error) bool {
 }
 
 // IsInternal reports whether err is a defect of this package and not a
-// property of the pattern text or the input. A match fails only with a limit
-// or an internal error.
+// property of the pattern text. Only compilation reports one; a match fails
+// only with a limit error.
 func IsInternal(err error) bool {
 	var e *patternError
 	return errors.As(err, &e) && e.kind == errorInternal

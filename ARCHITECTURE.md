@@ -1034,7 +1034,12 @@ subslices is deliberate. `internal/schema` sums the estimate over distinct patte
 texts. Matching takes only a work budget (`MatchOptions.MaxWork`)
 whose unit definition lives in the `MatchOptions` doc comment and reports the
 work it used. `internal/value` charges that work to its per-value pattern
-budget and maps exhaustion to `ErrPatternLimit`. Compiled patterns are
+budget and maps exhaustion to `ErrPatternLimit`. Transition validity is
+established once, at compile: `checkTransitions` confirms that the start and
+every transition of a finished machine name one of its states and that every
+state has a known kind, and the closure walks, the DFA builder and the runners
+index states without checks of their own. A match therefore fails only with a
+limit error, and `IsInternal` reports only compile failures. Compiled patterns are
 immutable and safe to share. Scratch is owned by the caller, and every match
 and value evaluation requires one: `Scratch.Reset`
 releases the storage sized by an input above the caller's rune bound and keeps
@@ -1896,6 +1901,7 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `internal/schema/attribute_use_sharing_external_test.go` | A derived type that declares no attribute, attribute group or attribute wildcard takes its base's attribute-use set and is charged for no inherited use: 4,000 extensions, and 4,000 restrictions, of a base type with 300 attributes compile at the default `MaxSchemaDependencySteps`, which one step for each inherited use would exceed. A restriction of a base type with an attribute wildcard holds a set of its own without the wildcard, and an extension keeps the wildcard |
 | `internal/schema/attribute_use_retention_external_test.go`, `internal/schema/attribute_test.go` and `tests/resource_limits_doc_test.go` | An attribute use that a derived type inherits retains at most the bytes per `MaxSchemaDependencySteps` step that `docs/RESOURCE_LIMITS.md` derives: the live heap of 1,000 restrictions of a base type with 449 attributes, over that of one restriction, is at most that figure for each inherited use, whether the uses are optional, defaulted, or required and fixed; the use record is at most the 24 bytes the derivation starts from; and the document states the figure the test asserts. The heap test sees one shape, so a field that fits under the figure passes it and fails the size test |
 | `internal/schema/inherited_value_constraint_work_external_test.go` with `internal/schema/internal/compilework`, and `internal/schema/inherited_value_constraint_external_test.go` | A type that inherits an attribute use does no work that grows with the use's value constraint: the statements of `internal/schema` per charged step of two added extensions may grow by at most 1.4 when the inherited `xs:NMTOKENS` default grows from 64 to 4096 tokens, and 64 extensions of a base whose default holds 4096 tokens allocate at most 16 KiB each. The first has the measurement limits of the content-model row above and sees only this package; the second sees allocation in any package and no work that allocates nothing |
+| `internal/xsdregex/match_failure_external_test.go` | No function or method of the non-test files of `internal/xsdregex` reached from `Pattern.MatchString` or `Pattern.MatchBytes` names `errorInternal`, so the runners recheck nothing `checkTransitions` established at compile. A function is reached when a reached body names it, called or as a value, and methods are matched by name alone, which can only report more functions; a fixture proves the walk finds an internal error through a function value |
 | `cmd/wasmxsd/api_test.go`, `cmd/wasmxsd/main_js_test.go`, `cmd/wasmxsd/build_test.go`, and the `cmd/xsdweb` tests | Go adapter response/build contracts, input bounds, the site catalog as served and as published, and server shutdown lifecycle |
 | `web/js/validation-worker.test.js` | Worker queue, cancellation, timeout, generation, and state ownership |
 | `web/js/xsd-runtime.test.js` | Go runtime readiness and single-fatal reporting on runtime exit or startup failure |
@@ -3040,6 +3046,12 @@ condition on a job or step and no path filter on a trigger.
   immutable and shared, so the rows would live in each caller's scratch or
   behind shared mutable state, and match work would depend on what earlier
   matches had built instead of on pattern and input only.
+- Rechecking transitions while matching was rejected. The input never
+  chooses a state index: every index a runner reads is the start or a
+  transition of the compiled machine, which `checkTransitions` confirms once
+  at compile, and a `Pattern` is immutable after it. Checks spread over some
+  runner functions give no guarantee, since others index the same states
+  unchecked, and no caller reads `IsInternal` from a match.
 - A backtracking matcher was rejected: `(a*)*b` and its kind take time
   exponential in the input, and the work budget would reject values a linear
   matcher accepts.

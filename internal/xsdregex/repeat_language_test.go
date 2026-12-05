@@ -148,7 +148,7 @@ func TestMachineWithATransitionToNoStateIsAnInternalError(t *testing.T) {
 		{kind: instructionJump, out: 4, out1: -1},
 		{kind: instructionAccept, out: -1, out1: -1},
 	}
-	if err := checkTransitions(valid); err != nil {
+	if err := checkTransitions(valid, 0); err != nil {
 		t.Fatalf("valid machine error = %v", err)
 	}
 	for name, corrupt := range map[string]func(states []instruction){
@@ -162,8 +162,13 @@ func TestMachineWithATransitionToNoStateIsAnInternalError(t *testing.T) {
 	} {
 		states := slices.Clone(valid)
 		corrupt(states)
-		if err := checkTransitions(states); !IsInternal(err) {
+		if err := checkTransitions(states, 0); !IsInternal(err) {
 			t.Errorf("%s: error = %v, want internal", name, err)
+		}
+	}
+	for _, start := range []int{-1, len(valid)} {
+		if err := checkTransitions(valid, start); !IsInternal(err) {
+			t.Errorf("start %d: error = %v, want internal", start, err)
 		}
 	}
 }
