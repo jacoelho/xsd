@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xml:space="default">
+  <xs:annotation xml:space="default">
+    <xs:appinfo xml:space="preserve"/>
+    <xs:documentation xml:space="preserve"><p xml:space="preserve">text</p></xs:documentation>
+  </xs:annotation>
+  <xs:element name="root" xml:space="default">
+    <xs:simpleType xml:space="default">
+      <xs:restriction base="xs:string">
+        <xs:enumeration value="a" xml:space="preserve"/>
+      </xs:restriction>
+    </xs:simpleType>
+  </xs:element>
+</xs:schema>

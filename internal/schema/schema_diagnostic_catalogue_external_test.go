@@ -875,7 +875,8 @@ func annotationFixture() fixture {
 			childViolation("foreign element in an annotation", contentModel, `foreign element "x" is not allowed in schema grammar`).at(payload).renamed("f:x"),
 			unknownAttribute(payload, "documentation"),
 			attributeViolation("source is no anyURI", invalidAttribute, `invalid "source"`).at(payload).setting(`source="%zz"`),
-			attributeViolation("xml:lang is no language", invalidAttribute, "invalid xml:lang on xs:documentation").at(payload).setting(`xml:lang="1 2"`),
+			attributeViolation("xml:lang is no language", invalidAttribute, `invalid xml:lang "1 2"`).at(payload).setting(`xml:lang="1 2"`),
+			attributeViolation("xml:space is neither default nor preserve", invalidAttribute, `invalid xml:space "maybe"`).at(key).setting(`xml:space="maybe"`),
 		},
 	}
 }

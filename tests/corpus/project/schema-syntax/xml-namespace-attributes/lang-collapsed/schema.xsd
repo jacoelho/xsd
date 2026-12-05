@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xml:lang="&#9;en&#10;">
+  <xs:annotation>
+    <xs:appinfo/>
+    <xs:documentation><p>text</p></xs:documentation>
+  </xs:annotation>
+  <xs:element name="root" xml:lang=" en-US ">
+    <xs:simpleType>
+      <xs:restriction base="xs:string">
+        <xs:enumeration value="a"/>
+      </xs:restriction>
+    </xs:simpleType>
+  </xs:element>
+</xs:schema>

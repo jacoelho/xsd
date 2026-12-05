@@ -1431,6 +1431,200 @@ project/schema-syntax/required-children/union-empty-member-types-before-unknown-
 project/schema-syntax/required-children/union-empty-member-types-before-unknown-attribute	schema	libxml2	schema-invalid	schema.xsd:3: element element: Schemas parser error : Element '{http://www.w3.org/2001/XMLSchema}element': The attribute 'foo' is not allowed.␊WXS schema schema.xsd failed to compile
 project/schema-syntax/required-children/union-empty-member-types-before-unknown-attribute	schema	xerces	schema-invalid	schema.xsd:2:51: src-union-memberTypes-or-simpleTypes: A <union> element must have either a non-empty memberTypes [attribute] or at least one <simpleType> element among its [children].
 project/schema-syntax/required-children/union-empty-member-types-before-unknown-attribute	schema	xmlschema	schema-invalid	attribute 'foo' not allowed:␊␊Schema component:␊␊  <xs:element xmlns:xs="http://www.w3.org/2001/XMLSchema" name="z" foo="1" />␊␊Path: /xs:schema/xs:element␊␊Schema URL: schema.xsd
+project/schema-syntax/xml-namespace-attributes/lang-collapsed	enumerated	dotnet	valid	
+project/schema-syntax/xml-namespace-attributes/lang-collapsed	enumerated	libxml2	valid	
+project/schema-syntax/xml-namespace-attributes/lang-collapsed	enumerated	xerces	valid	
+project/schema-syntax/xml-namespace-attributes/lang-collapsed	enumerated	xmlschema	valid	
+project/schema-syntax/xml-namespace-attributes/lang-collapsed	not-enumerated	dotnet	invalid	not-enumerated.xml:1:10: The 'root' element is invalid - The value 'b' is invalid according to its datatype 'String' - The Enumeration constraint failed.
+project/schema-syntax/xml-namespace-attributes/lang-collapsed	not-enumerated	libxml2	invalid	not-enumerated.xml:1: element root: Schemas validity error : Element 'root': [facet 'enumeration'] The value 'b' is not an element of the set {'a'}.
+project/schema-syntax/xml-namespace-attributes/lang-collapsed	not-enumerated	xerces	invalid	not-enumerated.xml:1:15: cvc-enumeration-valid: Value 'b' is not facet-valid with respect to enumeration '[a]'. It must be a value from the enumeration.
+project/schema-syntax/xml-namespace-attributes/lang-collapsed	not-enumerated	xmlschema	invalid	line None: value must be one of ['a'] (path /root)
+project/schema-syntax/xml-namespace-attributes/lang-collapsed	schema	dotnet	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-collapsed	schema	libxml2	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-collapsed	schema	xerces	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-collapsed	schema	xmlschema	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-control	enumerated	dotnet	valid	
+project/schema-syntax/xml-namespace-attributes/lang-control	enumerated	libxml2	valid	
+project/schema-syntax/xml-namespace-attributes/lang-control	enumerated	xerces	valid	
+project/schema-syntax/xml-namespace-attributes/lang-control	enumerated	xmlschema	valid	
+project/schema-syntax/xml-namespace-attributes/lang-control	not-enumerated	dotnet	invalid	not-enumerated.xml:1:10: The 'root' element is invalid - The value 'b' is invalid according to its datatype 'String' - The Enumeration constraint failed.
+project/schema-syntax/xml-namespace-attributes/lang-control	not-enumerated	libxml2	invalid	not-enumerated.xml:1: element root: Schemas validity error : Element 'root': [facet 'enumeration'] The value 'b' is not an element of the set {'a'}.
+project/schema-syntax/xml-namespace-attributes/lang-control	not-enumerated	xerces	invalid	not-enumerated.xml:1:15: cvc-enumeration-valid: Value 'b' is not facet-valid with respect to enumeration '[a]'. It must be a value from the enumeration.
+project/schema-syntax/xml-namespace-attributes/lang-control	not-enumerated	xmlschema	invalid	line None: value must be one of ['a'] (path /root)
+project/schema-syntax/xml-namespace-attributes/lang-control	schema	dotnet	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-control	schema	libxml2	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-control	schema	xerces	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-control	schema	xmlschema	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-digit-in-primary-subtag	schema	dotnet	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-digit-in-primary-subtag	schema	libxml2	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-digit-in-primary-subtag	schema	xerces	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-digit-in-primary-subtag	schema	xmlschema	schema-invalid	attribute xml:lang='1en': value must be one of ['']:␊␊Schema component:␊␊  <xs:element xmlns:xs="http://www.w3.org/2001/XMLSchema" name="root" xml:lang="1en">␊    <xs:simpleType>␊      <xs:restriction base="xs:string">␊        <xs:enumeration value="a" />␊      </xs:restriction>␊    </xs:simpleType>␊  </xs:element>␊␊Path: /xs:schema/xs:element␊␊Schema URL: schema.xsd
+project/schema-syntax/xml-namespace-attributes/lang-empty-on-element	schema	dotnet	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-empty-on-element	schema	libxml2	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-empty-on-element	schema	xerces	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-empty-on-element	schema	xmlschema	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-empty-on-schema	schema	dotnet	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-empty-on-schema	schema	libxml2	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-empty-on-schema	schema	xerces	schema-invalid	schema.xsd:2:68: s4s-att-invalid-value: Invalid attribute value for 'xml:lang' in element 'schema'. Recorded reason: cvc-pattern-valid: Value '' is not facet-valid with respect to pattern '([a-zA-Z]{1,8})(-[a-zA-Z0-9]{1,8})*' for type 'language'.
+project/schema-syntax/xml-namespace-attributes/lang-empty-on-schema	schema	xmlschema	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-not-language-on-annotation	schema	dotnet	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-not-language-on-annotation	schema	libxml2	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-not-language-on-annotation	schema	xerces	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-not-language-on-annotation	schema	xmlschema	schema-invalid	attribute xml:lang='not a lang!': value must be one of ['']:␊␊Schema component:␊␊  <xs:annotation xmlns:xs="http://www.w3.org/2001/XMLSchema" xml:lang="not a lang!">␊    <xs:appinfo />␊    <xs:documentation><p>text</p></xs:documentation>␊  </xs:annotation>␊␊Path: /xs:schema/xs:annotation␊␊Schema URL: schema.xsd
+project/schema-syntax/xml-namespace-attributes/lang-not-language-on-appinfo	schema	dotnet	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-not-language-on-appinfo	schema	libxml2	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-not-language-on-appinfo	schema	xerces	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-not-language-on-appinfo	schema	xmlschema	schema-invalid	attribute xml:lang='not a lang!': value must be one of ['']:␊␊Schema component:␊␊  <xs:appinfo xmlns:xs="http://www.w3.org/2001/XMLSchema" xml:lang="not a lang!" />␊␊Path: /xs:schema/xs:annotation/xs:appinfo␊␊Schema URL: schema.xsd
+project/schema-syntax/xml-namespace-attributes/lang-not-language-on-documentation	schema	dotnet	schema-invalid	schema.xsd:5:23: The value 'not a lang!' is invalid according to its schema type 'http://www.w3.org/2001/XMLSchema:language' - '' is an invalid language identifier.
+project/schema-syntax/xml-namespace-attributes/lang-not-language-on-documentation	schema	libxml2	schema-invalid	schema.xsd:5: element documentation: Schemas parser error : Element '{http://www.w3.org/2001/XMLSchema}documentation', attribute '{http://www.w3.org/XML/1998/namespace}lang': 'not a lang!' is not a valid value of the atomic type 'xs:language'.␊WXS schema schema.xsd failed to compile
+project/schema-syntax/xml-namespace-attributes/lang-not-language-on-documentation	schema	xerces	schema-invalid	schema.xsd:5:46: s4s-att-invalid-value: Invalid attribute value for 'xml:lang' in element 'documentation'. Recorded reason: cvc-pattern-valid: Value 'not a lang!' is not facet-valid with respect to pattern '([a-zA-Z]{1,8})(-[a-zA-Z0-9]{1,8})*' for type 'language'.
+project/schema-syntax/xml-namespace-attributes/lang-not-language-on-documentation	schema	xmlschema	schema-invalid	attribute xml:lang='not a lang!': value must be one of ['']:␊␊Schema component:␊␊  <xs:documentation xmlns:xs="http://www.w3.org/2001/XMLSchema" xml:lang="not a lang!"><p>text</p></xs:documentation>␊␊Path: /xs:schema/xs:annotation/xs:documentation␊␊Schema URL: schema.xsd
+project/schema-syntax/xml-namespace-attributes/lang-not-language-on-element	schema	dotnet	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-not-language-on-element	schema	libxml2	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-not-language-on-element	schema	xerces	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-not-language-on-element	schema	xmlschema	schema-invalid	attribute xml:lang='not a lang!': value must be one of ['']:␊␊Schema component:␊␊  <xs:element xmlns:xs="http://www.w3.org/2001/XMLSchema" name="root" xml:lang="not a lang!">␊    <xs:simpleType>␊      <xs:restriction base="xs:string">␊        <xs:enumeration value="a" />␊      </xs:restriction>␊    </xs:simpleType>␊  </xs:element>␊␊Path: /xs:schema/xs:element␊␊Schema URL: schema.xsd
+project/schema-syntax/xml-namespace-attributes/lang-not-language-on-enumeration	schema	dotnet	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-not-language-on-enumeration	schema	libxml2	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-not-language-on-enumeration	schema	xerces	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-not-language-on-enumeration	schema	xmlschema	schema-invalid	attribute xml:lang='not a lang!': value must be one of ['']:␊␊Schema component:␊␊  <xs:enumeration xmlns:xs="http://www.w3.org/2001/XMLSchema" value="a" xml:lang="not a lang!" />␊␊Path: /xs:schema/xs:element/xs:simpleType/xs:restriction/xs:enumeration␊␊Schema URL: schema.xsd
+project/schema-syntax/xml-namespace-attributes/lang-not-language-on-schema	schema	dotnet	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-not-language-on-schema	schema	libxml2	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-not-language-on-schema	schema	xerces	schema-invalid	schema.xsd:2:79: s4s-att-invalid-value: Invalid attribute value for 'xml:lang' in element 'schema'. Recorded reason: cvc-pattern-valid: Value 'not a lang!' is not facet-valid with respect to pattern '([a-zA-Z]{1,8})(-[a-zA-Z0-9]{1,8})*' for type 'language'.
+project/schema-syntax/xml-namespace-attributes/lang-not-language-on-schema	schema	xmlschema	schema-invalid	attribute xml:lang='not a lang!': value must be one of ['']:␊␊Schema component:␊␊  <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xml:lang="not a lang!">␊    <xs:annotation>␊      <xs:appinfo />␊      <xs:documentation><p>text</p></xs:documentation>␊    </xs:annotation>␊    <xs:element name="root">␊      <xs:simpleType>␊        <xs:restriction base="xs:string">␊          <xs:enumeration value="a" />␊        </xs:restriction>␊      </xs:simpleType>␊    </xs:element>␊  </xs:schema>␊␊Path: /xs:schema␊␊Schema URL: schema.xsd
+project/schema-syntax/xml-namespace-attributes/lang-not-language-on-simpletype	schema	dotnet	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-not-language-on-simpletype	schema	libxml2	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-not-language-on-simpletype	schema	xerces	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-not-language-on-simpletype	schema	xmlschema	schema-invalid	attribute xml:lang='not a lang!': value must be one of ['']:␊␊Schema component:␊␊  <xs:simpleType xmlns:xs="http://www.w3.org/2001/XMLSchema" xml:lang="not a lang!">␊    <xs:restriction base="xs:string">␊      <xs:enumeration value="a" />␊    </xs:restriction>␊  </xs:simpleType>␊␊Path: /xs:schema/xs:element/xs:simpleType␊␊Schema URL: schema.xsd
+project/schema-syntax/xml-namespace-attributes/lang-single-letter-primary-subtag	enumerated	dotnet	valid	
+project/schema-syntax/xml-namespace-attributes/lang-single-letter-primary-subtag	enumerated	libxml2	valid	
+project/schema-syntax/xml-namespace-attributes/lang-single-letter-primary-subtag	enumerated	xerces	valid	
+project/schema-syntax/xml-namespace-attributes/lang-single-letter-primary-subtag	enumerated	xmlschema	valid	
+project/schema-syntax/xml-namespace-attributes/lang-single-letter-primary-subtag	not-enumerated	dotnet	invalid	not-enumerated.xml:1:10: The 'root' element is invalid - The value 'b' is invalid according to its datatype 'String' - The Enumeration constraint failed.
+project/schema-syntax/xml-namespace-attributes/lang-single-letter-primary-subtag	not-enumerated	libxml2	invalid	not-enumerated.xml:1: element root: Schemas validity error : Element 'root': [facet 'enumeration'] The value 'b' is not an element of the set {'a'}.
+project/schema-syntax/xml-namespace-attributes/lang-single-letter-primary-subtag	not-enumerated	xerces	invalid	not-enumerated.xml:1:15: cvc-enumeration-valid: Value 'b' is not facet-valid with respect to enumeration '[a]'. It must be a value from the enumeration.
+project/schema-syntax/xml-namespace-attributes/lang-single-letter-primary-subtag	not-enumerated	xmlschema	invalid	line None: value must be one of ['a'] (path /root)
+project/schema-syntax/xml-namespace-attributes/lang-single-letter-primary-subtag	schema	dotnet	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-single-letter-primary-subtag	schema	libxml2	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-single-letter-primary-subtag	schema	xerces	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-single-letter-primary-subtag	schema	xmlschema	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-subtag-too-long	schema	dotnet	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-subtag-too-long	schema	libxml2	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-subtag-too-long	schema	xerces	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-subtag-too-long	schema	xmlschema	schema-invalid	attribute xml:lang='abcdefghi': value must be one of ['']:␊␊Schema component:␊␊  <xs:element xmlns:xs="http://www.w3.org/2001/XMLSchema" name="root" xml:lang="abcdefghi">␊    <xs:simpleType>␊      <xs:restriction base="xs:string">␊        <xs:enumeration value="a" />␊      </xs:restriction>␊    </xs:simpleType>␊  </xs:element>␊␊Path: /xs:schema/xs:element␊␊Schema URL: schema.xsd
+project/schema-syntax/xml-namespace-attributes/lang-trailing-hyphen	schema	dotnet	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-trailing-hyphen	schema	libxml2	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-trailing-hyphen	schema	xerces	schema-valid	
+project/schema-syntax/xml-namespace-attributes/lang-trailing-hyphen	schema	xmlschema	schema-invalid	attribute xml:lang='en-': value must be one of ['']:␊␊Schema component:␊␊  <xs:element xmlns:xs="http://www.w3.org/2001/XMLSchema" name="root" xml:lang="en-">␊    <xs:simpleType>␊      <xs:restriction base="xs:string">␊        <xs:enumeration value="a" />␊      </xs:restriction>␊    </xs:simpleType>␊  </xs:element>␊␊Path: /xs:schema/xs:element␊␊Schema URL: schema.xsd
+project/schema-syntax/xml-namespace-attributes/payload-lang-not-language	enumerated	dotnet	valid	
+project/schema-syntax/xml-namespace-attributes/payload-lang-not-language	enumerated	libxml2	valid	
+project/schema-syntax/xml-namespace-attributes/payload-lang-not-language	enumerated	xerces	valid	
+project/schema-syntax/xml-namespace-attributes/payload-lang-not-language	not-enumerated	dotnet	invalid	not-enumerated.xml:1:10: The 'root' element is invalid - The value 'b' is invalid according to its datatype 'String' - The Enumeration constraint failed.
+project/schema-syntax/xml-namespace-attributes/payload-lang-not-language	not-enumerated	libxml2	invalid	not-enumerated.xml:1: element root: Schemas validity error : Element 'root': [facet 'enumeration'] The value 'b' is not an element of the set {'a'}.
+project/schema-syntax/xml-namespace-attributes/payload-lang-not-language	not-enumerated	xerces	invalid	not-enumerated.xml:1:15: cvc-enumeration-valid: Value 'b' is not facet-valid with respect to enumeration '[a]'. It must be a value from the enumeration.
+project/schema-syntax/xml-namespace-attributes/payload-lang-not-language	schema	dotnet	schema-valid	
+project/schema-syntax/xml-namespace-attributes/payload-lang-not-language	schema	libxml2	schema-valid	
+project/schema-syntax/xml-namespace-attributes/payload-lang-not-language	schema	xerces	schema-valid	
+project/schema-syntax/xml-namespace-attributes/payload-lang-not-language	schema	xmlschema	schema-invalid	attribute xml:lang='not a lang!': value must be one of ['']:␊␊Schema component:␊␊  <p xml:lang="not a lang!">text</p>␊␊Path: /xs:schema/xs:annotation/xs:documentation/p␊␊Schema URL: schema.xsd
+project/schema-syntax/xml-namespace-attributes/payload-space-not-value	enumerated	libxml2	valid	warning: schema.xsd:5: parser warning : Invalid value "maybe" for xml:space : "default" or "preserve" expected␊    <xs:documentation><p xml:space="maybe">text</p></xs:documentation>␊                                          ^
+project/schema-syntax/xml-namespace-attributes/payload-space-not-value	enumerated	xerces	valid	
+project/schema-syntax/xml-namespace-attributes/payload-space-not-value	not-enumerated	libxml2	invalid	schema.xsd:5: parser warning : Invalid value "maybe" for xml:space : "default" or "preserve" expected␊    <xs:documentation><p xml:space="maybe">text</p></xs:documentation>␊                                          ^
+project/schema-syntax/xml-namespace-attributes/payload-space-not-value	not-enumerated	xerces	invalid	not-enumerated.xml:1:15: cvc-enumeration-valid: Value 'b' is not facet-valid with respect to enumeration '[a]'. It must be a value from the enumeration.
+project/schema-syntax/xml-namespace-attributes/payload-space-not-value	schema	dotnet	schema-invalid	'maybe' is an invalid xml:space value. Line 5, position 26.
+project/schema-syntax/xml-namespace-attributes/payload-space-not-value	schema	libxml2	schema-valid	warning: schema.xsd:5: parser warning : Invalid value "maybe" for xml:space : "default" or "preserve" expected␊    <xs:documentation><p xml:space="maybe">text</p></xs:documentation>␊                                          ^
+project/schema-syntax/xml-namespace-attributes/payload-space-not-value	schema	xerces	schema-valid	
+project/schema-syntax/xml-namespace-attributes/payload-space-not-value	schema	xmlschema	schema-invalid	attribute xml:space='maybe': value must be one of ['default', 'preserve']:␊␊Schema component:␊␊  <p xml:space="maybe">text</p>␊␊Path: /xs:schema/xs:annotation/xs:documentation/p␊␊Schema URL: schema.xsd
+project/schema-syntax/xml-namespace-attributes/space-case-differs	schema	dotnet	schema-invalid	'Preserve' is an invalid xml:space value. Line 7, position 27.
+project/schema-syntax/xml-namespace-attributes/space-case-differs	schema	libxml2	schema-valid	warning: schema.xsd:7: parser warning : Invalid value "Preserve" for xml:space : "default" or "preserve" expected␊  <xs:element name="root" xml:space="Preserve">␊                                              ^
+project/schema-syntax/xml-namespace-attributes/space-case-differs	schema	xerces	schema-valid	
+project/schema-syntax/xml-namespace-attributes/space-case-differs	schema	xmlschema	schema-invalid	attribute xml:space='Preserve': value must be one of ['default', 'preserve']:␊␊Schema component:␊␊  <xs:element xmlns:xs="http://www.w3.org/2001/XMLSchema" name="root" xml:space="Preserve">␊    <xs:simpleType>␊      <xs:restriction base="xs:string">␊        <xs:enumeration value="a" />␊      </xs:restriction>␊    </xs:simpleType>␊  </xs:element>␊␊Path: /xs:schema/xs:element␊␊Schema URL: schema.xsd
+project/schema-syntax/xml-namespace-attributes/space-collapsed	enumerated	dotnet	valid	
+project/schema-syntax/xml-namespace-attributes/space-collapsed	enumerated	libxml2	valid	warning: schema.xsd:2: parser warning : Invalid value "␉default␊" for xml:space : "default" or "preserve" expected␊:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xml:space="&#9;default&#10;"␊                                                                               ^
+project/schema-syntax/xml-namespace-attributes/space-collapsed	enumerated	xerces	valid	
+project/schema-syntax/xml-namespace-attributes/space-collapsed	enumerated	xmlschema	valid	
+project/schema-syntax/xml-namespace-attributes/space-collapsed	not-enumerated	dotnet	invalid	not-enumerated.xml:1:10: The 'root' element is invalid - The value 'b' is invalid according to its datatype 'String' - The Enumeration constraint failed.
+project/schema-syntax/xml-namespace-attributes/space-collapsed	not-enumerated	libxml2	invalid	schema.xsd:2: parser warning : Invalid value "␉default␊" for xml:space : "default" or "preserve" expected␊:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xml:space="&#9;default&#10;"␊                                                                               ^
+project/schema-syntax/xml-namespace-attributes/space-collapsed	not-enumerated	xerces	invalid	not-enumerated.xml:1:15: cvc-enumeration-valid: Value 'b' is not facet-valid with respect to enumeration '[a]'. It must be a value from the enumeration.
+project/schema-syntax/xml-namespace-attributes/space-collapsed	not-enumerated	xmlschema	invalid	line None: value must be one of ['a'] (path /root)
+project/schema-syntax/xml-namespace-attributes/space-collapsed	schema	dotnet	schema-valid	
+project/schema-syntax/xml-namespace-attributes/space-collapsed	schema	libxml2	schema-valid	warning: schema.xsd:2: parser warning : Invalid value "␉default␊" for xml:space : "default" or "preserve" expected␊:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xml:space="&#9;default&#10;"␊                                                                               ^
+project/schema-syntax/xml-namespace-attributes/space-collapsed	schema	xerces	schema-valid	
+project/schema-syntax/xml-namespace-attributes/space-collapsed	schema	xmlschema	schema-valid	
+project/schema-syntax/xml-namespace-attributes/space-control	enumerated	dotnet	valid	
+project/schema-syntax/xml-namespace-attributes/space-control	enumerated	libxml2	valid	
+project/schema-syntax/xml-namespace-attributes/space-control	enumerated	xerces	valid	
+project/schema-syntax/xml-namespace-attributes/space-control	enumerated	xmlschema	valid	
+project/schema-syntax/xml-namespace-attributes/space-control	not-enumerated	dotnet	invalid	not-enumerated.xml:1:10: The 'root' element is invalid - The value 'b' is invalid according to its datatype 'String' - The Enumeration constraint failed.
+project/schema-syntax/xml-namespace-attributes/space-control	not-enumerated	libxml2	invalid	not-enumerated.xml:1: element root: Schemas validity error : Element 'root': [facet 'enumeration'] The value 'b' is not an element of the set {'a'}.
+project/schema-syntax/xml-namespace-attributes/space-control	not-enumerated	xerces	invalid	not-enumerated.xml:1:15: cvc-enumeration-valid: Value 'b' is not facet-valid with respect to enumeration '[a]'. It must be a value from the enumeration.
+project/schema-syntax/xml-namespace-attributes/space-control	not-enumerated	xmlschema	invalid	line None: value must be one of ['a'] (path /root)
+project/schema-syntax/xml-namespace-attributes/space-control	schema	dotnet	schema-valid	
+project/schema-syntax/xml-namespace-attributes/space-control	schema	libxml2	schema-valid	
+project/schema-syntax/xml-namespace-attributes/space-control	schema	xerces	schema-valid	
+project/schema-syntax/xml-namespace-attributes/space-control	schema	xmlschema	schema-valid	
+project/schema-syntax/xml-namespace-attributes/space-empty	schema	dotnet	schema-invalid	'' is an invalid xml:space value. Line 7, position 27.
+project/schema-syntax/xml-namespace-attributes/space-empty	schema	libxml2	schema-valid	warning: schema.xsd:7: parser warning : Invalid value "" for xml:space : "default" or "preserve" expected␊  <xs:element name="root" xml:space="">␊                                      ^
+project/schema-syntax/xml-namespace-attributes/space-empty	schema	xerces	schema-valid	
+project/schema-syntax/xml-namespace-attributes/space-empty	schema	xmlschema	schema-invalid	attribute xml:space='': value doesn't match any pattern of ['[\\i-[:]][\\c-[:]]*']:␊␊Schema component:␊␊  <xs:element xmlns:xs="http://www.w3.org/2001/XMLSchema" name="root" xml:space="">␊    <xs:simpleType>␊      <xs:restriction base="xs:string">␊        <xs:enumeration value="a" />␊      </xs:restriction>␊    </xs:simpleType>␊  </xs:element>␊␊Path: /xs:schema/xs:element␊␊Schema URL: schema.xsd
+project/schema-syntax/xml-namespace-attributes/space-not-value-on-annotation	schema	dotnet	schema-invalid	'maybe' is an invalid xml:space value. Line 3, position 18.
+project/schema-syntax/xml-namespace-attributes/space-not-value-on-annotation	schema	libxml2	schema-valid	warning: schema.xsd:3: parser warning : Invalid value "maybe" for xml:space : "default" or "preserve" expected␊  <xs:annotation xml:space="maybe">␊                                  ^
+project/schema-syntax/xml-namespace-attributes/space-not-value-on-annotation	schema	xerces	schema-valid	
+project/schema-syntax/xml-namespace-attributes/space-not-value-on-annotation	schema	xmlschema	schema-invalid	attribute xml:space='maybe': value must be one of ['default', 'preserve']:␊␊Schema component:␊␊  <xs:annotation xmlns:xs="http://www.w3.org/2001/XMLSchema" xml:space="maybe">␊    <xs:appinfo />␊    <xs:documentation><p>text</p></xs:documentation>␊  </xs:annotation>␊␊Path: /xs:schema/xs:annotation␊␊Schema URL: schema.xsd
+project/schema-syntax/xml-namespace-attributes/space-not-value-on-appinfo	schema	dotnet	schema-invalid	'maybe' is an invalid xml:space value. Line 4, position 17.
+project/schema-syntax/xml-namespace-attributes/space-not-value-on-appinfo	schema	libxml2	schema-valid	warning: schema.xsd:4: parser warning : Invalid value "maybe" for xml:space : "default" or "preserve" expected␊    <xs:appinfo xml:space="maybe"/>␊                                 ^
+project/schema-syntax/xml-namespace-attributes/space-not-value-on-appinfo	schema	xerces	schema-valid	
+project/schema-syntax/xml-namespace-attributes/space-not-value-on-appinfo	schema	xmlschema	schema-invalid	attribute xml:space='maybe': value must be one of ['default', 'preserve']:␊␊Schema component:␊␊  <xs:appinfo xmlns:xs="http://www.w3.org/2001/XMLSchema" xml:space="maybe" />␊␊Path: /xs:schema/xs:annotation/xs:appinfo␊␊Schema URL: schema.xsd
+project/schema-syntax/xml-namespace-attributes/space-not-value-on-documentation	schema	dotnet	schema-invalid	'maybe' is an invalid xml:space value. Line 5, position 23.
+project/schema-syntax/xml-namespace-attributes/space-not-value-on-documentation	schema	libxml2	schema-valid	warning: schema.xsd:5: parser warning : Invalid value "maybe" for xml:space : "default" or "preserve" expected␊    <xs:documentation xml:space="maybe"><p>text</p></xs:documentation>␊                                       ^
+project/schema-syntax/xml-namespace-attributes/space-not-value-on-documentation	schema	xerces	schema-valid	
+project/schema-syntax/xml-namespace-attributes/space-not-value-on-documentation	schema	xmlschema	schema-invalid	attribute xml:space='maybe': value must be one of ['default', 'preserve']:␊␊Schema component:␊␊  <xs:documentation xmlns:xs="http://www.w3.org/2001/XMLSchema" xml:space="maybe"><p>text</p></xs:documentation>␊␊Path: /xs:schema/xs:annotation/xs:documentation␊␊Schema URL: schema.xsd
+project/schema-syntax/xml-namespace-attributes/space-not-value-on-element	schema	dotnet	schema-invalid	'maybe' is an invalid xml:space value. Line 7, position 27.
+project/schema-syntax/xml-namespace-attributes/space-not-value-on-element	schema	libxml2	schema-valid	warning: schema.xsd:7: parser warning : Invalid value "maybe" for xml:space : "default" or "preserve" expected␊  <xs:element name="root" xml:space="maybe">␊                                           ^
+project/schema-syntax/xml-namespace-attributes/space-not-value-on-element	schema	xerces	schema-valid	
+project/schema-syntax/xml-namespace-attributes/space-not-value-on-element	schema	xmlschema	schema-invalid	attribute xml:space='maybe': value must be one of ['default', 'preserve']:␊␊Schema component:␊␊  <xs:element xmlns:xs="http://www.w3.org/2001/XMLSchema" name="root" xml:space="maybe">␊    <xs:simpleType>␊      <xs:restriction base="xs:string">␊        <xs:enumeration value="a" />␊      </xs:restriction>␊    </xs:simpleType>␊  </xs:element>␊␊Path: /xs:schema/xs:element␊␊Schema URL: schema.xsd
+project/schema-syntax/xml-namespace-attributes/space-not-value-on-enumeration	schema	dotnet	schema-invalid	'maybe' is an invalid xml:space value. Line 10, position 35.
+project/schema-syntax/xml-namespace-attributes/space-not-value-on-enumeration	schema	libxml2	schema-valid	warning: schema.xsd:10: parser warning : Invalid value "maybe" for xml:space : "default" or "preserve" expected␊        <xs:enumeration value="a" xml:space="maybe"/>␊                                                   ^
+project/schema-syntax/xml-namespace-attributes/space-not-value-on-enumeration	schema	xerces	schema-valid	
+project/schema-syntax/xml-namespace-attributes/space-not-value-on-enumeration	schema	xmlschema	schema-invalid	attribute xml:space='maybe': value must be one of ['default', 'preserve']:␊␊Schema component:␊␊  <xs:enumeration xmlns:xs="http://www.w3.org/2001/XMLSchema" value="a" xml:space="maybe" />␊␊Path: /xs:schema/xs:element/xs:simpleType/xs:restriction/xs:enumeration␊␊Schema URL: schema.xsd
+project/schema-syntax/xml-namespace-attributes/space-not-value-on-schema	schema	dotnet	schema-invalid	'maybe' is an invalid xml:space value. Line 2, position 56.
+project/schema-syntax/xml-namespace-attributes/space-not-value-on-schema	schema	libxml2	schema-valid	warning: schema.xsd:2: parser warning : Invalid value "maybe" for xml:space : "default" or "preserve" expected␊<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xml:space="maybe">␊                                                                        ^
+project/schema-syntax/xml-namespace-attributes/space-not-value-on-schema	schema	xerces	schema-valid	
+project/schema-syntax/xml-namespace-attributes/space-not-value-on-schema	schema	xmlschema	schema-invalid	attribute xml:space='maybe': value must be one of ['default', 'preserve']:␊␊Schema component:␊␊  <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xml:space="maybe">␊    <xs:annotation>␊      <xs:appinfo />␊      <xs:documentation><p>text</p></xs:documentation>␊    </xs:annotation>␊    <xs:element name="root">␊      <xs:simpleType>␊        <xs:restriction base="xs:string">␊          <xs:enumeration value="a" />␊        </xs:restriction>␊      </xs:simpleType>␊    </xs:element>␊  </xs:schema>␊␊Path: /xs:schema␊␊Schema URL: schema.xsd
+project/schema-syntax/xml-namespace-attributes/space-not-value-on-simpletype	schema	dotnet	schema-invalid	'maybe' is an invalid xml:space value. Line 8, position 20.
+project/schema-syntax/xml-namespace-attributes/space-not-value-on-simpletype	schema	libxml2	schema-valid	warning: schema.xsd:8: parser warning : Invalid value "maybe" for xml:space : "default" or "preserve" expected␊    <xs:simpleType xml:space="maybe">␊                                    ^
+project/schema-syntax/xml-namespace-attributes/space-not-value-on-simpletype	schema	xerces	schema-valid	
+project/schema-syntax/xml-namespace-attributes/space-not-value-on-simpletype	schema	xmlschema	schema-invalid	attribute xml:space='maybe': value must be one of ['default', 'preserve']:␊␊Schema component:␊␊  <xs:simpleType xmlns:xs="http://www.w3.org/2001/XMLSchema" xml:space="maybe">␊    <xs:restriction base="xs:string">␊      <xs:enumeration value="a" />␊    </xs:restriction>␊  </xs:simpleType>␊␊Path: /xs:schema/xs:element/xs:simpleType␊␊Schema URL: schema.xsd
+project/schema-syntax/xml-namespace-attributes/space-preserve-element-only-content	enumerated	libxml2	valid	
+project/schema-syntax/xml-namespace-attributes/space-preserve-element-only-content	enumerated	xerces	valid	
+project/schema-syntax/xml-namespace-attributes/space-preserve-element-only-content	enumerated	xmlschema	valid	
+project/schema-syntax/xml-namespace-attributes/space-preserve-element-only-content	not-enumerated	libxml2	invalid	not-enumerated.xml:1: element root: Schemas validity error : Element 'root': [facet 'enumeration'] The value 'b' is not an element of the set {'a'}.
+project/schema-syntax/xml-namespace-attributes/space-preserve-element-only-content	not-enumerated	xerces	invalid	not-enumerated.xml:1:15: cvc-enumeration-valid: Value 'b' is not facet-valid with respect to enumeration '[a]'. It must be a value from the enumeration.
+project/schema-syntax/xml-namespace-attributes/space-preserve-element-only-content	not-enumerated	xmlschema	invalid	line None: value must be one of ['a'] (path /root)
+project/schema-syntax/xml-namespace-attributes/space-preserve-element-only-content	schema	dotnet	schema-invalid	schema.xsd:2:77: The following text is not allowed in this context: '␊  '.
+project/schema-syntax/xml-namespace-attributes/space-preserve-element-only-content	schema	libxml2	schema-valid	
+project/schema-syntax/xml-namespace-attributes/space-preserve-element-only-content	schema	xerces	schema-valid	
+project/schema-syntax/xml-namespace-attributes/space-preserve-element-only-content	schema	xmlschema	schema-valid	
+project/schema-syntax/xml-namespace-attributes/undeclared-xml-attribute	enumerated	dotnet	valid	
+project/schema-syntax/xml-namespace-attributes/undeclared-xml-attribute	enumerated	libxml2	valid	
+project/schema-syntax/xml-namespace-attributes/undeclared-xml-attribute	enumerated	xerces	valid	
+project/schema-syntax/xml-namespace-attributes/undeclared-xml-attribute	enumerated	xmlschema	valid	
+project/schema-syntax/xml-namespace-attributes/undeclared-xml-attribute	not-enumerated	dotnet	invalid	not-enumerated.xml:1:10: The 'root' element is invalid - The value 'b' is invalid according to its datatype 'String' - The Enumeration constraint failed.
+project/schema-syntax/xml-namespace-attributes/undeclared-xml-attribute	not-enumerated	libxml2	invalid	not-enumerated.xml:1: element root: Schemas validity error : Element 'root': [facet 'enumeration'] The value 'b' is not an element of the set {'a'}.
+project/schema-syntax/xml-namespace-attributes/undeclared-xml-attribute	not-enumerated	xerces	invalid	not-enumerated.xml:1:15: cvc-enumeration-valid: Value 'b' is not facet-valid with respect to enumeration '[a]'. It must be a value from the enumeration.
+project/schema-syntax/xml-namespace-attributes/undeclared-xml-attribute	not-enumerated	xmlschema	invalid	line None: value must be one of ['a'] (path /root)
+project/schema-syntax/xml-namespace-attributes/undeclared-xml-attribute	schema	dotnet	schema-valid	
+project/schema-syntax/xml-namespace-attributes/undeclared-xml-attribute	schema	libxml2	schema-valid	
+project/schema-syntax/xml-namespace-attributes/undeclared-xml-attribute	schema	xerces	schema-valid	
+project/schema-syntax/xml-namespace-attributes/undeclared-xml-attribute	schema	xmlschema	schema-valid	
+project/schema-syntax/xml-namespace-attributes/xml-id-not-ncname	enumerated	dotnet	valid	
+project/schema-syntax/xml-namespace-attributes/xml-id-not-ncname	enumerated	libxml2	valid	warning: schema.xsd:7: validity error : xml:id : attribute value 1bad is not an NCName␊  <xs:element name="root" xml:id="1bad">␊                                       ^
+project/schema-syntax/xml-namespace-attributes/xml-id-not-ncname	enumerated	xerces	valid	
+project/schema-syntax/xml-namespace-attributes/xml-id-not-ncname	not-enumerated	dotnet	invalid	not-enumerated.xml:1:10: The 'root' element is invalid - The value 'b' is invalid according to its datatype 'String' - The Enumeration constraint failed.
+project/schema-syntax/xml-namespace-attributes/xml-id-not-ncname	not-enumerated	libxml2	invalid	schema.xsd:7: validity error : xml:id : attribute value 1bad is not an NCName␊  <xs:element name="root" xml:id="1bad">␊                                       ^
+project/schema-syntax/xml-namespace-attributes/xml-id-not-ncname	not-enumerated	xerces	invalid	not-enumerated.xml:1:15: cvc-enumeration-valid: Value 'b' is not facet-valid with respect to enumeration '[a]'. It must be a value from the enumeration.
+project/schema-syntax/xml-namespace-attributes/xml-id-not-ncname	schema	dotnet	schema-valid	
+project/schema-syntax/xml-namespace-attributes/xml-id-not-ncname	schema	libxml2	schema-valid	warning: schema.xsd:7: validity error : xml:id : attribute value 1bad is not an NCName␊  <xs:element name="root" xml:id="1bad">␊                                       ^
+project/schema-syntax/xml-namespace-attributes/xml-id-not-ncname	schema	xerces	schema-valid	
+project/schema-syntax/xml-namespace-attributes/xml-id-not-ncname	schema	xmlschema	schema-invalid	attribute xml:id='1bad': value doesn't match any pattern of ['[\\i-[:]][\\c-[:]]*']:␊␊Schema component:␊␊  <xs:element xmlns:xs="http://www.w3.org/2001/XMLSchema" name="root" xml:id="1bad">␊    <xs:simpleType>␊      <xs:restriction base="xs:string">␊        <xs:enumeration value="a" />␊      </xs:restriction>␊    </xs:simpleType>␊  </xs:element>␊␊Path: /xs:schema/xs:element␊␊Schema URL: schema.xsd
 project/schema-syntax/xmlns-attribute-name/attribute-group	schema	dotnet	schema-invalid	schema.xsd:2:30: The value 'xmlns' cannot be used as the name of an attribute declaration.
 project/schema-syntax/xmlns-attribute-name/attribute-group	schema	libxml2	schema-invalid	schema.xsd:2: element attribute: Schemas parser error : Element '{http://www.w3.org/2001/XMLSchema}attribute', attribute 'name': The value of the attribute must not match 'xmlns'.␊WXS schema schema.xsd failed to compile
 project/schema-syntax/xmlns-attribute-name/attribute-group	schema	xerces	schema-invalid	schema.xsd:2:57: no-xmlns: The {name} of an attribute declaration must not match 'xmlns'.

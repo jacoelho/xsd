@@ -13421,6 +13421,1671 @@
           "role": "principal"
         }
       ]
+    },
+    {
+      "id": "project/schema-syntax/xml-namespace-attributes/lang-control",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/xml-namespace-attributes/lang-control",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#Wildcards",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#language",
+          "https://www.w3.org/2001/xml.xsd"
+        ],
+        "conditions": [
+          "Every XSD element of the document, and the annotation payload, carries an xml:lang that is an xs:language, so the schema is accepted."
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-control/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "clause": "the schema for schemas, which declares xml:lang on xs:schema and xs:documentation and admits it on every other element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:lang as xs:language; this observation is not a majority-vote oracle"
+        }
+      },
+      "instances": [
+        {
+          "testName": "enumerated",
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-control/enumerated.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+            "clause": "the schema for schemas, which declares xml:lang on xs:schema and xs:documentation and admits it on every other element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:lang as xs:language; this observation is not a majority-vote oracle"
+          }
+        },
+        {
+          "testName": "not-enumerated",
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-control/not-enumerated.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+            "clause": "the schema for schemas, which declares xml:lang on xs:schema and xs:documentation and admits it on every other element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:lang as xs:language; this observation is not a majority-vote oracle"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-control/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-control/enumerated.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-control/not-enumerated.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/schema-syntax/xml-namespace-attributes/space-control",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/xml-namespace-attributes/space-control",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#Wildcards",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#NCName",
+          "https://www.w3.org/2001/xml.xsd"
+        ],
+        "conditions": [
+          "Every XSD element of the document, and the annotation payload, carries xml:space default or preserve, preserve only where no element-only content follows, so the schema is accepted."
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/xml-namespace-attributes/space-control/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "clause": "the schema for schemas, which admits xml:space on every element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:space as an NCName enumeration of default and preserve; this observation is not a majority-vote oracle"
+        }
+      },
+      "instances": [
+        {
+          "testName": "enumerated",
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/space-control/enumerated.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+            "clause": "the schema for schemas, which admits xml:space on every element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:space as an NCName enumeration of default and preserve; this observation is not a majority-vote oracle"
+          }
+        },
+        {
+          "testName": "not-enumerated",
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/space-control/not-enumerated.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+            "clause": "the schema for schemas, which admits xml:space on every element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:space as an NCName enumeration of default and preserve; this observation is not a majority-vote oracle"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/space-control/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/space-control/enumerated.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/space-control/not-enumerated.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/schema-syntax/xml-namespace-attributes/space-preserve-element-only-content",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/xml-namespace-attributes/space-preserve-element-only-content",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#Wildcards",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#NCName",
+          "https://www.w3.org/2001/xml.xsd",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type"
+        ],
+        "conditions": [
+          "xml:space=\"preserve\" on xs:schema and xs:element, whose element-only content holds white space between children. White space is admitted in element-only content whatever xml:space says, so the schema is accepted."
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/xml-namespace-attributes/space-preserve-element-only-content/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "clause": "the schema for schemas, which admits xml:space on every element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:space as an NCName enumeration of default and preserve; this observation is not a majority-vote oracle"
+        },
+        "differences": {
+          "dotnet": {
+            "record": "I-060"
+          }
+        }
+      },
+      "instances": [
+        {
+          "testName": "enumerated",
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/space-preserve-element-only-content/enumerated.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+            "clause": "the schema for schemas, which admits xml:space on every element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:space as an NCName enumeration of default and preserve; this observation is not a majority-vote oracle"
+          }
+        },
+        {
+          "testName": "not-enumerated",
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/space-preserve-element-only-content/not-enumerated.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+            "clause": "the schema for schemas, which admits xml:space on every element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:space as an NCName enumeration of default and preserve; this observation is not a majority-vote oracle"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/space-preserve-element-only-content/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/space-preserve-element-only-content/enumerated.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/space-preserve-element-only-content/not-enumerated.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/schema-syntax/xml-namespace-attributes/lang-collapsed",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/xml-namespace-attributes/lang-collapsed",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#Wildcards",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#language",
+          "https://www.w3.org/2001/xml.xsd"
+        ],
+        "conditions": [
+          "xml:lang written with surrounding white space on xs:schema and xs:element. xs:language has whiteSpace collapse, so the values are en and en-US and the schema is accepted."
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-collapsed/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "clause": "the schema for schemas, which declares xml:lang on xs:schema and xs:documentation and admits it on every other element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:lang as xs:language; this observation is not a majority-vote oracle"
+        }
+      },
+      "instances": [
+        {
+          "testName": "enumerated",
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-collapsed/enumerated.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+            "clause": "the schema for schemas, which declares xml:lang on xs:schema and xs:documentation and admits it on every other element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:lang as xs:language; this observation is not a majority-vote oracle"
+          }
+        },
+        {
+          "testName": "not-enumerated",
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-collapsed/not-enumerated.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+            "clause": "the schema for schemas, which declares xml:lang on xs:schema and xs:documentation and admits it on every other element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:lang as xs:language; this observation is not a majority-vote oracle"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-collapsed/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-collapsed/enumerated.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-collapsed/not-enumerated.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/schema-syntax/xml-namespace-attributes/lang-single-letter-primary-subtag",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/xml-namespace-attributes/lang-single-letter-primary-subtag",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#Wildcards",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#language",
+          "https://www.w3.org/2001/xml.xsd"
+        ],
+        "conditions": [
+          "xml:lang values i-klingon and x-private-1 have a one-letter primary subtag and a digit in a later subtag, both within the xs:language pattern, so the schema is accepted."
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-single-letter-primary-subtag/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "clause": "the schema for schemas, which declares xml:lang on xs:schema and xs:documentation and admits it on every other element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:lang as xs:language; this observation is not a majority-vote oracle"
+        }
+      },
+      "instances": [
+        {
+          "testName": "enumerated",
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-single-letter-primary-subtag/enumerated.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+            "clause": "the schema for schemas, which declares xml:lang on xs:schema and xs:documentation and admits it on every other element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:lang as xs:language; this observation is not a majority-vote oracle"
+          }
+        },
+        {
+          "testName": "not-enumerated",
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-single-letter-primary-subtag/not-enumerated.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+            "clause": "the schema for schemas, which declares xml:lang on xs:schema and xs:documentation and admits it on every other element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:lang as xs:language; this observation is not a majority-vote oracle"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-single-letter-primary-subtag/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-single-letter-primary-subtag/enumerated.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-single-letter-primary-subtag/not-enumerated.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/schema-syntax/xml-namespace-attributes/space-collapsed",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/xml-namespace-attributes/space-collapsed",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#Wildcards",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#NCName",
+          "https://www.w3.org/2001/xml.xsd"
+        ],
+        "conditions": [
+          "xml:space written with surrounding white space. NCName has whiteSpace collapse, so the values are default and preserve and the schema is accepted."
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/xml-namespace-attributes/space-collapsed/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "clause": "the schema for schemas, which admits xml:space on every element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:space as an NCName enumeration of default and preserve; this observation is not a majority-vote oracle"
+        }
+      },
+      "instances": [
+        {
+          "testName": "enumerated",
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/space-collapsed/enumerated.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+            "clause": "the schema for schemas, which admits xml:space on every element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:space as an NCName enumeration of default and preserve; this observation is not a majority-vote oracle"
+          }
+        },
+        {
+          "testName": "not-enumerated",
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/space-collapsed/not-enumerated.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+            "clause": "the schema for schemas, which admits xml:space on every element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:space as an NCName enumeration of default and preserve; this observation is not a majority-vote oracle"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/space-collapsed/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/space-collapsed/enumerated.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/space-collapsed/not-enumerated.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/schema-syntax/xml-namespace-attributes/payload-lang-not-language",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/xml-namespace-attributes/payload-lang-not-language",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#Wildcards",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#language",
+          "https://www.w3.org/2001/xml.xsd",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-assess-elt"
+        ],
+        "conditions": [
+          "A foreign element inside xs:documentation carries xml:lang=\"not a lang!\". The payload is admitted by a lax element wildcard without a declaration, so its attributes are not assessed and the schema is accepted."
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/xml-namespace-attributes/payload-lang-not-language/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "docs/spec/INTERPRETATIONS.md#i-060--xml-namespace-attributes-on-schema-documents",
+          "clause": "I-060: annotation payload is admitted by a lax element wildcard and has no declaration, so its attributes are not assessed"
+        },
+        "differences": {
+          "xmlschema": {
+            "record": "I-060"
+          }
+        }
+      },
+      "instances": [
+        {
+          "testName": "enumerated",
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/payload-lang-not-language/enumerated.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-060--xml-namespace-attributes-on-schema-documents",
+            "clause": "I-060: annotation payload is admitted by a lax element wildcard and has no declaration, so its attributes are not assessed"
+          }
+        },
+        {
+          "testName": "not-enumerated",
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/payload-lang-not-language/not-enumerated.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-060--xml-namespace-attributes-on-schema-documents",
+            "clause": "I-060: annotation payload is admitted by a lax element wildcard and has no declaration, so its attributes are not assessed"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/payload-lang-not-language/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/payload-lang-not-language/enumerated.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/payload-lang-not-language/not-enumerated.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/schema-syntax/xml-namespace-attributes/payload-space-not-value",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/xml-namespace-attributes/payload-space-not-value",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#Wildcards",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#NCName",
+          "https://www.w3.org/2001/xml.xsd",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-assess-elt"
+        ],
+        "conditions": [
+          "A foreign element inside xs:documentation carries xml:space=\"maybe\". The payload is admitted by a lax element wildcard without a declaration, so its attributes are not assessed and the schema is accepted."
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/xml-namespace-attributes/payload-space-not-value/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "docs/spec/INTERPRETATIONS.md#i-060--xml-namespace-attributes-on-schema-documents",
+          "clause": "I-060: annotation payload is admitted by a lax element wildcard and has no declaration, so its attributes are not assessed"
+        },
+        "differences": {
+          "dotnet": {
+            "record": "I-060"
+          },
+          "xmlschema": {
+            "record": "I-060"
+          }
+        }
+      },
+      "instances": [
+        {
+          "testName": "enumerated",
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/payload-space-not-value/enumerated.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-060--xml-namespace-attributes-on-schema-documents",
+            "clause": "I-060: annotation payload is admitted by a lax element wildcard and has no declaration, so its attributes are not assessed"
+          }
+        },
+        {
+          "testName": "not-enumerated",
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/payload-space-not-value/not-enumerated.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-060--xml-namespace-attributes-on-schema-documents",
+            "clause": "I-060: annotation payload is admitted by a lax element wildcard and has no declaration, so its attributes are not assessed"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/payload-space-not-value/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/payload-space-not-value/enumerated.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/payload-space-not-value/not-enumerated.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/schema-syntax/xml-namespace-attributes/undeclared-xml-attribute",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/xml-namespace-attributes/undeclared-xml-attribute",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#Wildcards",
+          "https://www.w3.org/2001/xml.xsd"
+        ],
+        "conditions": [
+          "xs:element carries xml:other, which the XML namespace schema does not declare, so the lax ##other wildcard skips it and the schema is accepted."
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/xml-namespace-attributes/undeclared-xml-attribute/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "docs/spec/INTERPRETATIONS.md#i-060--xml-namespace-attributes-on-schema-documents",
+          "clause": "I-060: an attribute of the XML namespace that the imported XML namespace schema does not declare is skipped by the lax ##other wildcard"
+        }
+      },
+      "instances": [
+        {
+          "testName": "enumerated",
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/undeclared-xml-attribute/enumerated.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-060--xml-namespace-attributes-on-schema-documents",
+            "clause": "I-060: an attribute of the XML namespace that the imported XML namespace schema does not declare is skipped by the lax ##other wildcard"
+          }
+        },
+        {
+          "testName": "not-enumerated",
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/undeclared-xml-attribute/not-enumerated.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-060--xml-namespace-attributes-on-schema-documents",
+            "clause": "I-060: an attribute of the XML namespace that the imported XML namespace schema does not declare is skipped by the lax ##other wildcard"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/undeclared-xml-attribute/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/undeclared-xml-attribute/enumerated.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/undeclared-xml-attribute/not-enumerated.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/schema-syntax/xml-namespace-attributes/xml-id-not-ncname",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/xml-namespace-attributes/xml-id-not-ncname",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#Wildcards",
+          "https://www.w3.org/2001/xml.xsd"
+        ],
+        "conditions": [
+          "xs:element carries xml:id=\"1bad\". The XML namespace schema the XSD 1.0 schema for schemas imports declares no xml:id, so the lax ##other wildcard skips it and the schema is accepted."
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/xml-namespace-attributes/xml-id-not-ncname/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "docs/spec/INTERPRETATIONS.md#i-060--xml-namespace-attributes-on-schema-documents",
+          "clause": "I-060: an attribute of the XML namespace that the imported XML namespace schema does not declare is skipped by the lax ##other wildcard"
+        },
+        "differences": {
+          "xmlschema": {
+            "record": "I-060"
+          }
+        }
+      },
+      "instances": [
+        {
+          "testName": "enumerated",
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/xml-id-not-ncname/enumerated.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-060--xml-namespace-attributes-on-schema-documents",
+            "clause": "I-060: an attribute of the XML namespace that the imported XML namespace schema does not declare is skipped by the lax ##other wildcard"
+          }
+        },
+        {
+          "testName": "not-enumerated",
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/xml-id-not-ncname/not-enumerated.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "docs/spec/INTERPRETATIONS.md#i-060--xml-namespace-attributes-on-schema-documents",
+            "clause": "I-060: an attribute of the XML namespace that the imported XML namespace schema does not declare is skipped by the lax ##other wildcard"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/xml-id-not-ncname/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/xml-id-not-ncname/enumerated.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/xml-id-not-ncname/not-enumerated.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/schema-syntax/xml-namespace-attributes/lang-not-language-on-schema",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/xml-namespace-attributes/lang-not-language-on-schema",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#Wildcards",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#language",
+          "https://www.w3.org/2001/xml.xsd"
+        ],
+        "conditions": [
+          "xs:schema carries xml:lang=\"not a lang!\", which is not an xs:language, and the schema has no other violation, so it is rejected with schema.invalid_attribute."
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-not-language-on-schema/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.invalid_attribute",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "clause": "the schema for schemas, which declares xml:lang on xs:schema and xs:documentation and admits it on every other element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:lang as xs:language; this observation is not a majority-vote oracle"
+        },
+        "differences": {
+          "dotnet": {
+            "record": "I-060"
+          },
+          "libxml2": {
+            "record": "I-060"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-not-language-on-schema/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/schema-syntax/xml-namespace-attributes/lang-not-language-on-annotation",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/xml-namespace-attributes/lang-not-language-on-annotation",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#Wildcards",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#language",
+          "https://www.w3.org/2001/xml.xsd"
+        ],
+        "conditions": [
+          "xs:annotation carries xml:lang=\"not a lang!\", which is not an xs:language, and the schema has no other violation, so it is rejected with schema.invalid_attribute."
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-not-language-on-annotation/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.invalid_attribute",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "clause": "the schema for schemas, which declares xml:lang on xs:schema and xs:documentation and admits it on every other element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:lang as xs:language; this observation is not a majority-vote oracle"
+        },
+        "differences": {
+          "dotnet": {
+            "record": "I-060"
+          },
+          "libxml2": {
+            "record": "I-060"
+          },
+          "xerces": {
+            "record": "I-060"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-not-language-on-annotation/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/schema-syntax/xml-namespace-attributes/lang-not-language-on-appinfo",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/xml-namespace-attributes/lang-not-language-on-appinfo",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#Wildcards",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#language",
+          "https://www.w3.org/2001/xml.xsd"
+        ],
+        "conditions": [
+          "xs:appinfo carries xml:lang=\"not a lang!\", which is not an xs:language, and the schema has no other violation, so it is rejected with schema.invalid_attribute."
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-not-language-on-appinfo/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.invalid_attribute",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "clause": "the schema for schemas, which declares xml:lang on xs:schema and xs:documentation and admits it on every other element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:lang as xs:language; this observation is not a majority-vote oracle"
+        },
+        "differences": {
+          "dotnet": {
+            "record": "I-060"
+          },
+          "libxml2": {
+            "record": "I-060"
+          },
+          "xerces": {
+            "record": "I-060"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-not-language-on-appinfo/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/schema-syntax/xml-namespace-attributes/lang-not-language-on-documentation",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/xml-namespace-attributes/lang-not-language-on-documentation",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#Wildcards",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#language",
+          "https://www.w3.org/2001/xml.xsd"
+        ],
+        "conditions": [
+          "xs:documentation carries xml:lang=\"not a lang!\", which is not an xs:language, and the schema has no other violation, so it is rejected with schema.invalid_attribute."
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-not-language-on-documentation/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.invalid_attribute",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "clause": "the schema for schemas, which declares xml:lang on xs:schema and xs:documentation and admits it on every other element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:lang as xs:language; this observation is not a majority-vote oracle"
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-not-language-on-documentation/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/schema-syntax/xml-namespace-attributes/lang-not-language-on-element",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/xml-namespace-attributes/lang-not-language-on-element",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#Wildcards",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#language",
+          "https://www.w3.org/2001/xml.xsd"
+        ],
+        "conditions": [
+          "xs:element carries xml:lang=\"not a lang!\", which is not an xs:language, and the schema has no other violation, so it is rejected with schema.invalid_attribute."
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-not-language-on-element/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.invalid_attribute",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "clause": "the schema for schemas, which declares xml:lang on xs:schema and xs:documentation and admits it on every other element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:lang as xs:language; this observation is not a majority-vote oracle"
+        },
+        "differences": {
+          "dotnet": {
+            "record": "I-060"
+          },
+          "libxml2": {
+            "record": "I-060"
+          },
+          "xerces": {
+            "record": "I-060"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-not-language-on-element/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/schema-syntax/xml-namespace-attributes/lang-not-language-on-simpletype",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/xml-namespace-attributes/lang-not-language-on-simpletype",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#Wildcards",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#language",
+          "https://www.w3.org/2001/xml.xsd"
+        ],
+        "conditions": [
+          "xs:simpleType carries xml:lang=\"not a lang!\", which is not an xs:language, and the schema has no other violation, so it is rejected with schema.invalid_attribute."
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-not-language-on-simpletype/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.invalid_attribute",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "clause": "the schema for schemas, which declares xml:lang on xs:schema and xs:documentation and admits it on every other element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:lang as xs:language; this observation is not a majority-vote oracle"
+        },
+        "differences": {
+          "dotnet": {
+            "record": "I-060"
+          },
+          "libxml2": {
+            "record": "I-060"
+          },
+          "xerces": {
+            "record": "I-060"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-not-language-on-simpletype/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/schema-syntax/xml-namespace-attributes/lang-not-language-on-enumeration",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/xml-namespace-attributes/lang-not-language-on-enumeration",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#Wildcards",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#language",
+          "https://www.w3.org/2001/xml.xsd"
+        ],
+        "conditions": [
+          "xs:enumeration carries xml:lang=\"not a lang!\", which is not an xs:language, and the schema has no other violation, so it is rejected with schema.invalid_attribute."
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-not-language-on-enumeration/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.invalid_attribute",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "clause": "the schema for schemas, which declares xml:lang on xs:schema and xs:documentation and admits it on every other element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:lang as xs:language; this observation is not a majority-vote oracle"
+        },
+        "differences": {
+          "dotnet": {
+            "record": "I-060"
+          },
+          "libxml2": {
+            "record": "I-060"
+          },
+          "xerces": {
+            "record": "I-060"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-not-language-on-enumeration/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/schema-syntax/xml-namespace-attributes/space-not-value-on-schema",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/xml-namespace-attributes/space-not-value-on-schema",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#Wildcards",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#NCName",
+          "https://www.w3.org/2001/xml.xsd"
+        ],
+        "conditions": [
+          "xs:schema carries xml:space=\"maybe\", which is neither default nor preserve, and the schema has no other violation, so it is rejected with schema.invalid_attribute."
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/xml-namespace-attributes/space-not-value-on-schema/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.invalid_attribute",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "clause": "the schema for schemas, which admits xml:space on every element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:space as an NCName enumeration of default and preserve; this observation is not a majority-vote oracle"
+        },
+        "differences": {
+          "libxml2": {
+            "record": "I-060"
+          },
+          "xerces": {
+            "record": "I-060"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/space-not-value-on-schema/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/schema-syntax/xml-namespace-attributes/space-not-value-on-annotation",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/xml-namespace-attributes/space-not-value-on-annotation",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#Wildcards",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#NCName",
+          "https://www.w3.org/2001/xml.xsd"
+        ],
+        "conditions": [
+          "xs:annotation carries xml:space=\"maybe\", which is neither default nor preserve, and the schema has no other violation, so it is rejected with schema.invalid_attribute."
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/xml-namespace-attributes/space-not-value-on-annotation/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.invalid_attribute",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "clause": "the schema for schemas, which admits xml:space on every element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:space as an NCName enumeration of default and preserve; this observation is not a majority-vote oracle"
+        },
+        "differences": {
+          "libxml2": {
+            "record": "I-060"
+          },
+          "xerces": {
+            "record": "I-060"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/space-not-value-on-annotation/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/schema-syntax/xml-namespace-attributes/space-not-value-on-appinfo",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/xml-namespace-attributes/space-not-value-on-appinfo",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#Wildcards",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#NCName",
+          "https://www.w3.org/2001/xml.xsd"
+        ],
+        "conditions": [
+          "xs:appinfo carries xml:space=\"maybe\", which is neither default nor preserve, and the schema has no other violation, so it is rejected with schema.invalid_attribute."
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/xml-namespace-attributes/space-not-value-on-appinfo/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.invalid_attribute",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "clause": "the schema for schemas, which admits xml:space on every element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:space as an NCName enumeration of default and preserve; this observation is not a majority-vote oracle"
+        },
+        "differences": {
+          "libxml2": {
+            "record": "I-060"
+          },
+          "xerces": {
+            "record": "I-060"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/space-not-value-on-appinfo/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/schema-syntax/xml-namespace-attributes/space-not-value-on-documentation",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/xml-namespace-attributes/space-not-value-on-documentation",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#Wildcards",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#NCName",
+          "https://www.w3.org/2001/xml.xsd"
+        ],
+        "conditions": [
+          "xs:documentation carries xml:space=\"maybe\", which is neither default nor preserve, and the schema has no other violation, so it is rejected with schema.invalid_attribute."
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/xml-namespace-attributes/space-not-value-on-documentation/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.invalid_attribute",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "clause": "the schema for schemas, which admits xml:space on every element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:space as an NCName enumeration of default and preserve; this observation is not a majority-vote oracle"
+        },
+        "differences": {
+          "libxml2": {
+            "record": "I-060"
+          },
+          "xerces": {
+            "record": "I-060"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/space-not-value-on-documentation/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/schema-syntax/xml-namespace-attributes/space-not-value-on-element",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/xml-namespace-attributes/space-not-value-on-element",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#Wildcards",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#NCName",
+          "https://www.w3.org/2001/xml.xsd"
+        ],
+        "conditions": [
+          "xs:element carries xml:space=\"maybe\", which is neither default nor preserve, and the schema has no other violation, so it is rejected with schema.invalid_attribute."
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/xml-namespace-attributes/space-not-value-on-element/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.invalid_attribute",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "clause": "the schema for schemas, which admits xml:space on every element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:space as an NCName enumeration of default and preserve; this observation is not a majority-vote oracle"
+        },
+        "differences": {
+          "libxml2": {
+            "record": "I-060"
+          },
+          "xerces": {
+            "record": "I-060"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/space-not-value-on-element/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/schema-syntax/xml-namespace-attributes/space-not-value-on-simpletype",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/xml-namespace-attributes/space-not-value-on-simpletype",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#Wildcards",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#NCName",
+          "https://www.w3.org/2001/xml.xsd"
+        ],
+        "conditions": [
+          "xs:simpleType carries xml:space=\"maybe\", which is neither default nor preserve, and the schema has no other violation, so it is rejected with schema.invalid_attribute."
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/xml-namespace-attributes/space-not-value-on-simpletype/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.invalid_attribute",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "clause": "the schema for schemas, which admits xml:space on every element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:space as an NCName enumeration of default and preserve; this observation is not a majority-vote oracle"
+        },
+        "differences": {
+          "libxml2": {
+            "record": "I-060"
+          },
+          "xerces": {
+            "record": "I-060"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/space-not-value-on-simpletype/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/schema-syntax/xml-namespace-attributes/space-not-value-on-enumeration",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/xml-namespace-attributes/space-not-value-on-enumeration",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#Wildcards",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#NCName",
+          "https://www.w3.org/2001/xml.xsd"
+        ],
+        "conditions": [
+          "xs:enumeration carries xml:space=\"maybe\", which is neither default nor preserve, and the schema has no other violation, so it is rejected with schema.invalid_attribute."
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/xml-namespace-attributes/space-not-value-on-enumeration/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.invalid_attribute",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "clause": "the schema for schemas, which admits xml:space on every element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:space as an NCName enumeration of default and preserve; this observation is not a majority-vote oracle"
+        },
+        "differences": {
+          "libxml2": {
+            "record": "I-060"
+          },
+          "xerces": {
+            "record": "I-060"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/space-not-value-on-enumeration/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/schema-syntax/xml-namespace-attributes/lang-empty-on-schema",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/xml-namespace-attributes/lang-empty-on-schema",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#Wildcards",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#language",
+          "https://www.w3.org/2001/xml.xsd"
+        ],
+        "conditions": [
+          "xs:schema carries an empty xml:lang. xs:language has no empty value, and the dated XML namespace schema types xml:lang as xs:language, so the schema is rejected with schema.invalid_attribute."
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-empty-on-schema/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.invalid_attribute",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "clause": "the schema for schemas, which declares xml:lang on xs:schema and xs:documentation and admits it on every other element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:lang as xs:language; this observation is not a majority-vote oracle"
+        },
+        "differences": {
+          "dotnet": {
+            "record": "I-060"
+          },
+          "libxml2": {
+            "record": "I-060"
+          },
+          "xmlschema": {
+            "record": "I-060"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-empty-on-schema/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/schema-syntax/xml-namespace-attributes/lang-empty-on-element",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/xml-namespace-attributes/lang-empty-on-element",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#Wildcards",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#language",
+          "https://www.w3.org/2001/xml.xsd"
+        ],
+        "conditions": [
+          "xs:element carries an empty xml:lang. xs:language has no empty value, and the dated XML namespace schema types xml:lang as xs:language, so the schema is rejected with schema.invalid_attribute."
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-empty-on-element/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.invalid_attribute",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "clause": "the schema for schemas, which declares xml:lang on xs:schema and xs:documentation and admits it on every other element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:lang as xs:language; this observation is not a majority-vote oracle"
+        },
+        "differences": {
+          "dotnet": {
+            "record": "I-060"
+          },
+          "libxml2": {
+            "record": "I-060"
+          },
+          "xerces": {
+            "record": "I-060"
+          },
+          "xmlschema": {
+            "record": "I-060"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-empty-on-element/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/schema-syntax/xml-namespace-attributes/lang-subtag-too-long",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/xml-namespace-attributes/lang-subtag-too-long",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#Wildcards",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#language",
+          "https://www.w3.org/2001/xml.xsd"
+        ],
+        "conditions": [
+          "xml:lang=\"abcdefghi\" has a nine-letter subtag, over the eight the xs:language pattern allows, so the schema is rejected with schema.invalid_attribute."
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-subtag-too-long/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.invalid_attribute",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "clause": "the schema for schemas, which declares xml:lang on xs:schema and xs:documentation and admits it on every other element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:lang as xs:language; this observation is not a majority-vote oracle"
+        },
+        "differences": {
+          "dotnet": {
+            "record": "I-060"
+          },
+          "libxml2": {
+            "record": "I-060"
+          },
+          "xerces": {
+            "record": "I-060"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-subtag-too-long/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/schema-syntax/xml-namespace-attributes/lang-trailing-hyphen",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/xml-namespace-attributes/lang-trailing-hyphen",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#Wildcards",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#language",
+          "https://www.w3.org/2001/xml.xsd"
+        ],
+        "conditions": [
+          "xml:lang=\"en-\" ends with an empty subtag, which the xs:language pattern does not allow, so the schema is rejected with schema.invalid_attribute."
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-trailing-hyphen/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.invalid_attribute",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "clause": "the schema for schemas, which declares xml:lang on xs:schema and xs:documentation and admits it on every other element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:lang as xs:language; this observation is not a majority-vote oracle"
+        },
+        "differences": {
+          "dotnet": {
+            "record": "I-060"
+          },
+          "libxml2": {
+            "record": "I-060"
+          },
+          "xerces": {
+            "record": "I-060"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-trailing-hyphen/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/schema-syntax/xml-namespace-attributes/lang-digit-in-primary-subtag",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/xml-namespace-attributes/lang-digit-in-primary-subtag",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#Wildcards",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#language",
+          "https://www.w3.org/2001/xml.xsd"
+        ],
+        "conditions": [
+          "xml:lang=\"1en\" has a digit in its primary subtag, which the xs:language pattern allows only in later subtags, so the schema is rejected with schema.invalid_attribute."
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-digit-in-primary-subtag/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.invalid_attribute",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "clause": "the schema for schemas, which declares xml:lang on xs:schema and xs:documentation and admits it on every other element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:lang as xs:language; this observation is not a majority-vote oracle"
+        },
+        "differences": {
+          "dotnet": {
+            "record": "I-060"
+          },
+          "libxml2": {
+            "record": "I-060"
+          },
+          "xerces": {
+            "record": "I-060"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/lang-digit-in-primary-subtag/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/schema-syntax/xml-namespace-attributes/space-case-differs",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/xml-namespace-attributes/space-case-differs",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#Wildcards",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#NCName",
+          "https://www.w3.org/2001/xml.xsd"
+        ],
+        "conditions": [
+          "xml:space=\"Preserve\" differs from preserve in case, and the enumeration compares values exactly, so the schema is rejected with schema.invalid_attribute."
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/xml-namespace-attributes/space-case-differs/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.invalid_attribute",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "clause": "the schema for schemas, which admits xml:space on every element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:space as an NCName enumeration of default and preserve; this observation is not a majority-vote oracle"
+        },
+        "differences": {
+          "libxml2": {
+            "record": "I-060"
+          },
+          "xerces": {
+            "record": "I-060"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/space-case-differs/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/schema-syntax/xml-namespace-attributes/space-empty",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/schema-syntax/xml-namespace-attributes/space-empty",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#Wildcards",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#NCName",
+          "https://www.w3.org/2001/xml.xsd"
+        ],
+        "conditions": [
+          "xs:element carries an empty xml:space, which is not an NCName, so the schema is rejected with schema.invalid_attribute."
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/schema-syntax/xml-namespace-attributes/space-empty/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "errorCode": "schema.invalid_attribute",
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema",
+          "clause": "the schema for schemas, which admits xml:space on every element through a lax ##other attribute wildcard, and imports the XML namespace schema that types xml:space as an NCName enumeration of default and preserve; this observation is not a majority-vote oracle"
+        },
+        "differences": {
+          "libxml2": {
+            "record": "I-060"
+          },
+          "xerces": {
+            "record": "I-060"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/schema-syntax/xml-namespace-attributes/space-empty/schema.xsd",
+          "role": "principal"
+        }
+      ]
     }
   ]
 }
