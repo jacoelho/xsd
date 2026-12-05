@@ -194,21 +194,14 @@ func (c *compiler) completeComplexDefinition(id complexTypeID, use *schemaNode) 
 	return nil
 }
 
-func schemaComplexContentKind(attr optionalBool, defaultKind complexContentVariety) (complexContentVariety, error) {
-	var defaultMixed bool
-	switch defaultKind {
-	case contentElementOnly, contentEmpty:
-	case contentMixed:
-		defaultMixed = true
-	case contentSimple:
-		return contentElementOnly, xsderrors.InternalInvariant("complex content inherited a simple content kind", nil)
-	default:
-		return contentElementOnly, xsderrors.InternalInvariant("complex content inherited an unknown content kind", nil)
+// schemaComplexContentKind returns the content kind a mixed attribute names,
+// or the kind of inherited, element-only or mixed, when the attribute is
+// absent.
+func schemaComplexContentKind(mixed optionalBool, inherited complexContentVariety) complexContentVariety {
+	if mixed.or(inherited.Mixed()) {
+		return contentMixed
 	}
-	if attr.or(defaultMixed) {
-		return contentMixed, nil
-	}
-	return contentElementOnly, nil
+	return contentElementOnly
 }
 
 // explicitContentEmpty reports whether modelNode, the model group child of a
@@ -320,10 +313,7 @@ func (c *compiler) newComplexType(ctx *schemaSetDocument, n *schemaNode, name QN
 	if err != nil {
 		return complexTypeMetadata{}, err
 	}
-	contentKind, err := schemaComplexContentKind(source.Mixed, contentElementOnly)
-	if err != nil {
-		return complexTypeMetadata{}, withSchemaCompileLocation(n, err)
-	}
+	contentKind := schemaComplexContentKind(source.Mixed, contentElementOnly)
 	abstract := source.Abstract.Value
 	block := source.Block.or(ctx.doc.defaults.BlockDefault, complexTypeBlockDerivation().Allowed)
 	ct := complexTypeMetadata{
@@ -368,10 +358,7 @@ func (c *compiler) compileComplexContent(ctx *schemaSetDocument, owner complexTy
 	if err != nil {
 		return complexTypeMetadata{}, err
 	}
-	mixedKind, err := schemaComplexContentKind(mixedSource.Mixed, ct.ContentKind)
-	if err != nil {
-		return complexTypeMetadata{}, withSchemaCompileLocation(n, err)
-	}
+	mixedKind := schemaComplexContentKind(mixedSource.Mixed, ct.ContentKind)
 	return c.compileComplexContentDerivation(ctx, owner, source.node, source.kind, ct, mixedKind)
 }
 
