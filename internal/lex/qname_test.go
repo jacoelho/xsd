@@ -32,6 +32,13 @@ func TestSplitQName(t *testing.T) {
 			if name.Prefix != tt.prefix || name.Local != tt.local {
 				t.Fatalf("SplitQName(%q) = (%q, %q), want (%q, %q)", tt.in, name.Prefix, name.Local, tt.prefix, tt.local)
 			}
+			prefix, local, ok := SplitQNameParts([]byte(tt.in))
+			if ok != tt.ok {
+				t.Fatalf("SplitQNameParts(%q) ok = %v, want %v", tt.in, ok, tt.ok)
+			}
+			if ok && (string(prefix) != tt.prefix || string(local) != tt.local) {
+				t.Fatalf("SplitQNameParts(%q) = (%q, %q), want (%q, %q)", tt.in, prefix, local, tt.prefix, tt.local)
+			}
 		})
 	}
 }

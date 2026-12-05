@@ -1,7 +1,6 @@
 package xmlstream
 
 import (
-	"bytes"
 	"encoding/xml"
 	"errors"
 	"unicode/utf8"
@@ -216,7 +215,7 @@ names:
 // split returns the QName parts of name, a complete name the scan admitted.
 func (s *qnameScan) split(name []byte) (prefix, local []byte, valid bool) {
 	if s.high >= utf8.RuneSelf {
-		return splitUnicodeQName(name)
+		return lex.SplitQNameParts(name)
 	}
 	if s.colon == 0 {
 		return nil, name, true
@@ -225,22 +224,6 @@ func (s *qnameScan) split(name []byte) (prefix, local []byte, valid bool) {
 }
 
 var errInvalidQName = errors.New("invalid XML qualified name")
-
-// splitUnicodeQName splits and judges a name containing non-ASCII bytes,
-// rescanning for colons. It does not reuse qnameScan's colon index and
-// second-colon flag: in serialized A/B runs that showed no significant change
-// on ParserNameVocabulary/unicode or ParserEndTagNames/unicode.
-func splitUnicodeQName(name []byte) (prefix, local []byte, valid bool) {
-	colon := bytes.IndexByte(name, ':')
-	if colon < 0 {
-		return nil, name, lex.IsNCNameBytes(name)
-	}
-	if colon == 0 || colon == len(name)-1 || bytes.IndexByte(name[colon+1:], ':') >= 0 {
-		return nil, nil, false
-	}
-	prefix, local = name[:colon], name[colon+1:]
-	return prefix, local, lex.IsNCNameBytes(prefix) && lex.IsNCNameBytes(local)
-}
 
 func (p *parser) internQNameParts(prefix, local []byte) xml.Name {
 	if prefix == nil {
