@@ -2,6 +2,7 @@ package xmlstream
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 
 	"github.com/jacoelho/xsd/internal/lex"
@@ -15,6 +16,9 @@ const (
 	processingInstructionAtDocumentStart
 )
 
+// readPI reads a processing instruction after its '<?'. Its target ends at
+// '?' or whitespace, and the reader fails at the first byte that can be in no
+// target, so a malformed target reads none of the markup after it.
 func (p *parser) readPI(dst *Token, position processingInstructionPosition, line, col int) (bool, error) {
 	p.nameBuf = p.nameBuf[:0]
 	for {
@@ -22,11 +26,13 @@ func (p *parser) readPI(dst *Token, position processingInstructionPosition, line
 		if err != nil {
 			return false, streamSyntaxError("unexpected EOF in processing instruction", err)
 		}
-		if b == '?' {
+		switch {
+		case b == '?':
 			return p.finishPIWithoutContent(dst, position, line, col)
-		}
-		if lex.IsXMLWhitespaceByte(b) {
+		case lex.IsXMLWhitespaceByte(b):
 			return p.finishPIAfterWhitespace(dst, position, line, col, b)
+		case !continuesName(b):
+			return false, errInvalidPITarget
 		}
 		if err := p.appendTokenByte(&p.nameBuf, b); err != nil {
 			return false, err
@@ -86,7 +92,7 @@ func (p *parser) finishPIWithContent(dst *Token, position processingInstructionP
 func (p *parser) validatePITarget(position processingInstructionPosition) (bool, error) {
 	// Namespaces in XML §7: PI targets contain no colon.
 	if !lex.IsNCNameBytes(p.nameBuf) {
-		return false, fmt.Errorf("invalid processing instruction target")
+		return false, errInvalidPITarget
 	}
 	if bytes.EqualFold(p.nameBuf, xmlPITarget) {
 		if position != processingInstructionAtDocumentStart || !bytes.Equal(p.nameBuf, xmlPITarget) {
@@ -98,6 +104,8 @@ func (p *parser) validatePITarget(position processingInstructionPosition) (bool,
 }
 
 var xmlPITarget = []byte(vocab.XMLPrefix)
+
+var errInvalidPITarget = errors.New("invalid processing instruction target")
 
 // scanPIContent reads the content of a processing instruction that is not
 // the XML declaration, through its closing delimiter.
