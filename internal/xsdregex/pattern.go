@@ -202,14 +202,14 @@ type MatchOptions struct {
 	MaxWork uint64
 }
 
-// MatchStringWithScratch matches complete valid UTF-8 XML text using
+// MatchString matches complete valid UTF-8 XML text using
 // caller-owned bounded scratch, which must not be nil. Scratch is not safe for
 // concurrent use by multiple goroutines.
 //
 // work is the number of units consumed, at most options.MaxWork, and is
 // meaningful only when err is nil. Equal inputs report equal work. Every
 // matcher pays one unit per input byte before it decodes or grows scratch.
-func (p *Pattern) MatchStringWithScratch(input string, options MatchOptions, scratch *Scratch) (matched bool, work uint64, err error) {
+func (p *Pattern) MatchString(input string, options MatchOptions, scratch *Scratch) (matched bool, work uint64, err error) {
 	budget, err := admitMatch(options, uint64(len(input)))
 	if err != nil {
 		return false, 0, err
@@ -227,10 +227,10 @@ func (p *Pattern) MatchStringWithScratch(input string, options MatchOptions, scr
 	return matched, budget.work, err
 }
 
-// MatchBytesWithScratch matches validated XML bytes using caller-owned bounded
+// MatchBytes matches validated XML bytes using caller-owned bounded
 // scratch, which must not be nil. Callers must validate the byte stream before
-// matching. work has the meaning documented on MatchStringWithScratch.
-func (p *Pattern) MatchBytesWithScratch(input []byte, options MatchOptions, scratch *Scratch) (matched bool, work uint64, err error) {
+// matching. work has the meaning documented on MatchString.
+func (p *Pattern) MatchBytes(input []byte, options MatchOptions, scratch *Scratch) (matched bool, work uint64, err error) {
 	budget, err := admitMatch(options, uint64(len(input)))
 	if err != nil {
 		return false, 0, err

@@ -35,11 +35,10 @@ const maxRepeat = math.MaxUint64
 // the fixed category, block and name catalogs are package-level; no
 // process-wide cache retains compiled patterns or per-compile sets.
 type parser struct {
-	simpleSets   map[rune]rangeSet
-	seenRanges   map[*runeRange]struct{}
-	categorySets categorySetCache
-	source       []rune
-	limits       compileLimits
+	escapeSets map[escapeKey]rangeSet
+	seenRanges map[*runeRange]struct{}
+	source     []rune
+	limits     compileLimits
 	// sets holds what is left of limits.setSteps.
 	sets  buildBudget
 	pos   int
@@ -313,20 +312,18 @@ func (p *parser) parseEscape() (rangeSet, bool, error) {
 	if r == 'p' || r == 'P' {
 		return p.parseCategoryEscape(r)
 	}
-	if set, ok := p.simpleSets[r]; ok {
-		return set, false, nil
-	}
 	if literal, ok := singleCharEscape(r); ok {
 		return singletonSet(literal), true, nil
+	}
+	key := escapeKey{kind: r}
+	if set, ok := p.escapeSets[key]; ok {
+		return set, false, nil
 	}
 	set, err := p.multiCharEscape(r)
 	if err != nil {
 		return rangeSet{}, false, err
 	}
-	if p.simpleSets == nil {
-		p.simpleSets = make(map[rune]rangeSet, simpleSetCacheCapacity)
-	}
-	p.simpleSets[r] = set
+	p.storeEscapeSet(key, set)
 	return set, false, nil
 }
 
@@ -396,7 +393,8 @@ func (p *parser) parseCategoryEscape(kind rune) (rangeSet, bool, error) {
 	}
 	name := string(p.source[start:p.pos])
 	p.pos++
-	if set, ok := p.categorySets.lookup(kind, name); ok {
+	key := escapeKey{kind: kind, name: name}
+	if set, ok := p.escapeSets[key]; ok {
 		return set, false, nil
 	}
 	set, ok := namedCategorySet(name)
@@ -412,7 +410,7 @@ func (p *parser) parseCategoryEscape(kind rune) (rangeSet, bool, error) {
 	if set, err = p.charged(intersectSets(set, xmlCharacters, &p.sets)); err != nil {
 		return rangeSet{}, false, err
 	}
-	p.categorySets.store(kind, name, set)
+	p.storeEscapeSet(key, set)
 	return set, false, nil
 }
 
@@ -425,43 +423,28 @@ func namedCategorySet(name string) (rangeSet, bool) {
 	return set, ok
 }
 
-const simpleSetCacheCapacity = 10 // d, D, s, S, w, W, i, I, c, and C.
-
-type categoryCacheKey struct {
+// escapeKey names the set of one multi-character escape: its letter, and for
+// a category escape (p or P) the category or block name.
+type escapeKey struct {
 	name string
 	kind rune
 }
 
-type categorySetCache struct {
-	values map[categoryCacheKey]rangeSet
-}
-
-func (c *categorySetCache) lookup(kind rune, name string) (rangeSet, bool) {
-	if c.values == nil {
-		return rangeSet{}, false
+// storeEscapeSet keeps set for the rest of the parse. The map grows with the
+// distinct escapes the pattern names, at most escapeSetCapacity.
+func (p *parser) storeEscapeSet(key escapeKey, set rangeSet) {
+	if p.escapeSets == nil {
+		p.escapeSets = make(map[escapeKey]rangeSet)
 	}
-	set, ok := c.values[categoryCacheKey{kind: kind, name: name}]
-	return set, ok
-}
-
-func (c *categorySetCache) store(kind rune, name string, set rangeSet) {
-	if c.values == nil {
-		c.values = make(map[categoryCacheKey]rangeSet, categorySetCacheCapacity())
-	}
-	c.values[categoryCacheKey{kind: kind, name: name}] = set
-}
-
-// categorySetCacheCapacity is the number of keys the category cache can hold:
-// namedCategorySet accepts only the closed category and block catalogs, each
-// cached under both the p and the P polarity.
-func categorySetCacheCapacity() int {
-	return 2 * (len(generalCategories) + len(xsdBlocks))
+	p.escapeSets[key] = set
 }
 
 // escapeSetCapacity is the most distinct sets the multi-character escapes of
-// one parse name: every key of its two caches.
+// one parse name: the ten shorthand escapes d, D, s, S, w, W, i, I, c and C,
+// and each name of the closed category and block catalogs under both the p
+// and the P polarity.
 func escapeSetCapacity() int {
-	return simpleSetCacheCapacity + categorySetCacheCapacity()
+	return 10 + 2*(len(generalCategories)+len(xsdBlocks))
 }
 
 func (p *parser) parseClass() (rangeSet, error) {

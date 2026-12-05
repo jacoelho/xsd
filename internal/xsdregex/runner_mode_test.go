@@ -97,11 +97,11 @@ func TestMatchRunnerModes(t *testing.T) {
 			for _, in := range tt.inputs {
 				options := MatchOptions{MaxWork: 1 << 40}
 				for label, scratch := range map[string]*Scratch{"fresh": new(Scratch), "reused": &reused} {
-					got, work, err := p.MatchStringWithScratch(in.text, options, scratch)
+					got, work, err := p.MatchString(in.text, options, scratch)
 					if err != nil || got != in.want || work != in.work {
 						t.Errorf("string %.20q (len %d) %s scratch = %v, %d, %v; want %v, %d", in.text, len(in.text), label, got, work, err, in.want, in.work)
 					}
-					got, work, err = p.MatchBytesWithScratch([]byte(in.text), options, scratch)
+					got, work, err = p.MatchBytes([]byte(in.text), options, scratch)
 					if err != nil || got != in.want || work != in.work {
 						t.Errorf("bytes %.20q (len %d) %s scratch = %v, %d, %v; want %v, %d", in.text, len(in.text), label, got, work, err, in.want, in.work)
 					}

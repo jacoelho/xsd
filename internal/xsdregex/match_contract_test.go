@@ -45,9 +45,9 @@ func TestBitsetMatchWorkAccounting(t *testing.T) {
 				var matched bool
 				var err error
 				if raw {
-					matched, _, err = pattern.MatchBytesWithScratch([]byte(test.input), test.options, &scratch)
+					matched, _, err = pattern.MatchBytes([]byte(test.input), test.options, &scratch)
 				} else {
-					matched, _, err = pattern.MatchStringWithScratch(test.input, test.options, &scratch)
+					matched, _, err = pattern.MatchString(test.input, test.options, &scratch)
 				}
 				if test.failure == "" {
 					if err != nil || matched != test.matched {
@@ -82,9 +82,9 @@ func TestBitsetMatchChargesOverlappingClosures(t *testing.T) {
 			var matched bool
 			var err error
 			if raw {
-				matched, _, err = pattern.MatchBytesWithScratch([]byte("a"), MatchOptions{MaxWork: work}, new(Scratch))
+				matched, _, err = pattern.MatchBytes([]byte("a"), MatchOptions{MaxWork: work}, new(Scratch))
 			} else {
-				matched, _, err = pattern.MatchStringWithScratch("a", MatchOptions{MaxWork: work}, new(Scratch))
+				matched, _, err = pattern.MatchString("a", MatchOptions{MaxWork: work}, new(Scratch))
 			}
 			if work == 7 {
 				assertMatchLimitError(t, err, matchWorkLimitError)
@@ -110,11 +110,11 @@ func TestPatternLanguageAndScratchReuse(t *testing.T) {
 			t.Run(test.source+"/"+label, func(t *testing.T) {
 				var reused Scratch
 				for _, scratch := range []*Scratch{new(Scratch), &reused, &reused} {
-					matched, _, err := pattern.MatchStringWithScratch(test.input, unlimitedWork, scratch)
+					matched, _, err := pattern.MatchString(test.input, unlimitedWork, scratch)
 					if err != nil || matched != test.matched {
 						t.Fatalf("%q %q string: %v, %v", test.source, test.input, matched, err)
 					}
-					matched, _, err = pattern.MatchBytesWithScratch([]byte(test.input), unlimitedWork, scratch)
+					matched, _, err = pattern.MatchBytes([]byte(test.input), unlimitedWork, scratch)
 					if err != nil || matched != test.matched {
 						t.Fatalf("%q %q bytes: %v, %v", test.source, test.input, matched, err)
 					}
@@ -136,11 +136,11 @@ func TestPatternConcurrentMatchesUseIndependentScratch(t *testing.T) {
 			t.Parallel()
 			var scratch Scratch
 			for range 20 {
-				matched, _, err := pattern.MatchStringWithScratch("aab", unlimitedWork, &scratch)
+				matched, _, err := pattern.MatchString("aab", unlimitedWork, &scratch)
 				if err != nil || !matched {
 					t.Fatalf("independent string match = %v, %v", matched, err)
 				}
-				matched, _, err = pattern.MatchBytesWithScratch([]byte("aab"), unlimitedWork, &scratch)
+				matched, _, err = pattern.MatchBytes([]byte("aab"), unlimitedWork, &scratch)
 				if err != nil || !matched {
 					t.Fatalf("independent bytes match = %v, %v", matched, err)
 				}
@@ -158,7 +158,7 @@ func TestCorruptedMachineIsAnInternalFailure(t *testing.T) {
 		t.Fatalf("runner = %s, want general", modeName(pattern))
 	}
 	pattern.states[pattern.start] = instruction{kind: instructionSplit, out: -1, out1: -1}
-	matched, _, err := pattern.MatchStringWithScratch("ab", unlimitedWork, &Scratch{})
+	matched, _, err := pattern.MatchString("ab", unlimitedWork, &Scratch{})
 	failure, ok := errors.AsType[*patternError](err)
 	if matched || !ok || failure.kind != errorInternal || !IsInternal(err) || IsLimit(err) {
 		t.Fatalf("corrupted machine error = %v, want an internal failure", err)

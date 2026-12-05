@@ -100,7 +100,7 @@ func (b *evaluationBudget) matchString(p *xsdregex.Pattern, lexical string, s *x
 		return false, err
 	}
 	grant := min(perRem, totRem)
-	matched, work, err := p.MatchStringWithScratch(lexical, xsdregex.MatchOptions{MaxWork: grant}, s)
+	matched, work, err := p.MatchString(lexical, xsdregex.MatchOptions{MaxWork: grant}, s)
 	return b.settle(matched, work, err, perRem, totRem, grant)
 }
 
@@ -110,7 +110,7 @@ func (b *evaluationBudget) matchBytes(p *xsdregex.Pattern, lexical []byte, s *xs
 		return false, err
 	}
 	grant := min(perRem, totRem)
-	matched, work, err := p.MatchBytesWithScratch(lexical, xsdregex.MatchOptions{MaxWork: grant}, s)
+	matched, work, err := p.MatchBytes(lexical, xsdregex.MatchOptions{MaxWork: grant}, s)
 	return b.settle(matched, work, err, perRem, totRem, grant)
 }
 

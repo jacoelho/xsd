@@ -343,7 +343,7 @@ type thread struct {
 // only after a match that failed. Marker growth and the clear in begin are
 // uncharged: the fixed per-pattern state bound caps them, and charging them
 // would make reported work depend on scratch history, which
-// MatchStringWithScratch rules out: equal inputs report equal work.
+// MatchString rules out: equal inputs report equal work.
 func (s *nfaScratch) prepare(pattern *Pattern) {
 	s.seen = sizeMarkers(s.seen, pattern.trackedSlots())
 	if pattern.counted != nil {

@@ -303,7 +303,7 @@ func TestCountedRepeatIsNotExpanded(t *testing.T) {
 	if got := pattern.RetainedBytes(); got > 1024 {
 		t.Fatalf("huge exact repeat retains %d bytes, want at most 1024", got)
 	}
-	if matched, _, err := pattern.MatchStringWithScratch("aaa", MatchOptions{MaxWork: 1 << 20}, new(Scratch)); err != nil || matched {
+	if matched, _, err := pattern.MatchString("aaa", MatchOptions{MaxWork: 1 << 20}, new(Scratch)); err != nil || matched {
 		t.Fatalf("huge exact repeat matched three characters = %t, %v", matched, err)
 	}
 	if _, err := Compile(`a{18446744073709551616}`); !IsLimit(err) {
@@ -520,11 +520,11 @@ func TestSurrogateBlockEscapesAreExcluded(t *testing.T) {
 
 func TestMatchLimits(t *testing.T) {
 	t.Parallel()
-	if _, _, err := mustCompile(t, `abc`).MatchStringWithScratch("abc", MatchOptions{MaxWork: 2}, new(Scratch)); !IsLimit(err) {
+	if _, _, err := mustCompile(t, `abc`).MatchString("abc", MatchOptions{MaxWork: 2}, new(Scratch)); !IsLimit(err) {
 		t.Fatalf("literal work limit error = %v, want limit", err)
 	}
 	for label, p := range compilations(t, `(a|aa)*b`) {
-		if _, _, err := p.MatchStringWithScratch(strings.Repeat("a", 2_000)+"b", MatchOptions{MaxWork: 10}, new(Scratch)); !IsLimit(err) {
+		if _, _, err := p.MatchString(strings.Repeat("a", 2_000)+"b", MatchOptions{MaxWork: 10}, new(Scratch)); !IsLimit(err) {
 			t.Fatalf("%s: bounded match error = %v, want limit", label, err)
 		}
 	}
@@ -564,8 +564,8 @@ func TestParserCachesRepeatedSetEscapes(t *testing.T) {
 	if !sharesRangeStorage(root.children[2].set, root.children[3].set) {
 		t.Fatal("repeated shorthand escapes did not share immutable ranges")
 	}
-	if len(p.categorySets.values) != 1 || len(p.simpleSets) != 1 {
-		t.Fatalf("cache entries = categories %d, shorthands %d; want one each", len(p.categorySets.values), len(p.simpleSets))
+	if len(p.escapeSets) != 2 {
+		t.Fatalf("escape cache entries = %d, want one category and one shorthand", len(p.escapeSets))
 	}
 }
 
@@ -608,8 +608,8 @@ func TestParserCategoryCacheCoversClosedVocabulary(t *testing.T) {
 	if !sharesRangeStorage(root.children[firstPositiveL].set, root.children[len(names)+2].set) {
 		t.Fatal("positive category cache evicted a valid key")
 	}
-	if len(p.categorySets.values) != len(names)+1 {
-		t.Fatalf("category cache entries = %d, want %d", len(p.categorySets.values), len(names)+1)
+	if len(p.escapeSets) != len(names)+1 {
+		t.Fatalf("escape cache entries = %d, want %d", len(p.escapeSets), len(names)+1)
 	}
 }
 
@@ -621,7 +621,7 @@ func TestMatchLimitsBoundScratchAndAdversarialClosure(t *testing.T) {
 	t.Parallel()
 	p := mustCompileWithoutDFA(t, `(a|aa)*b`)
 	var scratch Scratch
-	if _, _, err := p.MatchStringWithScratch("", MatchOptions{MaxWork: 1}, &scratch); !IsLimit(err) {
+	if _, _, err := p.MatchString("", MatchOptions{MaxWork: 1}, &scratch); !IsLimit(err) {
 		t.Fatalf("initial closure with tiny work budget = %v, want limit", err)
 	}
 }
@@ -643,7 +643,7 @@ func TestCountedMatchAfterScratchResetIgnoresEarlierMatches(t *testing.T) {
 		if i != 0 {
 			scratch.Reset(4096)
 		}
-		matched, _, err := p.MatchStringWithScratch(input, unlimitedWork, &scratch)
+		matched, _, err := p.MatchString(input, unlimitedWork, &scratch)
 		if err != nil || !matched {
 			t.Fatalf("input %d match = %t, %v; want true, nil", i+1, matched, err)
 		}
@@ -670,7 +670,7 @@ func TestShortLinearMatchesDoNotAllocate(t *testing.T) {
 			var err error
 			allocations := testing.AllocsPerRun(100, func() {
 				var scratch Scratch
-				matched, _, err = pattern.MatchStringWithScratch(input, unlimitedWork, &scratch)
+				matched, _, err = pattern.MatchString(input, unlimitedWork, &scratch)
 			})
 			if err != nil || matched != want {
 				t.Fatalf("string match = %t, %v; want %t, nil", matched, err, want)
@@ -680,7 +680,7 @@ func TestShortLinearMatchesDoNotAllocate(t *testing.T) {
 			}
 			allocations = testing.AllocsPerRun(100, func() {
 				var scratch Scratch
-				matched, _, err = pattern.MatchBytesWithScratch(raw, unlimitedWork, &scratch)
+				matched, _, err = pattern.MatchBytes(raw, unlimitedWork, &scratch)
 			})
 			if err != nil || matched != want {
 				t.Fatalf("byte match = %t, %v; want %t, nil", matched, err, want)

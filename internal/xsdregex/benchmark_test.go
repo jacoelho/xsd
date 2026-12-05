@@ -41,7 +41,7 @@ func BenchmarkSimplePatternVariableSmallString(b *testing.B) {
 	var scratch Scratch
 	b.ReportAllocs()
 	for b.Loop() {
-		matched, _, err := pattern.MatchStringWithScratch(input, unlimitedWork, &scratch)
+		matched, _, err := pattern.MatchString(input, unlimitedWork, &scratch)
 		if err != nil {
 			b.Fatal(err)
 		}
@@ -57,7 +57,7 @@ func BenchmarkSimplePatternVariableSmallBytes(b *testing.B) {
 	var scratch Scratch
 	b.ReportAllocs()
 	for b.Loop() {
-		matched, _, err := pattern.MatchBytesWithScratch(input, unlimitedWork, &scratch)
+		matched, _, err := pattern.MatchBytes(input, unlimitedWork, &scratch)
 		if err != nil {
 			b.Fatal(err)
 		}
@@ -92,7 +92,7 @@ func benchmarkPattern(b *testing.B, source string) *Pattern {
 
 func matchBenchmarkStringScratch(b *testing.B, pattern *Pattern, input string, scratch *Scratch) {
 	b.Helper()
-	matched, _, err := pattern.MatchStringWithScratch(input, unlimitedWork, scratch)
+	matched, _, err := pattern.MatchString(input, unlimitedWork, scratch)
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func matchBenchmarkStringScratch(b *testing.B, pattern *Pattern, input string, s
 	b.ReportAllocs()
 	b.ResetTimer()
 	for b.Loop() {
-		matched, _, err := pattern.MatchStringWithScratch(input, unlimitedWork, scratch)
+		matched, _, err := pattern.MatchString(input, unlimitedWork, scratch)
 		if err != nil {
 			b.Fatal(err)
 		}
@@ -114,7 +114,7 @@ func matchBenchmarkStringScratch(b *testing.B, pattern *Pattern, input string, s
 
 func matchBenchmarkBytesScratch(b *testing.B, pattern *Pattern, input []byte, scratch *Scratch) {
 	b.Helper()
-	matched, _, err := pattern.MatchBytesWithScratch(input, unlimitedWork, scratch)
+	matched, _, err := pattern.MatchBytes(input, unlimitedWork, scratch)
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -124,7 +124,7 @@ func matchBenchmarkBytesScratch(b *testing.B, pattern *Pattern, input []byte, sc
 	b.ReportAllocs()
 	b.ResetTimer()
 	for b.Loop() {
-		matched, _, err := pattern.MatchBytesWithScratch(input, unlimitedWork, scratch)
+		matched, _, err := pattern.MatchBytes(input, unlimitedWork, scratch)
 		if err != nil {
 			b.Fatal(err)
 		}

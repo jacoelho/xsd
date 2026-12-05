@@ -17,10 +17,10 @@ type matcherFunc func(*Pattern, string, MatchOptions, *Scratch) (bool, uint64, e
 func matchers() map[string]matcherFunc {
 	return map[string]matcherFunc{
 		"string": func(p *Pattern, input string, options MatchOptions, scratch *Scratch) (bool, uint64, error) {
-			return p.MatchStringWithScratch(input, options, scratch)
+			return p.MatchString(input, options, scratch)
 		},
 		"bytes": func(p *Pattern, input string, options MatchOptions, scratch *Scratch) (bool, uint64, error) {
-			return p.MatchBytesWithScratch([]byte(input), options, scratch)
+			return p.MatchBytes([]byte(input), options, scratch)
 		},
 	}
 }
@@ -188,7 +188,7 @@ func TestCountedRepeatWorkGrowsLinearlyWithBoundUnlessMinimumIsLarge(t *testing.
 			if pattern.mode != modeGeneral {
 				t.Fatalf("%s: runner %s, want general", source, modeName(pattern))
 			}
-			matched, work, err := pattern.MatchStringWithScratch(strings.Repeat(c.unit, bound), unlimitedWork, new(Scratch))
+			matched, work, err := pattern.MatchString(strings.Repeat(c.unit, bound), unlimitedWork, new(Scratch))
 			if err != nil || !matched {
 				t.Fatalf("%s: matched=%v err=%v", source, matched, err)
 			}

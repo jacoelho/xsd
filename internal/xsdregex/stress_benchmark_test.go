@@ -108,7 +108,7 @@ func BenchmarkPatternStress(b *testing.B) {
 				b.ReportAllocs()
 				var work uint64
 				for b.Loop() {
-					matched, used, err := pattern.MatchBytesWithScratch(input, unlimitedWork, &scratch)
+					matched, used, err := pattern.MatchBytes(input, unlimitedWork, &scratch)
 					if err != nil {
 						b.Fatal(err)
 					}
