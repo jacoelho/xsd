@@ -34,7 +34,7 @@ type schemaTextPosition struct {
 }
 
 func (n *schemaNode) schemaLocation() (path string, line int, column int) {
-	if n == nil || n.doc == nil {
+	if n == nil {
 		return "", 0, 0
 	}
 	return n.doc.name, n.line, n.column
@@ -46,9 +46,6 @@ func (n *schemaNode) HasNonWhitespaceText() bool {
 
 // textLocation locates n's first character that is not XML whitespace.
 func (n *schemaNode) textLocation() (path string, line int, column int) {
-	if n.doc == nil {
-		return "", 0, 0
-	}
 	return n.doc.name, n.text.line, n.text.column
 }
 
