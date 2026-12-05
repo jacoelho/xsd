@@ -56,7 +56,7 @@ func (c *linearCollector) visitConcat(children []*node) bool {
 }
 
 func (c *linearCollector) visitRepeat(current *node) bool {
-	if len(current.children) != 1 || current.children[0] == nil || current.children[0].kind != nodeSet {
+	if current.children[0].kind != nodeSet {
 		return false
 	}
 	c.atoms = append(c.atoms, linearAtom{

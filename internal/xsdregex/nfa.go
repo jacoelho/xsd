@@ -292,21 +292,18 @@ func (c *nfaCompiler) compileAlt(children []*node) (fragment, error) {
 }
 
 func (c *nfaCompiler) compileRepeat(current *node) (fragment, error) {
-	child := current.children
-	if len(child) != 1 || child[0] == nil {
-		return fragment{}, &patternError{kind: errorInternal, offset: -1, what: "invalid repeat node"}
-	}
+	child := current.children[0]
 	if bounds, ok := c.counted[current]; ok {
-		return c.compileCounter(bounds, child[0])
+		return c.compileCounter(bounds, child)
 	}
-	result, err := c.compileRequired(child[0], current.min)
+	result, err := c.compileRequired(child, current.min)
 	if err != nil {
 		return fragment{}, err
 	}
 	if current.unbounded {
-		return c.compileUnboundedRepeat(result, child[0])
+		return c.compileUnboundedRepeat(result, child)
 	}
-	return c.compileOptionalRepeats(result, child[0], current.max-current.min)
+	return c.compileOptionalRepeats(result, child, current.max-current.min)
 }
 
 func (c *nfaCompiler) compileRequired(child *node, minimum uint64) (fragment, error) {

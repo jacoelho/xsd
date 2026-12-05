@@ -17,7 +17,8 @@ const (
 )
 
 type node struct {
-	set       rangeSet
+	set rangeSet
+	// children holds exactly one node for a repeat, which only repeat builds.
 	children  []*node
 	min       uint64
 	max       uint64

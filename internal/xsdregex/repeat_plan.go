@@ -164,9 +164,6 @@ func (p *repeatPlan) visitAlt(children []*node, entry entryPosition) planCost {
 }
 
 func (p *repeatPlan) visitRepeat(current *node, entry entryPosition) planCost {
-	if len(current.children) != 1 || current.children[0] == nil {
-		return planCost{unrolled: 1, planned: 1}
-	}
 	child := current.children[0]
 	// Each unrolled copy of a fixed-length body starts at a fixed offset; a
 	// loop or a body of varying length is entered at many positions.
