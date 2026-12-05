@@ -8,6 +8,58 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
+// DerivationMask stores XSD block/final derivation set bits.
+type DerivationMask uint8
+
+const (
+	// DerivationExtension blocks or records derivation by extension.
+	DerivationExtension DerivationMask = 1 << iota
+	// DerivationRestriction blocks or records derivation by restriction.
+	DerivationRestriction
+	// DerivationSubstitution blocks element substitution.
+	DerivationSubstitution
+	// DerivationList blocks derivation by list.
+	DerivationList
+	// DerivationUnion blocks derivation by union.
+	DerivationUnion
+)
+
+const (
+	// derivationComplexMask is the derivation set allowed for complex-type block/final.
+	derivationComplexMask = DerivationExtension | DerivationRestriction
+	// derivationBlockDefaultMask is the derivation set allowed for schema blockDefault.
+	derivationBlockDefaultMask = DerivationExtension | DerivationRestriction | DerivationSubstitution
+	// derivationFinalDefaultMask is the derivation set allowed for schema finalDefault.
+	derivationFinalDefaultMask = DerivationExtension | DerivationRestriction | DerivationList | DerivationUnion
+	// derivationSimpleFinalMask is the derivation set allowed for simple-type final.
+	derivationSimpleFinalMask = DerivationRestriction | DerivationList | DerivationUnion
+)
+
+// validElementBlockMask reports whether mask is valid for an element block.
+func validElementBlockMask(mask DerivationMask) bool {
+	return mask&^derivationBlockDefaultMask == 0
+}
+
+// validElementFinalMask reports whether mask is valid for an element final.
+func validElementFinalMask(mask DerivationMask) bool {
+	return mask&^derivationComplexMask == 0
+}
+
+// validComplexBlockMask reports whether mask is valid for a complex-type block.
+func validComplexBlockMask(mask DerivationMask) bool {
+	return mask&^derivationComplexMask == 0
+}
+
+// validComplexFinalMask reports whether mask is valid for a complex-type final.
+func validComplexFinalMask(mask DerivationMask) bool {
+	return mask&^derivationComplexMask == 0
+}
+
+// validSimpleFinalMask reports whether mask is valid for a simple-type final.
+func validSimpleFinalMask(mask DerivationMask) bool {
+	return mask&^derivationSimpleFinalMask == 0
+}
+
 const derivationAll = "#all"
 
 // parseDerivationSet parses an XSD block/final derivation set and returns

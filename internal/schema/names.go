@@ -10,6 +10,27 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
+// namespaceID indexes a namespace URI in a runtime name table.
+type namespaceID uint32
+
+// localNameID indexes a local name in a runtime name table.
+type localNameID uint32
+
+// QName identifies an expanded XML name through runtime name-table IDs.
+type QName struct {
+	namespace namespaceID
+	local     localNameID
+}
+
+// noQName returns the absent QName: the sentinel of runtime identity paths and
+// the name of an anonymous type, which interns no name.
+func noQName() QName {
+	return QName{namespace: namespaceID(invalidID), local: localNameID(invalidID)}
+}
+
+// emptyNamespaceID is the name-table ID for the empty namespace URI.
+const emptyNamespaceID namespaceID = 0
+
 var (
 	// errNameLimit reports that the configured total name limit was exceeded.
 	errNameLimit = xsderrors.New(xsderrors.CodeSchemaLimit, "schema names exceed "+optionMaxSchemaNames, nil)

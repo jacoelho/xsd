@@ -8,6 +8,82 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
+// IdentityKind identifies identity-constraint table semantics.
+type IdentityKind uint8
+
+const (
+	// IdentityUnique records optional unique tuples.
+	IdentityUnique IdentityKind = iota
+	// IdentityKey records required key tuples.
+	IdentityKey
+	// IdentityKeyRef records key references resolved against another key.
+	IdentityKeyRef
+)
+
+// identityConstraintSpec is canonical construction metadata for an XSD identity constraint.
+type identityConstraintSpec struct {
+	Selector []identityPath
+	Fields   []identityField
+	Name     QName
+	Refer    IdentityConstraintID
+	Kind     IdentityKind
+	// Declarer is the element declaration whose source declares the
+	// constraint, or NoElement for one declared under an xs:element with
+	// minOccurs and maxOccurs 0, which maps to no declaration.
+	Declarer ElementID
+	// Detached marks a constraint whose declarer no instance element reaches,
+	// or that has none (detachUnreachableComponents). It is a component of the
+	// schema (Structures §3.11.2), but no instance element evaluates it.
+	Detached bool
+}
+
+// identityPath is one parsed selector XPath branch.
+type identityPath struct {
+	Steps      []identityStep
+	Descendant bool
+}
+
+// identityStep is one interned identity XPath name test, of an element step
+// or of the attribute a field path ends in. A QName test holds its name in
+// Name. The test * sets Wildcard and holds no name. The test prefix:* sets
+// Wildcard and NamespaceSet and holds the namespace in Name.Namespace, with no
+// local name.
+type identityStep struct {
+	Name         QName
+	Wildcard     bool
+	NamespaceSet bool
+}
+
+// noIdentityStep is the name test of a path that tests no attribute.
+func noIdentityStep() identityStep {
+	return identityStep{Name: noQName()}
+}
+
+// matches reports whether the name test admits name. A QName test holds an
+// interned name, so only a wildcard admits a name the schema does not know,
+// and prefix:* compares the namespace by its ID.
+func (s identityStep) matches(name RuntimeName) bool {
+	if !s.Wildcard {
+		return name.known && s.Name == name.name
+	}
+	return !s.NamespaceSet || s.Name.namespace == name.name.namespace
+}
+
+// identityField is one identity field with all parsed XPath alternatives.
+type identityField struct {
+	Paths []identityFieldPath
+}
+
+// identityFieldPath is one parsed field XPath branch. Attribute is the name
+// test of the attribute the branch ends in when Attr is set, and
+// noIdentityStep otherwise.
+type identityFieldPath struct {
+	Steps      []identityStep
+	Attribute  identityStep
+	Descendant bool
+	Attr       bool
+}
+
 // identityConstraintKindForLocal maps identity constraint element names to
 // runtime identity kinds.
 func identityConstraintKindForLocal(local string) (IdentityKind, error) {

@@ -5,50 +5,9 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-// schemaBuild is compiler-owned mutable schema state. publishSchema is the
-// only supported transition to an immutable validation Schema.
-type schemaBuild struct {
-	GlobalAttributes map[QName]AttributeID
-	GlobalElements   map[QName]ElementID
-	Notations        map[QName]struct{}
-	GlobalIdentities map[QName]IdentityConstraintID
-	GlobalTypes      map[QName]TypeID
-	// typeWork charges derivation traversals to the compiler's dependency
-	// budget while this mutable build is being compiled.
-	typeWork *workBudget
-	// valueBuilder owns canonical simple-type construction until publication.
-	// It is private compiler state and never escapes as a mutable object.
-	valueBuilder          *value.Builder
-	Substitutions         compileSubstitutionTable
-	Models                []contentModelNode
-	AttributeUseSets      []attributeUseSet
-	Wildcards             []wildcardComponent
-	CompiledContent       compiledContent
-	SimpleTypes           []simpleType
-	simpleTypeUnavailable []bool
-	Attributes            []attributeDecl
-	Elements              []elementDecl
-	Identities            []identityConstraintSpec
-	ComplexTypes          []complexTypeMetadata
-	// ReachableElements is parallel to Elements and reports whether an
-	// instance element can be assessed against each declaration
-	// (detachUnreachableComponents). Only reached declarations are published
-	// (publishedElements).
-	ReachableElements []bool
-	// ReachableSimpleTypes is parallel to the user simple types, the
-	// SimpleTypes from value.BuiltinTypeCount, and reports whether validation
-	// can read each one's value definition: a published holder names it, or
-	// it is the base, list item or union member of such a type
-	// (detachUnreachableComponents). Publication seals the value program
-	// keeping only these; builtins are always kept.
-	ReachableSimpleTypes []bool
-	Names                nameTable
-	// droppedSimpleTypes counts the simple types dropSimpleTypesFrom removed.
-	// newSchemaProgram charges one MaxContentModelAnalysisSteps step for each,
-	// as for a simple type it publishes, so removing a type changes no limit
-	// verdict.
-	droppedSimpleTypes int
-	AnyType            complexTypeID
+// Schema is sealed validation-ready schema state.
+type Schema struct {
+	program schemaProgram
 }
 
 // schemaProgram is the immutable validation representation produced by one
@@ -174,89 +133,4 @@ func (r complexTypeRead) textContent(fixed, constrained bool) ElementTextContent
 		fixed:       fixed,
 		constrained: constrained,
 	}
-}
-
-// Schema is sealed validation-ready schema state.
-type Schema struct {
-	program schemaProgram
-}
-
-func (rt *schemaBuild) spendTypeDerivationWork(steps int) error {
-	return rt.typeWork.spend(steps)
-}
-
-// SimpleTypeDerivation returns the derivation of the simple type id, and
-// false for a missing type, which derives from nothing. An id outside the
-// build, or a type the value builder has not completed, is a build defect.
-func (rt *schemaBuild) SimpleTypeDerivation(id SimpleTypeID) (simpleTypeDerivation, bool, error) {
-	st, ok := simpleTypeByID(rt.SimpleTypes, id)
-	if !ok {
-		return simpleTypeDerivation{}, false, errSimpleDerivationTypeInvalid
-	}
-	if st.Missing {
-		return simpleTypeDerivation{}, false, nil
-	}
-	derivation, err := valueSimpleTypeDerivation(rt.valueBuilder, id)
-	if err != nil {
-		return simpleTypeDerivation{}, false, err
-	}
-	return derivation, true, nil
-}
-
-// ComplexTypeDerivation returns compiler-owned complex-type derivation metadata.
-func (rt *schemaBuild) ComplexTypeDerivation(id complexTypeID) (complexTypeDerivation, bool) {
-	ct, ok := complexTypeByID(rt.ComplexTypes, id)
-	if !ok {
-		return complexTypeDerivation{}, false
-	}
-	return newComplexTypeDerivationForComplexType(*ct), true
-}
-
-// ElementName returns a compiler-owned element name by ID.
-func (rt *schemaBuild) ElementName(id ElementID) (QName, bool) {
-	decl, ok := elementDeclByID(rt.Elements, id)
-	if !ok {
-		return QName{}, false
-	}
-	return decl.Name, true
-}
-
-// ElementRestriction returns compiler-owned particle-restriction metadata.
-func (rt *schemaBuild) ElementRestriction(id ElementID) (particleRestrictionElement, bool) {
-	if !validElementID(id, len(rt.Elements)) {
-		return particleRestrictionElement{}, false
-	}
-	decl := rt.Elements[id]
-	return particleRestrictionElement{
-		Identities: borrowedIdentityConstraintIDs(decl.Identity),
-		Type:       decl.Type,
-		Block:      decl.Block,
-		Fixed:      decl.ValueConstraint.fixedConstraint(),
-		Scope:      decl.Scope,
-		Nillable:   decl.Nillable,
-	}, true
-}
-
-// elementTypeLabel names the type t of an element declaration in a
-// diagnostic: a global type by its name, the unavailable-type sentinel as
-// unavailable, and any other type, which has no name, by its kind.
-func (rt *schemaBuild) elementTypeLabel(t TypeID) (string, error) {
-	if !validTypeID(t, len(rt.SimpleTypes), len(rt.ComplexTypes)) {
-		return "", xsderrors.InternalInvariant("element type label references an invalid type", nil)
-	}
-	if id, simple := t.simpleID(); simple {
-		typ := rt.SimpleTypes[id]
-		switch {
-		case typ.Scope == declarationScopeGlobal:
-			return "type " + rt.Names.Format(typ.Name), nil
-		case typ.Missing:
-			return "unavailable type", nil
-		}
-		return "local simple type", nil
-	}
-	id, _ := t.complexID()
-	if typ := rt.ComplexTypes[id]; typ.Scope == declarationScopeGlobal {
-		return "type " + rt.Names.Format(typ.Name), nil
-	}
-	return "local complex type", nil
 }
