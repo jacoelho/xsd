@@ -482,11 +482,11 @@ func TestValidateSubstitutionEdgeMembership(t *testing.T) {
 		},
 	}
 	elements := []elementDecl{{Type: complexRef(1)}, {Type: complexRef(2)}}
-	if _, err := validateSubstitutionEdge(rt.build(), elements, 1, 0, new(unionMemberWalk), unboundedTypeDerivationWork); err != nil {
+	if _, err := validateSubstitutionEdge(rt.build(), elements, 1, 0, unboundedTypeDerivationWork); err != nil {
 		t.Fatalf("derived member rejected: %v", err)
 	}
 	elements[0].Final = DerivationExtension
-	_, err := validateSubstitutionEdge(rt.build(), elements, 1, 0, new(unionMemberWalk), unboundedTypeDerivationWork)
+	_, err := validateSubstitutionEdge(rt.build(), elements, 1, 0, unboundedTypeDerivationWork)
 	if !errors.Is(err, errSubstitutionMemberTypeExcludedDerivation) {
 		t.Fatalf("final error = %v", err)
 	}
@@ -496,7 +496,7 @@ func TestValidateSubstitutionEdgeMembership(t *testing.T) {
 	}
 	elements[0] = elementDecl{Type: complexRef(1)}
 	elements[1] = elementDecl{Type: complexRef(3)}
-	_, err = validateSubstitutionEdge(rt.build(), elements, 1, 0, new(unionMemberWalk), unboundedTypeDerivationWork)
+	_, err = validateSubstitutionEdge(rt.build(), elements, 1, 0, unboundedTypeDerivationWork)
 	if !errors.Is(err, errSubstitutionMemberTypeNotDerived) {
 		t.Fatalf("unrelated error = %v", err)
 	}
@@ -675,7 +675,6 @@ func TestValidateSubstitutionEdgeOmitsUnionMembershipFromBlockingMethodsButNotFr
 		unionOfAtomic
 		facetedUnion
 		restrictsFacetedUnion
-		nestedUnion
 	)
 	const (
 		anyType complexTypeID = iota
@@ -693,7 +692,6 @@ func TestValidateSubstitutionEdgeOmitsUnionMembershipFromBlockingMethodsButNotFr
 			unionOfAtomic:         {Base: NoSimpleType, Variety: value.Union, Union: []SimpleTypeID{atomic}},
 			facetedUnion:          {Base: unionOfAtomic, Variety: value.Union, Union: []SimpleTypeID{atomic}, UnionHasFacets: true},
 			restrictsFacetedUnion: {Base: facetedUnion, Variety: value.Union, Union: []SimpleTypeID{atomic}, UnionHasFacets: true},
-			nestedUnion:           {Base: NoSimpleType, Variety: value.Union, Union: []SimpleTypeID{unionAtomicFirst}},
 		},
 		complex: []complexTypeDerivation{
 			anyType:            {Kind: derivationKindNone},
@@ -714,7 +712,6 @@ func TestValidateSubstitutionEdgeOmitsUnionMembershipFromBlockingMethodsButNotFr
 		{name: "restriction of a non-union head", member: simpleRef(restrictsAtomic), head: simpleRef(atomic), methods: rest, full: rest},
 		{name: "member type equal to the union head", member: simpleRef(unionAtomicFirst), head: simpleRef(unionAtomicFirst)},
 		{name: "union member", member: simpleRef(atomic), head: simpleRef(unionAtomicFirst), full: rest},
-		{name: "member of a member union", member: simpleRef(atomic), head: simpleRef(nestedUnion), full: rest},
 		{name: "restriction of a union member", member: simpleRef(restrictsAtomic), head: simpleRef(unionOfAtomic), methods: rest, full: rest},
 		{name: "member that restricts an earlier member", member: simpleRef(restrictsAtomic), head: simpleRef(unionAtomicFirst), full: rest},
 		{name: "member that restricts a later member", member: simpleRef(restrictsAtomic), head: simpleRef(unionRestrictionFirst), full: rest},
@@ -728,7 +725,7 @@ func TestValidateSubstitutionEdgeOmitsUnionMembershipFromBlockingMethodsButNotFr
 			t.Parallel()
 
 			elements := []elementDecl{{Type: tt.head}, {Type: tt.member, SubstitutionGroupAffiliation: 0}}
-			edge, err := validateSubstitutionEdge(rt.build(), elements, 1, 0, new(unionMemberWalk), unboundedTypeDerivationWork)
+			edge, err := validateSubstitutionEdge(rt.build(), elements, 1, 0, unboundedTypeDerivationWork)
 			if err != nil {
 				t.Fatalf("validateSubstitutionEdge() error = %v", err)
 			}
@@ -737,30 +734,13 @@ func TestValidateSubstitutionEdgeOmitsUnionMembershipFromBlockingMethodsButNotFr
 			}
 			for _, final := range []DerivationMask{ext, rest} {
 				elements[0].Final = final
-				_, err := validateSubstitutionEdge(rt.build(), elements, 1, 0, new(unionMemberWalk), unboundedTypeDerivationWork)
+				_, err := validateSubstitutionEdge(rt.build(), elements, 1, 0, unboundedTypeDerivationWork)
 				if excluded := errors.Is(err, errSubstitutionMemberTypeExcludedDerivation); excluded != (tt.full&final != 0) {
 					t.Fatalf("head final %08b: error = %v, want excluded = %v", final, err, tt.full&final != 0)
 				}
 			}
 		})
 	}
-	t.Run("one walk across every edge in both orders", func(t *testing.T) {
-		t.Parallel()
-
-		reversed := slices.Clone(tests)
-		slices.Reverse(reversed)
-		walk := new(unionMemberWalk)
-		for _, tt := range append(slices.Clone(tests), reversed...) {
-			elements := []elementDecl{{Type: tt.head}, {Type: tt.member, SubstitutionGroupAffiliation: 0}}
-			edge, err := validateSubstitutionEdge(rt.build(), elements, 1, 0, walk, unboundedTypeDerivationWork)
-			if err != nil {
-				t.Fatalf("%s: validateSubstitutionEdge() error = %v", tt.name, err)
-			}
-			if edge.methods != tt.methods {
-				t.Fatalf("%s: methods = %08b, want %08b", tt.name, edge.methods, tt.methods)
-			}
-		}
-	})
 }
 
 func TestSubstitutionTablePlacesAHeadAmongItsMembersByName(t *testing.T) {

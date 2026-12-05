@@ -555,12 +555,11 @@ func validateSubstitutionEdges(
 	work func(int) error,
 ) ([]substitutionEdge, error) {
 	edges := make([]substitutionEdge, len(elements))
-	var memberWalk unionMemberWalk
 	for member, head := range affiliations {
 		if head == NoElement {
 			continue
 		}
-		edge, err := validateSubstitutionEdge(rt, elements, member, head, &memberWalk, work)
+		edge, err := validateSubstitutionEdge(rt, elements, member, head, work)
 		if err != nil {
 			return nil, err
 		}
@@ -574,14 +573,13 @@ func validateSubstitutionEdge(
 	elements []elementDecl,
 	member int,
 	head ElementID,
-	memberWalk *unionMemberWalk,
 	work func(int) error,
 ) (substitutionEdge, error) {
 	memberID, ok := elementIndexID(member)
 	if !ok {
 		return substitutionEdge{}, newBuildDefect("substitution member index exceeds element ID range")
 	}
-	derivation, ok, err := deriveSubstitution(rt, elements[member].Type, elements[head].Type, memberWalk, work)
+	derivation, ok, err := deriveSubstitution(rt, elements[member].Type, elements[head].Type, work)
 	if err != nil {
 		return substitutionEdge{}, err
 	}
