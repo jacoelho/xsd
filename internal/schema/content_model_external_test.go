@@ -1481,6 +1481,25 @@ func TestCompileOptionsNameAndOccurrenceLimits(t *testing.T) {
 	expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 }
 
+func TestContentModelStateLimitIgnoresBranchOrder(t *testing.T) {
+	var elements strings.Builder
+	for i := range 40 {
+		elements.WriteString(`<xs:element name="e` + strconv.Itoa(i) + `"/>`)
+	}
+	group := `<xs:sequence><xs:element name="x"/><xs:element name="y"/></xs:sequence>`
+	for name, branches := range map[string]string{
+		"elements first": elements.String() + group,
+		"group first":    group + elements.String(),
+	} {
+		t.Run(name, func(t *testing.T) {
+			doc := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r"><xs:complexType><xs:choice>` + branches + `</xs:choice></xs:complexType></xs:element></xs:schema>`
+			if _, err := schema.Compile(schema.Options{MaxContentModelStates: 16}, []source.Source{source.Bytes("schema.xsd", []byte(doc))}); err != nil {
+				t.Fatalf("Compile() error = %v", err)
+			}
+		})
+	}
+}
+
 func TestNestedChoiceModelGroup(t *testing.T) {
 	engine := mustCompile(t, `
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">

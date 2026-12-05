@@ -154,7 +154,7 @@ var attributeGroupDeclarationChildOrder = checkedChildOrder(childOrder{
 			DupMsg: "attributeGroup can contain at most one anyAttribute",
 		},
 	},
-	Label: attributeUseLabel,
+	Label: vocab.XSDElemAttributeGroup,
 })
 var attributeDeclarationChildOrder = checkedChildOrder(childOrder{
 	Rules: []childRule{
@@ -609,7 +609,7 @@ func complexContentDerivationOrder(derivation string) childOrder {
 				DupMsg: derivation + oneAnyAttributeSuffix,
 			},
 		},
-		Label: vocab.XSDElemComplexContent,
+		Label: vocab.XSDElemComplexContent + " " + derivation,
 	})
 }
 
