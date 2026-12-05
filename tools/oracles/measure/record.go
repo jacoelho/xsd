@@ -50,9 +50,9 @@ func providerVersions(results map[string]caseResult) (map[corpus.Provider]string
 
 // unmeasuredRows returns the existing rows of every measured case of inv not
 // in results, dropping rows of cases inv no longer holds or no longer measures.
-// The
-// profile they come from must name image digest and every version in versions.
-// It reads the tree without writing to it, so a refused run leaves it unchanged.
+// The profile they come from must name image digest and every version in
+// versions. It reads the tree without writing to it, so a refused run leaves it
+// unchanged.
 func unmeasuredRows(inv *corpus.Inventory, results map[string]caseResult, digest string, versions map[corpus.Provider]string) ([]corpus.Row, error) {
 	recorded, err := recordedObservations(inv)
 	if err != nil {
@@ -111,8 +111,9 @@ func recordedObservations(inv *corpus.Inventory) (fs.FS, error) {
 // write replaces every observation file with the rows of results and kept,
 // and the profile with profile unless it is nil. It renders every file before
 // writing any, so a row or profile that does not validate, or a measured case
-// whose rows break the measured-row rule, leaves the tree unchanged. It writes the profile last: after a failed write the earlier
-// profile remains, and its image digest refuses a partial run of a new image.
+// whose rows break the measured-row rule, leaves the tree unchanged. It writes
+// the profile last: after a failed write the earlier profile remains, and its
+// image digest refuses a partial run of a new image.
 func write(inv *corpus.Inventory, results map[string]caseResult, kept []corpus.Row, profile *corpus.Profile) error {
 	files, profileText, err := render(inv, results, kept, profile)
 	if err != nil {
@@ -127,41 +128,6 @@ func write(inv *corpus.Inventory, results map[string]caseResult, kept []corpus.R
 		return nil
 	}
 	return writeFile(filepath.Join("tests", filepath.FromSlash(corpus.ProfilePath)), profileText)
-}
-
-// rowsByFile groups rows by observation file, with an entry for every
-// observation file of inv.
-func rowsByFile(inv *corpus.Inventory, rows []corpus.Row) (map[string][]corpus.Row, error) {
-	byFile := make(map[string][]corpus.Row)
-	for _, name := range inv.ObservationPaths() {
-		byFile[name] = nil
-	}
-	for _, r := range rows {
-		name, err := corpus.ObservationPath(r.CaseID)
-		if err != nil {
-			return nil, err
-		}
-		byFile[name] = append(byFile[name], r)
-	}
-	return byFile, nil
-}
-
-// measuredRows returns the rows of results, which obey the measured-row rule
-// of corpus.Case.CheckCoverage.
-func measuredRows(inv *corpus.Inventory, results map[string]caseResult) ([]corpus.Row, error) {
-	var rows []corpus.Row
-	for i := range inv.Cases {
-		c := &inv.Cases[i]
-		res, measured := results[c.ID]
-		if !measured {
-			continue
-		}
-		if err := c.CheckCoverage(res.rows); err != nil {
-			return nil, err
-		}
-		rows = append(rows, res.rows...)
-	}
-	return rows, nil
 }
 
 // render returns the text of every observation file, keyed by path relative
@@ -187,6 +153,41 @@ func render(inv *corpus.Inventory, results map[string]caseResult, kept []corpus.
 		}
 	}
 	return files, profileText, nil
+}
+
+// measuredRows returns the rows of results, which obey the measured-row rule
+// of corpus.Case.CheckCoverage.
+func measuredRows(inv *corpus.Inventory, results map[string]caseResult) ([]corpus.Row, error) {
+	var rows []corpus.Row
+	for i := range inv.Cases {
+		c := &inv.Cases[i]
+		res, measured := results[c.ID]
+		if !measured {
+			continue
+		}
+		if err := c.CheckCoverage(res.rows); err != nil {
+			return nil, err
+		}
+		rows = append(rows, res.rows...)
+	}
+	return rows, nil
+}
+
+// rowsByFile groups rows by observation file, with an entry for every
+// observation file of inv.
+func rowsByFile(inv *corpus.Inventory, rows []corpus.Row) (map[string][]corpus.Row, error) {
+	byFile := make(map[string][]corpus.Row)
+	for _, name := range inv.ObservationPaths() {
+		byFile[name] = nil
+	}
+	for _, r := range rows {
+		name, err := corpus.ObservationPath(r.CaseID)
+		if err != nil {
+			return nil, err
+		}
+		byFile[name] = append(byFile[name], r)
+	}
+	return byFile, nil
 }
 
 func writeFile(name string, data []byte) error {
