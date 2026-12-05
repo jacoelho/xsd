@@ -36,7 +36,7 @@ func TestIdentityConstraintKindForLocal(t *testing.T) {
 
 func identityDeclarationFixture(t *testing.T) *compiler {
 	t.Helper()
-	names, err := newRuntimeNameTable(0)
+	names, err := newRuntimeNameTable()
 	if err != nil {
 		t.Fatal(err)
 	}

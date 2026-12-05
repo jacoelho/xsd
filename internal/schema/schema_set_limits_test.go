@@ -155,14 +155,18 @@ func TestExplicitSchemaSourceLimitPrecedesNameCheckAndOpening(t *testing.T) {
 	}
 }
 
-func TestBuiltinNameLimitPrecedesSourceOpening(t *testing.T) {
+func TestMaxSchemaNamesBelowTheBuiltinNamesIsRejectedBeforeSourceOpening(t *testing.T) {
 	t.Parallel()
 
-	_, err := Compile(Options{MaxSchemaNames: 1}, []source.Source{source.Opener("schema.xsd", func() (io.ReadCloser, error) {
-		return nil, errors.New("source was opened after fixed-name preflight failed")
+	least, err := BuiltinNameCountForTest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = Compile(Options{MaxSchemaNames: least - 1}, []source.Source{source.Opener("schema.xsd", func() (io.ReadCloser, error) {
+		return nil, errors.New("source was opened after MaxSchemaNames was rejected")
 	})})
-	if xerr, ok := errors.AsType[*xsderrors.Error](err); !ok || xerr.Code() != xsderrors.CodeSchemaLimit {
-		t.Fatalf("Compile() error = %v, want schema limit", err)
+	if xerr, ok := errors.AsType[*xsderrors.Error](err); !ok || xerr.Code() != xsderrors.CodeSchemaOption {
+		t.Fatalf("Compile() error = %v, want schema option", err)
 	}
 }
 

@@ -550,7 +550,11 @@ against every name, whichever component holds the keyref or the referenced
 constraint. Every component name takes its name ID in compilation order.
 `MaxSchemaNames` does not count anonymous types, which intern no name;
 `MaxSchemaInstantiatedNodes` bounds them, since each takes at least one source
-node occurrence of its own.
+node occurrence of its own. `newCompiler` seeds the built-in components under
+no name cap, then `nameTable.limitNames` rejects a positive `MaxSchemaNames`
+below the names they interned as `schema.option` before any source is opened,
+and otherwise caps the rest of compilation, so a `schema.limit` breach of the
+name table always happens while a schema document is compiled.
 
 Each rule has one owner: one function, called at the tag that decides it,
 whose product the tag's typed source record stores and compilation reads.

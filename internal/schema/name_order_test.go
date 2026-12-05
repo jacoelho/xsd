@@ -5,13 +5,12 @@ import (
 )
 
 func TestNameTableLimitStopsGrowthAfterFirstFailure(t *testing.T) {
-	seed, err := newRuntimeNameTable(0)
+	names, err := newRuntimeNameTable()
 	if err != nil {
-		t.Fatalf("NewNameTable() error = %v", err)
+		t.Fatalf("newRuntimeNameTable() error = %v", err)
 	}
-	names, err := newRuntimeNameTable(seed.NameCount() + 1)
-	if err != nil {
-		t.Fatalf("NewNameTable() with limit error = %v", err)
+	if err = names.limitNames(names.NameCount() + 1); err != nil {
+		t.Fatalf("limitNames() error = %v", err)
 	}
 	base := names.NameCount()
 	interner := newNameInterner(&names)
@@ -34,7 +33,7 @@ func TestNameTableLimitStopsGrowthAfterFirstFailure(t *testing.T) {
 func TestSortedQNamesOrdersByExpandedName(t *testing.T) {
 	t.Parallel()
 
-	names, err := newRuntimeNameTable(0)
+	names, err := newRuntimeNameTable()
 	if err != nil {
 		t.Fatalf("NewNameTable() error = %v", err)
 	}
