@@ -112,12 +112,12 @@ func measure(ctx context.Context, ids []string, jobs int, cacheDir string, again
 	if err != nil {
 		return err
 	}
-	inputs, err := readImageInputs(ctx, imageDir)
+	inputs, err := readImageInputs(ctx)
 	if err != nil {
 		return err
 	}
 	digest := imageDigest(inputs)
-	imageID, err := buildImage(ctx, imageDir, inputs)
+	imageID, err := buildImage(ctx, inputs)
 	if err != nil {
 		return err
 	}

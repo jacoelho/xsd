@@ -119,7 +119,9 @@ func (p *parser) readMarkupDeclarationPrefix() error {
 	return nil
 }
 
-func (p *parser) expectString(s string) error {
+// expectCDATAKeyword reads the "CDATA[" that follows "<![" in a CDATA section.
+func (p *parser) expectCDATAKeyword() error {
+	const s = "CDATA["
 	for i := range len(s) {
 		b, err := p.br.readByte()
 		if err != nil {

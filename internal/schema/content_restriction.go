@@ -269,10 +269,10 @@ func (v contentRestrictionValidator) validateSequenceRestrictsAll(base, derived 
 	if !occurrenceRangeSubset(derived.Occurs, base.Occurs) {
 		return contentRestrictionMismatch("sequence restriction occurrence is not subset of all")
 	}
-	return v.validateMappedGroupRestriction(base, derived, "sequence restriction particle is not subset of all", "sequence restriction omits required all particle")
+	return v.validateMappedGroupRestriction(base, derived)
 }
 
-func (v contentRestrictionValidator) validateMappedGroupRestriction(base, derived contentModelNode, particleMsg, omittedMsg string) error {
+func (v contentRestrictionValidator) validateMappedGroupRestriction(base, derived contentModelNode) error {
 	unmapped := newUnmappedParticles(len(base.Particles))
 	for _, derivedParticle := range derived.Particles {
 		before, found, err := v.findMappedGroupParticle(base.Particles, unmapped, derivedParticle)
@@ -280,11 +280,11 @@ func (v contentRestrictionValidator) validateMappedGroupRestriction(base, derive
 			return err
 		}
 		if !found {
-			return contentRestrictionMismatch(particleMsg)
+			return contentRestrictionMismatch("sequence restriction particle is not subset of all")
 		}
 		unmapped.removeAfter(before)
 	}
-	return v.validateUnmappedGroupParticles(base.Particles, unmapped, omittedMsg)
+	return v.validateUnmappedGroupParticles(base.Particles, unmapped)
 }
 
 // unmappedParticles lists, in base order, the indexes of the base particles
@@ -330,7 +330,6 @@ func (v contentRestrictionValidator) findMappedGroupParticle(
 func (v contentRestrictionValidator) validateUnmappedGroupParticles(
 	base []contentParticle,
 	unmapped unmappedParticles,
-	message string,
 ) error {
 	for i := unmapped[unmapped.head()]; i != unmapped.head(); i = unmapped[i] {
 		emptiable, err := v.analysis.ParticleEmptiable(base[i])
@@ -338,7 +337,7 @@ func (v contentRestrictionValidator) validateUnmappedGroupParticles(
 			return err
 		}
 		if !emptiable {
-			return contentRestrictionMismatch(message)
+			return contentRestrictionMismatch("sequence restriction omits required all particle")
 		}
 	}
 	return nil

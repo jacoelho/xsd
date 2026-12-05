@@ -221,24 +221,24 @@ func (s *session) reset() {
 	// Matcher storage sized by the schema's patterns stays; the bound applies
 	// to storage sized by a value.
 	s.valueScratch.Reset(maxRetainedSliceCap)
-	s.attributePresence.release(maxRetainedSliceCap)
+	s.attributePresence.release()
 	// Identity values point into the document-owned retained-path store.
 	// Clear them before resetting that store.
 	identity := s.doc.identity
 	identity.reset()
 	xmlDocument := s.doc.xmlDocument
-	xmlDocument.reset(maxRetainedSliceCap)
+	xmlDocument.reset()
 	s.doc = documentState{
 		xmlDocument: xmlDocument,
-		errors:      resetRetainedReferences(s.doc.errors, maxRetainedSliceCap),
+		errors:      resetRetainedReferences(s.doc.errors),
 		text:        resetRetainedBytes(s.doc.text),
 		allBits:     resetRetainedValues(s.doc.allBits, maxRetainedSliceCap),
 		identity:    identity,
 	}
 }
 
-func resetRetainedReferences[T any](s []T, maxRetainedCap int) []T {
-	if cap(s) > maxRetainedCap {
+func resetRetainedReferences[T any](s []T) []T {
+	if cap(s) > maxRetainedSliceCap {
 		return nil
 	}
 	clear(s)

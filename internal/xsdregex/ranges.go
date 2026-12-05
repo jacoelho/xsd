@@ -99,7 +99,7 @@ func (b *buildBudget) spend(steps int) bool {
 	return true
 }
 
-// unionMany, intersectSets, subtractSets and complementXML are the set algebra
+// unionMany, xmlCharactersOf, subtractSets and complementXML are the set algebra
 // of a parse. Each spends the ranges it reads before it reads them and reports
 // false, building nothing, when budget does not hold them. A union of K sets
 // spends each range once per level of its merge heap, 1 + bits.Len(K).
@@ -210,8 +210,10 @@ func siftDownRangeHeap(heap []rangeCursor, root int, sets []rangeSet) {
 	}
 }
 
-func intersectSets(a, b rangeSet, budget *buildBudget) (rangeSet, bool) {
-	if len(a.ranges) == 0 || len(b.ranges) == 0 {
+// xmlCharactersOf returns the XML characters of a.
+func xmlCharactersOf(a rangeSet, budget *buildBudget) (rangeSet, bool) {
+	b := xmlCharacters
+	if len(a.ranges) == 0 {
 		return rangeSet{}, true
 	}
 	if !budget.spend(len(a.ranges) + len(b.ranges)) {

@@ -72,6 +72,24 @@ func TestParseCommandOptionsRefusesAListenAddressWithPublish(t *testing.T) {
 	}
 }
 
+func TestParseCommandOptionsJoinsARefusalItCannotWrite(t *testing.T) {
+	t.Parallel()
+
+	writeErr := errors.New("write failed")
+	_, err := parseCommandOptions([]string{"-publish", "out", "-addr", defaultAddress}, failingWriter{err: writeErr})
+	if !errors.Is(err, writeErr) || !strings.Contains(err.Error(), "-addr") {
+		t.Fatalf("parseCommandOptions() error = %v, want the refusal joined with %v", err, writeErr)
+	}
+}
+
+type failingWriter struct {
+	err error
+}
+
+func (w failingWriter) Write([]byte) (int, error) {
+	return 0, w.err
+}
+
 func writeFiles(t *testing.T, dir string, files map[string]string) {
 	t.Helper()
 	for name, content := range files {

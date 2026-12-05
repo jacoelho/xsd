@@ -345,7 +345,7 @@ func singleCharEscape(r rune) (rune, bool) {
 func (p *parser) multiCharEscape(r rune) (rangeSet, error) {
 	switch r {
 	case 'd':
-		return p.charged(intersectSets(decimalDigits, xmlCharacters, &p.sets))
+		return p.charged(xmlCharactersOf(decimalDigits, &p.sets))
 	case 'D':
 		return p.charged(complementXML(decimalDigits, &p.sets))
 	case 's':
@@ -361,7 +361,7 @@ func (p *parser) multiCharEscape(r rune) (rangeSet, error) {
 	case 'I':
 		return p.charged(complementXML(xmlNameStartChars, &p.sets))
 	case 'c':
-		return p.charged(intersectSets(xmlNameChars, xmlCharacters, &p.sets))
+		return p.charged(xmlCharactersOf(xmlNameChars, &p.sets))
 	case 'C':
 		return p.charged(complementXML(xmlNameChars, &p.sets))
 	default:
@@ -407,7 +407,7 @@ func (p *parser) parseCategoryEscape(kind rune) (rangeSet, bool, error) {
 			return rangeSet{}, false, err
 		}
 	}
-	if set, err = p.charged(intersectSets(set, xmlCharacters, &p.sets)); err != nil {
+	if set, err = p.charged(xmlCharactersOf(set, &p.sets)); err != nil {
 		return rangeSet{}, false, err
 	}
 	p.storeEscapeSet(key, set)
@@ -516,7 +516,7 @@ func (p *parser) parseClassDash(polarity classPolarity, terms []classTerm) (clas
 	// I-011: an unescaped dash is a literal only as the first term of the
 	// positive group, its last term, or its last term before `-[`. It never
 	// starts a range, so `[--a]` is rejected rather than read as `-` to `a`.
-	if len(terms) != 0 && p.peek(1) != ']' && !p.dashBeforeSubtraction(1) {
+	if len(terms) != 0 && p.peek(1) != ']' && !p.dashBeforeSubtraction() {
 		return classBodyStep{}, p.syntax("unescaped dash must begin or end a character group")
 	}
 	p.pos++
@@ -567,9 +567,10 @@ func (p *parser) peek(offset int) rune {
 	return p.source[p.pos+offset]
 }
 
-// dashBeforeSubtraction reports whether the runes at offset spell `-[`.
-func (p *parser) dashBeforeSubtraction(offset int) bool {
-	return p.peek(offset) == '-' && p.peek(offset+1) == '['
+// dashBeforeSubtraction reports whether the runes after the current one spell
+// `-[`.
+func (p *parser) dashBeforeSubtraction() bool {
+	return p.peek(1) == '-' && p.peek(2) == '['
 }
 
 func (p *parser) parseClassTermAndRange(position classTermPosition) (classTerm, error) {
@@ -581,7 +582,7 @@ func (p *parser) parseClassTermAndRange(position classTermPosition) (classTerm, 
 	if term.kind != termChar || p.peek(0) != '-' {
 		return term, nil
 	}
-	if next := p.peek(1); next == 0 || next == ']' || next == '[' || p.dashBeforeSubtraction(1) {
+	if next := p.peek(1); next == 0 || next == ']' || next == '[' || p.dashBeforeSubtraction() {
 		return term, nil
 	}
 	p.pos++
@@ -701,7 +702,7 @@ func (p *parser) classTermsSet(terms []classTerm) (rangeSet, error) {
 	if err != nil {
 		return rangeSet{}, err
 	}
-	return p.charged(intersectSets(union, xmlCharacters, &p.sets))
+	return p.charged(xmlCharactersOf(union, &p.sets))
 }
 
 // classOperands lists the sets a class unites: the set of each escape once,

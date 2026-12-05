@@ -14,7 +14,7 @@ type byteText interface {
 // that Parse rejects.
 func HasScheme[T byteText](text T) bool {
 	separator := schemeSeparator(text, len(text))
-	return separator > 0 && validScheme(text, 0, separator)
+	return separator > 0 && validScheme(text, separator)
 }
 
 // analyze validates text as an RFC 2396 URI reference, as amended by RFC
@@ -106,7 +106,7 @@ type layout struct {
 
 func decompose[T byteText](text T) layout {
 	l := layout{fragmentStart: len(text)}
-	if i := indexByte(text, '#'); i >= 0 {
+	if i := indexByteRange(text, '#', 0, len(text)); i >= 0 {
 		l.fragmentStart, l.hasFragment = i, true
 	}
 	l.pathEnd = l.fragmentStart
@@ -169,7 +169,7 @@ func validLayout[T byteText](text T, l layout) bool {
 	if l.hasQuery && !validComponent(text, l.pathEnd+1, l.fragmentStart, &uricChars) {
 		return false
 	}
-	if l.hasScheme && !validScheme(text, 0, l.schemeEnd) {
+	if l.hasScheme && !validScheme(text, l.schemeEnd) {
 		return false
 	}
 	switch {
@@ -203,11 +203,11 @@ func validOpaque[T byteText](text T, start, end int) bool {
 	return b != '[' && b != ']' && validComponent(text, start, end, &uricChars)
 }
 
-func validScheme[T byteText](text T, start, end int) bool {
-	if start == end || !isAlpha(text[start]) {
+func validScheme[T byteText](text T, end int) bool {
+	if end == 0 || !isAlpha(text[0]) {
 		return false
 	}
-	for i := start + 1; i < end; i++ {
+	for i := 1; i < end; i++ {
 		b := text[i]
 		if !isAlpha(b) && !isDigit(b) && b != '+' && b != '-' && b != '.' {
 			return false
@@ -232,7 +232,7 @@ func validAuthority[T byteText](text T, start, end int) bool {
 }
 
 func validIPLiteralPrefix[T byteText](text T, start, left int) bool {
-	at := lastIndexByteRange(text, '@', start, left)
+	at := lastAtSign(text, start, left)
 	if at < 0 {
 		return left == start
 	}
@@ -428,10 +428,6 @@ func utf8SequenceLen[T byteText](text T, i int) int {
 	return width
 }
 
-func indexByte[T byteText](text T, want byte) int {
-	return indexByteRange(text, want, 0, len(text))
-}
-
 func indexByteRange[T byteText](text T, want byte, start, end int) int {
 	for i := start; i < end; i++ {
 		if text[i] == want {
@@ -441,9 +437,9 @@ func indexByteRange[T byteText](text T, want byte, start, end int) int {
 	return -1
 }
 
-func lastIndexByteRange[T byteText](text T, want byte, start, end int) int {
+func lastAtSign[T byteText](text T, start, end int) int {
 	for i := end - 1; i >= start; i-- {
-		if text[i] == want {
+		if text[i] == '@' {
 			return i
 		}
 	}

@@ -189,23 +189,16 @@ var requiredRuntimeNamespaces = []string{
 var requiredRuntimeNames = builtinXSIAttributeNames()
 
 // newRuntimeNameTable returns a runtime name table seeded with required XML
-// Schema namespaces and XSI attribute names.
+// Schema namespaces and XSI attribute names, with room for the local names of
+// the built-in types. The empty namespace takes emptyNamespaceID.
 func newRuntimeNameTable(maxNames int) (nameTable, error) {
-	return newBoundedNameTable(
-		maxNames,
-		requiredRuntimeNamespaces,
-		requiredRuntimeNames,
-		runtimeNameLocalCapacity(),
-	)
-}
-
-func newBoundedNameTable(maxNames int, requiredNamespaces []string, requiredNames []ExpandedName, localCap int) (nameTable, error) {
-	namespaceCap := max(1, len(requiredNamespaces))
-	localCap = max(localCap, len(requiredNames))
+	localCap := len(requiredRuntimeNames) +
+		int(builtinSchemaSimpleTypeCount) +
+		1 // xs:anyType
 	n := nameTable{
-		nsIndex:    make(map[string]namespaceID, namespaceCap),
+		nsIndex:    make(map[string]namespaceID, len(requiredRuntimeNamespaces)),
 		localIndex: make(map[string]localNameID, localCap),
-		namespaces: make([]string, 0, namespaceCap),
+		namespaces: make([]string, 0, len(requiredRuntimeNamespaces)),
 		locals:     make([]string, 0, localCap),
 		maxNames:   maxNames,
 	}
@@ -213,15 +206,12 @@ func newBoundedNameTable(maxNames int, requiredNamespaces []string, requiredName
 	if _, err := interner.InternNamespace(vocab.EmptyNamespaceURI); err != nil {
 		return nameTable{}, err
 	}
-	for _, uri := range requiredNamespaces {
-		if uri == vocab.EmptyNamespaceURI {
-			continue
-		}
+	for _, uri := range requiredRuntimeNamespaces {
 		if _, err := interner.InternNamespace(uri); err != nil {
 			return nameTable{}, err
 		}
 	}
-	for _, name := range requiredNames {
+	for _, name := range requiredRuntimeNames {
 		if _, err := interner.InternQName(name.Namespace, name.Local); err != nil {
 			return nameTable{}, err
 		}
@@ -229,19 +219,14 @@ func newBoundedNameTable(maxNames int, requiredNamespaces []string, requiredName
 	return n, nil
 }
 
-func runtimeNameLocalCapacity() int {
-	return len(requiredRuntimeNames) +
-		int(builtinSchemaSimpleTypeCount) +
-		1 // xs:anyType
-}
-
 // NameCount returns the total number of interned namespace URIs and local names.
 func (n *nameTable) NameCount() int {
 	return len(n.namespaces) + len(n.locals)
 }
 
-// Validate reports whether n is internally consistent and contains required names.
-func (n *nameTable) Validate(requiredNamespaces []string, requiredNames []ExpandedName) error {
+// Validate reports whether n is internally consistent and holds the required
+// runtime namespaces and names.
+func (n *nameTable) Validate() error {
 	if len(n.namespaces) == 0 || n.namespaces[emptyNamespaceID] != vocab.EmptyNamespaceURI {
 		return newBuildDefect("name table must reserve namespace zero for the empty namespace")
 	}
@@ -257,10 +242,10 @@ func (n *nameTable) Validate(requiredNamespaces []string, requiredNames []Expand
 	if err := n.validateLocalIndex(); err != nil {
 		return err
 	}
-	if err := n.validateRequiredNamespaces(requiredNamespaces); err != nil {
+	if err := n.validateRequiredNamespaces(); err != nil {
 		return err
 	}
-	return n.validateRequiredNames(requiredNames)
+	return n.validateRequiredNames()
 }
 
 func (n *nameTable) validateNamespaceIndex() error {
@@ -293,8 +278,8 @@ func (n *nameTable) validateLocalIndex() error {
 	return nil
 }
 
-func (n *nameTable) validateRequiredNamespaces(required []string) error {
-	for _, uri := range required {
+func (n *nameTable) validateRequiredNamespaces() error {
+	for _, uri := range requiredRuntimeNamespaces {
 		id, ok := n.LookupNamespace(uri)
 		if !ok || n.Namespace(id) != uri {
 			return newBuildDefect("name table is missing required namespace")
@@ -303,8 +288,8 @@ func (n *nameTable) validateRequiredNamespaces(required []string) error {
 	return nil
 }
 
-func (n *nameTable) validateRequiredNames(required []ExpandedName) error {
-	for _, name := range required {
+func (n *nameTable) validateRequiredNames() error {
+	for _, name := range requiredRuntimeNames {
 		q, ok := n.LookupQName(name.Namespace, name.Local)
 		if !ok || !n.ValidQName(q) {
 			return newBuildDefect("name table is missing required name")

@@ -159,7 +159,7 @@ func validateIdentityBuildOwnership(build *schemaBuild) error {
 }
 
 func validateNameTable(rt *publicationAudit) error {
-	if err := rt.build.Names.Validate(requiredRuntimeNamespaces, requiredRuntimeNames); err != nil {
+	if err := rt.build.Names.Validate(); err != nil {
 		return auditError("", err)
 	}
 	return nil

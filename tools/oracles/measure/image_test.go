@@ -19,7 +19,7 @@ func TestBuildContextHoldsExactlyTheInputsRelativeToTheContextRoot(t *testing.T)
 		{path: "tools/oracles/Dockerfile", data: []byte("FROM scratch\n")},
 		{path: "tools/oracles/libxml2/oracle.sh", data: []byte("#!/bin/sh\n")},
 	}
-	data, err := buildContext("tools/oracles", inputs)
+	data, err := buildContext(inputs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func TestProfileNamesTheImageInputsOfThisTree(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	inputs, err := readImageInputs(context.Background(), imageDir)
+	inputs, err := readImageInputs(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}

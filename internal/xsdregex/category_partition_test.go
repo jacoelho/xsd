@@ -23,16 +23,16 @@ func TestGeneralCategoriesPartitionTheXMLCharacters(t *testing.T) {
 	for class, members := range generalCategoryClasses {
 		sets := make([]rangeSet, len(members))
 		for i, member := range members {
-			sets[i] = mustSet(intersectSets(mustCategory(member), xmlCharacters, budget))
+			sets[i] = mustSet(xmlCharactersOf(mustCategory(member), budget))
 			for j := range i {
-				if shared := mustSet(intersectSets(sets[i], sets[j], budget)); len(shared.ranges) != 0 {
-					t.Errorf("\\p{%s} and \\p{%s} share %d ranges, the first at U+%04X", members[j], member, len(shared.ranges), shared.ranges[0].lo)
+				if rest := mustSet(subtractSets(sets[i], sets[j], budget)); !slices.Equal(rest.ranges, sets[i].ranges) {
+					t.Errorf("\\p{%s} and \\p{%s} share characters", members[j], member)
 				}
 			}
 		}
 		all = append(all, sets...)
 		union := mustSet(unionMany(sets, budget))
-		if got := mustSet(intersectSets(mustCategory(class), xmlCharacters, budget)); !slices.Equal(got.ranges, union.ranges) {
+		if got := mustSet(xmlCharactersOf(mustCategory(class), budget)); !slices.Equal(got.ranges, union.ranges) {
 			outside := mustSet(subtractSets(got, union, budget))
 			missing := mustSet(subtractSets(union, got, budget))
 			t.Errorf("\\p{%s} is not the union of its categories: %d ranges only in the class (first %s), %d only in the categories (first %s)",

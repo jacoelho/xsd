@@ -39,7 +39,7 @@ func (n *valueNamespace) equal(other *valueNamespace) bool {
 // which bounds the names at looks up.
 func (v Value) namedText() string {
 	if !v.facts.has(valueNamespacedAtom) {
-		return string(appendNamedText(nil, v.canonical, v.namespaces.at, literalTextBytes))
+		return string(appendNamedText(nil, v.canonical, v.namespaces.at))
 	}
 	if !v.facts.has(valueAtomCanonical) {
 		return ""
@@ -88,10 +88,10 @@ const listIdentityNamespaces = '\x1f'
 
 // appendNamedText appends text with every name written "{namespace}local",
 // text writing its QName and NOTATION values by reference, and stops once dst
-// holds limit bytes. namespace returns the name a number refers to.
-func appendNamedText(dst []byte, text string, namespace func(number uint32) string, limit int) []byte {
-	for len(dst) < limit && text != "" {
-		window := text[:min(len(text), limit-len(dst))]
+// holds literalTextBytes bytes. namespace returns the name a number refers to.
+func appendNamedText(dst []byte, text string, namespace func(number uint32) string) []byte {
+	for len(dst) < literalTextBytes && text != "" {
+		window := text[:min(len(text), literalTextBytes-len(dst))]
 		reference := strings.IndexByte(window, nameReference)
 		if reference < 0 {
 			return append(dst, window...)
@@ -101,7 +101,7 @@ func appendNamedText(dst []byte, text string, namespace func(number uint32) stri
 		number, text = readNameReference(text[reference+1:])
 		name := namespace(number)
 		dst = append(dst, '{')
-		dst = append(dst, name[:min(len(name), limit)]...)
+		dst = append(dst, name[:min(len(name), literalTextBytes)]...)
 		dst = append(dst, '}')
 	}
 	return dst
