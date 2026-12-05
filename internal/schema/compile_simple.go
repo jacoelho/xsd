@@ -143,7 +143,7 @@ func (c *compiler) compileRestriction(ctx *schemaSetDocument, n *schemaNode, nam
 }
 
 // restrictSimpleType derives a restriction step of baseID named name with the
-// facet children of parent. Errors are located at at.
+// facet children of parent. Errors are located at the node at.
 func (c *compiler) restrictSimpleType(parent, at *schemaNode, baseID SimpleTypeID, name QName) (simpleTypeDraft, error) {
 	if err := checkSimpleRestrictionBase(baseID); err != nil {
 		return simpleTypeDraft{}, withSchemaCompileLocation(at, err)

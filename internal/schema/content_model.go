@@ -6,7 +6,7 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-// modelKind identifies the runtime content-model shape.
+// modelKind identifies the compositor a content model declares.
 type modelKind uint8
 
 const (
@@ -90,9 +90,8 @@ type contentModelNode struct {
 // The walk to the models complex types reach (complexTypeReachableModels), the
 // walk to the components instances reach (detachUnreachableComponents) and the
 // publication table audit (validateContentModelTable) read particles only
-// through it; Element
-// Declarations Consistent and the per-root analyses charge each particle as
-// they visit it.
+// through it; Element Declarations Consistent and the per-root analyses
+// charge each particle as they visit it.
 func chargedParticles(work contentModelWork, model contentModelNode) ([]contentParticle, error) {
 	if err := work(1 + len(model.Particles)); err != nil {
 		return nil, err

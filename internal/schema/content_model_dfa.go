@@ -313,8 +313,8 @@ func decodeUint32LE(s string) uint32 {
 	return uint32(s[0]) | uint32(s[1])<<8 | uint32(s[2])<<16 | uint32(s[3])<<24
 }
 
-// appendRow keeps only the two fields a deterministic row sets, a third of
-// compiledModelRow, until the table's length is known.
+// appendRow keeps only the two fields a deterministic row sets, half of
+// compiledModelRow on a 64-bit build, until the table's length is known.
 func (c *deterministicModelCompilation) appendRow(row compiledModelRow) {
 	c.rows = appendDoubling(c.rows, dfaDeterministicRow{Edges: row.Edges, Accept: row.Accept})
 }

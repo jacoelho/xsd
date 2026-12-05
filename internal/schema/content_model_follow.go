@@ -215,6 +215,7 @@ func (s *followSegments) at(i uint32) followSegment {
 // chargeNormalization charges normalizing the follow set of every position:
 // one step per position with a follow set, and for each the steps
 // spendDFAEntries charges for its composed entries before deduplication.
+// Once charged, it allocates classOf, one class slot per position.
 func (t *followTable) chargeNormalization(spend func(int) error) error {
 	positions := 0
 	for _, head := range t.heads {

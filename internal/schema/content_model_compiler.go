@@ -50,9 +50,10 @@ func newContentModelCompiler(
 	}
 }
 
-// compileRootContentModel lowers the source graph of one model in the table,
-// constructs its finite automaton and determinizes it, charging every
-// traversal, configuration and transition to the compiler's budget.
+// compileRootContentModel compiles one model of the table, already lowered,
+// to its execution form: an empty, all-group or direct table, or a finite
+// automaton it constructs and determinizes, charging every traversal,
+// configuration and transition to the compiler's budget.
 func (c *contentModelCompiler) compileRootContentModel(id contentModelID) (compiledModel, error) {
 	if err := c.work.spend(1); err != nil {
 		return compiledModel{}, err

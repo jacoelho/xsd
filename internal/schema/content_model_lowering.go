@@ -38,8 +38,9 @@ func modelChildAdmissionForModelKind(kind modelKind) modelChildAdmission {
 	return modelChildAdmission{Kind: particleModel, ModelKind: kind}
 }
 
-// validateModelGroupChildAdmission validates compile-time model group child
-// admission rules.
+// validateModelGroupChildAdmission rejects a child other than an element in
+// an xs:all group and an xs:all group nested in any group (All Group
+// Limited).
 func validateModelGroupChildAdmission(parent modelKind, child modelChildAdmission) error {
 	if parent == modelAll && child.Kind != particleElement {
 		return xsderrors.New(xsderrors.CodeSchemaContentModel, "xs:all can contain only element particles", nil)

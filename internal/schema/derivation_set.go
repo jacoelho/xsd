@@ -18,9 +18,11 @@ const (
 	DerivationRestriction
 	// DerivationSubstitution blocks element substitution.
 	DerivationSubstitution
-	// DerivationList blocks derivation by list.
+	// DerivationList is the list method of a final set or a simple-type
+	// derivation; no block set holds it.
 	DerivationList
-	// DerivationUnion blocks derivation by union.
+	// DerivationUnion is the union method of a final set or a simple-type
+	// derivation; no block set holds it.
 	DerivationUnion
 )
 

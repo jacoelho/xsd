@@ -10,7 +10,8 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-// attributeUseSet is the runtime record for one attribute-use set.
+// attributeUseSet is the build record for one attribute-use set, from which
+// publication projects its AttributeUseSetRead.
 type attributeUseSet struct {
 	Index    map[QName]uint32
 	Uses     []attributeUse

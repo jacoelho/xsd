@@ -300,7 +300,8 @@ func (b *attributeUseCompilation) finish(parent *schemaNode) (attributeUseSetID,
 		return noAttributeUseSet, withSchemaCompileLocation(parent, err)
 	}
 	finalUses := b.finalUses()
-	// Finalization transfers the explicit-use index to the completed set.
+	// The completed set takes the explicit-use index, extended with the
+	// inherited uses finalUses appended after the explicit ones.
 	for i := len(b.uses); i < len(finalUses); i++ {
 		slot, slotErr := checkedUint32Index(i, "attribute use limit exceeded")
 		if slotErr != nil {
