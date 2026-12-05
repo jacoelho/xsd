@@ -9,19 +9,45 @@ import (
 	"github.com/jacoelho/xsd/internal/vocab"
 )
 
-type binding struct {
-	prefix       string
-	uri          string
-	previousSame uint32
-	// symbol is the symbol the stack's NameSymbols gave uri, or zero.
-	symbol uint32
+// Handle is an opaque capability for one admitted element. Only Reader.Start
+// can create a valid handle; Reader validates ownership and top-of-stack
+// position before any end operation.
+type Handle struct {
+	frame frame
 }
 
-type stackFrame struct {
-	lexical     lexicalName
-	bindingMark int
-	bindingEnd  int
-	serial      uint64
+// frame identifies one admitted namespace frame. Its fields are intentionally
+// opaque so callers cannot synthesize ownership of a live frame.
+type frame struct {
+	owner  *stack
+	serial uint64
+}
+
+// isZero reports whether f identifies no admitted frame.
+func (f frame) isZero() bool {
+	return f.owner == nil && f.serial == 0
+}
+
+// IsExpandedNamespaceName reports whether name is an expanded xmlns
+// declaration name. It is valid after successful namespace admission. It
+// compares the reserved XMLNS namespace URI, so an ordinary attribute whose
+// prefix is bound to the relative namespace name "xmlns" remains ordinary.
+func IsExpandedNamespaceName(name xml.Name) bool {
+	return name.Space == vocab.XMLNSNamespaceURI
+}
+
+// isLexicalNamespaceName reports whether name uses the parser's lexical
+// sentinel for an xmlns declaration. It is valid before namespace expansion.
+func isLexicalNamespaceName(name xml.Name) bool {
+	return name.Space == vocab.XMLNSPrefix || (name.Space == "" && name.Local == vocab.XMLNSPrefix)
+}
+
+func expandedNamespaceName(name xml.Name) xml.Name {
+	local := vocab.XMLNSPrefix
+	if name.Space == vocab.XMLNSPrefix {
+		local = name.Local
+	}
+	return xml.Name{Space: vocab.XMLNSNamespaceURI, Local: local}
 }
 
 // stack owns nested XML namespace frames. Every admitted start returns the
@@ -69,140 +95,54 @@ type stack struct {
 	elementBinding uint32
 }
 
-// scopedNamespaces numbers, from 1, the namespace names of the bindings in
-// scope that something asked to tell apart (stack.scopedNumber): bindings
-// with equal names share a number, and a number is free for another name
-// once the last binding that has it is popped. Numbering a binding reads its
-// name once, and popping it once more, so the work is in proportion to the
-// declarations of the document and not to the values that name them.
-//
-// identities is parallel to the start of stack.bindings and holds the number
-// of each binding, zero until asked. names counts the numbered bindings of
-// each name. released holds the numbers free for reuse.
-type scopedNamespaces struct {
-	names      map[string]scopedNamespace
-	identities []uint32
-	released   []uint32
-	peak       int
-	last       uint32
+type stackFrame struct {
+	lexical     lexicalName
+	bindingMark int
+	bindingEnd  int
+	serial      uint64
 }
 
-type scopedNamespace struct {
-	number   uint32
-	bindings uint32
+type binding struct {
+	prefix       string
+	uri          string
+	previousSame uint32
+	// symbol is the symbol the stack's NameSymbols gave uri, or zero.
+	symbol uint32
 }
 
-// number returns the number of the name of bindings[index], numbering it
-// first when no caller asked before.
-func (n *scopedNamespaces) number(bindings []binding, index int) uint32 {
-	if index < len(n.identities) && n.identities[index] != 0 {
-		return n.identities[index]
-	}
-	for len(n.identities) <= index {
-		n.identities = append(n.identities, 0)
-	}
-	name := bindings[index].uri
-	entry, numbered := n.names[name]
-	if !numbered {
-		if n.names == nil {
-			n.names = make(map[string]scopedNamespace)
-		}
-		if free := len(n.released); free != 0 {
-			entry.number = n.released[free-1]
-			n.released = n.released[:free-1]
-		} else {
-			// appendBinding admits fewer than MaxUint32 bindings and each
-			// number in use belongs to one of them.
-			n.last++
-			entry.number = n.last
-		}
-	}
-	entry.bindings++
-	n.names[name] = entry
-	n.peak = max(n.peak, len(n.names))
-	n.identities[index] = entry.number
-	return entry.number
+// lexicalName is an XML name before namespace expansion.
+type lexicalName struct {
+	prefix string
+	local  string
 }
 
-// release forgets the numbers of bindings[mark:], which are being popped.
-func (n *scopedNamespaces) release(bindings []binding, mark int) {
-	for index := len(n.identities) - 1; index >= mark; index-- {
-		if n.identities[index] == 0 {
-			continue
-		}
-		name := bindings[index].uri
-		entry := n.names[name]
-		entry.bindings--
-		if entry.bindings == 0 {
-			delete(n.names, name)
-			n.released = append(n.released, entry.number)
-		} else {
-			n.names[name] = entry
-		}
-	}
-	n.identities = n.identities[:mark]
+// lexicalOf converts the repository's lexical xml.Name spelling to an explicit name.
+func lexicalOf(name xml.Name) lexicalName {
+	return lexicalName{prefix: name.Space, local: name.Local}
 }
 
-func (n *scopedNamespaces) reset() {
-	if n.peak > maxRetainedSliceCap {
-		n.names = nil
+// reset invalidates live frames and clears the stack while retaining bounded
+// private storage.
+func (s *stack) reset() {
+	s.frames = resetRetainedSlice(s.frames)
+	if s.widePeak > maxRetainedSliceCap {
+		s.wideNames = nil
+	}
+	s.widePeak = 0
+	s.bindings = resetRetainedSlice(s.bindings)
+	if s.activePeak > maxRetainedSliceCap {
+		s.active = nil
 	} else {
-		clear(n.names)
+		clear(s.active)
 	}
-	n.identities = resetRetainedSlice(n.identities)
-	n.released = resetRetainedSlice(n.released)
-	n.peak, n.last = 0, 0
-}
-
-// declarationNumbers counts the bindings below the root element of a
-// document that a caller asked to tell apart (stack.declaration): a binding
-// keeps its count while it is in scope, and no later binding of the document
-// gets it. Counting reads no namespace name. The bindings of the root element
-// need no count: none goes out of scope, so its position tells each apart.
-//
-// counts is parallel to stack.bindings past those of the root element and
-// holds the count of each binding, zero until asked. An entry outlives its
-// binding until the next request, which drops the entries of every frame
-// admitted since the request before: releasing them when a frame is popped
-// would add a branch to every end tag of a reader nobody asks. current is
-// the serial of the frame admitted last when a count was last asked for.
-type declarationNumbers struct {
-	counts  []uint64
-	current uint64
-	// asked is the last count given, which no document shorter than 2^64
-	// bytes wraps.
-	asked uint64
-}
-
-// xmlPrefixDeclaration is the declaration number of the xml prefix, which no
-// binding supplies.
-const xmlPrefixDeclaration = 1
-
-// count returns the count of the binding at index among those below the root
-// element, counting it first when no caller asked before. nested are the
-// open frames below the root element, whose bindings start at root, and
-// current is the serial of the frame admitted last.
-func (n *declarationNumbers) count(nested []stackFrame, root int, current uint64, index int) uint64 {
-	if n.current != current {
-		kept := len(n.counts)
-		for i := len(nested) - 1; i >= 0 && nested[i].serial > n.current; i-- {
-			kept = min(kept, nested[i].bindingMark-root)
-		}
-		n.counts = n.counts[:kept]
-		n.current = current
+	s.defaultHead = 0
+	s.activePeak = 0
+	if s.scoped != nil {
+		s.scoped.reset()
 	}
-	if len(n.counts) <= index {
-		n.counts = append(n.counts, make([]uint64, index+1-len(n.counts))...)
+	if s.declared != nil {
+		s.declared.reset()
 	}
-	if n.counts[index] == 0 {
-		n.asked++
-		n.counts[index] = n.asked
-	}
-	return n.counts[index]
-}
-
-func (n *declarationNumbers) reset() {
-	*n = declarationNumbers{counts: resetRetainedSlice(n.counts)}
 }
 
 // setSymbols attaches symbols to bindings appended from here on. The caller
@@ -219,36 +159,6 @@ func (s *stack) namespaceSymbol(uri string) uint32 {
 		return 0
 	}
 	return s.symbols.NamespaceSymbol(uri)
-}
-
-// frame identifies one admitted namespace frame. Its fields are intentionally
-// opaque so callers cannot synthesize ownership of a live frame.
-type frame struct {
-	owner  *stack
-	serial uint64
-}
-
-// Handle is an opaque capability for one admitted element. Only Reader.Start
-// can create a valid handle; Reader validates ownership and top-of-stack
-// position before any end operation.
-type Handle struct {
-	frame frame
-}
-
-// isZero reports whether f identifies no admitted frame.
-func (f frame) isZero() bool {
-	return f.owner == nil && f.serial == 0
-}
-
-// lexicalName is an XML name before namespace expansion.
-type lexicalName struct {
-	prefix string
-	local  string
-}
-
-// lexicalOf converts the repository's lexical xml.Name spelling to an explicit name.
-func lexicalOf(name xml.Name) lexicalName {
-	return lexicalName{prefix: name.Space, local: name.Local}
 }
 
 // startStream admits a borrowed stream start element and replaces every
@@ -278,6 +188,111 @@ func (s *stack) startStream(start *StartElement, values *cache, raw []byte) (fra
 		}
 	}
 	return s.commitAdmission(mark, lexical), element, nil
+}
+
+// appendStreamBindings appends the bindings that attrs declare. It holds the
+// whole declaration loop so that startStream keeps raw live across no call: a
+// start tag that declares no namespace then pays nothing for the parameter.
+func (s *stack) appendStreamBindings(attrs []Attr, values *cache, raw []byte) error {
+	for i := range attrs {
+		if !isLexicalNamespaceName(attrs[i].Name) {
+			continue
+		}
+		value, err := attrs[i].attrValue(values, raw)
+		if err != nil {
+			return err
+		}
+		if err := s.appendBinding(attrs[i].Name, value); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// appendBinding admits relative namespace names, prefixed or default, as an
+// extension and retains their exact spelling: neither validator checks URI
+// syntax. Beyond the xml and xmlns reservations, only an empty prefixed
+// binding is rejected.
+func (s *stack) appendBinding(name xml.Name, uri string) error {
+	prefix := ""
+	var err error
+	if name.Space == vocab.XMLNSPrefix {
+		prefix = name.Local
+		err = validateNamespaceBinding(prefix, uri)
+	} else {
+		err = validateDefaultNamespaceBinding(uri)
+	}
+	if err != nil {
+		return err
+	}
+	if uint64(len(s.bindings)) >= uint64(math.MaxUint32) {
+		return errors.New("namespace binding limit exceeded")
+	}
+	var previousSame uint32
+	if prefix == "" {
+		previousSame = s.defaultHead
+	} else {
+		if s.active == nil {
+			s.active = make(map[string]uint32)
+		}
+		previousSame = s.active[prefix]
+	}
+	s.bindings = append(s.bindings, binding{
+		prefix:       prefix,
+		uri:          uri,
+		previousSame: previousSame,
+		symbol:       s.namespaceSymbol(uri),
+	})
+	head := uint32(len(s.bindings)) //nolint:gosec // The MaxUint32 guard above proves the conversion safe.
+	if prefix == "" {
+		s.defaultHead = head
+	} else {
+		s.active[prefix] = head
+		s.activePeak = max(s.activePeak, len(s.active))
+	}
+	return nil
+}
+
+func validateNamespaceBinding(prefix, uri string) error {
+	if prefix == vocab.XMLNSPrefix {
+		return errors.New("xmlns prefix cannot be declared")
+	}
+	if prefix == vocab.XMLPrefix {
+		if uri != vocab.XMLNamespaceURI {
+			return errors.New("xml prefix must be bound to " + vocab.XMLNamespaceURI)
+		}
+		return nil
+	}
+	if uri == "" {
+		return errors.New("prefixed namespace binding cannot be empty")
+	}
+	if uri == vocab.XMLNamespaceURI {
+		return errors.New("xml namespace URI can only be bound to xml prefix")
+	}
+	if uri == vocab.XMLNSNamespaceURI {
+		return errors.New("xmlns namespace URI cannot be declared")
+	}
+	return nil
+}
+
+func validateDefaultNamespaceBinding(uri string) error {
+	if uri == vocab.XMLNamespaceURI {
+		return errors.New("xml namespace URI cannot be the default namespace")
+	}
+	if uri == vocab.XMLNSNamespaceURI {
+		return errors.New("xmlns namespace URI cannot be declared")
+	}
+	return nil
+}
+
+func (s *stack) resolveElement(lexical lexicalName) (xml.Name, error) {
+	uri, binding, ok := s.resolvePrefix(lexical.prefix)
+	if !ok {
+		return xml.Name{}, errors.New("unbound namespace prefix " + diagnostictext.Quote(lexical.prefix))
+	}
+	s.elementNamespace = binding.symbol
+	s.elementBinding = binding.head
+	return xml.Name{Space: uri, Local: lexical.local}, nil
 }
 
 // resolveAttributes expands the names of attrs in place and rejects two
@@ -329,6 +344,30 @@ func sharesLocalName(attrs []Attr) bool {
 	return false
 }
 
+// resolveAttribute expands the lexical name of an attribute and returns what
+// tells its namespace from those of the other attributes of the start tag,
+// with the symbol of the namespace.
+func (s *stack) resolveAttribute(name xml.Name) (xml.Name, attributeNamespace, error) {
+	if name.Space == "" {
+		if name.Local == vocab.XMLNSPrefix {
+			return expandedNamespaceName(name), attributeNamespace{reserved: reservedXMLNSNamespace}, nil
+		}
+		return name, attributeNamespace{symbol: s.noNamespace, reserved: reservedNoNamespace}, nil
+	}
+	if name.Space == vocab.XMLNSPrefix {
+		return expandedNamespaceName(name), attributeNamespace{reserved: reservedXMLNSNamespace}, nil
+	}
+	if name.Space == vocab.XMLPrefix {
+		return xml.Name{Space: vocab.XMLNamespaceURI, Local: name.Local}, attributeNamespace{reserved: reservedXMLNamespace}, nil
+	}
+	head, ok := s.active[name.Space]
+	if !ok {
+		return xml.Name{}, attributeNamespace{}, errors.New("unbound namespace prefix " + diagnostictext.Quote(name.Space))
+	}
+	b := &s.bindings[head-1]
+	return xml.Name{Space: b.uri, Local: name.Local}, attributeNamespace{binding: head, symbol: b.symbol}, nil
+}
+
 // attributeNamespace tells the namespace of an attribute from those of the
 // other attributes of its start tag without holding its name: binding is the
 // binding that supplies the namespace, counted from one, and is zero for a
@@ -371,35 +410,6 @@ func (s *stack) sameNamespace(a, b attributeNamespace) bool {
 	return s.scopedNumber(a.binding) == s.scopedNumber(b.binding)
 }
 
-// wideAttribute is the expanded name of an attribute of a start tag with
-// more than linearDuplicateLimit attributes, its namespace held as
-// attributeNamespace holds it except that scoped is the scoped number of the
-// binding, so that equal names under two bindings make one key.
-type wideAttribute struct {
-	local    string
-	scoped   uint32
-	reserved reservedNamespace
-}
-
-// appendStreamBindings appends the bindings that attrs declare. It holds the
-// whole declaration loop so that startStream keeps raw live across no call: a
-// start tag that declares no namespace then pays nothing for the parameter.
-func (s *stack) appendStreamBindings(attrs []Attr, values *cache, raw []byte) error {
-	for i := range attrs {
-		if !isLexicalNamespaceName(attrs[i].Name) {
-			continue
-		}
-		value, err := attrs[i].attrValue(values, raw)
-		if err != nil {
-			return err
-		}
-		if err := s.appendBinding(attrs[i].Name, value); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // resolveWideAttributes expands in place the names of a start tag with more
 // than linearDuplicateLimit attributes, detecting duplicates through
 // wideNames, which it leaves empty.
@@ -429,19 +439,37 @@ func (s *stack) resolveWideAttributes(attrs []Attr) (err error) {
 	return err
 }
 
-// matchClosingName validates a lexical closing name against an already-owned frame.
-// The caller must have obtained current from ownedTop and must not allow the
-// stack to mutate before this call. Keeping that proof at the Reader boundary
-// preserves its invalid-frame error classification without checking ownership
-// twice.
-func (s *stack) matchClosingName(current *stackFrame, end lexicalName) error {
-	if end == current.lexical {
-		return nil
+// wideAttribute is the expanded name of an attribute of a start tag with
+// more than linearDuplicateLimit attributes, its namespace held as
+// attributeNamespace holds it except that scoped is the scoped number of the
+// binding, so that equal names under two bindings make one key.
+type wideAttribute struct {
+	local    string
+	scoped   uint32
+	reserved reservedNamespace
+}
+
+// linearDuplicateLimit is the widest start tag whose attribute names are
+// compared pairwise for duplicates.
+const linearDuplicateLimit = 16
+
+func duplicateAttributeError(name xml.Name) error {
+	return errors.New("duplicate attribute " + diagnostictext.ExpandedName(name.Space, name.Local))
+}
+
+func (s *stack) commitAdmission(mark int, lexical lexicalName) frame {
+	s.serial++
+	if s.serial == 0 {
+		s.serial++
 	}
-	if _, _, ok := s.resolvePrefix(end.prefix); !ok {
-		return errors.New("unbound namespace prefix " + diagnostictext.Quote(end.prefix))
-	}
-	return errors.New("end element " + quoteLexical(end) + " does not match start element " + quoteLexical(current.lexical))
+	admitted := frame{owner: s, serial: s.serial}
+	s.frames = append(s.frames, stackFrame{
+		serial:      admitted.serial,
+		lexical:     lexical,
+		bindingMark: mark,
+		bindingEnd:  len(s.bindings),
+	})
+	return admitted
 }
 
 func (s *stack) ownedTop(frame frame) (*stackFrame, error) {
@@ -458,30 +486,27 @@ func (s *stack) ownedTop(frame frame) (*stackFrame, error) {
 	return current, nil
 }
 
-func (s *stack) currentLexical() lexicalName {
-	if len(s.frames) == 0 {
-		return lexicalName{}
+// matchClosingName validates a lexical closing name against an already-owned frame.
+// The caller must have obtained current from ownedTop and must not allow the
+// stack to mutate before this call. Keeping that proof at the Reader boundary
+// preserves its invalid-frame error classification without checking ownership
+// twice.
+func (s *stack) matchClosingName(current *stackFrame, end lexicalName) error {
+	if end == current.lexical {
+		return nil
 	}
-	return s.frames[len(s.frames)-1].lexical
+	if _, _, ok := s.resolvePrefix(end.prefix); !ok {
+		return errors.New("unbound namespace prefix " + diagnostictext.Quote(end.prefix))
+	}
+	return errors.New("end element " + quoteLexical(end) + " does not match start element " + quoteLexical(current.lexical))
 }
 
-func (s *stack) depth() int {
-	return len(s.frames)
-}
-
-func (s *stack) commitAdmission(mark int, lexical lexicalName) frame {
-	s.serial++
-	if s.serial == 0 {
-		s.serial++
+// quoteLexical quotes prefix:local without allocating the full name first.
+func quoteLexical(name lexicalName) string {
+	if name.prefix == "" {
+		return diagnostictext.Quote(name.local)
 	}
-	admitted := frame{owner: s, serial: s.serial}
-	s.frames = append(s.frames, stackFrame{
-		serial:      admitted.serial,
-		lexical:     lexical,
-		bindingMark: mark,
-		bindingEnd:  len(s.bindings),
-	})
-	return admitted
+	return diagnostictext.QuoteParts(name.prefix, ":", name.local)
 }
 
 func (s *stack) pop() {
@@ -512,139 +537,21 @@ func (s *stack) restoreActiveBindings(start, end int) {
 	}
 }
 
-func (s *stack) resolveElement(lexical lexicalName) (xml.Name, error) {
-	uri, binding, ok := s.resolvePrefix(lexical.prefix)
-	if !ok {
-		return xml.Name{}, errors.New("unbound namespace prefix " + diagnostictext.Quote(lexical.prefix))
+func (s *stack) currentLexical() lexicalName {
+	if len(s.frames) == 0 {
+		return lexicalName{}
 	}
-	s.elementNamespace = binding.symbol
-	s.elementBinding = binding.head
-	return xml.Name{Space: uri, Local: lexical.local}, nil
+	return s.frames[len(s.frames)-1].lexical
 }
 
-// resolveAttribute expands the lexical name of an attribute and returns what
-// tells its namespace from those of the other attributes of the start tag,
-// with the symbol of the namespace.
-func (s *stack) resolveAttribute(name xml.Name) (xml.Name, attributeNamespace, error) {
-	if name.Space == "" {
-		if name.Local == vocab.XMLNSPrefix {
-			return expandedNamespaceName(name), attributeNamespace{reserved: reservedXMLNSNamespace}, nil
-		}
-		return name, attributeNamespace{symbol: s.noNamespace, reserved: reservedNoNamespace}, nil
-	}
-	if name.Space == vocab.XMLNSPrefix {
-		return expandedNamespaceName(name), attributeNamespace{reserved: reservedXMLNSNamespace}, nil
-	}
-	if name.Space == vocab.XMLPrefix {
-		return xml.Name{Space: vocab.XMLNamespaceURI, Local: name.Local}, attributeNamespace{reserved: reservedXMLNamespace}, nil
-	}
-	head, ok := s.active[name.Space]
-	if !ok {
-		return xml.Name{}, attributeNamespace{}, errors.New("unbound namespace prefix " + diagnostictext.Quote(name.Space))
-	}
-	b := &s.bindings[head-1]
-	return xml.Name{Space: b.uri, Local: name.Local}, attributeNamespace{binding: head, symbol: b.symbol}, nil
-}
-
-// quoteLexical quotes prefix:local without allocating the full name first.
-func quoteLexical(name lexicalName) string {
-	if name.prefix == "" {
-		return diagnostictext.Quote(name.local)
-	}
-	return diagnostictext.QuoteParts(name.prefix, ":", name.local)
-}
-
-// linearDuplicateLimit is the widest start tag whose attribute names are
-// compared pairwise for duplicates.
-const linearDuplicateLimit = 16
-
-func duplicateAttributeError(name xml.Name) error {
-	return errors.New("duplicate attribute " + diagnostictext.ExpandedName(name.Space, name.Local))
-}
-
-// reset invalidates live frames and clears the stack while retaining bounded
-// private storage.
-func (s *stack) reset() {
-	s.frames = resetRetainedSlice(s.frames)
-	if s.widePeak > maxRetainedSliceCap {
-		s.wideNames = nil
-	}
-	s.widePeak = 0
-	s.bindings = resetRetainedSlice(s.bindings)
-	if s.activePeak > maxRetainedSliceCap {
-		s.active = nil
-	} else {
-		clear(s.active)
-	}
-	s.defaultHead = 0
-	s.activePeak = 0
-	if s.scoped != nil {
-		s.scoped.reset()
-	}
-	if s.declared != nil {
-		s.declared.reset()
-	}
-}
-
-// appendBinding admits relative namespace names, prefixed or default, as an
-// extension and retains their exact spelling: neither validator checks URI
-// syntax. Beyond the xml and xmlns reservations, only an empty prefixed
-// binding is rejected.
-func (s *stack) appendBinding(name xml.Name, uri string) error {
-	prefix := ""
-	var err error
-	if name.Space == vocab.XMLNSPrefix {
-		prefix = name.Local
-		err = validateNamespaceBinding(prefix, uri)
-	} else {
-		err = validateDefaultNamespaceBinding(uri)
-	}
-	if err != nil {
-		return err
-	}
-	if uint64(len(s.bindings)) >= uint64(math.MaxUint32) {
-		return errors.New("namespace binding limit exceeded")
-	}
-	var previousSame uint32
-	if prefix == "" {
-		previousSame = s.defaultHead
-	} else {
-		if s.active == nil {
-			s.active = make(map[string]uint32)
-		}
-		previousSame = s.active[prefix]
-	}
-	s.bindings = append(s.bindings, binding{
-		prefix:       prefix,
-		uri:          uri,
-		previousSame: previousSame,
-		symbol:       s.namespaceSymbol(uri),
-	})
-	head := uint32(len(s.bindings)) //nolint:gosec // The MaxUint32 guard above proves the conversion safe.
-	if prefix == "" {
-		s.defaultHead = head
-	} else {
-		s.active[prefix] = head
-		s.activePeak = max(s.activePeak, len(s.active))
-	}
-	return nil
+func (s *stack) depth() int {
+	return len(s.frames)
 }
 
 // lookup resolves a namespace prefix in the active stack.
 func (s *stack) lookup(prefix string) (string, bool) {
 	uri, _, ok := s.resolvePrefix(prefix)
 	return uri, ok
-}
-
-// namespaceBinding tells how the stack holds the namespace a prefix resolves
-// to. symbol is the symbol of the namespace, zero when the stack holds none:
-// no symbols are attached, or the prefix is xml, which no binding supplies.
-// head is the head of the binding that supplies the namespace, zero when
-// none does: the prefix is xml, or it is empty and no default namespace
-// declaration is in scope.
-type namespaceBinding struct {
-	symbol uint32
-	head   uint32
 }
 
 // resolvePrefix resolves a namespace prefix in the active stack.
@@ -664,125 +571,13 @@ func (s *stack) resolvePrefix(prefix string) (uri string, binding namespaceBindi
 	return b.uri, namespaceBinding{symbol: b.symbol, head: head}, true
 }
 
-// scopedNamespace returns a number that tells the namespace bound to prefix
-// from the namespaces of the other bindings in scope: two prefixes have one
-// number exactly when their namespace names are equal. The number holds while
-// the binding is in scope. It is zero for a prefix no binding in scope
-// supplies: an unbound one, xml, or the empty prefix without a default
-// namespace declaration.
-func (s *stack) scopedNamespace(prefix string) uint32 {
-	head := s.defaultHead
-	if prefix != "" {
-		head = s.active[prefix]
-	}
-	if head == 0 {
-		return 0
-	}
-	return s.scopedNumber(head)
-}
-
-// scopedNumber returns the scoped number of the binding head, counted from
-// one.
-func (s *stack) scopedNumber(head uint32) uint32 {
-	if s.scoped == nil {
-		s.scoped = new(scopedNamespaces)
-	}
-	return s.scoped.number(s.bindings, int(head-1))
-}
-
-// declaration resolves prefix as resolvePrefix does and returns the number of
-// the declaration that binds it: xmlPrefixDeclaration for the xml prefix, and
-// zero for no namespace, which is the empty prefix without a default
-// namespace. The bindings of the root element follow xmlPrefixDeclaration in
-// document order, and those below it follow them in the order first asked
-// for.
-func (s *stack) declaration(prefix string) (uri string, number uint64, ok bool) {
-	if prefix == vocab.XMLPrefix {
-		return vocab.XMLNamespaceURI, xmlPrefixDeclaration, true
-	}
-	head := s.defaultHead
-	if prefix != "" {
-		if head = s.active[prefix]; head == 0 {
-			return "", 0, false
-		}
-	}
-	uri, number = s.bindingDeclaration(head)
-	return uri, number, true
-}
-
-// bindingDeclaration returns the namespace name and the declaration number
-// of the binding head, both zero for no binding and for one that undeclares
-// the default namespace.
-func (s *stack) bindingDeclaration(head uint32) (uri string, number uint64) {
-	if head == 0 {
-		return "", 0
-	}
-	index := int(head - 1)
-	uri = s.bindings[index].uri
-	if uri == "" {
-		return "", 0
-	}
-	root := s.frames[0].bindingEnd
-	if index < root {
-		return uri, xmlPrefixDeclaration + uint64(head)
-	}
-	if s.declared == nil {
-		s.declared = new(declarationNumbers)
-	}
-	//nolint:gosec // root is the length of a slice.
-	return uri, xmlPrefixDeclaration + uint64(root) + s.declared.count(s.frames[1:], root, s.serial, index-root)
-}
-
-// isLexicalNamespaceName reports whether name uses the parser's lexical
-// sentinel for an xmlns declaration. It is valid before namespace expansion.
-func isLexicalNamespaceName(name xml.Name) bool {
-	return name.Space == vocab.XMLNSPrefix || (name.Space == "" && name.Local == vocab.XMLNSPrefix)
-}
-
-// IsExpandedNamespaceName reports whether name is an expanded xmlns
-// declaration name. It is valid after successful namespace admission. It
-// compares the reserved XMLNS namespace URI, so an ordinary attribute whose
-// prefix is bound to the relative namespace name "xmlns" remains ordinary.
-func IsExpandedNamespaceName(name xml.Name) bool {
-	return name.Space == vocab.XMLNSNamespaceURI
-}
-
-func expandedNamespaceName(name xml.Name) xml.Name {
-	local := vocab.XMLNSPrefix
-	if name.Space == vocab.XMLNSPrefix {
-		local = name.Local
-	}
-	return xml.Name{Space: vocab.XMLNSNamespaceURI, Local: local}
-}
-
-func validateNamespaceBinding(prefix, uri string) error {
-	if prefix == vocab.XMLNSPrefix {
-		return errors.New("xmlns prefix cannot be declared")
-	}
-	if prefix == vocab.XMLPrefix {
-		if uri != vocab.XMLNamespaceURI {
-			return errors.New("xml prefix must be bound to " + vocab.XMLNamespaceURI)
-		}
-		return nil
-	}
-	if uri == "" {
-		return errors.New("prefixed namespace binding cannot be empty")
-	}
-	if uri == vocab.XMLNamespaceURI {
-		return errors.New("xml namespace URI can only be bound to xml prefix")
-	}
-	if uri == vocab.XMLNSNamespaceURI {
-		return errors.New("xmlns namespace URI cannot be declared")
-	}
-	return nil
-}
-
-func validateDefaultNamespaceBinding(uri string) error {
-	if uri == vocab.XMLNamespaceURI {
-		return errors.New("xml namespace URI cannot be the default namespace")
-	}
-	if uri == vocab.XMLNSNamespaceURI {
-		return errors.New("xmlns namespace URI cannot be declared")
-	}
-	return nil
+// namespaceBinding tells how the stack holds the namespace a prefix resolves
+// to. symbol is the symbol of the namespace, zero when the stack holds none:
+// no symbols are attached, or the prefix is xml, which no binding supplies.
+// head is the head of the binding that supplies the namespace, zero when
+// none does: the prefix is xml, or it is empty and no default namespace
+// declaration is in scope.
+type namespaceBinding struct {
+	symbol uint32
+	head   uint32
 }
