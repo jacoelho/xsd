@@ -60,23 +60,31 @@ func describeTypeValueFailure[T byteText](program *Program, id TypeID, t *typeDe
 		return cause
 	}
 	var message string
-	switch {
-	case t.variety == Union && (parsed == nil || parsed.typeID != id):
+	if t.variety == Union && (parsed == nil || parsed.typeID != id) {
 		message = unionDiagnostic(program, t, lexical)
-	case failedListItem(t, parsed, cause):
-		message = fmt.Sprintf("value %s is not a valid list of %s: %s", diagnostictext.Quote(lexical), diagnosticTypeDescription(program, t.listItem, 0), cause.Error())
-	case errors.Is(cause, errDigitFacet):
+	} else {
 		var err error
-		if message, err = digitDiagnostic(t, lexical, parsed); err != nil {
+		if message, err = selectedTypeFailureMessage(program, t, lexical, parsed, cause); err != nil {
 			return err
 		}
-	default:
-		message = facetDiagnostic(t, lexical, parsed, cause)
 	}
 	if message == "" {
 		message = lexicalValueDiagnostic(program, id, lexical, cause)
 	}
 	return &valueDiagnosticError{message: message, cause: cause}
+}
+
+// selectedTypeFailureMessage describes the list item or facet of t that cause
+// names, and returns "" for a failure that is neither.
+func selectedTypeFailureMessage[T byteText](program *Program, t *typeDef, lexical T, parsed *parsedValue, cause error) (string, error) {
+	switch {
+	case failedListItem(t, parsed, cause):
+		return fmt.Sprintf("value %s is not a valid list of %s: %s", diagnostictext.Quote(lexical), diagnosticTypeDescription(program, t.listItem, 0), cause.Error()), nil
+	case errors.Is(cause, errDigitFacet):
+		return digitDiagnostic(t, lexical, parsed)
+	default:
+		return facetDiagnostic(t, lexical, parsed, cause)
+	}
 }
 
 func failedListItem(t *typeDef, parsed *parsedValue, cause error) bool {
@@ -125,33 +133,44 @@ func unionDiagnostic[T byteText](program *Program, t *typeDef, lexical T) string
 	return message.String()
 }
 
-// facetDiagnostic describes the facet of t that cause names. A value rejected
-// from borrowed text has no parsed form: its facets were checked on normal,
-// the form validateAtomicBytesFast derives, and lexical is only quoted.
-func facetDiagnostic[T byteText](t *typeDef, lexical T, parsed *parsedValue, cause error) string {
+// facetDiagnostic describes the facet of t that cause names, and returns ""
+// when cause names no facet. A value rejected from borrowed text has no parsed
+// form: its facets were checked on normal, the form validateAtomicBytesFast
+// derives, and lexical is only quoted. A facet failure of a facet t lacks is a
+// corrupt program, ErrMetadata.
+func facetDiagnostic[T byteText](t *typeDef, lexical T, parsed *parsedValue, cause error) (string, error) {
 	var normal []byte
 	if parsed == nil {
 		normal = trimCollapsedBytes(t.whitespace, []byte(lexical))
 	}
 	switch {
 	case errors.Is(cause, errEnumerationFacet):
-		if group := t.facets.enumeration; group != nil {
-			return enumerationDiagnostic(lexical, group)
+		group := t.facets.enumeration
+		if group == nil {
+			return "", fmt.Errorf("%w: enumeration failure of a type without enumeration", ErrMetadata)
 		}
+		return enumerationDiagnostic(lexical, group), nil
 	case errors.Is(cause, errLengthFacet):
-		return lengthDiagnostic(t, lexical, normal, parsed)
+		return lengthDiagnostic(t, lexical, normal, parsed), nil
 	case errors.Is(cause, errPatternFacet):
-		return "value " + diagnostictext.Quote(lexical) + " does not satisfy pattern groups " + diagnosticPatternGroups(t.facets.patterns)
+		if t.facets.patterns == nil {
+			return "", fmt.Errorf("%w: pattern failure of a type without patterns", ErrMetadata)
+		}
+		return "value " + diagnostictext.Quote(lexical) + " does not satisfy pattern groups " + diagnosticPatternGroups(t.facets.patterns), nil
 	case errors.Is(cause, errLowerBoundFacet):
-		if bound := t.facets.lower.effective; bound != nil {
-			return boundDiagnostic(t, lexical, diagnosticBoundName(minBoundPrefix, bound), bound)
+		bound := t.facets.lower.effective
+		if bound == nil {
+			return "", fmt.Errorf("%w: lower bound failure of a type without one", ErrMetadata)
 		}
+		return boundDiagnostic(t, lexical, diagnosticBoundName(minBoundPrefix, bound), bound), nil
 	case errors.Is(cause, errUpperBoundFacet):
-		if bound := t.facets.upper.effective; bound != nil {
-			return boundDiagnostic(t, lexical, diagnosticBoundName(maxBoundPrefix, bound), bound)
+		bound := t.facets.upper.effective
+		if bound == nil {
+			return "", fmt.Errorf("%w: upper bound failure of a type without one", ErrMetadata)
 		}
+		return boundDiagnostic(t, lexical, diagnosticBoundName(maxBoundPrefix, bound), bound), nil
 	}
-	return ""
+	return "", nil
 }
 
 func digitDiagnostic[T byteText](t *typeDef, lexical T, parsed *parsedValue) (string, error) {

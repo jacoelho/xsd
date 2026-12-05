@@ -254,8 +254,9 @@ func (b *Builder) ReserveCapacity(userTypes int) error {
 		return nil
 	}
 	additional := remaining - b.prepaidSlots
-	charge, ok := typeSlotStorage(additional)
-	if !ok || charge > b.maxStorage || b.storageUsed > b.maxStorage-charge {
+	//nolint:gosec // additional is positive and at most capacity, below 1<<32, so the charge cannot overflow.
+	charge := uint64(additional) * typeStorageBase
+	if charge > b.maxStorage || b.storageUsed > b.maxStorage-charge {
 		return ErrStorageLimit
 	}
 	b.program.types = slices.Grow(b.program.types, remaining)
