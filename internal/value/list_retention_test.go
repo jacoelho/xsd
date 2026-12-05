@@ -36,10 +36,10 @@ func TestListEnumerationAcceptsExactlyTheListsEqualToALiteral(t *testing.T) {
 		{name: "the literal", lexical: "1 2"},
 		{name: "other lexical forms of its items", lexical: " 01\t+2 "},
 		{name: "the empty literal", lexical: ""},
-		{name: "fewer items", lexical: "1", want: ErrFacet},
-		{name: "more items than any literal", lexical: "1 2 3", want: ErrFacet},
-		{name: "its items in another order", lexical: "2 1", want: ErrFacet},
-		{name: "another item", lexical: "1 3", want: ErrFacet},
+		{name: "fewer items", lexical: "1", want: errFacet},
+		{name: "more items than any literal", lexical: "1 2 3", want: errFacet},
+		{name: "its items in another order", lexical: "2 1", want: errFacet},
+		{name: "another item", lexical: "1 3", want: errFacet},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			_, err := program.Validate(listID, test.lexical, Resolver{}, 0, EvaluationLimits{Work: 1 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch))

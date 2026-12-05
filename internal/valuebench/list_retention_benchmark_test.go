@@ -1,7 +1,6 @@
 package valuebench
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -15,17 +14,17 @@ func BenchmarkProgramListRetention(b *testing.B) {
 			input := strings.Repeat("a ", size/2)
 			b.Run("plain", func(b *testing.B) {
 				program, id := benchmarkListProgram(b, facetText{})
-				benchmarkListRetention(b, program, id, input, nil)
+				benchmarkListRetention(b, program, id, input, false)
 			})
 			b.Run("direct-singleton-enum", func(b *testing.B) {
 				program, id := benchmarkListProgram(b, facetText{
 					Enumeration: []literalText{{Lexical: "a"}},
 				})
-				benchmarkListRetention(b, program, id, input, value.ErrFacet)
+				benchmarkListRetention(b, program, id, input, true)
 			})
 			b.Run("nested-union-enum", func(b *testing.B) {
 				program, id := benchmarkNestedListEnumerationProgram(b)
-				benchmarkListRetention(b, program, id, input, value.ErrFacet)
+				benchmarkListRetention(b, program, id, input, true)
 			})
 		})
 	}
@@ -102,10 +101,10 @@ func benchmarkNestedListEnumerationProgram(b *testing.B) (*value.Program, value.
 	return program, outerID
 }
 
-func benchmarkListRetention(b *testing.B, program *value.Program, id value.TypeID, input string, wantError error) {
+func benchmarkListRetention(b *testing.B, program *value.Program, id value.TypeID, input string, wantRejection bool) {
 	b.Helper()
-	if _, err := program.Validate(id, input, value.Resolver{}, 0, value.EvaluationLimits{Work: 1 << 40, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, benchScratch); !errors.Is(err, wantError) {
-		b.Fatalf("Validate() error = %v, want %v", err, wantError)
+	if _, err := program.Validate(id, input, value.Resolver{}, 0, value.EvaluationLimits{Work: 1 << 40, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, benchScratch); (err != nil) != wantRejection || wantRejection && !rejectedBy(err, enumerationRejection) {
+		b.Fatalf("Validate() error = %v, want enumeration rejection %t", err, wantRejection)
 	}
 	b.ReportAllocs()
 	b.SetBytes(int64(len(input)))

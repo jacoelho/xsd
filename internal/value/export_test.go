@@ -23,6 +23,7 @@ type (
 )
 
 var (
+	ErrFacet              = errFacet
 	PrimitiveIdentityKey  = primitiveIdentityKey
 	CompareTemporalValues = compareTemporalValues
 	CompareTimePartial    = compareTimePartial

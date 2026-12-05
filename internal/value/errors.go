@@ -36,25 +36,25 @@ var ErrDepthLimit = fmt.Errorf("value type dependency depth limit exceeded: %w",
 // ErrPatternLimit.
 var ErrPatternTotalLimit = fmt.Errorf("aggregate pattern match work limit exceeded: %w", ErrLimit)
 
-// ErrFacet classifies a value that fails an effective facet. The concrete
+// errFacet classifies a value that fails an effective facet. The concrete
 // error text remains available for diagnostics.
-var ErrFacet = errors.New("value facet failed")
+var errFacet = errors.New("value facet failed")
 
 type facetError string
 
 func (e facetError) Error() string { return string(e) }
 
-func (facetError) Unwrap() error { return ErrFacet }
+func (facetError) Unwrap() error { return errFacet }
 
 // Raw numeric rejection can be speculative inside a successful union. Keep its
-// marker unwrapped; ErrFacet classification is added at the terminal boundary.
+// marker unwrapped; errFacet classification is added at the terminal boundary.
 type rawBoundError string
 
 func (e rawBoundError) Error() string { return string(e) }
 
 // lexicalError rejects a value outside the lexical space of its type or
 // beyond a checked representation limit. It wraps no sentinel, so errors.Is
-// matches none of ErrFacet, ErrLimit and ErrMetadata.
+// matches none of errFacet, ErrLimit and ErrMetadata.
 type lexicalError string
 
 func (e lexicalError) Error() string { return string(e) }
@@ -104,7 +104,7 @@ const (
 
 const msgTypeMetadata = "type %d: %w"
 
-// Effective facets and restrictions retain ErrFacet classification.
+// Effective facets and restrictions retain errFacet classification.
 const (
 	errLengthFacet                    facetError    = "length facet failed"
 	errPatternFacet                   facetError    = "pattern facet failed"
@@ -162,7 +162,7 @@ func (e *valueDiagnosticError) Unwrap() error { return e.cause }
 
 func (e *valueDiagnosticError) Is(target error) bool {
 	_, rawBound := e.cause.(rawBoundError)
-	return target == ErrFacet && rawBound
+	return target == errFacet && rawBound
 }
 
 // describeValueFailure runs only after a complete value has failed. A rejected

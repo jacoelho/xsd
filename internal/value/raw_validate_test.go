@@ -177,8 +177,8 @@ func TestNMTokensListValidatesItemsAtTheLowestDepthLimit(t *testing.T) {
 		builtin error
 		custom  error
 	}{
-		{name: "empty", builtin: ErrFacet},
-		{name: "XML whitespace", input: " \t\r\n", builtin: ErrFacet},
+		{name: "empty", builtin: errFacet},
+		{name: "XML whitespace", input: " \t\r\n", builtin: errFacet},
 		{name: "items", input: "one two"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -846,7 +846,7 @@ func assertNumericByteCases(t *testing.T, program *Program, id TypeID, cases []n
 			if err == nil || !strings.Contains(err.Error(), test.message) {
 				t.Fatalf("ValidateBytes(%q) = %v, want %q", test.input, err, test.message)
 			}
-			if test.message != "invalid integer" && !errors.Is(err, ErrFacet) {
+			if test.message != "invalid integer" && !errors.Is(err, errFacet) {
 				t.Fatalf("ValidateBytes(%q) error %v lacks facet classification", test.input, err)
 			}
 			continue
@@ -951,7 +951,7 @@ func TestRawDecimalBoundAndDigitOutcomes(t *testing.T) {
 					if err == nil || !strings.Contains(err.Error(), tc.message) {
 						t.Fatalf("ValidateBytes(%q) = %v, want %q", tc.input, err, tc.message)
 					}
-					if !errors.Is(err, ErrFacet) {
+					if !errors.Is(err, errFacet) {
 						t.Fatalf("ValidateBytes(%q) error %v lacks facet classification", tc.input, err)
 					}
 				}

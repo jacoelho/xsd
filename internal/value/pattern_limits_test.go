@@ -133,7 +133,7 @@ func TestRestrictionMatchesItsBasePatternGroupsFirst(t *testing.T) {
 		want  error
 		text  string
 	}{
-		{name: "work for both groups", limit: inheritedWork + declaredWork, want: ErrFacet, text: `value "abc" does not satisfy pattern groups ["[a-z]+"] and ["x"]`},
+		{name: "work for both groups", limit: inheritedWork + declaredWork, want: errFacet, text: `value "abc" does not satisfy pattern groups ["[a-z]+"] and ["x"]`},
 		{name: "work for the declared group alone", limit: declaredWork, want: ErrPatternLimit},
 	} {
 		limits := EvaluationLimits{Work: 1 << 20, PatternWork: test.limit, PatternTotal: PatternTotalForTest()}

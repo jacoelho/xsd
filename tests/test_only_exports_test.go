@@ -27,7 +27,6 @@ var testOnlyExportAllowlist = map[string]string{
 	"github.com/jacoelho/xsd/internal/schema.NormalizeOptions":   "resource_limits_doc_test.go compares docs/RESOURCE_LIMITS.md with the normalized compile limits",
 	"github.com/jacoelho/xsd/internal/validate.Limits":           "resource_limits_doc_test.go compares docs/RESOURCE_LIMITS.md with the normalized validation limits",
 	"github.com/jacoelho/xsd/internal/validate.NormalizeOptions": "resource_limits_doc_test.go compares docs/RESOURCE_LIMITS.md with the normalized validation limits",
-	"github.com/jacoelho/xsd/internal/value.ErrFacet":            "internal/valuebench asserts that a benchmarked rejection is a facet failure, not a lexical one",
 }
 
 // constantBlockAllowlist lists the constants whose visibility differs on

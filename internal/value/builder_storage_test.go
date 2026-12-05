@@ -354,7 +354,7 @@ func TestBuilderCompletionRequiresCompletedDependencies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := program.Validate(derived, "9", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); !errors.Is(err, ErrFacet) {
+	if _, err := program.Validate(derived, "9", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); !errors.Is(err, errFacet) {
 		t.Fatalf("derived value below inherited bound = %v, want ErrFacet", err)
 	}
 	if _, err := program.Validate(derived, "10", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err != nil {
@@ -390,7 +390,7 @@ func TestBuilderCompleteOwnsSourceMetadata(t *testing.T) {
 	if got, err := builder.Validate(id, "true", Resolver{}, NeedCanonical); err != nil || got.CanonicalText() != "true" {
 		t.Fatalf("builder original value = canonical %q error %v, want true", got.CanonicalText(), err)
 	}
-	if _, err := builder.Validate(id, "false", Resolver{}, 0); !errors.Is(err, ErrFacet) {
+	if _, err := builder.Validate(id, "false", Resolver{}, 0); !errors.Is(err, errFacet) {
 		t.Fatalf("builder replacement value = %v, want ErrFacet", err)
 	}
 	program, err := SealAll(builder)
@@ -400,7 +400,7 @@ func TestBuilderCompleteOwnsSourceMetadata(t *testing.T) {
 	if got, err := program.Validate(id, "true", Resolver{}, NeedCanonical, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err != nil || got.CanonicalText() != "true" {
 		t.Fatalf("published original value = canonical %q error %v, want true", got.CanonicalText(), err)
 	}
-	if _, err := program.Validate(id, "false", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); !errors.Is(err, ErrFacet) {
+	if _, err := program.Validate(id, "false", Resolver{}, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); !errors.Is(err, errFacet) {
 		t.Fatalf("published replacement value = %v, want ErrFacet", err)
 	}
 }

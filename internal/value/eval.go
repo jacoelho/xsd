@@ -420,7 +420,7 @@ func (b *Builder) chargeNamespaces(t *namespaceTable) error {
 // fixed-facet checks belong to Complete. facet must be one of
 // FacetMinInclusive, FacetMaxInclusive, FacetMinExclusive or
 // FacetMaxExclusive; any other mask returns ErrMetadata, and a base without
-// ordered facets fails with ErrFacet. Each call is one top-level evaluation
+// ordered facets fails as a facet violation. Each call is one top-level evaluation
 // and charges the builder's aggregate pattern account, as Validate does.
 func (b *Builder) AdmitBound(base TypeID, facet FacetMask, lexical string) (BoundLiteral, error) {
 	if facet != FacetMinInclusive && facet != FacetMinExclusive && facet != FacetMaxInclusive && facet != FacetMaxExclusive {
