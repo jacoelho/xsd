@@ -297,7 +297,7 @@ func (b *dfaBuilder) internState(entries []dfaStateEntry) (uint32, error) {
 	if len(b.states) >= b.limit {
 		return 0, errContentModelStateLimit
 	}
-	id, err := checkedSchemaUint32(len(b.states), "content model DFA state limit exceeded")
+	id, err := checkedUint32Index(len(b.states), "content model DFA state limit exceeded")
 	if err != nil {
 		return 0, err
 	}
@@ -652,7 +652,7 @@ func (b *dfaBuilder) repeatCounter(occurs occurrence) (dfaRepeatCounter, error) 
 	if slot < 0 {
 		return dfaRepeatCounter{slot: ^uint32(0)}, nil
 	}
-	self, err := checkedSchemaUint32(slot, "content model counter limit exceeded")
+	self, err := checkedUint32Index(slot, "content model counter limit exceeded")
 	return dfaRepeatCounter{slot: self, active: true}, err
 }
 

@@ -111,7 +111,7 @@ func (t *followTable) rootEndSet() (uint32, error) {
 }
 
 func followTableID(n int) (uint32, error) {
-	return checkedSchemaUint32(n, "content model follow table limit exceeded")
+	return checkedUint32Index(n, "content model follow table limit exceeded")
 }
 
 func (t *followTable) setLen(set uint32) int {

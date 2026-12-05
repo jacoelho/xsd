@@ -61,7 +61,7 @@ func (v *dfaCounterVectors) intern(counters []uint32) (dfaCounterVectorID, error
 	if id, ok := v.ids[string(v.key)]; ok {
 		return id, nil
 	}
-	n, err := checkedSchemaUint32(len(v.ids), "content model DFA counter vector limit exceeded")
+	n, err := checkedUint32Index(len(v.ids), "content model DFA counter vector limit exceeded")
 	if err != nil {
 		return 0, err
 	}
@@ -265,7 +265,7 @@ func (c *deterministicModelCompilation) stateIDNormalized(configs []dfaConfig) (
 	if len(c.states) >= c.builder.limit {
 		return 0, errContentModelStateLimit
 	}
-	id, err := checkedSchemaUint32(len(c.states), "content model DFA state limit exceeded")
+	id, err := checkedUint32Index(len(c.states), "content model DFA state limit exceeded")
 	if err != nil {
 		return 0, err
 	}
@@ -623,7 +623,7 @@ func dfaTransitionKeyOf(p contentParticle, pos int) (dfaTransitionKey, error) {
 	case particleWildcard:
 		return dfaTransitionKey{Kind: p.Kind, ID: uint32(p.Wildcard)}, nil
 	case particleModel:
-		id, err := checkedSchemaUint32(pos, "content model DFA position limit exceeded")
+		id, err := checkedUint32Index(pos, "content model DFA position limit exceeded")
 		return dfaTransitionKey{Kind: p.Kind, ID: id}, err
 	default:
 		return dfaTransitionKey{}, xsderrors.InternalInvariant("content model DFA edge particle has unknown kind", nil)

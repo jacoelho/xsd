@@ -1,7 +1,6 @@
 package schema
 
 import (
-	"math"
 	"slices"
 
 	"github.com/jacoelho/xsd/xsderrors"
@@ -10,13 +9,6 @@ import (
 // errContentModelStateLimit reports a content model whose table needs more
 // states than the configured limit.
 var errContentModelStateLimit = xsderrors.New(xsderrors.CodeSchemaLimit, "content model DFA states exceed "+optionMaxContentModelStates, nil)
-
-func checkedSchemaUint32(n int, msg string) (uint32, error) {
-	if n < 0 || uint64(n) > math.MaxUint32 {
-		return 0, xsderrors.New(xsderrors.CodeSchemaLimit, msg, nil)
-	}
-	return uint32(n), nil
-}
 
 // contentModelCompiler charges compilation work to work and each record of a
 // compiled table to retained before allocating it: two units per compiled
@@ -825,7 +817,7 @@ func (b *directSequenceCompilation) reachable(rows []compiledModelRow) ([]compil
 }
 
 func (b *directSequenceCompilation) appendRow(row compiledModelRow) (uint32, error) {
-	to, err := checkedSchemaUint32(len(b.rows), "content model DFA state limit exceeded")
+	to, err := checkedUint32Index(len(b.rows), "content model DFA state limit exceeded")
 	if err != nil {
 		return 0, err
 	}
@@ -939,7 +931,7 @@ func (b *directChoiceCompilation) addParticle(particle contentParticle) error {
 	if particle.Occurs.Min == 0 {
 		b.rows[0].Accept = true
 	}
-	to, err := checkedSchemaUint32(len(b.rows), "content model DFA state limit exceeded")
+	to, err := checkedUint32Index(len(b.rows), "content model DFA state limit exceeded")
 	if err != nil {
 		return err
 	}
@@ -1243,7 +1235,7 @@ func (c *contentModelCompiler) compileAllModel(model contentModelNode) (compiled
 			Required: p.Occurs.Min > 0,
 		})
 	}
-	allBitLen, err := checkedSchemaUint32((len(terms)+63)/64, "xs:all term limit exceeded")
+	allBitLen, err := checkedUint32Index((len(terms)+63)/64, "xs:all term limit exceeded")
 	if err != nil {
 		return compiledModel{}, err
 	}
