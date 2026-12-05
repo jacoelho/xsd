@@ -224,8 +224,8 @@ func (in *Input) Finish() ReadResult {
 // Discard closes the source without reading further, detaches it, and returns
 // the close error. It ends an input whose content is not needed. The input is
 // then finished: Read returns io.EOF and Finish returns the same terminal
-// result, whose Bytes and Digest cover only what was consumed and are not a
-// content identity. Discard after Finish or Discard returns nil.
+// result, which is not a content identity: its Bytes count only what was
+// consumed. Discard after Finish or Discard returns nil.
 func (in *Input) Discard() error {
 	if in.phase == inputFinished {
 		return nil
