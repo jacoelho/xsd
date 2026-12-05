@@ -33,11 +33,11 @@ func (c scratchCase) entryPoints(pattern *Pattern, scratch *Scratch) map[string]
 	raw := []byte(c.input)
 	return map[string]func() error{
 		"string": func() error {
-			_, _, err := pattern.MatchStringWithScratch(c.input, unlimitedWork, scratch)
+			_, _, err := pattern.MatchString(c.input, unlimitedWork, scratch)
 			return err
 		},
 		"bytes": func() error {
-			_, _, err := pattern.MatchBytesWithScratch(raw, unlimitedWork, scratch)
+			_, _, err := pattern.MatchBytes(raw, unlimitedWork, scratch)
 			return err
 		},
 	}

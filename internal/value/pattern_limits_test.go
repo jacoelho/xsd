@@ -20,7 +20,7 @@ func compilePattern(t *testing.T, source string) *xsdregex.Pattern {
 // patternWork returns the work xsdregex reports for one match.
 func patternWork(t *testing.T, pattern *xsdregex.Pattern, input string) uint64 {
 	t.Helper()
-	_, work, err := pattern.MatchStringWithScratch(input, xsdregex.MatchOptions{MaxWork: 1 << 30}, new(xsdregex.Scratch))
+	_, work, err := pattern.MatchString(input, xsdregex.MatchOptions{MaxWork: 1 << 30}, new(xsdregex.Scratch))
 	if err != nil {
 		t.Fatal(err)
 	}

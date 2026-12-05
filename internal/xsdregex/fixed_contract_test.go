@@ -117,11 +117,11 @@ func TestFixedPatternLongScratchAndLiteralBudget(t *testing.T) {
 func fixedContractMatchers(pattern *Pattern) [2]func(string, MatchOptions, *Scratch) (bool, error) {
 	return [2]func(string, MatchOptions, *Scratch) (bool, error){
 		func(input string, options MatchOptions, scratch *Scratch) (bool, error) {
-			matched, _, err := pattern.MatchStringWithScratch(input, options, scratch)
+			matched, _, err := pattern.MatchString(input, options, scratch)
 			return matched, err
 		},
 		func(input string, options MatchOptions, scratch *Scratch) (bool, error) {
-			matched, _, err := pattern.MatchBytesWithScratch([]byte(input), options, scratch)
+			matched, _, err := pattern.MatchBytes([]byte(input), options, scratch)
 			return matched, err
 		},
 	}

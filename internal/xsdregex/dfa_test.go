@@ -230,14 +230,14 @@ func TestDFAMatchesDoNotAllocate(t *testing.T) {
 		pattern := mustCompileDFA(t, test.source)
 		raw := []byte(test.input)
 		if allocations := testing.AllocsPerRun(100, func() {
-			if _, _, err := pattern.MatchStringWithScratch(test.input, unlimitedWork, new(Scratch)); err != nil {
+			if _, _, err := pattern.MatchString(test.input, unlimitedWork, new(Scratch)); err != nil {
 				t.Fatal(err)
 			}
 		}); allocations != 0 {
 			t.Errorf("%q: string match allocated %v times", test.source, allocations)
 		}
 		if allocations := testing.AllocsPerRun(100, func() {
-			if _, _, err := pattern.MatchBytesWithScratch(raw, unlimitedWork, new(Scratch)); err != nil {
+			if _, _, err := pattern.MatchBytes(raw, unlimitedWork, new(Scratch)); err != nil {
 				t.Fatal(err)
 			}
 		}); allocations != 0 {
@@ -318,11 +318,11 @@ func TestDFAStepBudgetOnlyDecidesWhetherATableIsBuilt(t *testing.T) {
 			}
 			built = true
 			for _, input := range inputs {
-				expected, _, err := want.MatchStringWithScratch(input, unlimitedWork, new(Scratch))
+				expected, _, err := want.MatchString(input, unlimitedWork, new(Scratch))
 				if err != nil {
 					t.Fatal(err)
 				}
-				if matched, _, err := pattern.MatchStringWithScratch(input, unlimitedWork, new(Scratch)); err != nil || matched != expected {
+				if matched, _, err := pattern.MatchString(input, unlimitedWork, new(Scratch)); err != nil || matched != expected {
 					t.Fatalf("%q with %d steps on %q = %v, %v; the %s runner says %v", source, steps, input, matched, err, modeName(want), expected)
 				}
 			}
@@ -466,7 +466,7 @@ func TestExponentialDFAsCompileToAnotherRunner(t *testing.T) {
 				"a" + test.other + strings.Repeat("a", tail-1): true,
 				"a" + strings.Repeat(test.other, tail) + "-":   false,
 			} {
-				if matched, _, err := pattern.MatchStringWithScratch(input, unlimitedWork, new(Scratch)); err != nil || matched != want {
+				if matched, _, err := pattern.MatchString(input, unlimitedWork, new(Scratch)); err != nil || matched != want {
 					t.Errorf("%q (runner %s) on %.12q... (%d bytes) = %v, %v; want %v", source, modeName(pattern), input, len(input), matched, err, want)
 				}
 			}

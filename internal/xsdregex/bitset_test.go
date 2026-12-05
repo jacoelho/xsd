@@ -24,9 +24,9 @@ func TestBitsetMatchExactLimits(t *testing.T) {
 				var matched bool
 				var err error
 				if bytes {
-					matched, _, err = pattern.MatchBytesWithScratch([]byte("aab"), tc.options, &scratch)
+					matched, _, err = pattern.MatchBytes([]byte("aab"), tc.options, &scratch)
 				} else {
-					matched, _, err = pattern.MatchStringWithScratch("aab", tc.options, &scratch)
+					matched, _, err = pattern.MatchString("aab", tc.options, &scratch)
 				}
 				if tc.limited {
 					if !IsLimit(err) {

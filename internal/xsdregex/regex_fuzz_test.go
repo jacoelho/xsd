@@ -40,7 +40,7 @@ func FuzzXSDRegexSyntax(f *testing.F) {
 		if pattern == nil {
 			t.Fatal("Compile returned nil pattern without error")
 		}
-		if _, _, err := pattern.MatchStringWithScratch("", unlimitedWork, new(Scratch)); err != nil && !IsLimit(err) {
+		if _, _, err := pattern.MatchString("", unlimitedWork, new(Scratch)); err != nil && !IsLimit(err) {
 			t.Fatalf("MatchString(%q) returned unclassified error %T: %v", source, err, err)
 		}
 	})
