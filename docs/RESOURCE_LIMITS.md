@@ -543,23 +543,22 @@ closure bitset word when it has at most 64 states; larger NFAs retain no
 bitsets. A pattern whose counted repeats compile to counters adds 64 bytes for
 counter tables, 12 bytes per counter and 12 bytes per state of a machine with
 counters.
-Every retained array is charged by capacity, not length, which raises the
-estimate by the arrays' append slack: about 22% for a large NFA, and up to
-about 70% for a small one.
+Every retained array is charged by capacity, not length, and is built at its
+length, so the estimate carries no append slack.
 
 A table can retain more than the matcher it stands in for. `[A-Z]{2}` retains
-512 bytes as a table and 320 as a run-length matcher, and a bounded repeat
+508 bytes as a table and 320 as a run-length matcher, and a bounded repeat
 grows with its bound: `[a-z]{1,2048}` retains about 8.7 KB and
 `[a-z]{1,4094}`, whose table reaches the entry bound, about 16.9 KB, where the
 run-length matcher retains 325 bytes for either. A table can also retain far
 less: `([A-Za-z0-9]|[\+\?/\-:\(\)\., ]){1,2048}` retains about 12.8 KB as a
-table and about 451 KB as an NFA. A pattern set near the
+table and about 394 KB as an NFA. A pattern set near the
 `MaxSchemaPatternRetainedBytes` default that compiled with run-length matchers
 can therefore fail with `schema.limit`. The default is a byte target, not a
 multiple of the per-pattern caps: 64 MiB admits about 5 patterns at the
 per-pattern NFA caps (about 13 MB each), about 3,900 tables at the entry
-bound, and about 6,000 Unicode-category patterns of the `[\p{L}\p{N} ]` class
-(about 10.7 KB each). `MaxSchemaPatternAnalysisSteps` does not bind before it
+bound, and about 7,600 Unicode-category patterns of the `[\p{L}\p{N} ]` class
+(about 8.8 KB each). `MaxSchemaPatternAnalysisSteps` does not bind before it
 for these: a table at the entry bound spends about 57,000 steps and
 `[\p{L}\p{N} ]{1,70}` about 28,600, so its default admits about 4,600 and
 9,400 of them. The largest aggregate observed across the W3C and project

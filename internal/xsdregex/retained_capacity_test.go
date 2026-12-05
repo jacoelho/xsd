@@ -1,6 +1,7 @@
 package xsdregex
 
 import (
+	"strings"
 	"testing"
 	"unsafe"
 )
@@ -46,5 +47,62 @@ func TestRetainedBytesCoversCapacityOfRetainedSlices(t *testing.T) {
 				t.Fatalf("RetainedBytes = %d, below the capacity of retained slices %d", got, floor)
 			}
 		})
+	}
+}
+
+// retainedSliceSlack returns, per retained slice of p, the capacity it holds
+// beyond its length.
+func retainedSliceSlack(p *Pattern) map[string]int {
+	slack := map[string]int{
+		"states":      cap(p.states) - len(p.states),
+		"closureBits": cap(p.closureBits) - len(p.closureBits),
+	}
+	if p.linear != nil {
+		slack["linear.atoms"] = cap(p.linear.atoms) - len(p.linear.atoms)
+		slack["linear.ascii"] = cap(p.linear.ascii) - len(p.linear.ascii)
+	}
+	if p.counted != nil {
+		slack["counted.counters"] = cap(p.counted.counters) - len(p.counted.counters)
+		slack["counted.slots"] = cap(p.counted.slots) - len(p.counted.slots)
+	}
+	if p.dfa != nil {
+		slack["dfa.next"] = cap(p.dfa.next) - len(p.dfa.next)
+		slack["dfa.alphabet.runs"] = cap(p.dfa.alphabet.runs) - len(p.dfa.alphabet.runs)
+		slack["dfa.alphabet.pages"] = cap(p.dfa.alphabet.pages) - len(p.dfa.alphabet.pages)
+	}
+	return slack
+}
+
+func TestRetainedSlicesCarryNoAppendSlack(t *testing.T) {
+	t.Parallel()
+	sources := []string{
+		`(a|b)*a(a|b){70}`,
+		`(a|b){20000}`,
+		`(a|ab){1,60}x`,
+		`((a|ab){1,60}x){2,9}(c|cd){3,70}`,
+		`(a|b)*c`,
+		`[a-c]{1,9000}` + strings.Repeat(`[x-z]?`, 37),
+		`[a-c]{1,9000}` + strings.Repeat(`[\p{L}x]?`, 37),
+		`(\p{L}|\p{N}|[a-f]|\p{Lu}|x)+[0-9]`,
+		`[\p{L}\p{N}]{1,35}`,
+	}
+	for _, body := range repeatLanguageBodies {
+		sources = append(sources, repeatLanguageSources(body)...)
+	}
+	modes := map[string]bool{}
+	for _, source := range sources {
+		for label, p := range compilations(t, source) {
+			modes[modeName(p)] = true
+			for slice, extra := range retainedSliceSlack(p) {
+				if extra != 0 {
+					t.Errorf("%q (%s, runner %s): %s holds %d unused slots", source, label, modeName(p), slice, extra)
+				}
+			}
+		}
+	}
+	for _, mode := range []string{"dfa", "linear", "bitset", "general"} {
+		if !modes[mode] {
+			t.Errorf("no source compiled to the %s runner", mode)
+		}
 	}
 }

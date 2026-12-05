@@ -89,7 +89,7 @@ func compileNFA(root *node, plan repeatPlan, options compileLimits) (compiledNFA
 	if plan.unrolled > options.states {
 		return compiledNFA{}, &patternError{kind: errorLimit, offset: -1, what: stateLimitError}
 	}
-	c := nfaCompiler{limit: options.states, counted: plan.counted}
+	c := nfaCompiler{limit: options.states, counted: plan.counted, states: make([]instruction, 0, plan.planned)}
 	start, err := c.compileRoot(root)
 	if err != nil {
 		return compiledNFA{}, err
@@ -97,7 +97,7 @@ func compileNFA(root *node, plan repeatPlan, options compileLimits) (compiledNFA
 	nfa := compiledNFA{states: c.states, start: start}
 	if len(c.counters) != 0 {
 		slots, tracked := layoutSlots(len(c.states), c.counters, c.regions)
-		nfa.counted = &countedRepeats{counters: c.counters, slots: slots, trackedSlots: tracked}
+		nfa.counted = &countedRepeats{counters: exactly(c.counters), slots: slots, trackedSlots: tracked}
 		return nfa, nil
 	}
 	// Precomputed closures are only useful to the bitset runner, and the

@@ -251,17 +251,6 @@ func subtractSets(a, b rangeSet, budget *buildBudget) (rangeSet, bool) {
 	return rangeSet{ranges: exactly(out)}, true
 }
 
-// exactly returns ranges in an array of its length. A pattern may retain the
-// result, and RetainedBytes charges an array by capacity.
-func exactly(ranges []runeRange) []runeRange {
-	if len(ranges) == cap(ranges) {
-		return ranges
-	}
-	exact := make([]runeRange, len(ranges))
-	copy(exact, ranges)
-	return exact
-}
-
 func subtractRange(out []runeRange, ar runeRange, ranges []runeRange, start int) ([]runeRange, int) {
 	lo := ar.lo
 	for start < len(ranges) && ranges[start].hi < lo {
