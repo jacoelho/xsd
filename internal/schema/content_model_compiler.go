@@ -1318,12 +1318,12 @@ func canFlattenSingleParticleModel(modelOccurs, particleOccurs occurrence) bool 
 }
 
 func occurrenceProductRepresentable(a, b occurrence) bool {
-	const maxUint32 = ^uint32(0)
-	if a.Min != 0 && b.Min > maxUint32/a.Min {
+	if _, ok := checkedMul(a.Min, b.Min); !ok {
 		return false
 	}
 	if a.Unbounded || b.Unbounded {
 		return true
 	}
-	return a.Max == 0 || b.Max <= maxUint32/a.Max
+	_, ok := checkedMul(a.Max, b.Max)
+	return ok
 }

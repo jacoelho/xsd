@@ -768,3 +768,15 @@ func (f compiledModelFixture) build() *schemaBuild {
 	b.ComplexTypes = fixtureComplexTypes(fixtureMapSlice(f.complexDerivations))
 	return b
 }
+
+func TestDFACounterSlotsStopBelowTheUint32Domain(t *testing.T) {
+	t.Parallel()
+
+	b := dfaBuilder{counters: ^uint32(0) - 1}
+	slot, err := b.newCounter()
+	if err != nil || slot != ^uint32(0)-1 {
+		t.Fatalf("newCounter() = %d, %v; want %d", slot, err, ^uint32(0)-1)
+	}
+	_, err = b.newCounter()
+	expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
+}

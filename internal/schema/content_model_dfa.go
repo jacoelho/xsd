@@ -668,12 +668,9 @@ func appendActions(a, b []compiledAction) []compiledAction {
 	return out
 }
 
-func resetActions(counters []uint32, except uint32) []compiledAction {
+func resetActions(counters []uint32) []compiledAction {
 	var out []compiledAction
 	for _, slot := range counters {
-		if slot == except {
-			continue
-		}
 		out = append(out, compiledAction{Slot: slot, Kind: compiledActionReset})
 	}
 	return out
