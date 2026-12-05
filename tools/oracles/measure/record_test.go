@@ -25,7 +25,7 @@ func TestRecordMeasuresACaseOfAShardWithNoObservationFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	measured := everyProvider(corpus.Row{CaseID: "project/area/b", Phase: corpus.SchemaPhase, Verdict: corpus.SchemaInvalid, Message: "b.xsd:1: bad"})
-	results := map[string]caseResult{"project/area/b": {
+	results := map[string]runResult{"project/area/b": {
 		versions: map[corpus.Provider]string{corpus.Xerces: "Xerces-J 2.12.2"},
 		rows:     measured,
 	}}
@@ -56,7 +56,7 @@ func TestRecordPartialRunDropsRowsOfRemovedCases(t *testing.T) {
 		t.Fatal(err)
 	}
 	measured := everyProvider(corpus.Row{CaseID: "project/renamed", Phase: corpus.SchemaPhase, Verdict: corpus.SchemaValid})
-	results := map[string]caseResult{"project/renamed": {
+	results := map[string]runResult{"project/renamed": {
 		versions: map[corpus.Provider]string{corpus.Xerces: "Xerces-J 2.12.2"},
 		rows:     measured,
 	}}
@@ -91,7 +91,7 @@ func TestRecordPartialRunKeepsW3COverrideRowsAndDropsRowsOfUnmeasuredW3CCases(t 
 		t.Fatal(err)
 	}
 	measured := everyProvider(corpus.Row{CaseID: "project/a", Phase: corpus.SchemaPhase, Verdict: corpus.SchemaValid})
-	results := map[string]caseResult{"project/a": {
+	results := map[string]runResult{"project/a": {
 		versions: map[corpus.Provider]string{corpus.Xerces: "Xerces-J 2.12.2"},
 		rows:     measured,
 	}}
@@ -132,7 +132,7 @@ func TestRecordRefusesAPartialRunAgainstAnotherProfileWithoutWriting(t *testing.
 				t.Fatal(err)
 			}
 			before := snapshotTestTree(t)
-			results := map[string]caseResult{"project/area/b": {
+			results := map[string]runResult{"project/area/b": {
 				versions: tt.versions,
 				rows:     everyProvider(corpus.Row{CaseID: "project/area/b", Phase: corpus.SchemaPhase, Verdict: corpus.SchemaValid}),
 			}}
@@ -164,7 +164,7 @@ func TestRecordAllRewritesEveryFileAndTheProfile(t *testing.T) {
 	}
 	rowsA := everyProvider(corpus.Row{CaseID: "project/a", Phase: corpus.SchemaPhase, Verdict: corpus.SchemaValid})
 	rowsB := everyProvider(corpus.Row{CaseID: "project/area/b", Phase: corpus.SchemaPhase, Verdict: corpus.SchemaInvalid, Message: "b.xsd:2: bad"})
-	results := map[string]caseResult{
+	results := map[string]runResult{
 		"project/a":      {versions: map[corpus.Provider]string{corpus.Xerces: "Xerces-J 2.12.3", corpus.DotNet: ".NET 10.0.15"}, rows: rowsA},
 		"project/area/b": {versions: map[corpus.Provider]string{corpus.XMLSchema: "xmlschema 4.3.3", corpus.LibXML2: "libxml2 2.9.14"}, rows: rowsB},
 	}
@@ -241,7 +241,7 @@ func TestRecordRefusesRowsOutsideTheMeasuredRowRuleWithoutWriting(t *testing.T) 
 				t.Fatal(err)
 			}
 			before := snapshotTestTree(t)
-			results := map[string]caseResult{"project/a": {versions: map[corpus.Provider]string{corpus.Xerces: "Xerces-J 2.12.2"}, rows: tt.rows}}
+			results := map[string]runResult{"project/a": {versions: map[corpus.Provider]string{corpus.Xerces: "Xerces-J 2.12.2"}, rows: tt.rows}}
 
 			if err := record(&inv, results, false, testDigest, testDate); err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("record() error = %v, want containing %q", err, tt.want)
@@ -281,7 +281,7 @@ func TestRecordWritesNothingWhenAnyOutputFileDoesNotValidate(t *testing.T) {
 				t.Fatal(err)
 			}
 			before := snapshotTestTree(t)
-			results := map[string]caseResult{
+			results := map[string]runResult{
 				"project/a":    {versions: tt.versions, rows: everyProvider(corpus.Row{CaseID: "project/a", Phase: corpus.SchemaPhase, Verdict: corpus.SchemaValid})},
 				"project/zz/b": {versions: tt.versions, rows: everyProvider(corpus.Row{CaseID: "project/zz/b", Phase: corpus.SchemaPhase, Verdict: corpus.SchemaInvalid, Message: tt.message})},
 			}
@@ -298,7 +298,7 @@ func TestRecordWritesNothingWhenAnyOutputFileDoesNotValidate(t *testing.T) {
 }
 
 func TestProviderVersionsMergesAgreeingRuns(t *testing.T) {
-	results := map[string]caseResult{
+	results := map[string]runResult{
 		"project/a": {versions: map[corpus.Provider]string{corpus.Xerces: "Xerces-J 2.12.2", corpus.DotNet: ".NET 10.0.14"}},
 		"project/b": {versions: map[corpus.Provider]string{corpus.Xerces: "Xerces-J 2.12.2", corpus.LibXML2: "libxml2 2.9.13"}},
 		"project/c": {},
@@ -313,7 +313,7 @@ func TestProviderVersionsMergesAgreeingRuns(t *testing.T) {
 }
 
 func TestProviderVersionsRejectsTwoVersionsOfOneProvider(t *testing.T) {
-	results := map[string]caseResult{
+	results := map[string]runResult{
 		"project/a": {versions: map[corpus.Provider]string{corpus.Xerces: "Xerces-J 2.12.2"}},
 		"project/b": {versions: map[corpus.Provider]string{corpus.Xerces: "Xerces-J 2.12.3"}},
 	}
@@ -341,7 +341,7 @@ func TestRecordAllWritesTheProfileOnlyAfterEveryObservationFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	versions := map[corpus.Provider]string{corpus.Xerces: "Xerces-J 2.12.3", corpus.DotNet: ".NET 10.0.15", corpus.XMLSchema: "xmlschema 4.3.3", corpus.LibXML2: "libxml2 2.9.14"}
-	results := map[string]caseResult{
+	results := map[string]runResult{
 		"project/a":    {versions: versions, rows: everyProvider(corpus.Row{CaseID: "project/a", Phase: corpus.SchemaPhase, Verdict: corpus.SchemaValid})},
 		"project/zz/b": {versions: versions, rows: everyProvider(corpus.Row{CaseID: "project/zz/b", Phase: corpus.SchemaPhase, Verdict: corpus.SchemaValid})},
 	}

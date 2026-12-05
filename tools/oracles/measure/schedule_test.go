@@ -96,7 +96,7 @@ func xmlschemaRun(line string) string {
 		"xmlschema\\t" + line + "\\n'\n"
 }
 
-func xmlschemaRow(t *testing.T, results map[string]caseResult, id string) corpus.Row {
+func xmlschemaRow(t *testing.T, results map[string]runResult, id string) corpus.Row {
 	t.Helper()
 	rows := results[id].rows
 	i := slices.IndexFunc(rows, func(r corpus.Row) bool { return r.Provider == corpus.XMLSchema })

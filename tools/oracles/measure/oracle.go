@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"slices"
@@ -53,25 +54,32 @@ func runOracles(ctx context.Context, slot string, args []string) ([]byte, error)
 	return out, nil
 }
 
-// phaseRun is one run.sh run read as a phase of a case: the observation rows
-// of the providers the phase is measured with, the version each provider
-// reported, and whether any provider reported an error verdict.
-type phaseRun struct {
+// runResult is what run.sh runs observed, of one phase or of every phase of a
+// case: the observation rows of the providers each phase is measured with, the
+// version each provider reported, and whether any provider reported an error
+// verdict.
+type runResult struct {
 	versions map[corpus.Provider]string
 	rows     []corpus.Row
 	errored  bool
+}
+
+func (r *runResult) add(run runResult) {
+	r.rows = append(r.rows, run.rows...)
+	maps.Copy(r.versions, run.versions)
+	r.errored = r.errored || run.errored
 }
 
 // parseRun reads run.sh output as phase of caseID measured with providers. The
 // line of another provider is no observation of the phase and yields no row:
 // a provider that did not accept the schema restates its schema verdict in an
 // instance run.
-func parseRun(caseID, phase string, providers []corpus.Provider, out []byte) (phaseRun, error) {
+func parseRun(caseID, phase string, providers []corpus.Provider, out []byte) (runResult, error) {
 	lines, err := parseRunLines(out)
 	if err != nil {
-		return phaseRun{}, err
+		return runResult{}, err
 	}
-	run := phaseRun{versions: make(map[corpus.Provider]string)}
+	run := runResult{versions: make(map[corpus.Provider]string)}
 	for _, line := range lines {
 		if line.version != "?" {
 			run.versions[line.provider] = line.version
@@ -82,7 +90,7 @@ func parseRun(caseID, phase string, providers []corpus.Provider, out []byte) (ph
 		}
 		r := corpus.Row{CaseID: caseID, Phase: phase, Provider: line.provider, Verdict: line.verdict, Message: line.message}
 		if err := r.Validate(); err != nil {
-			return phaseRun{}, fmt.Errorf("run.sh row of %s: %w", line.provider, err)
+			return runResult{}, fmt.Errorf("run.sh row of %s: %w", line.provider, err)
 		}
 		run.rows = append(run.rows, r)
 	}

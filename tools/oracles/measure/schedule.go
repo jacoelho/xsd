@@ -23,13 +23,13 @@ type measurer struct {
 // forgetting their cached runs when m.again is set, and fails if any case
 // failed. It stops starting cases on interrupt or after the first
 // failure; runs already started finish, and every failure is reported.
-func (m *measurer) measureAll(ctx context.Context, slots []string, cases []*corpus.Case) (map[string]caseResult, error) {
+func (m *measurer) measureAll(ctx context.Context, slots []string, cases []*corpus.Case) (map[string]runResult, error) {
 	if m.again {
 		if err := m.forget(cases); err != nil {
 			return nil, err
 		}
 	}
-	col := &collector{results: make(map[string]caseResult, len(cases)), total: len(cases)}
+	col := &collector{results: make(map[string]runResult, len(cases)), total: len(cases)}
 	scheduling, stopScheduling := context.WithCancel(ctx)
 	defer stopScheduling()
 	queue := make(chan *corpus.Case)
@@ -62,7 +62,7 @@ type turn struct {
 // observes reports whether run is its phase's observation, which the cache
 // keeps: it holds no error verdict, or none the load of another slot can have
 // caused.
-func (t turn) observes(run phaseRun) bool {
+func (t turn) observes(run runResult) bool {
 	return t.alone || !run.errored
 }
 
@@ -91,14 +91,14 @@ func enqueue(scheduling context.Context, queue chan<- *corpus.Case, cases []*cor
 
 // collector gathers the workers' case results and reports progress.
 type collector struct {
-	results  map[string]caseResult
+	results  map[string]runResult
 	failures []error
 	total    int
 	printed  int
 	mu       sync.Mutex
 }
 
-func (col *collector) add(c *corpus.Case, res caseResult, err error) {
+func (col *collector) add(c *corpus.Case, res runResult, err error) {
 	col.mu.Lock()
 	defer col.mu.Unlock()
 	if err != nil {
@@ -133,7 +133,7 @@ func (col *collector) printProgress(done int) {
 // retryErrors measures again, one at a time, every case with an error
 // verdict. It runs the phases whose error verdict a run beside other slots
 // reported and reads every other phase from the cache.
-func (m *measurer) retryErrors(ctx context.Context, t turn, cases []*corpus.Case, results map[string]caseResult) (map[string]caseResult, error) {
+func (m *measurer) retryErrors(ctx context.Context, t turn, cases []*corpus.Case, results map[string]runResult) (map[string]runResult, error) {
 	for _, c := range cases {
 		if !results[c.ID].errored {
 			continue

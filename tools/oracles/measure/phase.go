@@ -5,21 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"maps"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/jacoelho/xsd/internal/corpus"
 )
-
-// caseResult is the rows of one case and the provider versions its runs
-// reported.
-type caseResult struct {
-	versions map[corpus.Provider]string
-	rows     []corpus.Row
-	errored  bool
-}
 
 // phase is one run of a case: the schema phase, which has no instance, or the
 // phase of one instance.
@@ -46,8 +37,8 @@ func phases(c *corpus.Case) []phase {
 // measureCase measures the phases of c: the schema phase with every provider
 // and each instance phase with the providers that accepted the schema, so it
 // stops after the schema phase when none did.
-func (m *measurer) measureCase(ctx context.Context, t turn, c *corpus.Case) (caseResult, error) {
-	res := caseResult{versions: make(map[corpus.Provider]string)}
+func (m *measurer) measureCase(ctx context.Context, t turn, c *corpus.Case) (runResult, error) {
+	res := runResult{versions: make(map[corpus.Provider]string)}
 	providers := corpus.Providers()
 	for _, p := range phases(c) {
 		if len(providers) == 0 {
@@ -55,7 +46,7 @@ func (m *measurer) measureCase(ctx context.Context, t turn, c *corpus.Case) (cas
 		}
 		run, err := m.measurePhase(ctx, t, c, p, providers)
 		if err != nil {
-			return caseResult{}, err
+			return runResult{}, err
 		}
 		res.add(run)
 		if p.instance == "" {
@@ -65,23 +56,17 @@ func (m *measurer) measureCase(ctx context.Context, t turn, c *corpus.Case) (cas
 	return res, nil
 }
 
-func (r *caseResult) add(run phaseRun) {
-	r.rows = append(r.rows, run.rows...)
-	maps.Copy(r.versions, run.versions)
-	r.errored = r.errored || run.errored
-}
-
 // measurePhase returns phase p of c measured with providers, from the cache
 // or a run, and caches the output of a run that t observes.
-func (m *measurer) measurePhase(ctx context.Context, t turn, c *corpus.Case, p phase, providers []corpus.Provider) (phaseRun, error) {
+func (m *measurer) measurePhase(ctx context.Context, t turn, c *corpus.Case, p phase, providers []corpus.Provider) (runResult, error) {
 	in, err := phaseInputs(c, p.instance)
 	if err != nil {
-		return phaseRun{}, err
+		return runResult{}, err
 	}
 	args := in.args()
 	cached, err := m.cachedRun(c, in)
 	if err != nil {
-		return phaseRun{}, err
+		return runResult{}, err
 	}
 	out, err := os.ReadFile(cached) //nolint:gosec // The cache path is derived from a content hash.
 	fresh := errors.Is(err, fs.ErrNotExist)
@@ -89,18 +74,18 @@ func (m *measurer) measurePhase(ctx context.Context, t turn, c *corpus.Case, p p
 	case fresh:
 		out, err = runOracles(ctx, t.slot, args)
 		if err != nil {
-			return phaseRun{}, fmt.Errorf("phase %s: %w", p.name, err)
+			return runResult{}, fmt.Errorf("phase %s: %w", p.name, err)
 		}
 	case err != nil:
-		return phaseRun{}, fmt.Errorf("phase %s: read cache: %w", p.name, err)
+		return runResult{}, fmt.Errorf("phase %s: read cache: %w", p.name, err)
 	}
 	run, err := parseRun(c.ID, p.name, providers, out)
 	if err != nil {
-		return phaseRun{}, fmt.Errorf("phase %s: %w", p.name, err)
+		return runResult{}, fmt.Errorf("phase %s: %w", p.name, err)
 	}
 	if fresh && t.observes(run) {
 		if err := writeFile(cached, out); err != nil {
-			return phaseRun{}, err
+			return runResult{}, err
 		}
 	}
 	return run, nil
