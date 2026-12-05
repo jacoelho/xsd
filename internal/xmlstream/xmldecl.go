@@ -103,7 +103,7 @@ func (p *parser) peekXMLDeclaration() []byte {
 
 func (p *parser) readXMLDeclContent() error {
 	p.directive = p.directive[:0]
-	data, err := p.readPIContent(p.directive)
+	data, err := p.readXMLDeclText(p.directive)
 	p.directive = data
 	if err != nil {
 		return err
@@ -111,10 +111,10 @@ func (p *parser) readXMLDeclContent() error {
 	return validateXMLDeclContent(p.directive)
 }
 
-func (p *parser) readPIContent(dst []byte) ([]byte, error) {
+func (p *parser) readXMLDeclText(dst []byte) ([]byte, error) {
 	pendingQuestion := false
 	for {
-		done, err := p.readPIContentByte(&dst, &pendingQuestion)
+		done, err := p.readXMLDeclTextByte(&dst, &pendingQuestion)
 		if err != nil {
 			return nil, err
 		}
@@ -127,7 +127,7 @@ func (p *parser) readPIContent(dst []byte) ([]byte, error) {
 	}
 }
 
-func (p *parser) readPIContentByte(dst *[]byte, pendingQuestion *bool) (bool, error) {
+func (p *parser) readXMLDeclTextByte(dst *[]byte, pendingQuestion *bool) (bool, error) {
 	b, err := p.br.readByte()
 	if err != nil {
 		return false, streamSyntaxError("unexpected EOF", err)
