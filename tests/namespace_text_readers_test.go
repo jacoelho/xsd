@@ -188,7 +188,8 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 		callers: []string{"internal/schema: declaredTargets.declare", "internal/schema: numberSourceNamespaces"},
 		paid:    "each targetNamespace and each import namespace once when planning numbers the sources: against at most declaredTargetLinearLimit names, or by one hash",
 	},
-	"internal/schema: describeWildcard": {reads: map[string]int{"concatenates text": 3, "hands text to internal/diagnostictext.Quote": 1, "hands text to internal/diagnostictext.QuoteList": 1, "hands text to internal/diagnostictext.QuoteTruncatedList": 1}, callerPays: true},
+	"internal/schema: describeWildcard":                                           {reads: map[string]int{"concatenates text": 3, "hands text to internal/diagnostictext.Quote": 1, "hands text to internal/diagnostictext.QuoteList": 1, "hands text to internal/diagnostictext.QuoteTruncatedList": 1}, callerPays: true},
+	"internal/schema: elementDeclarationConsistencyChecker.addElementDeclaration": {},
 	"internal/schema: firstNamespacesInOrder": {
 		reads:   map[string]int{"calls internal/schema: nameTable.compareNamespaces": 1},
 		callers: []string{"internal/schema: newWildcardExpectation"},
