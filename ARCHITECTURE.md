@@ -1770,6 +1770,14 @@ Every packet follows these design rules:
   When admission or compile order excludes that state, the branch reports an
   internal invariant instead; a tolerated miss names the contract that permits
   it in the list of `internal/schema/lookup_miss_guard_external_test.go`.
+  The guard covers only that shape. A sentinel comparison (`id == NoWildcard`)
+  or a flag that answers a question (`!overlap`, `!derived`) usually encodes an
+  absence or an answer the schema allows, and syntax cannot tell it from an
+  excluded state, so review judges those: the branch names the contract or
+  admission step that permits the state, or it reports an internal invariant.
+  Extending the guard to sentinel comparisons and returned flags was rejected:
+  nearly every hit would be a justified allowlist entry, so the list would
+  reject nothing.
 - A function is a finding when its body is one return or expression statement
   that calls one function with exactly its own parameters in order and adds
   no conversion, location or error translation; how many callers a function

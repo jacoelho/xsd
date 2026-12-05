@@ -34,7 +34,9 @@ var toleratedMisses = map[string]string{
 // function answering a miss that way must be listed in toleratedMisses with
 // the contract that permits it. A listed function with no such branch fails as
 // stale. The guard does not see a miss flag copied to another variable, one
-// tested by == false, or a success return that names a variable.
+// tested by == false, or a success return that names a variable. Sentinel
+// comparisons and flags that answer a question are out of its scope: in this
+// package they mostly encode an absence the schema allows.
 func TestLookupMissesThatReturnSuccessAreListed(t *testing.T) {
 	t.Parallel()
 	schema := loadSchemaPackage(t)
