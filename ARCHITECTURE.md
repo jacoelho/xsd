@@ -811,7 +811,11 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   retain its string. `ValidateBytes` decides a value from the borrowed bytes when
   its type's lexical space and every facet the type carries have a check on
   text (`prepareRawValuePlan`), and from a copy through the typed evaluator
-  otherwise.
+  otherwise. Each date, time and g* lexical space has one scanner over
+  `string` or `[]byte` (`scanDate`, `scanDateTime`, `scanTime`, and `scanGValue`
+  with one for each g* type) that returns its fields by value: the borrowed check
+  (`validateTemporalLexical`) discards them and the typed parser builds its
+  value from them, so the two paths admit one lexical space.
 - **Work bounds.** Instance validation supplies `MaxInstanceValueWork` for each
   value. Its default is `defaultMaxInstanceValueWork` in `internal/validate`,
   listed in `docs/RESOURCE_LIMITS.md`, and it does not depend on compilation
@@ -1823,6 +1827,7 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `internal/schema/declared_attribute_use_external_test.go` | The type facts a declared attribute use publishes equal what the value program and `Schema.SimpleTypeUnavailable` report for its type, and `HasFixedValue` agrees with `FixedValue` by slot |
 | `internal/schema/xml_character_admission_external_test.go` | A character that XML 1.0 forbids, literal or by character reference, in a schema facet literal or value constraint, or in an instance XSI attribute, declared attribute or element text, is an XML diagnostic of the reader. `internal/value` checks no XML character and relies on it |
 | `internal/value/value_laws_contract_test.go` | For every primitive, one order and one equality: equality decides identity keys and enumeration membership, the bound facets agree on one order that never separates equal values and separates unequal ones outside the declared duration exception, and canonical text denotes its value; checked on declared pairs and on a generated grid of lexical forms |
+| `internal/value/lexical_scanner_test.go` | The borrowed-text check and the typed parser of `xs:date`, `xs:dateTime`, `xs:time`, the five g* types and `xs:duration` accept the same texts and reject the others with one error, over every text of up to six characters from an alphabet that spells each lexical space and over seeded random edits of valid and boundary forms |
 | `internal/value/primitive_kind_domain_test.go` | Every function of `internal/value` that takes a `primitiveKind` and returns an error fails with `ErrMetadata` for each of the 256 values of the type outside its domain, and for none inside it |
 | `internal/schema/schema_diagnostic_order_external_test.go` with the catalogue in `internal/schema/schema_diagnostic_catalogue_external_test.go` | The schema-document diagnostics order of `internal/schema`: a catalogue of single violations, each declaring its tier and stage from the contract and never from compiler output, and every ordered pair of them (as consecutive components, inside one component, on one start tag in both attribute orders, and across two documents) reports the violation that tier, decision point, stage and attribute order select. A rule decided later than the contract says is listed by name in `knownSchemaDiagnosticOrderGaps`, and a listed gap that holds fails as stale |
 | `tests/harness_test.go` (`checkDiagnosticLocations`) | Every compile diagnostic of a corpus case, and every validation or unsupported diagnostic of an instance run, carries a path and a line; a compile pass that reports outside a component scope fails the corpus |
@@ -2880,6 +2885,18 @@ condition on a job or step and no path filter on a trigger.
   denote one value.
 - Combining Gregorian primitive parsers was rejected because their field
   grammars and failure precedence differ.
+- Sharing temporal parts between the borrowed check and the typed parser
+  through optional output destinations, a part that writes a field only when
+  its caller passes a place for it, was rejected: matched baseline
+  measurements showed both paths slower. Separate borrowed scanners and typed
+  parsers were rejected too, since each restated the grammar of its kind and
+  nothing but a test kept them in step. Each kind has instead one scanner
+  that returns plain fields and offsets by value. `xs:duration` keeps a
+  scanner (`validateDurationLexical`) beside its single-pass parser
+  (`parseDurationLexical`), because splitting the parser into generic helpers
+  lost its no-allocation string specialization;
+  `internal/value/lexical_scanner_test.go` holds the two to one lexical
+  space.
 - Re-resolving schema-supplied QNames in instance namespaces was rejected
   because missing or rebound prefixes change the constraint's value; a bounded
   application-prefix projection replaces retaining the compiler's namespace

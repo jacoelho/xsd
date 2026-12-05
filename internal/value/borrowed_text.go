@@ -155,7 +155,7 @@ func applyTextFacetsBytes(f *facetProgram, text []byte, scratch *Scratch, budget
 
 func applyPatternAndEnumerationBytes(f *facetProgram, text []byte, scratch *Scratch, budget *evaluationBudget) error {
 	if f.patterns != nil {
-		if err := applyPatternFacetsBytes(f.patterns, text, scratch, budget); err != nil {
+		if err := applyPatternFacets(f.patterns, text, scratch, budget); err != nil {
 			return err
 		}
 	}

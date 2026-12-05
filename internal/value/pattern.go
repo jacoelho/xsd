@@ -50,51 +50,21 @@ func (g *patternGroup) yieldBaseFirst(yield func([]*Pattern) bool) bool {
 	return g == nil || g.inherited.yieldBaseFirst(yield) && yield(g.alternatives)
 }
 
-// applyPatternFacetsBytes is applyPatternFacets for borrowed text.
-func applyPatternFacetsBytes(last *patternGroup, lexical []byte, scratch *Scratch, budget *evaluationBudget) error {
-	if last.inherited != nil {
-		if err := applyPatternFacetsBytes(last.inherited, lexical, scratch, budget); err != nil {
-			return err
-		}
-	}
-	matched, err := matchPatternGroupBytes(last.alternatives, lexical, scratch, budget)
-	if err != nil {
-		return err
-	}
-	if !matched {
-		return errPatternFacet
-	}
-	return nil
-}
-
-func matchPatternGroupBytes(group []*Pattern, lexical []byte, scratch *Scratch, budget *evaluationBudget) (bool, error) {
-	for _, pattern := range group {
-		matched, err := budget.matchBytes(pattern, lexical, scratch)
-		if err != nil {
-			return false, err
-		}
-		if matched {
-			return true, nil
-		}
-	}
-	return false, nil
-}
-
-// applyPatternFacets matches normalized against every group ending at last, a
+// applyPatternFacets matches lexical against every group ending at last, a
 // base's groups before those a restriction adds (patternGroup.baseFirst), and
 // stops at the first group that fails or exhausts budget. It nests one call a
 // group, and a type declares at most one, so BuilderOptions.MaxDepth bounds
 // the nesting.
-func applyPatternFacets(last *patternGroup, normalized string, scratch *Scratch, budget *evaluationBudget) error {
+func applyPatternFacets[T byteText](last *patternGroup, lexical T, scratch *Scratch, budget *evaluationBudget) error {
 	if last == nil {
 		return nil
 	}
 	if last.inherited != nil {
-		if err := applyPatternFacets(last.inherited, normalized, scratch, budget); err != nil {
+		if err := applyPatternFacets(last.inherited, lexical, scratch, budget); err != nil {
 			return err
 		}
 	}
-	matched, err := matchPatternGroupString(last.alternatives, normalized, scratch, budget)
+	matched, err := matchPatternGroup(last.alternatives, lexical, scratch, budget)
 	if err != nil {
 		return err
 	}
@@ -104,9 +74,9 @@ func applyPatternFacets(last *patternGroup, normalized string, scratch *Scratch,
 	return nil
 }
 
-func matchPatternGroupString(group []*Pattern, lexical string, scratch *Scratch, budget *evaluationBudget) (bool, error) {
+func matchPatternGroup[T byteText](group []*Pattern, lexical T, scratch *Scratch, budget *evaluationBudget) (bool, error) {
 	for _, pattern := range group {
-		matched, err := budget.matchString(pattern, lexical, scratch)
+		matched, err := matchPattern(budget, pattern, lexical, scratch)
 		if err != nil {
 			return false, err
 		}

@@ -1,31 +1,23 @@
 package value
 
 // validateTemporalLexical validates raw as a schema-independent temporal
-// primitive lexical value. It does not build canonical values or compare facets.
-//
-// These admission scanners and the typed parsers share semantic predicates
-// such as parseDateYear but not indexing or output transport. Rejected: shared
-// temporal parts with optional output destinations, because matched baseline
-// measurements still showed raw and typed regressions. This does not reject
-// shared parsers in general.
+// primitive lexical value. It does not build canonical values or compare
+// facets. Each kind has one scanner, which the typed parser of the kind also
+// reads, so the borrowed and typed paths admit one lexical space.
 func validateTemporalLexical[T byteText](kind primitiveKind, raw T) error {
 	switch kind {
 	case primitiveDate:
-		return validateDateLexical(raw)
+		_, _, err := scanDate(raw)
+		return err
 	case primitiveDateTime:
-		return validateDateTimeLexical(raw)
+		_, _, err := scanDateTime(raw)
+		return err
 	case primitiveTime:
-		return validateTimeLexical(raw)
-	case primitiveGYearMonth:
-		return validateGYearMonthLexical(raw)
-	case primitiveGYear:
-		return validateGYearLexical(raw)
-	case primitiveGMonthDay:
-		return validateGMonthDayLexical(raw)
-	case primitiveGDay:
-		return validateGDayLexical(raw)
-	case primitiveGMonth:
-		return validateGMonthLexical(raw)
+		_, err := scanTime(raw, 0)
+		return err
+	case primitiveGYearMonth, primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth:
+		_, _, err := scanGValue(kind, raw)
+		return err
 	case primitiveString, primitiveBoolean, primitiveDecimal, primitiveFloat, primitiveDouble, primitiveDuration,
 		primitiveHexBinary, primitiveBase64Binary, primitiveAnyURI, primitiveQName, primitiveNotation:
 		return ErrMetadata
@@ -33,59 +25,93 @@ func validateTemporalLexical[T byteText](kind primitiveKind, raw T) error {
 	return ErrMetadata
 }
 
-func validateDateTimeLexical[T byteText](raw T) error {
-	_, next, err := parseDatePart(raw)
-	if err != nil {
-		return err
-	}
-	if next >= len(raw) || raw[next] != 'T' {
-		return errInvalidDateTime
-	}
-	if err := validateTimeLexical(raw[next+1:]); err != nil {
-		return errInvalidDateTime
-	}
-	return nil
+// dateYear locates the year of a lexical value: its digits are
+// s[digitsStart:digitsEnd], negative when neg.
+type dateYear struct {
+	digitsStart int
+	digitsEnd   int
+	neg         bool
 }
 
-func validateTimeLexical[T byteText](raw T) error {
-	clock, err := parseTimeClock(raw)
-	if err != nil {
-		return err
-	}
-	nonZeroFraction, next, err := parseTimeFraction(raw, clock.next)
-	if err != nil {
-		return err
-	}
-	if err := validateTimezoneToEnd(raw, next, errInvalidTime); err != nil {
-		return err
-	}
-	if !validTimeClock(clock.hour, clock.minute, clock.second, nonZeroFraction) {
-		return errInvalidTime
-	}
-	return nil
+type dateFields struct {
+	year  dateYear
+	month int
+	day   int
 }
 
-type timeClock struct {
+type timeFields struct {
+	tz     xsdTimezone
+	frac   fractionDigits
 	hour   int
 	minute int
 	second int
-	next   int
 }
 
-func parseTimeClock[T byteText](raw T) (timeClock, error) {
-	hour, next, ok := parseTwoDateDigits(raw, 0)
-	if !ok || next >= len(raw) || raw[next] != ':' {
-		return timeClock{}, errInvalidTime
+// fractionDigits locates the fraction digits of a lexical time without
+// trailing zeroes: s[start:end], empty for a zero fraction.
+type fractionDigits struct {
+	start int
+	end   int
+}
+
+type xsdTimezone struct {
+	minutes int
+	present bool
+}
+
+func scanDate[T byteText](s T) (dateFields, xsdTimezone, error) {
+	date, next, err := scanDatePart(s)
+	if err != nil {
+		return dateFields{}, xsdTimezone{}, err
 	}
-	minute, next, ok := parseTwoDateDigits(raw, next+1)
-	if !ok || next >= len(raw) || raw[next] != ':' {
-		return timeClock{}, errInvalidTime
+	tz, err := scanTimezoneToEnd(s, next, errInvalidDate)
+	if err != nil {
+		return dateFields{}, xsdTimezone{}, err
 	}
-	second, next, ok := parseTwoDateDigits(raw, next+1)
+	return date, tz, nil
+}
+
+func scanDateTime[T byteText](s T) (dateFields, timeFields, error) {
+	date, next, err := scanDatePart(s)
+	if err != nil {
+		return dateFields{}, timeFields{}, err
+	}
+	if next >= len(s) || s[next] != 'T' {
+		return dateFields{}, timeFields{}, errInvalidDateTime
+	}
+	clock, err := scanTime(s, next+1)
+	if err != nil {
+		return dateFields{}, timeFields{}, errInvalidDateTime
+	}
+	return date, clock, nil
+}
+
+// scanTime scans the time that starts at i and runs to the end of s.
+func scanTime[T byteText](s T, i int) (timeFields, error) {
+	hour, next, ok := parseTwoDateDigits(s, i)
+	if !ok || next >= len(s) || s[next] != ':' {
+		return timeFields{}, errInvalidTime
+	}
+	minute, next, ok := parseTwoDateDigits(s, next+1)
+	if !ok || next >= len(s) || s[next] != ':' {
+		return timeFields{}, errInvalidTime
+	}
+	second, next, ok := parseTwoDateDigits(s, next+1)
 	if !ok {
-		return timeClock{}, errInvalidTime
+		return timeFields{}, errInvalidTime
 	}
-	return timeClock{hour: hour, minute: minute, second: second, next: next}, nil
+	frac, next, err := scanFraction(s, next)
+	if err != nil {
+		return timeFields{}, err
+	}
+	tz, err := scanTimezoneToEnd(s, next, errInvalidTime)
+	if err != nil {
+		return timeFields{}, err
+	}
+	if !validTimeClock(hour, minute, second, frac.end > frac.start) {
+		return timeFields{}, errInvalidTime
+	}
+	return timeFields{tz: tz, frac: frac, hour: hour, minute: minute, second: second}, nil
 }
 
 func validTimeClock(hour, minute, second int, nonZeroFraction bool) bool {
@@ -98,83 +124,123 @@ func validTimeClock(hour, minute, second int, nonZeroFraction bool) bool {
 	return second <= 59
 }
 
-func parseTimeFraction[T byteText](raw T, i int) (bool, int, error) {
-	if i == len(raw) || raw[i] != '.' {
-		return false, i, nil
-	}
-	i++
-	start := i
-	nonZero := false
-	for i < len(raw) && isASCIIDigit(raw[i]) {
-		if raw[i] != '0' {
-			nonZero = true
-		}
+// scanFraction scans the fraction of seconds at i, if any, and returns the
+// digits it keeps and where the fraction ends.
+func scanFraction[T byteText](s T, i int) (frac fractionDigits, next int, err error) {
+	if i < len(s) && s[i] == '.' {
 		i++
+		frac = fractionDigits{start: i, end: i}
+		for next = i; next < len(s) && isASCIIDigit(s[next]); next++ {
+			if s[next] != '0' {
+				frac.end = next + 1
+			}
+		}
+		if next == i {
+			err = errInvalidTime
+		}
+		return frac, next, err
 	}
-	if i == start {
-		return false, 0, errInvalidTime
-	}
-	return nonZero, i, nil
+	return fractionDigits{start: i, end: i}, i, nil
 }
 
-func validateGYearMonthLexical[T byteText](raw T) error {
-	_, next, err := parseDateYear(raw)
+// scanGValue scans s as a value of g* kind. The fields a kind lacks are 1,
+// and the year of a kind without one is left unset.
+func scanGValue[T byteText](kind primitiveKind, s T) (dateFields, xsdTimezone, error) {
+	//nolint:exhaustive // Only the five g* primitives are valid; any other kind is a corrupt program.
+	switch kind {
+	case primitiveGYearMonth:
+		return scanGYearMonth(s)
+	case primitiveGYear:
+		return scanGYear(s)
+	case primitiveGMonthDay:
+		return scanGMonthDay(s)
+	case primitiveGDay:
+		return scanGDay(s)
+	case primitiveGMonth:
+		return scanGMonth(s)
+	default:
+		return dateFields{}, xsdTimezone{}, ErrMetadata
+	}
+}
+
+func scanGYearMonth[T byteText](s T) (dateFields, xsdTimezone, error) {
+	year, next, err := scanYear(s)
 	if err != nil {
-		return err
+		return dateFields{}, xsdTimezone{}, err
 	}
-	if next >= len(raw) || raw[next] != '-' {
-		return errInvalidGYearMonth
+	if next >= len(s) || s[next] != '-' {
+		return dateFields{}, xsdTimezone{}, errInvalidGYearMonth
 	}
-	month, next, ok := parseTwoDateDigits(raw, next+1)
+	month, next, ok := parseTwoDateDigits(s, next+1)
 	if !ok || month < 1 || month > 12 {
-		return errInvalidGYearMonth
+		return dateFields{}, xsdTimezone{}, errInvalidGYearMonth
 	}
-	return validateTimezoneToEnd(raw, next, errInvalidGYearMonth)
-}
-
-func validateGYearLexical[T byteText](raw T) error {
-	_, next, err := parseDateYear(raw)
+	tz, err := scanTimezoneToEnd(s, next, errInvalidGYearMonth)
 	if err != nil {
-		return err
+		return dateFields{}, xsdTimezone{}, err
 	}
-	return validateTimezoneToEnd(raw, next, errInvalidGYear)
+	return dateFields{year: year, month: month, day: 1}, tz, nil
 }
 
-func validateGMonthDayLexical[T byteText](raw T) error {
-	if !hasTemporalPrefix(raw, "--") {
-		return errInvalidGMonthDay
+func scanGYear[T byteText](s T) (dateFields, xsdTimezone, error) {
+	year, next, err := scanYear(s)
+	if err != nil {
+		return dateFields{}, xsdTimezone{}, err
 	}
-	month, next, ok := parseTwoDateDigits(raw, 2)
-	if !ok || next >= len(raw) || raw[next] != '-' {
-		return errInvalidGMonthDay
+	tz, err := scanTimezoneToEnd(s, next, errInvalidGYear)
+	if err != nil {
+		return dateFields{}, xsdTimezone{}, err
 	}
-	day, next, ok := parseTwoDateDigits(raw, next+1)
+	return dateFields{year: year, month: 1, day: 1}, tz, nil
+}
+
+func scanGMonthDay[T byteText](s T) (dateFields, xsdTimezone, error) {
+	if !hasTemporalPrefix(s, "--") {
+		return dateFields{}, xsdTimezone{}, errInvalidGMonthDay
+	}
+	month, next, ok := parseTwoDateDigits(s, 2)
+	if !ok || next >= len(s) || s[next] != '-' {
+		return dateFields{}, xsdTimezone{}, errInvalidGMonthDay
+	}
+	day, next, ok := parseTwoDateDigits(s, next+1)
 	if !ok || month < 1 || month > 12 || day < 1 || day > daysInMonthForLeap(month, true) {
-		return errInvalidGMonthDay
+		return dateFields{}, xsdTimezone{}, errInvalidGMonthDay
 	}
-	return validateTimezoneToEnd(raw, next, errInvalidGMonthDay)
+	tz, err := scanTimezoneToEnd(s, next, errInvalidGMonthDay)
+	if err != nil {
+		return dateFields{}, xsdTimezone{}, err
+	}
+	return dateFields{month: month, day: day}, tz, nil
 }
 
-func validateGDayLexical[T byteText](raw T) error {
-	if !hasTemporalPrefix(raw, "---") {
-		return errInvalidGDay
+func scanGDay[T byteText](s T) (dateFields, xsdTimezone, error) {
+	if !hasTemporalPrefix(s, "---") {
+		return dateFields{}, xsdTimezone{}, errInvalidGDay
 	}
-	day, next, ok := parseTwoDateDigits(raw, 3)
+	day, next, ok := parseTwoDateDigits(s, 3)
 	if !ok || day < 1 || day > 31 {
-		return errInvalidGDay
+		return dateFields{}, xsdTimezone{}, errInvalidGDay
 	}
-	return validateTimezoneToEnd(raw, next, errInvalidGDay)
+	tz, err := scanTimezoneToEnd(s, next, errInvalidGDay)
+	if err != nil {
+		return dateFields{}, xsdTimezone{}, err
+	}
+	return dateFields{month: 1, day: day}, tz, nil
 }
 
-func validateGMonthLexical[T byteText](raw T) error {
-	if !hasTemporalPrefix(raw, "--") {
-		return errInvalidGMonth
+func scanGMonth[T byteText](s T) (dateFields, xsdTimezone, error) {
+	if !hasTemporalPrefix(s, "--") {
+		return dateFields{}, xsdTimezone{}, errInvalidGMonth
 	}
-	month, next, ok := parseTwoDateDigits(raw, 2)
+	month, next, ok := parseTwoDateDigits(s, 2)
 	if !ok || month < 1 || month > 12 {
-		return errInvalidGMonth
+		return dateFields{}, xsdTimezone{}, errInvalidGMonth
 	}
-	return validateTimezoneToEnd(raw, next, errInvalidGMonth)
+	tz, err := scanTimezoneToEnd(s, next, errInvalidGMonth)
+	if err != nil {
+		return dateFields{}, xsdTimezone{}, err
+	}
+	return dateFields{month: month, day: 1}, tz, nil
 }
 
 func hasTemporalPrefix[T byteText](raw T, prefix string) bool {
@@ -189,42 +255,29 @@ func hasTemporalPrefix[T byteText](raw T, prefix string) bool {
 	return true
 }
 
-func validateDateLexical[T byteText](s T) error {
-	_, next, err := parseDatePart(s)
+// scanDatePart scans the date that starts s, as in xs:date and xs:dateTime,
+// and returns where it ends.
+func scanDatePart[T byteText](s T) (dateFields, int, error) {
+	year, next, err := scanYear(s)
 	if err != nil {
-		return err
-	}
-	return validateTimezoneToEnd(s, next, errInvalidDate)
-}
-
-type dateYear struct {
-	digitsStart int
-	digitsEnd   int
-	neg         bool
-}
-
-func parseDatePart[T byteText](s T) (dateYear, int, error) {
-	year, next, err := parseDateYear(s)
-	if err != nil {
-		return dateYear{}, 0, err
+		return dateFields{}, 0, err
 	}
 	if next >= len(s) || s[next] != '-' {
-		return dateYear{}, 0, errInvalidDatePart
+		return dateFields{}, 0, errInvalidDatePart
 	}
 	month, next, ok := parseTwoDateDigits(s, next+1)
 	if !ok || next >= len(s) || s[next] != '-' {
-		return dateYear{}, 0, errInvalidDatePart
+		return dateFields{}, 0, errInvalidDatePart
 	}
 	day, next, ok := parseTwoDateDigits(s, next+1)
-	if !ok || month < 1 || month > 12 || day < 1 || day > daysInDateMonth(s, year, month) {
-		return dateYear{}, 0, errInvalidDatePart
+	if !ok || month < 1 || month > 12 || day < 1 ||
+		day > daysInMonthForLeap(month, month == 2 && isLeapYear(s[year.digitsStart:year.digitsEnd])) {
+		return dateFields{}, 0, errInvalidDatePart
 	}
-	return year, next, nil
+	return dateFields{year: year, month: month, day: day}, next, nil
 }
 
-// parseDateYear is the one year grammar: the borrowed lexical scanners and the
-// typed parsers (through parseXSDYear) both admit years here.
-func parseDateYear[T byteText](s T) (dateYear, int, error) {
+func scanYear[T byteText](s T) (dateYear, int, error) {
 	i := 0
 	if i >= len(s) {
 		return dateYear{}, 0, errInvalidDatePart
@@ -278,11 +331,6 @@ func parseTwoDateDigits[T byteText](s T, i int) (value, next int, valid bool) {
 	return out, i + n, true
 }
 
-func daysInDateMonth[T byteText](s T, year dateYear, month int) int {
-	leap := month == 2 && isDateLeapYear(s, year)
-	return daysInMonthForLeap(month, leap)
-}
-
 func daysInMonthForLeap(month int, leap bool) int { //nolint:revive // Leap status is an intrinsic calendar fact, not an operation mode.
 	switch month {
 	case 2:
@@ -297,52 +345,57 @@ func daysInMonthForLeap(month int, leap bool) int { //nolint:revive // Leap stat
 	}
 }
 
-func isDateLeapYear[T byteText](s T, y dateYear) bool {
-	return leapYearRule(dateYearMod(s, y, 400), dateYearMod(s, y, 100), dateYearMod(s, y, 4))
+// isLeapYear reports whether the year of magnitude digits is a leap year.
+func isLeapYear[T byteText](digits T) bool {
+	return leapYearRule(yearDigitsMod(digits, 400), yearDigitsMod(digits, 100), yearDigitsMod(digits, 4))
 }
 
 func leapYearRule(mod400, mod100, mod4 int) bool {
 	return mod400 == 0 || mod4 == 0 && mod100 != 0
 }
 
-func dateYearMod[T byteText](s T, y dateYear, m int) int {
+func yearDigitsMod[T byteText](digits T, m int) int {
 	out := 0
-	for i := y.digitsStart; i < y.digitsEnd; i++ {
-		out = (out*10 + int(s[i]-'0')) % m
+	for i := range len(digits) {
+		out = (out*10 + int(digits[i]-'0')) % m
 	}
 	return out
 }
 
-func validateTimezoneToEnd[T byteText](s T, i int, trailing error) error {
-	next, err := parseTimezoneEnd(s, i)
+func scanTimezoneToEnd[T byteText](s T, i int, trailing error) (xsdTimezone, error) {
+	tz, next, err := scanTimezone(s, i)
 	if err != nil {
-		return err
+		return xsdTimezone{}, err
 	}
 	if next != len(s) {
-		return trailing
+		return xsdTimezone{}, trailing
 	}
-	return nil
+	return tz, nil
 }
 
-func parseTimezoneEnd[T byteText](s T, i int) (int, error) {
+func scanTimezone[T byteText](s T, i int) (xsdTimezone, int, error) {
 	if i == len(s) {
-		return i, nil
+		return xsdTimezone{}, i, nil
 	}
 	if s[i] == 'Z' {
-		return i + 1, nil
+		return xsdTimezone{present: true}, i + 1, nil
 	}
 	if s[i] != '+' && s[i] != '-' {
-		return i, errInvalidTimezone
+		return xsdTimezone{}, i, errInvalidTimezone
 	}
 	if i+6 > len(s) || s[i+3] != ':' {
-		return i, errInvalidTimezone
+		return xsdTimezone{}, i, errInvalidTimezone
 	}
 	hour, _, ok1 := parseTwoDateDigits(s, i+1)
 	minute, _, ok2 := parseTwoDateDigits(s, i+4)
 	if !ok1 || !ok2 || !validTimezoneFields(hour, minute) {
-		return i, errInvalidTimezone
+		return xsdTimezone{}, i, errInvalidTimezone
 	}
-	return i + 6, nil
+	offset := hour*60 + minute
+	if s[i] == '-' {
+		offset = -offset
+	}
+	return xsdTimezone{minutes: offset, present: true}, i + 6, nil
 }
 
 func isASCIIDigit(c byte) bool {

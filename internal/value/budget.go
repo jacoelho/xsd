@@ -1,7 +1,6 @@
 package value
 
 import (
-	"errors"
 	"math"
 
 	"github.com/jacoelho/xsd/internal/xsdregex"
@@ -93,37 +92,33 @@ func (b *evaluationBudget) patternRemainders() (perRem, totRem uint64, err error
 	return perRem, totRem, nil
 }
 
-// matchString matches one pattern against both pattern accounts.
-func (b *evaluationBudget) matchString(p *xsdregex.Pattern, lexical string, s *xsdregex.Scratch) (bool, error) {
+// matchPattern matches one pattern against both pattern accounts of b.
+func matchPattern[T byteText](b *evaluationBudget, p *xsdregex.Pattern, lexical T, s *xsdregex.Scratch) (bool, error) {
 	perRem, totRem, err := b.patternRemainders()
 	if err != nil {
 		return false, err
 	}
 	grant := min(perRem, totRem)
-	matched, work, err := p.MatchString(lexical, xsdregex.MatchOptions{MaxWork: grant}, s)
-	return b.settle(matched, work, err, perRem, totRem, grant)
-}
-
-func (b *evaluationBudget) matchBytes(p *xsdregex.Pattern, lexical []byte, s *xsdregex.Scratch) (bool, error) {
-	perRem, totRem, err := b.patternRemainders()
-	if err != nil {
-		return false, err
+	options := xsdregex.MatchOptions{MaxWork: grant}
+	var matched bool
+	var work uint64
+	if text, ok := any(lexical).(string); ok {
+		matched, work, err = p.MatchString(text, options, s)
+	} else {
+		matched, work, err = p.MatchBytes([]byte(lexical), options, s)
 	}
-	grant := min(perRem, totRem)
-	matched, work, err := p.MatchBytes(lexical, xsdregex.MatchOptions{MaxWork: grant}, s)
 	return b.settle(matched, work, err, perRem, totRem, grant)
 }
 
+// settle charges the work of one match. A match fails only with a limit
+// error (xsdregex.Pattern.MatchString), which consumed the whole grant.
 func (b *evaluationBudget) settle(matched bool, work uint64, err error, perRem, totRem, grant uint64) (bool, error) {
 	if err != nil {
-		if xsdregex.IsLimit(err) {
-			b.chargePattern(grant)
-			if totRem < perRem {
-				return false, ErrPatternTotalLimit
-			}
-			return false, ErrPatternLimit
+		b.chargePattern(grant)
+		if totRem < perRem {
+			return false, ErrPatternTotalLimit
 		}
-		return false, errors.Join(ErrMetadata, err)
+		return false, ErrPatternLimit
 	}
 	b.chargePattern(work)
 	return matched, nil
