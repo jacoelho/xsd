@@ -109,7 +109,7 @@ func (d *fileDigests) cacheKey(digest string, c *corpus.Case, in runInputs) (str
 		return "", err
 	}
 	keyed := in
-	keyed.root = filepath.ToSlash(relRoot)
+	keyed.root = relRoot
 	for _, a := range keyed.args() {
 		writeField(h, a)
 	}
@@ -128,7 +128,7 @@ func (d *fileDigests) writeTree(h hash.Hash, root string) error {
 		if err != nil {
 			return err
 		}
-		return d.write(h, filepath.ToSlash(rel), abs)
+		return d.write(h, rel, abs)
 	})
 }
 

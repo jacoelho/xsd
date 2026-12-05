@@ -48,7 +48,7 @@ func TestEveryDiagnosticCodeIsProducedBehindTheFacade(t *testing.T) {
 		if importPath == catalog || (importPath != module && !strings.HasPrefix(importPath, module+"/")) {
 			continue
 		}
-		dir := filepath.Join(root, filepath.FromSlash(strings.TrimPrefix(importPath, module)))
+		dir := filepath.Join(root, strings.TrimPrefix(importPath, module))
 		pkg, err := build.Default.ImportDir(dir, 0)
 		if err != nil {
 			t.Fatalf("%s: %v", dir, err)

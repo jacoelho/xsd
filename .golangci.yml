@@ -307,6 +307,12 @@ linters:
         - pattern: ^filepath\.VolumeName$
           pkg: ^path/filepath$
           msg: Windows is not a target (AGENTS.md Project Contract), so a volume name is always empty
+        - pattern: ^filepath\.(FromSlash|ToSlash|Separator|ListSeparator|SplitList)$
+          pkg: ^path/filepath$
+          msg: Windows is not a target (AGENTS.md Project Contract), so paths are slash-separated and lists colon-separated on every target
+        - pattern: ^os\.(PathSeparator|PathListSeparator|IsPathSeparator)$
+          pkg: ^os$
+          msg: Windows is not a target (AGENTS.md Project Contract), so the path separator is always '/'
         # A test that reads the clock can compare what it reads with a
         # duration, which holds on one machine at one load. The exclusion
         # below keeps the rule to test files.

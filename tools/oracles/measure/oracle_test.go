@@ -35,7 +35,7 @@ func installFakeDocker(t *testing.T, runScript string) string {
 			t.Fatal(err)
 		}
 	}
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
 	return calls
 }
 

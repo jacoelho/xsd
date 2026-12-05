@@ -1336,7 +1336,7 @@ func TestAbsoluteFileReferenceOverridesNonLocalXMLBase(t *testing.T) {
 	if err := os.WriteFile(childPath, []byte(child), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	childURI := (&url.URL{Scheme: "file", Path: filepath.ToSlash(childPath)}).String()
+	childURI := (&url.URL{Scheme: "file", Path: childPath}).String()
 	rootPath := filepath.Join(dir, "root.xsd")
 	root := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xml:base="?version=1"><xs:include schemaLocation="` + childURI + `"/></xs:schema>`
 	if err := os.WriteFile(rootPath, []byte(root), 0o600); err != nil {
@@ -1897,7 +1897,7 @@ func TestFileSourceResolvesFromPathContainingURIDelimiters(t *testing.T) {
 
 func TestIncludeOpensTheLocalFileItsNormalFormNames(t *testing.T) {
 	dir := t.TempDir()
-	dirURI := "file://" + filepath.ToSlash(dir)
+	dirURI := "file://" + dir
 	child := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:simpleType name="included"><xs:restriction base="xs:int"/></xs:simpleType></xs:schema>`
 	if err := os.WriteFile(filepath.Join(dir, "child.xsd"), []byte(child), 0o600); err != nil {
 		t.Fatal(err)
@@ -1934,7 +1934,7 @@ func TestIncludeUnderAnXMLBaseThatIsNoLocalFileOpensTheFileItNamesBesideTheFileU
 	for path, maxInclusive := range map[string]string{
 		"child.xsd": "1", "s/child.xsd": "2", "s/a/child.xsd": "3", "s/%2e%2e/child.xsd": "4", "s/x%2Fy/child.xsd": "5",
 	} {
-		path = filepath.Join(dir, filepath.FromSlash(path))
+		path = filepath.Join(dir, path)
 		child := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:simpleType name="t"><xs:restriction base="xs:int"><xs:maxInclusive value="` + maxInclusive + `"/></xs:restriction></xs:simpleType></xs:schema>`
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			t.Fatal(err)

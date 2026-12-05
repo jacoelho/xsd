@@ -20,7 +20,7 @@ const (
 func writeTestTree(t *testing.T, files map[string]string) {
 	t.Helper()
 	for name, data := range files {
-		path := filepath.Join("tests", filepath.FromSlash(name))
+		path := filepath.Join("tests", name)
 		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 			t.Fatal(err)
 		}
@@ -32,7 +32,7 @@ func writeTestTree(t *testing.T, files map[string]string) {
 
 func readTestTree(t *testing.T, name string) string {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join("tests", filepath.FromSlash(name)))
+	data, err := os.ReadFile(filepath.Join("tests", name)) //nolint:gosec // The test reads files it wrote under its own directory.
 	if err != nil {
 		t.Fatal(err)
 	}

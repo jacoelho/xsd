@@ -126,7 +126,7 @@ func TestAssetHandlerServesOnlyCatalog(t *testing.T) {
 		".secret",
 		"browser/validator.spec.js",
 	} {
-		path := filepath.Join(dir, filepath.FromSlash(name))
+		path := filepath.Join(dir, name)
 		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 			t.Fatalf("MkdirAll(%s) error = %v", path, err)
 		}

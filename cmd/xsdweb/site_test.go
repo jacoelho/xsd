@@ -34,7 +34,7 @@ func TestValidateAssetsRequiresCompleteBuild(t *testing.T) {
 func writeRequiredAssets(t *testing.T, dir string) {
 	t.Helper()
 	for _, asset := range webAssets {
-		path := filepath.Join(dir, filepath.FromSlash(asset.name))
+		path := filepath.Join(dir, asset.name)
 		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 			t.Fatalf("MkdirAll(%s) error = %v", path, err)
 		}

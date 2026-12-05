@@ -93,7 +93,7 @@ func TestFileSourceIsNamedByItsKey(t *testing.T) {
 	for _, name := range []string{
 		"schema.xsd",
 		filepath.Join("schemas", "..", "types", "schema.xsd"),
-		"schemas" + string(filepath.Separator) + string(filepath.Separator) + "schema.xsd",
+		"schemas//schema.xsd",
 		absolute,
 		filepath.Join(filepath.Dir(absolute), "nested", "..", "schema.xsd"),
 		"x:y.xsd",

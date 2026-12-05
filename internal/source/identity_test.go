@@ -88,9 +88,6 @@ func TestAFileURINamesALocalFileByItsNormalForm(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			want := tt.want
-			if isLocalName(want) {
-				want = filepath.FromSlash(want)
-			}
 			if got := Key(tt.uri); got != want {
 				t.Errorf("Key(%q) = %q, want %q", tt.uri, got, want)
 			}
@@ -129,9 +126,9 @@ func TestAReferenceBesideALocalFileNamesAFileByItsNormalForm(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			source := Bytes(filepath.FromSlash(tt.base), nil)
+			source := Bytes(tt.base, nil)
 			resolution, err := source.ResolveFrom(source.ReferenceBase(), mustURIReference(t, tt.reference))
-			if want := filepath.FromSlash(tt.want); err != nil || resolution.Target() != want {
+			if want := tt.want; err != nil || resolution.Target() != want {
 				t.Errorf("ResolveFrom(%q) beside %q = target %q, %v; want %q", tt.reference, tt.base, resolution.Target(), err, want)
 			}
 		})
@@ -159,13 +156,13 @@ func TestAnXMLBaseThatIsNoLocalFileIsTheBaseOfAReferenceWithAPath(t *testing.T) 
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			source := Bytes(filepath.FromSlash(tt.base), nil)
+			source := Bytes(tt.base, nil)
 			base, err := source.ReferenceBase().WithXMLBase(mustURIReference(t, tt.xmlBase))
 			if err != nil {
 				t.Fatalf("WithXMLBase(%q) error = %v", tt.xmlBase, err)
 			}
 			resolution, err := source.ResolveFrom(base, mustURIReference(t, tt.reference))
-			if want := filepath.FromSlash(tt.want); err != nil || resolution.Target() != want {
+			if want := tt.want; err != nil || resolution.Target() != want {
 				t.Errorf("ResolveFrom(%q) under xml:base %q beside %q = target %q, %v; want %q", tt.reference, tt.xmlBase, tt.base, resolution.Target(), err, want)
 			}
 		})
@@ -210,7 +207,7 @@ func localAndFileURITargetsDiffer(reference uriref.Reference, xmlBases ...uriref
 	}
 	var targets [2]string
 	sameBase := false
-	for i, name := range []string{filepath.FromSlash("/d/s/r.xsd"), "file:///d/s/r.xsd"} {
+	for i, name := range []string{"/d/s/r.xsd", "file:///d/s/r.xsd"} {
 		source := Bytes(name, nil)
 		base := source.ReferenceBase()
 		for _, xmlBase := range xmlBases {
@@ -250,12 +247,12 @@ func TestAReferenceInItsNormalFormIsItsIdentityWithoutAnAllocation(t *testing.T)
 	deep := "/" + strings.Repeat("schemas/", 400) + "types.xsd"
 	for _, tt := range []struct{ reference, want string }{
 		{reference: "http://example.test/schemas/types.xsd", want: "http://example.test/schemas/types.xsd"},
-		{reference: "file:///tmp/schemas/types.xsd", want: filepath.FromSlash("/tmp/schemas/types.xsd")},
-		{reference: "file://localhost/tmp/schemas/", want: filepath.FromSlash("/tmp/schemas")},
-		{reference: "file://" + deep, want: filepath.FromSlash(deep)},
+		{reference: "file:///tmp/schemas/types.xsd", want: "/tmp/schemas/types.xsd"},
+		{reference: "file://localhost/tmp/schemas/", want: "/tmp/schemas"},
+		{reference: "file://" + deep, want: deep},
 		{reference: "types.xsd", want: "types.xsd"},
-		{reference: "../schemas/types.xsd", want: filepath.FromSlash("../schemas/types.xsd")},
-		{reference: "../../", want: filepath.FromSlash("../..")},
+		{reference: "../schemas/types.xsd", want: "../schemas/types.xsd"},
+		{reference: "../../", want: "../.."},
 	} {
 		reference := mustURIReference(t, tt.reference)
 		var resolution Resolution
@@ -317,7 +314,7 @@ func TestKeyCanonicalizesLoadedSourceNames(t *testing.T) {
 		want string
 	}{
 		{name: "relative path", in: "schemas/../types.xsd", want: filepath.Clean("types.xsd")},
-		{name: "explicit local path resembling opaque URI", in: "./urn:types", want: "." + string(filepath.Separator) + "urn:types"},
+		{name: "explicit local path resembling opaque URI", in: "./urn:types", want: "./urn:types"},
 		{name: "file uri", in: "file:///tmp/../tmp/types.xsd", want: filepath.Clean("/tmp/types.xsd")},
 		{name: "opaque uri", in: "urn:types", want: "urn:types"},
 		{name: "empty authority", in: "foo://", want: "foo://"},
@@ -399,7 +396,7 @@ func TestKeyCanonicalizesLongDotSegmentPath(t *testing.T) {
 
 func TestKeyPreservesLocalMarkerForSchemeShapedInvalidURI(t *testing.T) {
 	t.Parallel()
-	local := "." + string(filepath.Separator) + "x:%zz"
+	local := "./x:%zz"
 	if got := Key("./x:%zz"); got != local {
 		t.Fatalf("Key(explicit local) = %q, want %q", got, local)
 	}
@@ -518,7 +515,7 @@ func TestOnlyAFileURIOfThisHostWithoutQueryOrFragmentNamesALocalFile(t *testing.
 			t.Errorf("Key(%q) = %q, want the URI itself", raw, got)
 		}
 	}
-	if got, want := Key("file:///tmp/a%2520schema.xsd"), filepath.FromSlash("/tmp/a%20schema.xsd"); got != want {
+	if got, want := Key("file:///tmp/a%2520schema.xsd"), "/tmp/a%20schema.xsd"; got != want {
 		t.Errorf("Key(literal percent) = %q, want %q", got, want)
 	}
 }
@@ -556,7 +553,7 @@ func TestKeySeparatesURISchemesFromLocalPaths(t *testing.T) {
 			t.Errorf("Key(%q) = %q, want local path %q", in, got, want)
 		}
 	}
-	if got, want := Key("dir//a:b.xsd"), filepath.FromSlash("dir/a:b.xsd"); got != want {
+	if got, want := Key("dir//a:b.xsd"), "dir/a:b.xsd"; got != want {
 		t.Errorf("Key(colon after a separator) = %q, want local path %q", got, want)
 	}
 }

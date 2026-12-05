@@ -34,7 +34,7 @@ func TestGuardsReadEveryDirectoryOfTheModule(t *testing.T) {
 	writeTestFile(t, filepath.Join(root, "web", "js", "node_modules", "dep", "notes.md"), "notes\n")
 	writeTestFile(t, filepath.Join(root, "test-results", "run", "notes.md"), "notes\n")
 	for _, command := range testCommands {
-		if err := os.MkdirAll(filepath.Join(root, filepath.FromSlash(command)), 0o750); err != nil {
+		if err := os.MkdirAll(filepath.Join(root, command), 0o750); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -45,7 +45,7 @@ func TestGuardsReadEveryDirectoryOfTheModule(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			dirs = append(dirs, filepath.ToSlash(rel))
+			dirs = append(dirs, rel)
 		}
 		return dirs
 	}

@@ -132,7 +132,7 @@ func TestModuleFunctionsCompareOnlyListedDependenciesWithNil(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		importPath := path.Join(module, filepath.ToSlash(rel))
+		importPath := path.Join(module, rel)
 		checked[importPath] = true
 		files := parseVariant(t, fset, packageVariant{importPath: importPath, dir: dir, files: host.GoFiles})
 		info := &types.Info{

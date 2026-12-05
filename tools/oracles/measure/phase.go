@@ -124,7 +124,7 @@ func phaseInputs(c *corpus.Case, instance string) (runInputs, error) {
 func mountRoot(c *corpus.Case) (string, error) {
 	var root string
 	for _, file := range c.DeclaredFiles() {
-		abs, err := filepath.Abs(filepath.Join("tests", filepath.FromSlash(file)))
+		abs, err := filepath.Abs(filepath.Join("tests", file))
 		if err != nil {
 			return "", err
 		}
@@ -140,7 +140,7 @@ func mountRoot(c *corpus.Case) (string, error) {
 			root = filepath.Dir(root)
 		}
 	}
-	if root == string(filepath.Separator) {
+	if root == "/" {
 		return "", errors.New("case files share no directory narrower than /")
 	}
 	return root, nil
@@ -148,7 +148,7 @@ func mountRoot(c *corpus.Case) (string, error) {
 
 func within(root, name string) bool {
 	rel, err := filepath.Rel(root, name)
-	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, "../")
 }
 
 // args returns the run.sh arguments: the mounted root, every schema document

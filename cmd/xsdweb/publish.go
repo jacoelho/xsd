@@ -31,7 +31,7 @@ func publish(dir, out string) (publishErr error) {
 	}
 	defer func() { publishErr = errors.Join(publishErr, site.Close()) }()
 	for _, asset := range webAssets {
-		if copyErr := copyAsset(assets, site, filepath.FromSlash(asset.name)); copyErr != nil {
+		if copyErr := copyAsset(assets, site, asset.name); copyErr != nil {
 			return fmt.Errorf("publish web asset %s: %w", asset.name, copyErr)
 		}
 	}

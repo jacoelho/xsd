@@ -143,7 +143,7 @@ func moduleImportPath(t *testing.T, root, dir string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return path.Join(module, filepath.ToSlash(rel))
+	return path.Join(module, rel)
 }
 
 // unbuiltFiles returns the non-test Go files of dir that none of sources

@@ -173,6 +173,11 @@ acquisition, consulting the custom resolver and its miss rule, built-in
 local/generic fallback, resolution context, and source identity (`Key`). It
 owns no XSD vocabulary or graph policy.
 
+- Local paths are slash-separated on every supported target, so no code
+  converts between `/` and an OS separator; `forbidigo` rejects the
+  `filepath` and `os` separator APIs module-wide. OS paths and `io/fs` paths
+  share the separator but not the rooting or cleanliness rules: an `io/fs`
+  path is unrooted and clean, which an OS path need not be.
 - `Source.OpenInput` is the only opening path and `Source.ResolveFrom` the only
   reference-resolution path. `internal/schema` has one source-loading path that
   must not bypass or duplicate either.
@@ -2448,6 +2453,11 @@ condition on a job or step and no path filter on a trigger.
   struct with one nullable pointer per capability was rejected because it
   permits contradictory records; one closed variant owns at most one capability
   record.
+- Keeping the `path/filepath` slash conversions (FromSlash, ToSlash) as
+  markers of where a slash path meets an OS path was rejected: on every supported target
+  they return their argument, so they are a compatibility shim for a platform
+  the project excludes, and the separator they imply leaks into code that
+  then handles a separator other than `/`.
 
 ### Schema Compilation And Content Models
 

@@ -15,7 +15,7 @@ func repoRoot(t *testing.T) string {
 	}
 	for {
 		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
-			return filepath.ToSlash(dir)
+			return dir
 		} else if !errors.Is(err, os.ErrNotExist) {
 			t.Fatal(err)
 		}
