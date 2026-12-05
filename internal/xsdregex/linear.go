@@ -392,7 +392,7 @@ func (s *linearMatchState) advance(p *linearPattern, index int, runes []rune, ro
 	if atom.min == 0 {
 		copy(s.next, s.prev)
 	}
-	if minCount, maxCount, ok := linearRepeatBounds(atom, uint64(len(runes)), len(runes)); ok {
+	if minCount, maxCount, ok := linearRepeatBounds(atom, len(runes)); ok {
 		p.markLinearRuns(index, runes, s.prev, s.next, minCount, maxCount)
 	}
 	s.prev, s.next = s.next, s.prev
@@ -406,20 +406,21 @@ func (s *linearMatchState) chargeLinearAtom(rowSize int) error {
 	return s.budget.step(uint64(rowSize)*4 + 1) //nolint:gosec // rowSize is a non-negative slice-derived bound
 }
 
-func linearRepeatBounds(atom linearAtom, runeCount uint64, runeCountInt int) (minCount, maxCount int, ok bool) {
-	if atom.max == 0 || atom.min > runeCount {
+func linearRepeatBounds(atom linearAtom, runeCount int) (minCount, maxCount int, ok bool) {
+	runes := uint64(runeCount) //nolint:gosec // runeCount is a slice length, never negative.
+	if atom.max == 0 || atom.min > runes {
 		return 0, 0, false
 	}
 	minRepeat := atom.min
 	if minRepeat == 0 {
 		minRepeat = 1
 	}
-	if minRepeat > runeCount {
+	if minRepeat > runes {
 		return 0, 0, false
 	}
 	minCount = int(minRepeat)
-	maxCount = runeCountInt
-	if !atom.unbounded && atom.max < runeCount {
+	maxCount = runeCount
+	if !atom.unbounded && atom.max < runes {
 		// The comparison above proves atom.max is representable as an int.
 		maxCount = int(atom.max) //nolint:gosec // bounded by maxCount
 	}
