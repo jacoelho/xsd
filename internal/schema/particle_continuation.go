@@ -41,7 +41,7 @@ func (a *contentModelAnalysis) ParticleContinuations(particles []contentParticle
 
 func (a *contentModelAnalysis) leafContinuations(leaf []contentParticle) (continuationSets, error) {
 	r, err := a.ParticleCountRange(leaf[0])
-	if err != nil || !countsRepeat(r.counts) {
+	if err != nil || !r.counts.repeats() {
 		return continuationSets{}, err
 	}
 	return continuationSets{nil, leaf}, nil

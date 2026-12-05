@@ -298,16 +298,17 @@ func (c *contentModelCompiler) laxAnyContent(model contentModelNode) bool {
 
 // flattenedSingleParticle returns the one particle of a sequence or choice, its
 // occurrence multiplied by the model's, when the product describes the
-// model's language (canFlattenSingleParticleModel).
+// model's language (flattenedOccurrence).
 func flattenedSingleParticle(model contentModelNode) (contentParticle, bool) {
 	if (model.Kind != modelSequence && model.Kind != modelChoice) || len(model.Particles) != 1 {
 		return contentParticle{}, false
 	}
 	particle := model.Particles[0]
-	if !canFlattenSingleParticleModel(model.Occurs, particle.Occurs) {
+	occurs, ok := flattenedOccurrence(model.Occurs, particle.Occurs)
+	if !ok {
 		return contentParticle{}, false
 	}
-	particle.Occurs = multiplyOccurrence(particle.Occurs, model.Occurs)
+	particle.Occurs = occurs
 	return particle, true
 }
 
@@ -491,10 +492,14 @@ func (c *contentModelCompiler) executionSingleton(p contentParticle) (contentPar
 		return contentParticle{}, false, xsderrors.InternalInvariant("execution particle references missing content model", nil)
 	}
 	child, ok := flattenedSingleParticle(c.rt.Models[p.Model])
-	if !ok || !canFlattenSingleParticleModel(p.Occurs, child.Occurs) {
+	if !ok {
 		return p, false, nil
 	}
-	child.Occurs = multiplyOccurrence(child.Occurs, p.Occurs)
+	occurs, ok := flattenedOccurrence(p.Occurs, child.Occurs)
+	if !ok {
+		return p, false, nil
+	}
+	child.Occurs = occurs
 	return child, true, nil
 }
 
@@ -1225,24 +1230,19 @@ func (c *contentModelCompiler) sourceRowNeedsUPACheck(row dfaSourceRow) (bool, e
 	})
 }
 
-func canFlattenSingleParticleModel(modelOccurs, particleOccurs occurrence) bool {
-	return occurrenceProductRepresentable(modelOccurs, particleOccurs) &&
-		(modelOccurs.IsExactlyOne() ||
-			particleOccurs.Min == 0 ||
-			particleOccurs.IsExactlyOne() ||
-			(particleOccurs.Unbounded && (modelOccurs.Min > 0 || particleOccurs.Min == 1)) ||
-			(!modelOccurs.Unbounded && modelOccurs.Min == modelOccurs.Max))
-}
-
-func occurrenceProductRepresentable(a, b occurrence) bool {
-	if _, ok := checkedMul(a.Min, b.Min); !ok {
-		return false
+// flattenedOccurrence returns the occurrence of a particle lifted out of a
+// group that holds only it, and false when the product of the two ranges
+// does not describe the group's language or overflows a declared occurrence.
+func flattenedOccurrence(modelOccurs, particleOccurs occurrence) (occurrence, bool) {
+	preservesLanguage := modelOccurs.IsExactlyOne() ||
+		particleOccurs.Min == 0 ||
+		particleOccurs.IsExactlyOne() ||
+		(particleOccurs.Unbounded && (modelOccurs.Min > 0 || particleOccurs.Min == 1)) ||
+		(!modelOccurs.Unbounded && modelOccurs.Min == modelOccurs.Max)
+	if !preservesLanguage {
+		return occurrence{}, false
 	}
-	if a.Unbounded || b.Unbounded {
-		return true
-	}
-	_, ok := checkedMul(a.Max, b.Max)
-	return ok
+	return occurrenceProduct(particleOccurs, modelOccurs)
 }
 
 // compiledCountingException reports whether overlapping counted-row edges are

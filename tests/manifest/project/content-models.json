@@ -34575,6 +34575,170 @@
       ]
     },
     {
+      "id": "project/content-models/particle-restriction/occurrence-range/nsrecurse-total-past-uint32",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/content-models/particle-restriction/occurrence-range/nsrecurse-total-past-uint32.xsd",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-particle-restrict",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#rcase-NSRecurseCheckCardinality",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-seq-range"
+        ],
+        "conditions": [
+          "NSRecurseCheckCardinality clause 2 requires the effective total range of the derived group to be a valid restriction of the wildcard's occurrence range; each member is within the wildcard's maximum, so only the group total decides. The total maximum exceeds the uint32 cap of a declared maxOccurs, which the derivation check compares exactly."
+        ],
+        "description": "A sequence of a and b, each 1..4294967295, effective total range 2..8589934590, does not restrict a wildcard with the range 1..4294967295, the largest finite range the library admits."
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/content-models/particle-restriction/occurrence-range/nsrecurse-total-past-uint32.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#rcase-NSRecurseCheckCardinality",
+          "clause": "NSRecurseCheckCardinality clause 2 with Effective Total Range (Structures 3.8.6)"
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/content-models/particle-restriction/occurrence-range/nsrecurse-total-past-uint32.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/content-models/particle-restriction/occurrence-range/nsrecurse-total-past-uint32-below-cap",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/content-models/particle-restriction/occurrence-range/nsrecurse-total-past-uint32-below-cap.xsd",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-particle-restrict",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#rcase-NSRecurseCheckCardinality",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-seq-range"
+        ],
+        "conditions": [
+          "NSRecurseCheckCardinality clause 2 requires the effective total range of the derived group to be a valid restriction of the wildcard's occurrence range; each member is within the wildcard's maximum, so only the group total decides. The control below the uint32 cap of nsrecurse-total-past-uint32."
+        ],
+        "description": "A sequence of a and b, each 1..4294967294, effective total range 2..8589934588, does not restrict a wildcard with the range 1..4294967294."
+      },
+      "schema": {
+        "expected": "invalid",
+        "documents": [
+          {
+            "file": "corpus/project/content-models/particle-restriction/occurrence-range/nsrecurse-total-past-uint32-below-cap.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#rcase-NSRecurseCheckCardinality",
+          "clause": "NSRecurseCheckCardinality clause 2 with Effective Total Range (Structures 3.8.6)"
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/content-models/particle-restriction/occurrence-range/nsrecurse-total-past-uint32-below-cap.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/content-models/particle-restriction/occurrence-range/nsrecurse-total-past-uint32-unbounded",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/content-models/particle-restriction/occurrence-range/nsrecurse-total-past-uint32-unbounded.xsd",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-particle-restrict",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#rcase-NSRecurseCheckCardinality",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-seq-range"
+        ],
+        "conditions": [
+          "NSRecurseCheckCardinality clause 2 requires the effective total range of the derived group to be a valid restriction of the wildcard's occurrence range; each member is within the wildcard's maximum, so only the group total decides. The control of nsrecurse-total-past-uint32 with an unbounded wildcard."
+        ],
+        "description": "A sequence of a and b, each 1..4294967295, effective total range 2..8589934590, restricts a wildcard with the range 1..unbounded."
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/content-models/particle-restriction/occurrence-range/nsrecurse-total-past-uint32-unbounded.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#rcase-NSRecurseCheckCardinality",
+          "clause": "NSRecurseCheckCardinality clause 2 with Effective Total Range (Structures 3.8.6)"
+        },
+        "differences": {
+          "xerces": {
+            "record": "observation-product-modality"
+          },
+          "libxml2": {
+            "record": "observation-product-modality"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/content-models/particle-restriction/occurrence-range/nsrecurse-total-past-uint32-unbounded.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/content-models/particle-restriction/occurrence-range/nsrecurse-total-uint32-equal",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/content-models/particle-restriction/occurrence-range/nsrecurse-total-uint32-equal.xsd",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-particle-restrict",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#rcase-NSRecurseCheckCardinality",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-seq-range"
+        ],
+        "conditions": [
+          "NSRecurseCheckCardinality clause 2 requires the effective total range of the derived group to be a valid restriction of the wildcard's occurrence range; each member is within the wildcard's maximum, so only the group total decides. The total maximum equals the uint32 cap of a declared maxOccurs."
+        ],
+        "description": "A sequence of a, 1..4294967294, and b, 1..1, effective total range 2..4294967295, restricts a wildcard with the range 1..4294967295."
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/content-models/particle-restriction/occurrence-range/nsrecurse-total-uint32-equal.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#rcase-NSRecurseCheckCardinality",
+          "clause": "NSRecurseCheckCardinality clause 2 with Effective Total Range (Structures 3.8.6)"
+        },
+        "differences": {
+          "xerces": {
+            "record": "observation-product-modality"
+          },
+          "libxml2": {
+            "record": "observation-product-modality"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/content-models/particle-restriction/occurrence-range/nsrecurse-total-uint32-equal.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
       "id": "project/content-models/particle-restriction/occurrence-range/recurse-unordered-equal",
       "expectedSource": "project",
       "source": {

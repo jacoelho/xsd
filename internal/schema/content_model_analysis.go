@@ -109,16 +109,13 @@ func (a *contentModelAnalysis) ModelEmptiable(id contentModelID) (bool, error) {
 // count: it adds no alternative to a choice, and a sequence that must hold it
 // matches nothing.
 type countRange struct {
-	counts  occurrence
+	counts  occurrenceRange
 	nothing bool
 }
 
 // subsetOf reports whether every count of r is a count of base.
-func (r countRange) subsetOf(base countRange) bool {
-	if r.nothing {
-		return true
-	}
-	return !base.nothing && occurrenceRangeSubset(r.counts, base.counts)
+func (r countRange) subsetOf(base occurrenceRange) bool {
+	return r.nothing || r.counts.subsetOf(base)
 }
 
 func (r countRange) emptiable() bool {
@@ -132,7 +129,7 @@ func (r countRange) repeated(occurs occurrence) countRange {
 		}
 		occurs = occurrence{}
 	}
-	return countRange{counts: multiplyOccurrence(r.counts, occurs)}
+	return countRange{counts: r.counts.times(occurs)}
 }
 
 // ModelCountRange derives the number of elements a model can consume,
@@ -153,7 +150,7 @@ func (a *contentModelAnalysis) ParticleCountRange(p contentParticle) (countRange
 	var term countRange
 	switch p.Kind {
 	case particleElement, particleWildcard:
-		term = countRange{counts: occurrence{Min: 1, Max: 1}}
+		term = countRange{counts: occurrenceRange{Min: 1, Max: 1}}
 	case particleModel:
 		var err error
 		term, err = a.ModelCountRange(p.Model)
@@ -221,7 +218,7 @@ func (a *contentModelAnalysis) sequenceCountRange(particles []contentParticle) (
 			return countRange{}, err
 		}
 		result.nothing = result.nothing || child.nothing
-		result.counts = addOccurrenceRanges(result.counts, child.counts)
+		result.counts = result.counts.plus(child.counts)
 	}
 	return result, nil
 }
@@ -238,7 +235,7 @@ func (a *contentModelAnalysis) choiceCountRange(particles []contentParticle) (co
 		case result.nothing:
 			result = child
 		default:
-			result.counts = unionOccurrenceRanges(result.counts, child.counts)
+			result.counts = result.counts.union(child.counts)
 		}
 	}
 	return result, nil
