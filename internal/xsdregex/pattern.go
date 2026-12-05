@@ -211,7 +211,7 @@ type MatchOptions struct {
 // meaningful only when err is nil. Equal inputs report equal work. Every
 // matcher pays one unit per input byte before it decodes or grows scratch.
 func (p *Pattern) MatchStringWithScratch(input string, options MatchOptions, scratch *Scratch) (matched bool, work uint64, err error) {
-	budget, err := admitMatch(options, len(input))
+	budget, err := admitMatch(options, uint64(len(input)))
 	if err != nil {
 		return false, 0, err
 	}
@@ -232,7 +232,7 @@ func (p *Pattern) MatchStringWithScratch(input string, options MatchOptions, scr
 // scratch, which must not be nil. Callers must validate the byte stream before
 // matching. work has the meaning documented on MatchStringWithScratch.
 func (p *Pattern) MatchBytesWithScratch(input []byte, options MatchOptions, scratch *Scratch) (matched bool, work uint64, err error) {
-	budget, err := admitMatch(options, len(input))
+	budget, err := admitMatch(options, uint64(len(input)))
 	if err != nil {
 		return false, 0, err
 	}
@@ -251,12 +251,12 @@ func (p *Pattern) MatchBytesWithScratch(input []byte, options MatchOptions, scra
 
 // admitMatch starts the budget of one match. Zero work admits nothing, and
 // the input bytes are charged before any matcher decodes or grows scratch.
-func admitMatch(options MatchOptions, inputBytes int) (matchBudget, error) {
+func admitMatch(options MatchOptions, inputBytes uint64) (matchBudget, error) {
 	budget := matchBudget{limit: options.MaxWork}
 	if options.MaxWork == 0 {
 		return budget, &patternError{kind: errorLimit, offset: -1, what: matchWorkLimitError}
 	}
-	return budget, budget.step(uint64(inputBytes))
+	return budget, budget.step(inputBytes)
 }
 
 type matchBudget struct {
