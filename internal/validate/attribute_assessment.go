@@ -96,15 +96,11 @@ func (s *session) validateDeclaredAttribute(ctx startContext, set *schema.Attrib
 	if use.TypeUnavailable() {
 		return true, s.recoverAssessment(s.rejectAttributeIdentityValue(identityTarget, attributeValidation(ctx, unavailableAttributeTypeMessage(rn))))
 	}
-	input := use.InputRequirements()
-	fixed, hasFixed := use.FixedValue()
-	plan := attributeValuePlan{
-		typeID: use.TypeID(), target: identityTarget, input: input,
-		request: valueUse{target: identityTarget, input: input, fixed: hasFixed}.attributeRequest(),
+	var fixed *schema.ValueConstraintRead
+	if constraint, ok := use.FixedValue(); ok {
+		fixed = &constraint
 	}
-	if hasFixed {
-		plan.fixed = &fixed
-	}
+	plan := attributeValuePlan{typeID: use.TypeID(), target: identityTarget, input: use.InputRequirements(), fixed: fixed}
 	return true, s.recoverAssessment(s.assessAttributeValue(ctx, &plan, attr, rn))
 }
 
@@ -173,21 +169,20 @@ func (s *session) validateReservedAttribute(attr *xmlstream.Attr, line, col int)
 // attributeValuePlan is the assessment of one attribute value against its
 // declaration, whether an attribute use or an attribute wildcard admitted it.
 type attributeValuePlan struct {
-	// fixed is the fixed value request.fixed compares with. It is read only
-	// when request.fixed selects a comparison.
-	fixed   *schema.ValueConstraintRead
-	target  identityValueTarget
-	typeID  schema.SimpleTypeID
-	input   value.InputRequirements
-	request valueRequest
+	// fixed is the declaration's fixed value, nil when it has none.
+	fixed  *schema.ValueConstraintRead
+	target identityValueTarget
+	typeID schema.SimpleTypeID
+	input  value.InputRequirements
 	// wildcard reports that an attribute wildcard admitted the attribute.
 	wildcard bool
 }
 
 func (s *session) assessAttributeValue(ctx startContext, plan *attributeValuePlan, attr *xmlstream.Attr, rn schema.RuntimeName) error {
-	if !plan.request.owned {
+	request := valueUse{target: plan.target, input: plan.input, fixed: plan.fixed != nil}.attributeRequest()
+	if !request.owned {
 		if raw, ok := s.reader.AttrRawValue(attr); ok {
-			v, err := s.rt.ValueProgram().ValidateBytes(plan.typeID, raw, value.Resolver{}, plan.request.needs, s.limits.evaluation(&s.patternTotal), &s.valueScratch)
+			v, err := s.rt.ValueProgram().ValidateBytes(plan.typeID, raw, value.Resolver{}, request.needs, s.limits.evaluation(&s.patternTotal), &s.valueScratch)
 			if err != nil {
 				return s.attributeValueError(ctx, plan, rn, err)
 			}
@@ -198,17 +193,18 @@ func (s *session) assessAttributeValue(ctx startContext, plan *attributeValuePla
 	if err != nil {
 		return s.rejectAttributeIdentityValue(plan.target, err)
 	}
-	v, err := s.validateOwnedSimpleValue(plan.typeID, lexical, plan.input, plan.request.needs)
+	v, err := s.validateOwnedSimpleValue(plan.typeID, lexical, plan.input, request.needs)
 	if err != nil {
 		return s.attributeValueError(ctx, plan, rn, err)
 	}
-	return s.doc.identity.assessValue(ctx, plan.target, v, plan.fixedMismatch(ctx, v, rn, lexical))
+	return s.doc.identity.assessValue(ctx, plan.target, v, plan.fixedMismatch(ctx, request.fixed, v, rn, lexical))
 }
 
 // fixedMismatch returns the diagnostic of an attribute value that differs
-// from its fixed value, or nil when they agree or no value is fixed.
-func (p *attributeValuePlan) fixedMismatch(ctx startContext, actual value.Value, rn schema.RuntimeName, lexical string) error {
-	switch p.request.fixed {
+// from its fixed value as comparison compares them, or nil when they agree or
+// no value is fixed.
+func (p *attributeValuePlan) fixedMismatch(ctx startContext, comparison fixedComparison, actual value.Value, rn schema.RuntimeName, lexical string) error {
+	switch comparison {
 	case fixedByText:
 		if lexical != p.fixed.CanonicalText() {
 			return attributeValidation(ctx, fixedAttributeMessage(rn, lexical, p.fixed.DiagnosticText()))
@@ -361,11 +357,11 @@ func (s *session) validateKnownWildcardAttribute(
 	if set.HasIDUse() && input.CarriesID {
 		return s.rejectAttributeIdentityValue(identityTarget, attributeValidation(ctx, msgWildcardIDDeclaredUse))
 	}
-	fixed, hasFixed := decl.FixedValue()
-	return s.assessAttributeValue(ctx, &attributeValuePlan{
-		typeID: decl.TypeID(), target: identityTarget, input: input, fixed: &fixed, wildcard: true,
-		request: valueUse{target: identityTarget, input: input, fixed: hasFixed}.attributeRequest(),
-	}, attr, rn)
+	var fixed *schema.ValueConstraintRead
+	if constraint, ok := decl.FixedValue(); ok {
+		fixed = &constraint
+	}
+	return s.assessAttributeValue(ctx, &attributeValuePlan{typeID: decl.TypeID(), target: identityTarget, input: input, fixed: fixed, wildcard: true}, attr, rn)
 }
 
 func (s *session) validateAttributeTypeAvailable(ctx startContext, id schema.SimpleTypeID, rn schema.RuntimeName) error {
