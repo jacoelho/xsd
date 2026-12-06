@@ -836,3 +836,11 @@ func testXMLStart(name xml.Name, attrs ...testXMLAttribute) testXMLStartTag {
 func testXMLAttr(name xml.Name, value string) testXMLAttribute {
 	return testXMLAttribute{name: name, value: value}
 }
+
+func TestSyntaxEndWithNoOpenElementIsInternalInvariant(t *testing.T) {
+	t.Parallel()
+
+	var doc xmlDocument[struct{}]
+	var reader xmlstream.Reader
+	requireCode(t, doc.syntaxEnd(&reader, validationLimits{}), xsderrors.CodeInternalInvariant)
+}

@@ -88,17 +88,24 @@ func (d *xmlDocument[P]) appendStart(start preparedXMLStart, pathMode xmlPathMod
 	return &element.payload
 }
 
+// msgEndWithoutOpenElement reports an end element with no open element. The
+// reader reports such an end as malformed XML, so the state is an internal
+// invariant.
+const msgEndWithoutOpenElement = "XML end element has no open element"
+
+// validateEnd checks the end element the reader holds against the open
+// element, which must exist.
 func (d *xmlDocument[P]) validateEnd(reader *xmlstream.Reader) error {
 	return reader.MatchEnd(d.elements[len(d.elements)-1].handle)
 }
 
 func (d *xmlDocument[P]) commitEnd(reader *xmlstream.Reader) error {
 	if d.depth() == 0 {
-		return xsderrors.InternalInvariant("cannot commit XML end element with no open element", nil)
+		return xsderrors.InternalInvariant(msgEndWithoutOpenElement, nil)
 	}
 
 	if err := reader.CommitEnd(d.elements[len(d.elements)-1].handle); err != nil {
-		return xsderrors.InternalInvariant("", err)
+		return xsderrors.InternalInvariant("XML reader rejected a matched end element", err)
 	}
 
 	i := len(d.elements) - 1
@@ -121,6 +128,9 @@ func (d *xmlDocument[P]) syntaxStart(reader *xmlstream.Reader, limits validation
 
 // syntaxEnd checks and pops the end of an element that nothing assesses.
 func (d *xmlDocument[P]) syntaxEnd(reader *xmlstream.Reader, limits validationLimits) error {
+	if d.depth() == 0 {
+		return xsderrors.InternalInvariant(msgEndWithoutOpenElement, nil)
+	}
 	if err := d.validateEnd(reader); err != nil {
 		return streamError(reader, err, d, limits)
 	}
