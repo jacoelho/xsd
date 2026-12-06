@@ -276,12 +276,13 @@ func (s *session) recover(err error) error {
 	if !xsderrors.IsConclusiveValidation(err) {
 		return err
 	}
-	if len(s.doc.errors) < s.limits.Errors {
-		s.doc.errors = append(s.doc.errors, err)
-		if len(s.doc.errors) >= s.limits.Errors {
-			s.doc.syntaxOnly = true
-			return errSemanticStop
-		}
+	if len(s.doc.errors) >= s.limits.Errors {
+		return xsderrors.InternalInvariant("diagnostic recorded after the error limit stopped semantic assessment", err)
+	}
+	s.doc.errors = append(s.doc.errors, err)
+	if len(s.doc.errors) >= s.limits.Errors {
+		s.doc.syntaxOnly = true
+		return errSemanticStop
 	}
 	return nil
 }
