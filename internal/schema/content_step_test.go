@@ -178,33 +178,6 @@ func TestNextContentEmptyAcceptsNoChildAndChangesNothing(t *testing.T) {
 	}
 }
 
-func TestNextContentRejectsInvalidModelState(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name  string
-		state ContentState
-		model compiledModel
-	}{
-		{name: "missing state", state: ContentState{present: false}, model: compiledModel{Kind: compiledModelEmpty}},
-		{name: "out of range model", state: ContentState{model: 1, present: true}, model: compiledModel{Kind: compiledModelEmpty}},
-		{name: "unknown model kind", state: ContentState{model: 0, present: true}, model: compiledModel{Kind: compiledModelKind(99)}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			rt := publishedContentSchema(contentSchemaFixture{
-				models: map[contentModelID]compiledModel{0: tt.model},
-			})
-			state := tt.state
-			kind, _ := rt.NextContent(&state, ContentInput{}, &ContentScratch{})
-			if kind != ContentMatchInvalid || state != tt.state {
-				t.Fatalf("NextContent(%s) = %v with state %+v, want invalid and state %+v", tt.name, kind, state, tt.state)
-			}
-		})
-	}
-}
-
 func TestNextContentAllAcceptsEachTermOnce(t *testing.T) {
 	t.Parallel()
 
@@ -300,33 +273,6 @@ func TestCompleteContentAllNeedsEveryRequiredTermUnlessEmptiableAndEmpty(t *test
 				}
 			})
 		}
-	}
-}
-
-func TestNextContentAllReportsScratchSmallerThanItsTermsAsInvalid(t *testing.T) {
-	t.Parallel()
-
-	for _, terms := range []uint32{1, 70} {
-		t.Run(strconv.FormatUint(uint64(terms), 10), func(t *testing.T) {
-			t.Parallel()
-			names := make(map[ElementID]QName, terms)
-			all := make([]compiledAllTerm, terms)
-			for i := range terms {
-				names[ElementID(i)] = QName{local: localNameID(i + 1)}
-				all[i] = compiledAllTerm{Particle: elementParticle(ElementID(i), occurrence{Min: 1, Max: 1}), Required: true}
-			}
-			words := (terms + 63) / 64
-			rt := publishedContentSchema(contentSchemaFixture{
-				models:       map[contentModelID]compiledModel{0: {Kind: compiledModelAll, AllWords: words, All: all}},
-				elementNames: names,
-			})
-			st := ContentState{model: 0, present: true}
-			last := ContentInput{Name: RuntimeName{known: true, name: names[ElementID(terms-1)]}}
-			short := NewContentScratch(make([]uint64, words-1), 0, int(words-1))
-			if kind, _ := rt.NextContent(&st, last, &short); kind != ContentMatchInvalid {
-				t.Fatalf("NextContent(all) with a short scratch = %v, want invalid", kind)
-			}
-		})
 	}
 }
 
@@ -497,24 +443,6 @@ func TestNextContentWildcardProcessContents(t *testing.T) {
 				t.Fatalf("NextContent(wildcard) = %v/%v, want %v/%v", kind, element, tt.wantKind, tt.wantElement)
 			}
 		})
-	}
-}
-
-func TestCompleteContentInvalidDFAStateIsInvalid(t *testing.T) {
-	t.Parallel()
-
-	model := contentModelID(4)
-	rt := publishedContentSchema(contentSchemaFixture{
-		models: map[contentModelID]compiledModel{
-			model: {
-				Kind: compiledModelDFA,
-				Rows: []compiledModelRow{{Accept: true}},
-			},
-		},
-	})
-	status := rt.CompleteContent(ContentState{model: model, state: 1, present: true})
-	if status != ContentCompletionInvalid {
-		t.Fatalf("CompleteContent() = %v, want invalid", status)
 	}
 }
 

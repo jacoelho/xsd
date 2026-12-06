@@ -30,29 +30,26 @@ type ContentScratch struct {
 }
 
 // NewContentScratch returns an opaque view over caller-owned all-group
-// occurrence bits.
+// occurrence bits: length words of bits from base. length must be at least
+// the all-group word count the start of the state's content model reports;
+// NextContent indexes bits without checking it.
 func NewContentScratch(bits []uint64, base, length int) ContentScratch {
 	return ContentScratch{bits: bits, base: base, length: length}
 }
 
-// allSeen reports whether all-group particle i has already matched.
+// allSeen reports whether all-group particle i has already matched, and
+// whether i is inside the scratch, for the diagnostic read that checks it.
 func (s *ContentScratch) allSeen(i int) (seen, valid bool) {
-	idx, bit, ok := s.allBit(i)
-	if !ok {
+	if i < 0 || i/64 >= s.length || s.base+i/64 >= len(s.bits) {
 		return false, false
 	}
-	return s.bits[idx]&bit != 0, true
+	word, bit := s.allBit(i)
+	return s.bits[word]&bit != 0, true
 }
 
-func (s *ContentScratch) allBit(i int) (int, uint64, bool) {
-	if i < 0 || i/64 >= s.length {
-		return 0, 0, false
-	}
-	idx := s.base + i/64
-	if idx < 0 || idx >= len(s.bits) {
-		return 0, 0, false
-	}
-	return idx, uint64(1) << uint(i%64), true
+// allBit returns the word and bit of all-group particle i.
+func (s *ContentScratch) allBit(i int) (int, uint64) {
+	return s.base + i/64, uint64(1) << uint(i%64)
 }
 
 // ContentInput identifies a candidate child element for content-model matching.
@@ -66,11 +63,8 @@ type ContentInput struct {
 type ContentMatchKind uint8
 
 const (
-	// ContentMatchInvalid reports invalid published metadata or state.
-	ContentMatchInvalid ContentMatchKind = iota
-	// ContentMatchNone reports a valid state in which no particle accepts the
-	// child.
-	ContentMatchNone
+	// ContentMatchNone reports that no particle accepts the child.
+	ContentMatchNone ContentMatchKind = iota
 	// ContentMatchDeclared selects a concrete element declaration.
 	ContentMatchDeclared
 	// ContentMatchAssessUndeclared selects wildcard assessment without a declaration.
@@ -95,11 +89,9 @@ func (m contentMatch) accepted() bool {
 type ContentCompletionStatus uint8
 
 const (
-	// ContentCompletionInvalid reports invalid published metadata or state.
-	ContentCompletionInvalid ContentCompletionStatus = iota
-	// ContentCompletionIncomplete reports a valid state that may not end.
-	ContentCompletionIncomplete
-	// ContentCompletionComplete reports a valid state that may end.
+	// ContentCompletionIncomplete reports a state that may not end.
+	ContentCompletionIncomplete ContentCompletionStatus = iota
+	// ContentCompletionComplete reports a state that may end.
 	ContentCompletionComplete
 )
 
@@ -200,11 +192,9 @@ func (rt *Schema) contentStartOfModel(modelID contentModelID) (ContentState, int
 // the assessment its particle selects, with the element of a
 // ContentMatchDeclared. A particle that accepts the child advances st and
 // marks its all-group term in scratch; any other outcome leaves both as they
-// were.
+// were. st is a state the start of a complex type or an earlier step produced,
+// and publication proves every table it reads, so the step indexes them.
 func (rt *Schema) NextContent(st *ContentState, in ContentInput, scratch *ContentScratch) (ContentMatchKind, ElementID) {
-	if !st.hasModel() || !validContentModelID(st.model, len(rt.program.CompiledModels)) {
-		return ContentMatchInvalid, NoElement
-	}
 	model := &rt.program.CompiledModels[st.model]
 	var match contentMatch
 	switch model.Kind {
@@ -221,20 +211,15 @@ func (rt *Schema) NextContent(st *ContentState, in ContentInput, scratch *Conten
 	case compiledModelEmpty:
 		match = noContentMatch()
 	default:
-		match = invalidContentMatch()
+		panic("content model kind is not published")
 	}
 	return match.kind, match.element
 }
 
 // CompleteContent reports whether a content state of the published schema may
-// end. Its work does not depend on the content model.
+// end. Its work does not depend on the content model. st is a state as for
+// NextContent.
 func (rt *Schema) CompleteContent(st ContentState) ContentCompletionStatus {
-	if !st.hasModel() {
-		return ContentCompletionInvalid
-	}
-	if !validContentModelID(st.model, len(rt.program.CompiledModels)) {
-		return ContentCompletionInvalid
-	}
 	model := &rt.program.CompiledModels[st.model]
 	switch model.Kind {
 	case compiledModelEmpty, compiledModelAny:
@@ -244,7 +229,7 @@ func (rt *Schema) CompleteContent(st ContentState) ContentCompletionStatus {
 	case compiledModelDFA:
 		return completePublishedDFAContent(st, model)
 	default:
-		return ContentCompletionInvalid
+		panic("content model kind is not published")
 	}
 }
 
@@ -253,10 +238,7 @@ func (rt *Schema) nextPublishedAllContent(st *ContentState, model *compiledModel
 		return rt.nextIndexedAllContent(st, model, in, scratch)
 	}
 	for i := range model.All {
-		word, bit, valid := scratch.allBit(i)
-		if !valid {
-			return invalidContentMatch()
-		}
+		word, bit := scratch.allBit(i)
 		if scratch.bits[word]&bit != 0 {
 			continue
 		}
@@ -284,12 +266,6 @@ func acceptAllTerm(st *ContentState, scratch *ContentScratch, term *compiledAllT
 }
 
 func (rt *Schema) nextIndexedAllContent(st *ContentState, model *compiledModelRead, in ContentInput, scratch *ContentScratch) contentMatch {
-	if _, valid := scratch.allSeen(0); !valid {
-		return invalidContentMatch()
-	}
-	if _, valid := scratch.allSeen(len(model.All) - 1); !valid {
-		return invalidContentMatch()
-	}
 	if !in.Name.known {
 		return noContentMatch()
 	}
@@ -297,10 +273,7 @@ func (rt *Schema) nextIndexedAllContent(st *ContentState, model *compiledModelRe
 	if !found {
 		return noContentMatch()
 	}
-	word, bit, valid := scratch.allBit(int(i))
-	if !valid || !validUint32Index(i, len(model.All)) {
-		return invalidContentMatch()
-	}
+	word, bit := scratch.allBit(int(i))
 	if scratch.bits[word]&bit != 0 {
 		return noContentMatch()
 	}
@@ -324,9 +297,6 @@ func completePublishedAllContent(st ContentState, model *compiledModelRead) Cont
 }
 
 func (rt *Schema) nextPublishedDFAContent(st ContentState, model *compiledModelRead, in ContentInput) (ContentState, contentMatch) {
-	if !validUint32Index(st.state, len(model.Rows)) {
-		return ContentState{}, invalidContentMatch()
-	}
 	row := &model.Rows[st.state]
 	edges := row.Edges
 	switch row.indexKind {
@@ -357,9 +327,6 @@ func (row *compiledModelRowRead) denseCandidate(name RuntimeName) []compiledMode
 }
 
 func completePublishedDFAContent(st ContentState, model *compiledModelRead) ContentCompletionStatus {
-	if !validUint32Index(st.state, len(model.Rows)) {
-		return ContentCompletionInvalid
-	}
 	row := &model.Rows[st.state]
 	if row.Accept && (!row.Counted || st.count >= row.Min) {
 		return ContentCompletionComplete
@@ -448,9 +415,6 @@ func (rt *Schema) takeFirstPublishedDFAEdge(st ContentState, model *compiledMode
 		if match.kind == ContentMatchNone {
 			continue
 		}
-		if match.kind == ContentMatchInvalid {
-			return ContentState{}, match
-		}
 		next, ok := nextPublishedDFAState(st, model, edge)
 		if !ok {
 			continue
@@ -506,14 +470,11 @@ func (rt *Schema) matchPublishedDirectParticle(p compiledParticleRead, in Conten
 	case particleElement:
 		return rt.matchPublishedElementParticle(ElementID(p.Element), in)
 	case particleWildcard:
-		if !validWildcardID(p.Wildcard, len(rt.program.Wildcards)) {
-			return invalidContentMatch()
-		}
 		return rt.matchPublishedWildcardParticle(rt.program.Wildcards[p.Wildcard], in)
 	case particleModel:
-		return invalidContentMatch()
+		panic("published content particle is a model group")
 	}
-	return invalidContentMatch()
+	panic("published content particle kind is unknown")
 }
 
 func (rt *Schema) matchPublishedElementParticle(element ElementID, in ContentInput) contentMatch {
@@ -542,7 +503,7 @@ func (rt *Schema) matchPublishedWildcardParticle(w WildcardView, in ContentInput
 	case ProcessLax:
 		return rt.matchPublishedLax(in)
 	default:
-		return invalidContentMatch()
+		panic("published wildcard process mode is unknown")
 	}
 }
 
@@ -575,10 +536,6 @@ func (rt *Schema) matchPublishedGlobalElement(in ContentInput) (contentMatch, bo
 		return contentMatch{}, false
 	}
 	return declaredContentMatch(id), true
-}
-
-func invalidContentMatch() contentMatch {
-	return contentMatch{element: NoElement, kind: ContentMatchInvalid}
 }
 
 func noContentMatch() contentMatch {

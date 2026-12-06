@@ -20,7 +20,8 @@ func TestContentCompletionWorkIsConstant(t *testing.T) {
 // requireLoopFreeWork follows each call from entry that statically names a
 // function of internal/schema and reports a for or range statement, a call
 // back into a function being followed, and any other call than a conversion,
-// len or one of boundedCalls, whose work it does not see.
+// len, panic, which ends the call, or one of boundedCalls, whose work it does
+// not see.
 func requireLoopFreeWork(t *testing.T, entry string, boundedCalls ...string) {
 	t.Helper()
 	schema := loadSchemaPackage(t)
@@ -61,7 +62,7 @@ func requireLoopFreeWork(t *testing.T, entry string, boundedCalls ...string) {
 				case *ast.SelectorExpr:
 					callee = schema.info.Uses[fun.Sel]
 				}
-				if callee == types.Universe.Lookup("len") {
+				if callee == types.Universe.Lookup("len") || callee == types.Universe.Lookup("panic") {
 					return true
 				}
 				called, isFunc := callee.(*types.Func)
