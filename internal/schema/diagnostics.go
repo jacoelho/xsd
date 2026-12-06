@@ -231,84 +231,80 @@ const (
 // At most 256 edges, all terms, and raw substitution entries are inspected.
 // A state or metadata the published schema excludes is an internal invariant.
 func (rt *Schema) ExpectedContent(state ContentState, scratch *ContentScratch, purpose ContentExpectationPurpose) (ContentExpectations, error) {
-	result, valid := rt.contentExpectations(state, scratch, purpose)
-	if !valid {
-		return ContentExpectations{}, xsderrors.InternalInvariant("content expectation metadata is invalid", nil)
-	}
-	return result, nil
-}
-
-func (rt *Schema) contentExpectations(state ContentState, scratch *ContentScratch, purpose ContentExpectationPurpose) (result ContentExpectations, valid bool) {
 	if !state.hasModel() || !validContentModelID(state.model, len(rt.program.CompiledModels)) {
-		return result, false
+		return ContentExpectations{}, errInvalidContentExpectation()
 	}
 	if purpose != ExpectedNextChild && purpose != MissingRequiredContent {
-		return result, false
+		return ContentExpectations{}, xsderrors.InternalInvariant("content expectation purpose is unknown", nil)
 	}
 	projection := contentExpectationProjection{schema: rt, remaining: 256}
 	model := &rt.program.CompiledModels[state.model]
+	var err error
 	switch model.Kind {
 	case compiledModelEmpty:
-		return result, true
+		return ContentExpectations{}, nil
 	case compiledModelAny:
 		projection.add(ContentExpectation{IsWildcard: true, wildcard: wildcardExpectation{mode: wildcardAny}})
-		return projection.result(), true
 	case compiledModelAll:
-		valid = projection.allContent(model, scratch, purpose)
+		err = projection.allContent(model, scratch, purpose)
 	case compiledModelDFA:
-		valid = projection.dfaContent(state, model)
+		err = projection.dfaContent(state, model)
 	default:
-		return result, false
+		return ContentExpectations{}, errInvalidContentExpectation()
 	}
-	if !valid {
-		return result, false
+	if err != nil {
+		return ContentExpectations{}, err
 	}
-	return projection.result(), true
+	return projection.result(), nil
 }
 
-func (p *contentExpectationProjection) allContent(model *compiledModelRead, scratch *ContentScratch, purpose ContentExpectationPurpose) bool {
+func errInvalidContentExpectation() error {
+	return xsderrors.InternalInvariant("content expectation metadata is invalid", nil)
+}
+
+func (p *contentExpectationProjection) allContent(model *compiledModelRead, scratch *ContentScratch, purpose ContentExpectationPurpose) error {
 	for index, term := range model.All {
 		if !p.spend() {
-			return true
+			return nil
 		}
-		if !p.allTerm(term, index, scratch, purpose) {
-			return false
+		if err := p.allTerm(term, index, scratch, purpose); err != nil {
+			return err
 		}
 	}
-	return true
+	return nil
 }
 
-func (p *contentExpectationProjection) allTerm(term compiledAllTermRead, index int, scratch *ContentScratch, purpose ContentExpectationPurpose) bool {
+func (p *contentExpectationProjection) allTerm(term compiledAllTermRead, index int, scratch *ContentScratch, purpose ContentExpectationPurpose) error {
 	seen, valid := scratch.allSeen(index)
 	if !valid {
-		return false
+		return xsderrors.InternalInvariant("content expectation scratch is shorter than the all-group terms", nil)
 	}
 	if seen || purpose == MissingRequiredContent && !term.Required {
-		return true
+		return nil
 	}
 	return p.particle(term.Particle)
 }
 
-func (p *contentExpectationProjection) dfaContent(state ContentState, model *compiledModelRead) bool {
+func (p *contentExpectationProjection) dfaContent(state ContentState, model *compiledModelRead) error {
 	if !validUint32Index(state.state, len(model.Rows)) {
-		return false
+		return errInvalidContentExpectation()
 	}
 	for _, edge := range model.Rows[state.state].Edges {
 		if !p.spend() {
-			return true
+			return nil
 		}
-		if !p.dfaEdge(state, model, edge) {
-			return false
+		if err := p.dfaEdge(state, model, edge); err != nil {
+			return err
 		}
 	}
-	return true
+	return nil
 }
 
-func (p *contentExpectationProjection) dfaEdge(state ContentState, model *compiledModelRead, edge compiledModelEdgeRead) bool {
-	if _, valid := nextPublishedDFAState(state, model, edge); !valid {
-		return true
+func (p *contentExpectationProjection) dfaEdge(state ContentState, model *compiledModelRead, edge compiledModelEdgeRead) error {
+	if _, guardAdmits := nextPublishedDFAState(state, model, edge); guardAdmits {
+		return p.particle(edge.Particle)
 	}
-	return p.particle(edge.Particle)
+	return nil
 }
 
 func (p *contentExpectationProjection) spend() bool {
@@ -354,48 +350,49 @@ func compareFalseFirst(a, b bool) int {
 	}
 }
 
-func (p *contentExpectationProjection) particle(particle compiledParticleRead) bool {
+func (p *contentExpectationProjection) particle(particle compiledParticleRead) error {
 	switch particle.Kind {
 	case particleElement:
 		return p.element(ElementID(particle.Element))
 	case particleWildcard:
 		if !validWildcardID(particle.Wildcard, len(p.schema.program.Wildcards)) || !validWildcardID(particle.Wildcard, len(p.schema.program.DiagnosticNames.wildcards)) {
-			return false
+			return xsderrors.InternalInvariant("content expectation wildcard is not published", nil)
 		}
 		p.add(ContentExpectation{IsWildcard: true, wildcard: p.schema.program.DiagnosticNames.wildcards[particle.Wildcard]})
-		return true
+		return nil
 	case particleModel:
-		return false
+		return xsderrors.InternalInvariant("published content particle is a model group", nil)
 	}
-	return false
+	return errInvalidContentExpectation()
 }
 
-func (p *contentExpectationProjection) element(id ElementID) bool {
+func (p *contentExpectationProjection) element(id ElementID) error {
 	if !validElementID(id, len(p.schema.program.Elements.names)) {
-		return false
+		return xsderrors.InternalInvariant("content expectation element declaration is not published", nil)
 	}
-	info := p.schema.program.Elements.start(id)
-	if !info.Abstract && !p.namedElement(p.schema.program.Elements.name(id)) {
-		return false
+	if !p.schema.program.Elements.start(id).Abstract {
+		if err := p.namedElement(p.schema.program.Elements.name(id)); err != nil {
+			return err
+		}
 	}
 	return p.substitutionMembers(id)
 }
 
-func (p *contentExpectationProjection) namedElement(name QName) bool {
+func (p *contentExpectationProjection) namedElement(name QName) error {
 	expanded, err := p.schema.DiagnosticName(name)
 	if err != nil {
-		return false
+		return err
 	}
 	p.add(ContentExpectation{Name: expanded, namespace: name.namespace})
-	return true
+	return nil
 }
 
 // substitutionMembers adds the effective members of head id in expanded-name
 // order. Once the element ranking is full and a member sorts after every kept
 // element, so does each member after it: the ranking is marked as having
 // dropped alternatives and the rest of the head is not inspected.
-func (p *contentExpectationProjection) substitutionMembers(id ElementID) bool {
-	valid := true
+func (p *contentExpectationProjection) substitutionMembers(id ElementID) error {
+	var err error
 	p.schema.program.Substitutions.forEachEntryByName(id, func(entry rawSubstitutionEntry) bool {
 		if !p.spend() {
 			return false
@@ -403,9 +400,9 @@ func (p *contentExpectationProjection) substitutionMembers(id ElementID) bool {
 		if !entry.effective {
 			return true
 		}
-		name, err := p.schema.DiagnosticName(entry.name)
+		var name ExpandedName
+		name, err = p.schema.DiagnosticName(entry.name)
 		if err != nil {
-			valid = false
 			return false
 		}
 		item := ContentExpectation{Name: name, namespace: entry.name.namespace}
@@ -416,5 +413,5 @@ func (p *contentExpectationProjection) substitutionMembers(id ElementID) bool {
 		p.add(item)
 		return true
 	})
-	return valid
+	return err
 }
