@@ -36,8 +36,6 @@ func (a *contentModelAnalysis) contentModel(id contentModelID) (contentModelNode
 	if !validContentModelID(id, len(a.rt.Models)) {
 		return contentModelNode{}, false
 	}
-	// Analysis borrows model children without mutation, just like its private
-	// restriction view; defensive copies belong to component read boundaries.
 	return a.rt.Models[id], true
 }
 

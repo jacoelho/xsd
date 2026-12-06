@@ -69,8 +69,10 @@ func validSimpleFinalMask(mask DerivationMask) bool {
 
 const derivationAll = "#all"
 
-// parseDerivationSet parses an XSD block/final derivation set and returns
-// compile diagnostics for invalid lexical values.
+// parseDerivationSet admits the value of a block or final attribute at its
+// start tag. It returns the derivations the value names, or allowed for
+// #all, and a schema.invalid_attribute diagnostic for a token that names no
+// derivation, a derivation allowed excludes, or #all beside another token.
 func parseDerivationSet(value, label string, allowed DerivationMask) (DerivationMask, error) {
 	parser := derivationSetParser{label: label, allowed: allowed}
 	for token := range lex.XMLFieldsSeq(value) {
