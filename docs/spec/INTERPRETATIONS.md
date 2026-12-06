@@ -3416,18 +3416,20 @@ Cases: `project/elements/changed-type-constraint-canonical-form/*`,
 `document ::= prolog element Misc*`, and
 [production 27](https://www.w3.org/TR/2008/REC-xml-20081126/#NT-Misc) is
 `Misc ::= Comment | PI | S`, where `S` is literal white space. A second
-element, a CDATA section and a character reference after the root element match
-none of them, even when the CDATA section is empty or the reference names a
-white space character, so a schema document that ends with one is not
-well-formed and is rejected as XML input.
+element, a CDATA section, a character reference and a document type
+declaration after the root element match none of them, even when the CDATA
+section is empty or the reference names a white space character, so a schema
+document that ends with one is not well-formed and is rejected as XML input.
 
 Observed: .NET 10.0.14 accepts a schema document whose `xs:schema` element is
 followed by a second `xs:schema` element, by an empty or blank CDATA section, or
-by `&#32;`, `&#x20;` or `&#9;`, and reports nothing. Xerces-J 2.12.2, xmlschema
-4.3.2 and libxml2 2.9.13 reject each.
+by `&#32;`, `&#x20;` or `&#9;`, or by `<!DOCTYPE xs:schema>`, and reports
+nothing; its instance reader rejects the same `<!DOCTYPE` after an instance's
+root element. Xerces-J 2.12.2, xmlschema 4.3.2 and libxml2 2.9.13 reject each.
 
-Cases: `project/xml/schema-second-root` and
-`project/xml/outer-nonliteral-whitespace/schema-after-*`.
+Cases: `project/xml/schema-second-root`,
+`project/xml/outer-nonliteral-whitespace/schema-after-*` and
+`project/xml/doctype-position/schema-after-root`.
 
 ## I-057 — a declaration of a built-in type's name leaves the built-in in force
 

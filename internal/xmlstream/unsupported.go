@@ -12,7 +12,9 @@ import (
 type UnsupportedFeature uint8
 
 const (
-	// UnsupportedDTD reports a document type declaration.
+	// UnsupportedDTD reports a document type declaration in the prolog. A
+	// '<!DOCTYPE' in content or after the root element is not well-formed
+	// and is a syntax failure, not this feature.
 	UnsupportedDTD UnsupportedFeature = iota + 1
 	// UnsupportedNonUTF8 reports a declared or detected non-UTF-8 encoding.
 	UnsupportedNonUTF8

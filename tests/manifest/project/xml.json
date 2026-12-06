@@ -2390,6 +2390,199 @@
           "role": "instance"
         }
       ]
+    },
+    {
+      "id": "project/xml/doctype-position/instance",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "xmlstream",
+        "sourceFile": "tests/corpus/project/xml/doctype-position/schema.xsd",
+        "description": "A document type declaration may appear only in the prolog. One there, even after the XML declaration, a comment and a processing instruction, is well-formed and reported as the unsupported.dtd opt-out; one inside the root element's content or after the root element is not well-formed. A DOCTYPE as the first markup of an instance is project/xml/opt-out-instance-forms doctype.",
+        "specification": [
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-prolog",
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-content",
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#dt-wellformed"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/xml/doctype-position/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+          "clause": "document production [1] and Misc production [27] in XML 1.0 Fifth Edition"
+        }
+      },
+      "instances": [
+        {
+          "testName": "prolog-after-misc",
+          "file": "corpus/project/xml/doctype-position/instance-prolog-after-misc.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-prolog",
+            "clause": "prolog production [22] in XML 1.0 Fifth Edition; the allowlist records the unsupported.dtd opt-out"
+          }
+        },
+        {
+          "testName": "in-content",
+          "file": "corpus/project/xml/doctype-position/instance-in-content.xml",
+          "expected": "invalid",
+          "errorCode": "validation.xml",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-content",
+            "clause": "content production [43] in XML 1.0 Fifth Edition"
+          }
+        },
+        {
+          "testName": "after-root",
+          "file": "corpus/project/xml/doctype-position/instance-after-root.xml",
+          "expected": "invalid",
+          "errorCode": "validation.xml",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+            "clause": "document production [1] and Misc production [27] in XML 1.0 Fifth Edition"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/xml/doctype-position/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/xml/doctype-position/instance-prolog-after-misc.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/xml/doctype-position/instance-in-content.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/xml/doctype-position/instance-after-root.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/xml/doctype-position/schema-prolog-after-misc",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/xml/doctype-position/schema-prolog-after-misc.xsd",
+        "description": "A schema document with a document type declaration in its prolog, after the XML declaration, a comment and a processing instruction, is well-formed and schema-valid; the library reports the unsupported.dtd opt-out. A DOCTYPE as the first markup of a schema document is project/xml/opt-out-schema-doctype.",
+        "specification": [
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-prolog",
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-content",
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#dt-wellformed",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#schema-repr"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/xml/doctype-position/schema-prolog-after-misc.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-prolog",
+          "clause": "prolog production [22] in XML 1.0 Fifth Edition; the allowlist records the unsupported.dtd opt-out"
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/xml/doctype-position/schema-prolog-after-misc.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/xml/doctype-position/schema-in-content",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/xml/doctype-position/schema-in-content.xsd",
+        "description": "A schema document with a document type declaration inside its root element's content is not well-formed.",
+        "specification": [
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-prolog",
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-content",
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#dt-wellformed",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#schema-repr"
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "errorCode": "schema.xml",
+        "documents": [
+          {
+            "file": "corpus/project/xml/doctype-position/schema-in-content.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-content",
+          "clause": "content production [43] in XML 1.0 Fifth Edition"
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/xml/doctype-position/schema-in-content.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/xml/doctype-position/schema-after-root",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/xml/doctype-position/schema-after-root.xsd",
+        "description": "A schema document with a document type declaration after its root element is not well-formed.",
+        "specification": [
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-prolog",
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-content",
+          "https://www.w3.org/TR/2008/REC-xml-20081126/#dt-wellformed",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#schema-repr"
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "errorCode": "schema.xml",
+        "documents": [
+          {
+            "file": "corpus/project/xml/doctype-position/schema-after-root.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2008/REC-xml-20081126/#NT-document",
+          "clause": "document production [1] and Misc production [27] in XML 1.0 Fifth Edition"
+        },
+        "differences": {
+          "dotnet": {
+            "record": "I-056"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/xml/doctype-position/schema-after-root.xsd",
+          "role": "principal"
+        }
+      ]
     }
   ]
 }

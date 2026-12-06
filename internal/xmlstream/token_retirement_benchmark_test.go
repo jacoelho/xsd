@@ -318,6 +318,7 @@ func BenchmarkParserTokenRetirement(b *testing.B) {
 			if err := reader.resetParser(&input, Config{EmitCommentPI: true}); err != nil {
 				return err
 			}
+			reader.parser.region = regionProlog
 			if err := reader.parser.next(&token); err != nil {
 				return err
 			}
