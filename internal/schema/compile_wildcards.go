@@ -9,16 +9,19 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-func (c *compiler) compileWildcardParticle(ctx *schemaSetDocument, n *schemaNode) (contentParticle, error) {
+// compileWildcardParticle compiles the xs:any n and reports whether it is a
+// particle: one with maxOccurs 0 corresponds to no component (Structures
+// §3.10.2), so its wildcard is not compiled.
+func (c *compiler) compileWildcardParticle(ctx *schemaSetDocument, n *schemaNode) (contentParticle, bool, error) {
+	occurs, err := particleOccurrence(n)
+	if err != nil || occurs.IsAbsent() {
+		return contentParticle{}, false, err
+	}
 	id, err := c.compileWildcard(ctx, n)
 	if err != nil {
-		return contentParticle{}, err
+		return contentParticle{}, false, err
 	}
-	occurs, err := particleOccurrence(n)
-	if err != nil {
-		return contentParticle{}, err
-	}
-	return wildcardParticle(id, occurs), nil
+	return wildcardParticle(id, occurs), true, nil
 }
 
 func (c *compiler) compileWildcard(ctx *schemaSetDocument, n *schemaNode) (WildcardID, error) {

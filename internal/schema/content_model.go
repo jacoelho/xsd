@@ -41,9 +41,9 @@ type occurrence struct {
 
 // IsAbsent reports whether a particle with this occurrence range corresponds
 // to no component. The XML representations of xs:element (Structures
-// §3.3.2), xs:group (§3.7.2), xs:sequence and xs:choice (§3.8.2) map an item
-// with minOccurs and maxOccurs 0 to no component at all, so the item's own
-// references are neither resolved nor import-authorized. Every decision that
+// §3.3.2), xs:group (§3.7.2), xs:sequence and xs:choice (§3.8.2) and xs:any
+// (§3.10.2) map an item with minOccurs and maxOccurs 0 to no component at all,
+// so the item's own references are neither resolved nor import-authorized. Every decision that
 // drops a particle source item, or the particle it lowers to, uses it, except
 // for a model group reference, whose occurrence is decided before the group it
 // names resolves (occurrenceAdmission.referencesNothing).
@@ -62,8 +62,9 @@ func (o occurrence) Repeats() bool {
 	return o.Unbounded || o.Max > 1
 }
 
-// contentModelNode is a model group of the model table as declared: lowering
-// drops absent particles (occurrence.IsAbsent) and keeps every declared group
+// contentModelNode is a model group of the model table as declared: the
+// compilation of each particle source item drops an absent particle
+// (occurrence.IsAbsent), lowering keeps every declared group
 // as a particle of its own, and executionModel derives what compilation
 // executes. It records no mixed flag: the {content type} variety alone says
 // whether content is mixed.
