@@ -544,7 +544,6 @@ func (s *stack) depth() int {
 	return len(s.frames)
 }
 
-// lookup resolves a namespace prefix in the active stack.
 func (s *stack) lookup(prefix string) (string, bool) {
 	uri, _, ok := s.resolvePrefix(prefix)
 	return uri, ok
