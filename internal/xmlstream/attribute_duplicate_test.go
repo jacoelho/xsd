@@ -27,6 +27,8 @@ func TestStartRejectsExactlyTheAttributesWithOneExpandedName(t *testing.T) {
 		{name: "the xml prefix and no prefix", attrs: `xml:x="1" x="2"`},
 		{name: "the xml prefix and a bound prefix", attrs: `xmlns:a="urn:x" xml:x="1" a:x="2"`},
 		{name: "the xml prefix twice", attrs: `xml:x="1" xml:x="2"`, duplicate: `"{http://www.w3.org/XML/1998/namespace}x"`},
+		{name: "the declared xml prefix twice", attrs: `xmlns:xml="http://www.w3.org/XML/1998/namespace" xml:x="1" xml:x="2"`, duplicate: `"{http://www.w3.org/XML/1998/namespace}x"`},
+		{name: "the declared xml prefix and no prefix", attrs: `xmlns:xml="http://www.w3.org/XML/1998/namespace" xml:x="1" x="2"`},
 		{name: "a binding of an ancestor and one of the element", open: `<o xmlns:a="urn:x">`, attrs: `xmlns:b="urn:x" a:x="1" b:x="2"`, duplicate: `"{urn:x}x"`},
 		{name: "a prefix a sibling bound to the namespace of the other", open: `<o xmlns:a="urn:x"><s xmlns:b="urn:x" a:x="1"/>`, attrs: `xmlns:b="urn:y" a:x="1" b:x="2"`},
 		{name: "a prefix a sibling bound to another namespace", open: `<o xmlns:a="urn:x"><s xmlns:b="urn:y" a:x="1" b:x="2"/>`, attrs: `xmlns:b="urn:x" a:x="1" b:x="2"`, duplicate: `"{urn:x}x"`},

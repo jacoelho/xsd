@@ -196,6 +196,24 @@ func TestReaderAttributeSymbols(t *testing.T) {
 	}
 }
 
+func TestReaderHoldsNoNamespaceSymbolForTheXMLPrefixADocumentDeclares(t *testing.T) {
+	symbols := newSpellingSymbols(1)
+	var reader Reader
+	reader.SetNameSymbols(symbols)
+	got := attributesOf(readSymbols(t, &reader, `<r xmlns:xml="http://www.w3.org/XML/1998/namespace" xml:lang="en"><c xml:space="preserve"/></r>`))
+	for _, local := range []string{"lang", "space"} {
+		name := xml.Name{Space: vocab.XMLNamespaceURI, Local: local}
+		read, ok := got[name]
+		if !ok {
+			t.Errorf("attribute {%s}%s was not read", name.Space, name.Local)
+			continue
+		}
+		if want := [2]uint32{0, symbols.LocalSymbol(local)}; [2]uint32{read.namespace, read.local} != want {
+			t.Errorf("%s: symbols = %v, want %v", read, [2]uint32{read.namespace, read.local}, want)
+		}
+	}
+}
+
 func TestReaderHoldsNoSymbolForNamesItDoesNotCacheOrBind(t *testing.T) {
 	symbols := newSpellingSymbols(1)
 	var reader Reader
