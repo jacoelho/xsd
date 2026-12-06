@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -51,5 +52,14 @@ func TestSimpleValueDiagnosticNamesNearestBuiltin(t *testing.T) {
 				t.Fatalf("Validate() = %v, want %q", err, test.want)
 			}
 		})
+	}
+}
+
+func TestTerminalValueErrorKeepsValueMetadataFailure(t *testing.T) {
+	t.Parallel()
+
+	err := terminalValueError(identityTestContext("", 0, 0), value.ErrMetadata, testEval())
+	if xerr := requireDiagnostic(t, err, xsderrors.CodeInternalInvariant); !errors.Is(xerr, value.ErrMetadata) {
+		t.Fatalf("terminalValueError(ErrMetadata) = %v, want it to wrap value.ErrMetadata", err)
 	}
 }

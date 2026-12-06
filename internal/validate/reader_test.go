@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
 )
@@ -188,15 +187,6 @@ func TestUnknownInstanceFeatureKeepsTheReaderError(t *testing.T) {
 	err := unsupportedInstanceFeature(xmlstream.UnsupportedFeature(255), cause)
 	if xerr := requireDiagnostic(t, err, xsderrors.CodeInternalInvariant); !errors.Is(xerr, cause) {
 		t.Fatalf("unsupportedInstanceFeature(unknown) = %v, want it to wrap the reader error", err)
-	}
-}
-
-func TestTerminalValueErrorKeepsValueMetadataFailure(t *testing.T) {
-	t.Parallel()
-
-	err := terminalValueError(identityTestContext("", 0, 0), value.ErrMetadata, testEval())
-	if xerr := requireDiagnostic(t, err, xsderrors.CodeInternalInvariant); !errors.Is(xerr, value.ErrMetadata) {
-		t.Fatalf("terminalValueError(ErrMetadata) = %v, want it to wrap value.ErrMetadata", err)
 	}
 }
 
