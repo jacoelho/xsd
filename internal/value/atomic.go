@@ -257,35 +257,38 @@ func atomicCanonical(builtin builtinKind, atom *atomicValue, source string) stri
 	return ""
 }
 
-func equalAtomic(a, b *atomicValue) bool {
+// equalAtomic reports whether a and b are one value of a primitive. Two
+// primitives, or a kind that names none, are related only by a corrupt
+// program, ErrMetadata.
+func equalAtomic(a, b *atomicValue) (bool, error) {
 	if a.kind != b.kind {
-		return false
+		return false, ErrMetadata
 	}
 	switch a.kind {
 	case primitiveString, primitiveAnyURI:
-		return equalTextValues(&a.lexical, &b.lexical)
+		return equalTextValues(&a.lexical, &b.lexical), nil
 	case primitiveBoolean:
-		return a.boolean == b.boolean
+		return a.boolean == b.boolean, nil
 	case primitiveDecimal:
-		return equalDecimalValues(a.decimal, b.decimal)
+		return equalDecimalValues(a.decimal, b.decimal), nil
 	case primitiveFloat, primitiveDouble:
-		return equalFloatValues(a.float, b.float)
+		return equalFloatValues(a.float, b.float), nil
 	case primitiveDuration:
-		return equalDurationValues(a.duration, b.duration)
+		return equalDurationValues(a.duration, b.duration), nil
 	case primitiveDate, primitiveDateTime:
-		return equalTemporalValues(a.temporal, b.temporal)
+		return equalTemporalValues(a.temporal, b.temporal), nil
 	case primitiveTime:
-		return equalTimeValues(a.time, b.time)
+		return equalTimeValues(a.time, b.time), nil
 	case primitiveGYearMonth, primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth:
-		return equalTemporalValues(a.g.temporal(), b.g.temporal())
+		return equalTemporalValues(a.g.temporal(), b.g.temporal()), nil
 	case primitiveHexBinary:
-		return equalHexBinaryValues(&a.lexical, &b.lexical)
+		return equalHexBinaryValues(&a.lexical, &b.lexical), nil
 	case primitiveBase64Binary:
-		return equalBase64BinaryValues(&a.lexical, &b.lexical)
+		return equalBase64BinaryValues(&a.lexical, &b.lexical), nil
 	case primitiveQName, primitiveNotation:
-		return a.expandedName == b.expandedName
+		return a.expandedName == b.expandedName, nil
 	default:
-		return false
+		return false, ErrMetadata
 	}
 }
 

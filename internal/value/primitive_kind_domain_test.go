@@ -5,6 +5,8 @@ import (
 	"math"
 	"slices"
 	"testing"
+
+	"github.com/jacoelho/xsd/internal/xsdregex"
 )
 
 var (
@@ -54,11 +56,6 @@ func TestPrimitiveKindOutsideDomainIsMetadata(t *testing.T) {
 			_, err := parseGValue(kind, input)
 			return err
 		}},
-		{name: "compareAtomic", domain: orderedKinds, call: func(kind primitiveKind, _ string) error {
-			value := atomicValue{kind: kind}
-			_, err := compareAtomic(&value, &value)
-			return err
-		}},
 		{name: "validateTemporalLexical", domain: temporalKinds, input: "2000-01-01", call: validateTemporalLexical[string]},
 		{name: "validatePrimitiveLexicalBytes", domain: scannedKinds, input: "1", call: func(kind primitiveKind, input string) error {
 			return validatePrimitiveLexicalBytes(kind, []byte(input))
@@ -77,9 +74,72 @@ func TestPrimitiveKindOutsideDomainIsMetadata(t *testing.T) {
 	}
 }
 
-func TestCompareAtomicAcrossPrimitiveKindsIsMetadata(t *testing.T) {
-	decimal, float := atomicValue{kind: primitiveDecimal}, atomicValue{kind: primitiveFloat}
-	if _, err := compareAtomic(&decimal, &float); !errors.Is(err, ErrMetadata) {
-		t.Fatalf("compareAtomic(decimal, float) error = %v, want ErrMetadata", err)
+func TestAtomicRelationOutsideOnePrimitiveIsMetadata(t *testing.T) {
+	primitiveKinds := slices.Concat(scalarKinds, temporalKinds, binaryKinds, nameKinds)
+	for _, test := range []struct {
+		name   string
+		domain []primitiveKind
+		call   func(a, b *atomicValue) error
+	}{
+		{name: "compareAtomic", domain: orderedKinds, call: func(a, b *atomicValue) error {
+			_, err := compareAtomic(a, b)
+			return err
+		}},
+		{name: "equalAtomic", domain: primitiveKinds, call: func(a, b *atomicValue) error {
+			_, err := equalAtomic(a, b)
+			return err
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			for left := range math.MaxUint8 + 1 {
+				for right := range math.MaxUint8 + 1 {
+					a, b := atomicValue{kind: primitiveKind(left)}, atomicValue{kind: primitiveKind(right)}
+					err := test.call(&a, &b)
+					inDomain := left == right && slices.Contains(test.domain, a.kind)
+					if got := errors.Is(err, ErrMetadata); got == inDomain {
+						t.Errorf("%s(primitiveKind(%d), primitiveKind(%d)) = %v; in domain %v", test.name, left, right, err, inDomain)
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestFacetFailureOfAFacetTheTypeLacksIsMetadata(t *testing.T) {
+	pattern, err := xsdregex.Compile("1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bound := &boundValue{value: atomicValue{kind: primitiveDecimal}}
+	facets := []struct {
+		cause error
+		hold  func(*facetProgram)
+	}{
+		{errEnumerationFacet, func(f *facetProgram) {
+			f.enumeration = newEnumerationGroup([]EnumerationLiteral{{canonical: "1", text: true, textKind: primitiveString}}, nil)
+		}},
+		{errPatternFacet, func(f *facetProgram) { f.patterns = (*patternGroup)(nil).restrictedBy([]*Pattern{pattern}) }},
+		{errLowerBoundFacet, func(f *facetProgram) { f.lower = sideBounds{effective: bound} }},
+		{errUpperBoundFacet, func(f *facetProgram) { f.upper = sideBounds{effective: bound} }},
+		{errLengthFacet, func(f *facetProgram) { f.length = CardinalityFacet{Present: true, Value: 1} }},
+		{errLengthFacet, func(f *facetProgram) { f.minLength = CardinalityFacet{Present: true, Value: 9} }},
+		{errLengthFacet, func(f *facetProgram) { f.maxLength = CardinalityFacet{Present: true, Value: 1} }},
+		{errDigitFacet, func(f *facetProgram) { f.totalDigits = CardinalityFacet{Present: true, Value: 1} }},
+		{errDigitFacet, func(f *facetProgram) { f.fractionDigits = CardinalityFacet{Present: true, Value: 0} }},
+		{nil, func(*facetProgram) {}},
+	}
+	for _, failure := range facets[:len(facets)-1] {
+		for held, holding := range facets {
+			typ := typeDef{variety: Atomic, primitive: primitiveDecimal}
+			holding.hold(&typ.facets)
+			parsed := parsedValue{atom: atomicValue{kind: primitiveDecimal}}
+			for _, borrowed := range []*parsedValue{&parsed, nil} {
+				message, err := facetDiagnostic(&typ, "12.5", borrowed, failure.cause)
+				inDomain := errors.Is(failure.cause, holding.cause)
+				if got := errors.Is(err, ErrMetadata); got == inDomain || inDomain && message == "" {
+					t.Errorf("facetDiagnostic(%v) of a type holding facet row %d, parsed=%t = %q, %v; in domain %v", failure.cause, held, borrowed != nil, message, err, inDomain)
+				}
+			}
+		}
 	}
 }

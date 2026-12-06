@@ -242,8 +242,8 @@ func TestBase64EqualityDoesNotMutateEitherOperand(t *testing.T) {
 		kind:    primitiveBase64Binary,
 		lexical: lexicalValue{canonical: "YQ=="},
 	}}
-	if !equalAtomic(&left.atom, &right.atom) {
-		t.Fatal("equivalent unready base64 values were not equal")
+	if equal, err := equalAtomic(&left.atom, &right.atom); err != nil || !equal {
+		t.Fatalf("equalAtomic(equivalent unready base64 values) = %t, %v; want true", equal, err)
 	}
 	if left.atom.lexical.canonicalReady || right.atom.lexical.canonicalReady {
 		t.Fatal("equality mutated an operand; preparation belongs to enumeration evaluation")
