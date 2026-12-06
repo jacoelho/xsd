@@ -82,6 +82,10 @@ type typeDef struct {
 	carriers        identityCarriers
 	dependencyDepth uint16
 	needsQName      bool
+	// holdsList reports that a value of the type can be a list: the type is
+	// a list or a union with such a member. No list item holds a list, since
+	// a list evaluates its items as atoms.
+	holdsList bool
 	// inputs is inputRequirements of the completed type, kept so sealed
 	// lookups on every validated value do not recompute it.
 	inputs InputRequirements
@@ -130,6 +134,7 @@ type admittedSpec struct {
 	// base, list item or union members.
 	carriers   identityCarriers
 	needsQName bool
+	holdsList  bool
 	depth      uint16
 }
 
@@ -157,6 +162,7 @@ func (a *admittedSpec) definition() typeDef {
 		}
 	}
 	d.carriers, d.needsQName, d.dependencyDepth = a.carriers, a.needsQName, a.depth
+	d.holdsList = d.variety == List || a.holdsList
 	if spec.Facets.Whitespace.Present {
 		d.whitespace = spec.Facets.Whitespace.Mode
 	}

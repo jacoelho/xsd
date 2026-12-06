@@ -268,7 +268,8 @@ func (b *Builder) ReserveCapacity(userTypes int) error {
 }
 
 // Complete validates and installs one reserved type. Its base, list item and
-// union members must already be committed, and this builder must have
+// union members must already be committed, its list item must not be a list
+// or a union with a list member, and this builder must have
 // admitted each bound and enumeration literal against spec.Base, a bound for
 // the facet that holds it; otherwise Complete returns ErrMetadata. Complete
 // evaluates no text and runs no caller code. When it fails, the slot stays
@@ -401,6 +402,9 @@ func (b *Builder) admitListItem(a *admittedSpec) error {
 	if err != nil {
 		return err
 	}
+	if item.holdsList {
+		return ErrMetadata
+	}
 	a.item, a.depth = item, depth
 	a.addConstituent(item)
 	return nil
@@ -419,6 +423,7 @@ func (b *Builder) admitUnionMembers(a *admittedSpec) error {
 			a.firstMember = t
 		}
 		a.depth = max(a.depth, depth)
+		a.holdsList = a.holdsList || t.holdsList
 		a.addConstituent(t)
 	}
 	return nil
@@ -432,7 +437,7 @@ func (b *Builder) admitBase(a *admittedSpec) error {
 		return err
 	}
 	a.base, a.depth = base, depth
-	a.carriers, a.needsQName = base.carriers, base.needsQName
+	a.carriers, a.needsQName, a.holdsList = base.carriers, base.needsQName, base.holdsList
 	if base.listItem != NoType {
 		a.item = b.program.recordedTypeDef(base.listItem)
 	}

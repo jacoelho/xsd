@@ -139,6 +139,7 @@ func buildBuiltinDefinitions() [BuiltinTypeCount]typeDef {
 			builtin:    m.builtin,
 			carriers:   m.carriers,
 			needsQName: m.primitive == primitiveQName || m.primitive == primitiveNotation,
+			holdsList:  m.variety == List,
 			base:       m.base,
 			listItem:   NoType,
 			facets:     builtinFacetProgram(m),

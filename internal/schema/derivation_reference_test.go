@@ -3,6 +3,7 @@ package schema
 import (
 	"fmt"
 	"math/rand/v2"
+	"slices"
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/value"
@@ -66,7 +67,7 @@ func generatedReferenceTypeGraph(rng *rand.Rand) referenceTypeGraph {
 			g.simple = append(g.simple, referenceSimpleType{variety: value.Union, base: 0, members: members, hasFacets: rng.IntN(4) == 0, declares: false})
 		case 1:
 			item := j
-			if g.simple[item].variety == value.List {
+			if g.holdsList(item) {
 				item = 0
 			}
 			g.simple = append(g.simple, referenceSimpleType{variety: value.List, base: 0, listItem: item})
@@ -98,6 +99,14 @@ func generatedReferenceTypeGraph(rng *rand.Rand) referenceTypeGraph {
 		g.types = append(g.types, complexRef(complexTypeID(i)))
 	}
 	return g
+}
+
+func (g referenceTypeGraph) holdsList(id SimpleTypeID) bool {
+	typ := g.simple[id]
+	if typ.variety == value.List {
+		return true
+	}
+	return typ.variety == value.Union && slices.ContainsFunc(typ.members, g.holdsList)
 }
 
 // realSimple maps a reference simple type to its ID in a builder: reference
