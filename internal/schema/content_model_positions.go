@@ -341,7 +341,7 @@ func (b *dfaBuilder) groupNode(id contentModelID, model contentModelNode) (dfaNo
 	}
 	switch model.Kind {
 	case modelEmpty:
-		node.Nullable = true
+		return dfaNode{}, xsderrors.InternalInvariant("empty content model reaches automaton construction", nil)
 	case modelSequence:
 		node, err = b.sequenceNode(model.Particles)
 		if err != nil {

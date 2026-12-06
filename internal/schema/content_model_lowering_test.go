@@ -9,7 +9,7 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-func TestAppendParticle(t *testing.T) {
+func TestAppendModelParticles(t *testing.T) {
 	t.Parallel()
 
 	one := occurrence{Min: 1, Max: 1}
@@ -26,7 +26,7 @@ func TestAppendParticle(t *testing.T) {
 		wantCode  xsderrors.Code
 		wantErr   string
 	}{
-		{name: "omits zero count", modelKind: modelSequence, occurs: zero},
+		{name: "rejects zero count", modelKind: modelSequence, occurs: zero, wantErr: "absent particle reaches a content model"},
 		{name: "sequence accepts repeating particle", modelKind: modelSequence, occurs: repeated, wantLen: 1},
 		{name: "all accepts non-repeating particle", modelKind: modelAll, occurs: one, wantLen: 1},
 		{
@@ -66,7 +66,7 @@ func TestAppendParticle(t *testing.T) {
 			if tt.particle != nil {
 				particle = tt.particle
 			}
-			err := appendParticle(testDependencyWork(), tt.models, &model, particle(tt.occurs))
+			err := appendModelParticles(testDependencyWork(), tt.models, &model, particle(tt.occurs))
 			if tt.wantCode != "" {
 				expectDiagnostic(t, err, xsderrors.CategorySchema, tt.wantCode)
 				return
@@ -74,7 +74,7 @@ func TestAppendParticle(t *testing.T) {
 			if tt.wantErr != "" {
 				expectDiagnostic(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 				if diag, _ := errors.AsType[*xsderrors.Error](err); diag.Message() != tt.wantErr {
-					t.Fatalf("AppendParticle() error = %v, want %q", err, tt.wantErr)
+					t.Fatalf("appendModelParticles() error = %v, want %q", err, tt.wantErr)
 				}
 				if len(model.Particles) != 0 {
 					t.Fatalf("rejected particle was appended: %v", model.Particles)
@@ -82,7 +82,7 @@ func TestAppendParticle(t *testing.T) {
 				return
 			}
 			if err != nil {
-				t.Fatalf("AppendParticle() error = %v", err)
+				t.Fatalf("appendModelParticles() error = %v", err)
 			}
 			if len(model.Particles) != tt.wantLen {
 				t.Fatalf("particle count = %d, want %d", len(model.Particles), tt.wantLen)

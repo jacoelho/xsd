@@ -272,13 +272,13 @@ func (c *compiler) appendModelChild(ctx *schemaSetDocument, m *contentModelNode,
 		if err != nil || !ok {
 			return err
 		}
-		return withSchemaCompileLocation(child, appendParticle(&c.dependencyWork, c.rt.Models, m, p))
+		return withSchemaCompileLocation(child, appendModelParticles(&c.dependencyWork, c.rt.Models, m, p))
 	case vocab.XSDElemAny:
-		p, err := c.compileWildcardParticle(ctx, child)
-		if err != nil {
+		p, ok, err := c.compileWildcardParticle(ctx, child)
+		if err != nil || !ok {
 			return err
 		}
-		return withSchemaCompileLocation(child, appendParticle(&c.dependencyWork, c.rt.Models, m, p))
+		return withSchemaCompileLocation(child, appendModelParticles(&c.dependencyWork, c.rt.Models, m, p))
 	case vocab.XSDElemSequence, vocab.XSDElemChoice, vocab.XSDElemAll, vocab.XSDElemGroup:
 		return c.appendNestedModelChild(ctx, m, child, owner)
 	}
@@ -303,7 +303,7 @@ func (c *compiler) appendNestedModelChild(ctx *schemaSetDocument, m *contentMode
 	if err != nil || id == noContentModel {
 		return err
 	}
-	return withSchemaCompileLocation(child, appendParticle(&c.dependencyWork, c.rt.Models, m, modelParticle(id, occurs)))
+	return withSchemaCompileLocation(child, appendModelParticles(&c.dependencyWork, c.rt.Models, m, modelParticle(id, occurs)))
 }
 
 // compileDeferredModelChildren gives descendants of a zero-count sequence or
@@ -320,7 +320,7 @@ func (c *compiler) compileDeferredModelChildren(source schemaComponent) error {
 		case vocab.XSDElemElement:
 			_, _, err = c.compileElementParticle(source.ctx, child)
 		case vocab.XSDElemAny:
-			_, err = c.compileWildcardParticle(source.ctx, child)
+			_, _, err = c.compileWildcardParticle(source.ctx, child)
 		case vocab.XSDElemSequence, vocab.XSDElemChoice, vocab.XSDElemAll, vocab.XSDElemGroup:
 			_, _, err = c.compileNestedModelChild(source.ctx, child, noComplexType)
 		default:
