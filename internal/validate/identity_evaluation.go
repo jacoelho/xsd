@@ -128,9 +128,7 @@ func (e *identityEvaluation) startElement(in identityElementStart) error {
 	}
 	selfHits := e.selectorHits[:0]
 	if len(e.scopes) != scopesBefore {
-		if err := e.registerIdentityScope(len(e.scopes) - 1); err != nil {
-			return err
-		}
+		e.registerIdentityScope(len(e.scopes) - 1)
 		selfHits = e.selectorHits
 	}
 	return e.advanceIdentitySelectors(in.context, selfHits)
@@ -642,10 +640,7 @@ func (e *identityEvaluation) finishSelectionCandidate(ctx startContext, sel iden
 	if ownedHere != (ownership == identitySelectionsOwnedByCurrentScope) {
 		return identitySelectionFinishResult{keep: true, consumed: true}, nil
 	}
-	program, ok := e.dispatch.Program(sel.constraint)
-	if !ok {
-		return identitySelectionFinishResult{consumed: true}, e.finishSelectionError(sel, xsderrors.InternalInvariant("identity constraint metadata is invalid", nil), report)
-	}
+	program := e.dispatch.Program(sel.constraint)
 	if err := e.finishSelectionWithConstraint(ctx, e.rt, program.Kind(), program.Refer(), sel, e.limits); err != nil {
 		return identitySelectionFinishResult{consumed: true}, e.finishSelectionError(sel, err, report)
 	}

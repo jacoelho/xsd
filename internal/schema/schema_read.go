@@ -2,14 +2,15 @@ package schema
 
 import "github.com/jacoelho/xsd/internal/value"
 
-// AttributeDecl returns the validation read projection for an attribute.
-func (rt *Schema) AttributeDecl(id AttributeID) (AttributeDeclRead, bool) {
-	return attributeDeclReadByID(rt.program.Attributes, id)
+// AttributeDecl returns the validation read projection of the published
+// attribute declaration id.
+func (rt *Schema) AttributeDecl(id AttributeID) AttributeDeclRead {
+	return rt.program.Attributes[id]
 }
 
 // ElementIdentityConstraints returns an immutable view of identity constraints
-// attached to an element.
-func (rt *Schema) ElementIdentityConstraints(id ElementID) (IdentityConstraintIDs, bool) {
+// attached to the published element declaration id.
+func (rt *Schema) ElementIdentityConstraints(id ElementID) IdentityConstraintIDs {
 	return rt.program.Elements.identityConstraints(id)
 }
 
@@ -27,81 +28,37 @@ func (rt *Schema) IdentityDispatch() IdentityDispatchRead {
 }
 
 // publishedComplexType returns the read of a complex type validation can
-// reach, or nil for an invalid ID and for a detached type.
-func (rt *Schema) publishedComplexType(id complexTypeID) *complexTypeRead {
-	if !validComplexTypeID(id, len(rt.program.ComplexTypes)) {
-		return nil
-	}
-	read := &rt.program.ComplexTypes[id]
-	if read.flags&complexTypeReadDetached != 0 {
-		return nil
-	}
-	return read
+// reach. A detached type has no content model or attribute-use set, so a read
+// of either through it fails its table's bounds check.
+func (rt *Schema) publishedComplexType(typ TypeID) *complexTypeRead {
+	return &rt.program.ComplexTypes[typ.complexIndex()]
 }
 
-func (rt *Schema) complexAttributeUses(id complexTypeID) (AttributeUseSetRead, bool) {
-	read := rt.publishedComplexType(id)
-	if read == nil {
+// AttributeUses returns the attribute uses of typ. It reports false for a
+// simple type, which has none.
+func (rt *Schema) AttributeUses(typ TypeID) (AttributeUseSetRead, bool) {
+	if !typ.IsComplex() {
 		return AttributeUseSetRead{}, false
 	}
-	set := read.attributeUseSet
-	if !validAttributeUseSetID(set, len(rt.program.AttributeUseSets)) {
-		return AttributeUseSetRead{}, false
-	}
-	return rt.program.AttributeUseSets[set], true
+	return rt.program.AttributeUseSets[rt.publishedComplexType(typ).attributeUseSet], true
 }
 
-// AttributeUseSetForType returns attribute-use reads for a runtime type.
-func (rt *Schema) AttributeUseSetForType(typ TypeID) (set AttributeUseSetRead, present, valid bool) {
-	id, ok := typ.complexID()
-	if !ok {
-		return AttributeUseSetRead{}, false, true
-	}
-	set, valid = rt.complexAttributeUses(id)
-	return set, true, valid
+// SimpleTypeUnavailable reports whether the published simple type id contains
+// an intentionally absent schema subcomponent.
+func (rt *Schema) SimpleTypeUnavailable(id SimpleTypeID) bool {
+	return rt.program.SimpleTypeUnavailable[id]
 }
 
-// SimpleTypeUnavailable reports whether id contains an intentionally absent
-// schema subcomponent. ok is false only for invalid published metadata.
-func (rt *Schema) SimpleTypeUnavailable(id SimpleTypeID) (unavailable, ok bool) {
-	if !validSimpleTypeID(id, len(rt.program.SimpleTypeUnavailable)) {
-		return false, false
-	}
-	return rt.program.SimpleTypeUnavailable[id], true
+// LookupGlobalAttribute returns the global attribute declaration for name.
+func (rt *Schema) LookupGlobalAttribute(name QName) (AttributeID, bool) {
+	id, ok := rt.program.GlobalAttributes[name]
+	return id, ok
 }
 
-// GlobalAttribute returns the global attribute declaration for name.
-func (rt *Schema) GlobalAttribute(name QName) (id AttributeID, present, valid bool) {
-	return globalAttributeByName(rt.program.GlobalAttributes, rt.program.Attributes, name)
-}
-
-// WildcardView returns a validation-facing wildcard view.
-func (rt *Schema) WildcardView(id WildcardID) (WildcardView, bool) {
-	return wildcardViewByID(rt.program.Wildcards, id)
-}
-
-// globalTypeByName returns a global type ID from a published global type read
-// map.
-func globalTypeByName(reads map[QName]TypeID, derivations typeDerivationRead, name QName) (TypeID, bool) {
-	typ, ok := reads[name]
-	if !ok || !validTypeID(typ, derivations.SimpleTypeCount(), derivations.ComplexTypeCount()) {
-		return TypeID{}, false
-	}
-	return typ, true
-}
-
-// globalAttributeByName returns a global attribute declaration ID from a
-// published global attribute read map. The final bool distinguishes missing
-// declarations from invalid published metadata.
-func globalAttributeByName(reads map[QName]AttributeID, decls []AttributeDeclRead, name QName) (id AttributeID, present, valid bool) {
-	id, ok := reads[name]
-	if !ok {
-		return noAttribute, false, true
-	}
-	if !validAttributeID(id, len(decls)) {
-		return noAttribute, false, false
-	}
-	return id, true, true
+// WildcardView returns the validation-facing view of the published wildcard
+// id.
+func (rt *Schema) WildcardView(id WildcardID) WildcardView {
+	return rt.program.Wildcards[id]
 }
 
 // ValueProgram returns the immutable value program used by validation.

@@ -61,17 +61,15 @@ func TestRestrictionThatDeclaresNoAttributeDropsTheBaseWildcard(t *testing.T) {
 </xs:schema>`)
 	wildcard := func(element string) schema.WildcardID {
 		t.Helper()
-		id, ok := rt.GlobalElement(rt.ResolveName("", element))
+		id, ok := rt.LookupGlobalElement(rt.ResolveName("", element))
 		if !ok {
 			t.Fatalf("%s is not declared", element)
 		}
 		var start schema.TypeStart
-		if _, ok := rt.ElementStart(id, &start); !ok {
-			t.Fatalf("%s has no start", element)
-		}
-		set, present, valid := rt.AttributeUseSetForType(start.Type)
-		if !present || !valid || set.UseCount() != 1 {
-			t.Fatalf("attribute uses of %s = present %v, valid %v, %d uses; want one use", element, present, valid, set.UseCount())
+		rt.ElementStart(id, &start)
+		set, isComplex := rt.AttributeUses(start.Type)
+		if !isComplex || set.UseCount() != 1 {
+			t.Fatalf("attribute uses of %s = complex %v, %d uses; want one use", element, isComplex, set.UseCount())
 		}
 		return set.Wildcard()
 	}

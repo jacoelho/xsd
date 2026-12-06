@@ -313,14 +313,11 @@ func (d IdentityDispatchRead) AttributeFieldBaseDepths(currentDepth int) (from, 
 	return from, currentDepth - s.fewest + 1
 }
 
-// Program returns the immutable dispatch program for an identity constraint.
-// It reports false for an invalid ID and for a detached constraint, which no
-// scope evaluates and so has no program.
-func (d IdentityDispatchRead) Program(id IdentityConstraintID) (IdentityConstraintProgramRead, bool) {
-	if !validIdentityConstraintID(id, len(d.programs)) || d.programs[id] == nil {
-		return IdentityConstraintProgramRead{}, false
-	}
-	return *d.programs[id], true
+// Program returns the immutable dispatch program for an identity constraint
+// a published element declaration names. A detached constraint, which no
+// scope evaluates, has no program.
+func (d IdentityDispatchRead) Program(id IdentityConstraintID) IdentityConstraintProgramRead {
+	return *d.programs[id]
 }
 
 // SelectorExact returns selector candidates keyed by an interned name.

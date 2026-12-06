@@ -214,12 +214,10 @@ func TestPublishedWidthSixteenContentDispatchIsDense(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rootName, _ := published.ResolveName("", "r").QName()
+	rootName, _ := published.ResolveName("", "r").LookupQName()
 	root := published.program.GlobalElements[rootName]
 	var start TypeStart
-	if _, ok := published.ElementStart(root, &start); !ok {
-		t.Fatal("missing compiled root start")
-	}
+	published.ElementStart(root, &start)
 	frame := start.Frame
 	st := frame.Content
 	var scratch ContentScratch
@@ -228,13 +226,12 @@ func TestPublishedWidthSixteenContentDispatchIsDense(t *testing.T) {
 		if row.indexKind != publishedDFADense || len(row.Edges) != 16 || row.index.nameToEdge != nil {
 			t.Fatalf("public width16 state %d did not use dense named dispatch", st.state)
 		}
-		name, known := published.ResolveName("", "n"+strconv.Itoa(i)).QName()
+		name, known := published.ResolveName("", "n"+strconv.Itoa(i)).LookupQName()
 		if !known {
 			t.Fatalf("missing child QName n%d", i)
 		}
 		kind, element := published.NextContent(&st, ContentInput{Name: RuntimeName{known: true, name: name}}, &scratch)
-		actualName, declared := published.program.Elements.name(element)
-		if kind != ContentMatchDeclared || !declared || actualName != name {
+		if kind != ContentMatchDeclared || published.program.Elements.name(element) != name {
 			t.Fatalf("public child n%d did not select its declaration", i)
 		}
 	}

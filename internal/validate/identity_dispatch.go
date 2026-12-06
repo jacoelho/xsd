@@ -5,7 +5,6 @@ import (
 	"slices"
 
 	"github.com/jacoelho/xsd/internal/schema"
-	"github.com/jacoelho/xsd/xsderrors"
 )
 
 type identitySelectorHit struct {
@@ -24,7 +23,7 @@ func (e *identityEvaluation) advanceIdentitySelectors(ctx startContext, hits []i
 	}
 	depth := len(e.path)
 	name := e.path[depth-1]
-	q, known := name.QName()
+	q, known := name.LookupQName()
 	if known {
 		hits = e.appendIdentitySelectorHits(hits, e.dispatch.SelectorExact(q), depth)
 	}
@@ -69,10 +68,7 @@ func sortIdentitySelectorHits(hits []identitySelectorHit) {
 }
 
 func (e *identityEvaluation) startIdentitySelectorHit(ctx startContext, hit identitySelectorHit, depth int) error {
-	program, ok := e.dispatch.Program(hit.constraint)
-	if !ok {
-		return xsderrors.InternalInvariant("identity field count metadata is invalid", nil)
-	}
+	program := e.dispatch.Program(hit.constraint)
 	if err := e.startSelection(ctx, hit.scope, depth, hit.constraint, program.FieldCount(), e.limits.entries); err != nil {
 		return err
 	}
@@ -143,7 +139,7 @@ type attributeFieldName struct {
 }
 
 func attributeFieldNameOf(rn schema.RuntimeName) attributeFieldName {
-	q, known := rn.QName()
+	q, known := rn.LookupQName()
 	return attributeFieldName{name: q, known: known}
 }
 
@@ -157,7 +153,7 @@ func (e *identityEvaluation) dispatchElementFieldMatches() []identityFieldMatch 
 	depth := len(e.path)
 	name := e.path[depth-1]
 	matches = e.appendFieldMatches(matches, e.dispatch.ElementSelf(), 0, pending, depth)
-	q, known := name.QName()
+	q, known := name.LookupQName()
 	if known {
 		matches = e.appendFieldMatches(matches, e.dispatch.ElementExact(q), 0, pending, depth)
 	}

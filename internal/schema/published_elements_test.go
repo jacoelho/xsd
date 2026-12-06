@@ -49,9 +49,9 @@ func TestPublicationOmitsUnreachedElementDeclarations(t *testing.T) {
 		}
 		names := make([]ExpandedName, len(schema.program.Elements.meta))
 		for i := range names {
-			name, ok := schema.DiagnosticElementName(ElementID(i))
-			if !ok {
-				t.Fatalf("DiagnosticElementName(%d) is not published", i)
+			name, err := schema.DiagnosticElementName(ElementID(i))
+			if err != nil {
+				t.Fatalf("DiagnosticElementName(%d): %v", i, err)
 			}
 			names[i] = name
 		}
@@ -71,8 +71,8 @@ func TestPublishedElementIDsNameTheDeclarationsTheBuildNamed(t *testing.T) {
 		var names []ExpandedName
 		for i := range schema.program.CompiledModels {
 			names = appendContentElementNames(names, &schema.program.CompiledModels[i], func(id ElementID) ExpandedName {
-				name, ok := schema.DiagnosticElementName(id)
-				if !ok {
+				name, err := schema.DiagnosticElementName(id)
+				if err != nil {
 					t.Fatalf("published content model names element %d, outside the %d published declarations", id, len(schema.program.Elements.meta))
 				}
 				return name
@@ -119,8 +119,8 @@ func TestPublishedElementIDsNameTheDeclarationsTheBuildNamed(t *testing.T) {
 		t.Fatalf("publishSchema() error = %v", err)
 	}
 	publishedName := func(id ElementID) ExpandedName {
-		name, ok := schema.DiagnosticElementName(id)
-		if !ok {
+		name, err := schema.DiagnosticElementName(id)
+		if err != nil {
 			t.Fatalf("published holder names element %d, outside the %d published declarations", id, len(schema.program.Elements.meta))
 		}
 		return name

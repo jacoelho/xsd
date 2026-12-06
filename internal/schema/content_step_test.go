@@ -21,10 +21,7 @@ func TestElementFrameUsesCompiledModelInitialState(t *testing.T) {
 			modelID: {Start: 7, AllWords: 130},
 		},
 	})
-	read, ok := elementFrame(rt, typ, NoElement)
-	if !ok {
-		t.Fatal("ElementFrame() failed for valid complex type")
-	}
+	read := elementFrame(rt, typ, NoElement)
 	state := read.Content
 	if state.model != modelID || state.state != 7 || read.AllWords != 130 {
 		t.Fatalf("ElementFrame().Content = %+v, want model %v state 7 AllWords 130", read.Content, modelID)
@@ -498,63 +495,6 @@ func TestNextContentWildcardProcessContents(t *testing.T) {
 			}, &ContentScratch{})
 			if kind != tt.wantKind || element != tt.wantElement {
 				t.Fatalf("NextContent(wildcard) = %v/%v, want %v/%v", kind, element, tt.wantKind, tt.wantElement)
-			}
-		})
-	}
-}
-
-func TestNextContentInvalidParticleReferenceIsInvalidState(t *testing.T) {
-	t.Parallel()
-
-	model := contentModelID(4)
-	child := ElementID(3)
-	childName := QName{namespace: emptyNamespaceID, local: 1}
-	dense := []uint32{uint32(childName.namespace), uint32(childName.local), 1}
-	tests := []struct {
-		name  string
-		index *publishedDFAIndex
-		kind  publishedDFAIndexKind
-	}{
-		{name: "linear"},
-		{name: "indexed", index: &publishedDFAIndex{nameToEdge: map[QName]uint32{childName: 0}}, kind: publishedDFAMap},
-		{name: "dense", index: &publishedDFAIndex{data: dense}, kind: publishedDFADense},
-		{name: "run", index: &publishedDFAIndex{nameToEdge: map[QName]uint32{childName: 0}, data: []uint32{0}}, kind: publishedDFARun},
-		{name: "dense run", index: &publishedDFAIndex{data: dense}, kind: publishedDFARunDense},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-
-			var rowIndexes map[contentModelID]map[int]publishedDFAIndex
-			var rowIndexKinds map[contentModelID]map[int]publishedDFAIndexKind
-			if tc.index != nil {
-				rowIndexes = map[contentModelID]map[int]publishedDFAIndex{model: {0: *tc.index}}
-				rowIndexKinds = map[contentModelID]map[int]publishedDFAIndexKind{model: {0: tc.kind}}
-			}
-			rt := publishedContentSchema(contentSchemaFixture{
-				models: map[contentModelID]compiledModel{
-					model: {
-						Kind: compiledModelDFA,
-						Rows: []compiledModelRow{
-							{
-								Edges: []compiledModelEdge{{
-									Particle: elementParticle(child, occurrence{Min: 1, Max: 1}),
-									To:       1,
-								}},
-							},
-							{Accept: true},
-						},
-					},
-				},
-				rowIndexes:    rowIndexes,
-				rowIndexKinds: rowIndexKinds,
-			})
-			st := ContentState{model: model, present: true}
-			kind, element := rt.NextContent(&st, ContentInput{
-				Name: RuntimeName{known: true, name: childName, local: "child"},
-			}, &ContentScratch{})
-			if kind != ContentMatchInvalid {
-				t.Fatalf("NextContent() = %v/%v, want invalid state", kind, element)
 			}
 		})
 	}

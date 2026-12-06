@@ -51,10 +51,6 @@ type complexTypeReadFlags uint8
 
 const (
 	complexTypeReadAbstract complexTypeReadFlags = 1 << iota
-	// complexTypeReadDetached marks a type validation never reaches
-	// (complexTypeMetadata.Detached). It has no content model or attribute
-	// uses, and publishedComplexType rejects it.
-	complexTypeReadDetached
 )
 
 // newComplexTypeReads points each type at publishedModels[i], its model's
@@ -70,7 +66,7 @@ func newComplexTypeReads(types []complexTypeMetadata, publishedModels []contentM
 	kept := 0
 	for i := range types {
 		if types[i].Detached {
-			reads[i] = complexTypeRead{attributeUseSet: noAttributeUseSet, contentModel: noContentModel, textType: NoSimpleType, flags: complexTypeReadDetached}
+			reads[i] = complexTypeRead{attributeUseSet: noAttributeUseSet, contentModel: noContentModel, textType: NoSimpleType}
 			continue
 		}
 		set := types[i].Attrs

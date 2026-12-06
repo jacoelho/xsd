@@ -96,6 +96,15 @@ func (t TypeID) simpleID() (SimpleTypeID, bool) {
 	return SimpleTypeID(t.id), true
 }
 
+// complexIndex returns the complex-type ID of t, or noComplexType, which
+// indexes no table, when t references no complex type.
+func (t TypeID) complexIndex() complexTypeID {
+	if !t.IsComplex() {
+		return noComplexType
+	}
+	return complexTypeID(t.id)
+}
+
 // complexID returns the complex-type ID if t references a complex type.
 func (t TypeID) complexID() (complexTypeID, bool) {
 	if !t.IsComplex() {

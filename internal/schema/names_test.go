@@ -69,7 +69,7 @@ func TestNameTableOwnsEmptyNamespaceIdentity(t *testing.T) {
 			t.Fatalf("empty namespace ID = %d, want %d", name.namespace, emptyNamespaceID)
 		}
 		published := &Schema{program: schemaProgram{Names: newNameReadView(&names)}}
-		if resolved, known := published.ResolveName("", "item").QName(); !known || resolved != name {
+		if resolved, known := published.ResolveName("", "item").LookupQName(); !known || resolved != name {
 			t.Fatalf("the published name view resolves the unqualified name to %+v, known %v, want %+v", resolved, known, name)
 		}
 		if err := names.Validate(); err != nil {

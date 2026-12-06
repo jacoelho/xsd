@@ -97,58 +97,36 @@ func (t *elementReadTable) addValueConstraint(decl elementDecl) int {
 	return len(t.constraints) - 1
 }
 
-func (t *elementReadTable) name(id ElementID) (QName, bool) {
-	if !validElementID(id, len(t.names)) {
-		return QName{}, false
-	}
-	return t.names[id], true
+func (t *elementReadTable) name(id ElementID) QName {
+	return t.names[id]
 }
 
-func (t *elementReadTable) start(id ElementID) (ElementStartInfo, bool) {
-	if !validElementID(id, len(t.meta)) {
-		return ElementStartInfo{}, false
-	}
-	constraint, valid := t.valueConstraint(id)
-	if !valid {
-		return ElementStartInfo{}, false
-	}
+func (t *elementReadTable) start(id ElementID) ElementStartInfo {
 	meta := t.meta[id]
 	return ElementStartInfo{
 		typ:        meta.typ,
-		constraint: constraint,
+		constraint: t.valueConstraint(id),
 		Block:      meta.block,
 		Abstract:   meta.flags&elementReadAbstract != 0,
 		Nillable:   meta.flags&elementReadNillable != 0,
-	}, true
+	}
 }
 
-func (t *elementReadTable) identityConstraints(id ElementID) (IdentityConstraintIDs, bool) {
-	if !validElementID(id, len(t.meta)) {
-		return IdentityConstraintIDs{}, false
-	}
+func (t *elementReadTable) identityConstraints(id ElementID) IdentityConstraintIDs {
 	meta := t.meta[id]
-	end := uint64(meta.identityStart) + uint64(meta.identityCount)
-	if end > uint64(len(t.identities)) {
-		return IdentityConstraintIDs{}, false
-	}
-	return borrowedIdentityConstraintIDs(t.identities[meta.identityStart:end]), true
+	return borrowedIdentityConstraintIDs(t.identities[meta.identityStart : meta.identityStart+meta.identityCount])
 }
 
 // valueConstraint returns the value constraint of declaration id, nil when it
-// has none. It is the one reading of that fact for element start.
-func (t *elementReadTable) valueConstraint(id ElementID) (constraint *ElementValueConstraint, valid bool) {
+// has none or id is NoElement. It is the one reading of that fact for element
+// start.
+func (t *elementReadTable) valueConstraint(id ElementID) *ElementValueConstraint {
 	if id == NoElement {
-		return nil, true
-	}
-	if !validElementID(id, len(t.meta)) {
-		return nil, false
+		return nil
 	}
 	index := t.meta[id].constraint
 	if index < 0 {
-		return nil, true
+		return nil
 	}
-	if index >= len(t.constraints) {
-		return nil, false
-	}
-	return &t.constraints[index], true
+	return &t.constraints[index]
 }

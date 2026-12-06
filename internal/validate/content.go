@@ -52,9 +52,7 @@ func (s *session) acceptChild(parent *frame, rn schema.RuntimeName, flags xsiSta
 		*start = undeclaredSchemaStart(s.rt.AnyTypeStart())
 		return nil
 	case schema.ContentMatchDeclared:
-		if !s.declareStart(start, element) {
-			return xsderrors.InternalInvariant("content model matched invalid element declaration", nil)
-		}
+		s.declareStart(start, element)
 		return nil
 	case schema.ContentMatchInvalid:
 	}
@@ -64,17 +62,15 @@ func (s *session) acceptChild(parent *frame, rn schema.RuntimeName, flags xsiSta
 // recoverableChildIssue reports a parent content failure and assesses the
 // child laxly, so the child's own subtree still reports its diagnostics.
 func (s *session) recoverableChildIssue(rn schema.RuntimeName, line, col int, issue validationIssue, start *schemaStart) error {
-	if err := s.laxSchemaStart(rn, start); err != nil {
-		return err
-	}
+	s.laxSchemaStart(rn, start)
 	return validation(s.doc.context(line, col), issue.code, issue.message)
 }
 
 func (s *session) unexpectedContentIssue(parent *frame, name schema.RuntimeName) (validationIssue, error) {
 	scratch := s.contentScratch(parent)
-	expected, valid := s.rt.ExpectedContent(parent.content, &scratch, schema.ExpectedNextChild)
-	if !valid {
-		return validationIssue{}, xsderrors.InternalInvariant(msgContentExpectationMetadata, nil)
+	expected, err := s.rt.ExpectedContent(parent.content, &scratch, schema.ExpectedNextChild)
+	if err != nil {
+		return validationIssue{}, err
 	}
 	if expected.Len() == 0 && !expected.More {
 		return unexpectedChildIssue(name), nil
@@ -84,16 +80,13 @@ func (s *session) unexpectedContentIssue(parent *frame, name schema.RuntimeName)
 
 // laxSchemaStart selects lax assessment (cvc-assess-elt) for an element no
 // particle governs: its global declaration when one exists, otherwise anyType.
-func (s *session) laxSchemaStart(rn schema.RuntimeName, start *schemaStart) error {
-	id, ok := s.rt.GlobalElement(rn)
+func (s *session) laxSchemaStart(rn schema.RuntimeName, start *schemaStart) {
+	id, ok := s.rt.LookupGlobalElement(rn)
 	if !ok {
 		*start = undeclaredSchemaStart(s.rt.AnyTypeStart())
-		return nil
+		return
 	}
-	if !s.declareStart(start, id) {
-		return xsderrors.InternalInvariant("global element declaration metadata is invalid", nil)
-	}
-	return nil
+	s.declareStart(start, id)
 }
 
 func (s *session) chars(tok *xmlstream.Token) error {
@@ -144,9 +137,9 @@ func (s *session) validateComplexCharacterData(content schema.ElementTextContent
 
 func (s *session) incompleteContentError(ctx startContext, parent *frame) error {
 	scratch := s.contentScratch(parent)
-	expected, valid := s.rt.ExpectedContent(parent.content, &scratch, schema.MissingRequiredContent)
-	if !valid {
-		return xsderrors.InternalInvariant(msgContentExpectationMetadata, nil)
+	expected, err := s.rt.ExpectedContent(parent.content, &scratch, schema.MissingRequiredContent)
+	if err != nil {
+		return err
 	}
 	return validation(ctx, xsderrors.CodeValidationContent, "content is incomplete; expected next child "+contentExpectationMessage(s.rt, expected))
 }

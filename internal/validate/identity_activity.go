@@ -72,7 +72,7 @@ func (e *identityEvaluation) activeConstraint(id schema.IdentityConstraintID) *i
 // schema dispatch index carries no self branches, so the hits are made here,
 // where registration holds each activity, and startElement hands them to
 // advanceIdentitySelectors.
-func (e *identityEvaluation) registerIdentityScope(scopeIndex int) error {
+func (e *identityEvaluation) registerIdentityScope(scopeIndex int) {
 	scope := e.scopes[scopeIndex]
 	// A document's first scope uses every one of its constraints for the
 	// first time, so the storage starts at their number instead of growing to
@@ -80,10 +80,7 @@ func (e *identityEvaluation) registerIdentityScope(scopeIndex int) error {
 	e.reserveActivities(scope.constraints.Len())
 	hits := e.selectorHits[:0]
 	for order, id := range scope.constraints.All() {
-		program, ok := e.dispatch.Program(id)
-		if !ok {
-			return xsderrors.InternalInvariant("identity constraint metadata is invalid", nil)
-		}
+		program := e.dispatch.Program(id)
 		index := e.constraintActivity(id)
 		activity := &e.activities[index]
 		activity.scopes = append(activity.scopes, identityActiveScope{index: scopeIndex, order: order})
@@ -95,7 +92,6 @@ func (e *identityEvaluation) registerIdentityScope(scopeIndex int) error {
 		}
 	}
 	e.selectorHits = hits
-	return nil
 }
 
 // unregisterIdentityScope removes this scope's entries, from the tail in
@@ -107,9 +103,7 @@ func (e *identityEvaluation) unregisterIdentityScope(scopeIndex int, constraints
 		if !e.popActiveScope(id, identityActiveScope{index: scopeIndex, order: order}) {
 			return xsderrors.InternalInvariant("closing identity scope is not the last registration of its constraint", nil)
 		}
-		// Registration adds the scope to a constraint only after reading its
-		// program, so a constraint the scope is popped from has one.
-		program, _ := e.dispatch.Program(id)
+		program := e.dispatch.Program(id)
 		if program.Kind() == schema.IdentityKeyRef {
 			e.activeConstraint(program.Refer()).referringScopes--
 		}

@@ -6,9 +6,9 @@ func (rt *Schema) AnyTypeStart() TypeStart {
 	return rt.program.AnyTypeStart
 }
 
-// GlobalElement returns the global element declaration for name, the
+// LookupGlobalElement returns the global element declaration for name, the
 // declaration root selection and lax assessment use.
-func (rt *Schema) GlobalElement(name RuntimeName) (ElementID, bool) {
+func (rt *Schema) LookupGlobalElement(name RuntimeName) (ElementID, bool) {
 	if !name.known {
 		return NoElement, false
 	}
@@ -19,47 +19,30 @@ func (rt *Schema) GlobalElement(name RuntimeName) (ElementID, bool) {
 	return id, true
 }
 
-// ElementStart sets start to the start of an element governed by declaration
-// id at its declared type and returns the declaration. It reports false,
-// leaving start unspecified, when the schema publishes no declaration id or
-// no start for its declared type.
-func (rt *Schema) ElementStart(id ElementID, start *TypeStart) (ElementStartInfo, bool) {
-	declaration, ok := rt.program.Elements.start(id)
-	if !ok {
-		return ElementStartInfo{}, false
-	}
-	return declaration, rt.startOfType(declaration.typ, declaration.constraint, start)
+// ElementStart sets start to the start of an element governed by the
+// published declaration id at its declared type and returns the declaration.
+func (rt *Schema) ElementStart(id ElementID, start *TypeStart) ElementStartInfo {
+	declaration := rt.program.Elements.start(id)
+	rt.startOfType(declaration.typ, declaration.constraint, start)
+	return declaration
 }
 
 // TypeStart sets start to the start of an element assessed by typ, the
 // effective type after any xsi:type selection. elem is the governing
 // declaration, which owns the value constraint, or NoElement when none
-// governs. It reports false, leaving start unspecified, when typ or elem is
-// not published, or typ is a complex type without a published content model.
-func (rt *Schema) TypeStart(typ TypeID, elem ElementID, start *TypeStart) bool {
-	constraint, valid := rt.program.Elements.valueConstraint(elem)
-	if !valid {
-		return false
-	}
-	return rt.startOfType(typ, constraint, start)
+// governs. typ and elem are published: a declaration's type, a global type,
+// or xs:anyType.
+func (rt *Schema) TypeStart(typ TypeID, elem ElementID, start *TypeStart) {
+	rt.startOfType(typ, rt.program.Elements.valueConstraint(elem), start)
 }
 
-func (rt *Schema) startOfType(typ TypeID, constraint *ElementValueConstraint, start *TypeStart) bool {
+func (rt *Schema) startOfType(typ TypeID, constraint *ElementValueConstraint, start *TypeStart) {
 	if id, ok := typ.simpleID(); ok {
-		return rt.simpleTypeStart(typ, id, constraint, start)
+		rt.simpleTypeStart(typ, id, constraint, start)
+		return
 	}
-	id, ok := typ.complexID()
-	if !ok {
-		return false
-	}
-	read := rt.publishedComplexType(id)
-	if read == nil {
-		return false
-	}
-	content, allWords, valid := rt.contentStartOfModel(read.contentModel)
-	if !valid {
-		return false
-	}
+	read := rt.publishedComplexType(typ)
+	content, allWords := rt.contentStartOfModel(read.contentModel)
 	*start = TypeStart{
 		Type: typ,
 		Info: read.typeInfo(),
@@ -69,46 +52,35 @@ func (rt *Schema) startOfType(typ TypeID, constraint *ElementValueConstraint, st
 			Content:       content,
 			AllWords:      allWords,
 		},
+		EmptyAttributesComplete: rt.program.AttributeUseSets[read.attributeUseSet].emptyAttributesComplete(),
 	}
 	if textType, simple := read.simpleContent(); simple {
-		unavailable, ok := rt.SimpleTypeUnavailable(textType)
-		if !ok {
-			return false
-		}
-		start.Info.Unavailable = unavailable
+		start.Info.Unavailable = rt.SimpleTypeUnavailable(textType)
 		start.Frame.SimpleContent = textType
 	}
-	if !validAttributeUseSetID(read.attributeUseSet, len(rt.program.AttributeUseSets)) {
-		return false
-	}
-	start.EmptyAttributesComplete = rt.program.AttributeUseSets[read.attributeUseSet].emptyAttributesComplete()
-	return true
 }
 
-func (rt *Schema) simpleTypeStart(typ TypeID, id SimpleTypeID, constraint *ElementValueConstraint, start *TypeStart) bool {
-	unavailable, valid := rt.SimpleTypeUnavailable(id)
-	if !valid {
-		return false
-	}
+func (rt *Schema) simpleTypeStart(typ TypeID, id SimpleTypeID, constraint *ElementValueConstraint, start *TypeStart) {
 	*start = TypeStart{
 		Type: typ,
-		Info: TypeInfo{Unavailable: unavailable},
+		Info: TypeInfo{Unavailable: rt.SimpleTypeUnavailable(id)},
 		Frame: ElementFrameRead{
 			SimpleContent: id,
 			TextContent:   ElementTextContent{constraint: constraint, kind: contentSimple},
 		},
 		EmptyAttributesComplete: true,
 	}
-	return true
 }
 
-// GlobalType returns the global type declaration for name.
-func (rt *Schema) GlobalType(name QName) (TypeID, bool) {
-	return globalTypeByName(rt.program.GlobalTypes, rt.program.TypeDerivations, name)
+// LookupGlobalType returns the global type declaration for name.
+func (rt *Schema) LookupGlobalType(name QName) (TypeID, bool) {
+	typ, ok := rt.program.GlobalTypes[name]
+	return typ, ok
 }
 
-// TypeDerivation reports how derived derives from base.
-func (rt *Schema) TypeDerivation(derived, base TypeID) (DerivationMask, bool) {
+// LookupTypeDerivation reports how derived derives from base, and false when
+// it does not. Both are published types.
+func (rt *Schema) LookupTypeDerivation(derived, base TypeID) (DerivationMask, bool) {
 	return rt.program.TypeDerivations.derivation(derived, base)
 }
 

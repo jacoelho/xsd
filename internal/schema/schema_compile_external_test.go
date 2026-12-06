@@ -3883,9 +3883,6 @@ func TestPublishedSchemaOwnsValidationStorage(t *testing.T) {
 	aliases.Identities[identityID].Fields[0].Paths[2].Steps[0].Name = headName
 	aliases.Identities[identityID].Fields[0].Paths[3].Steps[0].Name = headName
 
-	if _, ok := published.IdentityDispatch().Program(identityID); !ok {
-		t.Fatal("published identity program is missing")
-	}
 	elementBranches := slices.Collect(published.IdentityDispatch().ElementExact(childName).All())
 	if len(elementBranches) != 1 || elementBranches[0].Constraint() != identityID || elementBranches[0].Field() != 0 {
 		t.Fatalf("published element field dispatch for child = %+v; want one branch of field 0", elementBranches)
@@ -4103,20 +4100,12 @@ func TestSimpleContentMixedAttributeDoesNotAdmitMixedExtension(t *testing.T) {
 func TestRuntimeElementAccessor(t *testing.T) {
 	engine := mustCompile(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root" type="xs:string"/></xs:schema>`)
 	rt := engineRuntime(t, engine)
-	for _, id := range []schema.ElementID{schema.NoElement, schema.ElementID(1 << 30)} {
-		var start schema.TypeStart
-		if _, ok := rt.ElementStart(id, &start); ok {
-			t.Errorf("ElementStart(%d) resolved, want miss", id)
-		}
-	}
-	root, ok := rt.GlobalElement(rt.ResolveName("", "root"))
+	root, ok := rt.LookupGlobalElement(rt.ResolveName("", "root"))
 	if !ok {
 		t.Fatal("root element is missing")
 	}
 	var start schema.TypeStart
-	if _, ok = rt.ElementStart(root, &start); !ok {
-		t.Fatal("ElementStart(root) did not resolve")
-	}
+	rt.ElementStart(root, &start)
 	if _, simple := start.Type.Simple(); !simple {
 		t.Fatalf("ElementStart(root) starts %+v; want a simple type", start.Type)
 	}

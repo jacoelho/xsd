@@ -296,14 +296,7 @@ func TestIdentityReadAccessors(t *testing.T) {
 	)
 	identities[0] = newIdentityConstraint(identities[0].Kind, identities[0].Name, identities[0].Refer, identities[0].Selector, identities[0].Fields)
 	dispatch := newIdentityDispatchRead(identities)
-	invalid := IdentityConstraintID(99)
-	read, readOK := dispatch.Program(0)
-	if !readOK {
-		t.Fatal("IdentityDispatchRead.Program() rejected valid constraint")
-	}
-	if _, ok := dispatch.Program(invalid); ok {
-		t.Fatal("IdentityDispatchRead.Program() accepted invalid constraint")
-	}
+	read := dispatch.Program(0)
 
 	if len(read.selectors) != 2 {
 		t.Fatalf("selector count = %d, want %d", len(read.selectors), 2)
@@ -350,18 +343,15 @@ func TestPublishedIdentityReadBounds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rootName, rootKnown := rt.ResolveName("", "rows").QName()
+	rootName, rootKnown := rt.ResolveName("", "rows").LookupQName()
 	if !rootKnown {
 		t.Fatal("missing root name")
 	}
-	root, ok := rt.GlobalElement(RuntimeName{name: rootName, known: true})
+	root, ok := rt.LookupGlobalElement(RuntimeName{name: rootName, known: true})
 	if !ok {
 		t.Fatal("missing root element")
 	}
-	constraints, ok := rt.ElementIdentityConstraints(root)
-	if !ok {
-		t.Fatal("expected one attached identity")
-	}
+	constraints := rt.ElementIdentityConstraints(root)
 	var ids []IdentityConstraintID
 	for _, id := range constraints.All() {
 		ids = append(ids, id)
@@ -370,8 +360,8 @@ func TestPublishedIdentityReadBounds(t *testing.T) {
 		t.Fatalf("identities = %v, want [0]", ids)
 	}
 	id := ids[0]
-	rowName, rowOK := rt.ResolveName("", "row").QName()
-	idName, idOK := rt.ResolveName("", "id").QName()
+	rowName, rowOK := rt.ResolveName("", "row").LookupQName()
+	idName, idOK := rt.ResolveName("", "id").LookupQName()
 	if !rowOK || !idOK {
 		t.Fatal("missing path names")
 	}

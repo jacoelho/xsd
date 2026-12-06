@@ -28,22 +28,22 @@ func TestElementReadTableOwnsCanonicalFacts(t *testing.T) {
 		},
 	}
 	table := newElementReadTable(decls, allReachable(len(decls)))
-	if name, ok := table.name(0); !ok || name != decls[0].Name {
-		t.Fatalf("name(0) = %v, %v", name, ok)
+	if name := table.name(0); name != decls[0].Name {
+		t.Fatalf("name(0) = %v", name)
 	}
-	start, ok := table.start(0)
-	if !ok || start.typ != decls[0].Type || start.Block != decls[0].Block ||
+	start := table.start(0)
+	if start.typ != decls[0].Type || start.Block != decls[0].Block ||
 		!start.Abstract || !start.Nillable || !start.HasFixedValue() || start.constraint == nil {
-		t.Fatalf("start(0) = %+v, %v", start, ok)
+		t.Fatalf("start(0) = %+v", start)
 	}
 	constraint := start.constraint
-	defaulted, ok := table.start(1)
-	if !ok || defaulted.HasFixedValue() || defaulted.constraint == nil {
-		t.Fatalf("start(1) = %+v, %v", defaulted, ok)
+	defaulted := table.start(1)
+	if defaulted.HasFixedValue() || defaulted.constraint == nil {
+		t.Fatalf("start(1) = %+v", defaulted)
 	}
-	ids, ok := table.identityConstraints(0)
-	if !ok || ids.Len() != 2 {
-		t.Fatalf("identityConstraints(0).Len() = %d, %v", ids.Len(), ok)
+	ids := table.identityConstraints(0)
+	if ids.Len() != 2 {
+		t.Fatalf("identityConstraints(0).Len() = %d", ids.Len())
 	}
 	if constraint.OwnerType() != decls[0].Type || !constraint.Fixed() || constraint.Value().CanonicalText() != "1" {
 		t.Fatalf("start(0).constraint = %+v", *constraint)
@@ -52,17 +52,17 @@ func TestElementReadTableOwnsCanonicalFacts(t *testing.T) {
 	decls[0].Name = QName{}
 	decls[0].Identity[0] = 99
 	fixed.Value = builtinValueForTest(t, "integer", "7")
-	if name, _ := table.name(0); name != (QName{namespace: 1, local: 2}) {
+	if name := table.name(0); name != (QName{namespace: 1, local: 2}) {
 		t.Fatalf("retained declaration mutation changed name to %v", name)
 	}
-	ids, _ = table.identityConstraints(0)
+	ids = table.identityConstraints(0)
 	for order, id := range ids.All() {
 		if order == 0 && id != 5 {
 			t.Fatalf("retained declaration mutation changed identity to %d", id)
 		}
 	}
-	updated, ok := table.valueConstraint(0)
-	if !ok || updated == nil {
+	updated := table.valueConstraint(0)
+	if updated == nil {
 		t.Fatal("valueConstraint(0) became absent after source mutation")
 	}
 	if text := updated.Value().CanonicalText(); text != "1" {

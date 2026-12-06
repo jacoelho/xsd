@@ -134,12 +134,12 @@ func TestIdentityFieldJoinStrategiesAgree(t *testing.T) {
 		t.Fatal(err)
 	}
 	name := resolveKnownNameForTest(t, rt, "", "n")
-	element, ok := rt.GlobalElement(name)
+	element, ok := rt.LookupGlobalElement(name)
 	if !ok {
 		t.Fatal("GlobalElement(n) failed")
 	}
-	nameID, _ := name.QName()
-	id, ok := rt.ResolveName("", "id").QName()
+	nameID, _ := name.LookupQName()
+	id, ok := rt.ResolveName("", "id").LookupQName()
 	if !ok {
 		t.Fatal("the schema does not know the name id")
 	}

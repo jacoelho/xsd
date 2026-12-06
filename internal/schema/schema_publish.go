@@ -45,9 +45,7 @@ func sealSchemaProgram(build *schemaBuild, work contentModelWork) (*Schema, erro
 	}
 	program.Value = valueProgram
 	published := &Schema{program: program}
-	if !published.TypeStart(complexRef(program.TypeDerivations.AnyTypeID()), NoElement, &published.program.AnyTypeStart) {
-		return nil, xsderrors.InternalInvariant("schema anyType start metadata is invalid", nil)
-	}
+	published.TypeStart(complexRef(program.TypeDerivations.AnyTypeID()), NoElement, &published.program.AnyTypeStart)
 	// Dense conversion rewrites rows that build still shares, so it follows
 	// every other step that can reject the build, and rewrites none when it
 	// rejects the build itself.

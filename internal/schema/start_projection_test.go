@@ -21,13 +21,13 @@ func TestSchemaTypeInfoProjection(t *testing.T) {
 		ComplexTypes:     reads,
 		CompiledModels:   testCompiledModelReads([]compiledModelRead{{Kind: compiledModelEmpty}}),
 	}}
-	info, ok := typeInfo(rt, complexRef(0))
-	if !ok || info != (TypeInfo{Block: DerivationRestriction, Abstract: true}) {
-		t.Fatalf("TypeInfo(abstract) = %+v, %v, want restriction block and abstract", info, ok)
+	info := typeInfo(rt, complexRef(0))
+	if info != (TypeInfo{Block: DerivationRestriction, Abstract: true}) {
+		t.Fatalf("TypeInfo(abstract) = %+v, want restriction block and abstract", info)
 	}
-	concrete, ok := typeInfo(rt, complexRef(1))
-	if !ok || concrete != (TypeInfo{Block: DerivationRestriction}) {
-		t.Fatalf("TypeInfo(concrete) = %+v, %v, want restriction block and concrete", concrete, ok)
+	concrete := typeInfo(rt, complexRef(1))
+	if concrete != (TypeInfo{Block: DerivationRestriction}) {
+		t.Fatalf("TypeInfo(concrete) = %+v, want restriction block and concrete", concrete)
 	}
 	if info == concrete {
 		t.Fatal("type info values match despite different abstract flag")
@@ -70,35 +70,25 @@ func TestSchemaTypeInfoClassifiesUnavailableSimpleDependencies(t *testing.T) {
 	}}
 
 	for _, id := range []TypeID{simpleRef(missing), simpleRef(unavailableList), complexRef(0)} {
-		info, ok := typeInfo(rt, id)
-		if !ok || !info.Unavailable {
-			t.Fatalf("TypeInfo(%+v) = %+v, %v; want unavailable", id, info, ok)
+		if info := typeInfo(rt, id); !info.Unavailable {
+			t.Fatalf("TypeInfo(%+v) = %+v; want unavailable", id, info)
 		}
 	}
 	for _, id := range []SimpleTypeID{missing, unavailableList} {
-		unavailable, ok := rt.SimpleTypeUnavailable(id)
-		if !ok || !unavailable {
-			t.Fatalf("SimpleTypeUnavailable(%d) = %v, %v; want true, true", id, unavailable, ok)
+		if !rt.SimpleTypeUnavailable(id) {
+			t.Fatalf("SimpleTypeUnavailable(%d) = false, want true", id)
 		}
 	}
 	available := value.BuiltinString
-	if unavailable, ok := rt.SimpleTypeUnavailable(available); !ok || unavailable {
-		t.Fatalf("SimpleTypeUnavailable(available) = %v, %v", unavailable, ok)
-	}
-	invalid := unavailableList + 1
-	if _, ok := rt.SimpleTypeUnavailable(invalid); ok {
-		t.Fatal("SimpleTypeUnavailable(invalid) succeeded")
+	if rt.SimpleTypeUnavailable(available) {
+		t.Fatal("SimpleTypeUnavailable(available) = true, want false")
 	}
 	for _, id := range []TypeID{simpleRef(available), simpleRef(availableList)} {
-		info, ok := typeInfo(rt, id)
-		if !ok || info.Unavailable {
-			t.Fatalf("TypeInfo(%+v) = %+v, %v; want available", id, info, ok)
+		if info := typeInfo(rt, id); info.Unavailable {
+			t.Fatalf("TypeInfo(%+v) = %+v; want available", id, info)
 		}
 	}
-	if _, ok := typeInfo(rt, simpleRef(invalid)); ok {
-		t.Fatal("TypeInfo(invalid simple ID) succeeded")
-	}
-	if info, ok := typeInfo(rt, complexRef(1)); !ok || !info.Unavailable {
-		t.Fatalf("TypeInfo(complex type with direct missing text type) = %+v, %v; want unavailable", info, ok)
+	if info := typeInfo(rt, complexRef(1)); !info.Unavailable {
+		t.Fatalf("TypeInfo(complex type with direct missing text type) = %+v; want unavailable", info)
 	}
 }

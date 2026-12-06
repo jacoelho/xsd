@@ -113,21 +113,18 @@ func TestTypeDerivationRead(t *testing.T) {
 	if read.AnyTypeID() != 0 {
 		t.Fatalf("AnyTypeID() = %d, want 0", read.AnyTypeID())
 	}
-	if read.SimpleTypeCount() != 1 || read.ComplexTypeCount() != 1 {
-		t.Fatalf("counts = %d, %d; want 1, 1", read.SimpleTypeCount(), read.ComplexTypeCount())
+	if len(read.index.simpleIn) != 1 || len(read.index.complexIn) != 1 {
+		t.Fatalf("counts = %d, %d; want 1, 1", len(read.index.simpleIn), len(read.index.complexIn))
 	}
-	if !validTypeID(simpleRef(0), read.SimpleTypeCount(), read.ComplexTypeCount()) ||
-		!validTypeID(complexRef(0), read.SimpleTypeCount(), read.ComplexTypeCount()) ||
-		validTypeID(simpleRef(1), read.SimpleTypeCount(), read.ComplexTypeCount()) ||
-		validTypeID(complexRef(1), read.SimpleTypeCount(), read.ComplexTypeCount()) ||
-		validTypeID(TypeID{}, read.SimpleTypeCount(), read.ComplexTypeCount()) {
+	if !validTypeID(simpleRef(0), len(read.index.simpleIn), len(read.index.complexIn)) ||
+		!validTypeID(complexRef(0), len(read.index.simpleIn), len(read.index.complexIn)) ||
+		validTypeID(simpleRef(1), len(read.index.simpleIn), len(read.index.complexIn)) ||
+		validTypeID(complexRef(1), len(read.index.simpleIn), len(read.index.complexIn)) ||
+		validTypeID(TypeID{}, len(read.index.simpleIn), len(read.index.complexIn)) {
 		t.Fatal("type ID validation did not match published graph bounds")
 	}
 	if mask, valid := read.derivation(simpleRef(0), simpleRef(0)); !valid || mask != 0 {
 		t.Fatalf("published self derivation = %v, %v; want 0, true", mask, valid)
-	}
-	if mask, valid := read.derivation(simpleRef(1), simpleRef(0)); valid || mask != 0 {
-		t.Fatalf("missing published derivation = %v, %v; want 0, false", mask, valid)
 	}
 }
 

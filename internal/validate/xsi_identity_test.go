@@ -141,16 +141,16 @@ func TestXSIAttributeWithoutAValidDeclaredValueHasNoIdentityKeyAndNoDiagnostic(t
 func simpleTypeIDByNameForTest(t *testing.T, rt *schema.Schema, ns, local string) schema.SimpleTypeID {
 	t.Helper()
 
-	name, ok := rt.ResolveName(ns, local).QName()
+	name, ok := rt.ResolveName(ns, local).LookupQName()
 	if !ok {
 		t.Fatalf("ResolveName(%q, %q).QName() did not find compiled name", ns, local)
 	}
-	typ, ok := rt.GlobalType(name)
+	typ, ok := rt.LookupGlobalType(name)
 	if !ok {
 		t.Fatalf("Type(%q, %q) did not find compiled type", ns, local)
 	}
 	var start schema.TypeStart
-	if !rt.TypeStart(typ, schema.NoElement, &start) || start.Frame.SimpleContent == schema.NoSimpleType {
+	if rt.TypeStart(typ, schema.NoElement, &start); start.Frame.SimpleContent == schema.NoSimpleType {
 		t.Fatalf("Type(%q, %q) has no simple content", ns, local)
 	}
 	return start.Frame.SimpleContent
@@ -195,7 +195,7 @@ func TestCaptureXSIAttributeReportsOnlyFailuresThatEndTheDocument(t *testing.T) 
   </xs:element>
 </xs:schema>`)
 	elemName := resolveKnownNameForTest(t, rt, "", "root")
-	elemID, ok := rt.GlobalElement(elemName)
+	elemID, ok := rt.LookupGlobalElement(elemName)
 	if !ok {
 		t.Fatal("GlobalElement(root) failed")
 	}
