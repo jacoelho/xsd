@@ -440,11 +440,11 @@ func misplacedReferenceAttribute(element, attr string) string {
 // misplacedSchemaAttributeError narrows it to the element's placement.
 func schemaElementAttributeAllowed(element, attr string) bool {
 	switch element {
-	case vocab.XSDElemSchema, vocab.XSDElemInclude, vocab.XSDElemImport, vocab.XSDElemAppinfo, vocab.XSDElemDocumentation:
+	case vocab.XSDElemSchema, vocab.XSDElemInclude, vocab.XSDElemImport, vocab.XSDElemAnnotation, vocab.XSDElemAppinfo, vocab.XSDElemDocumentation:
 		return schemaDocumentAttributeAllowed(element, attr)
 	case vocab.XSDElemSimpleType, vocab.XSDElemRestriction, vocab.XSDElemExtension, vocab.XSDElemList, vocab.XSDElemUnion:
 		return simpleDerivationAttributeAllowed(element, attr)
-	case vocab.XSDElemComplexType, vocab.XSDElemAnnotation, vocab.XSDElemSimpleContent, vocab.XSDElemComplexContent:
+	case vocab.XSDElemComplexType, vocab.XSDElemSimpleContent, vocab.XSDElemComplexContent:
 		return complexDerivationAttributeAllowed(element, attr)
 	case vocab.XSDElemGroup, vocab.XSDElemAll, vocab.XSDElemChoice, vocab.XSDElemSequence:
 		return modelGroupAttributeAllowed(element, attr)
@@ -485,6 +485,8 @@ func schemaDocumentAttributeAllowed(element, attr string) bool {
 		return attr == vocab.XSDAttrID || attr == vocab.XSDAttrSchemaLocation
 	case vocab.XSDElemImport:
 		return attr == vocab.XSDAttrID || attr == vocab.XSDAttrNamespace || attr == vocab.XSDAttrSchemaLocation
+	case vocab.XSDElemAnnotation:
+		return attr == vocab.XSDAttrID
 	case vocab.XSDElemAppinfo, vocab.XSDElemDocumentation:
 		return attr == vocab.XSDAttrSource
 	}
@@ -512,7 +514,7 @@ func complexDerivationAttributeAllowed(element, attr string) bool {
 		case vocab.XSDAttrID, vocab.XSDAttrName, vocab.XSDAttrMixed, vocab.XSDAttrAbstract, vocab.XSDAttrBlock, vocab.XSDAttrFinal:
 			return true
 		}
-	case vocab.XSDElemAnnotation, vocab.XSDElemSimpleContent:
+	case vocab.XSDElemSimpleContent:
 		return attr == vocab.XSDAttrID
 	case vocab.XSDElemComplexContent:
 		return attr == vocab.XSDAttrID || attr == vocab.XSDAttrMixed
