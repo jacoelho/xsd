@@ -1,7 +1,9 @@
 package xsdregex
 
 import (
+	"cmp"
 	"math/bits"
+	"slices"
 	"sort"
 )
 
@@ -33,12 +35,9 @@ func setFromRanges(ranges []runeRange) rangeSet {
 	if len(ranges) == 0 {
 		return rangeSet{}
 	}
-	copyRanges := append([]runeRange(nil), ranges...)
-	sort.Slice(copyRanges, func(i, j int) bool {
-		if copyRanges[i].lo != copyRanges[j].lo {
-			return copyRanges[i].lo < copyRanges[j].lo
-		}
-		return copyRanges[i].hi < copyRanges[j].hi
+	copyRanges := slices.Clone(ranges)
+	slices.SortFunc(copyRanges, func(a, b runeRange) int {
+		return cmp.Or(cmp.Compare(a.lo, b.lo), cmp.Compare(a.hi, b.hi))
 	})
 	out := copyRanges[:0]
 	for _, current := range copyRanges {
