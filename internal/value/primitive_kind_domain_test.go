@@ -14,6 +14,7 @@ var (
 	binaryKinds   = []primitiveKind{primitiveHexBinary, primitiveBase64Binary}
 	nameKinds     = []primitiveKind{primitiveQName, primitiveNotation}
 	floatKinds    = []primitiveKind{primitiveFloat, primitiveDouble}
+	orderedKinds  = slices.Concat([]primitiveKind{primitiveDecimal, primitiveDuration}, floatKinds, temporalKinds)
 	scannedKinds  = slices.Concat([]primitiveKind{primitiveBoolean, primitiveDuration}, floatKinds, temporalKinds, binaryKinds)
 )
 
@@ -53,6 +54,11 @@ func TestPrimitiveKindOutsideDomainIsMetadata(t *testing.T) {
 			_, err := parseGValue(kind, input)
 			return err
 		}},
+		{name: "compareAtomic", domain: orderedKinds, call: func(kind primitiveKind, _ string) error {
+			value := atomicValue{kind: kind}
+			_, err := compareAtomic(&value, &value)
+			return err
+		}},
 		{name: "validateTemporalLexical", domain: temporalKinds, input: "2000-01-01", call: validateTemporalLexical[string]},
 		{name: "validatePrimitiveLexicalBytes", domain: scannedKinds, input: "1", call: func(kind primitiveKind, input string) error {
 			return validatePrimitiveLexicalBytes(kind, []byte(input))
@@ -68,5 +74,12 @@ func TestPrimitiveKindOutsideDomainIsMetadata(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestCompareAtomicAcrossPrimitiveKindsIsMetadata(t *testing.T) {
+	decimal, float := atomicValue{kind: primitiveDecimal}, atomicValue{kind: primitiveFloat}
+	if _, err := compareAtomic(&decimal, &float); !errors.Is(err, ErrMetadata) {
+		t.Fatalf("compareAtomic(decimal, float) error = %v, want ErrMetadata", err)
 	}
 }
