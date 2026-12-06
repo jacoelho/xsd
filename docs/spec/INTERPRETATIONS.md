@@ -2207,6 +2207,19 @@ accepted W3C tests `w3c/msMeta/Regex_w3c.xml/HighSurrogates`,
 `w3c/msMeta/Regex_w3c.xml/reM77` and `w3c/msMeta/Regex_w3c.xml/reN75` expect
 patterns using them to be valid; the note outranks them.
 
+The printed table lists only blocks of the Basic Multilingual Plane. The
+project also admits the nine supplementary blocks Unicode 3.1 added: `OldItalic`, `Gothic`, `Deseret`,
+`ByzantineMusicalSymbols`, `MusicalSymbols`,
+`MathematicalAlphanumericSymbols`, `CJKUnifiedIdeographsExtensionB`,
+`CJKCompatibilityIdeographsSupplement` and `Tags`. This extends the table
+rather than reading it: the W3C tests `w3c/msMeta/Regex_w3c.xml/reM89` to
+`reM97` and `reN89` to `reN97` expect them, Xerces-J and xmlschema admit
+them, and no note excludes them, unlike the surrogate blocks. Rejecting them
+was rejected: it would fail schemas that those processors and the W3C suite
+accept, for no gain in what a pattern can express. .NET rejects them as
+unknown properties; libxml2 admits any block name, so its acceptance is no
+evidence.
+
 Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13:
 
 - Xerces-J admits `\q`; Xerces-J, .NET and xmlschema admit `\p{Cs}`. Both

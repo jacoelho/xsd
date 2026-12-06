@@ -64,7 +64,8 @@ const specialsBlockName = "Specials"
 
 var xsdBlocks = func() map[string]rangeSet {
 	// The block table of XSD 1.0 regular expressions ([36]), without the
-	// surrogate blocks its note excludes (docs/spec/INTERPRETATIONS.md, I-034).
+	// surrogate blocks its note excludes, plus the supplementary blocks of
+	// Unicode 3.1 (docs/spec/INTERPRETATIONS.md, I-034).
 	type block struct {
 		name string
 		lo   rune
