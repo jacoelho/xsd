@@ -17,7 +17,6 @@ func appendTextEnumerationKey(b []byte, v *lexicalValue) []byte {
 	return appendKeyText(b, v.canonical)
 }
 
-// parseStringValue parses normalized as an XML Schema string value.
 func parseStringValue(normalized string, needs primitiveValueNeed) (lexicalValue, error) {
 	value := lexicalValue{canonical: normalized}
 	if needs.has(primitiveNeedLength) {
@@ -30,7 +29,6 @@ func parseStringValue(normalized string, needs primitiveValueNeed) (lexicalValue
 	return value, nil
 }
 
-// parseAnyURIValue parses normalized as an XML Schema anyURI value.
 func parseAnyURIValue(normalized string, needs primitiveValueNeed) (lexicalValue, error) {
 	characters, err := uriref.Check(normalized)
 	if err != nil {

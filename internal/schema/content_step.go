@@ -47,7 +47,6 @@ func (s *ContentScratch) allSeen(i int) (seen, valid bool) {
 	return s.bits[word]&bit != 0, true
 }
 
-// allBit returns the word and bit of all-group particle i.
 func (s *ContentScratch) allBit(i int) (int, uint64) {
 	return s.base + i/64, uint64(1) << uint(i%64)
 }
