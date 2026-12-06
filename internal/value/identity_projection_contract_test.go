@@ -447,3 +447,61 @@ func TestDecimalAndIntegerProjectionRequests(t *testing.T) {
 		})
 	}
 }
+
+func TestListIdentityKeysAgreeWithEquality(t *testing.T) {
+	b := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
+	complete := func(spec value.TypeText) value.TypeID {
+		t.Helper()
+		id, err := b.Reserve()
+		if err != nil {
+			t.Fatalf("Reserve() error = %v", err)
+		}
+		if spec.Base != value.NoType {
+			spec.Facets.Whitespace = value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}
+		}
+		if err := value.CompleteText(b, id, spec); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	stringType := complete(value.TypeText{Base: value.BuiltinString, ListItem: value.NoType})
+	stringList := complete(value.TypeText{Base: value.NoType, ListItem: stringType})
+	decimalList := complete(value.TypeText{Base: value.NoType, ListItem: value.BuiltinDecimal})
+	p, err := value.SealAll(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	validate := func(id value.TypeID, lexical string) value.Value {
+		t.Helper()
+		v, err := p.Validate(id, lexical, value.Resolver{}, value.NeedIdentity, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch))
+		if err != nil {
+			t.Fatalf("Validate(%q) error = %v", lexical, err)
+		}
+		return v
+	}
+	values := map[string]value.Value{
+		"empty string":       validate(stringType, ""),
+		"empty string list":  validate(stringList, ""),
+		"empty decimal list": validate(decimalList, ""),
+		"string a":           validate(stringType, "a"),
+		"string list a":      validate(stringList, "a"),
+		"string 1":           validate(stringType, "1"),
+		"decimal list 1":     validate(decimalList, "1"),
+		"decimal list 1.0":   validate(decimalList, "1.0"),
+	}
+	equal := map[[2]string]bool{
+		{"empty string list", "empty decimal list"}: true,
+		{"decimal list 1", "decimal list 1.0"}:      true,
+	}
+	for leftName, left := range values {
+		for rightName, right := range values {
+			want := leftName == rightName || equal[[2]string{leftName, rightName}] || equal[[2]string{rightName, leftName}]
+			if got := left.Equal(right); got != want {
+				t.Errorf("%s.Equal(%s) = %t, want %t", leftName, rightName, got, want)
+			}
+			if got := left.IdentityKey() == right.IdentityKey(); got != want {
+				t.Errorf("identity keys of %s and %s equal = %t, want %t", leftName, rightName, got, want)
+			}
+		}
+	}
+}
