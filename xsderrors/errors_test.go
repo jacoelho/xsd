@@ -41,6 +41,18 @@ func TestWithLocationPreservesWrappersAndExistingFields(t *testing.T) {
 	}
 }
 
+func TestWithLocationStoresANegativeColumnAsUnknown(t *testing.T) {
+	t.Parallel()
+
+	located := requireDiagnostic(t, WithLocation("schema.xsd", 3, -1, New(CodeSchemaXML, "invalid schema XML", nil)))
+	if located.Line() != 3 || located.Column() != 0 {
+		t.Fatalf("location = %d:%d, want 3:0", located.Line(), located.Column())
+	}
+	if got, want := located.Error(), "schema.xml at 3:0 schema.xsd: invalid schema XML"; got != want {
+		t.Fatalf("Error() = %q, want %q", got, want)
+	}
+}
+
 func TestErrorsOwnChildrenAndFilterNil(t *testing.T) {
 	t.Parallel()
 
