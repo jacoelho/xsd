@@ -30,9 +30,8 @@ func Key(name string) string {
 	return documentKey(identity)
 }
 
-// documentKey returns the key of the document that identity names, the
-// identity spelling of a reference: a local path loses the separator it keeps
-// as a directory, and a URI is its own key.
+// documentKey returns the key of the document that identity names. A local
+// path drops a trailing separator; a URI identity is already a key.
 func documentKey(identity string) string {
 	if isLocalName(identity) {
 		return canonicalLocalPath(identity)
@@ -41,13 +40,12 @@ func documentKey(identity string) string {
 }
 
 // identityBufferBytes is the longest identity that uriIdentity writes without
-// an allocation: PATH_MAX of Linux, the longest path a file URI can open.
+// an allocation. It is PATH_MAX from Linux <linux/limits.h>.
 const identityBufferBytes = 4096
 
 // uriIdentity returns the identity spelling of reference, which has a scheme,
 // or the empty string for an authority the built-in backends do not represent
-// (I-053 in docs/spec/INTERPRETATIONS.md). It is the one writer of that
-// spelling, for a source name and for a reference.
+// (I-053 in docs/spec/INTERPRETATIONS.md).
 //
 // The identity is the XLink-escaped spelling of reference in the normal form
 // of RFC 3986 section 6.2.2. The scheme and the host are in lower case, an
@@ -57,11 +55,6 @@ const identityBufferBytes = 4096
 // distinct resource. A file URI whose normal form names a local file has
 // that file's path as its identity (localFilePath), so which file a URI
 // names is decided from its normal form and never from its spelling.
-//
-// It costs time and memory in proportion to the bytes of that escaped
-// spelling: it writes the identity once, into the buffer it removes the dot
-// segments and decodes the local path in, and returns reference's own
-// spelling when that is the identity.
 func uriIdentity(reference uriref.Reference) string {
 	uri := reference.Parts()
 	var short [identityBufferBytes]byte
@@ -84,8 +77,7 @@ func uriIdentity(reference uriref.Reference) string {
 		return local
 	}
 	if !uri.HasAuthority && bytes.HasPrefix(canonical[path:], []byte("//")) {
-		// RFC 3986 section 3.3: a path cannot begin with "//" when there is
-		// no authority.
+		// RFC 3986 section 3.3.
 		canonical = slices.Insert(canonical, path, '/', '.')
 	}
 	if uri.HasQuery {
@@ -102,8 +94,8 @@ func uriIdentity(reference uriref.Reference) string {
 	return string(canonical)
 }
 
-// appendCanonicalPath appends path in its normal form, except that a path
-// without dot segments may begin with "//".
+// appendCanonicalPath appends the normal form of path. The result can begin
+// with "//", which the caller must escape when the URI has no authority.
 func appendCanonicalPath(dst []byte, path string) []byte {
 	start := len(dst)
 	dst = appendCanonicalComponent(dst, path)
@@ -217,8 +209,9 @@ func splitPort(hostport string) (host, port string) {
 	return hostport[:colon], hostport[colon+1:]
 }
 
-// canonicalizeHost rewrites host, an XLink-escaped host, in place and reports
-// whether the built-in backends represent it.
+// canonicalizeHost lowercases the XLink-escaped host in place and uppercases
+// its escapes. It returns false for a host the built-in backends cannot
+// represent.
 func canonicalizeHost(host []byte) bool {
 	literal := bytes.HasPrefix(host, []byte("["))
 	for i := 0; i < len(host); i++ {
@@ -253,7 +246,6 @@ func removeURLDotSegments(path []byte) (kept []byte, above int) {
 	segments := 0
 	kept = path[:0]
 	if first > 0 {
-		// The segments before the first dot segment stay where they are.
 		kept = path[:first-1]
 		segments = bytes.Count(kept, []byte("/")) + 1
 	}
