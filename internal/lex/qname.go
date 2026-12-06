@@ -1,5 +1,10 @@
 package lex
 
+import (
+	"bytes"
+	"strings"
+)
+
 // QName is a lexical XML QName split at its colon. Prefix is empty exactly
 // when the name has no prefix.
 type QName struct {
@@ -10,7 +15,7 @@ type QName struct {
 // SplitQName splits s into its prefix and local part and reports whether s is
 // an XML QName. The result is the zero QName when it is not.
 func SplitQName(s string) (QName, bool) {
-	prefix, local, ok := SplitQNameParts(s)
+	prefix, local, ok := splitQNameAt(s, strings.IndexByte(s, ':'))
 	if !ok {
 		return QName{}, false
 	}
@@ -18,14 +23,17 @@ func SplitQName(s string) (QName, bool) {
 }
 
 // SplitQNameParts splits s into its prefix and local part and reports whether
-// s is an XML QName. The prefix is the zero value of T exactly when s has no
-// colon.
-func SplitQNameParts[T ~string | ~[]byte](s T) (prefix, local T, ok bool) {
-	for i := range len(s) {
-		if s[i] == ':' {
-			prefix, local = s[:i], s[i+1:]
-			return prefix, local, isNameBytes([]byte(prefix), ncName) && isNameBytes([]byte(local), ncName)
-		}
+// s is an XML QName. The prefix is nil exactly when s has no colon.
+func SplitQNameParts(s []byte) (prefix, local []byte, ok bool) {
+	return splitQNameAt(s, bytes.IndexByte(s, ':'))
+}
+
+// splitQNameAt splits s at its first colon, which callers find with the
+// IndexByte of their representation so the search runs vectorized.
+func splitQNameAt[T ~string | ~[]byte](s T, colon int) (prefix, local T, ok bool) {
+	if colon < 0 {
+		return prefix, s, isNameBytes([]byte(s), ncName)
 	}
-	return prefix, s, isNameBytes([]byte(s), ncName)
+	prefix, local = s[:colon], s[colon+1:]
+	return prefix, local, isNameBytes([]byte(prefix), ncName) && isNameBytes([]byte(local), ncName)
 }
