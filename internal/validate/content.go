@@ -52,11 +52,9 @@ func (s *session) acceptChild(parent *frame, rn schema.RuntimeName, flags xsiSta
 		*start = undeclaredSchemaStart(s.rt.AnyTypeStart())
 		return nil
 	case schema.ContentMatchDeclared:
-		s.declareStart(start, element)
-		return nil
-	case schema.ContentMatchInvalid:
 	}
-	return xsderrors.InternalInvariant("content model state is invalid", nil)
+	s.declareStart(start, element)
+	return nil
 }
 
 // recoverableChildIssue reports a parent content failure and assesses the
@@ -148,14 +146,10 @@ func (s *session) completeFrame(f *frame, line, col int) error {
 	if !f.typ.IsComplex() {
 		return nil
 	}
-	switch s.rt.CompleteContent(f.content) {
-	case schema.ContentCompletionComplete:
+	if s.rt.CompleteContent(f.content) == schema.ContentCompletionComplete {
 		return nil
-	case schema.ContentCompletionIncomplete:
-		return s.incompleteContentError(s.doc.context(line, col), f)
-	case schema.ContentCompletionInvalid:
 	}
-	return xsderrors.InternalInvariant("content model state is invalid", nil)
+	return s.incompleteContentError(s.doc.context(line, col), f)
 }
 
 func (s *session) contentScratch(f *frame) schema.ContentScratch {

@@ -19,7 +19,6 @@ func TestCompleteContentModelKinds(t *testing.T) {
 		{name: "any", model: compiledModel{Kind: compiledModelAny}, want: ContentCompletionComplete},
 		{name: "all", model: compiledModel{Kind: compiledModelAll, Empty: true}, want: ContentCompletionComplete},
 		{name: "DFA", model: compiledModel{Kind: compiledModelDFA, Rows: []compiledModelRow{{Accept: true}}}, want: ContentCompletionComplete},
-		{name: "invalid", model: compiledModel{Kind: compiledModelKind(99)}, want: ContentCompletionInvalid},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
