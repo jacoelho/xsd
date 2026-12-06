@@ -122,7 +122,8 @@ func (d *emptyXMLDocument) rememberLexicalStart(start preparedXMLStart) {
 
 func (d *emptyXMLDocument) ValidateEnd(end xml.Name, line, col int) error {
 	if !d.ready {
-		return d.validateEnd(&d.reader)
+		_, err := d.matchEnd(&d.reader, validationLimits{})
+		return err
 	}
 	d.input.offset = 0
 	d.input.data = appendTestXMLEndBytes(d.input.data[:0], end)
@@ -130,7 +131,7 @@ func (d *emptyXMLDocument) ValidateEnd(end xml.Name, line, col int) error {
 	if err != nil {
 		return err
 	}
-	if err := d.validateEnd(&d.reader); err != nil {
+	if _, err := d.matchEnd(&d.reader, validationLimits{}); err != nil {
 		return err
 	}
 	d.endReady = true
@@ -168,7 +169,7 @@ func (d *emptyXMLDocument) CommitEnd() error {
 		if tok.Kind != xmlstream.KindEnd {
 			return errors.New("test XML input did not produce an end token")
 		}
-		if err := d.validateEnd(&d.reader); err != nil {
+		if _, err := d.matchEnd(&d.reader, validationLimits{}); err != nil {
 			return err
 		}
 	}

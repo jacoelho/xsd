@@ -9,12 +9,9 @@ func (s *session) end(line, col int) error {
 	if s.doc.syntaxOnly {
 		return s.doc.syntaxEnd(&s.reader, s.limits)
 	}
-	f, ok := s.doc.current()
-	if !ok {
-		return xsderrors.InternalInvariant(msgEndWithoutOpenElement, nil)
-	}
-	if err := s.doc.validateEnd(&s.reader); err != nil {
-		return s.parseError(err)
+	f, err := s.doc.matchEnd(&s.reader, s.limits)
+	if err != nil {
+		return err
 	}
 	contentCaptured, stop := s.validateFrameEnd(f, line, col)
 	if stop == nil && s.doc.identity.hasConstraints() {

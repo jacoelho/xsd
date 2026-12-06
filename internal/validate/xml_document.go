@@ -88,22 +88,23 @@ func (d *xmlDocument[P]) appendStart(start preparedXMLStart, pathMode xmlPathMod
 	return &element.payload
 }
 
-// msgEndWithoutOpenElement reports an end element with no open element. The
-// reader reports such an end as malformed XML, so the state is an internal
+// matchEnd checks the end element the reader holds against the open element
+// and returns that element's payload. The reader reports an end element with
+// no open element as malformed XML, so a missing one is an internal
 // invariant.
-const msgEndWithoutOpenElement = "XML end element has no open element"
-
-// validateEnd checks the end element the reader holds against the open
-// element, which must exist.
-func (d *xmlDocument[P]) validateEnd(reader *xmlstream.Reader) error {
-	return reader.MatchEnd(d.elements[len(d.elements)-1].handle)
+func (d *xmlDocument[P]) matchEnd(reader *xmlstream.Reader, limits validationLimits) (*P, error) {
+	if len(d.elements) == 0 {
+		return nil, xsderrors.InternalInvariant("XML end element has no open element", nil)
+	}
+	element := &d.elements[len(d.elements)-1]
+	if err := reader.MatchEnd(element.handle); err != nil {
+		return nil, streamError(reader, err, d, limits)
+	}
+	return &element.payload, nil
 }
 
+// commitEnd pops the open element whose end matchEnd matched.
 func (d *xmlDocument[P]) commitEnd(reader *xmlstream.Reader) error {
-	if d.depth() == 0 {
-		return xsderrors.InternalInvariant(msgEndWithoutOpenElement, nil)
-	}
-
 	if err := reader.CommitEnd(d.elements[len(d.elements)-1].handle); err != nil {
 		return xsderrors.InternalInvariant("XML reader rejected a matched end element", err)
 	}
@@ -128,11 +129,8 @@ func (d *xmlDocument[P]) syntaxStart(reader *xmlstream.Reader, limits validation
 
 // syntaxEnd checks and pops the end of an element that nothing assesses.
 func (d *xmlDocument[P]) syntaxEnd(reader *xmlstream.Reader, limits validationLimits) error {
-	if d.depth() == 0 {
-		return xsderrors.InternalInvariant(msgEndWithoutOpenElement, nil)
-	}
-	if err := d.validateEnd(reader); err != nil {
-		return streamError(reader, err, d, limits)
+	if _, err := d.matchEnd(reader, limits); err != nil {
+		return err
 	}
 	return d.commitEnd(reader)
 }
