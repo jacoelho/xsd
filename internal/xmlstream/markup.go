@@ -7,20 +7,23 @@ import (
 	"github.com/jacoelho/xsd/internal/lex"
 )
 
+// readMarkup reads the markup after '<!' as the document region admits it
+// (XML 1.0 [1], [22], [43]): a CDATA section only in content and a document
+// type declaration only in the prolog. Any other byte after '<!' is invalid
+// markup located at that byte.
 func (p *parser) readMarkup(dst *Token, line, col int) (bool, error) {
 	b, err := p.br.readByte()
 	if err != nil {
 		return false, streamSyntaxError("unexpected EOF after <!", err)
 	}
-	switch b {
-	case '-':
+	switch {
+	case b == '-':
 		return p.readCommentMarkup(dst, line, col)
-	case '[':
-		if p.region != regionElement {
-			return false, errCDATAOutsideRoot
-		}
+	case b == '[' && p.region == regionElement:
 		return p.readCDATAMarkup(dst, line, col)
-	case doctypeKeyword[0]:
+	case b == '[':
+		return false, errCDATAOutsideRoot
+	case b == doctypeKeyword[0] && p.region == regionProlog:
 		return false, p.rejectDOCTYPE(line, col)
 	default:
 		return false, errInvalidMarkupDeclaration

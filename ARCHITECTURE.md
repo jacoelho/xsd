@@ -1304,9 +1304,14 @@ instance validation, and formatting share one `Reader` contract:
   reader's error type is unexported, so a consumer classifies a failure
   only through these predicates; it stores no class beside its cause except
   the misuse marker.
-- The parser rejects a DOCTYPE declaration at the declaration's `<`, so
-  `TokenKind` holds only the kinds consumers receive and every consumer switch
-  over it is exhaustive with no lint suppression.
+- The parser rejects a DOCTYPE declaration in the prolog as
+  `UnsupportedDTD` at the declaration's `<`, so `TokenKind` holds only the
+  kinds consumers receive and every consumer switch over it is exhaustive with
+  no lint suppression. The document region decides what may follow `<!`
+  (XML 1.0 [1], [22], [43]): only the prolog reaches the DTD rejection, so a
+  `<!DOCTYPE` in content or after the root element is not well-formed and
+  fails as invalid markup at the `D`, like any other unknown declaration
+  there, never as an unsupported feature.
 - The reader owns the closed unsupported-feature classification
   (`UnsupportedFeatureOf`: DTD, non-UTF-8 encoding, XML version, undeclared
   entity reference); schema and instance consumers map every feature in one

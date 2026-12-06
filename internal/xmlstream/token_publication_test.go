@@ -184,6 +184,7 @@ func TestReaderTokenPublicationRetiresPriorPayload(t *testing.T) {
 		if err := reader.resetParser(strings.NewReader(`<?p body?><!DOCTYPE r>`), Config{EmitCommentPI: true}); err != nil {
 			t.Fatal(err)
 		}
+		reader.parser.region = regionProlog
 		var token Token
 		if err := reader.parser.next(&token); err != nil {
 			t.Fatal(err)
