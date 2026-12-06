@@ -225,7 +225,6 @@ func validateComplexRestrictionAttributeWildcard(rt *schemaBuild, ct complexType
 	if !validWildcardID(base.Wildcard, len(rt.Wildcards)) || !validWildcardID(derivedID, len(rt.Wildcards)) {
 		return newBuildDefect("attribute wildcard restriction references invalid wildcard")
 	}
-	// Read only admitted scalars; the cloning lookup would copy namespaces.
 	if rt.Wildcards[derivedID].Process.weakerThan(rt.Wildcards[base.Wildcard].Process) {
 		return errors.New("attribute wildcard restriction weakens processContents")
 	}
