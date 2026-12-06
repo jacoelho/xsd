@@ -86,15 +86,6 @@ func (v WildcardView) Allows(name RuntimeName) bool {
 	return wildcardAllowsNamespace(v.wildcard, name.name.namespace)
 }
 
-// wildcardViewByID returns a validation wildcard view from the published
-// wildcard read projection table.
-func wildcardViewByID(views []WildcardView, id WildcardID) (WildcardView, bool) {
-	if !validWildcardID(id, len(views)) {
-		return WildcardView{}, false
-	}
-	return views[id], true
-}
-
 // validateWildcard validates wildcard metadata when a schema build is
 // published.
 func validateWildcard(names *nameTable, w wildcardComponent) error {

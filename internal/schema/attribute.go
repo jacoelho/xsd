@@ -246,17 +246,23 @@ func (s *AttributeUseSetRead) UseCount() int {
 	return len(s.uses)
 }
 
-// UseAt returns the declared use stored at slot.
-func (s *AttributeUseSetRead) UseAt(slot int) (AttributeUseRead, bool) {
-	if slot < 0 || slot >= len(s.uses) {
-		return AttributeUseRead{}, false
-	}
-	return s.uses[slot], true
+// UseAt returns the declared use stored at slot, a slot RequiredSlots or
+// AbsentValueSlots lists.
+func (s *AttributeUseSetRead) UseAt(slot uint32) AttributeUseRead {
+	return s.uses[slot]
 }
 
-// DeclaredUse returns the declared use matching name and its slot, if
+// AbsentValueAt returns the declared use stored at slot, a slot
+// AbsentValueSlots lists, and the default or fixed value applied when the
+// attribute is absent.
+func (s *AttributeUseSetRead) AbsentValueAt(slot uint32) (AttributeUseRead, ValueConstraintRead) {
+	use := s.uses[slot]
+	return use, *use.constraint
+}
+
+// LookupDeclaredUse returns the declared use matching name and its slot, if
 // present.
-func (s *AttributeUseSetRead) DeclaredUse(name QName) (DeclaredAttributeUse, int, bool) {
+func (s *AttributeUseSetRead) LookupDeclaredUse(name QName) (DeclaredAttributeUse, int, bool) {
 	var slot uint32
 	if !s.singleUse {
 		var ok bool
@@ -447,15 +453,6 @@ func (u AttributeUseRead) Name() QName {
 	return u.name
 }
 
-// AbsentValueConstraint returns the fixed/default value applied when the
-// attribute is absent.
-func (u AttributeUseRead) AbsentValueConstraint() (ValueConstraintRead, bool) {
-	if u.constraint == nil {
-		return ValueConstraintRead{}, false
-	}
-	return *u.constraint, true
-}
-
 // AttributeDeclRead exposes validation-facing facts for one global attribute
 // declaration without exposing compiler-owned storage.
 type AttributeDeclRead struct {
@@ -483,14 +480,6 @@ func newAttributeDeclReadsForDecls(decls []attributeDecl) []AttributeDeclRead {
 		out[i] = newAttributeDeclRead(decls[i])
 	}
 	return out
-}
-
-// attributeDeclReadByID returns the validation read projection for id.
-func attributeDeclReadByID(reads []AttributeDeclRead, id AttributeID) (AttributeDeclRead, bool) {
-	if !validAttributeID(id, len(reads)) {
-		return AttributeDeclRead{}, false
-	}
-	return reads[id], true
 }
 
 // TypeID returns the simple type used to validate the attribute.

@@ -929,9 +929,9 @@ func TestPublishedAttributeSlotsFollowCanonicalUses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	read, present, valid := published.AttributeUseSetForType(typ)
-	if !present || !valid {
-		t.Fatal("published attribute set missing")
+	read, isComplex := published.AttributeUses(typ)
+	if !isComplex {
+		t.Fatal("root has a simple type")
 	}
 	checkSlots := func(t *testing.T) {
 		t.Helper()
@@ -953,18 +953,10 @@ func TestPublishedAttributeSlotsFollowCanonicalUses(t *testing.T) {
 	uses[3].ValueConstraint.Lexical = "poison"
 	uses[3].ValueConstraint = nil
 	checkSlots(t)
-	def, ok := read.UseAt(2)
-	if !ok {
-		t.Fatal("default use missing")
+	if _, constraint := read.AbsentValueAt(2); constraint.ApplicationText() != "" {
+		t.Fatalf("empty default = %+v", constraint)
 	}
-	if constraint, present := def.AbsentValueConstraint(); !present || constraint.ApplicationText() != "" {
-		t.Fatalf("empty default = %+v, %v", constraint, present)
-	}
-	fixedUse, ok := read.UseAt(3)
-	if !ok {
-		t.Fatal("fixed use missing")
-	}
-	declared, _, ok := read.DeclaredUse(fixedUse.Name())
+	declared, _, ok := read.LookupDeclaredUse(read.UseAt(3).Name())
 	if !ok {
 		t.Fatal("fixed use is not declared")
 	}
@@ -1449,7 +1441,6 @@ func TestPublishedElementValueConstraints(t *testing.T) {
 		}
 		ids[test.name] = id
 	}
-	count := schema.ElementID(len(build.Elements)) //nolint:gosec // The fixed fixture contains fifteen element declarations.
 	fixedAlias := build.Elements[ids["fixed"]].ValueConstraint
 	defaultAlias := build.Elements[ids["default"]].ValueConstraint
 	build.Elements[ids["fixedSharedA"]].ValueConstraint = fixedAlias
@@ -1468,12 +1459,10 @@ func TestPublishedElementValueConstraints(t *testing.T) {
 			t.Run(label+"/"+test.name, func(t *testing.T) {
 				id := ids[test.name]
 				var typeStart, wantTypeStart schema.TypeStart
-				if ok := published.TypeStart(test.owner, id, &wantTypeStart); !ok {
-					t.Fatalf("TypeStart(%+v, %d) reported no start", test.owner, id)
-				}
-				start, ok := published.ElementStart(id, &typeStart)
-				if !ok || start.Block != test.block || start.Abstract != test.abstract || start.Nillable != test.nillable || start.HasFixedValue() != test.fixed {
-					t.Fatalf("ElementStart(%d) = %+v, %v; want block %v, abstract %v, nillable %v, fixed %v", id, start, ok, test.block, test.abstract, test.nillable, test.fixed)
+				published.TypeStart(test.owner, id, &wantTypeStart)
+				start := published.ElementStart(id, &typeStart)
+				if start.Block != test.block || start.Abstract != test.abstract || start.Nillable != test.nillable || start.HasFixedValue() != test.fixed {
+					t.Fatalf("ElementStart(%d) = %+v; want block %v, abstract %v, nillable %v, fixed %v", id, start, test.block, test.abstract, test.nillable, test.fixed)
 				}
 				constraint, constrained := typeStart.Frame.TextContent.ValueConstraint()
 				if constrained != (test.fixed || test.def) || constraint.Fixed() != test.fixed {
@@ -1495,25 +1484,14 @@ func TestPublishedElementValueConstraints(t *testing.T) {
 				if typeStart != wantTypeStart {
 					t.Fatalf("ElementStart(%d) starts %+v, want the start of its declared type %+v", id, typeStart, wantTypeStart)
 				}
-				if rootID, ok := published.GlobalElement(published.ResolveName("", test.name)); !ok || rootID != id {
+				if rootID, ok := published.LookupGlobalElement(published.ResolveName("", test.name)); !ok || rootID != id {
 					t.Fatalf("GlobalElement(%q) = %d, %v; want %d", test.name, rootID, ok, id)
 				}
 			})
 		}
 	}
-	for _, id := range []schema.ElementID{count, count + 1} {
-		var start schema.TypeStart
-		if _, ok := published.ElementStart(id, &start); ok {
-			t.Fatalf("ElementStart(%d) reported a start for an unpublished declaration", id)
-		}
-		if published.TypeStart(schema.SimpleRef(stringID), id, &start) {
-			t.Fatalf("TypeStart(string, %d) reported a start for an unpublished declaration", id)
-		}
-	}
 	var undeclared schema.TypeStart
-	if !published.TypeStart(schema.SimpleRef(stringID), schema.NoElement, &undeclared) {
-		t.Fatal("TypeStart(string, NoElement) reported no start")
-	}
+	published.TypeStart(schema.SimpleRef(stringID), schema.NoElement, &undeclared)
 	if constraint, ok := undeclared.Frame.TextContent.ValueConstraint(); ok || constraint != (schema.ElementValueConstraint{}) {
 		t.Fatalf("undeclared ValueConstraint() = %+v, %v; want zero, false", constraint, ok)
 	}

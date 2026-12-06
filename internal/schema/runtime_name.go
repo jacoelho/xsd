@@ -26,10 +26,10 @@ func (n RuntimeName) Namespace() string { return n.ns }
 // Local returns the local name of n.
 func (n RuntimeName) Local() string { return n.local }
 
-// QName returns the runtime QName of n and whether the schema knows it. The
-// QName of a name the schema does not know still finds the name tests of its
+// LookupQName returns the runtime LookupQName of n and whether the schema knows it. The
+// LookupQName of a name the schema does not know still finds the name tests of its
 // namespace in an IdentityDispatchRead.
-func (n RuntimeName) QName() (QName, bool) { return n.name, n.known }
+func (n RuntimeName) LookupQName() (QName, bool) { return n.name, n.known }
 
 // Quoted renders n as a quoted expanded name for diagnostics.
 func (n RuntimeName) Quoted() string {

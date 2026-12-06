@@ -7,5 +7,5 @@ import "testing"
 // binary search over its members, which costs their logarithm.
 func TestTypeDerivationWorkDoesNotReadAMemberList(t *testing.T) {
 	t.Parallel()
-	requireLoopFreeWork(t, "Schema.TypeDerivation", "slices.BinarySearchFunc", "cmp.Compare")
+	requireLoopFreeWork(t, "Schema.LookupTypeDerivation", "slices.BinarySearchFunc", "cmp.Compare")
 }

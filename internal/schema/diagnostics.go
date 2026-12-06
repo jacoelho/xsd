@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/jacoelho/xsd/internal/diagnostictext"
+	"github.com/jacoelho/xsd/xsderrors"
 )
 
 // diagnosticNames retains names needed only when assessment fails. These
@@ -40,48 +41,67 @@ func newDiagnosticNames(build *schemaBuild, published nameReadView) diagnosticNa
 	return names
 }
 
-// DiagnosticName returns the expanded form of name on failure, such as the
-// name of a declared attribute use.
-func (rt *Schema) DiagnosticName(name QName) (ExpandedName, bool) {
+// DiagnosticName returns the expanded form of the published name on failure,
+// such as the name of a declared attribute use. A name outside the published
+// name table is an internal invariant.
+func (rt *Schema) DiagnosticName(name QName) (ExpandedName, error) {
 	if !validRuntimeID(uint32(name.local), len(rt.program.DiagnosticNames.locals)) || !validRuntimeID(uint32(name.namespace), len(rt.program.Names.namespaces)) {
-		return ExpandedName{}, false
+		return ExpandedName{}, xsderrors.InternalInvariant("diagnostic name is not published", nil)
 	}
-	return ExpandedName{Namespace: rt.program.Names.Namespace(name.namespace), Local: rt.program.DiagnosticNames.locals[name.local]}, true
+	return ExpandedName{Namespace: rt.program.Names.Namespace(name.namespace), Local: rt.program.DiagnosticNames.locals[name.local]}, nil
 }
 
-// DiagnosticElementName returns the expanded declaration name on failure.
-func (rt *Schema) DiagnosticElementName(id ElementID) (ExpandedName, bool) {
-	name, ok := rt.program.Elements.name(id)
-	if !ok {
-		return ExpandedName{}, false
+// DiagnosticElementName returns the expanded name of the published element
+// declaration id on failure.
+func (rt *Schema) DiagnosticElementName(id ElementID) (ExpandedName, error) {
+	if !validElementID(id, len(rt.program.Elements.names)) {
+		return ExpandedName{}, xsderrors.InternalInvariant("diagnostic element declaration is not published", nil)
 	}
-	return rt.DiagnosticName(name)
+	return rt.DiagnosticName(rt.program.Elements.name(id))
 }
 
-// DiagnosticIdentityName returns the expanded declaration name on failure.
-func (rt *Schema) DiagnosticIdentityName(id IdentityConstraintID) (ExpandedName, bool) {
+// DiagnosticIdentityName returns the expanded name of the identity
+// constraint id on failure.
+func (rt *Schema) DiagnosticIdentityName(id IdentityConstraintID) (ExpandedName, error) {
 	if !validIdentityConstraintID(id, len(rt.program.DiagnosticNames.identities)) {
-		return ExpandedName{}, false
+		return ExpandedName{}, xsderrors.InternalInvariant("diagnostic identity constraint is not published", nil)
 	}
 	return rt.DiagnosticName(rt.program.DiagnosticNames.identities[id])
 }
 
-// DiagnosticTypeName returns a global type's expanded name. A non-global type,
-// anonymous or intrinsic, has no diagnostic name.
-func (rt *Schema) DiagnosticTypeName(id TypeID) (ExpandedName, bool) {
-	if simple, ok := id.simpleID(); ok {
-		if !validSimpleTypeID(simple, len(rt.program.DiagnosticNames.simpleTypes)) {
-			return ExpandedName{}, false
-		}
-		return rt.DiagnosticName(rt.program.DiagnosticNames.simpleTypes[simple])
+// TypeDiagnosticName names a type in a diagnostic: the expanded name of a
+// global type, or Anonymous for a non-global type, anonymous or intrinsic,
+// which has no name.
+type TypeDiagnosticName struct {
+	Name      ExpandedName
+	Anonymous bool
+}
+
+// DiagnosticTypeName returns the diagnostic name of the published type id.
+func (rt *Schema) DiagnosticTypeName(id TypeID) (TypeDiagnosticName, error) {
+	name, err := rt.typeDiagnosticQName(id)
+	if err != nil {
+		return TypeDiagnosticName{}, err
 	}
-	if complexID, ok := id.complexID(); ok {
-		if !validComplexTypeID(complexID, len(rt.program.DiagnosticNames.complexTypes)) {
-			return ExpandedName{}, false
-		}
-		return rt.DiagnosticName(rt.program.DiagnosticNames.complexTypes[complexID])
+	if name == noQName() {
+		return TypeDiagnosticName{Anonymous: true}, nil
 	}
-	return ExpandedName{}, false
+	expanded, err := rt.DiagnosticName(name)
+	if err != nil {
+		return TypeDiagnosticName{}, err
+	}
+	return TypeDiagnosticName{Name: expanded}, nil
+}
+
+func (rt *Schema) typeDiagnosticQName(id TypeID) (QName, error) {
+	names := &rt.program.DiagnosticNames
+	if simple, ok := id.simpleID(); ok && validSimpleTypeID(simple, len(names.simpleTypes)) {
+		return names.simpleTypes[simple], nil
+	}
+	if complexID, ok := id.complexID(); ok && validComplexTypeID(complexID, len(names.complexTypes)) {
+		return names.complexTypes[complexID], nil
+	}
+	return QName{}, xsderrors.InternalInvariant("diagnostic type is not published", nil)
 }
 
 // ContentExpectation is one currently admissible particle's diagnostic facts.
@@ -122,12 +142,9 @@ type ContentExpectations struct {
 // Len returns the number of displayed alternatives.
 func (e ContentExpectations) Len() int { return e.count }
 
-// At returns a displayed alternative by index.
-func (e ContentExpectations) At(i int) (ContentExpectation, bool) {
-	if i < 0 || i >= e.count {
-		return ContentExpectation{}, false
-	}
-	return e.values[i], true
+// At returns the displayed alternative i, which is below Len.
+func (e ContentExpectations) At(i int) ContentExpectation {
+	return e.values[:e.count][i]
 }
 
 type contentExpectationProjection struct {
@@ -212,8 +229,16 @@ const (
 // scratch. MissingRequiredContent omits optional, unseen all-group terms when explaining
 // incomplete content. DFA alternatives retain their existing occurrence guards.
 // At most 256 edges, all terms, and raw substitution entries are inspected.
-// valid distinguishes invalid metadata from a valid state with no alternatives.
-func (rt *Schema) ExpectedContent(state ContentState, scratch *ContentScratch, purpose ContentExpectationPurpose) (result ContentExpectations, valid bool) {
+// A state or metadata the published schema excludes is an internal invariant.
+func (rt *Schema) ExpectedContent(state ContentState, scratch *ContentScratch, purpose ContentExpectationPurpose) (ContentExpectations, error) {
+	result, valid := rt.contentExpectations(state, scratch, purpose)
+	if !valid {
+		return ContentExpectations{}, xsderrors.InternalInvariant("content expectation metadata is invalid", nil)
+	}
+	return result, nil
+}
+
+func (rt *Schema) contentExpectations(state ContentState, scratch *ContentScratch, purpose ContentExpectationPurpose) (result ContentExpectations, valid bool) {
 	if !state.hasModel() || !validContentModelID(state.model, len(rt.program.CompiledModels)) {
 		return result, false
 	}
@@ -346,23 +371,19 @@ func (p *contentExpectationProjection) particle(particle compiledParticleRead) b
 }
 
 func (p *contentExpectationProjection) element(id ElementID) bool {
-	name, valid := p.schema.program.Elements.name(id)
-	if !valid {
+	if !validElementID(id, len(p.schema.program.Elements.names)) {
 		return false
 	}
-	info, valid := p.schema.program.Elements.start(id)
-	if !valid {
-		return false
-	}
-	if !info.Abstract && !p.namedElement(name) {
+	info := p.schema.program.Elements.start(id)
+	if !info.Abstract && !p.namedElement(p.schema.program.Elements.name(id)) {
 		return false
 	}
 	return p.substitutionMembers(id)
 }
 
 func (p *contentExpectationProjection) namedElement(name QName) bool {
-	expanded, valid := p.schema.DiagnosticName(name)
-	if !valid {
+	expanded, err := p.schema.DiagnosticName(name)
+	if err != nil {
 		return false
 	}
 	p.add(ContentExpectation{Name: expanded, namespace: name.namespace})
@@ -382,8 +403,8 @@ func (p *contentExpectationProjection) substitutionMembers(id ElementID) bool {
 		if !entry.effective {
 			return true
 		}
-		name, ok := p.schema.DiagnosticName(entry.name)
-		if !ok {
+		name, err := p.schema.DiagnosticName(entry.name)
+		if err != nil {
 			valid = false
 			return false
 		}

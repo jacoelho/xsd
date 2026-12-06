@@ -8,12 +8,9 @@ import (
 )
 
 func (s *session) validateAttributes(typ schema.TypeID, attrs []xmlstream.Attr, line, col int) error {
-	set, isComplex, ok := s.rt.AttributeUseSetForType(typ)
+	set, isComplex := s.rt.AttributeUses(typ)
 	if !isComplex {
 		return s.validateSimpleTypeAttributes(attrs, line, col)
-	}
-	if !ok {
-		return xsderrors.InternalInvariant("complex attribute use set is invalid", nil)
 	}
 	return s.validateAttributeSet(&set, attrs, line, col)
 }
@@ -72,22 +69,22 @@ func (s *session) markIntrinsicAttributePresent(set *schema.AttributeUseSetRead,
 		return nil
 	}
 	namespace, local := attr.Symbols()
-	q, known := s.rt.ResolveSymbols(namespace, local, attr.Name.Space, attr.Name.Local).QName()
+	q, known := s.rt.ResolveSymbols(namespace, local, attr.Name.Space, attr.Name.Local).LookupQName()
 	if !known {
 		return xsderrors.InternalInvariant("XSI attribute name is missing", nil)
 	}
-	if _, slot, ok := set.DeclaredUse(q); ok {
+	if _, slot, ok := set.LookupDeclaredUse(q); ok {
 		seen.mark(slot)
 	}
 	return nil
 }
 
 func (s *session) validateDeclaredAttribute(ctx startContext, set *schema.AttributeUseSetRead, seen *attributeSeen, rn schema.RuntimeName, attr *xmlstream.Attr) (bool, error) {
-	q, known := rn.QName()
+	q, known := rn.LookupQName()
 	if !known {
 		return false, nil
 	}
-	use, slot, ok := set.DeclaredUse(q)
+	use, slot, ok := set.LookupDeclaredUse(q)
 	if !ok {
 		return false, nil
 	}
@@ -269,11 +266,7 @@ func (s *session) validateWildcardAttribute(
 	case attributeWildcardLaxMissing:
 		return s.captureUnknownIdentityAttribute(ctx, rn)
 	case attributeWildcardDeclared:
-		decl, ok := s.rt.AttributeDecl(match.attribute)
-		if !ok {
-			return xsderrors.InternalInvariant("attribute wildcard matched invalid declaration", nil)
-		}
-		return s.validateKnownWildcardAttribute(ctx, set, decl, rn, attr)
+		return s.validateKnownWildcardAttribute(ctx, set, s.rt.AttributeDecl(match.attribute), rn, attr)
 	}
 	return xsderrors.InternalInvariant("attribute wildcard match disposition is invalid", nil)
 }
@@ -297,10 +290,7 @@ func matchAttributeWildcard(rt *schema.Schema, wildcard schema.WildcardID, name 
 	if wildcard == schema.NoWildcard {
 		return attributeWildcardMatch{}, true
 	}
-	w, ok := rt.WildcardView(wildcard)
-	if !ok {
-		return attributeWildcardMatch{}, false
-	}
+	w := rt.WildcardView(wildcard)
 	if !w.Allows(name) {
 		return attributeWildcardMatch{}, true
 	}
@@ -315,12 +305,8 @@ func matchAttributeWildcard(rt *schema.Schema, wildcard schema.WildcardID, name 
 	default:
 		return attributeWildcardMatch{}, false
 	}
-	if q, known := name.QName(); known {
-		attribute, found, valid := rt.GlobalAttribute(q)
-		if !valid {
-			return attributeWildcardMatch{}, false
-		}
-		if found {
+	if q, known := name.LookupQName(); known {
+		if attribute, found := rt.LookupGlobalAttribute(q); found {
 			return attributeWildcardMatch{
 				attribute:   attribute,
 				disposition: attributeWildcardDeclared,
@@ -383,11 +369,7 @@ func (s *session) validateKnownWildcardAttribute(
 }
 
 func (s *session) validateAttributeTypeAvailable(ctx startContext, id schema.SimpleTypeID, rn schema.RuntimeName) error {
-	unavailable, ok := s.rt.SimpleTypeUnavailable(id)
-	if !ok {
-		return xsderrors.InternalInvariant("attribute type metadata is invalid", nil)
-	}
-	if unavailable {
+	if s.rt.SimpleTypeUnavailable(id) {
 		return attributeValidation(ctx, unavailableAttributeTypeMessage(rn))
 	}
 	return nil
@@ -406,13 +388,9 @@ func requiredAttributeError(rt *schema.Schema, ctx startContext, set *schema.Att
 	if seen.has(int(slot)) {
 		return nil
 	}
-	use, ok := set.UseAt(int(slot))
-	if !ok {
-		return xsderrors.InternalInvariant("required attribute slot is invalid", nil)
-	}
-	name, ok := rt.DiagnosticName(use.Name())
-	if !ok {
-		return xsderrors.InternalInvariant("required attribute name is invalid", nil)
+	name, err := rt.DiagnosticName(set.UseAt(slot).Name())
+	if err != nil {
+		return err
 	}
 	return attributeValidation(ctx, requiredAttributeMessage(name))
 }
@@ -434,14 +412,7 @@ func (s *session) validateDefaultAttribute(ctx startContext, set *schema.Attribu
 	if seen.has(int(slot)) {
 		return nil
 	}
-	use, ok := set.UseAt(int(slot))
-	if !ok {
-		return xsderrors.InternalInvariant("absent-value attribute slot is invalid", nil)
-	}
-	vc, ok := use.AbsentValueConstraint()
-	if !ok {
-		return xsderrors.InternalInvariant("absent-value attribute slot has no value", nil)
-	}
+	use, vc := set.AbsentValueAt(slot)
 	return s.applyDefaultAttributeValue(ctx, use, vc.Value())
 }
 

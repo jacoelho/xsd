@@ -28,11 +28,11 @@ func TestRuntimeNameQuoted(t *testing.T) {
 
 	rt := compileRuntimeNameFixture(t)
 	qualified := rt.ResolveName("urn:a", "x")
-	if _, ok := qualified.QName(); !ok {
+	if _, ok := qualified.LookupQName(); !ok {
 		t.Fatal("fixture lacks {urn:a}x")
 	}
 	unqualified := rt.ResolveName("", "y")
-	if _, ok := unqualified.QName(); !ok {
+	if _, ok := unqualified.LookupQName(); !ok {
 		t.Fatal("fixture lacks y")
 	}
 	tests := []struct {

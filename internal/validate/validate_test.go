@@ -43,7 +43,7 @@ func compileRuntimeForTest(t *testing.T, xsdText string) *schema.Schema {
 func resolveKnownNameForTest(tb testing.TB, rt *schema.Schema, ns, local string) schema.RuntimeName {
 	tb.Helper()
 	name := rt.ResolveName(ns, local)
-	if _, ok := name.QName(); !ok {
+	if _, ok := name.LookupQName(); !ok {
 		tb.Fatalf("ResolveName(%q, %q) is not known to the schema", ns, local)
 	}
 	return name

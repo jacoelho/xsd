@@ -45,9 +45,7 @@ func TestIdentityScopeDispatchIndexUnregistersNestedReuse(t *testing.T) {
 	}
 
 	evaluation.scopes = append(evaluation.scopes, identityScope{depth: 2, constraints: constraints})
-	if err := evaluation.registerIdentityScope(1); err != nil {
-		t.Fatalf("register nested scope: %v", err)
-	}
+	evaluation.registerIdentityScope(1)
 	evaluation.path = []schema.RuntimeName{rootName, rootName}
 	requireHits("nested register", 2, 0, 1)
 	if _, err := evaluation.closeScopes(2, identityTestPaths, failIdentityReport(t)); err != nil {
@@ -60,9 +58,7 @@ func TestIdentityScopeDispatchIndexUnregistersNestedReuse(t *testing.T) {
 	// The popped index is reused by the next nested scope; cleanup must remove
 	// only that new membership and leave the parent entry live.
 	evaluation.scopes = append(evaluation.scopes, identityScope{depth: 2, constraints: constraints})
-	if err := evaluation.registerIdentityScope(1); err != nil {
-		t.Fatalf("register reused nested scope: %v", err)
-	}
+	evaluation.registerIdentityScope(1)
 	evaluation.path = []schema.RuntimeName{rootName, rootName}
 	requireHits("reused nested register", 2, 0, 1)
 	if _, err := evaluation.closeScopes(2, identityTestPaths, failIdentityReport(t)); err != nil {
@@ -107,9 +103,7 @@ func TestIdentityScopeDispatchIndexUnregistersNestedReuse(t *testing.T) {
 	if evaluation.entries != storedBeforeClose {
 		t.Fatalf("entries = %d, want %d: the keyref row, the conflicting row and the kept row", evaluation.entries, storedBeforeClose)
 	}
-	if err := evaluation.registerIdentityScope(1); err != nil {
-		t.Fatalf("register unresolved-ref scope: %v", err)
-	}
+	evaluation.registerIdentityScope(1)
 	evaluation.path = []schema.RuntimeName{rootName, rootName}
 	stop := errors.New("stop keyref recovery")
 	if _, err := evaluation.closeScopes(2, identityTestPaths, func(error) error { return stop }); !errors.Is(err, stop) {

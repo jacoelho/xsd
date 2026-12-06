@@ -23,30 +23,25 @@ func TestDeclaredAttributeUsePublishesTheFactsOfItsType(t *testing.T) {
     </xs:complexType>
   </xs:element>
 </xs:schema>`)
-	root, ok := rt.GlobalElement(rt.ResolveName("", "root"))
+	root, ok := rt.LookupGlobalElement(rt.ResolveName("", "root"))
 	if !ok {
 		t.Fatal("root is not declared")
 	}
 	var start schema.TypeStart
-	if _, ok := rt.ElementStart(root, &start); !ok {
-		t.Fatal("root has no start")
-	}
-	set, present, valid := rt.AttributeUseSetForType(start.Type)
-	if !present || !valid {
-		t.Fatalf("attribute uses of root = present %v, valid %v", present, valid)
+	rt.ElementStart(root, &start)
+	set, isComplex := rt.AttributeUses(start.Type)
+	if !isComplex {
+		t.Fatal("root has a simple type")
 	}
 	unavailable, fixed := 0, 0
 	for slot := range set.UseCount() {
-		stored, ok := set.UseAt(slot)
-		if !ok {
-			t.Fatalf("UseAt(%d) is absent", slot)
-		}
-		expanded, ok := rt.DiagnosticName(stored.Name())
-		if !ok {
-			t.Fatalf("DiagnosticName(slot %d) is absent", slot)
+		stored := set.UseAt(uint32(slot))
+		expanded, err := rt.DiagnosticName(stored.Name())
+		if err != nil {
+			t.Fatalf("DiagnosticName(slot %d): %v", slot, err)
 		}
 		name := expanded.Local
-		use, found, ok := set.DeclaredUse(stored.Name())
+		use, found, ok := set.LookupDeclaredUse(stored.Name())
 		if !ok || found != slot {
 			t.Fatalf("DeclaredUse(%s) = slot %d, %v; want slot %d", name, found, ok, slot)
 		}
@@ -54,9 +49,8 @@ func TestDeclaredAttributeUsePublishesTheFactsOfItsType(t *testing.T) {
 		if !ok || use.InputRequirements() != wantInput {
 			t.Errorf("%s: InputRequirements() = %+v; the value program reports %+v, %v", name, use.InputRequirements(), wantInput, ok)
 		}
-		wantUnavailable, ok := rt.SimpleTypeUnavailable(use.TypeID())
-		if !ok || use.TypeUnavailable() != wantUnavailable {
-			t.Errorf("%s: TypeUnavailable() = %v; the schema reports %v, %v", name, use.TypeUnavailable(), wantUnavailable, ok)
+		if wantUnavailable := rt.SimpleTypeUnavailable(use.TypeID()); use.TypeUnavailable() != wantUnavailable {
+			t.Errorf("%s: TypeUnavailable() = %v; the schema reports %v", name, use.TypeUnavailable(), wantUnavailable)
 		}
 		if use.TypeUnavailable() {
 			unavailable++

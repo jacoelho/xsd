@@ -89,7 +89,7 @@ func resolveXSIType(
 		return schema.TypeID{}, xsderrors.New(xsderrors.CodeValidationType, invalidXSITypeQNameMessage(lexical), nil)
 	}
 	if q, knownName := rt.LookupValueName(name); knownName {
-		if typ, ok := rt.GlobalType(q); ok {
+		if typ, ok := rt.LookupGlobalType(q); ok {
 			return typ, nil
 		}
 	}
@@ -106,9 +106,9 @@ type xsiTypeOverrideInput struct {
 }
 
 func validateXSITypeOverride(rt *schema.Schema, input xsiTypeOverrideInput) error {
-	derivation, derived := rt.TypeDerivation(input.override, input.declared)
+	derivation, derived := rt.LookupTypeDerivation(input.override, input.declared)
 	if !derived {
-		return xsderrors.New(xsderrors.CodeValidationType, xsiTypeDerivationMessage(rt, input.override, input.declared), nil)
+		return xsiTypeDerivationError(rt, input.override, input.declared)
 	}
 	if !input.declaration.present || input.override == input.declared {
 		return nil
@@ -123,10 +123,10 @@ func validateXSITypeOverride(rt *schema.Schema, input xsiTypeOverrideInput) erro
 			continue
 		}
 		if input.declaration.block&method.mask != 0 {
-			return xsderrors.New(xsderrors.CodeValidationType, xsiTypeBlockedByDeclarationMessage(rt, input.override, method.name), nil)
+			return xsiTypeBlockedByDeclarationError(rt, input.override, method.name)
 		}
 		if input.declaredBlock&method.mask != 0 {
-			return xsderrors.New(xsderrors.CodeValidationType, xsiTypeBlockedByTypeMessage(rt, input.override, input.declared, method.name), nil)
+			return xsiTypeBlockedByTypeError(rt, input.override, input.declared, method.name)
 		}
 	}
 	return nil
@@ -173,22 +173,15 @@ func (e *xsiEvaluation) identityKey(lexical string) (xsiValue, error) {
 // the schema holds for the attribute. Every published schema declares the XSI
 // attributes, so a missing declaration is reported as an internal invariant.
 func (e *xsiEvaluation) declaredType() (schema.SimpleTypeID, error) {
-	name, known := e.rt.ResolveName(e.name.Space, e.name.Local).QName()
+	name, known := e.rt.ResolveName(e.name.Space, e.name.Local).LookupQName()
 	if !known {
 		return schema.NoSimpleType, xsderrors.InternalInvariant("XSI attribute name is missing", nil)
 	}
-	id, present, valid := e.rt.GlobalAttribute(name)
-	if !valid {
-		return schema.NoSimpleType, xsderrors.InternalInvariant("XSI attribute declaration is invalid", nil)
-	}
-	if !present {
+	id, declared := e.rt.LookupGlobalAttribute(name)
+	if !declared {
 		return schema.NoSimpleType, xsderrors.InternalInvariant("XSI attribute is not declared", nil)
 	}
-	decl, ok := e.rt.AttributeDecl(id)
-	if !ok {
-		return schema.NoSimpleType, xsderrors.InternalInvariant("XSI attribute declaration is missing", nil)
-	}
-	return decl.TypeID(), nil
+	return e.rt.AttributeDecl(id).TypeID(), nil
 }
 
 // checkSchemaLocationHint reports an XSI schema-location hint whose value

@@ -38,31 +38,20 @@ func TestAttributeUseRead(t *testing.T) {
 	if use.Name() != name {
 		t.Fatalf("Name() = %v, want %v", use.Name(), name)
 	}
-	for range 2 {
-		fixedRead, hasFixed := use.AbsentValueConstraint()
-		if !hasFixed || fixedRead.ApplicationText() != "p:item" || fixedRead.DiagnosticText() != "{urn:fixed}item" || fixedRead.Value().DiagnosticText() != "{urn:fixed}item" || !fixedRead.Value().Equal(fixedValue) {
-			t.Fatalf("AbsentValueConstraint() = %+v, %v; want p:item, {urn:fixed}item, typed QName, true", fixedRead, hasFixed)
-		}
-		defaultRead, hasDefault := defaulted.AbsentValueConstraint()
-		if !hasDefault || defaultRead.ApplicationText() != "p:item" || defaultRead.DiagnosticText() != "{urn:default}item" || defaultRead.Value().DiagnosticText() != "{urn:default}item" || !defaultRead.Value().Equal(defaultValue) {
-			t.Fatalf("AbsentValueConstraint(defaulted) = %+v, %v; want p:item, {urn:default}item, typed QName, true", defaultRead, hasDefault)
-		}
-	}
-	absent := newAttributeUseRead(&names, attributeUse{Name: name, Type: 8}, constraints)
-	if got, ok := absent.AbsentValueConstraint(); ok || got != (ValueConstraintRead{}) {
-		t.Fatalf("absent AbsentValueConstraint() = %+v, %v; want zero, false", got, ok)
-	}
 	empty := newAttributeUseRead(&names, attributeUse{ValueConstraint: &valueConstraint{Fixed: true}}, constraints)
-	if got, ok := empty.AbsentValueConstraint(); !ok || got != (ValueConstraintRead{}) {
-		t.Fatalf("present-empty AbsentValueConstraint() = %+v, %v; want zero, true", got, ok)
+	set := AttributeUseSetRead{uses: []AttributeUseRead{use, defaulted, empty}}
+	for range 2 {
+		fixedUse, fixedRead := set.AbsentValueAt(0)
+		if fixedUse.Name() != name || fixedRead.ApplicationText() != "p:item" || fixedRead.DiagnosticText() != "{urn:fixed}item" || fixedRead.Value().DiagnosticText() != "{urn:fixed}item" || !fixedRead.Value().Equal(fixedValue) {
+			t.Fatalf("AbsentValueAt(fixed) = %+v; want p:item, {urn:fixed}item, typed QName", fixedRead)
+		}
+		_, defaultRead := set.AbsentValueAt(1)
+		if defaultRead.ApplicationText() != "p:item" || defaultRead.DiagnosticText() != "{urn:default}item" || defaultRead.Value().DiagnosticText() != "{urn:default}item" || !defaultRead.Value().Equal(defaultValue) {
+			t.Fatalf("AbsentValueAt(defaulted) = %+v; want p:item, {urn:default}item, typed QName", defaultRead)
+		}
 	}
-
-	var zero AttributeUseRead
-	if got, ok := zero.AbsentValueConstraint(); ok || got != (ValueConstraintRead{}) {
-		t.Fatalf("zero AbsentValueConstraint() = %+v, %v; want zero, false", got, ok)
-	}
-	if got, ok := zero.AbsentValueConstraint(); ok || got != (ValueConstraintRead{}) {
-		t.Fatalf("zero AbsentValueConstraint() = %+v, %v; want zero, false", got, ok)
+	if _, got := set.AbsentValueAt(2); got != (ValueConstraintRead{}) {
+		t.Fatalf("present-empty AbsentValueAt() = %+v; want zero", got)
 	}
 }
 
@@ -167,24 +156,19 @@ func TestAttributeUseSetRead(t *testing.T) {
 	if set.Wildcard() != 7 {
 		t.Fatalf("Wildcard() = %d, want 7", set.Wildcard())
 	}
-	if first, ok := set.UseAt(0); !ok || first.Name() != firstName {
-		t.Fatalf("UseAt(0).Name() = %v, %v; want %v, true", first.Name(), ok, firstName)
+	if first := set.UseAt(0); first.Name() != firstName {
+		t.Fatalf("UseAt(0).Name() = %v, want %v", first.Name(), firstName)
 	}
-	if second, ok := set.UseAt(1); !ok || second.Name() != secondName {
-		t.Fatalf("UseAt(1).Name() = %v, %v; want %v, true", second.Name(), ok, secondName)
+	if second := set.UseAt(1); second.Name() != secondName {
+		t.Fatalf("UseAt(1).Name() = %v, want %v", second.Name(), secondName)
 	}
-	for _, slot := range []int{-1, 2} {
-		if got, ok := set.UseAt(slot); ok || got != (AttributeUseRead{}) {
-			t.Fatalf("UseAt(%d) = %+v, %v; want zero, false", slot, got, ok)
-		}
-	}
-	if got, slot, found := set.DeclaredUse(firstName); !found || slot != 0 || hasFixedValue(got) {
+	if got, slot, found := set.LookupDeclaredUse(firstName); !found || slot != 0 || hasFixedValue(got) {
 		t.Fatalf("DeclaredUse(first) = %+v slot %d %v, want first slot 0", got, slot, found)
 	}
-	if got, slot, found := set.DeclaredUse(secondName); !found || slot != 1 || hasFixedValue(got) {
+	if got, slot, found := set.LookupDeclaredUse(secondName); !found || slot != 1 || hasFixedValue(got) {
 		t.Fatalf("DeclaredUse(second) = %+v slot %d %v, want second slot 1 without a fixed value", got, slot, found)
 	}
-	if got, slot, ok := set.DeclaredUse(QName{local: 99}); ok || slot != -1 || got != (DeclaredAttributeUse{}) {
+	if got, slot, ok := set.LookupDeclaredUse(QName{local: 99}); ok || slot != -1 || got != (DeclaredAttributeUse{}) {
 		t.Fatalf("DeclaredUse(missing) = %+v slot %d %v, want zero -1 false", got, slot, ok)
 	}
 
@@ -192,17 +176,16 @@ func TestAttributeUseSetRead(t *testing.T) {
 	if !slices.Equal(requiredSlots, []uint32{0}) {
 		t.Fatalf("RequiredSlots() = %v, want [0]", requiredSlots)
 	}
-	requiredUse, ok := set.UseAt(int(requiredSlots[0]))
-	if !ok || requiredUse.Name() != firstName {
-		t.Fatalf("UseAt(required) = %v, %v; want first, true", requiredUse.Name(), ok)
+	if requiredUse := set.UseAt(requiredSlots[0]); requiredUse.Name() != firstName {
+		t.Fatalf("UseAt(required) = %v, want first", requiredUse.Name())
 	}
 
-	valueConstraintUse, ok := set.UseAt(1)
-	if !ok || valueConstraintUse.Name() != secondName {
-		t.Fatalf("UseAt(value constraint) = %v, %v; want second, true", valueConstraintUse.Name(), ok)
+	valueConstraintUse, got := set.AbsentValueAt(1)
+	if valueConstraintUse.Name() != secondName {
+		t.Fatalf("AbsentValueAt(value constraint) = %v, want second", valueConstraintUse.Name())
 	}
-	if got, ok := valueConstraintUse.AbsentValueConstraint(); !ok || got != (ValueConstraintRead{}) {
-		t.Fatalf("present-empty default = %+v, %v; want zero, true", got, ok)
+	if got != (ValueConstraintRead{}) {
+		t.Fatalf("present-empty default = %+v, want zero", got)
 	}
 }
 
@@ -264,17 +247,17 @@ func TestAttributeUseSetReadReturnsUsesByValue(t *testing.T) {
 		Uses:  []attributeUse{{Name: name}},
 	}})[0]
 
-	stored, ok := set.UseAt(0)
-	if !ok || stored.Name() != name {
-		t.Fatalf("UseAt(0) = %v, %v; want %v, true", stored.Name(), ok, name)
+	stored := set.UseAt(0)
+	if stored.Name() != name {
+		t.Fatalf("UseAt(0) = %v, want %v", stored.Name(), name)
 	}
 	stored.name = noQName()
 	if stored.Name() != noQName() {
 		t.Fatalf("mutated stored use name = %v; want no name", stored.Name())
 	}
 
-	if again, ok := set.UseAt(0); !ok || again.Name() != name {
-		t.Fatalf("UseAt(0) after mutating the returned use = %v, %v; want %v, true", again.Name(), ok, name)
+	if again := set.UseAt(0); again.Name() != name {
+		t.Fatalf("UseAt(0) after mutating the returned use = %v, want %v", again.Name(), name)
 	}
 }
 

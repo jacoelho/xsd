@@ -874,7 +874,7 @@ func finishSelectionsForTest(
 // declared a keyref to every constraint, so a scope below the root hands its
 // tables to its parent.
 func closeIdentityScopesForTest(s *identityState, depth int, report func(error) error) (bool, error) {
-	evaluation := identityEvaluation{rt: identitySchemaForTest(), identityState: *s}
+	evaluation := identityEvaluation{rt: identitySchemaForTest(), dispatch: identitySchemaForTest().IdentityDispatch(), identityState: *s}
 	evaluation.reserveActivities(0)
 	for index, scope := range evaluation.scopes {
 		for order, id := range scope.constraints.All() {
@@ -931,13 +931,13 @@ func scopeIdentityConstraintsForTest(tb testing.TB, ids ...schema.IdentityConstr
 	if err != nil {
 		tb.Fatalf("compile scope schema: %v", err)
 	}
-	element, ok := rt.GlobalElement(rt.ResolveName("", "scope"))
+	element, ok := rt.LookupGlobalElement(rt.ResolveName("", "scope"))
 	if !ok {
 		tb.Fatal("scope element is missing")
 	}
-	constraints, ok := rt.ElementIdentityConstraints(element)
-	if !ok || constraints.Len() != len(ids) {
-		tb.Fatalf("scope constraints = %d, %v; want %v", constraints.Len(), ok, ids)
+	constraints := rt.ElementIdentityConstraints(element)
+	if constraints.Len() != len(ids) {
+		tb.Fatalf("scope constraints = %d; want %v", constraints.Len(), ids)
 	}
 	for index, got := range constraints.All() {
 		if got != ids[index] {

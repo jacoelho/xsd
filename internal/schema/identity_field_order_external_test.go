@@ -29,7 +29,7 @@ func TestIdentityFieldCandidatesOfANameTestAreOrderedByConstraintFieldAndSteps(t
 		t.Fatalf("publish schema: %v", err)
 	}
 	attribute := func(local string) schema.IdentityFieldDispatchReads {
-		name, known := rt.ResolveName("", local).QName()
+		name, known := rt.ResolveName("", local).LookupQName()
 		if !known {
 			t.Fatalf("the schema does not name %q", local)
 		}

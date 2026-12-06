@@ -46,7 +46,7 @@ func TestCompiledIdentityAttributeFieldPathsMatchExactAndWildcardBranches(t *tes
 	t.Parallel()
 
 	fixture := compiledIdentityRuntimeForTest(t)
-	otherAttr, ok := fixture.rt.ResolveName("", "id").QName()
+	otherAttr, ok := fixture.rt.ResolveName("", "id").LookupQName()
 	if !ok {
 		t.Fatal("the schema does not know the unqualified name id")
 	}
@@ -71,8 +71,8 @@ func TestCompiledIdentityAttributeFieldPathsMatchExactAndWildcardBranches(t *tes
 	if dispatch.AttributeExact(otherAttr).Len() != 0 || dispatch.AttributeNamespace(otherAttr).Len() != 0 {
 		t.Fatal("an attribute in no namespace matched a field of the urn:a namespace")
 	}
-	unknownInNamespace, _ := fixture.rt.ResolveName("urn:a", "unknown").QName()
-	unknownNamespace, _ := fixture.rt.ResolveName("urn:other", "unknown").QName()
+	unknownInNamespace, _ := fixture.rt.ResolveName("urn:a", "unknown").LookupQName()
+	unknownNamespace, _ := fixture.rt.ResolveName("urn:other", "unknown").LookupQName()
 	if dispatch.AttributeNamespace(unknownInNamespace).Len() != 1 || dispatch.AttributeNamespace(unknownNamespace).Len() != 0 || dispatch.AttributeAny().Len() != 0 {
 		t.Fatal("the namespace wildcard field is not held under its namespace alone")
 	}
@@ -114,15 +114,12 @@ func compiledIdentityRuntimeWithSelectorForTest(tb testing.TB, selector string) 
 	}
 	elemName := resolveKnownNameForTest(tb, rt, "urn:a", "root")
 	attrRuntime := resolveKnownNameForTest(tb, rt, "urn:a", "id")
-	attrName, _ := attrRuntime.QName()
-	elemID, ok := rt.GlobalElement(elemName)
+	attrName, _ := attrRuntime.LookupQName()
+	elemID, ok := rt.LookupGlobalElement(elemName)
 	if !ok {
 		tb.Fatal("GlobalElement(root) failed")
 	}
-	constraints, ok := rt.ElementIdentityConstraints(elemID)
-	if !ok {
-		tb.Fatal("ElementIdentityConstraints(root) failed")
-	}
+	constraints := rt.ElementIdentityConstraints(elemID)
 	var ids []schema.IdentityConstraintID
 	for _, id := range constraints.All() {
 		ids = append(ids, id)

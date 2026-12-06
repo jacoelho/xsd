@@ -308,10 +308,7 @@ func TestAChameleonIdentityConstraintPublishesTheSamePathsInEveryNamespaceItComp
 		t.Fatalf("compiled paths after publication = %+v and %+v, want %+v and %+v", selector, field, wantSelector, wantFields)
 	}
 	for i, target := range []string{"urn:a", "urn:b"} {
-		program, ok := published.IdentityDispatch().Program(ids[i])
-		if !ok {
-			t.Fatalf("{%s}k has no published identity program", target)
-		}
+		program := published.IdentityDispatch().Program(ids[i])
 		if len(program.selectors) != len(wantSelector) {
 			t.Fatalf("{%s}k publishes %d selector paths, want %d", target, len(program.selectors), len(wantSelector))
 		}

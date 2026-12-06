@@ -69,28 +69,23 @@ func TestDetachedComplexTypesPublishNoContentModelOrAttributeUses(t *testing.T) 
 	if got, want := len(withTypes.program.AttributeUseSets), len(withoutTypes.program.AttributeUseSets); got != want {
 		t.Fatalf("published attribute-use sets = %d, want %d as without the detached types", got, want)
 	}
-	nameB, okB := withTypes.ResolveName("", "B").QName()
-	nameAttr, okAttr := withTypes.ResolveName("", "b").QName()
-	typeB, okType := withTypes.GlobalType(nameB)
+	nameB, okB := withTypes.ResolveName("", "B").LookupQName()
+	nameAttr, okAttr := withTypes.ResolveName("", "b").LookupQName()
+	typeB, okType := withTypes.LookupGlobalType(nameB)
 	if !okB || !okAttr || !okType {
 		t.Fatalf("lookup of type B and attribute b = %v %v %v, want all found", okB, okAttr, okType)
 	}
-	setB, present, valid := withTypes.AttributeUseSetForType(typeB)
-	if !present || !valid || setB.UseCount() != 1 {
-		t.Fatalf("AttributeUseSetForType(B) = %d uses, present %v valid %v, want its one declared use", setB.UseCount(), present, valid)
+	setB, isComplex := withTypes.AttributeUses(typeB)
+	if !isComplex || setB.UseCount() != 1 {
+		t.Fatalf("AttributeUses(B) = %d uses, complex %v, want its one declared use", setB.UseCount(), isComplex)
 	}
-	if _, _, found := setB.DeclaredUse(nameAttr); !found {
-		t.Fatal("AttributeUseSetForType(B) lacks declared use b")
+	if _, _, found := setB.LookupDeclaredUse(nameAttr); !found {
+		t.Fatal("AttributeUses(B) lacks declared use b")
 	}
 	for _, id := range detached {
-		if info, ok := typeInfo(withTypes, complexRef(id)); ok {
-			t.Fatalf("TypeInfo(detached %d) = %+v, want no read", id, info)
-		}
-		if _, present, valid := withTypes.AttributeUseSetForType(complexRef(id)); !present || valid {
-			t.Fatalf("AttributeUseSetForType(detached %d) = present %v valid %v, want an invalid complex read", id, present, valid)
-		}
-		if frame, ok := elementFrame(withTypes, complexRef(id), 0); ok {
-			t.Fatalf("ElementFrame(detached %d) = %+v, want no read", id, frame)
+		read := withTypes.program.ComplexTypes[id]
+		if read.contentModel != noContentModel || read.attributeUseSet != noAttributeUseSet || read.textType != NoSimpleType {
+			t.Fatalf("detached complex type %d read = %+v, want no content model, attribute uses or text type", id, read)
 		}
 	}
 }

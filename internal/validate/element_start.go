@@ -85,10 +85,8 @@ func (s *session) startType(rn schema.RuntimeName, attrs []xmlstream.Attr, flags
 }
 
 func (s *session) rootStartType(rn schema.RuntimeName, attrs []xmlstream.Attr, line, col int, start *schemaStart) error {
-	if id, ok := s.rt.GlobalElement(rn); ok {
-		if !s.declareStart(start, id) {
-			return xsderrors.InternalInvariant("global element declaration metadata is invalid", nil)
-		}
+	if id, ok := s.rt.LookupGlobalElement(rn); ok {
+		s.declareStart(start, id)
 		return nil
 	}
 	if i := xsiTypeIndex(attrs); i >= 0 {
@@ -115,9 +113,7 @@ func (s *session) selectRootXSIType(attr *xmlstream.Attr, start *schemaStart) er
 		return s.recoverElementStartAssessment(start, err)
 	}
 	var selected schema.TypeStart
-	if !s.rt.TypeStart(typ, schema.NoElement, &selected) {
-		return xsderrors.InternalInvariant("start type metadata is invalid", nil)
-	}
+	s.rt.TypeStart(typ, schema.NoElement, &selected)
 	*start = rootXSITypeStart(selected)
 	return nil
 }
@@ -152,10 +148,9 @@ func undeclaredSchemaStart(anyType schema.TypeStart) schemaStart {
 }
 
 // declareStart makes start the assessed start of an element governed by
-// declaration element at its declared type. It reports false, leaving start
-// unspecified, when the schema publishes no start for element.
-func (s *session) declareStart(start *schemaStart, element schema.ElementID) bool {
-	declaration, ok := s.rt.ElementStart(element, &start.selected)
+// declaration element at its declared type.
+func (s *session) declareStart(start *schemaStart, element schema.ElementID) {
+	declaration := s.rt.ElementStart(element, &start.selected)
 	start.element = element
 	start.declaration = startDeclaration{
 		present:  true,
@@ -167,7 +162,6 @@ func (s *session) declareStart(start *schemaStart, element schema.ElementID) boo
 	start.mode = elementAssessed
 	start.typeOrigin = selectedTypeDefault
 	start.invalid = false
-	return ok
 }
 
 // rootXSITypeStart returns the start a root xsi:type selects. Root selection
@@ -342,10 +336,12 @@ func (s *session) initialElementAssessment(start *schemaStart) error {
 	// assessed laxly as anyType. A present xsi:type is then resolved against
 	// anyType and assesses the element when it resolves. The type origin is
 	// kept so a root xsi:type is not resolved again.
-	message := unavailableElementTypeMessage(s.rt, start.selected.Type)
+	message, err := unavailableElementTypeMessage(s.rt, start.selected.Type)
+	if err != nil {
+		return err
+	}
 	*start = schemaStart{element: schema.NoElement, selected: s.rt.AnyTypeStart(), mode: elementAssessed, typeOrigin: start.typeOrigin}
-	err := xsderrors.New(xsderrors.CodeValidationElement, message, nil)
-	return s.recoverElementStartAssessment(start, err)
+	return s.recoverElementStartAssessment(start, xsderrors.New(xsderrors.CodeValidationElement, message, nil))
 }
 
 type xsiTypeAssessment struct {
@@ -364,14 +360,15 @@ func (s *session) assessXSIType(start *schemaStart, assessment xsiTypeAssessment
 		if err != nil {
 			return s.recoverXSITypeError(start, assessment.typeInfo, err)
 		}
-		if !s.rt.TypeStart(typ, start.element, &override) {
-			return assessment.typeInfo, true, xsderrors.InternalInvariant("start type metadata is invalid", nil)
-		}
+		s.rt.TypeStart(typ, start.element, &override)
 	}
 	if override.Info.Unavailable {
 		// Like any rejected override, the governing type remains selected.
-		err := xsderrors.New(xsderrors.CodeValidationElement, unavailableElementTypeMessage(s.rt, override.Type), nil)
-		return s.recoverXSITypeError(start, assessment.typeInfo, err)
+		message, err := unavailableElementTypeMessage(s.rt, override.Type)
+		if err != nil {
+			return assessment.typeInfo, true, err
+		}
+		return s.recoverXSITypeError(start, assessment.typeInfo, xsderrors.New(xsderrors.CodeValidationElement, message, nil))
 	}
 	if err := validateXSITypeOverride(s.rt, xsiTypeOverrideInput{
 		declaration:   assessment.declaration,
@@ -435,7 +432,7 @@ func (s *session) fillSchemaFrame(f *frame, start *schemaStart, nilled bool) {
 // and its descendants' diagnostics stay unambiguous without prefixes. Known
 // names and skipped wildcard content keep lexical segments.
 func expandedInstancePath(mode elementMode, rn schema.RuntimeName) xmlPathMode {
-	_, known := rn.QName()
+	_, known := rn.LookupQName()
 	if mode == elementAssessed && !known && rn.Namespace() != "" {
 		return xmlPathExpanded
 	}

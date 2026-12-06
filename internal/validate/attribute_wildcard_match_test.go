@@ -17,27 +17,25 @@ func TestMatchAttributeWildcard(t *testing.T) {
   <xs:element name="local"><xs:complexType><xs:anyAttribute namespace="##local" processContents="strict"/></xs:complexType></xs:element>
 </xs:schema>`)
 	wildcard := func(local string) schema.WildcardID {
-		id, ok := rt.GlobalElement(resolveKnownNameForTest(t, rt, "urn:test", local))
+		id, ok := rt.LookupGlobalElement(resolveKnownNameForTest(t, rt, "urn:test", local))
 		if !ok {
 			t.Fatalf("missing element %s", local)
 		}
 		var start schema.TypeStart
-		if _, ok := rt.ElementStart(id, &start); !ok {
-			t.Fatalf("missing declaration %s", local)
-		}
-		uses, has, valid := rt.AttributeUseSetForType(start.Type)
-		if !has || !valid {
-			t.Fatalf("attribute uses for %s = has %v, valid %v", local, has, valid)
+		rt.ElementStart(id, &start)
+		uses, isComplex := rt.AttributeUses(start.Type)
+		if !isComplex {
+			t.Fatalf("%s has a simple type", local)
 		}
 		return uses.Wildcard()
 	}
-	knownName, ok := rt.ResolveName("urn:test", "known").QName()
+	knownName, ok := rt.ResolveName("urn:test", "known").LookupQName()
 	if !ok {
 		t.Fatal("missing global attribute name")
 	}
-	knownID, found, valid := rt.GlobalAttribute(knownName)
-	if !found || !valid {
-		t.Fatalf("global attribute = found %v, valid %v", found, valid)
+	knownID, found := rt.LookupGlobalAttribute(knownName)
+	if !found {
+		t.Fatal("global attribute is not declared")
 	}
 	missingName := resolveKnownNameForTest(t, rt, "urn:test", "strict")
 	tests := []struct {
@@ -51,10 +49,6 @@ func TestMatchAttributeWildcard(t *testing.T) {
 			name:     "no wildcard",
 			wildcard: schema.NoWildcard,
 			valid:    true,
-		},
-		{
-			name:     "invalid wildcard",
-			wildcard: schema.WildcardID(999),
 		},
 		{
 			name:     "namespace not allowed",

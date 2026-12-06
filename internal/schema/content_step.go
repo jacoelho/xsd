@@ -187,15 +187,13 @@ type compiledParticleRead struct {
 	Kind     particleKind
 }
 
-// contentStartOfModel returns the state that enters the content model
-// modelID and the number of all-group bit words that model needs. It reports false for noContentModel: every complex type validation
-// can start has a content model, so no frame of a complex type is without one.
-func (rt *Schema) contentStartOfModel(modelID contentModelID) (ContentState, int, bool) {
-	if !validContentModelID(modelID, len(rt.program.CompiledModels)) {
-		return ContentState{}, 0, false
-	}
+// contentStartOfModel returns the state that enters the published content
+// model modelID and the number of all-group bit words that model needs. Every
+// complex type validation can start has a content model, so no frame of a
+// complex type is without one.
+func (rt *Schema) contentStartOfModel(modelID contentModelID) (ContentState, int) {
 	model := &rt.program.CompiledModels[modelID]
-	return ContentState{model: modelID, state: model.Start, present: true}, int(model.AllWords), true
+	return ContentState{model: modelID, state: model.Start, present: true}, int(model.AllWords)
 }
 
 // NextContent offers the child in to the content model st is in and returns
@@ -519,10 +517,7 @@ func (rt *Schema) matchPublishedDirectParticle(p compiledParticleRead, in Conten
 }
 
 func (rt *Schema) matchPublishedElementParticle(element ElementID, in ContentInput) contentMatch {
-	name, ok := rt.program.Elements.name(element)
-	if !ok {
-		return invalidContentMatch()
-	}
+	name := rt.program.Elements.name(element)
 	if !in.Name.known {
 		return noContentMatch()
 	}

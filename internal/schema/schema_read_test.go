@@ -2,8 +2,6 @@ package schema
 
 import (
 	"testing"
-
-	"github.com/jacoelho/xsd/internal/value"
 )
 
 func TestGlobalLookupHelpers(t *testing.T) {
@@ -12,26 +10,18 @@ func TestGlobalLookupHelpers(t *testing.T) {
 	_, qnames := runtimeGlobalsFixture(t)
 	attributes := map[QName]AttributeID{qnames["attr"]: 0}
 	types := map[QName]TypeID{qnames["simple"]: simpleRef(0)}
-	derivations := newTypeDerivationReadForTest(
-		t,
-		[]simpleTypeDerivation{testSimpleType(value.Atomic, NoSimpleType)},
-		[]complexTypeMetadata{{Derivation: derivationKindNone}},
-	)
-	if typ, ok := globalTypeByName(types, derivations, qnames["simple"]); !ok || typ != simpleRef(0) {
-		t.Fatalf("GlobalTypeByName() = %v, %v; want simple 0, true", typ, ok)
+	rt := &Schema{program: schemaProgram{GlobalTypes: types, GlobalAttributes: attributes}}
+	if typ, ok := rt.LookupGlobalType(qnames["simple"]); !ok || typ != simpleRef(0) {
+		t.Fatalf("LookupGlobalType() = %v, %v; want simple 0, true", typ, ok)
 	}
-	if typ, ok := globalTypeByName(map[QName]TypeID{qnames["simple"]: complexRef(99)}, derivations, qnames["simple"]); ok || typ != (TypeID{}) {
-		t.Fatalf("GlobalTypeByName(invalid) = %v, %v; want zero, false", typ, ok)
+	if typ, ok := rt.LookupGlobalType(qnames["other"]); ok || typ != (TypeID{}) {
+		t.Fatalf("LookupGlobalType(missing) = %v, %v; want zero, false", typ, ok)
 	}
-	attributeDecls := []AttributeDeclRead{{}}
-	if id, ok, valid := globalAttributeByName(attributes, attributeDecls, qnames["attr"]); !ok || !valid || id != 0 {
-		t.Fatalf("GlobalAttributeByName() = %v, %v, %v; want 0, true, true", id, ok, valid)
+	if id, ok := rt.LookupGlobalAttribute(qnames["attr"]); !ok || id != 0 {
+		t.Fatalf("LookupGlobalAttribute() = %v, %v; want 0, true", id, ok)
 	}
-	if id, ok, valid := globalAttributeByName(attributes, attributeDecls, qnames["other"]); ok || !valid || id != noAttribute {
-		t.Fatalf("GlobalAttributeByName(missing) = %v, %v, %v; want noAttribute, false, true", id, ok, valid)
-	}
-	if id, ok, valid := globalAttributeByName(map[QName]AttributeID{qnames["attr"]: 99}, attributeDecls, qnames["attr"]); ok || valid || id != noAttribute {
-		t.Fatalf("GlobalAttributeByName(invalid) = %v, %v, %v; want noAttribute, false, false", id, ok, valid)
+	if _, ok := rt.LookupGlobalAttribute(qnames["other"]); ok {
+		t.Fatal("LookupGlobalAttribute(missing) found a declaration")
 	}
 	if got, ok := typeNameByID([]simpleType{{Name: qnames["simple"]}}, nil, simpleRef(0)); !ok || got != qnames["simple"] {
 		t.Fatalf("TypeNameByID(simple) = %v, %v; want simple name, true", got, ok)

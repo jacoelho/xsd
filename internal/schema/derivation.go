@@ -348,16 +348,6 @@ func (r typeDerivationRead) AnyTypeID() complexTypeID {
 	return r.index.anyType
 }
 
-// SimpleTypeCount returns the number of simple-type derivation nodes.
-func (r typeDerivationRead) SimpleTypeCount() int {
-	return len(r.index.simpleIn)
-}
-
-// ComplexTypeCount returns the number of complex-type derivation nodes.
-func (r typeDerivationRead) ComplexTypeCount() int {
-	return len(r.index.complexIn)
-}
-
 func deriveTypeMask(
 	rt *schemaBuild,
 	derived, base TypeID,
@@ -515,9 +505,6 @@ func (r typeDerivationRead) derivation(derived, base TypeID) (DerivationMask, bo
 
 func (r typeDerivationRead) complexSimpleDerivation(derived complexTypeID, base SimpleTypeID) (DerivationMask, bool) {
 	index := r.index
-	if !validComplexTypeID(derived, len(index.complexSimpleBase)) {
-		return 0, false
-	}
 	anchor := index.complexSimpleBase[derived]
 	if anchor == NoSimpleType {
 		return 0, false
@@ -533,9 +520,6 @@ func (r typeDerivationRead) simpleDerivation(derived, base SimpleTypeID) (Deriva
 	index := r.index
 	if derived == base {
 		return 0, true
-	}
-	if !validSimpleTypeID(derived, len(index.simpleIn)) || !validSimpleTypeID(base, len(index.simpleIn)) {
-		return 0, false
 	}
 	in := index.simpleIn[derived]
 	if index.simpleIn[base] <= in && in < index.simpleOut[base] {
@@ -555,8 +539,7 @@ func (r typeDerivationRead) simpleDerivation(derived, base SimpleTypeID) (Deriva
 
 func (r typeDerivationRead) complexDerivation(derived, base complexTypeID) (DerivationMask, bool) {
 	index := r.index
-	if !validComplexTypeID(derived, len(index.complexIn)) || !validComplexTypeID(base, len(index.complexIn)) ||
-		index.complexIn[base] > index.complexIn[derived] || index.complexIn[derived] >= index.complexOut[base] {
+	if index.complexIn[base] > index.complexIn[derived] || index.complexIn[derived] >= index.complexOut[base] {
 		return 0, false
 	}
 	var mask DerivationMask
@@ -571,9 +554,6 @@ func (r typeDerivationRead) complexDerivation(derived, base complexTypeID) (Deri
 
 func (r typeDerivationRead) complexAnyTypeDerivation(derived complexTypeID) (DerivationMask, bool) {
 	index := r.index
-	if !validComplexTypeID(derived, len(index.complexIn)) {
-		return 0, false
-	}
 	if derived == index.anyType {
 		return 0, true
 	}

@@ -28,11 +28,11 @@ func TestDecimalAndIntegerCanonicalValuesDiverge(t *testing.T) {
 
 func builtinSimpleTypeID(t *testing.T, rt *schema.Schema, local string) schema.SimpleTypeID {
 	t.Helper()
-	name, ok := rt.ResolveName("http://www.w3.org/2001/XMLSchema", local).QName()
+	name, ok := rt.ResolveName("http://www.w3.org/2001/XMLSchema", local).LookupQName()
 	if !ok {
 		t.Fatalf("built-in type %q is not interned", local)
 	}
-	typ, ok := rt.GlobalType(name)
+	typ, ok := rt.LookupGlobalType(name)
 	if !ok {
 		t.Fatalf("built-in type %q is not published", local)
 	}

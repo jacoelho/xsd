@@ -130,7 +130,7 @@ func (s identitySelection) identityError(ctx startContext, message string) error
 // fieldError returns the diagnostic that field of the constraint of s has
 // problem, located as identityError locates it.
 func (s identitySelection) fieldError(ctx startContext, rt *schema.Schema, field int, problem string) error {
-	constraint, err := identityConstraintName(rt, s.constraint)
+	constraint, err := rt.DiagnosticIdentityName(s.constraint)
 	if err != nil {
 		return err
 	}
@@ -255,11 +255,7 @@ func (s *identityState) startElementScope(ctx startContext, rt *schema.Schema, e
 	if elem == schema.NoElement {
 		return nil
 	}
-	constraints, ok := rt.ElementIdentityConstraints(elem)
-	if !ok {
-		return xsderrors.InternalInvariant("element identity constraint metadata is invalid", nil)
-	}
-	return s.startScope(ctx, constraints, depth, maxScopes)
+	return s.startScope(ctx, rt.ElementIdentityConstraints(elem), depth, maxScopes)
 }
 
 // startSelection starts collecting fields for one matched identity selector
@@ -389,11 +385,7 @@ func (s *identityState) markNillableKeyFields(rt *schema.Schema, matches []ident
 	}
 	for _, match := range matches {
 		sel := &s.selections[match.selection]
-		constraint, ok := rt.IdentityDispatch().Program(sel.constraint)
-		if !ok {
-			return xsderrors.InternalInvariant("identity constraint metadata is invalid", nil)
-		}
-		if constraint.Kind() != schema.IdentityKey {
+		if rt.IdentityDispatch().Program(sel.constraint).Kind() != schema.IdentityKey {
 			continue
 		}
 		field := &s.selectionFields(*sel)[match.field]
@@ -600,7 +592,7 @@ func (s *identityState) publishIdentityKey(ctx startContext, rt *schema.Schema, 
 	table := scope.tables[sel.constraint]
 	prev, stored := table[key]
 	if stored && prev.originDepth == scope.depth {
-		constraint, err := identityConstraintName(rt, sel.constraint)
+		constraint, err := rt.DiagnosticIdentityName(sel.constraint)
 		if err != nil {
 			return err
 		}
@@ -761,7 +753,7 @@ func validateIdentityScopeRefs(rt *schema.Schema, scope *identityScope, paths pa
 // unresolvedReferenceError returns the diagnostic of ref, a keyref value
 // that matches no value of its referenced constraint.
 func unresolvedReferenceError(rt *schema.Schema, ref identityTupleRef, paths pathSource) error {
-	constraint, err := identityConstraintName(rt, ref.refer)
+	constraint, err := rt.DiagnosticIdentityName(ref.refer)
 	if err != nil {
 		return err
 	}

@@ -38,7 +38,7 @@ func TestResolveSymbolsReturnsWhatResolveNameReturns(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			want := rt.ResolveName(test.namespace, test.local)
-			if _, known := want.QName(); known != test.known {
+			if _, known := want.LookupQName(); known != test.known {
 				t.Fatalf("ResolveName(%q, %q) known = %v, want %v", test.namespace, test.local, known, test.known)
 			}
 			namespace, local := symbols.NamespaceSymbol(test.namespace), symbols.LocalSymbol(test.local)
@@ -63,7 +63,7 @@ func TestNamesWithTheLargestAllocatedIDsResolveBySymbol(t *testing.T) {
 		localIndex: map[string]localNameID{"last": largestNameID(t, nextLocalNameID)},
 	}}}
 	want := rt.ResolveName("urn:last", "last")
-	if _, known := want.QName(); !known {
+	if _, known := want.LookupQName(); !known {
 		t.Fatal("ResolveName does not know the name")
 	}
 	var symbols xmlstream.NameSymbols = rt

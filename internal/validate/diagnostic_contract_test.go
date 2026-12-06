@@ -196,6 +196,13 @@ func TestRuntimeLimitsNameConfiguredOptionAndObservedSize(t *testing.T) {
 	}
 }
 
+func TestTypeDiagnosticOfAnUnpublishedTypeIsInternalInvariant(t *testing.T) {
+	t.Parallel()
+
+	_, err := typeDiagnosticLabel(emptySchemaForTest(), schema.TypeID{})
+	requireCode(t, err, xsderrors.CodeInternalInvariant)
+}
+
 func TestElementStartDiagnosticWithoutDeclarationNameIsInternalInvariant(t *testing.T) {
 	t.Parallel()
 

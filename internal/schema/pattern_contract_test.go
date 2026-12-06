@@ -31,11 +31,11 @@ func TestPatternFacetAlternativesIntersectInheritedGroups(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	name, known := compiled.ResolveName("", "Derived").QName()
+	name, known := compiled.ResolveName("", "Derived").LookupQName()
 	if !known {
 		t.Fatal("missing Derived name")
 	}
-	typeID, known := compiled.GlobalType(name)
+	typeID, known := compiled.LookupGlobalType(name)
 	if !known {
 		t.Fatal("missing Derived type")
 	}

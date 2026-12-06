@@ -6,16 +6,16 @@ import (
 	"github.com/jacoelho/xsd/internal/source"
 )
 
-func typeInfo(rt *Schema, typ TypeID) (TypeInfo, bool) {
+func typeInfo(rt *Schema, typ TypeID) TypeInfo {
 	var start TypeStart
-	ok := rt.TypeStart(typ, NoElement, &start)
-	return start.Info, ok
+	rt.TypeStart(typ, NoElement, &start)
+	return start.Info
 }
 
-func elementFrame(rt *Schema, typ TypeID, elem ElementID) (ElementFrameRead, bool) {
+func elementFrame(rt *Schema, typ TypeID, elem ElementID) ElementFrameRead {
 	var start TypeStart
-	ok := rt.TypeStart(typ, elem, &start)
-	return start.Frame, ok
+	rt.TypeStart(typ, elem, &start)
+	return start.Frame
 }
 
 func compileStartSchema(t *testing.T, body string) *Schema {
@@ -30,7 +30,7 @@ func compileStartSchema(t *testing.T, body string) *Schema {
 
 func globalElementID(t *testing.T, rt *Schema, local string) ElementID {
 	t.Helper()
-	id, ok := rt.GlobalElement(rt.ResolveName("", local))
+	id, ok := rt.LookupGlobalElement(rt.ResolveName("", local))
 	if !ok {
 		t.Fatalf("GlobalElement(%q) is missing", local)
 	}
@@ -41,19 +41,14 @@ func globalElementStart(t *testing.T, rt *Schema, local string) (ElementID, Elem
 	t.Helper()
 	id := globalElementID(t, rt, local)
 	var start TypeStart
-	declaration, ok := rt.ElementStart(id, &start)
-	if !ok {
-		t.Fatalf("ElementStart(%q) is missing", local)
-	}
+	declaration := rt.ElementStart(id, &start)
 	return id, declaration, start
 }
 
 func globalTypeStart(t *testing.T, rt *Schema, local string) TypeStart {
 	t.Helper()
 	var start TypeStart
-	if _, ok := rt.ElementStart(globalElementID(t, rt, local), &start); !ok {
-		t.Fatalf("ElementStart(%q) is missing", local)
-	}
+	rt.ElementStart(globalElementID(t, rt, local), &start)
 	return start
 }
 
@@ -86,8 +81,8 @@ func TestElementStartStartsTheDeclaredTypeUnderItsDeclaration(t *testing.T) {
 			t.Errorf("%s starts type %+v, want its declared type %+v", test.local, start.Type, declaration.typ)
 		}
 		var typeStart TypeStart
-		if ok := rt.TypeStart(declaration.typ, id, &typeStart); !ok || typeStart != start {
-			t.Errorf("TypeStart(declared type, %s) = %+v, %v; want %+v", test.local, typeStart, ok, start)
+		if rt.TypeStart(declaration.typ, id, &typeStart); typeStart != start {
+			t.Errorf("TypeStart(declared type, %s) = %+v, want %+v", test.local, typeStart, start)
 		}
 		text := start.Frame.TextContent
 		if text.HasFixedElementValue() != test.fixed || text.HasValueConstraint() != test.constrained {
@@ -113,53 +108,15 @@ func TestTypeStartKeepsTheDeclarationConstraintUnderAnotherType(t *testing.T) {
 	fixedID, freeID := globalElementID(t, rt, "fixed"), globalElementID(t, rt, "free")
 	derived := globalTypeStart(t, rt, "other").Type
 
-	var underFixed, underFree, undeclared, rejected TypeStart
-	if ok := rt.TypeStart(derived, fixedID, &underFixed); !ok || underFixed.Type != derived || !underFixed.Frame.TextContent.HasFixedElementValue() {
-		t.Fatalf("TypeStart(derived, fixed) = %+v, %v; want the derived type with the declaration's fixed constraint", underFixed, ok)
+	var underFixed, underFree, undeclared TypeStart
+	if rt.TypeStart(derived, fixedID, &underFixed); underFixed.Type != derived || !underFixed.Frame.TextContent.HasFixedElementValue() {
+		t.Fatalf("TypeStart(derived, fixed) = %+v; want the derived type with the declaration's fixed constraint", underFixed)
 	}
-	if ok := rt.TypeStart(derived, freeID, &underFree); !ok || underFree.Frame.TextContent.HasValueConstraint() {
-		t.Fatalf("TypeStart(derived, free) = %+v, %v; want no value constraint", underFree, ok)
+	if rt.TypeStart(derived, freeID, &underFree); underFree.Frame.TextContent.HasValueConstraint() {
+		t.Fatalf("TypeStart(derived, free) = %+v; want no value constraint", underFree)
 	}
-	if ok := rt.TypeStart(derived, NoElement, &undeclared); !ok || undeclared != underFree {
-		t.Fatalf("TypeStart(derived, NoElement) = %+v, %v; want %+v", undeclared, ok, underFree)
-	}
-	if rt.TypeStart(derived, ElementID(1<<30), &rejected) {
-		t.Fatal("TypeStart accepted an invalid declaration ID")
-	}
-	if rt.TypeStart(TypeID{}, NoElement, &rejected) {
-		t.Fatal("TypeStart accepted an untyped runtime type")
-	}
-}
-
-func TestTypeStartRefusesAComplexTypeWithoutAContentModel(t *testing.T) {
-	t.Parallel()
-
-	withModel, withoutModel := complexRef(0), complexRef(1)
-	rt := &Schema{program: schemaProgram{
-		AttributeUseSets: []AttributeUseSetRead{{}},
-		ComplexTypes: []complexTypeRead{
-			{contentModel: 0},
-			{contentModel: noContentModel},
-		},
-		CompiledModels: testCompiledModelReads([]compiledModelRead{{Kind: compiledModelEmpty}}),
-		Elements: newElementReadTable([]elementDecl{
-			{Type: withModel},
-			{Type: withoutModel},
-		}, allReachable(2)),
-	}}
-
-	var start TypeStart
-	if !rt.TypeStart(withModel, NoElement, &start) {
-		t.Fatal("TypeStart() refused a complex type with a content model")
-	}
-	if _, ok := rt.ElementStart(0, &start); !ok {
-		t.Fatal("ElementStart() refused a declaration whose complex type has a content model")
-	}
-	if rt.TypeStart(withoutModel, NoElement, &start) {
-		t.Fatal("TypeStart() started a complex type without a content model")
-	}
-	if _, ok := rt.ElementStart(1, &start); ok {
-		t.Fatal("ElementStart() started a declaration whose complex type has no content model")
+	if rt.TypeStart(derived, NoElement, &undeclared); undeclared != underFree {
+		t.Fatalf("TypeStart(derived, NoElement) = %+v; want %+v", undeclared, underFree)
 	}
 }
 
@@ -210,9 +167,7 @@ func TestAnyTypeStartIsTheStartOfAnyTypeUnderNoDeclaration(t *testing.T) {
 
 	rt := compileStartSchema(t, `<xs:element name="root"><xs:complexType><xs:sequence><xs:any processContents="lax"/></xs:sequence></xs:complexType></xs:element>`)
 	var want TypeStart
-	if !rt.TypeStart(complexRef(rt.program.TypeDerivations.AnyTypeID()), NoElement, &want) {
-		t.Fatal("TypeStart(xs:anyType, NoElement) is missing")
-	}
+	rt.TypeStart(complexRef(rt.program.TypeDerivations.AnyTypeID()), NoElement, &want)
 	if got := rt.AnyTypeStart(); got != want {
 		t.Errorf("AnyTypeStart() = %+v, want %+v", got, want)
 	}
