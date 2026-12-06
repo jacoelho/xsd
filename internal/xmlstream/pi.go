@@ -7,7 +7,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/jacoelho/xsd/internal/lex"
-	"github.com/jacoelho/xsd/internal/vocab"
 )
 
 type processingInstructionPosition uint8
@@ -98,8 +97,8 @@ func (p *parser) validatePITarget(position processingInstructionPosition) (bool,
 	if !lex.IsNCNameBytes(p.nameBuf) {
 		return false, errInvalidPITarget
 	}
-	if bytes.EqualFold(p.nameBuf, xmlPITarget) {
-		if position != processingInstructionAtDocumentStart || !bytes.Equal(p.nameBuf, xmlPITarget) {
+	if bytes.EqualFold(p.nameBuf, xmlDeclarationTarget) {
+		if position != processingInstructionAtDocumentStart || !bytes.Equal(p.nameBuf, xmlDeclarationTarget) {
 			return false, fmt.Errorf("xml processing instruction target is reserved")
 		}
 		return true, nil
@@ -107,7 +106,7 @@ func (p *parser) validatePITarget(position processingInstructionPosition) (bool,
 	return false, nil
 }
 
-var xmlPITarget = []byte(vocab.XMLPrefix)
+var xmlDeclarationTarget = []byte("xml")
 
 var errInvalidPITarget = errors.New("invalid processing instruction target")
 

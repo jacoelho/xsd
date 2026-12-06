@@ -9,8 +9,8 @@ import (
 // byteStream tracks line and column positions in bytes, not runes; columns
 // inside multibyte UTF-8 sequences report byte offsets. It is the only owner of
 // logical line positions: a literal CR or CRLF advances one line in every
-// parser mode, while each token mode normalizes its own payload (LF in text,
-// comments, and PIs; a space in attribute values).
+// parser mode, while each token mode normalizes its own payload (LF in
+// character data, a space in attribute values).
 type byteStream struct {
 	// r is nil only while detached. parser.reset rejects a nil reader and
 	// Reader reads from an active parser only, so no read tests it.
