@@ -98,3 +98,31 @@ func TestScopedNamespaceNumbersTheNamespacesInScopeByName(t *testing.T) {
 		}
 	}
 }
+
+func TestXMLPrefixResolvesWithoutABindingWhenDeclared(t *testing.T) {
+	t.Parallel()
+	for _, document := range []string{
+		`<r/>`,
+		`<r xmlns:xml="http://www.w3.org/XML/1998/namespace"/>`,
+	} {
+		var reader Reader
+		if err := reader.Reset(strings.NewReader(document), Config{}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := reader.Next(); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := reader.Start(); err != nil {
+			t.Fatal(err)
+		}
+		if number := reader.ScopedNamespace("xml"); number != 0 {
+			t.Errorf("%s: ScopedNamespace(xml) = %d, want 0", document, number)
+		}
+		if uri, declaration, ok := reader.NamespaceDeclaration("xml"); uri != "http://www.w3.org/XML/1998/namespace" || declaration != 1 || !ok {
+			t.Errorf("%s: NamespaceDeclaration(xml) = %q, %d, %v, want the xml namespace, 1, true", document, uri, declaration, ok)
+		}
+		if uri, symbol, ok := reader.LookupNamespace("xml"); uri != "http://www.w3.org/XML/1998/namespace" || symbol != 0 || !ok {
+			t.Errorf("%s: LookupNamespace(xml) = %q, %d, %v, want the xml namespace, 0, true", document, uri, symbol, ok)
+		}
+	}
+}

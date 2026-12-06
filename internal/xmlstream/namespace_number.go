@@ -11,14 +11,10 @@ import (
 // supplies: an unbound one, xml, or the empty prefix without a default
 // namespace declaration.
 func (s *stack) scopedNamespace(prefix string) uint32 {
-	head := s.defaultHead
-	if prefix != "" {
-		head = s.active[prefix]
+	if _, binding, ok := s.resolvePrefix(prefix); ok && binding.head != 0 {
+		return s.scopedNumber(binding.head)
 	}
-	if head == 0 {
-		return 0
-	}
-	return s.scopedNumber(head)
+	return 0
 }
 
 // scopedNumber returns the scoped number of the binding head, counted from
@@ -122,13 +118,11 @@ func (n *scopedNamespaces) reset() {
 // document order, and those below it follow them in the order first asked
 // for.
 func (s *stack) declaration(prefix string) (uri string, number uint64, ok bool) {
-	head := s.defaultHead
-	if prefix != "" && prefix != vocab.XMLPrefix {
-		if head = s.active[prefix]; head == 0 {
-			return "", 0, false
-		}
+	_, binding, ok := s.resolvePrefix(prefix)
+	if !ok {
+		return "", 0, false
 	}
-	uri, number = s.prefixDeclaration(prefix, head)
+	uri, number = s.prefixDeclaration(prefix, binding.head)
 	return uri, number, true
 }
 

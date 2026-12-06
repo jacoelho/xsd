@@ -424,7 +424,7 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 	},
 	"internal/xmlstream: stack.resolvePrefix": {
 		reads:   map[string]int{"hashes text": 1},
-		callers: []string{"internal/xmlstream: Reader.LookupNamespace", "internal/xmlstream: stack.lookup", "internal/xmlstream: stack.matchClosingName", "internal/xmlstream: stack.resolveElement"},
+		callers: []string{"internal/xmlstream: Reader.LookupNamespace", "internal/xmlstream: stack.declaration", "internal/xmlstream: stack.lookup", "internal/xmlstream: stack.matchClosingName", "internal/xmlstream: stack.resolveElement", "internal/xmlstream: stack.scopedNamespace"},
 		paid:    textPrefix,
 	},
 	"internal/xmlstream: trimSpelling": {
