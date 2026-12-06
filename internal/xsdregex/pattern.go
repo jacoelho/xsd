@@ -209,9 +209,9 @@ type MatchOptions struct {
 // meaningful only when err is nil, which is a limit error otherwise. Equal inputs report equal work. Every
 // matcher pays one unit per input byte before it decodes or grows scratch.
 func (p *Pattern) MatchString(input string, options MatchOptions, scratch *Scratch) (matched bool, work uint64, err error) {
-	budget, err := admitMatch(options, uint64(len(input)))
-	if err != nil {
-		return false, 0, err
+	budget := matchBudget{limit: options.MaxWork}
+	if !budget.admit(uint64(len(input))) {
+		return false, 0, errMatchWorkLimit()
 	}
 	switch p.mode {
 	case modeLiteral:
@@ -230,9 +230,9 @@ func (p *Pattern) MatchString(input string, options MatchOptions, scratch *Scrat
 // scratch, which must not be nil. Callers must validate the byte stream before
 // matching. work has the meaning documented on MatchString.
 func (p *Pattern) MatchBytes(input []byte, options MatchOptions, scratch *Scratch) (matched bool, work uint64, err error) {
-	budget, err := admitMatch(options, uint64(len(input)))
-	if err != nil {
-		return false, 0, err
+	budget := matchBudget{limit: options.MaxWork}
+	if !budget.admit(uint64(len(input))) {
+		return false, 0, errMatchWorkLimit()
 	}
 	switch p.mode {
 	case modeLiteral:
@@ -247,14 +247,12 @@ func (p *Pattern) MatchBytes(input []byte, options MatchOptions, scratch *Scratc
 	return matched, budget.work, err
 }
 
-// admitMatch starts the budget of one match. Zero work admits nothing, and
-// the input bytes are charged before any matcher decodes or grows scratch.
-func admitMatch(options MatchOptions, inputBytes uint64) (matchBudget, error) {
-	budget := matchBudget{limit: options.MaxWork}
-	if options.MaxWork == 0 {
-		return budget, &patternError{kind: errorLimit, offset: -1, what: matchWorkLimitError}
-	}
-	return budget, budget.step(inputBytes)
+// admit charges the input bytes of one match before any matcher decodes or
+// grows scratch, and reports whether the match is admitted. Zero work admits
+// nothing. A refusal is errMatchWorkLimit, which callers build in their
+// refusal branch so the admitted path holds no allocation site.
+func (b *matchBudget) admit(inputBytes uint64) bool {
+	return b.limit != 0 && b.charge(inputBytes)
 }
 
 type matchBudget struct {
@@ -263,9 +261,22 @@ type matchBudget struct {
 }
 
 func (b *matchBudget) step(units uint64) error {
+	if !b.charge(units) {
+		return errMatchWorkLimit()
+	}
+	return nil
+}
+
+func errMatchWorkLimit() error {
+	return &patternError{kind: errorLimit, offset: -1, what: matchWorkLimitError}
+}
+
+// charge adds units to the work and reports whether the work stays within
+// the limit; a refused charge leaves the work unchanged.
+func (b *matchBudget) charge(units uint64) bool {
 	if units > b.limit || b.work > b.limit-units {
-		return &patternError{kind: errorLimit, offset: -1, what: matchWorkLimitError}
+		return false
 	}
 	b.work += units
-	return nil
+	return true
 }
