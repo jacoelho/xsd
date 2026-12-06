@@ -304,6 +304,9 @@ linters:
         - pattern: ^strings\.FieldsSeq$
           pkg: ^strings$
           msg: use lex.XMLFieldsSeq for XML/XSD lexical whitespace
+        - pattern: ^sort\.(Slice|SliceStable|SliceIsSorted)$
+          pkg: ^sort$
+          msg: sort.Slice swaps through internal/reflectlite and the library uses no reflection; use slices.SortFunc
         - pattern: ^filepath\.VolumeName$
           pkg: ^path/filepath$
           msg: Windows is not a target (AGENTS.md Project Contract), so a volume name is always empty

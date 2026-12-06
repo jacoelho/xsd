@@ -8,7 +8,7 @@ import (
 	"go/types"
 	"io/fs"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -99,7 +99,7 @@ func collectXMLStreamPackages(t *testing.T, root string, fset *token.FileSet) []
 			result = append(result, pkg)
 		}
 	}
-	sort.Slice(result, func(i, j int) bool { return result[i].dir < result[j].dir })
+	slices.SortFunc(result, func(a, b *xmlStreamPackage) int { return strings.Compare(a.dir, b.dir) })
 	return result
 }
 
