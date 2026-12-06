@@ -67,7 +67,8 @@ func InternalInvariant(msg string, cause error) error {
 }
 
 // WithLocation attaches missing source location fields to a direct diagnostic.
-// It never unwraps or replaces an aggregate or wrapper.
+// It never unwraps or replaces an aggregate or wrapper. A line below one is
+// unknown and attaches no position; a column below one is stored as zero, unknown.
 func WithLocation(path string, line, column int, err error) error {
 	if isNilDiagnostic(err) {
 		return nil
@@ -84,7 +85,7 @@ func WithLocation(path string, line, column int, err error) error {
 		y.path = path
 	}
 	if y.line == 0 && line > 0 {
-		y.line, y.column = line, column
+		y.line, y.column = line, max(column, 0)
 	}
 	return &y
 }
