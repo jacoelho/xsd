@@ -127,6 +127,16 @@ func (s identitySelection) identityError(ctx startContext, message string) error
 	return locatedValidation(ctx.document.pathStringAtDepth(s.depth), ctx.line, ctx.column, xsderrors.CodeValidationIdentity, message)
 }
 
+// fieldError returns the diagnostic that field of the constraint of s has
+// problem, located as identityError locates it.
+func (s identitySelection) fieldError(ctx startContext, rt *schema.Schema, field int, problem string) error {
+	constraint, err := identityConstraintName(rt, s.constraint)
+	if err != nil {
+		return err
+	}
+	return s.identityError(ctx, identityFieldMessage(constraint, field, problem))
+}
+
 func (s identitySelection) retainedPath(ctx startContext) retainedPath {
 	return ctx.document.retainPathAtDepth(s.depth)
 }
@@ -330,7 +340,7 @@ func (s *identityState) captureFields(ctx startContext, rt *schema.Schema, match
 	}
 	if duplicate.selection >= 0 {
 		sel := s.selections[duplicate.selection]
-		return sel.identityError(ctx, identityFieldMessage(rt, sel.constraint, duplicate.field, msgIdentityMultipleNodes))
+		return sel.fieldError(ctx, rt, duplicate.field, msgIdentityMultipleNodes)
 	}
 	return nil
 }
@@ -404,7 +414,7 @@ func (s *identityState) rejectFieldsWithoutSimpleValue(ctx startContext, rt *sch
 		return err
 	}
 	sel := s.selections[matches[0].selection]
-	return sel.identityError(ctx, identityFieldMessage(rt, sel.constraint, matches[0].field, msgIdentityNoSimpleValue))
+	return sel.fieldError(ctx, rt, matches[0].field, msgIdentityNoSimpleValue)
 }
 
 // invalidateFields prevents selected field nodes from being reclassified as
@@ -481,7 +491,7 @@ func (s *identityState) finishSelectionWithConstraint(
 	}
 	if disposition == identityFieldsAbsent {
 		if kind == schema.IdentityKey {
-			return sel.identityError(ctx, missingKeyFieldMessage(rt, sel.constraint, absent))
+			return sel.fieldError(ctx, rt, absent, msgIdentityAbsentKeyField)
 		}
 		return nil
 	}
@@ -573,7 +583,7 @@ func validateIdentityKeyFields(ctx startContext, rt *schema.Schema, kind schema.
 	}
 	for index, field := range fields {
 		if field.nillable {
-			return sel.identityError(ctx, identityFieldMessage(rt, sel.constraint, index, msgIdentityNillableKey))
+			return sel.fieldError(ctx, rt, index, msgIdentityNillableKey)
 		}
 	}
 	return nil
@@ -590,7 +600,11 @@ func (s *identityState) publishIdentityKey(ctx startContext, rt *schema.Schema, 
 	table := scope.tables[sel.constraint]
 	prev, stored := table[key]
 	if stored && prev.originDepth == scope.depth {
-		return sel.identityError(ctx, identityDuplicateMessage(rt, sel.constraint, ctx.document.retainedPathString(prev.path)))
+		constraint, err := identityConstraintName(rt, sel.constraint)
+		if err != nil {
+			return err
+		}
+		return sel.identityError(ctx, identityDuplicateMessage(constraint, ctx.document.retainedPathString(prev.path)))
 	}
 	// A local row that replaces an inherited one stores no further entry.
 	if !stored {
@@ -737,12 +751,21 @@ func validateIdentityScopeRefs(rt *schema.Schema, scope *identityScope, paths pa
 			}
 		}
 		scope.invalid = true
-		unresolvedErr := locatedValidation(paths.retainedPathString(ref.path), ref.line, ref.col, xsderrors.CodeValidationIdentity, identityReferenceMessage(rt, ref.refer))
-		if reportErr := report(unresolvedErr); reportErr != nil {
-			return reportErr
+		if err := report(unresolvedReferenceError(rt, ref, paths)); err != nil {
+			return err
 		}
 	}
 	return nil
+}
+
+// unresolvedReferenceError returns the diagnostic of ref, a keyref value
+// that matches no value of its referenced constraint.
+func unresolvedReferenceError(rt *schema.Schema, ref identityTupleRef, paths pathSource) error {
+	constraint, err := identityConstraintName(rt, ref.refer)
+	if err != nil {
+		return err
+	}
+	return locatedValidation(paths.retainedPathString(ref.path), ref.line, ref.col, xsderrors.CodeValidationIdentity, identityReferenceMessage(constraint))
 }
 
 func (s *identityState) declaredScopeCount() int {
