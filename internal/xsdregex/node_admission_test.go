@@ -31,7 +31,7 @@ func TestNodeAdmissionConstructorBoundaries(t *testing.T) {
 				if err != nil {
 					t.Fatalf("Compile(%q, MaxNodes=%d) error = %v, want nil", test.source, maxNodes, err)
 				}
-				matched, _, err := pattern.MatchStringWithScratch(test.input, unlimitedWork, new(Scratch))
+				matched, _, err := pattern.MatchString(test.input, unlimitedWork, new(Scratch))
 				if err != nil || !matched {
 					t.Fatalf("MatchString(%q) = %v, %v; want true, nil", test.input, matched, err)
 				}
@@ -102,8 +102,8 @@ func TestNodeAdmissionErrorPrecedence(t *testing.T) {
 			name:   "byte precedes parsing",
 			source: "ab",
 			options: compileLimits{
-				nodes:        1,
-				patternBytes: 1,
+				nodes:       1,
+				sourceBytes: 1,
 			},
 			kind:   errorLimit,
 			what:   "pattern exceeds byte limit",
@@ -130,8 +130,8 @@ func TestNodeAdmissionErrorPrecedence(t *testing.T) {
 			if !errors.As(err, &regexErr) {
 				t.Fatalf("Compile(%q) error = %v, want a pattern error", test.source, err)
 			}
-			if regexErr.Kind != test.kind || string(regexErr.What) != test.what || regexErr.Offset != test.offset {
-				t.Fatalf("Compile(%q) error = (%d, %q, %d), want (%d, %q, %d)", test.source, regexErr.Kind, regexErr.What, regexErr.Offset, test.kind, test.what, test.offset)
+			if regexErr.kind != test.kind || string(regexErr.what) != test.what || regexErr.offset != test.offset {
+				t.Fatalf("Compile(%q) error = (%d, %q, %d), want (%d, %q, %d)", test.source, regexErr.kind, regexErr.what, regexErr.offset, test.kind, test.what, test.offset)
 			}
 		})
 	}
@@ -169,8 +169,8 @@ func TestNodeAdmissionStopsParserAllocation(t *testing.T) {
 // one bound without zeroing the others.
 func (l compileLimits) withDefaults() compileLimits {
 	f := fixedCompileLimits
-	if l.patternBytes == 0 {
-		l.patternBytes = f.patternBytes
+	if l.sourceBytes == 0 {
+		l.sourceBytes = f.sourceBytes
 	}
 	if l.nodes == 0 {
 		l.nodes = f.nodes

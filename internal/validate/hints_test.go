@@ -12,7 +12,7 @@ import (
 func checkHintForTest(t *testing.T, local, value string) error {
 	t.Helper()
 	rt := compileRuntimeForTest(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`)
-	return xsiEvaluationForTest(startContext{}, rt, xml.Name{Space: vocab.XSINamespaceURI, Local: local}, nil, testEval()).checkSchemaLocationHint(value)
+	return xsiEvaluationForTest(identityTestContext("", 0, 0), rt, xml.Name{Space: vocab.XSINamespaceURI, Local: local}, nil, testEval()).checkSchemaLocationHint(value)
 }
 
 func TestSchemaLocationHintsAcceptWellFormedHints(t *testing.T) {
@@ -88,8 +88,8 @@ func TestSchemaLocationHintIsReportedExactlyWhenTheAttributeHasNoIdentityKey(t *
 	for _, local := range []string{vocab.XSIAttrSchemaLocation, vocab.XSIAttrNoNamespaceSchemaLocation} {
 		name := xml.Name{Space: vocab.XSINamespaceURI, Local: local}
 		for _, value := range values {
-			hintErr := xsiEvaluationForTest(startContext{}, rt, name, nil, testEval()).checkSchemaLocationHint(value)
-			identity, identityErr := xsiEvaluationForTest(startContext{}, rt, name, nil, testEval()).identityKey(value)
+			hintErr := xsiEvaluationForTest(identityTestContext("", 0, 0), rt, name, nil, testEval()).checkSchemaLocationHint(value)
+			identity, identityErr := xsiEvaluationForTest(identityTestContext("", 0, 0), rt, name, nil, testEval()).identityKey(value)
 			if identityErr != nil || identity.invalid != (hintErr != nil) {
 				t.Errorf("%s=%q: hint error = %v, identity value invalid = %v, identity error = %v; want the value invalid exactly when the hint is reported, and no identity error", local, value, hintErr, identity.invalid, identityErr)
 			}
@@ -102,20 +102,9 @@ func TestSchemaLocationHintItemsEachGetTheValueWorkBudget(t *testing.T) {
 
 	rt := compileRuntimeForTest(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`)
 	name := xml.Name{Space: vocab.XSINamespaceURI, Local: vocab.XSIAttrSchemaLocation}
-	eval := Limits{InstanceValueWork: 2, InstancePatternWork: defaultMaxInstancePatternWork}.evaluation(testPatternTotal())
-	if err := xsiEvaluationForTest(startContext{}, rt, name, nil, eval).checkSchemaLocationHint("a b c"); err != nil {
+	eval := validationLimits{InstanceValueWork: 2, InstancePatternWork: defaultMaxInstancePatternWork}.evaluation(testPatternTotal())
+	if err := xsiEvaluationForTest(identityTestContext("", 0, 0), rt, name, nil, eval).checkSchemaLocationHint("a b c"); err != nil {
 		t.Fatalf("three one-byte items under a two-unit budget: %v", err)
 	}
-	expectXSDCode(t, xsiEvaluationForTest(startContext{}, rt, name, nil, eval).checkSchemaLocationHint("a bc"), xsderrors.CodeValidationLimit)
-}
-
-func expectXSDMessage(t *testing.T, err error, message string) {
-	t.Helper()
-	var x *xsderrors.Error
-	if !errors.As(err, &x) {
-		t.Fatalf("error = %v, want *xsderrors.Error", err)
-	}
-	if x.Message() != message {
-		t.Fatalf("error message = %q, want %q", x.Message(), message)
-	}
+	expectXSDCode(t, xsiEvaluationForTest(identityTestContext("", 0, 0), rt, name, nil, eval).checkSchemaLocationHint("a bc"), xsderrors.CodeValidationLimit)
 }

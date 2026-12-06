@@ -507,6 +507,8 @@ func simpleTypeFixture() fixture {
 			requiredAttribute("no value", facetCode, "maxLength missing value").at(facet).dropping("value"),
 			textInside(facet, "maxLength"),
 			childViolation("facet repeated", facetCode, "duplicate maxLength facet").at(facet).after(func() *node { return xs("maxLength", `value="6"`) }),
+			childViolation("lower bounds of both kinds", facetCode, "minInclusive and minExclusive cannot both be specified").at(facet).renamed("xs:minExclusive").after(func() *node { return xs("minInclusive", `value="1"`) }),
+			childViolation("upper bounds of both kinds", facetCode, "maxInclusive and maxExclusive cannot both be specified").at(facet).renamed("xs:maxExclusive").after(func() *node { return xs("maxInclusive", `value="1"`) }),
 			attributeViolation("value is no length", facetCode, `invalid maxLength facet "-1"`).at(facet).setting(`value="-1"`),
 			attributeViolation("value above uint32", xsderrors.CodeSchemaLimit, "maxLength facet exceeds uint32 limit").at(facet).setting(`value="4294967296"`),
 			compileViolation("facet the base type does not admit", facetCode, "is not allowed").at(facet).renamed("xs:totalDigits"),
@@ -608,6 +610,8 @@ func simpleContentFixture() fixture {
 			invalidBoolean(facet, "fixed"),
 			requiredAttribute("facet has no value", facetCode, "maxLength missing value").at(facet).dropping("value"),
 			childViolation("facet repeated", facetCode, "duplicate maxLength facet").at(facet).after(func() *node { return xs("maxLength", `value="6"`) }),
+			childViolation("lower bounds of both kinds", facetCode, "minInclusive and minExclusive cannot both be specified").at(facet).renamed("xs:minExclusive").after(func() *node { return xs("minInclusive", `value="1"`) }),
+			childViolation("upper bounds of both kinds", facetCode, "maxInclusive and maxExclusive cannot both be specified").at(facet).renamed("xs:maxExclusive").after(func() *node { return xs("maxInclusive", `value="1"`) }),
 			attributeViolation("value is no length", facetCode, `invalid maxLength facet "x"`).at(facet).setting(`value="x"`),
 		},
 	}
@@ -871,7 +875,8 @@ func annotationFixture() fixture {
 			childViolation("foreign element in an annotation", contentModel, `foreign element "x" is not allowed in schema grammar`).at(payload).renamed("f:x"),
 			unknownAttribute(payload, "documentation"),
 			attributeViolation("source is no anyURI", invalidAttribute, `invalid "source"`).at(payload).setting(`source="%zz"`),
-			attributeViolation("xml:lang is no language", invalidAttribute, "invalid xml:lang on xs:documentation").at(payload).setting(`xml:lang="1 2"`),
+			attributeViolation("xml:lang is no language", invalidAttribute, `invalid xml:lang "1 2"`).at(payload).setting(`xml:lang="1 2"`),
+			attributeViolation("xml:space is neither default nor preserve", invalidAttribute, `invalid xml:space "maybe"`).at(key).setting(`xml:space="maybe"`),
 		},
 	}
 }

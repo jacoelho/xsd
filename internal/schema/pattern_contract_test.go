@@ -19,7 +19,7 @@ func TestPatternFacetAlternativesIntersectInheritedGroups(t *testing.T) {
     <xs:pattern value="[a-z]{2}|[0-9]+"/>
   </xs:restriction></xs:simpleType>
 </xs:schema>`
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,11 +31,11 @@ func TestPatternFacetAlternativesIntersectInheritedGroups(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	name, known := compiled.ResolveName("", "Derived").QName()
+	name, known := compiled.ResolveName("", "Derived").LookupQName()
 	if !known {
 		t.Fatal("missing Derived name")
 	}
-	typeID, known := compiled.GlobalType(name)
+	typeID, known := compiled.LookupGlobalType(name)
 	if !known {
 		t.Fatal("missing Derived type")
 	}
@@ -55,7 +55,7 @@ func TestPatternFacetAlternativesIntersectInheritedGroups(t *testing.T) {
 }
 
 func TestPatternSyntaxErrorPreservesSourceLocation(t *testing.T) {
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,12 +1,12 @@
 package schema
 
 import (
-	"github.com/jacoelho/xsd/internal/diagnostictext"
-	"github.com/jacoelho/xsd/internal/lex"
-	"github.com/jacoelho/xsd/internal/value"
-	"github.com/jacoelho/xsd/internal/xsdregex"
+	"strconv"
 
+	"github.com/jacoelho/xsd/internal/diagnostictext"
+	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/vocab"
+	"github.com/jacoelho/xsd/internal/xsdregex"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -53,24 +53,42 @@ type facetValue struct {
 // compiled with it. A pattern is admitted through patterns, under the limits
 // schemaPatterns documents.
 func admitFacetValue(element, lexical string, patterns *schemaPatterns) (facetValue, error) {
-	switch element {
-	case vocab.XSDFacetPattern:
+	switch {
+	case element == vocab.XSDFacetPattern:
 		pattern, err := patterns.admit(lexical)
 		return facetValue{pattern: pattern}, err
-	case vocab.XSDFacetLength, vocab.XSDFacetMinLength, vocab.XSDFacetMaxLength, vocab.XSDFacetTotalDigits, vocab.XSDFacetFractionDigits:
+	case isSizeFacet(element):
 		size, err := parseSizeFacetValue(element, lexical)
 		return facetValue{size: size}, err
-	case vocab.XSDFacetWhiteSpace:
+	case element == vocab.XSDFacetWhiteSpace:
 		mode, err := parseWhitespaceFacetValue(lexical)
 		return facetValue{whitespace: mode}, err
 	}
 	return facetValue{}, nil
 }
 
+// facetValueCollapses reports whether the value of the facet element local
+// has a type that collapses white space: the size facets, whose value is a
+// nonNegativeInteger, and xs:whiteSpace. The value of every other facet is
+// read under the white-space facet of the type it restricts.
+func facetValueCollapses(local string) bool {
+	return isSizeFacet(local) || local == vocab.XSDFacetWhiteSpace
+}
+
+// isSizeFacet reports whether local names a facet whose value is a
+// nonNegativeInteger size.
+func isSizeFacet(local string) bool {
+	switch local {
+	case vocab.XSDFacetLength, vocab.XSDFacetMinLength, vocab.XSDFacetMaxLength, vocab.XSDFacetTotalDigits, vocab.XSDFacetFractionDigits:
+		return true
+	default:
+		return false
+	}
+}
+
 // parseWhitespaceFacetValue parses an xs:whiteSpace facet value. Loosening the
 // base whiteSpace is rejected by value.Builder during derivation.
 func parseWhitespaceFacetValue(lexical string) (value.WhitespaceMode, error) {
-	lexical = lex.CollapseXMLWhitespace(lexical)
 	var mode value.WhitespaceMode
 	switch lexical {
 	case vocab.XSDWhitespacePreserve:
@@ -114,4 +132,85 @@ func facetMaskForLocal(local string) (value.FacetMask, bool) {
 	default:
 		return 0, false
 	}
+}
+
+const maxUint32Value = uint64(^uint32(0))
+
+// facetLabel renders a facet name for diagnostics. Recognised facet names are
+// vocabulary constants; anything else is schema text and is quoted.
+func facetLabel(name string) string {
+	if _, ok := facetMaskForLocal(name); ok {
+		return name
+	}
+	return diagnostictext.Quote(name)
+}
+
+// parseSizeFacetValue parses length/minLength/maxLength/totalDigits/
+// fractionDigits facet values.
+func parseSizeFacetValue(name, lexical string) (uint32, error) {
+	size, err := parseSchemaNonNegativeInteger(lexical)
+	if err != nil {
+		return 0, xsderrors.New(xsderrors.CodeSchemaFacet, "invalid "+facetLabel(name)+" facet "+diagnostictext.Quote(lexical), nil)
+	}
+	if name == vocab.XSDFacetTotalDigits && size == 0 {
+		return 0, xsderrors.New(xsderrors.CodeSchemaFacet, "totalDigits must be positive", nil)
+	}
+	if size > maxUint32Value {
+		return 0, xsderrors.New(xsderrors.CodeSchemaLimit, facetLabel(name)+" facet exceeds uint32 limit", nil)
+	}
+	return uint32(size), nil
+}
+
+// parseSchemaNonNegativeInteger is exact through uint32. Larger results signal
+// overflow; every remaining byte is still checked for valid integer syntax.
+func parseSchemaNonNegativeInteger(lexical string) (uint64, error) {
+	start, negative, err := parseNonNegativeIntegerSign(lexical)
+	if err != nil {
+		return 0, err
+	}
+	if start == len(lexical) {
+		return 0, strconv.ErrSyntax
+	}
+	digitStart := skipSchemaLeadingZeros(lexical, start, len(lexical))
+	if negative && digitStart != len(lexical) {
+		return 0, strconv.ErrSyntax
+	}
+	if digitStart == len(lexical) {
+		return 0, nil
+	}
+	return parseNonNegativeIntegerDigits(lexical, digitStart)
+}
+
+func parseNonNegativeIntegerSign(lexical string) (int, bool, error) {
+	if lexical == "" {
+		return 0, false, strconv.ErrSyntax
+	}
+	if lexical[0] == '+' {
+		return 1, false, nil
+	}
+	if lexical[0] == '-' {
+		return 1, true, nil
+	}
+	return 0, false, nil
+}
+
+func parseNonNegativeIntegerDigits(lexical string, start int) (uint64, error) {
+	var n uint64
+	for i := start; i < len(lexical); i++ {
+		b := lexical[i]
+		if b < '0' || b > '9' {
+			return 0, strconv.ErrSyntax
+		}
+		if n <= maxUint32Value {
+			n = n*10 + uint64(b-'0')
+		}
+	}
+	return n, nil
+}
+
+func skipSchemaLeadingZeros(s string, start, end int) int {
+	for start < end && s[start] == '0' {
+		start++
+	}
+	return start
 }

@@ -107,7 +107,7 @@ func TestAttributeWildcardBuilderIntersectsGroupWithDeclaredProcess(t *testing.T
 
 func newAttributeWildcardCompiler(t *testing.T) *compiler {
 	t.Helper()
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -41,16 +41,6 @@ func TestCheckComplexTypeFinalAllows(t *testing.T) {
 	}
 }
 
-func TestCheckSimpleBaseComplexExtensionFinalAllows(t *testing.T) {
-	t.Parallel()
-
-	if err := checkSimpleBaseComplexExtensionFinalAllows(0); err != nil {
-		t.Fatalf("CheckSimpleBaseComplexExtensionFinalAllows(allowed) error = %v", err)
-	}
-	err := checkSimpleBaseComplexExtensionFinalAllows(DerivationExtension)
-	expectCompileDiagnostic(t, err, xsderrors.CodeSchemaReference, "base simple type final blocks extension")
-}
-
 func TestCheckComplexContentRestrictionBase(t *testing.T) {
 	t.Parallel()
 
@@ -69,13 +59,6 @@ func TestCheckSimpleContentSimpleBase(t *testing.T) {
 	}
 	err := checkSimpleContentSimpleBase(derivationKindRestriction)
 	expectCompileDiagnostic(t, err, xsderrors.CodeSchemaContentModel, "simpleContent restriction base must be complex type")
-}
-
-func TestSimpleContentComplexBaseMissingError(t *testing.T) {
-	t.Parallel()
-
-	err := simpleContentComplexBaseMissingError()
-	expectCompileDiagnostic(t, err, xsderrors.CodeSchemaReference, "simpleContent base must be simple or simple-content complex type")
 }
 
 func TestCheckSimpleContentDerivationBase(t *testing.T) {
@@ -108,14 +91,4 @@ func TestCheckSimpleContentRestrictionTextType(t *testing.T) {
 	}
 	err := checkSimpleContentRestrictionTextType(&c.rt, booleanType, stringType, unboundedTypeDerivationWork)
 	expectCompileDiagnostic(t, err, xsderrors.CodeSchemaContentModel, "simpleContent restriction type is not derived from base")
-}
-
-func TestCheckComplexContentMixedDerivationBase(t *testing.T) {
-	t.Parallel()
-
-	if err := checkComplexContentMixedDerivationBase(complexTypeMetadata{ContentKind: contentMixed}, derivationKindExtension, contentMixed); err != nil {
-		t.Fatalf("CheckComplexContentMixedDerivationBase(mixed base) error = %v", err)
-	}
-	err := checkComplexContentMixedDerivationBase(complexTypeMetadata{ContentKind: contentElementOnly}, derivationKindRestriction, contentMixed)
-	expectCompileDiagnostic(t, err, xsderrors.CodeSchemaContentModel, "complexContent mixed derivation requires mixed base")
 }

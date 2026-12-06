@@ -1441,7 +1441,11 @@ func TestInvalidOccurrenceIsSchemaCompileError(t *testing.T) {
 }
 
 func TestCompileOptionsNameAndOccurrenceLimits(t *testing.T) {
-	_, err := schema.Compile(schema.Options{MaxSchemaNames: 1}, []source.Source{source.Bytes("schema.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"/></xs:schema>`))})
+	least, err := schema.BuiltinNameCountForTest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = schema.Compile(schema.Options{MaxSchemaNames: least}, []source.Source{source.Bytes("schema.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root"/></xs:schema>`))})
 	expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 
 	xsdText := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r"><xs:complexType><xs:sequence><xs:element name="a" maxOccurs="11"/></xs:sequence></xs:complexType></xs:element></xs:schema>`
@@ -1479,6 +1483,25 @@ func TestCompileOptionsNameAndOccurrenceLimits(t *testing.T) {
 	}
 	_, err = schema.Compile(schema.Options{MaxContentModelAnalysisSteps: 4}, []source.Source{source.Bytes("schema.xsd", []byte(sharedModels))})
 	expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
+}
+
+func TestContentModelStateLimitIgnoresBranchOrder(t *testing.T) {
+	var elements strings.Builder
+	for i := range 40 {
+		elements.WriteString(`<xs:element name="e` + strconv.Itoa(i) + `"/>`)
+	}
+	group := `<xs:sequence><xs:element name="x"/><xs:element name="y"/></xs:sequence>`
+	for name, branches := range map[string]string{
+		"elements first": elements.String() + group,
+		"group first":    group + elements.String(),
+	} {
+		t.Run(name, func(t *testing.T) {
+			doc := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r"><xs:complexType><xs:choice>` + branches + `</xs:choice></xs:complexType></xs:element></xs:schema>`
+			if _, err := schema.Compile(schema.Options{MaxContentModelStates: 16}, []source.Source{source.Bytes("schema.xsd", []byte(doc))}); err != nil {
+				t.Fatalf("Compile() error = %v", err)
+			}
+		})
+	}
 }
 
 func TestNestedChoiceModelGroup(t *testing.T) {
@@ -2200,7 +2223,7 @@ func TestAttributeWildcardUnionMustBeExpressible(t *testing.T) {
   </xs:complexType>
 </xs:schema>`))})
 
-	expectCode(t, err, xsderrors.CodeSchemaContentModel)
+	expectCode(t, err, xsderrors.CodeSchemaInvalidAttribute)
 }
 
 func wideChoiceSchema(width int, extraParticles string) string {

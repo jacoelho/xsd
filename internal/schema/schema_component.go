@@ -70,19 +70,19 @@ func addSchemaComponent[T any](names *nameTable, components map[QName]T, name QN
 }
 
 // schemaComponentCycleError reports recursive compilation of the type
-// definition component, a diagnostic label such as `simple type "T"`.
-func schemaComponentCycleError(component string) error {
-	return xsderrors.New(xsderrors.CodeSchemaReference, "cyclic "+component, nil)
+// definition component, a diagnostic label such as `simple type "T"`,
+// located at definition, the component the cycle re-entered. A definition
+// cycle is a property of a definition (ct-props-correct.3,
+// st-props-correct.2), so it is located there and never at a reference.
+func schemaComponentCycleError(definition schemaComponent, component string) error {
+	return withSchemaCompileLocation(definition.sourceNode(), xsderrors.New(xsderrors.CodeSchemaReference, "cyclic "+component, nil))
 }
 
 // schemaComponentRecursionError reports a recursive reference to one named
-// schema component.
-func schemaComponentRecursionError(kind schemaComponentKind, label string) error {
-	msg := "recursive " + kind.missingLabel()
-	if label == "" {
-		return xsderrors.New(xsderrors.CodeSchemaReference, msg, nil)
-	}
-	return xsderrors.New(xsderrors.CodeSchemaReference, msg+" "+label, nil)
+// schema component, located at definition, the group the cycle re-entered
+// (mg-props-correct.2, ag-props-correct.3).
+func schemaComponentRecursionError(definition schemaComponent, kind schemaComponentKind, label string) error {
+	return withSchemaCompileLocation(definition.sourceNode(), xsderrors.New(xsderrors.CodeSchemaReference, "recursive "+kind.missingLabel()+" "+label, nil))
 }
 
 // schemaComponentMissingError reports an unknown named schema component.

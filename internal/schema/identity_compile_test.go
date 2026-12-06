@@ -36,7 +36,7 @@ func TestIdentityConstraintKindForLocal(t *testing.T) {
 
 func identityDeclarationFixture(t *testing.T) *compiler {
 	t.Helper()
-	names, err := newRuntimeNameTable(0)
+	names, err := newRuntimeNameTable()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +198,7 @@ func TestValidateIdentityReferences(t *testing.T) {
 func TestDeclaringAnIdentityConstraintTwiceInOneContextIsAnInternalInvariant(t *testing.T) {
 	t.Parallel()
 
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -237,7 +237,7 @@ func TestAChameleonIdentityConstraintPublishesTheSamePathsInEveryNamespaceItComp
 		data := []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="` + target + `"><xs:include schemaLocation="common.xsd"/></xs:schema>`)
 		return source.Bytes(name, data).WithResolver(resolver)
 	}
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -308,10 +308,7 @@ func TestAChameleonIdentityConstraintPublishesTheSamePathsInEveryNamespaceItComp
 		t.Fatalf("compiled paths after publication = %+v and %+v, want %+v and %+v", selector, field, wantSelector, wantFields)
 	}
 	for i, target := range []string{"urn:a", "urn:b"} {
-		program, ok := published.IdentityDispatch().Program(ids[i])
-		if !ok {
-			t.Fatalf("{%s}k has no published identity program", target)
-		}
+		program := published.IdentityDispatch().Program(ids[i])
 		if len(program.selectors) != len(wantSelector) {
 			t.Fatalf("{%s}k publishes %d selector paths, want %d", target, len(program.selectors), len(wantSelector))
 		}

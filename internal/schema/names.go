@@ -2,12 +2,39 @@ package schema
 
 import (
 	"cmp"
-	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/jacoelho/xsd/internal/diagnostictext"
 	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
+)
+
+// namespaceID indexes a namespace URI in a runtime name table.
+type namespaceID uint32
+
+// localNameID indexes a local name in a runtime name table.
+type localNameID uint32
+
+// QName identifies an expanded XML name through runtime name-table IDs.
+type QName struct {
+	namespace namespaceID
+	local     localNameID
+}
+
+// noQName returns the absent QName: the sentinel of runtime identity paths and
+// the name of an anonymous type, which interns no name.
+func noQName() QName {
+	return QName{namespace: noNamespace, local: noLocalName}
+}
+
+const (
+	// emptyNamespaceID is the name-table ID for the empty namespace URI.
+	emptyNamespaceID namespaceID = 0
+	// noNamespace is the absent namespace sentinel.
+	noNamespace = namespaceID(invalidID)
+	// noLocalName is the absent local-name sentinel.
+	noLocalName = localNameID(invalidID)
 )
 
 var (
@@ -90,36 +117,21 @@ type nameReadView struct {
 }
 
 // publishedNamespace is a namespace name of a published schema and its rank,
-// the position of the name among the names of the schema in the order of
-// compareNamespaceURI. A diagnostic orders namespaces by rank and so reads
-// no name.
+// the position of the name among the names of the schema in text order. A
+// diagnostic orders namespaces by rank and so reads no name.
 type publishedNamespace struct {
 	name string
 	rank uint32
-	// id is the ID of the namespace, the index of its entry.
-	// newNameReadView finds the entry by it after ordering the entries by
-	// name.
-	id namespaceID
 }
 
 // newNameReadView returns the read view of names. It shares the indexes of
 // names, which must not intern another name afterwards, and copies the
 // namespace list to drop the capacity interning grew it with.
 func newNameReadView(names *nameTable) nameReadView {
+	ranks := names.namespaceRanks()
 	namespaces := make([]publishedNamespace, len(names.namespaces))
 	for id, name := range names.namespaces {
-		namespaces[id] = publishedNamespace{name: name, id: namespaceID(id)}
-	}
-	slices.SortFunc(namespaces, func(a, b publishedNamespace) int {
-		return compareNamespaceURI(a.name, b.name)
-	})
-	for rank := range namespaces {
-		namespaces[rank].rank = uint32(rank)
-	}
-	for at := range namespaces {
-		for id := namespaces[at].id; int(id) != at; id = namespaces[at].id {
-			namespaces[at], namespaces[id] = namespaces[id], namespaces[at]
-		}
+		namespaces[id] = publishedNamespace{name: name, rank: ranks[id]}
 	}
 	return nameReadView{
 		nsIndex:    names.nsIndex,
@@ -128,8 +140,8 @@ func newNameReadView(names *nameTable) nameReadView {
 	}
 }
 
-// compareNamespaces orders namespaces a and b as compareNamespaceURI orders
-// their names, by rank.
+// compareNamespaces orders namespaces a and b in the text order of their
+// names, by rank.
 func (v nameReadView) compareNamespaces(a, b namespaceID) int {
 	return cmp.Compare(v.namespaces[a].rank, v.namespaces[b].rank)
 }
@@ -163,40 +175,25 @@ var requiredRuntimeNamespaces = []string{
 var requiredRuntimeNames = builtinXSIAttributeNames()
 
 // newRuntimeNameTable returns a runtime name table seeded with required XML
-// Schema namespaces and XSI attribute names.
-func newRuntimeNameTable(maxNames int) (nameTable, error) {
-	return newBoundedNameTable(
-		maxNames,
-		requiredRuntimeNamespaces,
-		requiredRuntimeNames,
-		len(requiredRuntimeNamespaces),
-		runtimeNameLocalCapacity(),
-	)
-}
-
-func newBoundedNameTable(maxNames int, requiredNamespaces []string, requiredNames []ExpandedName, namespaceCap, localCap int) (nameTable, error) {
-	namespaceCap = max(1, namespaceCap, len(requiredNamespaces))
-	localCap = max(localCap, len(requiredNames))
+// Schema namespaces and XSI attribute names, with room for the local names of
+// the built-in types. The empty namespace takes emptyNamespaceID.
+func newRuntimeNameTable() (nameTable, error) {
+	localCap := len(requiredRuntimeNames) +
+		int(builtinSchemaSimpleTypeCount) +
+		1 // xs:anyType
 	n := nameTable{
-		nsIndex:    make(map[string]namespaceID, namespaceCap),
+		nsIndex:    make(map[string]namespaceID, len(requiredRuntimeNamespaces)),
 		localIndex: make(map[string]localNameID, localCap),
-		namespaces: make([]string, 0, namespaceCap),
+		namespaces: make([]string, 0, len(requiredRuntimeNamespaces)),
 		locals:     make([]string, 0, localCap),
-		maxNames:   maxNames,
 	}
 	interner := newNameInterner(&n)
-	if _, err := interner.InternNamespace(vocab.EmptyNamespaceURI); err != nil {
-		return nameTable{}, err
-	}
-	for _, uri := range requiredNamespaces {
-		if uri == vocab.EmptyNamespaceURI {
-			continue
-		}
+	for _, uri := range requiredRuntimeNamespaces {
 		if _, err := interner.InternNamespace(uri); err != nil {
 			return nameTable{}, err
 		}
 	}
-	for _, name := range requiredNames {
+	for _, name := range requiredRuntimeNames {
 		if _, err := interner.InternQName(name.Namespace, name.Local); err != nil {
 			return nameTable{}, err
 		}
@@ -204,19 +201,14 @@ func newBoundedNameTable(maxNames int, requiredNamespaces []string, requiredName
 	return n, nil
 }
 
-func runtimeNameLocalCapacity() int {
-	return len(requiredRuntimeNames) +
-		int(builtinSchemaSimpleTypeCount) +
-		1 // xs:anyType
-}
-
 // NameCount returns the total number of interned namespace URIs and local names.
 func (n *nameTable) NameCount() int {
 	return len(n.namespaces) + len(n.locals)
 }
 
-// Validate reports whether n is internally consistent and contains required names.
-func (n *nameTable) Validate(requiredNamespaces []string, requiredNames []ExpandedName) error {
+// Validate reports whether n is internally consistent and holds the required
+// runtime namespaces and names.
+func (n *nameTable) Validate() error {
 	if len(n.namespaces) == 0 || n.namespaces[emptyNamespaceID] != vocab.EmptyNamespaceURI {
 		return newBuildDefect("name table must reserve namespace zero for the empty namespace")
 	}
@@ -232,10 +224,10 @@ func (n *nameTable) Validate(requiredNamespaces []string, requiredNames []Expand
 	if err := n.validateLocalIndex(); err != nil {
 		return err
 	}
-	if err := n.validateRequiredNamespaces(requiredNamespaces); err != nil {
+	if err := n.validateRequiredNamespaces(); err != nil {
 		return err
 	}
-	return n.validateRequiredNames(requiredNames)
+	return n.validateRequiredNames()
 }
 
 func (n *nameTable) validateNamespaceIndex() error {
@@ -268,8 +260,8 @@ func (n *nameTable) validateLocalIndex() error {
 	return nil
 }
 
-func (n *nameTable) validateRequiredNamespaces(required []string) error {
-	for _, uri := range required {
+func (n *nameTable) validateRequiredNamespaces() error {
+	for _, uri := range requiredRuntimeNamespaces {
 		id, ok := n.LookupNamespace(uri)
 		if !ok || n.Namespace(id) != uri {
 			return newBuildDefect("name table is missing required namespace")
@@ -278,8 +270,8 @@ func (n *nameTable) validateRequiredNamespaces(required []string) error {
 	return nil
 }
 
-func (n *nameTable) validateRequiredNames(required []ExpandedName) error {
-	for _, name := range required {
+func (n *nameTable) validateRequiredNames() error {
+	for _, name := range requiredRuntimeNames {
 		q, ok := n.LookupQName(name.Namespace, name.Local)
 		if !ok || !n.ValidQName(q) {
 			return newBuildDefect("name table is missing required name")
@@ -398,23 +390,16 @@ func (n nameInterner) own(name string) string {
 // InternNamespace interns uri and returns its namespace ID.
 func (n nameInterner) InternNamespace(uri string) (namespaceID, error) {
 	if err := n.chargeNamespaceLookup(uri); err != nil {
-		return 0, err
+		return noNamespace, err
 	}
 	table := n.table
 	if id, ok := table.nsIndex[uri]; ok {
 		return id, nil
 	}
 	if err := table.checkLimit(1); err != nil {
-		return 0, err
+		return noNamespace, err
 	}
-	id, err := nextNamespaceID(len(table.namespaces))
-	if err != nil {
-		return 0, err
-	}
-	uri = n.own(uri)
-	table.namespaces = append(table.namespaces, uri)
-	table.nsIndex[uri] = id
-	return id, nil
+	return n.addNamespace(uri)
 }
 
 // InternQName interns ns and local and returns the corresponding QName.
@@ -436,14 +421,11 @@ func (n nameInterner) InternQName(ns, local string) (QName, error) {
 		return QName{}, err
 	}
 	if !nsOK {
-		next, err := nextNamespaceID(len(table.namespaces))
+		next, err := n.addNamespace(ns)
 		if err != nil {
 			return QName{}, err
 		}
 		nsID = next
-		ns = n.own(ns)
-		table.namespaces = append(table.namespaces, ns)
-		table.nsIndex[ns] = nsID
 	}
 	if !localOK {
 		next, err := n.addLocal(local)
@@ -473,18 +455,43 @@ func (n nameInterner) InternLocalName(namespace namespaceID, local string) (QNam
 	return QName{namespace: namespace, local: id}, nil
 }
 
+// addNamespace stores a namespace name the table does not hold, after
+// checkLimit admitted it.
+func (n nameInterner) addNamespace(uri string) (namespaceID, error) {
+	table := n.table
+	id, err := nextNamespaceID(len(table.namespaces))
+	if err != nil {
+		return noNamespace, err
+	}
+	uri = n.own(uri)
+	table.namespaces = append(table.namespaces, uri)
+	table.nsIndex[uri] = id
+	return id, nil
+}
+
 // addLocal stores a local name the table does not hold, after checkLimit
 // admitted it.
 func (n nameInterner) addLocal(local string) (localNameID, error) {
 	table := n.table
 	id, err := nextLocalNameID(len(table.locals))
 	if err != nil {
-		return 0, err
+		return noLocalName, err
 	}
 	local = n.own(local)
 	table.locals = append(table.locals, local)
 	table.localIndex[local] = id
 	return id, nil
+}
+
+// limitNames caps the names n holds at maxNames, zero meaning no cap. A
+// positive maxNames below the names n already holds is a schema.option error
+// that names that count, the least admissible value.
+func (n *nameTable) limitNames(maxNames int) error {
+	if held := n.NameCount(); maxNames > 0 && maxNames < held {
+		return xsderrors.New(xsderrors.CodeSchemaOption, optionMaxSchemaNames+" cannot be below "+strconv.Itoa(held)+", the names of the built-in components", nil)
+	}
+	n.maxNames = maxNames
+	return nil
 }
 
 func (n *nameTable) checkLimit(need int) error {
@@ -500,7 +507,7 @@ func (n *nameTable) checkLimit(need int) error {
 func nextNamespaceID(n int) (namespaceID, error) {
 	id, ok := newNameID(n)
 	if !ok {
-		return 0, errNamespaceLimit
+		return noNamespace, errNamespaceLimit
 	}
 	return namespaceID(id), nil
 }
@@ -508,7 +515,7 @@ func nextNamespaceID(n int) (namespaceID, error) {
 func nextLocalNameID(n int) (localNameID, error) {
 	id, ok := newNameID(n)
 	if !ok {
-		return 0, errLocalNameLimit
+		return noLocalName, errLocalNameLimit
 	}
 	return localNameID(id), nil
 }

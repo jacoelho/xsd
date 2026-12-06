@@ -159,7 +159,7 @@ func publishedAttributeFieldPaths(t *testing.T, rt *schema.Schema) []schema.Iden
 	dispatch := rt.IdentityDispatch()
 	attributes := make([]schema.QName, 0, 2)
 	for _, local := range []string{"x", "y"} {
-		name, known := rt.ResolveName("", local).QName()
+		name, known := rt.ResolveName("", local).LookupQName()
 		if !known {
 			t.Fatalf("the schema does not name %q", local)
 		}
@@ -167,11 +167,7 @@ func publishedAttributeFieldPaths(t *testing.T, rt *schema.Schema) []schema.Iden
 	}
 	var paths []schema.IdentityPathProgramRead
 	appendFields := func(fields schema.IdentityFieldDispatchReads) {
-		for index := range fields.Len() {
-			field, ok := fields.At(index)
-			if !ok {
-				t.Fatalf("field %d is missing", index)
-			}
+		for field := range fields.All() {
 			paths = append(paths, field.Path())
 		}
 	}
@@ -188,7 +184,7 @@ func identityAttributeWindowNames(t *testing.T, rt *schema.Schema) []schema.Runt
 	names := make([]schema.RuntimeName, 0, len(locals))
 	for _, local := range locals {
 		name := rt.ResolveName("", local)
-		if _, ok := name.QName(); !ok {
+		if _, ok := name.LookupQName(); !ok {
 			t.Fatalf("ResolveName(%q, %q) is not known to the schema", "", local)
 		}
 		names = append(names, name)

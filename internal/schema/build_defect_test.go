@@ -137,11 +137,6 @@ func TestContentModelStepsReportUnknownKindsAsInternalInvariant(t *testing.T) {
 	t.Parallel()
 	unknown := contentParticle{Kind: particleKind(200), Occurs: occurrence{Min: 1, Max: 1}}
 	for name, err := range map[string]error{
-		"lowering": func() error {
-			work := newWorkBudget(contentModelWorkBudget, 100)
-			model := contentModelNode{Kind: modelSequence}
-			return appendParticle(&work, nil, &model, unknown)
-		}(),
 		"DFA edge": func() error {
 			_, err := dfaTransitionKeyOf(unknown, 0)
 			return err
@@ -153,7 +148,7 @@ func TestContentModelStepsReportUnknownKindsAsInternalInvariant(t *testing.T) {
 		}(),
 		"emptiability of an optional model": func() error {
 			analysis := newContentModelAnalysis(&schemaBuild{}, func(int) error { return nil })
-			_, err := analysis.modelEmptiableValue(contentModelNode{Kind: modelKind(200)})
+			_, err := analysis.modelTermCountRange(contentModelNode{Kind: modelKind(200)})
 			return err
 		}(),
 	} {
@@ -274,7 +269,7 @@ func buildDefectGlobalElement(t *testing.T, rt *schemaBuild, local string) Eleme
 	return rt.GlobalElements[name]
 }
 
-func TestDerivationWalksReportMissingTypesAndCyclesAsBuildDefects(t *testing.T) {
+func TestDerivationWalksReportMissingTypesAndCyclesAsInternalInvariants(t *testing.T) {
 	t.Parallel()
 	complexWalks := map[string]func(rt *schemaBuild, derived complexTypeID) error{
 		"substitution blocks": func(rt *schemaBuild, derived complexTypeID) error {
@@ -316,17 +311,13 @@ func TestDerivationWalksReportMissingTypesAndCyclesAsBuildDefects(t *testing.T) 
 				c, _ := newEmptyComplexTypePublicationCompiler(t, buildDefectSchema)
 				derived, base := buildDefectComplexType(t, &c.rt, "Derived"), buildDefectComplexType(t, &c.rt, "Base")
 				corrupt(&c.rt, derived, base)
-				if err := walk(&c.rt, derived); !isBuildDefect(err) {
-					t.Fatalf("walk error = %v, want a build defect", err)
-				}
+				expectDiagnostic(t, walk(&c.rt, derived), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 			})
 		}
 		t.Run(walkName+"/derived outside the type table", func(t *testing.T) {
 			t.Parallel()
 			c, _ := newEmptyComplexTypePublicationCompiler(t, buildDefectSchema)
-			if err := walk(&c.rt, complexTypeID(outsideTable)); !isBuildDefect(err) {
-				t.Fatalf("walk error = %v, want a build defect", err)
-			}
+			expectDiagnostic(t, walk(&c.rt, complexTypeID(outsideTable)), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 		})
 	}
 	baseWalks := map[string]func(rt *schemaBuild, derived, base complexTypeID) error{
@@ -343,9 +334,7 @@ func TestDerivationWalksReportMissingTypesAndCyclesAsBuildDefects(t *testing.T) 
 		t.Run(walkName+"/walk base outside the type table", func(t *testing.T) {
 			t.Parallel()
 			c, _ := newEmptyComplexTypePublicationCompiler(t, buildDefectSchema)
-			if err := walk(&c.rt, buildDefectComplexType(t, &c.rt, "Derived"), complexTypeID(outsideTable)); !isBuildDefect(err) {
-				t.Fatalf("walk error = %v, want a build defect", err)
-			}
+			expectDiagnostic(t, walk(&c.rt, buildDefectComplexType(t, &c.rt, "Derived"), complexTypeID(outsideTable)), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 		})
 	}
 	t.Run("simple derivation/intact", func(t *testing.T) {
@@ -361,10 +350,30 @@ func TestDerivationWalksReportMissingTypesAndCyclesAsBuildDefects(t *testing.T) 
 		t.Parallel()
 		c, _ := newEmptyComplexTypePublicationCompiler(t, buildDefectSchema)
 		_, _, err := simpleTypeDerivationMaskOf(&c.rt, SimpleTypeID(outsideTable), builtinSimpleTypeIDOf(t, &c.rt, "boolean"), unboundedTypeDerivationWork)
-		if !isBuildDefect(err) {
-			t.Fatalf("walk error = %v, want a build defect", err)
-		}
+		expectDiagnostic(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 	})
+}
+
+func TestComplexRestrictionCheckReportsASimpleBaseAsInternalInvariant(t *testing.T) {
+	t.Parallel()
+	c, _ := newEmptyComplexTypePublicationCompiler(t, buildDefectSchema)
+	derived := buildDefectComplexType(t, &c.rt, "Derived")
+	c.rt.ComplexTypes[derived].Derivation = derivationKindRestriction
+	c.rt.ComplexTypes[derived].Base = simpleRef(buildDefectSimpleType(t, &c.rt, "Code"))
+	expectDiagnostic(t, c.validateComplexRestrictionModel(derived), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
+}
+
+func TestIndexingReportsAnUnnamedTopLevelComponentAsInternalInvariant(t *testing.T) {
+	t.Parallel()
+	for _, local := range []string{vocab.XSDElemNotation, vocab.XSDElemElement} {
+		t.Run(local, func(t *testing.T) {
+			t.Parallel()
+			c, _ := newEmptyComplexTypePublicationCompiler(t, buildDefectSchema)
+			child := &schemaNode{doc: c.plan.documents[0].doc, local: local}
+			err := c.indexTopLevelSchemaDeclaration(&c.plan.documents[0], lexicalAttribute{}, child)
+			expectDiagnostic(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
+		})
+	}
 }
 
 func buildDefectSimpleType(t *testing.T, rt *schemaBuild, local string) SimpleTypeID {

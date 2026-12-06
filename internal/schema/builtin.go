@@ -8,6 +8,10 @@ import (
 const (
 	builtinSchemaLocationTypeID  = value.BuiltinTypeCount
 	builtinSchemaSimpleTypeCount = value.BuiltinTypeCount + 1
+	// builtinSchemaLocationTypeLocal is the local name of the intrinsic
+	// xsi:schemaLocation list type, in the XSI namespace; the leading "$" is
+	// not an NCName character, so no schema type can take it.
+	builtinSchemaLocationTypeLocal = "$schemaLocation"
 )
 
 type builtinAttributeDefinition struct {
@@ -16,8 +20,9 @@ type builtinAttributeDefinition struct {
 }
 
 // builtinXSIAttributes is the only source of XSI attribute declarations:
-// source admission rejects them, and publication requires these four as
-// defined here.
+// compilation rejects a schema attribute declaration in the XSI namespace
+// (validateAttributeDeclName), and publication requires these four as defined
+// here.
 var builtinXSIAttributes = [...]builtinAttributeDefinition{
 	{local: vocab.XSIAttrType, typ: value.BuiltinQName},
 	{local: vocab.XSIAttrNil, typ: value.BuiltinBoolean},

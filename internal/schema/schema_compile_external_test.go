@@ -206,7 +206,37 @@ func TestSchemaCompileErrorsIncludeLocation(t *testing.T) {
     </xs:restriction>
   </xs:simpleType>
 </xs:schema>`, code: xsderrors.CodeSchemaFacet, line: 3, column: 3, messageContains: "whiteSpace"},
-		{name: "simple restriction lower pair precedes upper pair", schema: `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+		{name: "mixed extension of an element-only base is located at its content", schema: `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:complexType name="Base"><xs:sequence><xs:element name="b"/></xs:sequence></xs:complexType>
+  <xs:complexType name="Derived">
+    <xs:complexContent mixed="true">
+      <xs:extension base="Base">
+        <xs:sequence><xs:element name="e"/></xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+</xs:schema>`, code: xsderrors.CodeSchemaContentModel, line: 6, column: 9, messageContains: "requires mixed base"},
+		{name: "element-only extension of a mixed base is located at its content", schema: `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:complexType name="Base" mixed="true"><xs:sequence><xs:element name="b"/></xs:sequence></xs:complexType>
+  <xs:complexType name="Derived">
+    <xs:complexContent>
+      <xs:extension base="Base">
+        <xs:sequence><xs:element name="e"/></xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+</xs:schema>`, code: xsderrors.CodeSchemaContentModel, line: 6, column: 9, messageContains: "cannot drop mixed base content"},
+		{name: "mixed restriction of an element-only base is located at the restriction", schema: `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:complexType name="Base"><xs:sequence><xs:element name="b"/></xs:sequence></xs:complexType>
+  <xs:complexType name="Derived">
+    <xs:complexContent mixed="true">
+      <xs:restriction base="Base">
+        <xs:sequence><xs:element name="b"/></xs:sequence>
+      </xs:restriction>
+    </xs:complexContent>
+  </xs:complexType>
+</xs:schema>`, code: xsderrors.CodeSchemaContentModel, line: 5, column: 7, messageContains: "requires mixed base"},
+		{name: "simple restriction bound pair is located at the facet that completes it", schema: `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="Limited">
     <xs:restriction base="xs:decimal">
       <xs:pattern value="[0-9]+"/>
@@ -216,8 +246,8 @@ func TestSchemaCompileErrorsIncludeLocation(t *testing.T) {
       <xs:minExclusive value="1"/>
     </xs:restriction>
   </xs:simpleType>
-</xs:schema>`, code: xsderrors.CodeSchemaFacet, line: 3, column: 5, messageContains: "minInclusive"},
-		{name: "simple content upper pair uses first facet location", schema: `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+</xs:schema>`, code: xsderrors.CodeSchemaFacet, line: 6, column: 7, messageContains: "maxInclusive and maxExclusive"},
+		{name: "simple content bound pair is located at the facet that completes it", schema: `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:complexType name="Base"><xs:simpleContent><xs:extension base="xs:decimal"/></xs:simpleContent></xs:complexType>
   <xs:complexType name="Limited">
     <xs:simpleContent>
@@ -228,7 +258,7 @@ func TestSchemaCompileErrorsIncludeLocation(t *testing.T) {
       </xs:restriction>
     </xs:simpleContent>
   </xs:complexType>
-</xs:schema>`, code: xsderrors.CodeSchemaFacet, line: 6, column: 9},
+</xs:schema>`, code: xsderrors.CodeSchemaFacet, line: 8, column: 9, messageContains: "maxInclusive and maxExclusive"},
 		{name: "simple restriction late facet keeps child location", schema: `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="Limited">
     <xs:restriction base="xs:decimal">
@@ -403,7 +433,7 @@ func TestSchemaCompileErrorsIncludeLocation(t *testing.T) {
     <xs:simpleContent><xs:extension base="C"/></xs:simpleContent>
   </xs:complexType>
   <xs:element name="r" type="C"/>
-</xs:schema>`, code: xsderrors.CodeSchemaReference, line: 3, column: 23},
+</xs:schema>`, code: xsderrors.CodeSchemaReference, line: 2, column: 3, messageContains: `cyclic complex type "C"`},
 		{name: "simple-content-mutual", schema: `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:f="urn:foreign">
   <xs:complexType name="C">
     <xs:simpleContent><xs:extension base="B"/></xs:simpleContent>
@@ -412,7 +442,7 @@ func TestSchemaCompileErrorsIncludeLocation(t *testing.T) {
     <xs:simpleContent><xs:extension base="C"/></xs:simpleContent>
   </xs:complexType>
   <xs:element name="r" type="C"/>
-</xs:schema>`, code: xsderrors.CodeSchemaReference, line: 3, column: 23},
+</xs:schema>`, code: xsderrors.CodeSchemaReference, line: 5, column: 3, messageContains: `cyclic complex type "B"`},
 		{name: "imported attribute-group wildcard intersection", schema: `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:a="urn:a" xmlns:b="urn:b">
   <xs:import namespace="urn:a"/>
   <xs:import namespace="urn:b"/>
@@ -422,7 +452,7 @@ func TestSchemaCompileErrorsIncludeLocation(t *testing.T) {
       <xs:attributeGroup ref="b:G"/>
     </xs:complexType>
   </xs:element>
-</xs:schema>`, code: xsderrors.CodeSchemaContentModel, line: 7, column: 7, dependencies: []source.Source{source.Bytes("a.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:a">
+</xs:schema>`, code: xsderrors.CodeSchemaInvalidAttribute, line: 7, column: 7, dependencies: []source.Source{source.Bytes("a.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:a">
   <xs:attributeGroup name="G"><xs:anyAttribute namespace="##other" processContents="lax"/></xs:attributeGroup>
 </xs:schema>`)), source.Bytes("b.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:b">
   <xs:attributeGroup name="G"><xs:anyAttribute namespace="##other" processContents="lax"/></xs:attributeGroup>
@@ -442,7 +472,7 @@ func TestSchemaCompileErrorsIncludeLocation(t *testing.T) {
       <xs:anyAttribute namespace="##other" processContents="lax"/>
     </xs:complexType>
   </xs:element>
-</xs:schema>`, code: xsderrors.CodeSchemaContentModel, line: 6, column: 7, dependencies: []source.Source{source.Bytes("a.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:a">
+</xs:schema>`, code: xsderrors.CodeSchemaInvalidAttribute, line: 6, column: 7, dependencies: []source.Source{source.Bytes("a.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:a">
   <xs:attributeGroup name="G"><xs:anyAttribute namespace="##other" processContents="lax"/></xs:attributeGroup>
 </xs:schema>`))}},
 		{name: "deferred completion default", schema: `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
@@ -1306,7 +1336,7 @@ func TestAbsoluteFileReferenceOverridesNonLocalXMLBase(t *testing.T) {
 	if err := os.WriteFile(childPath, []byte(child), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	childURI := (&url.URL{Scheme: "file", Path: filepath.ToSlash(childPath)}).String()
+	childURI := (&url.URL{Scheme: "file", Path: childPath}).String()
 	rootPath := filepath.Join(dir, "root.xsd")
 	root := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xml:base="?version=1"><xs:include schemaLocation="` + childURI + `"/></xs:schema>`
 	if err := os.WriteFile(rootPath, []byte(root), 0o600); err != nil {
@@ -1867,7 +1897,7 @@ func TestFileSourceResolvesFromPathContainingURIDelimiters(t *testing.T) {
 
 func TestIncludeOpensTheLocalFileItsNormalFormNames(t *testing.T) {
 	dir := t.TempDir()
-	dirURI := "file://" + filepath.ToSlash(dir)
+	dirURI := "file://" + dir
 	child := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:simpleType name="included"><xs:restriction base="xs:int"/></xs:simpleType></xs:schema>`
 	if err := os.WriteFile(filepath.Join(dir, "child.xsd"), []byte(child), 0o600); err != nil {
 		t.Fatal(err)
@@ -1904,7 +1934,7 @@ func TestIncludeUnderAnXMLBaseThatIsNoLocalFileOpensTheFileItNamesBesideTheFileU
 	for path, maxInclusive := range map[string]string{
 		"child.xsd": "1", "s/child.xsd": "2", "s/a/child.xsd": "3", "s/%2e%2e/child.xsd": "4", "s/x%2Fy/child.xsd": "5",
 	} {
-		path = filepath.Join(dir, filepath.FromSlash(path))
+		path = filepath.Join(dir, path)
 		child := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:simpleType name="t"><xs:restriction base="xs:int"><xs:maxInclusive value="` + maxInclusive + `"/></xs:restriction></xs:simpleType></xs:schema>`
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			t.Fatal(err)
@@ -3625,7 +3655,7 @@ func TestCompileOptionsSchemaXMLLimits(t *testing.T) {
 }
 
 func TestSchemaParserDoesNotRetainOpaqueAnnotationPayload(t *testing.T) {
-	limits, err := schema.NormalizeOptions(schema.Options{})
+	limits, err := schema.NormalizeOptionsForTest(schema.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -3653,9 +3683,9 @@ func TestCompileOptionsSchemaSourceByteLimit(t *testing.T) {
 }
 
 func TestSchemaNamespaceContextsAreIsolated(t *testing.T) {
-	limits, err := schema.NormalizeOptions(schema.Options{})
+	limits, err := schema.NormalizeOptionsForTest(schema.Options{})
 	if err != nil {
-		t.Fatalf("NormalizeOptions() error = %v", err)
+		t.Fatalf("NormalizeOptionsForTest() error = %v", err)
 	}
 	root, err := schema.ParseSchemaRootForTest([]byte(`
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
@@ -3853,36 +3883,30 @@ func TestPublishedSchemaOwnsValidationStorage(t *testing.T) {
 	aliases.Identities[identityID].Fields[0].Paths[2].Steps[0].Name = headName
 	aliases.Identities[identityID].Fields[0].Paths[3].Steps[0].Name = headName
 
-	if _, ok := published.IdentityDispatch().Program(identityID); !ok {
-		t.Fatal("published identity program is missing")
+	elementBranches := slices.Collect(published.IdentityDispatch().ElementExact(childName).All())
+	if len(elementBranches) != 1 || elementBranches[0].Constraint() != identityID || elementBranches[0].Field() != 0 {
+		t.Fatalf("published element field dispatch for child = %+v; want one branch of field 0", elementBranches)
 	}
-	elementBranches := published.IdentityDispatch().ElementExact(childName)
-	elementBranch, ok := elementBranches.At(0)
-	if !ok || elementBranches.Len() != 1 || elementBranch.Constraint() != identityID || elementBranch.Field() != 0 {
-		t.Fatalf("published element field dispatch for child = %d branches, first %+v; want one branch of field 0", elementBranches.Len(), elementBranch)
-	}
-	elementPath := elementBranch.Path()
+	elementPath := elementBranches[0].Path()
 	if steps := elementPath.StepNamesForTest(); !slices.Equal(steps, []schema.QName{childName}) {
 		t.Fatalf("published element field path steps = %v, want child", steps)
 	}
-	attributeBranches := published.IdentityDispatch().AttributeExact(idName)
-	attributeBranch, ok := attributeBranches.At(1)
-	if !ok || attributeBranches.Len() != 2 || attributeBranch.Constraint() != identityID {
-		t.Fatalf("published exact attribute field dispatch for id = %d branches, want @id and child/@id", attributeBranches.Len())
+	attributeBranches := slices.Collect(published.IdentityDispatch().AttributeExact(idName).All())
+	if len(attributeBranches) != 2 || attributeBranches[1].Constraint() != identityID {
+		t.Fatalf("published exact attribute field dispatch for id = %d branches, want @id and child/@id", len(attributeBranches))
 	}
-	attributePath := attributeBranch.Path()
+	attributePath := attributeBranches[1].Path()
 	if steps := attributePath.StepNamesForTest(); !slices.Equal(steps, []schema.QName{childName}) {
 		t.Fatalf("published exact attribute field path steps = %v, want child", steps)
 	}
 	if published.IdentityDispatch().AttributeExact(codeName).Len() != 0 {
 		t.Fatal("published exact attribute field lost its id attribute test")
 	}
-	wildcardBranches := published.IdentityDispatch().AttributeAny()
-	wildcardBranch, ok := wildcardBranches.At(0)
-	if !ok || wildcardBranches.Len() != 1 || wildcardBranch.Constraint() != identityID {
-		t.Fatalf("published wildcard attribute field dispatch = %d branches, want child/@*", wildcardBranches.Len())
+	wildcardBranches := slices.Collect(published.IdentityDispatch().AttributeAny().All())
+	if len(wildcardBranches) != 1 || wildcardBranches[0].Constraint() != identityID {
+		t.Fatalf("published wildcard attribute field dispatch = %d branches, want child/@*", len(wildcardBranches))
 	}
-	wildcardPath := wildcardBranch.Path()
+	wildcardPath := wildcardBranches[0].Path()
 	if steps := wildcardPath.StepNamesForTest(); !slices.Equal(steps, []schema.QName{childName}) {
 		t.Fatalf("published wildcard attribute field path steps = %v, want child", steps)
 	}
@@ -3945,7 +3969,7 @@ func validationRuntimeForTest(tb testing.TB, rt *schema.Schema) *schema.Schema {
 
 func compiledCompilerRuntime(t *testing.T, xsdText string) *schema.Compiler {
 	t.Helper()
-	limits, err := schema.NormalizeOptions(schema.Options{})
+	limits, err := schema.NormalizeOptionsForTest(schema.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -4076,20 +4100,12 @@ func TestSimpleContentMixedAttributeDoesNotAdmitMixedExtension(t *testing.T) {
 func TestRuntimeElementAccessor(t *testing.T) {
 	engine := mustCompile(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root" type="xs:string"/></xs:schema>`)
 	rt := engineRuntime(t, engine)
-	for _, id := range []schema.ElementID{schema.NoElement, schema.ElementID(1 << 30)} {
-		var start schema.TypeStart
-		if _, ok := rt.ElementStart(id, &start); ok {
-			t.Errorf("ElementStart(%d) resolved, want miss", id)
-		}
-	}
-	root, ok := rt.GlobalElement(rt.ResolveName("", "root"))
+	root, ok := rt.LookupGlobalElement(rt.ResolveName("", "root"))
 	if !ok {
 		t.Fatal("root element is missing")
 	}
 	var start schema.TypeStart
-	if _, ok = rt.ElementStart(root, &start); !ok {
-		t.Fatal("ElementStart(root) did not resolve")
-	}
+	rt.ElementStart(root, &start)
 	if _, simple := start.Type.Simple(); !simple {
 		t.Fatalf("ElementStart(root) starts %+v; want a simple type", start.Type)
 	}
@@ -4168,5 +4184,25 @@ func TestCompileLocatesNameLimitBreachAtIdentityConstraint(t *testing.T) {
 	}
 	if diagnostic.Path() != "schema.xsd" || diagnostic.Line() != 3 || diagnostic.Column() != 5 {
 		t.Fatalf("Compile(MaxSchemaNames=%d) location = %s:%d:%d, want the xs:key start tag at schema.xsd:3:5", fits-1, diagnostic.Path(), diagnostic.Line(), diagnostic.Column())
+	}
+}
+
+func TestSimpleContentBaseThatNamesNoTypeIsAnUnknownType(t *testing.T) {
+	t.Parallel()
+
+	const invalid = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:complexType name="T">
+    <xs:simpleContent>
+      <xs:extension base="nope"/>
+    </xs:simpleContent>
+  </xs:complexType>
+</xs:schema>`
+	_, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("base.xsd", []byte(invalid))})
+	diagnostic, ok := errors.AsType[*xsderrors.Error](err)
+	if !ok || diagnostic.Category() != xsderrors.CategorySchema || diagnostic.Code() != xsderrors.CodeSchemaReference || diagnostic.Message() != `unknown type "nope"` {
+		t.Fatalf("Compile(simpleContent base names no type) = %v; want schema reference error for unknown type nope", err)
+	}
+	if diagnostic.Path() != "base.xsd" || diagnostic.Line() != 4 || diagnostic.Column() != 7 {
+		t.Fatalf("diagnostic location = %s:%d:%d; want base.xsd:4:7", diagnostic.Path(), diagnostic.Line(), diagnostic.Column())
 	}
 }

@@ -48,6 +48,7 @@ func testRawNode(name xml.Name, attrs []testSchemaAttr) *schemaSyntaxNode {
 		panic(err)
 	}
 	return &schemaSyntaxNode{
+		doc:   &schemaDocument{},
 		Name:  name,
 		scope: reader,
 		Attrs: normalized,
@@ -80,7 +81,7 @@ type schemaStartFixture struct {
 
 func parseSchemaStartFixture(t *testing.T, fixture schemaStartFixture) (*schemaDocument, error) {
 	t.Helper()
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,20 +223,18 @@ func TestValidateSchemaTargetNamespace(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name      string
-		hasTarget bool
-		target    string
-		wantMsg   string
+		name    string
+		target  string
+		wantMsg string
 	}{
-		{name: "missing"},
-		{name: "non empty", hasTarget: true, target: "urn:test"},
-		{name: "empty", hasTarget: true, wantMsg: "schema targetNamespace cannot be empty"},
+		{name: "non empty", target: "urn:test"},
+		{name: "empty", wantMsg: "schema targetNamespace cannot be empty"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			err := validateSchemaTargetNamespace(lexicalAttribute{Value: tt.target, Present: tt.hasTarget})
+			err := validateSchemaTargetNamespace(tt.target)
 			if tt.wantMsg == "" {
 				if err != nil {
 					t.Fatalf("ValidateSchemaTargetNamespace() error = %v", err)
@@ -315,7 +314,7 @@ func TestSchemaAnnotationStartAttributes(t *testing.T) {
 		{
 			name: "documentation invalid lang", local: vocab.XSDElemDocumentation,
 			attrs:    []testSchemaAttr{testRawAttr(vocab.XMLNamespaceURI, vocab.XMLAttrLang, " ")},
-			validate: checkElementChildAttributes, wantMsg: "invalid xml:lang on xs:documentation",
+			validate: checkElementChildAttributes, wantMsg: `invalid xml:lang ""`,
 		},
 	}
 	for _, tt := range tests {

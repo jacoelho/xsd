@@ -154,7 +154,7 @@ var attributeGroupDeclarationChildOrder = checkedChildOrder(childOrder{
 			DupMsg: "attributeGroup can contain at most one anyAttribute",
 		},
 	},
-	Label: attributeUseLabel,
+	Label: vocab.XSDElemAttributeGroup,
 })
 var attributeDeclarationChildOrder = checkedChildOrder(childOrder{
 	Rules: []childRule{
@@ -193,12 +193,12 @@ var elementDeclarationChildOrder = checkedChildOrder(childOrder{
 // whose particles are nestedParticle in the schema for schemas: no xs:all.
 // allModelGroupChildOrder is the content of xs:all, whose particles are
 // element declarations only. A model group reference that resolves to xs:all
-// is checked when the content model compiles.
+// is checked when the content model compiles (admitModelGroupRef).
 var (
 	nestedModelGroupChildOrder = checkedChildOrder(childOrder{
 		Rules: []childRule{
 			{Match: matchChildLocal(vocab.XSDElemElement, vocab.XSDElemSequence, vocab.XSDElemChoice, vocab.XSDElemGroup, vocab.XSDElemAny)},
-			{Match: matchChildLocal(vocab.XSDElemAll), ForbiddenMsg: "xs:all cannot be nested in model groups"},
+			{Match: matchChildLocal(vocab.XSDElemAll), ForbiddenMsg: allNestedInModelGroupMessage},
 		},
 		Label: schemaComponentModelGroupLabel,
 	})
@@ -210,6 +210,10 @@ var (
 		Label: schemaComponentModelGroupLabel,
 	})
 )
+
+// allNestedInModelGroupMessage reports an xs:all inside a model group, written
+// there or reached through a group reference (admitModelGroupRef).
+const allNestedInModelGroupMessage = "xs:all cannot be nested in model groups"
 
 var topLevelGroupChildOrder = checkedChildOrder(childOrder{
 	Rules: []childRule{
@@ -380,7 +384,9 @@ func (s *childOrderState) accept(n *schemaSyntaxNode, order *childOrder, parent 
 // acceptFacet records n when it is a facet and rejects a facet the parent
 // already specifies. A restriction step specifies each facet at most once,
 // except pattern and enumeration, whose repetitions form one facet value
-// (src-single-facet-value).
+// (src-single-facet-value), and never both the inclusive and the exclusive
+// bound of one side (the Schema Component Constraints minInclusive and
+// minExclusive, maxInclusive and maxExclusive).
 func (s *childOrderState) acceptFacet(n *schemaSyntaxNode) error {
 	mask, ok := facetMaskForLocal(n.Name.Local)
 	if !ok || mask == value.FacetPattern || mask == value.FacetEnumeration {
@@ -390,6 +396,13 @@ func (s *childOrderState) acceptFacet(n *schemaSyntaxNode) error {
 		return schemaCompileAt(n, xsderrors.CodeSchemaFacet, "duplicate "+facetLabel(n.Name.Local)+" facet")
 	}
 	s.facets |= mask
+	both := func(a, b value.FacetMask) bool { return s.facets&(a|b) == a|b }
+	if both(value.FacetMinInclusive, value.FacetMinExclusive) {
+		return schemaCompileAt(n, xsderrors.CodeSchemaFacet, "minInclusive and minExclusive cannot both be specified")
+	}
+	if both(value.FacetMaxInclusive, value.FacetMaxExclusive) {
+		return schemaCompileAt(n, xsderrors.CodeSchemaFacet, "maxInclusive and maxExclusive cannot both be specified")
+	}
 	return nil
 }
 
@@ -609,7 +622,7 @@ func complexContentDerivationOrder(derivation string) childOrder {
 				DupMsg: derivation + oneAnyAttributeSuffix,
 			},
 		},
-		Label: vocab.XSDElemComplexContent,
+		Label: vocab.XSDElemComplexContent + " " + derivation,
 	})
 }
 
@@ -617,4 +630,55 @@ func matchChildLocal(locals ...string) func(string) bool {
 	return func(local string) bool {
 		return slices.Contains(locals, local)
 	}
+}
+
+type contentDerivationSource struct {
+	node *schemaNode
+	kind derivationKind
+}
+
+// contentDerivationOf selects the extension or restriction child of n, an
+// xs:simpleContent or xs:complexContent whose child order admitted exactly
+// one.
+func contentDerivationOf(n *schemaNode) (contentDerivationSource, error) {
+	for child := range n.xsdChildren() {
+		switch child.local {
+		case vocab.XSDElemExtension:
+			return contentDerivationSource{node: child, kind: derivationKindExtension}, nil
+		case vocab.XSDElemRestriction:
+			return contentDerivationSource{node: child, kind: derivationKindRestriction}, nil
+		}
+	}
+	return contentDerivationSource{}, withSchemaCompileLocation(n, xsderrors.InternalInvariant(n.local+" child order admitted no derivation", nil))
+}
+
+// topLevelGroupModel selects the model group of n, a top-level xs:group,
+// whose child order admitted exactly one.
+func topLevelGroupModel(n *schemaNode) (*schemaNode, error) {
+	for child := range n.xsdChildren() {
+		switch child.local {
+		case vocab.XSDElemSequence, vocab.XSDElemChoice, vocab.XSDElemAll:
+			return child, nil
+		}
+	}
+	return nil, withSchemaCompileLocation(n, xsderrors.InternalInvariant("top-level group child order admitted no model group", nil))
+}
+
+// identityConstraintChildren selects the selector and fields of n, an
+// identity constraint whose child order admitted one selector and at least one
+// field.
+func identityConstraintChildren(n *schemaNode) (identityConstraintSyntax, error) {
+	var syntax identityConstraintSyntax
+	for child := range n.xsdChildren() {
+		switch child.local {
+		case vocab.XSDElemSelector:
+			syntax.selector = child
+		case vocab.XSDElemField:
+			syntax.fields = append(syntax.fields, child)
+		}
+	}
+	if syntax.selector == nil || len(syntax.fields) == 0 {
+		return identityConstraintSyntax{}, withSchemaCompileLocation(n, xsderrors.InternalInvariant("identity constraint child order admitted no selector or field", nil))
+	}
+	return syntax, nil
 }

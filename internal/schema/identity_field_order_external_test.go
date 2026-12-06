@@ -29,7 +29,7 @@ func TestIdentityFieldCandidatesOfANameTestAreOrderedByConstraintFieldAndSteps(t
 		t.Fatalf("publish schema: %v", err)
 	}
 	attribute := func(local string) schema.IdentityFieldDispatchReads {
-		name, known := rt.ResolveName("", local).QName()
+		name, known := rt.ResolveName("", local).LookupQName()
 		if !known {
 			t.Fatalf("the schema does not name %q", local)
 		}
@@ -43,11 +43,7 @@ func TestIdentityFieldCandidatesOfANameTestAreOrderedByConstraintFieldAndSteps(t
 	}
 	fields := attribute("x")
 	var got []candidate
-	for index := range fields.Len() {
-		field, ok := fields.At(index)
-		if !ok {
-			t.Fatalf("candidate %d is missing", index)
-		}
+	for field := range fields.All() {
 		got = append(got, candidate{constraint: field.Constraint(), field: field.Field(), steps: len(field.Path().StepNamesForTest())})
 	}
 	want := []candidate{

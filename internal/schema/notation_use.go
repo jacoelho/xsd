@@ -10,10 +10,11 @@ import (
 // base or an enumeration literal. Constructor edges are admitted independently,
 // so completed list and union types require no repeated descendant walk.
 func checkNotationTypeUse(build *schemaBuild, id SimpleTypeID) error {
-	if !validSimpleTypeID(id, len(build.SimpleTypes)) || !validSimpleTypeID(id, len(build.simpleTypeUnavailable)) {
+	unavailable, ok := build.unavailableSimpleType(id)
+	if !validSimpleTypeID(id, len(build.SimpleTypes)) || !ok {
 		return newBuildDefect("NOTATION use references invalid simple type")
 	}
-	if build.simpleTypeUnavailable[id] {
+	if unavailable {
 		return nil
 	}
 	bare, ok := build.valueBuilder.NotationWithoutEnumeration(id)

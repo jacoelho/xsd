@@ -63,13 +63,13 @@ func TestAttributeFieldsAreAwaitedOnlyWhereAnAttributeFieldPathCanReach(t *testi
 			if err != nil {
 				t.Fatal(err)
 			}
-			wide, ok := rt.GlobalType(mustQNameForTest(t, rt, "wide"))
+			wide, ok := rt.LookupGlobalType(mustQNameForTest(t, rt, "wide"))
 			if !ok {
 				t.Fatal("GlobalType(wide) failed")
 			}
-			set, isComplex, ok := rt.AttributeUseSetForType(wide)
-			if !isComplex || !ok {
-				t.Fatal("AttributeUseSetForType(wide) failed")
+			set, isComplex := rt.AttributeUses(wide)
+			if !isComplex {
+				t.Fatal("AttributeUses(wide) reports a simple type")
 			}
 			if got := set.AbsentValueSlots(true).Len(); got != defaults {
 				t.Fatalf("a field can select %d defaults of the type, want %d", got, defaults)
@@ -77,11 +77,11 @@ func TestAttributeFieldsAreAwaitedOnlyWhereAnAttributeFieldPathCanReach(t *testi
 			evaluation := newIdentityEvaluationForTest(rt)
 			for depth, local := range []string{"root", "group", "item", "leaf"} {
 				name := resolveKnownNameForTest(t, rt, "", local)
-				element, ok := rt.GlobalElement(name)
+				element, ok := rt.LookupGlobalElement(name)
 				if !ok {
 					t.Fatalf("GlobalElement(%s) failed", local)
 				}
-				if err := evaluation.startElement(identityElementStart{Context: identityTestContext("/root", 1, 1), Name: name, Element: element, Mode: elementAssessed}); err != nil {
+				if err := evaluation.startElement(identityElementStart{context: identityTestContext("/root", 1, 1), name: name, element: element, mode: elementAssessed}); err != nil {
 					t.Fatalf("startElement(%s) error = %v", local, err)
 				}
 				if depth == 0 {
@@ -100,7 +100,7 @@ func TestAttributeFieldsAreAwaitedOnlyWhereAnAttributeFieldPathCanReach(t *testi
 
 func mustQNameForTest(t *testing.T, rt *schema.Schema, local string) schema.QName {
 	t.Helper()
-	name, ok := rt.ResolveName("", local).QName()
+	name, ok := rt.ResolveName("", local).LookupQName()
 	if !ok {
 		t.Fatalf("the schema does not know the name %s", local)
 	}

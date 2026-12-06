@@ -66,7 +66,7 @@ func TestResponsesMarshalAsDiscriminatedStates(t *testing.T) {
 		{name: "valid", got: validateResponse{Status: statusValid}, want: `{"status":"valid"}`},
 		{
 			name: "invalid",
-			got:  validationInvalid([]errorOutput{{Message: "bad value"}}),
+			got:  validateResponse{Status: statusInvalid, Errors: []errorOutput{{Message: "bad value"}}},
 			want: `{"status":"invalid","errors":[{"message":"bad value"}]}`,
 		},
 		{
@@ -215,9 +215,9 @@ func TestFormatXMLDataReportsTheFormatterMessage(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			var formatted strings.Builder
-			formatErr := format.XMLWithOptions(&formatted, test.xml, format.Options{MaxOutputBytes: maxFormattedXMLBytes})
+			formatErr := format.XML(&formatted, test.xml, format.Options{MaxOutputBytes: maxFormattedXMLBytes})
 			if formatErr == nil {
-				t.Fatal("format.XMLWithOptions() succeeded")
+				t.Fatal("format.XML() succeeded")
 			}
 			got := formatXMLData(test.xml)
 			want := formatResponse{Status: statusError, Error: formatErr.Error()}
@@ -319,13 +319,6 @@ func TestValidationAdapterClassifiesConclusiveAssessmentCodes(t *testing.T) {
 				t.Fatalf("diagnostics = %+v, want one xml %s diagnostic", response.Errors, test.code)
 			}
 		})
-	}
-}
-
-func TestInvalidResponseRequiresDiagnostics(t *testing.T) {
-	resp := validationInvalid(nil)
-	if resp.Status != statusError || resp.Error == "" || len(resp.Errors) != 0 {
-		t.Fatalf("validationInvalid(nil) = %+v, want infrastructure error", resp)
 	}
 }
 

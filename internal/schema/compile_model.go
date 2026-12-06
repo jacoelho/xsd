@@ -10,14 +10,6 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-func (c *compiler) contentModel(id contentModelID, msg string) (contentModelNode, error) {
-	model, ok := contentModelByID(c.rt.Models, id)
-	if !ok {
-		return contentModelNode{}, xsderrors.InternalInvariant(msg, nil)
-	}
-	return model, nil
-}
-
 // modelUse is what a compiled model group's record is used as.
 type modelUse uint8
 
@@ -44,7 +36,7 @@ func (c *compiler) compileModel(ctx *schemaSetDocument, n *schemaNode, use model
 	if !isGroup || !source.Ref.Lexical.Present {
 		return c.compileCompositor(ctx, n, use, owner)
 	}
-	id, occurs, err := c.compileModelGroupRef(ctx, n, source.Ref.Name, nil)
+	id, occurs, err := c.compileModelGroupRef(ctx, n, source.Ref.Name, modelGroupRefInComplexType)
 	if err != nil || id == noContentModel || use == modelTerm || occurs.IsExactlyOne() {
 		return id, occurs, err
 	}
@@ -126,8 +118,7 @@ func (c *compiler) existingModel(ctx *schemaSetDocument, n *schemaNode, use mode
 		}
 		return done.id, true, nil
 	}
-	err := schemaComponentRecursionError(schemaComponentModelGroup, "")
-	return noContentModel, true, withSchemaCompileLocation(n, err)
+	return noContentModel, true, withSchemaCompileLocation(n, xsderrors.InternalInvariant("model group reentered while it compiles", nil))
 }
 
 func (c *compiler) compileModelValue(ctx *schemaSetDocument, n *schemaNode, m contentModelNode, owner complexTypeID) (contentModelNode, error) {
@@ -144,11 +135,10 @@ func (c *compiler) compileModelValue(ctx *schemaSetDocument, n *schemaNode, m co
 
 // compileModelGroupRef compiles the model group reference n and returns the
 // referenced group's own model with the reference's occurrence, or
-// noContentModel for a zero-occurrence reference. When parent is not nil, n is
-// a child of a model group of that kind, and the referenced group's kind is
-// admitted there before the group compiles, so a misplaced reference is
+// noContentModel for a zero-occurrence reference. The referenced group's kind
+// is admitted at place before the group compiles, so a misplaced reference is
 // reported at its use rather than a defect inside the group.
-func (c *compiler) compileModelGroupRef(ctx *schemaSetDocument, n *schemaNode, ref xml.Name, parent *modelKind) (contentModelID, occurrence, error) {
+func (c *compiler) compileModelGroupRef(ctx *schemaSetDocument, n *schemaNode, ref xml.Name, place modelGroupRefPlace) (contentModelID, occurrence, error) {
 	if nothing, err := modelGroupRefReferencesNothing(n); nothing || err != nil {
 		return noContentModel, occurrence{}, err
 	}
@@ -164,12 +154,11 @@ func (c *compiler) compileModelGroupRef(ctx *schemaSetDocument, n *schemaNode, r
 	if err != nil {
 		return noContentModel, occurrence{}, withSchemaCompileLocation(n, err)
 	}
-	if err = admitModelGroupRef(n, source.kind, parent); err != nil {
+	if err = admitModelGroupRef(n, source.kind, place); err != nil {
 		return noContentModel, occurrence{}, err
 	}
 	if c.compilingModel[nodeKey(source.raw.ctx, source.modelNode)] {
-		err = schemaComponentRecursionError(schemaComponentModelGroup, c.rt.formatName(source.q))
-		return noContentModel, occurrence{}, withSchemaCompileLocation(source.modelNode, err)
+		return noContentModel, occurrence{}, schemaComponentRecursionError(source.raw, schemaComponentModelGroup, c.rt.Names.Format(source.q))
 	}
 	if dependencyErr := c.spendComponentDependency(n); dependencyErr != nil {
 		return noContentModel, occurrence{}, dependencyErr
@@ -189,13 +178,27 @@ func (c *compiler) compileGroupModel(ctx *schemaSetDocument, modelNode *schemaNo
 	return id, err
 }
 
-// admitModelGroupRef admits a group of kind, referenced by n, as a child of a
-// model group of kind parent; a reference with no parent is admitted.
-func admitModelGroupRef(n *schemaNode, kind modelKind, parent *modelKind) error {
-	if parent == nil {
+// modelGroupRefPlace is where a model group reference appears.
+type modelGroupRefPlace uint8
+
+const (
+	// modelGroupRefInComplexType is the model group child of a complex type
+	// definition.
+	modelGroupRefInComplexType modelGroupRefPlace = iota
+	// modelGroupRefInModelGroup is a particle of a sequence, choice or all.
+	modelGroupRefInModelGroup
+)
+
+// admitModelGroupRef rejects a reference n to a group of kind xs:all when
+// place is a model group (All Group Limited). The child order of a model group
+// rejects every other misplaced child at its start tag
+// (nestedModelGroupChildOrder, allModelGroupChildOrder); only a reference
+// needs the group it resolves to.
+func admitModelGroupRef(n *schemaNode, kind modelKind, place modelGroupRefPlace) error {
+	if place != modelGroupRefInModelGroup || kind != modelAll {
 		return nil
 	}
-	return validateModelGroupChildAtNode(n, *parent, modelChildAdmissionForModelKind(kind))
+	return withSchemaCompileLocation(n, xsderrors.New(xsderrors.CodeSchemaContentModel, allNestedInModelGroupMessage, nil))
 }
 
 type modelGroupRefSource struct {
@@ -212,7 +215,7 @@ func (c *compiler) resolveModelGroupRef(ctx *schemaSetDocument, n *schemaNode, r
 	}
 	raw, ok := c.groupComponents[q]
 	if !ok {
-		return modelGroupRefSource{}, withSchemaCompileLocation(n, schemaComponentMissingError(schemaComponentModelGroup, c.rt.formatName(q)))
+		return modelGroupRefSource{}, withSchemaCompileLocation(n, schemaComponentMissingError(schemaComponentModelGroup, c.rt.Names.Format(q)))
 	}
 	modelNode, err := topLevelGroupModel(raw.sourceNode())
 	if err != nil {
@@ -235,9 +238,9 @@ func (c *compiler) resolveModelGroupRef(ctx *schemaSetDocument, n *schemaNode, r
 // model reached through a unit reference, reaches the group first. The root
 // belongs to owner.
 func (c *compiler) applyModelGroupOccurrence(n *schemaNode, id contentModelID, occurs occurrence, owner complexTypeID) (contentModelID, error) {
-	model, err := c.contentModel(id, "model group reference resolved missing content model")
-	if err != nil {
-		return noContentModel, err
+	model, ok := contentModelByID(c.rt.Models, id)
+	if !ok {
+		return noContentModel, xsderrors.InternalInvariant("model group reference resolved missing content model", nil)
 	}
 	model.Occurs = occurs
 	return c.addModel(model, n, owner)
@@ -269,13 +272,13 @@ func (c *compiler) appendModelChild(ctx *schemaSetDocument, m *contentModelNode,
 		if err != nil || !ok {
 			return err
 		}
-		return withSchemaCompileLocation(child, appendParticle(&c.dependencyWork, c.rt.Models, m, p))
+		return withSchemaCompileLocation(child, appendModelParticles(&c.dependencyWork, c.rt.Models, m, p))
 	case vocab.XSDElemAny:
-		p, err := c.compileWildcardParticle(ctx, child)
-		if err != nil {
+		p, ok, err := c.compileWildcardParticle(ctx, child)
+		if err != nil || !ok {
 			return err
 		}
-		return withSchemaCompileLocation(child, appendParticle(&c.dependencyWork, c.rt.Models, m, p))
+		return withSchemaCompileLocation(child, appendModelParticles(&c.dependencyWork, c.rt.Models, m, p))
 	case vocab.XSDElemSequence, vocab.XSDElemChoice, vocab.XSDElemAll, vocab.XSDElemGroup:
 		return c.appendNestedModelChild(ctx, m, child, owner)
 	}
@@ -283,30 +286,24 @@ func (c *compiler) appendModelChild(ctx *schemaSetDocument, m *contentModelNode,
 }
 
 // compileNestedModelChild compiles child, a model group or group reference
-// inside a model group of kind parent, after admitting its kind there. It
+// inside a model group, after admitting the group a reference resolves to
+// there (admitModelGroupRef). It
 // returns the model the child's particle names, whose record has a unit
 // occurrence, and the particle's occurrence, so a group is one record however
 // its references repeat it. A compositor child's models belong to owner.
-func (c *compiler) compileNestedModelChild(ctx *schemaSetDocument, child *schemaNode, parent modelKind, owner complexTypeID) (contentModelID, occurrence, error) {
+func (c *compiler) compileNestedModelChild(ctx *schemaSetDocument, child *schemaNode, owner complexTypeID) (contentModelID, occurrence, error) {
 	if source, isGroup := semanticSource[*schemaGroupSource](&child.semantic); isGroup && source.Ref.Lexical.Present {
-		return c.compileModelGroupRef(ctx, child, source.Ref.Name, &parent)
-	}
-	kind, err := modelKindForNode(child)
-	if err != nil {
-		return noContentModel, occurrence{}, err
-	}
-	if err = validateModelGroupChildAtNode(child, parent, modelChildAdmissionForModelKind(kind)); err != nil {
-		return noContentModel, occurrence{}, err
+		return c.compileModelGroupRef(ctx, child, source.Ref.Name, modelGroupRefInModelGroup)
 	}
 	return c.compileCompositor(ctx, child, modelTerm, owner)
 }
 
 func (c *compiler) appendNestedModelChild(ctx *schemaSetDocument, m *contentModelNode, child *schemaNode, owner complexTypeID) error {
-	id, occurs, err := c.compileNestedModelChild(ctx, child, m.Kind, owner)
+	id, occurs, err := c.compileNestedModelChild(ctx, child, owner)
 	if err != nil || id == noContentModel {
 		return err
 	}
-	return withSchemaCompileLocation(child, appendParticle(&c.dependencyWork, c.rt.Models, m, modelParticle(id, occurs)))
+	return withSchemaCompileLocation(child, appendModelParticles(&c.dependencyWork, c.rt.Models, m, modelParticle(id, occurs)))
 }
 
 // compileDeferredModelChildren gives descendants of a zero-count sequence or
@@ -315,21 +312,17 @@ func (c *compiler) appendNestedModelChild(ctx *schemaSetDocument, m *contentMode
 // constraint and no recursion edge is invented, and the models it creates
 // belong to no complex type.
 func (c *compiler) compileDeferredModelChildren(source schemaComponent) error {
-	n := source.sourceNode()
-	kind, err := modelKindForNode(n)
-	if err != nil {
-		return err
-	}
-	for child := range n.xsdChildren() {
+	for child := range source.sourceNode().xsdChildren() {
+		var err error
 		switch child.local {
 		case vocab.XSDElemAnnotation:
 			continue
 		case vocab.XSDElemElement:
 			_, _, err = c.compileElementParticle(source.ctx, child)
 		case vocab.XSDElemAny:
-			_, err = c.compileWildcardParticle(source.ctx, child)
+			_, _, err = c.compileWildcardParticle(source.ctx, child)
 		case vocab.XSDElemSequence, vocab.XSDElemChoice, vocab.XSDElemAll, vocab.XSDElemGroup:
-			_, _, err = c.compileNestedModelChild(source.ctx, child, kind, noComplexType)
+			_, _, err = c.compileNestedModelChild(source.ctx, child, noComplexType)
 		default:
 			return withSchemaCompileLocation(child, xsderrors.InternalInvariant("model group child order admitted xs:"+diagnostictext.Quote(child.local), nil))
 		}
@@ -338,10 +331,6 @@ func (c *compiler) compileDeferredModelChildren(source schemaComponent) error {
 		}
 	}
 	return nil
-}
-
-func validateModelGroupChildAtNode(n *schemaNode, parent modelKind, child modelChildAdmission) error {
-	return withSchemaCompileLocation(n, validateModelGroupChildAdmission(parent, child))
 }
 
 // modelGroupRefOccurrence returns the occurrence admission of the model group
@@ -495,7 +484,7 @@ func (c *compiler) compileContentModel(cc *contentModelCompiler, projection root
 	}
 	defer scope.leave(&err)
 	cc.typeLabel = c.complexTypeLabel(reached.complexType)
-	compiled, err := cc.compileRootContentModel(id)
+	compiled, err := cc.compileReachedModel(id)
 	if err != nil {
 		return compiledModelRead{}, nil, err
 	}
@@ -506,7 +495,7 @@ func (c *compiler) compileContentModel(cc *contentModelCompiler, projection root
 }
 
 func (c *compiler) checkCompiledModelsUPA(reached []reachedModel) error {
-	upa := newContentModelUPACheck(&c.rt, len(c.rt.Models), &c.contentWork, c.contentAnalysis)
+	upa := newContentModelUPACheck(&c.rt, &c.contentWork, c.contentAnalysis)
 	for _, r := range reached {
 		if err := c.checkModelUPA(upa, r); err != nil {
 			return err
@@ -628,27 +617,4 @@ func (c *compiler) checkModelUPA(upa *contentModelUPACheck, reached reachedModel
 	}
 	defer scope.leave(&err)
 	return upa.checkModel(reached.id, c.complexTypeLabel(reached.complexType))
-}
-
-// checkCompiledElementDeclarationsConsistent checks Element Declarations
-// Consistent on every model of the table, whether or not a complex type
-// reaches it, unlike Unique Particle Attribution and automaton construction
-// (complexTypeReachableModels).
-func (c *compiler) checkCompiledElementDeclarationsConsistent() error {
-	checker := newElementDeclarationConsistencyChecker(&c.rt, c.contentWork.spend)
-	for id := range c.rt.Models {
-		if err := c.checkModelElementDeclarationsConsistent(checker, contentModelID(id)); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func (c *compiler) checkModelElementDeclarationsConsistent(checker *elementDeclarationConsistencyChecker, id contentModelID) (err error) {
-	scope, err := c.enterContentModel(id)
-	if err != nil {
-		return err
-	}
-	defer scope.leave(&err)
-	return checker.checkModel(id)
 }

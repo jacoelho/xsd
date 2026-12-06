@@ -1,13 +1,7 @@
 // Command compilework compiles one schema document and reports the analysis
 // and dependency steps the compilation charges. It is built with coverage
-// counters by TestContentModelCompileWorkGrowsWithChargedSteps,
-// TestAttributeDerivationDoesWorkInProportionToChargedSteps,
-// TestTypesSharingAnAttributeGroupReadItsSetOnce,
-// TestInheritingTypesDoNotReadTheInheritedDefault,
-// TestRestrictionsOfAUnionDoNotReadItsMembers,
-// TestAUnionReadsTheMembersItsMembersShareOnce and
-// TestUnionMemberSetWorkGrowsWithTheUnions, which read the statements
-// one default-options compilation executes.
+// counters by the compile-work tests of internal/schema, which read the
+// statements one default-options compilation executes.
 //
 // Usage:
 //
@@ -163,7 +157,7 @@ func diagnosticCodes(err error) []xsderrors.Code {
 
 func isLimit(err error) bool {
 	return slices.ContainsFunc(xsderrors.Flatten(err), func(err error) bool {
-		var diagnostic *xsderrors.Error
-		return errors.As(err, &diagnostic) && diagnostic.Code() == xsderrors.CodeSchemaLimit
+		diagnostic, ok := errors.AsType[*xsderrors.Error](err)
+		return ok && diagnostic.Code() == xsderrors.CodeSchemaLimit
 	})
 }

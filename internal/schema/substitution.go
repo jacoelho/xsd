@@ -3,7 +3,6 @@ package schema
 import (
 	"cmp"
 	"errors"
-	"math"
 	"slices"
 
 	"github.com/jacoelho/xsd/xsderrors"
@@ -97,15 +96,12 @@ func buildSubstitutionTable(
 	if maxClosureEntries < 0 {
 		return compileSubstitutionTable{}, newBuildDefect("substitution closure entry limit must be non-negative")
 	}
-	forest, err := validateSubstitutionForest(names, elements, globals)
+	forest, err := validateSubstitutionForest(names, elements, globals, substitutionClosureLimit(maxClosureEntries))
 	if err != nil {
 		return compileSubstitutionTable{}, err
 	}
 	if forest.total == 0 {
 		return compileSubstitutionTable{}, nil
-	}
-	if limit := substitutionClosureLimit(maxClosureEntries); forest.total > limit {
-		return compileSubstitutionTable{}, substitutionClosureLimitError{Limit: limit}
 	}
 	edges, err := validateSubstitutionEdges(rt, elements, forest.affiliations, work)
 	if err != nil {
@@ -347,15 +343,19 @@ func (t substitutionTable) HasMembers(head ElementID) bool {
 	return ok && span.count != 0
 }
 
+// span returns head's span, which lies within the entries: publication
+// audits every span (validNameOrder), and a compiled table is built in bounds.
 func (t substitutionTable) span(head ElementID) (substitutionSpan, bool) {
 	if !validElementID(head, len(t.spans)) {
 		return substitutionSpan{}, false
 	}
-	span := t.spans[head]
-	if span.effective > span.count || uint64(span.start)+uint64(span.count) > uint64(len(t.entries)) {
-		return substitutionSpan{}, false
-	}
-	return span, true
+	return t.spans[head], true
+}
+
+// withinEntries reports whether span's effective part lies within it and it
+// lies within the entries.
+func (t substitutionTable) withinEntries(span substitutionSpan) bool {
+	return span.effective <= span.count && uint64(span.start)+uint64(span.count) <= uint64(len(t.entries))
 }
 
 // substitutionClosureLimit is maxClosureEntries, capped at maxUint32Index, the
@@ -365,8 +365,8 @@ func substitutionClosureLimit(maxClosureEntries int) int {
 	return min(maxClosureEntries, maxUint32Index)
 }
 
-// validNameOrder reports whether byName holds, for every span, a permutation
-// of that span's entry positions. It reads the table only, marking the
+// validNameOrder reports whether every span lies within the entries and
+// byName holds, for every span, a permutation of that span's entry positions. It reads the table only, marking the
 // positions each span has seen in one scratch slice over all entries: a
 // bitset would chain each mark on the word the previous mark wrote.
 func (t substitutionTable) validNameOrder() bool {
@@ -374,9 +374,8 @@ func (t substitutionTable) validNameOrder() bool {
 		return false
 	}
 	seen := make([]bool, len(t.entries))
-	for head := range t.spans {
-		span, ok := t.span(ElementID(head))
-		if !ok || !t.spanNameOrderIsPermutation(span, seen) {
+	for _, span := range t.spans {
+		if !t.withinEntries(span) || !t.spanNameOrderIsPermutation(span, seen) {
 			return false
 		}
 	}
@@ -413,6 +412,7 @@ func validateSubstitutionForest(
 	names *nameTable,
 	elements []elementDecl,
 	globals map[QName]ElementID,
+	closureLimit int,
 ) (substitutionForest, error) {
 	affiliations, hasAffiliations, err := validateSubstitutionAffiliations(names, elements, globals)
 	if err != nil {
@@ -425,7 +425,7 @@ func validateSubstitutionForest(
 	if err != nil {
 		return substitutionForest{}, err
 	}
-	total, err := substitutionClosureSize(depth)
+	total, err := substitutionClosureSize(depth, closureLimit)
 	if err != nil {
 		return substitutionForest{}, err
 	}
@@ -476,7 +476,7 @@ func validateSubstitutionAffiliation(
 	if !ok || globalMember != memberID {
 		return NoElement, newBuildDefect("substitution member is not a global element")
 	}
-	if !validSubstitutionElementID(elements, member.SubstitutionGroupAffiliation) {
+	if !validElementID(member.SubstitutionGroupAffiliation, len(elements)) {
 		return NoElement, newBuildDefect("element declaration references invalid substitution head")
 	}
 	head := elements[member.SubstitutionGroupAffiliation]
@@ -533,11 +533,13 @@ func completeSubstitutionPath(path, affiliations []ElementID, state []uint8, dep
 	}
 }
 
-func substitutionClosureSize(depth []int) (int, error) {
+// substitutionClosureSize returns the number of raw head/member ancestor
+// pairs, which depth gives per member, or an error once it passes limit.
+func substitutionClosureSize(depth []int, limit int) (int, error) {
 	total := 0
 	for _, ancestors := range depth {
-		if ancestors > math.MaxInt-total {
-			return 0, substitutionClosureLimitError{Limit: math.MaxInt}
+		if ancestors > limit-total {
+			return 0, substitutionClosureLimitError{Limit: limit}
 		}
 		total += ancestors
 	}
@@ -556,12 +558,11 @@ func validateSubstitutionEdges(
 	work func(int) error,
 ) ([]substitutionEdge, error) {
 	edges := make([]substitutionEdge, len(elements))
-	var memberWalk unionMemberWalk
 	for member, head := range affiliations {
 		if head == NoElement {
 			continue
 		}
-		edge, err := validateSubstitutionEdge(rt, elements, member, head, &memberWalk, work)
+		edge, err := validateSubstitutionEdge(rt, elements, member, head, work)
 		if err != nil {
 			return nil, err
 		}
@@ -575,14 +576,13 @@ func validateSubstitutionEdge(
 	elements []elementDecl,
 	member int,
 	head ElementID,
-	memberWalk *unionMemberWalk,
 	work func(int) error,
 ) (substitutionEdge, error) {
 	memberID, ok := elementIndexID(member)
 	if !ok {
 		return substitutionEdge{}, newBuildDefect("substitution member index exceeds element ID range")
 	}
-	derivation, ok, err := deriveSubstitution(rt, elements[member].Type, elements[head].Type, memberWalk, work)
+	derivation, ok, err := deriveSubstitution(rt, elements[member].Type, elements[head].Type, work)
 	if err != nil {
 		return substitutionEdge{}, err
 	}
@@ -655,7 +655,7 @@ func substitutionEffective(head, member elementDecl, mask, typeBlocks Derivation
 	if member.Abstract {
 		return false
 	}
-	if head.Block&DerivationSubstitution != 0 {
+	if head.Block&derivationSubstitution != 0 {
 		return false
 	}
 	return mask&head.Block == 0 && mask&typeBlocks == 0
@@ -667,8 +667,4 @@ func elementIndexID(id int) (ElementID, bool) {
 		return NoElement, false
 	}
 	return ElementID(runtimeID), true
-}
-
-func validSubstitutionElementID(elements []elementDecl, id ElementID) bool {
-	return validElementID(id, len(elements))
 }

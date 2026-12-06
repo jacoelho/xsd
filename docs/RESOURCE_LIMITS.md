@@ -34,9 +34,9 @@ func compileWithLimits(schema []byte) (*xsd.Engine, error) {
 | `MaxSchemaDependencySteps` | `1_000_000` | Max aggregate schema-graph expansion, target-context propagation, and component-dependency resolution work. Each particle appended to a content model, each attribute use and wildcard namespace admitted to a compiled set, each model record, each row, edge, `xs:all` term and name-index entry of a compiled content-model table, and each namespace that an attribute-wildcard intersection, union or restriction check looks up or merges costs one step; a compiled content model's record costs two. Comparing the fixed values of two attribute uses, where a restriction restates a use of its base or a use references a fixed declaration, costs one step for each 4 KiB of the shorter value's identity text, the measure of `MaxIdentityTupleBytes`, so a value under 4 KiB costs nothing; a use that restates the declaration its base references compares that value with itself and costs nothing whatever its length. Each time the compiler looks a namespace name up, to intern the name of a declaration, of a reference, of an identity XPath name test, of a wildcard namespace or of a namespace that a default, fixed or enumeration value names, or to check that the namespace of a reference is imported, costs one step for each 4 KiB of the namespace name, so a name under 4 KiB costs nothing: 20,000 references into a namespace with a 1 MiB name exceed the default. The walk that detaches the components no instance element reaches costs nothing: it reads each content model, attribute-use set and simple type at most once, and compilation already charged their particles under `MaxContentModelAnalysisSteps`, their uses under this limit and their base, list item and union members, so a group or attribute group that many types share is read once. The compiled tables are bounded per step below. A derived type's content model holds its base particle as one particle rather than a copy of the base particles. A derived type that declares no attribute, attribute group or attribute wildcard takes its base's attribute-use set and is charged nothing for it; a restriction of a base type with an attribute wildcard is the exception, because it does not inherit the wildcard. Any other derived type holds its own copy of the set and is charged for every use it inherits: a base type with 300 attributes extended by 4,000 types that each declare one attribute needs about 1.2 million steps and exceeds the default, and 4,000 extensions that declare none compile. An inherited use shares the value constraint of the use it copies, and nothing reads the text of a default or fixed value again for the copy, so the step is the whole cost of an inherited use whatever the length of its value or of its namespace name. An extension whose effective content is not empty (Structures §3.4.2) compiles its own content model under `MaxContentModelAnalysisSteps`, so a base type with 300 optional elements extended by 2,000 types that each add one element exceeds that limit instead, as do 2,000 that each add an empty `xs:choice`. An extension whose effective content is empty, such as one with no model group or an empty `xs:sequence` and not effectively mixed, reuses its base's content model, and 2,000 of them compile at the defaults. A union whose member type is a restriction of a union, with no facet on the way, takes the members of that union and costs one step for each restriction between the two. |
 | `MaxSchemaTargetContexts` | `4_096` | Max distinct source/effective-target-namespace contexts, including primary and chameleon-derived contexts. |
 | `MaxSchemaInstantiatedNodes` | `1_000_000` | Max aggregate schema node occurrences across effective target contexts. Every anonymous type definition is at least one node occurrence, so this limit also bounds the number of anonymous types. |
-| `MaxSchemaNames` | `0` | Max interned schema names, including built-ins and each distinct namespace name of the QName and NOTATION values among the default, fixed and enumeration values. An anonymous type interns no name and is not counted. `0` means no explicit limit. |
+| `MaxSchemaNames` | `0` | Max interned schema names, including built-ins and each distinct namespace name of the QName and NOTATION values among the default, fixed and enumeration values. An anonymous type interns no name and is not counted. `0` means no explicit limit. The built-in components intern `56` names, so a positive value below `56` is rejected as `schema.option`. |
 | `MaxFiniteOccurs` | `0` | Max accepted finite `maxOccurs`. `0` uses the runtime `uint32` cap. |
-| `MaxContentModelStates` | `16_384` | Max DFA states per compiled content model. The content model of each complex type is compiled with its nested groups; a named model group that no complex type's content model reaches is not compiled and is not subject to this limit. |
+| `MaxContentModelStates` | `16_384` | Max DFA states per compiled content model. The content model of each complex type is compiled with its nested groups; a named model group that no complex type's content model reaches is not compiled and is not subject to this limit. It also caps the configurations of one DFA state, each a position of the model with its counter values: a state that would hold more configurations than this limit exceeds it, whatever the number of states. |
 | `MaxContentModelAnalysisSteps` | `16_777_216` | Max content-model traversal, determinization, and ambiguity-analysis work. Comparing two wildcard namespace lists, for ambiguity or for a wildcard restriction, costs one step per namespace looked up. Comparing the fixed values of two element declarations, where a restriction replaces an element of its base, costs one step for each 4 KiB of the shorter value's identity text, the measure of `MaxIdentityTupleBytes`. |
 | `MaxSubstitutionClosureEntries` | `1_000_000` | Max aggregate transitive substitution-group relationships. |
 | `MaxSimpleUnionMemberEntries` | `1_000_000` | Max aggregate flattened members of simple union definitions. A restriction of a union shares the union's members and counts none, and a union that names several such restrictions as member types reads those members once. A schema holds a union's members in declared order for values, four bytes each, and the members of each distinct member set once more, ordered for the derivation check of an `xsi:type`, which then costs the logarithm of a union's members. To find the unions of one member set, compilation holds four more bytes for each member of each distinct set until it has placed the ordered lists. |
@@ -482,19 +482,20 @@ more than 65,536 runs of one class, and one whose construction meets two
 automaton states with the same 64-bit hash.
 
 Building the character sets of a pattern is counted in set-construction steps.
-A multi-character escape such as `\d`, `\W` or `\p{L}` is built once for the
-pattern, and a character class unites its terms, keeps the XML characters of
+A multi-character escape such as `\D`, `\W` or `\p{L}` is built once for the
+pattern, while `\d`, `\s`, `\w`, `\i`, `\c` and the dot name fixed sets and spend
+nothing, and a character class unites its terms, keeps the XML characters of
 the result, and complements or subtracts as the class says. An intersection, a
 subtraction and a complement spend one step per character range of their two
 operands. A union of K terms spends each range of those terms once per level
 of its merge, which is one more than the number of bits of K. A class spends
 one step per term, and an escape it names again is not merged again: it spends
 one step per distinct escape the class already names. `[a-z]` spends 7 steps,
-`\d` 26, `[\s\S]` 39, `\p{L}` 689, `[\p{L}\p{N} ]` 4,121 and `[\w\W]` 5,900.
+`\D` 26, `[\s\S]` 39, `\p{L}` 689, `[\p{L}\p{N} ]` 4,121 and `[\w\W]` 5,900.
 A pattern over the bound cannot fall back to another matcher, so it reports
 `schema.limit`. Sets the compiled pattern keeps do not reach the bound: about
-850 classes `[\p{L}\p{N} ]` or `[^\p{L}]` in one pattern exceed the retained
-character-range bound first. The step bound stops a pattern that builds sets
+1,280 classes `[\p{L}\p{N} ]` or 1,450 classes `[^\p{L}]` in one pattern exceed
+the retained character-range bound first. The step bound stops a pattern that builds sets
 only to merge or subtract them away, such as more than about 830 classes
 `[\w\W]` or one class of more than about 210,000 single characters.
 
@@ -542,23 +543,22 @@ closure bitset word when it has at most 64 states; larger NFAs retain no
 bitsets. A pattern whose counted repeats compile to counters adds 64 bytes for
 counter tables, 12 bytes per counter and 12 bytes per state of a machine with
 counters.
-Every retained array is charged by capacity, not length, which raises the
-estimate by the arrays' append slack: about 22% for a large NFA, and up to
-about 70% for a small one.
+Every retained array is charged by capacity, not length, and is built at its
+length, so the estimate carries no append slack.
 
 A table can retain more than the matcher it stands in for. `[A-Z]{2}` retains
-512 bytes as a table and 320 as a run-length matcher, and a bounded repeat
+508 bytes as a table and 320 as a run-length matcher, and a bounded repeat
 grows with its bound: `[a-z]{1,2048}` retains about 8.7 KB and
 `[a-z]{1,4094}`, whose table reaches the entry bound, about 16.9 KB, where the
 run-length matcher retains 325 bytes for either. A table can also retain far
 less: `([A-Za-z0-9]|[\+\?/\-:\(\)\., ]){1,2048}` retains about 12.8 KB as a
-table and about 451 KB as an NFA. A pattern set near the
+table and about 394 KB as an NFA. A pattern set near the
 `MaxSchemaPatternRetainedBytes` default that compiled with run-length matchers
 can therefore fail with `schema.limit`. The default is a byte target, not a
 multiple of the per-pattern caps: 64 MiB admits about 5 patterns at the
 per-pattern NFA caps (about 13 MB each), about 3,900 tables at the entry
-bound, and about 6,000 Unicode-category patterns of the `[\p{L}\p{N} ]` class
-(about 10.7 KB each). `MaxSchemaPatternAnalysisSteps` does not bind before it
+bound, and about 7,600 Unicode-category patterns of the `[\p{L}\p{N} ]` class
+(about 8.8 KB each). `MaxSchemaPatternAnalysisSteps` does not bind before it
 for these: a table at the entry bound spends about 57,000 steps and
 `[\p{L}\p{N} ]{1,70}` about 28,600, so its default admits about 4,600 and
 9,400 of them. The largest aggregate observed across the W3C and project

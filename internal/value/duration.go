@@ -32,18 +32,80 @@ func (d durationValue) coordinates() (months, seconds durationInteger) {
 	return durationInteger{small: d.months}, durationInteger{small: d.seconds}
 }
 
-// parseDurationValue parses the XSD 1.0 duration lexical space in linear work
-// and storage bounded by the lexical input length.
-func parseDurationValue(s string) (durationValue, error) {
-	return parseDurationLexical(s)
-}
-
-// validateDurationLexical accepts the same lexical space as parseDurationValue.
+// validateDurationLexical accepts the lexical space parseDurationLexical
+// parses without building the value, so borrowed text is never copied into a
+// fraction or a promoted integer.
 func validateDurationLexical[T byteText](raw T) error {
-	_, err := parseDurationLexical(raw)
-	return err
+	i := 0
+	if len(raw) != 0 && raw[0] == '-' {
+		i++
+	}
+	if i >= len(raw) || raw[i] != 'P' {
+		return errInvalidDuration
+	}
+	i++
+	var state durationParser
+	for i < len(raw) {
+		next, ok := scanDurationComponent(&state, raw, i)
+		if !ok {
+			return errInvalidDuration
+		}
+		i = next
+	}
+	if !state.seen || state.time && state.stage == 3 {
+		return errInvalidDuration
+	}
+	return nil
 }
 
+// scanDurationComponent admits the time separator or one designated number at
+// start in the designator order state has reached, and returns where the next
+// component starts.
+func scanDurationComponent[T byteText](state *durationParser, raw T, start int) (int, bool) {
+	if raw[start] == 'T' {
+		if state.time {
+			return start, false
+		}
+		state.time, state.stage = true, 3
+		return start + 1, true
+	}
+	end, hasFrac := scanDurationNumber(raw, start)
+	if end == start || end == len(raw) {
+		return start, false
+	}
+	stage, _ := state.unit(raw[end])
+	if stage <= state.stage || hasFrac && raw[end] != 'S' {
+		return start, false
+	}
+	state.stage, state.seen = stage, true
+	return end + 1, true
+}
+
+// scanDurationNumber returns the end of the number at start and whether it has
+// a fraction. The end is start when no number is there, including a fraction
+// without digits.
+func scanDurationNumber[T byteText](raw T, start int) (end int, hasFrac bool) {
+	i := start
+	for i < len(raw) && isASCIIDigit(raw[i]) {
+		i++
+	}
+	if i == start || i == len(raw) || raw[i] != '.' {
+		return i, false
+	}
+	fracStart := i + 1
+	end = fracStart
+	for end < len(raw) && isASCIIDigit(raw[end]) {
+		end++
+	}
+	if end == fracStart {
+		return start, false
+	}
+	return end, true
+}
+
+// parseDurationLexical parses the XSD 1.0 duration lexical space in linear
+// work and storage bounded by the lexical input length.
+//
 //nolint:gocognit // One pass owns lexical state and malformed-input exits; helper splitting regressed the measured hot path.
 func parseDurationLexical[T byteText](raw T) (durationValue, error) {
 	i := 0

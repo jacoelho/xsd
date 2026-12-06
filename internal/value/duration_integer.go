@@ -70,13 +70,6 @@ func durationIntegerSign(s string) (string, bool) {
 	return s, false
 }
 
-func compareDurationMagnitude(a, b string) int {
-	if len(a) != len(b) {
-		return cmp.Compare(len(a), len(b))
-	}
-	return strings.Compare(a, b)
-}
-
 func compareDurationInteger(a, b durationInteger) int {
 	if a.digits == "" && b.digits == "" {
 		return cmp.Compare(a.small, b.small)
@@ -89,7 +82,7 @@ func compareDurationInteger(a, b durationInteger) int {
 		}
 		return 1
 	}
-	n := compareDurationMagnitude(x, y)
+	n := compareIntegerMagnitudeText(x, y)
 	if xn {
 		return -n
 	}
@@ -132,7 +125,7 @@ func (n durationInteger) addLarge(other durationInteger) durationInteger {
 	switch {
 	case an == bn:
 		digits = addDurationMagnitudes(a, b)
-	case compareDurationMagnitude(a, b) >= 0:
+	case compareIntegerMagnitudeText(a, b) >= 0:
 		digits = subtractDurationMagnitudes(a, b)
 	default:
 		digits = subtractDurationMagnitudes(b, a)
@@ -184,9 +177,6 @@ func subtractDurationMagnitudes(a, b string) string {
 }
 
 func (n durationInteger) mul(factor int64) durationInteger {
-	if factor == 0 {
-		return durationInteger{}
-	}
 	if n.digits == "" && n.small <= durationMaxInt/factor && n.small >= -durationMaxInt/factor {
 		return durationInteger{small: n.small * factor}
 	}

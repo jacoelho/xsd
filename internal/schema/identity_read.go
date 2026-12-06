@@ -2,6 +2,7 @@ package schema
 
 import (
 	"cmp"
+	"iter"
 	"math"
 	"slices"
 )
@@ -21,22 +22,15 @@ func (r IdentityConstraintIDs) Len() int {
 	return len(r.values)
 }
 
-// At returns the constraint handle at index.
-func (r IdentityConstraintIDs) At(index int) (IdentityConstraintID, bool) {
-	if index < 0 || index >= len(r.values) {
-		return 0, false
-	}
-	return r.values[index], true
+// All returns the constraint handles in order, each with its position.
+func (r IdentityConstraintIDs) All() iter.Seq2[int, IdentityConstraintID] {
+	return slices.All(r.values)
 }
 
-// isSubsetOf reports whether every constraint handle in r occurs in base.
-func (r IdentityConstraintIDs) isSubsetOf(base IdentityConstraintIDs) bool {
-	for _, id := range r.values {
-		if !slices.Contains(base.values, id) {
-			return false
-		}
-	}
-	return true
+// Backward returns the constraint handles in reverse order, each with its
+// position.
+func (r IdentityConstraintIDs) Backward() iter.Seq2[int, IdentityConstraintID] {
+	return slices.Backward(r.values)
 }
 
 // IdentityPathProgramRead is the immutable execution projection of one
@@ -83,7 +77,7 @@ func (p IdentityPathProgramRead) selectsSelf() bool {
 }
 
 // BaseDepths returns the half-open range [from, to) of base depths from which
-// the path of rt matches the element at currentDepth of namePath. A path
+// the path p matches the element at currentDepth of namePath. A path
 // matches from one depth, or with a ".//" prefix from that depth and every
 // depth above it. The range is empty (from == to) when a name step fails or
 // the element has fewer ancestors than the path has steps. BaseDepths is the
@@ -145,15 +139,9 @@ type IdentitySelectorDispatchReads struct {
 	values []IdentitySelectorDispatchRead
 }
 
-// Len returns the number of selector candidates.
-func (r IdentitySelectorDispatchReads) Len() int { return len(r.values) }
-
-// At returns a selector candidate by index.
-func (r IdentitySelectorDispatchReads) At(index int) (IdentitySelectorDispatchRead, bool) {
-	if index < 0 || index >= len(r.values) {
-		return IdentitySelectorDispatchRead{}, false
-	}
-	return r.values[index], true
+// All returns the selector candidates in order.
+func (r IdentitySelectorDispatchReads) All() iter.Seq[IdentitySelectorDispatchRead] {
+	return slices.Values(r.values)
 }
 
 // IdentityFieldDispatchRead is one immutable field dispatch candidate: a field
@@ -228,12 +216,9 @@ func (r IdentityFieldDispatchReads) WidestConstraintRun() int {
 // Len returns the number of field candidates.
 func (r IdentityFieldDispatchReads) Len() int { return len(r.values) }
 
-// At returns a field candidate by index.
-func (r IdentityFieldDispatchReads) At(index int) (IdentityFieldDispatchRead, bool) {
-	if index < 0 || index >= len(r.values) {
-		return IdentityFieldDispatchRead{}, false
-	}
-	return r.values[index], true
+// All returns the field candidates in the order the view documents.
+func (r IdentityFieldDispatchReads) All() iter.Seq[IdentityFieldDispatchRead] {
+	return slices.Values(r.values)
 }
 
 // identityDispatchIndex holds dispatch branches by the final name test of
@@ -243,17 +228,6 @@ type identityDispatchIndex[B any] struct {
 	exact     map[QName][]B
 	namespace map[namespaceID][]B
 	any       []B
-}
-
-// each calls visit with the branches of every name test of the index.
-func (index *identityDispatchIndex[B]) each(visit func([]B)) {
-	for _, branches := range index.exact {
-		visit(branches)
-	}
-	for _, branches := range index.namespace {
-		visit(branches)
-	}
-	visit(index.any)
 }
 
 func (index *identityDispatchIndex[B]) add(step identityStep, branch B) {
@@ -339,14 +313,11 @@ func (d IdentityDispatchRead) AttributeFieldBaseDepths(currentDepth int) (from, 
 	return from, currentDepth - s.fewest + 1
 }
 
-// Program returns the immutable dispatch program for an identity constraint.
-// It reports false for an invalid ID and for a detached constraint, which no
-// scope evaluates and so has no program.
-func (d IdentityDispatchRead) Program(id IdentityConstraintID) (IdentityConstraintProgramRead, bool) {
-	if !validIdentityConstraintID(id, len(d.programs)) || d.programs[id] == nil {
-		return IdentityConstraintProgramRead{}, false
-	}
-	return *d.programs[id], true
+// Program returns the immutable dispatch program for an identity constraint
+// a published element declaration names. A detached constraint, which no
+// scope evaluates, has no program.
+func (d IdentityDispatchRead) Program(id IdentityConstraintID) IdentityConstraintProgramRead {
+	return *d.programs[id]
 }
 
 // SelectorExact returns selector candidates keyed by an interned name.
@@ -360,7 +331,8 @@ func (d IdentityDispatchRead) SelectorNamespace(name QName) IdentitySelectorDisp
 	return IdentitySelectorDispatchReads{values: d.selectors.namespace[name.namespace]}
 }
 
-// SelectorAny returns selectors without a terminal name test.
+// SelectorAny returns selector candidates whose final test is *, and those
+// whose path has no element step.
 func (d IdentityDispatchRead) SelectorAny() IdentitySelectorDispatchReads {
 	return IdentitySelectorDispatchReads{values: d.selectors.any}
 }
@@ -377,7 +349,7 @@ func (d IdentityDispatchRead) ElementNamespace(name QName) IdentityFieldDispatch
 	return IdentityFieldDispatchReads{values: d.elements.namespace[name.namespace]}
 }
 
-// ElementAny returns element field candidates without a terminal name test.
+// ElementAny returns element field candidates whose final test is *.
 func (d IdentityDispatchRead) ElementAny() IdentityFieldDispatchReads {
 	return IdentityFieldDispatchReads{values: d.elements.any}
 }
@@ -420,21 +392,32 @@ func newIdentityDispatchRead(identities []identityConstraintSpec) IdentityDispat
 	// Sized for every owned program, so appending never moves one that
 	// dispatch.programs already points to.
 	programs := make([]IdentityConstraintProgramRead, 0, owned)
-	constraint := IdentityConstraintID(0)
 	for i, identity := range identities {
-		if !identity.Detached {
-			programs = append(programs, newIdentityConstraintProgramRead(identity))
-			program := &programs[len(programs)-1]
-			dispatch.programs[i] = program
-			addIdentitySelectorDispatchBranches(&dispatch, constraint, program.selectors)
-			addIdentityFieldDispatchBranches(&dispatch, constraint, identity.Fields)
+		if identity.Detached {
+			continue
 		}
-		constraint++
+		constraint := IdentityConstraintID(i)
+		programs = append(programs, newIdentityConstraintProgramRead(identity))
+		program := &programs[len(programs)-1]
+		dispatch.programs[i] = program
+		addIdentitySelectorDispatchBranches(&dispatch, constraint, program.selectors)
+		addIdentityFieldDispatchBranches(&dispatch, constraint, identity.Fields)
 	}
 	sealIdentityFieldCandidates(dispatch.elementSelf)
-	dispatch.elements.each(sealIdentityFieldCandidates)
-	dispatch.attributes.each(sealIdentityFieldCandidates)
+	sealIdentityFieldIndex(&dispatch.elements)
+	sealIdentityFieldIndex(&dispatch.attributes)
 	return dispatch
+}
+
+// sealIdentityFieldIndex seals the candidates of every name test of index.
+func sealIdentityFieldIndex(index *identityDispatchIndex[IdentityFieldDispatchRead]) {
+	for _, candidates := range index.exact {
+		sealIdentityFieldCandidates(candidates)
+	}
+	for _, candidates := range index.namespace {
+		sealIdentityFieldCandidates(candidates)
+	}
+	sealIdentityFieldCandidates(index.any)
 }
 
 // sealIdentityFieldCandidates gives the candidates of one name test the order

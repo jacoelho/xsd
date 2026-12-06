@@ -69,7 +69,7 @@ func (c *compiler) compileElementParticleDeclaration(ctx *schemaSetDocument, n *
 	}
 	q, err := c.referenceQName(ctx, n, source.Ref.Name)
 	if err != nil {
-		return 0, err
+		return NoElement, err
 	}
 	id, err := c.compileElementByQName(q)
 	return id, withSchemaCompileLocation(n, err)
@@ -78,7 +78,7 @@ func (c *compiler) compileElementParticleDeclaration(ctx *schemaSetDocument, n *
 func (c *compiler) compileElementByQName(q QName) (result ElementID, err error) {
 	raw, exists := c.elementComponents[q]
 	if err = c.spendComponentDependency(raw.sourceNode()); err != nil {
-		return 0, err
+		return NoElement, err
 	}
 	if id, ok := c.rt.GlobalElements[q]; ok {
 		if err = c.reuseComponent(c.rt.Elements[id].dependencyDepth); err != nil {
@@ -87,20 +87,20 @@ func (c *compiler) compileElementByQName(q QName) (result ElementID, err error) 
 		return id, nil
 	}
 	if !exists {
-		return 0, schemaComponentMissingError(schemaComponentElement, c.rt.formatName(q))
+		return NoElement, schemaComponentMissingError(schemaComponentElement, c.rt.Names.Format(q))
 	}
 	scope, err := c.enterComponent(raw.sourceNode())
 	if err != nil {
-		return 0, err
+		return NoElement, err
 	}
 	defer scope.leave(&err)
 	id, err := c.registerGlobalElement(q, elementDecl{Name: q, Type: complexRef(c.rt.AnyType)})
 	if err != nil {
-		return 0, err
+		return NoElement, err
 	}
 	decl, pending, err := c.compileElementDecl(raw.ctx, raw.sourceNode(), id, q)
 	if err != nil {
-		return 0, err
+		return NoElement, err
 	}
 	c.completeElement(id, decl)
 	c.rt.Elements[id].dependencyDepth = scope.dependencyDepth()
@@ -109,36 +109,29 @@ func (c *compiler) compileElementByQName(q QName) (result ElementID, err error) 
 }
 
 func (c *compiler) compileLocalElement(ctx *schemaSetDocument, n *schemaNode) (result ElementID, err error) {
-	if id, ok := c.localDone[nodeKey(ctx, n)]; ok {
-		if err = c.reuseComponent(c.rt.Elements[id].dependencyDepth); err != nil {
-			return NoElement, err
-		}
-		return id, nil
-	}
 	if err = c.spendComponentDependency(n); err != nil {
-		return 0, err
+		return NoElement, err
 	}
 	scope, err := c.enterComponent(n)
 	if err != nil {
-		return 0, err
+		return NoElement, err
 	}
 	defer scope.leave(&err)
 	name, err := localElementName(ctx, n)
 	if err != nil {
-		return 0, err
+		return NoElement, err
 	}
 	q, err := c.rt.internQName(name.Namespace, name.Local)
 	if err != nil {
-		return 0, err
+		return NoElement, err
 	}
 	id, err := c.addElement(elementDecl{Name: q, Type: complexRef(c.rt.AnyType)})
 	if err != nil {
-		return 0, err
+		return NoElement, err
 	}
-	c.localDone[nodeKey(ctx, n)] = id
 	decl, pending, err := c.compileElementDecl(ctx, n, id, q)
 	if err != nil {
-		return 0, err
+		return NoElement, err
 	}
 	c.completeElement(id, decl)
 	c.rt.Elements[id].dependencyDepth = scope.dependencyDepth()
@@ -215,18 +208,40 @@ func (c *compiler) compileElementDeclType(ctx *schemaSetDocument, n *schemaNode,
 }
 
 func (c *compiler) compileElementDeclTypeDefinition(ctx *schemaSetDocument, n *schemaNode, source *schemaElementSource, q QName) (TypeID, error) {
-	if source.Type.Lexical.Present {
+	definition := elementTypeDefinitionOf(n, source)
+	switch {
+	case definition.named:
 		return c.compileElementTypeAttribute(ctx, n, source.Type.Name)
-	}
-	if simple := n.firstXS(vocab.XSDElemSimpleType); simple != nil {
-		id, err := c.compileAnonymousSimple(ctx, simple)
+	case definition.simple != nil:
+		id, err := c.compileAnonymousSimple(ctx, definition.simple)
 		return simpleRef(id), err
-	}
-	if complexType := n.firstXS(vocab.XSDElemComplexType); complexType != nil {
-		id, err := c.reserveAnonymousComplexType(ctx, complexType, elementComplexTypeLabel(q))
+	case definition.complex != nil:
+		id, err := c.reserveAnonymousComplexType(ctx, definition.complex, elementComplexTypeLabel(q))
 		return complexRef(id), err
+	default:
+		return complexRef(c.rt.AnyType), nil
 	}
-	return complexRef(c.rt.AnyType), nil
+}
+
+// elementTypeDefinition is the source of an element declaration's {type
+// definition}: its type attribute, or else its anonymous simple or complex
+// type. A declaration with none takes the type of its substitution group head
+// (propagateInheritedTypes), or else xs:anyType.
+type elementTypeDefinition struct {
+	simple  *schemaNode
+	complex *schemaNode
+	named   bool
+}
+
+func elementTypeDefinitionOf(n *schemaNode, source *schemaElementSource) elementTypeDefinition {
+	if source.Type.Lexical.Present {
+		return elementTypeDefinition{named: true}
+	}
+	return elementTypeDefinition{simple: n.firstXS(vocab.XSDElemSimpleType), complex: n.firstXS(vocab.XSDElemComplexType)}
+}
+
+func (d elementTypeDefinition) absent() bool {
+	return !d.named && d.simple == nil && d.complex == nil
 }
 
 func (c *compiler) addPendingElementConstraint(id ElementID, n *schemaNode, constraint *valueConstraint) {
@@ -264,10 +279,10 @@ func (c *compiler) compileElementTypeAttribute(ctx *schemaSetDocument, n *schema
 	return simpleRef(missing), nil
 }
 
-func (c *compiler) validateElementValueConstraints(decl *elementDecl, n *schemaNode, unavailable []bool) error {
+func (c *compiler) validateElementValueConstraints(decl *elementDecl, n *schemaNode) error {
 	constraint := decl.ValueConstraint
 	if constraint == nil {
-		return nil
+		return xsderrors.InternalInvariant("pending element value constraint is nil", nil)
 	}
 	simpleID, err := elementValueConstraintType(&c.rt, c.contentAnalysis, decl.Type)
 	if err != nil {
@@ -277,17 +292,7 @@ func (c *compiler) validateElementValueConstraints(decl *elementDecl, n *schemaN
 		decl.ValueConstraint = mixedContentConstraint(constraint)
 		return nil
 	}
-	if !validSimpleTypeID(simpleID, len(unavailable)) {
-		return xsderrors.InternalInvariant("element value constraint references invalid simple type", nil)
-	}
-	if unavailable[simpleID] {
-		decl.ValueConstraint = nil
-		return nil
-	}
-	if err = validateValueConstraintIdentity(&c.rt, simpleID, constraint, valueConstraintOwnerElementDeclaration); err != nil {
-		return schemaValueError(c.limits, xsderrors.CodeSchemaInvalidAttribute, "invalid element value constraint", err)
-	}
-	validated, err := c.validateValueConstraint(simpleID, constraint, n, decl.Name, "element")
+	validated, err := c.typedValueConstraint(simpleID, constraint, n, decl.Name, valueConstraintOwnerElementDeclaration)
 	if err != nil {
 		return err
 	}

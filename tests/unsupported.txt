@@ -1,5 +1,6 @@
 instance	project/corrections-derived-entity-components	derived-entity	unsupported.entity
 instance	project/corrections-derived-entity-components	nonempty-entity-list	unsupported.entity
+instance	project/xml/doctype-position/instance	prolog-after-misc	unsupported.dtd
 instance	project/xml/opt-out-instance-forms	doctype	unsupported.dtd
 instance	project/xml/opt-out-instance-forms	doctype-external-subset	unsupported.dtd
 instance	project/xml/opt-out-instance-forms	doctype-internal-entity	unsupported.dtd
@@ -40,6 +41,7 @@ schema	project/schema-syntax/xsd11-vocabulary/top-level-target-namespace	unsuppo
 schema	project/schema-syntax/xsd11-vocabulary/unique-ref	unsupported.xsd_1_1
 schema	project/schema-syntax/xsd11-vocabulary/vocabulary-before-own-attribute-error	unsupported.xsd_1_1
 schema	project/schema-syntax/xsd11-vocabulary/xpath-default-namespace	unsupported.xsd_1_1
+schema	project/xml/doctype-position/schema-prolog-after-misc	unsupported.dtd
 schema	project/xml/opt-out-schema-doctype	unsupported.dtd
 schema	project/xml/opt-out-schema-undeclared-entity	unsupported.external_entity
 schema	w3c/boeingMeta/BoeingXSDTestSet.testSet/ipo4	unsupported.xs_redefine

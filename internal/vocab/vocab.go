@@ -1,4 +1,7 @@
-// Package vocab defines XML, XML Schema, and XSI vocabulary constants.
+// Package vocab names the XML, XML Schema and XSI vocabulary: namespace
+// names, element, attribute and facet names, and fixed attribute values. It
+// holds constants only; the rules that read the names belong to the packages
+// that apply them.
 package vocab
 
 // Namespace URIs.
@@ -19,6 +22,7 @@ const (
 	XMLAttrSpace = "space"
 	XMLNSPrefix  = "xmlns"
 
+	XMLValueDefault  = "default"
 	XMLValuePreserve = "preserve"
 )
 
@@ -82,7 +86,7 @@ const (
 	XSDAttrBase                 = "base" //nolint:goconst // XML and XSD names are separate namespace vocabulary.
 	XSDAttrBlock                = "block"
 	XSDAttrBlockDefault         = "blockDefault"
-	XSDAttrDefault              = "default"
+	XSDAttrDefault              = "default" //nolint:goconst // XML and XSD values are separate namespace vocabulary.
 	XSDAttrElementFormDefault   = "elementFormDefault"
 	XSDAttrFinal                = "final"
 	XSDAttrFinalDefault         = "finalDefault"

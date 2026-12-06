@@ -74,7 +74,7 @@ func TestSetBudgetLintFixtures(t *testing.T) {
 	}{
 		{"fixed set", "var fixed = setFromRanges(nil)", false},
 		{"fixed set built by a literal function", "var fixed = func() rangeSet { return unionSets(a, withoutRunes(b, 'x')) }()", false},
-		{"charged operation", "func (p *parser) f() { intersectSets(a, b, &p.sets) }", false},
+		{"charged operation", "func (p *parser) f() { xmlCharactersOf(a, &p.sets) }", false},
 		{"budget passed on", "func f(budget *buildBudget) { subtractSets(a, b, budget) }", false},
 		{"listed caller", "func unionSets(a, b rangeSet) rangeSet { return setFromRanges(nil) }", false},
 		{"listed owner", "func newParser() parser { return parser{sets: buildBudget{remaining: 1}} }", false},
@@ -85,9 +85,9 @@ func TestSetBudgetLintFixtures(t *testing.T) {
 		{"unmetered union in a function", "func f() rangeSet { return unionSets(a, b) }", true},
 		{"constructor in a closure of a function", "func f() func() rangeSet { return func() rangeSet { return setFromLexRanges(nil) } }", true},
 		{"constructor taken as a value", "func f() { build := withoutRunes; build(a) }", true},
-		{"budget literal", "func f() { budget := buildBudget{remaining: 1}; intersectSets(a, b, &budget) }", true},
-		{"zero budget", "func f() { var budget buildBudget; intersectSets(a, b, &budget) }", true},
-		{"allocated budget", "func f() { intersectSets(a, b, new(buildBudget)) }", true},
+		{"budget literal", "func f() { budget := buildBudget{remaining: 1}; xmlCharactersOf(a, &budget) }", true},
+		{"zero budget", "func f() { var budget buildBudget; xmlCharactersOf(a, &budget) }", true},
+		{"allocated budget", "func f() { xmlCharactersOf(a, new(buildBudget)) }", true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -1,7 +1,6 @@
 package valuebench
 
 import (
-	"errors"
 	"strings"
 	"testing"
 
@@ -143,53 +142,6 @@ func benchmarkProgramValidate(b *testing.B, p *value.Program, id value.TypeID, l
 	}
 }
 
-// BenchmarkFacetPolicyRejectedAdmission measures four independent failed completions per operation.
-func BenchmarkFacetPolicyRejectedAdmission(b *testing.B) {
-	atomic := func(primitive value.TypeID, facets facetText) typeText {
-		facets.Whitespace = value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}
-		return typeText{Base: primitive, ListItem: value.NoType, Facets: facets}
-	}
-	cases := []struct {
-		spec    typeText
-		message string
-	}{
-		{
-			spec:    atomic(value.BuiltinDecimal, facetText{Length: value.CardinalityFacet{Value: 1, Present: true}}),
-			message: "length facets require a length-capable type",
-		},
-		{
-			spec:    atomic(value.BuiltinString, facetText{MinInclusive: boundText{Lexical: "x", Present: true}}),
-			message: "ordered facets require an ordered atomic type",
-		},
-		{
-			spec:    atomic(value.BuiltinString, facetText{TotalDigits: value.CardinalityFacet{Value: 1, Present: true}}),
-			message: "digit facets require atomic decimal type",
-		},
-		{
-			spec: typeText{
-				Base: value.NoType, ListItem: value.NoType,
-				Union:  []value.TypeID{value.BuiltinString},
-				Facets: facetText{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}},
-			},
-			message: "facet is not allowed for simple type",
-		},
-	}
-	b.ReportAllocs()
-	for b.Loop() {
-		for _, test := range cases {
-			builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
-			id, err := builder.Reserve()
-			if err != nil {
-				b.Fatal(err)
-			}
-			err = completeText(builder, id, test.spec)
-			if !errors.Is(err, value.ErrFacet) || err.Error() != test.message {
-				b.Fatalf("Complete() = %v; want %q", err, test.message)
-			}
-		}
-	}
-}
-
 type floatPolicyRow struct {
 	id                         value.TypeID
 	input, canonical, identity string
@@ -297,7 +249,7 @@ func floatPolicyFixtures(tb testing.TB) []floatPolicyFixture {
 		item := entry.kind
 		list := completeFloatPolicyType(tb, builder, typeText{Base: value.NoType, ListItem: item})
 		union := completeFloatPolicyType(tb, builder, typeText{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{decimal, item}})
-		lists = append(lists, floatPolicyRow{id: list, input: "1 1.5", canonical: "1.0E0 1.5E0", identity: value.ListIdentityKey([]string{entry.prefix + "1.0E0", entry.prefix + "1.5E0"})})
+		lists = append(lists, floatPolicyRow{id: list, input: "1 1.5", canonical: "1.0E0 1.5E0", identity: "\xff\x1e7:" + entry.prefix + "1.0E0" + "7:" + entry.prefix + "1.5E0"})
 		unions = append(unions, floatPolicyRow{id: union, input: "1.5", canonical: "1.5E0", identity: entry.prefix + "1.5E0"})
 	}
 	composed, err := sealAll(builder)
@@ -491,8 +443,8 @@ func checkAdmittedOrderedRow(tb testing.TB, program *value.Program, row admitted
 func checkAdmittedOrderedOutcome(tb testing.TB, got value.Value, err error, row admittedOrderedRow) {
 	tb.Helper()
 	if row.message != "" {
-		if err == nil || err.Error() != row.message || !errors.Is(err, value.ErrFacet) {
-			tb.Fatalf("Validate(%q) = %v, want ErrFacet with %q", row.input, err, row.message)
+		if err == nil || err.Error() != row.message {
+			tb.Fatalf("Validate(%q) = %v, want %q", row.input, err, row.message)
 		}
 		return
 	}
@@ -545,8 +497,8 @@ func BenchmarkAdmittedOrderedBounds(b *testing.B) {
 
 //nolint:thelper // This helper runs inside measured construction without test-stack tracking.
 func checkAdmittedOrderedCompletionError(tb testing.TB, err error, message string) {
-	if err == nil || err.Error() != message || !errors.Is(err, value.ErrFacet) {
-		tb.Fatalf("admission and completion = %v, want ErrFacet with %q", err, message)
+	if err == nil || err.Error() != message {
+		tb.Fatalf("admission and completion = %v, want %q", err, message)
 	}
 }
 

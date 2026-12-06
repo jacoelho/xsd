@@ -4,23 +4,6 @@ import (
 	"cmp"
 )
 
-// rawEvaluationKind names the scanner that admits a type's values from
-// borrowed text. rawPlanNone leaves the type to the typed evaluator.
-type rawEvaluationKind uint8
-
-const (
-	rawPlanNone rawEvaluationKind = iota
-	rawPlanString
-	// rawPlanName scans a string type by its built-in name rule
-	// (validateNameLexicalBytes).
-	rawPlanName
-	rawPlanAnyURI
-	rawPlanPrimitive
-	rawPlanDecimal
-	rawPlanInteger
-	rawPlanNMTokens
-)
-
 const (
 	lowerBoundFacets = FacetMinInclusive | FacetMinExclusive
 	upperBoundFacets = FacetMaxInclusive | FacetMaxExclusive
@@ -92,14 +75,14 @@ func validateIntegerLowerBound(raw []byte, digitsStart, digitsEnd int, negative 
 	if bound == nil || compareIntegerBytesToBound(raw, digitsStart, digitsEnd, negative, bound) >= 0 {
 		return nil
 	}
-	return errMinInclusiveFacet
+	return errLowerBoundFacet
 }
 
 func validateIntegerUpperBound(raw []byte, digitsStart, digitsEnd int, negative integerSign, bound *decimalValue) error {
 	if bound == nil || compareIntegerBytesToBound(raw, digitsStart, digitsEnd, negative, bound) <= 0 {
 		return nil
 	}
-	return errMaxInclusiveFacet
+	return errUpperBoundFacet
 }
 
 func compareIntegerBytesToBound(raw []byte, digitsStart, digitsEnd int, negative integerSign, bound *decimalValue) int {
@@ -219,15 +202,15 @@ func scanDecimalBody[T byteText](raw T, start int) (dot, digits int, err error) 
 func validateDecimalTextNonNegativeBounds(raw []byte, scan decimalTextScan, digits decimalDigits, minBound, maxBound *decimalValue) error {
 	if scan.negative && digits.nonZero(scan) {
 		if minBound != nil {
-			return errMinInclusiveFacet
+			return errLowerBoundFacet
 		}
 		return nil
 	}
 	if minBound != nil && comparePositiveDecimalTextToBound(raw, digits.intTrimStart, scan.intEnd, scan.fracStart, digits.fracTrimEnd, minBound) < 0 {
-		return errMinInclusiveFacet
+		return errLowerBoundFacet
 	}
 	if maxBound != nil && comparePositiveDecimalTextToBound(raw, digits.intTrimStart, scan.intEnd, scan.fracStart, digits.fracTrimEnd, maxBound) > 0 {
-		return errMaxInclusiveFacet
+		return errUpperBoundFacet
 	}
 	return nil
 }
@@ -236,38 +219,19 @@ func comparePositiveDecimalTextToBound[T byteText](raw T, intTrimStart, intEnd, 
 	if order := compareIntegerMagnitudeText(raw[intTrimStart:intEnd], bound.text[bound.intTrimStart:bound.intEnd]); order != 0 {
 		return order
 	}
-	return compareDecimalFractionText(raw, fracStart, fracTrimEnd, bound.text[bound.fracStart:bound.fracTrimEnd])
+	return compareFraction(raw[fracStart:fracTrimEnd], bound.text[bound.fracStart:bound.fracTrimEnd])
 }
 
-// Integer magnitudes have no leading zeros; an empty span denotes zero.
-func compareIntegerMagnitudeText[T byteText](raw T, bound string) int {
-	if comparison := cmp.Compare(len(raw), len(bound)); comparison != 0 {
+// compareIntegerMagnitudeText orders the digits of two integer magnitudes
+// that have no leading zeros; an empty span denotes zero.
+func compareIntegerMagnitudeText[T byteText](a T, b string) int {
+	if comparison := cmp.Compare(len(a), len(b)); comparison != 0 {
 		return comparison
 	}
-	for i := range len(raw) {
-		if comparison := cmp.Compare(raw[i], bound[i]); comparison != 0 {
+	for i := range len(a) {
+		if comparison := cmp.Compare(a[i], b[i]); comparison != 0 {
 			return comparison
 		}
-	}
-	return 0
-}
-
-func compareDecimalFractionText[T byteText](raw T, start, end int, bound string) int {
-	fracDigits := end - start
-	common := min(fracDigits, len(bound))
-	for i := range common {
-		if raw[start+i] < bound[i] {
-			return -1
-		}
-		if raw[start+i] > bound[i] {
-			return 1
-		}
-	}
-	if fracDigits < len(bound) {
-		return -1
-	}
-	if fracDigits > len(bound) {
-		return 1
 	}
 	return 0
 }
@@ -277,4 +241,11 @@ func trimTrailingZeros[T byteText](raw T, start, end int) int {
 		end--
 	}
 	return end
+}
+
+func skipLeadingZeros[T byteText](s T, start, end int) int {
+	for start < end && s[start] == '0' {
+		start++
+	}
+	return start
 }

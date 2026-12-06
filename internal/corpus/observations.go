@@ -3,212 +3,12 @@ package corpus
 import (
 	"bytes"
 	"cmp"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"slices"
 	"strings"
 )
-
-// ProfilePath holds the measurement profile shared by every observation row.
-const ProfilePath = "oracles/profile.json"
-
-// Provider is a cross-validator oracle key, as the tests/README.md
-// Cross-validator Diagnosis table defines.
-type Provider string
-
-// The cross-validator providers.
-const (
-	Xerces    Provider = "xerces"
-	DotNet    Provider = "dotnet"
-	XMLSchema Provider = "xmlschema"
-	LibXML2   Provider = "libxml2"
-)
-
-// Providers returns every provider in tie-break order.
-func Providers() []Provider {
-	return []Provider{Xerces, DotNet, LibXML2, XMLSchema}
-}
-
-// Known reports whether p is a cross-validator provider.
-func (p Provider) Known() bool {
-	return slices.Contains(Providers(), p)
-}
-
-// Verdict is the raw verdict tools/oracles/run.sh prints for one provider.
-type Verdict string
-
-// The verdicts tools/oracles/run.sh documents. It prints schema-valid and
-// schema-invalid for a schema, valid, invalid and unassessed for an instance,
-// and blocked and error for either.
-const (
-	SchemaValid   Verdict = "schema-valid"
-	SchemaInvalid Verdict = "schema-invalid"
-	Valid         Verdict = "valid"   //nolint:goconst // A verdict, not an Expectation; the two vocabularies share this spelling.
-	Invalid       Verdict = "invalid" //nolint:goconst // A verdict, not an Expectation; the two vocabularies share this spelling.
-	Unassessed    Verdict = "unassessed"
-	Blocked       Verdict = "blocked"
-	Error         Verdict = "error"
-)
-
-// Expectation returns the project expectation that the verdict's validity
-// matches, and false when the verdict measured no validity: the provider did
-// not assess the phase, was blocked or failed.
-func (v Verdict) Expectation() (Expectation, bool) {
-	switch v {
-	case SchemaValid, Valid:
-		return ExpectedValid, true
-	case SchemaInvalid, Invalid:
-		return ExpectedInvalid, true
-	case Unassessed, Blocked, Error:
-	}
-	return "", false
-}
-
-// Row is one observation: the verdict and first diagnostic one provider
-// reported for one phase of one case.
-type Row struct {
-	CaseID   string
-	Phase    string
-	Provider Provider
-	Verdict  Verdict
-	Message  string
-}
-
-// compareRows orders rows by case ID, phase and provider: the order of an
-// observation file.
-func compareRows(a, b *Row) int {
-	return cmp.Or(
-		strings.Compare(a.CaseID, b.CaseID),
-		strings.Compare(a.Phase, b.Phase),
-		strings.Compare(string(a.Provider), string(b.Provider)),
-	)
-}
-
-// parseRow parses one tab-separated observation line and validates the row
-// as Row.Validate does.
-func parseRow(line string) (Row, error) {
-	fields := strings.Split(line, "\t")
-	if len(fields) != 5 {
-		return Row{}, fmt.Errorf("row has %d fields, want 5", len(fields))
-	}
-	r := Row{CaseID: fields[0], Phase: fields[1], Provider: Provider(fields[2]), Verdict: Verdict(fields[3]), Message: fields[4]}
-	if err := r.Validate(); err != nil {
-		return Row{}, fmt.Errorf("row %q: %w", line, err)
-	}
-	return r, nil
-}
-
-// Validate returns an error if r has no observation line: if it lacks a case
-// or a phase, has an unknown provider or verdict, has a verdict
-// tools/oracles/run.sh prints only for the other kind of phase, or holds a tab
-// or a line break in a field. A
-// message names files relative to the mounted root, so a file URI or a path
-// through tests/corpus, the root's parent in every machine's checkout, is
-// rejected as a leaked absolute path.
-func (r *Row) Validate() error {
-	switch {
-	case r.CaseID == "" || r.Phase == "":
-		return errors.New("empty case or phase")
-	case strings.ContainsAny(r.CaseID, "\t\r\n") || strings.ContainsAny(r.Phase, "\t\r\n"):
-		return fmt.Errorf("case %q or phase %q holds a tab or a line break", r.CaseID, r.Phase)
-	case !r.Provider.Known():
-		return fmt.Errorf("unknown provider %q", r.Provider)
-	case strings.ContainsAny(r.Message, "\t\r\n"):
-		return errors.New("a tab or a line break in its message")
-	case strings.Contains(r.Message, "file:/") || strings.Contains(r.Message, "tests/corpus/"):
-		return errors.New("an absolute path in its message")
-	}
-	switch r.Verdict {
-	case SchemaValid, SchemaInvalid:
-		if r.Phase != SchemaPhase {
-			return fmt.Errorf("schema verdict %q in instance phase %q", r.Verdict, r.Phase)
-		}
-	case Valid, Invalid, Unassessed:
-		if r.Phase == SchemaPhase {
-			return fmt.Errorf("instance verdict %q in the schema phase", r.Verdict)
-		}
-	case Blocked, Error:
-	default:
-		return fmt.Errorf("unknown verdict %q", r.Verdict)
-	}
-	return nil
-}
-
-// FormatRows returns the text of observation file name for rows, sorted. It
-// fails if a row does not validate, belongs in another file, or repeats the
-// case, phase and provider of another.
-func FormatRows(name string, rows []Row) ([]byte, error) {
-	sorted := slices.Clone(rows)
-	slices.SortFunc(sorted, func(a, b Row) int { return compareRows(&a, &b) })
-	var buf bytes.Buffer
-	for i := range sorted {
-		r := &sorted[i]
-		if err := r.Validate(); err != nil {
-			return nil, fmt.Errorf("row of case %q phase %q provider %q: %w", r.CaseID, r.Phase, r.Provider, err)
-		}
-		if err := checkRowFile(name, r); err != nil {
-			return nil, err
-		}
-		if i > 0 && compareRows(&sorted[i-1], r) == 0 {
-			return nil, fmt.Errorf("case %q phase %q has two rows for %s", r.CaseID, r.Phase, r.Provider)
-		}
-		buf.WriteString(strings.Join([]string{r.CaseID, r.Phase, string(r.Provider), string(r.Verdict), r.Message}, "\t"))
-		buf.WriteByte('\n')
-	}
-	return buf.Bytes(), nil
-}
-
-// ObservationPath returns the observation file that holds the rows of the
-// project or W3C case caseID, relative to the tests directory. Project files
-// are sharded like the project inventory; every W3C case shares one file.
-func ObservationPath(caseID string) (string, error) {
-	name, err := shardName(caseID)
-	if err != nil {
-		return "", err
-	}
-	if strings.HasPrefix(name, SourceW3C.prefix()) {
-		return w3cObservationPath, nil
-	}
-	area, ok := strings.CutPrefix(name, SourceProject.prefix())
-	if !ok {
-		return "", fmt.Errorf("case %q is neither a project nor a W3C case", caseID)
-	}
-	return areaObservationPath(area), nil
-}
-
-// ObservationPaths returns the observation file of every project shard of
-// inv, in shard order, then the W3C file when inv has a W3C shard.
-func (inv *Inventory) ObservationPaths() []string {
-	var paths []string
-	w3c := false
-	for _, name := range inv.shards {
-		if area, ok := strings.CutPrefix(name, SourceProject.prefix()); ok {
-			paths = append(paths, areaObservationPath(area))
-		}
-		w3c = w3c || strings.HasPrefix(name, SourceW3C.prefix())
-	}
-	if w3c {
-		paths = append(paths, w3cObservationPath)
-	}
-	return paths
-}
-
-const w3cObservationPath = "oracles/" + string(SourceW3C) + ".tsv"
-
-func areaObservationPath(area string) string {
-	return "oracles/" + area + ".tsv"
-}
-
-// Profile identifies the measurement every observation row comes from. Image
-// is the digest of the oracle image's inputs under tools/oracles, since a
-// rebuilt image's ID differs even from unchanged inputs.
-type Profile struct {
-	Providers map[Provider]string `json:"providers"`
-	Date      string              `json:"date"`
-	Image     string              `json:"image"`
-}
 
 // Observations are the rows of every observation file and their profile.
 type Observations struct {
@@ -241,33 +41,153 @@ func LoadObservations(fsys fs.FS, inv *Inventory) (Observations, error) {
 	return obs, nil
 }
 
-// FormatProfile returns the ProfilePath file text for p. It fails if p lacks a
-// date, an image or the version of a provider, or names an unknown provider,
-// so its text always loads.
-func FormatProfile(p Profile) ([]byte, error) {
-	if err := validateProfile(p); err != nil {
-		return nil, err
-	}
-	data, err := json.MarshalIndent(p, "", "  ")
-	if err != nil {
-		return nil, err
-	}
-	return append(data, '\n'), nil
-}
-
-func validateProfile(p Profile) error {
-	if p.Date == "" || p.Image == "" {
-		return errors.New("profile needs a date and an image")
-	}
-	for _, provider := range Providers() {
-		if p.Providers[provider] == "" {
-			return fmt.Errorf("profile has no version for %s", provider)
+// ObservationPaths returns the observation file of every project shard of
+// inv, in shard order, then the W3C file when inv has a W3C shard.
+func (inv *Inventory) ObservationPaths() []string {
+	var paths []string
+	w3c := false
+	for _, name := range inv.shards {
+		observations, ok := shardObservationPath(name)
+		switch {
+		case observations == w3cObservationPath:
+			w3c = true
+		case ok:
+			paths = append(paths, observations)
 		}
 	}
-	if len(p.Providers) != len(Providers()) {
-		return errors.New("profile lists an unknown provider")
+	if w3c {
+		paths = append(paths, w3cObservationPath)
+	}
+	return paths
+}
+
+// ObservationPath returns the observation file that holds the rows of the
+// project or W3C case caseID, relative to the tests directory. Project files
+// are sharded like the project inventory; every W3C case shares one file.
+func ObservationPath(caseID string) (string, error) {
+	name, err := shardName(caseID)
+	if err != nil {
+		return "", err
+	}
+	observations, ok := shardObservationPath(name)
+	if !ok {
+		return "", fmt.Errorf("case %q is neither a project nor a W3C case", caseID)
+	}
+	return observations, nil
+}
+
+const w3cObservationPath = "oracles/" + string(SourceW3C) + ".tsv"
+
+// shardObservationPath returns the observation file of the cases of the
+// inventory shard name, and false for a shard of cases no observation file
+// holds.
+func shardObservationPath(name string) (string, bool) {
+	if strings.HasPrefix(name, SourceW3C.prefix()) {
+		return w3cObservationPath, true
+	}
+	if area, ok := strings.CutPrefix(name, SourceProject.prefix()); ok {
+		return "oracles/" + area + ".tsv", true
+	}
+	return "", false
+}
+
+// Row is one observation: the verdict and first diagnostic one provider
+// reported for one phase of one case.
+type Row struct {
+	CaseID   string
+	Phase    string
+	Provider Provider
+	Verdict  Verdict
+	Message  string
+}
+
+// Validate returns an error if r has no observation line: if it lacks a case
+// or a phase, has an unknown provider or verdict, has a verdict
+// tools/oracles/run.sh prints only for the other kind of phase, or holds a tab
+// or a line break in a field. A message names files relative to the mounted
+// root, so a file URI or a path through tests/corpus, the root's parent in
+// every machine's checkout, is rejected as a leaked absolute path.
+func (r *Row) Validate() error {
+	switch {
+	case r.CaseID == "" || r.Phase == "":
+		return errors.New("empty case or phase")
+	case strings.ContainsAny(r.CaseID, "\t\r\n") || strings.ContainsAny(r.Phase, "\t\r\n"):
+		return fmt.Errorf("case %q or phase %q holds a tab or a line break", r.CaseID, r.Phase)
+	case !r.Provider.Known():
+		return fmt.Errorf("unknown provider %q", r.Provider)
+	case strings.ContainsAny(r.Message, "\t\r\n"):
+		return errors.New("a tab or a line break in its message")
+	case strings.Contains(r.Message, "file:/") || strings.Contains(r.Message, "tests/corpus/"):
+		return errors.New("an absolute path in its message")
+	}
+	switch r.Verdict {
+	case SchemaValid, SchemaInvalid:
+		if r.Phase != SchemaPhase {
+			return fmt.Errorf("schema verdict %q in instance phase %q", r.Verdict, r.Phase)
+		}
+	case Valid, Invalid, Unassessed:
+		if r.Phase == SchemaPhase {
+			return fmt.Errorf("instance verdict %q in the schema phase", r.Verdict)
+		}
+	case Blocked, Error:
+	default:
+		return fmt.Errorf("unknown verdict %q", r.Verdict)
 	}
 	return nil
+}
+
+// Verdict is the raw verdict tools/oracles/run.sh prints for one provider.
+type Verdict string
+
+// The verdicts tools/oracles/run.sh documents. It prints schema-valid and
+// schema-invalid for a schema, valid, invalid and unassessed for an instance,
+// and blocked and error for either.
+const (
+	SchemaValid   Verdict = "schema-valid"
+	SchemaInvalid Verdict = "schema-invalid"
+	Valid         Verdict = "valid"   //nolint:goconst // A verdict, not an Expectation; the two vocabularies share this spelling.
+	Invalid       Verdict = "invalid" //nolint:goconst // A verdict, not an Expectation; the two vocabularies share this spelling.
+	Unassessed    Verdict = "unassessed"
+	Blocked       Verdict = "blocked"
+	Error         Verdict = "error"
+)
+
+// Expectation returns the project expectation that the verdict's validity
+// matches, and false when the verdict measured no validity: the provider did
+// not assess the phase, was blocked or failed.
+func (v Verdict) Expectation() (Expectation, bool) {
+	switch v {
+	case SchemaValid, Valid:
+		return ExpectedValid, true
+	case SchemaInvalid, Invalid:
+		return ExpectedInvalid, true
+	case Unassessed, Blocked, Error:
+	}
+	return "", false
+}
+
+// FormatRows returns the text of observation file name for rows, sorted. It
+// fails if a row does not validate, belongs in another file, or repeats the
+// case, phase and provider of another.
+func FormatRows(name string, rows []Row) ([]byte, error) {
+	sorted := slices.Clone(rows)
+	slices.SortFunc(sorted, func(a, b Row) int { return compareRows(&a, &b) })
+	var buf bytes.Buffer
+	for i := range sorted {
+		r := &sorted[i]
+		if err := r.Validate(); err != nil {
+			return nil, fmt.Errorf("row of case %q phase %q provider %q: %w", r.CaseID, r.Phase, r.Provider, err)
+		}
+		if err := checkRowFile(name, r); err != nil {
+			return nil, err
+		}
+		if i > 0 && compareRows(&sorted[i-1], r) == 0 {
+			return nil, fmt.Errorf("case %q phase %q has two rows for %s", r.CaseID, r.Phase, r.Provider)
+		}
+		buf.WriteString(strings.Join([]string{r.CaseID, r.Phase, string(r.Provider), string(r.Verdict), r.Message}, "\t"))
+		buf.WriteByte('\n')
+	}
+	return buf.Bytes(), nil
 }
 
 func parseRows(name, data string) ([]Row, error) {
@@ -280,7 +200,10 @@ func parseRows(name, data string) ([]Row, error) {
 	lines := strings.Split(strings.TrimSuffix(data, "\n"), "\n")
 	rows := make([]Row, 0, len(lines))
 	for i, line := range lines {
-		r, err := parseShardRow(name, line)
+		r, err := parseRow(line)
+		if err == nil {
+			err = checkRowFile(name, &r)
+		}
 		if err != nil {
 			return nil, fmt.Errorf("%s line %d: %w", name, i+1, err)
 		}
@@ -292,13 +215,16 @@ func parseRows(name, data string) ([]Row, error) {
 	return rows, nil
 }
 
-func parseShardRow(name, line string) (Row, error) {
-	r, err := parseRow(line)
-	if err != nil {
-		return Row{}, err
+// parseRow parses one tab-separated observation line and validates the row
+// as Row.Validate does.
+func parseRow(line string) (Row, error) {
+	fields := strings.Split(line, "\t")
+	if len(fields) != 5 {
+		return Row{}, fmt.Errorf("row has %d fields, want 5", len(fields))
 	}
-	if err := checkRowFile(name, &r); err != nil {
-		return Row{}, err
+	r := Row{CaseID: fields[0], Phase: fields[1], Provider: Provider(fields[2]), Verdict: Verdict(fields[3]), Message: fields[4]}
+	if err := r.Validate(); err != nil {
+		return Row{}, fmt.Errorf("row %q: %w", line, err)
 	}
 	return r, nil
 }
@@ -312,4 +238,14 @@ func checkRowFile(name string, r *Row) error {
 		return fmt.Errorf("case %q belongs in %q", r.CaseID, owner)
 	}
 	return nil
+}
+
+// compareRows orders rows by case ID, phase and provider: the order of an
+// observation file.
+func compareRows(a, b *Row) int {
+	return cmp.Or(
+		strings.Compare(a.CaseID, b.CaseID),
+		strings.Compare(a.Phase, b.Phase),
+		strings.Compare(string(a.Provider), string(b.Provider)),
+	)
 }

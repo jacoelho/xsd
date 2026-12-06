@@ -150,7 +150,7 @@ func TestComponentDependencyDepthCountsChainsAcrossComponentKinds(t *testing.T) 
 func TestValueDependencyDepthLimitReportsTheComponentDepthDiagnostic(t *testing.T) {
 	t.Parallel()
 
-	err := schemaValueError(Limits{}, xsderrors.CodeSchemaFacet, "simple type", value.ErrDepthLimit)
+	err := schemaValueError(compileLimits{}, xsderrors.CodeSchemaFacet, "simple type", value.ErrDepthLimit)
 	expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 	if diagnostic, _ := errors.AsType[*xsderrors.Error](err); diagnostic.Message() != componentDependencyDepthMessage {
 		t.Fatalf("message = %q, want %q", diagnostic.Message(), componentDependencyDepthMessage)

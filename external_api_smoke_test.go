@@ -90,5 +90,5 @@ func moduleRoot(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return filepath.ToSlash(dir)
+	return dir
 }

@@ -15,7 +15,7 @@ import (
 // published.
 func compiledTestBuild(t *testing.T, text string) *schemaBuild {
 	t.Helper()
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

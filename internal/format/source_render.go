@@ -10,9 +10,10 @@ import (
 	"github.com/jacoelho/xsd/internal/xmlstream"
 )
 
-// invalidSpan reports a tape span that analysis should have rejected. Rendering
-// replays input the reader already accepted, so it never reports malformed XML.
-func invalidSpan(msg string) error {
+// tapeDefect reports a tape that analysis should not have produced: a span or
+// event rendering cannot replay. Rendering replays input the reader already
+// accepted, so it never reports malformed XML.
+func tapeDefect(msg string) error {
 	return errors.New("format: " + msg)
 }
 
@@ -25,7 +26,7 @@ func sourceNameSpan(input string, start, end int) (nameStart, nameEnd int) {
 		i++
 	}
 	nameStart = i
-	for i < end && !lex.IsNameTerminator(input[i]) {
+	for i < end && !lex.IsNameDelimiter(input[i]) {
 		i++
 	}
 	nameEnd = i
@@ -35,7 +36,7 @@ func sourceNameSpan(input string, start, end int) (nameStart, nameEnd int) {
 //nolint:gocognit // This scanner owns the validated start-tag source grammar.
 func writeSourceStart(w io.Writer, input string, end, nameStart, nameEnd int) error {
 	if nameStart >= nameEnd || nameEnd > len(input) {
-		return invalidSpan("invalid start element source span")
+		return tapeDefect("invalid start element source span")
 	}
 	if _, err := io.WriteString(w, "<"); err != nil {
 		return err
@@ -49,7 +50,7 @@ func writeSourceStart(w io.Writer, input string, end, nameStart, nameEnd int) er
 			i++
 		}
 		if i >= end {
-			return invalidSpan("invalid start element source span")
+			return tapeDefect("invalid start element source span")
 		}
 		switch input[i] {
 		case '>':
@@ -61,38 +62,38 @@ func writeSourceStart(w io.Writer, input string, end, nameStart, nameEnd int) er
 				i++
 			}
 			if i >= end || input[i] != '>' {
-				return invalidSpan("invalid empty start element source span")
+				return tapeDefect("invalid empty start element source span")
 			}
 			_, err := io.WriteString(w, ">")
 			return err
 		}
 
 		attrStart := i
-		for i < end && !lex.IsNameTerminator(input[i]) {
+		for i < end && !lex.IsNameDelimiter(input[i]) {
 			i++
 		}
 		attrEnd := i
 		if attrStart == attrEnd {
-			return invalidSpan("invalid attribute source span")
+			return tapeDefect("invalid attribute source span")
 		}
 		for i < end && lex.IsXMLWhitespaceByte(input[i]) {
 			i++
 		}
 		if i >= end || input[i] != '=' {
-			return invalidSpan("invalid attribute source span")
+			return tapeDefect("invalid attribute source span")
 		}
 		i++
 		for i < end && lex.IsXMLWhitespaceByte(input[i]) {
 			i++
 		}
 		if i >= end || (input[i] != '\'' && input[i] != '"') {
-			return invalidSpan("invalid attribute source span")
+			return tapeDefect("invalid attribute source span")
 		}
 		quote := input[i]
 		valueStart := i + 1
 		quoteOffset := strings.IndexByte(input[valueStart:end], quote)
 		if quoteOffset < 0 {
-			return invalidSpan("invalid attribute source span")
+			return tapeDefect("invalid attribute source span")
 		}
 		valueEnd := valueStart + quoteOffset
 		if _, err := io.WriteString(w, " "); err != nil {
@@ -117,7 +118,7 @@ func writeSourceStart(w io.Writer, input string, end, nameStart, nameEnd int) er
 func writeSourceEnd(w io.Writer, input string, start, end int) error {
 	nameStart, nameEnd := sourceNameSpan(input, start, end)
 	if nameStart >= nameEnd || nameEnd > len(input) {
-		return invalidSpan("invalid end element source span")
+		return tapeDefect("invalid end element source span")
 	}
 	if _, err := io.WriteString(w, "</"); err != nil {
 		return err
@@ -147,13 +148,13 @@ func writeSourceAttributeValue(w io.Writer, value string) error {
 		case '&':
 			semi := strings.IndexByte(value[end:], ';')
 			if semi < 0 {
-				return invalidSpan("invalid entity source span")
+				return tapeDefect("invalid entity source span")
 			}
 			end += semi + 1
 			var err error
-			decoded, err = xmlstream.DecodeEntityReferenceString(value[i+1 : end-1])
+			decoded, err = xmlstream.DecodeReference(value[i+1 : end-1])
 			if err != nil {
-				return invalidSpan("invalid attribute entity source span")
+				return tapeDefect("invalid attribute entity source span")
 			}
 			if decoded < utf8.RuneSelf {
 				escape := xmlAttributeEscape(byte(decoded)) //nolint:gosec // decoded is below utf8.RuneSelf.
@@ -198,12 +199,12 @@ func writeSourceText(w io.Writer, input string, event formatEvent) error {
 		}
 		semi := strings.IndexByte(raw[i+1:], ';')
 		if semi < 0 {
-			return invalidSpan("invalid entity source span")
+			return tapeDefect("invalid entity source span")
 		}
 		semi += i + 1
-		decoded, err := xmlstream.DecodeEntityReferenceString(raw[i+1 : semi])
+		decoded, err := xmlstream.DecodeReference(raw[i+1 : semi])
 		if err != nil {
-			return invalidSpan("invalid text entity source span")
+			return tapeDefect("invalid text entity source span")
 		}
 		if err := writeEscapedTextRune(w, decoded); err != nil {
 			return err
@@ -217,7 +218,7 @@ func writeSourceText(w io.Writer, input string, event formatEvent) error {
 func writeSourceComment(w io.Writer, input string, start, end int) error {
 	raw := input[start:end]
 	if !strings.HasPrefix(raw, "<!--") || !strings.HasSuffix(raw, "-->") {
-		return invalidSpan("invalid comment source span")
+		return tapeDefect("invalid comment source span")
 	}
 	if _, err := io.WriteString(w, "<!--"); err != nil {
 		return err
@@ -233,7 +234,7 @@ func writeSourceComment(w io.Writer, input string, start, end int) error {
 func writeSourcePI(w io.Writer, input string, start, end int) error {
 	raw := input[start:end]
 	if !strings.HasPrefix(raw, "<?") || !strings.HasSuffix(raw, "?>") {
-		return invalidSpan("invalid processing instruction source span")
+		return tapeDefect("invalid processing instruction source span")
 	}
 	limit := len(raw) - len("?>")
 	i := 2
@@ -242,7 +243,7 @@ func writeSourcePI(w io.Writer, input string, start, end int) error {
 		i++
 	}
 	if targetStart == i {
-		return invalidSpan("invalid processing instruction source span")
+		return tapeDefect("invalid processing instruction source span")
 	}
 	if _, err := io.WriteString(w, "<?"); err != nil {
 		return err
@@ -322,37 +323,24 @@ func writeEscapedTextRune(w io.Writer, value rune) error {
 	if value == '\r' {
 		return writeString(w, "&#xD;")
 	}
-	if value < utf8.RuneSelf {
-		if escape := xmlTextEscape(byte(value)); escape != "" { //nolint:gosec // value is below utf8.RuneSelf.
-			return writeString(w, escape)
-		}
-		return writeByte(w, byte(value)) //nolint:gosec // value is below utf8.RuneSelf.
-	}
-	var buf [utf8.UTFMax]byte
-	n := utf8.EncodeRune(buf[:], value)
-	for _, b := range buf[:n] {
-		if err := writeByte(w, b); err != nil {
-			return err
-		}
-	}
-	return nil
+	return writeEscapedRune(w, value, xmlTextEscape)
 }
 
 func writeXMLAttributeRune(w io.Writer, value rune) error {
+	return writeEscapedRune(w, value, xmlAttributeEscape)
+}
+
+// writeEscapedRune writes value as the reference escape returns for it, or as
+// its UTF-8 bytes when escape returns none.
+func writeEscapedRune(w io.Writer, value rune, escape func(byte) string) error {
 	if value < utf8.RuneSelf {
-		if escape := xmlAttributeEscape(byte(value)); escape != "" { //nolint:gosec // value is below utf8.RuneSelf.
-			return writeString(w, escape)
+		if reference := escape(byte(value)); reference != "" { //nolint:gosec // value is below utf8.RuneSelf.
+			return writeString(w, reference)
 		}
-		return writeByte(w, byte(value)) //nolint:gosec // value is below utf8.RuneSelf.
 	}
 	var buf [utf8.UTFMax]byte
-	n := utf8.EncodeRune(buf[:], value)
-	for _, b := range buf[:n] {
-		if err := writeByte(w, b); err != nil {
-			return err
-		}
-	}
-	return nil
+	_, err := w.Write(buf[:utf8.EncodeRune(buf[:], value)])
+	return err
 }
 
 func writeString(w io.Writer, value string) error {
@@ -360,10 +348,51 @@ func writeString(w io.Writer, value string) error {
 	return err
 }
 
-func writeByte(w io.Writer, value byte) error {
-	if sw, ok := w.(io.ByteWriter); ok {
-		return sw.WriteByte(value)
+const (
+	xmlEscapeAmp = "&amp;"
+	xmlEscapeLT  = "&lt;"
+	xmlEscapeLF  = "&#xA;"
+)
+
+// xmlTextEscape returns the reference written for b in text, or "" when b is
+// written as it is. It has no entry for a carriage return, which is a line end
+// when literal and data when referenced: each caller decides it.
+func xmlTextEscape(b byte) string {
+	switch b {
+	case '&':
+		return xmlEscapeAmp
+	case '<':
+		return xmlEscapeLT
+	case '>':
+		return "&gt;"
+	case '\'':
+		return "&#39;"
+	case '"':
+		return "&#34;"
+	case '\n':
+		return xmlEscapeLF
+	case '\t':
+		return "&#x9;"
+	default:
+		return ""
 	}
-	_, err := w.Write([]byte{value})
-	return err
+}
+
+func xmlAttributeEscape(b byte) string {
+	switch b {
+	case '&':
+		return xmlEscapeAmp
+	case '<':
+		return xmlEscapeLT
+	case '"':
+		return "&quot;"
+	case '\n':
+		return "&#10;"
+	case '\r':
+		return "&#13;"
+	case '\t':
+		return "&#9;"
+	default:
+		return ""
+	}
 }

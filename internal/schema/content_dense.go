@@ -1,6 +1,10 @@
 package schema
 
-import "math"
+import (
+	"math"
+
+	"github.com/jacoelho/xsd/xsderrors"
+)
 
 const (
 	denseDFAMinEdges     = 16
@@ -9,8 +13,9 @@ const (
 	denseEdgeSlotsOffset = 2
 )
 
-// Optional conversion owns no published state or hard content-work allowance.
-// Its byte cap counts requested array backing, including both metadata cells.
+// denseIndexBudget bounds the optional conversion of DFA rows to dense
+// indexes, which charges no content-work budget: bytes counts the requested
+// array backing, including both metadata cells, and work the conversion steps.
 type denseIndexBudget struct {
 	bytes uint64
 	work  uint64
@@ -46,61 +51,85 @@ func mayUseDenseDFA(row *compiledModelRowRead) bool {
 // order. Exhaustion stops the phase; the remaining rows keep their complete
 // map indexes. A dense index spans the local-name IDs of a row's elements, so
 // which rows get one depends on the compilation order that assigns name IDs.
-func addDenseDFAIndexes(models []compiledModelRead, budget *denseIndexBudget) {
+// A map index position outside its row is an internal invariant, reported
+// before any row changes representation.
+func addDenseDFAIndexes(models []compiledModelRead, budget *denseIndexBudget) error {
+	var converted []denseDFARow
 	for i := range models {
 		if !budget.spend(1) {
-			return
+			break
 		}
 		model := &models[i]
-		if model.Kind == compiledModelDFA && addDenseDFARows(model.Rows, budget) {
-			return
+		if model.Kind != compiledModelDFA {
+			continue
+		}
+		var exhausted bool
+		var err error
+		converted, exhausted, err = appendDenseDFARows(converted, model.Rows, budget)
+		if err != nil {
+			return err
+		}
+		if exhausted {
+			break
 		}
 	}
+	for _, conversion := range converted {
+		conversion.row.index = publishedDFAIndex{data: conversion.data}
+		conversion.row.indexKind = publishedDFADense
+	}
+	return nil
 }
 
-func addDenseDFARows(rows []compiledModelRowRead, budget *denseIndexBudget) (exhausted bool) {
+type denseDFARow struct {
+	row  *compiledModelRowRead
+	data []uint32
+}
+
+func appendDenseDFARows(converted []denseDFARow, rows []compiledModelRowRead, budget *denseIndexBudget) (_ []denseDFARow, exhausted bool, _ error) {
 	for j := range rows {
 		if !budget.spend(1) {
-			return true
+			return converted, true, nil
 		}
 		row := &rows[j]
 		if !mayUseDenseDFA(row) {
 			continue
 		}
-		data, exhausted := newDenseDFAData(row, budget)
-		if exhausted {
-			return true
+		data, exhausted, err := newDenseDFAData(row, budget)
+		if err != nil || exhausted {
+			return converted, exhausted, err
 		}
 		if data != nil {
-			row.index = publishedDFAIndex{data: data}
-			row.indexKind = publishedDFADense
+			converted = append(converted, denseDFARow{row: row, data: data})
 		}
 	}
-	return false
+	return converted, false, nil
 }
 
 // A nil array without exhaustion means the row is ineligible. No partial array
-// or representation change escapes a failed admission.
-func newDenseDFAData(row *compiledModelRowRead, budget *denseIndexBudget) (data []uint32, exhausted bool) {
+// escapes a failed admission.
+func newDenseDFAData(row *compiledModelRowRead, budget *denseIndexBudget) (data []uint32, exhausted bool, err error) {
 	index := row.index.nameToEdge
 	count := len(index)
-	if count < 2 || count > 256 {
-		return nil, false
+	if count > 256 {
+		return nil, false, nil
 	}
 	if !budget.spend(uint64(count)) {
-		return nil, true
+		return nil, true, nil
 	}
 	bounds, valid := scanDenseIndexBounds(index, len(row.Edges))
+	if !valid {
+		return nil, false, xsderrors.InternalInvariant("DFA row name index position is outside its row", nil)
+	}
 	span := bounds.span(count)
-	if !valid || span == 0 || span > 256 {
-		return nil, false
+	if span == 0 || span > 256 {
+		return nil, false, nil
 	}
 	// Both complete passes have fixed charges independent of map iteration.
 	// The final four units zero and fill the two metadata cells.
 	if !budget.admit(4*(span+denseEdgeSlotsOffset), 2*uint64(count)+span+4) {
-		return nil, true
+		return nil, true, nil
 	}
-	return newDenseIndexData(bounds, span, index), false
+	return newDenseIndexData(bounds, span, index), false, nil
 }
 
 // newDenseIndexData is the only writer of the dense layout denseEdge reads:
@@ -158,9 +187,6 @@ func (b *denseNameBounds) span(count int) uint64 {
 }
 
 func scanDenseIndexBounds(index map[QName]uint32, edgeCount int) (denseNameBounds, bool) {
-	if edgeCount < 0 {
-		return denseNameBounds{}, false
-	}
 	var bounds denseNameBounds
 	first, valid := true, true
 	for name, pos := range index {
@@ -169,7 +195,7 @@ func scanDenseIndexBounds(index map[QName]uint32, edgeCount int) (denseNameBound
 			first = false
 		}
 		bounds.include(name)
-		valid = valid && pos != math.MaxUint32 && uint64(pos) < uint64(edgeCount)
+		valid = valid && pos != math.MaxUint32 && uint64(pos) < uint64(edgeCount) // #nosec G115 -- edgeCount is a slice length, which is not negative.
 	}
 	return bounds, valid
 }

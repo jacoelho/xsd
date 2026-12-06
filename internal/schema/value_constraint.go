@@ -47,10 +47,6 @@ const (
 	valueConstraintFixed
 )
 
-func (k valueConstraintKind) present() bool {
-	return k != valueConstraintNone
-}
-
 // label names k in diagnostics.
 func (k valueConstraintKind) label() string {
 	switch k {
@@ -104,13 +100,6 @@ func (vc *valueConstraint) fixedConstraint() *valueConstraint {
 		return nil
 	}
 	return vc
-}
-
-// valueConstraintValidation is the runtime projection needed to validate cached
-// value-constraint shape and owner type references.
-type valueConstraintValidation struct {
-	Lexical string
-	Value   value.Value
 }
 
 // ValueConstraintRead exposes prevalidated default/fixed value data to
@@ -170,32 +159,29 @@ func (v ValueConstraintRead) Value() value.Value {
 	return v.value
 }
 
-// ElementValueConstraints exposes prevalidated default/fixed values attached to
-// one element declaration.
-type ElementValueConstraints struct {
-	constraint elementConstraintRead
-	owner      TypeID
+// ElementValueConstraint is the prevalidated {value constraint} of one element
+// declaration: a default or fixed value and the declared type that validated
+// it. ElementTextContent.ValueConstraint returns it exactly when the
+// declaration has one.
+type ElementValueConstraint struct {
+	value ValueConstraintRead
+	owner TypeID
+	fixed bool
 }
 
-// OwnerType returns the declaration type that validated the cached value.
-func (c ElementValueConstraints) OwnerType() TypeID {
+// Value returns the default or fixed value.
+func (c ElementValueConstraint) Value() ValueConstraintRead {
+	return c.value
+}
+
+// Fixed reports whether the value is fixed rather than a default.
+func (c ElementValueConstraint) Fixed() bool {
+	return c.fixed
+}
+
+// OwnerType returns the declared type that validated the value.
+func (c ElementValueConstraint) OwnerType() TypeID {
 	return c.owner
-}
-
-// FixedValue returns the fixed value, if present.
-func (c ElementValueConstraints) FixedValue() (ValueConstraintRead, bool) {
-	if c.constraint.kind != valueConstraintFixed {
-		return ValueConstraintRead{}, false
-	}
-	return c.constraint.value, true
-}
-
-// DefaultValueConstraint returns the default value, if present.
-func (c ElementValueConstraints) DefaultValueConstraint() (ValueConstraintRead, bool) {
-	if c.constraint.kind != valueConstraintDefault {
-		return ValueConstraintRead{}, false
-	}
-	return c.constraint.value, true
 }
 
 // fixedValueComparisonBytesPerStep is how much of the shorter of two fixed
@@ -250,33 +236,6 @@ func fixedValueEqual(base, derived *valueConstraint) bool {
 	return base.Value.Equal(derived.Value)
 }
 
-// newValueConstraintValidation returns the runtime validation projection for a
-// prevalidated value constraint.
-func newValueConstraintValidation(vc *valueConstraint) valueConstraintValidation {
-	return valueConstraintValidation{
-		Lexical: vc.Lexical,
-		Value:   vc.Value,
-	}
-}
-
-// valueConstraintComplexType is the complex-type projection needed to
-// determine the owner type for an element value constraint.
-type valueConstraintComplexType struct {
-	Content     contentModelID
-	TextType    SimpleTypeID
-	ContentKind complexContentVariety
-}
-
-// newValueConstraintComplexTypeForComplexType projects a runtime complex type
-// into the shape needed to determine an element value-constraint owner.
-func newValueConstraintComplexTypeForComplexType(ct complexTypeMetadata) valueConstraintComplexType {
-	return valueConstraintComplexType{
-		Content:     ct.Content,
-		TextType:    ct.TextType,
-		ContentKind: ct.ContentKind,
-	}
-}
-
 // elementValueConstraintType returns the simple type that must own an element's
 // value constraint, admitting mixed content only when it is emptiable.
 // NoSimpleType means the constraint is allowed only as mixed lexical text.
@@ -317,7 +276,7 @@ func elementValueConstraintOwner(rt *schemaBuild, typ TypeID) (SimpleTypeID, mix
 	if !ok {
 		return NoSimpleType, mixedValueConstraintContent{}, newBuildDefect("element value constraint references invalid type")
 	}
-	ct, ok := rt.ValueConstraintComplexType(id)
+	ct, ok := complexTypeByID(rt.ComplexTypes, id)
 	if !ok {
 		return NoSimpleType, mixedValueConstraintContent{}, newBuildDefect("element value constraint references invalid type")
 	}
@@ -333,7 +292,7 @@ func elementValueConstraintOwner(rt *schemaBuild, typ TypeID) (SimpleTypeID, mix
 
 // validateValueConstraintShape validates cached value-constraint metadata that
 // is independent of datatype replay.
-func validateValueConstraintShape(rt *schemaBuild, vc valueConstraintValidation, expected SimpleTypeID) error {
+func validateValueConstraintShape(rt *schemaBuild, vc *valueConstraint, expected SimpleTypeID) error {
 	if expected == NoSimpleType {
 		if vc.Value.Type() != value.NoType ||
 			vc.Value.CanonicalText() != vc.Lexical ||
@@ -344,11 +303,7 @@ func validateValueConstraintShape(rt *schemaBuild, vc valueConstraintValidation,
 		}
 		return nil
 	}
-	_, ok := rt.valueBuilder.InputRequirements(vc.Value.Type())
-	if !ok {
-		return newBuildDefect("value type does not match owner type")
-	}
-	if vc.Value.Type() != expected {
+	if _, ok := rt.valueBuilder.InputRequirements(vc.Value.Type()); !ok || vc.Value.Type() != expected {
 		return newBuildDefect("value type does not match owner type")
 	}
 	return nil

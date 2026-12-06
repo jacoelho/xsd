@@ -25,7 +25,7 @@ type schemaPatterns struct {
 
 // newSchemaPatterns returns an empty pattern admission charged against
 // limits.MaxSchemaPatternAnalysisSteps and limits.MaxSchemaPatternRetainedBytes.
-func newSchemaPatterns(limits Limits) schemaPatterns {
+func newSchemaPatterns(limits compileLimits) schemaPatterns {
 	return schemaPatterns{
 		analysis: newWorkBudget(patternAnalysisWorkBudget, limits.MaxSchemaPatternAnalysisSteps),
 		limit:    limits.MaxSchemaPatternRetainedBytes,

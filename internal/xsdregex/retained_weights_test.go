@@ -22,11 +22,11 @@ func TestRetainedByteWeightsCoverStructSizes(t *testing.T) {
 		size   uintptr
 	}{
 		{"instruction", instructionBytes, unsafe.Sizeof(instruction{})},
-		{"linearAtom", linearAtomBytes, unsafe.Sizeof(linearAtom{})},
+		{"runLengthAtom", runLengthAtomBytes, unsafe.Sizeof(runLengthAtom{})},
 		{"asciiSet", asciiSetBytes, unsafe.Sizeof(asciiSet{})},
 		{"runeRange", runeRangeBytes, unsafe.Sizeof(runeRange{})},
 		{"word", wordBytes, unsafe.Sizeof(uint64(0))},
-		{"pattern", patternBytes, unsafe.Sizeof(Pattern{}) + unsafe.Sizeof(linearPattern{})},
+		{"pattern", patternBytes, unsafe.Sizeof(Pattern{}) + unsafe.Sizeof(runLengthPattern{})},
 		{"countedRepeats", countedRepeatsBytes, unsafe.Sizeof(countedRepeats{})},
 		{"counter", counterBytes, unsafe.Sizeof(counter{})},
 		{"stateSlots", stateSlotsBytes, unsafe.Sizeof(stateSlots{})},
@@ -49,7 +49,7 @@ func TestResourceLimitsDocStatesRetainedWeightsAndBounds(t *testing.T) {
 	doc := strings.ReplaceAll(string(data), "\n", " ")
 	f := fixedCompileLimits
 	for _, want := range []string{
-		fmt.Sprintf("source %d MiB", f.patternBytes>>20),
+		fmt.Sprintf("source %d MiB", f.sourceBytes>>20),
 		fmt.Sprintf("%s AST nodes", commaInt(f.nodes)),
 		fmt.Sprintf("%s NFA states", commaInt(f.states)),
 		fmt.Sprintf("%s retained character ranges", commaInt(f.retainedRanges)),
@@ -62,7 +62,7 @@ func TestResourceLimitsDocStatesRetainedWeightsAndBounds(t *testing.T) {
 		fmt.Sprintf("%d bytes per alphabet run", dfaRunBytes),
 		fmt.Sprintf("%d bytes of fixed overhead", patternBytes),
 		fmt.Sprintf("%d bytes per character range", runeRangeBytes),
-		fmt.Sprintf("%d bytes per atom", linearAtomBytes),
+		fmt.Sprintf("%d bytes per atom", runLengthAtomBytes),
 		fmt.Sprintf("%d bytes per atom for ASCII membership", asciiSetBytes),
 		fmt.Sprintf("%d bytes per state", instructionBytes),
 		fmt.Sprintf("%d bytes per closure bitset word", wordBytes),
@@ -94,8 +94,8 @@ var retainedSliceFields = map[string]string{
 	"alphabet.pages":          "dfaEntryBytes",
 	"countedRepeats.counters": "counterBytes",
 	"countedRepeats.slots":    "stateSlotsBytes",
-	"linearPattern.atoms":     "linearAtomBytes",
-	"linearPattern.ascii":     "asciiSetBytes",
+	"runLengthPattern.atoms":  "runLengthAtomBytes",
+	"runLengthPattern.ascii":  "asciiSetBytes",
 	"rangeSet.ranges":         "runeRangeBytes through Pattern.retainedRanges",
 }
 

@@ -25,7 +25,7 @@ func TestValidateManifestCorpus(t *testing.T) {
 	t.Run("duplicate reference", func(t *testing.T) {
 		dir := t.TempDir()
 		name := "corpus/schema.xsd"
-		writeHarnessTestFile(t, filepath.Join(dir, filepath.FromSlash(name)), `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`)
+		writeTestFile(t, filepath.Join(dir, name), `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`)
 		m := corpus.Inventory{Cases: []corpus.Case{{
 			Schema: &corpus.Schema{Documents: []corpus.Document{{File: name}, {File: name}}},
 		}}}
@@ -49,7 +49,7 @@ func TestValidateManifestCorpus(t *testing.T) {
 				t.Fatal(err)
 			}
 			if tt.file != "" {
-				writeHarnessTestFile(t, filepath.Join(dir, filepath.FromSlash(tt.file)), "fixture")
+				writeTestFile(t, filepath.Join(dir, tt.file), "fixture")
 			}
 			var m corpus.Inventory
 			if tt.reference != "" {
@@ -69,8 +69,8 @@ func TestSchemaSourcesDoNotPromoteDependencyFiles(t *testing.T) {
 	dir := t.TempDir()
 	principal := filepath.Join(dir, "principal.xsd")
 	dependency := filepath.Join(dir, "dependency.xsd")
-	writeHarnessTestFile(t, principal, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root" type="xs:string"/></xs:schema>`)
-	writeHarnessTestFile(t, dependency, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element/></xs:schema>`)
+	writeTestFile(t, principal, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root" type="xs:string"/></xs:schema>`)
+	writeTestFile(t, dependency, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element/></xs:schema>`)
 
 	tc := corpus.Case{
 		Schema: &corpus.Schema{Documents: []corpus.Document{{File: "principal.xsd"}}},
@@ -103,20 +103,10 @@ func TestSchemaSourcesPreserveManifestRootOrder(t *testing.T) {
 	}
 }
 
-func writeHarnessTestFile(t *testing.T, filename, data string) {
-	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(filename), 0o700); err != nil {
-		t.Fatalf("MkdirAll(%q) error = %v", filepath.Dir(filename), err)
-	}
-	if err := os.WriteFile(filename, []byte(data), 0o600); err != nil {
-		t.Fatalf("WriteFile(%q) error = %v", filename, err)
-	}
-}
-
 func validateManifestCorpus(dir string, m corpus.Inventory) error {
 	references := make(map[string]struct{})
 	for _, name := range manifestFileNames(m) {
-		info, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(name)))
+		info, err := os.Lstat(filepath.Join(dir, name))
 		if err != nil {
 			return fmt.Errorf("manifest referenced file %q: %w", name, err)
 		}
@@ -138,7 +128,7 @@ func validateManifestCorpus(dir string, m corpus.Inventory) error {
 		if err != nil {
 			return err
 		}
-		name := filepath.ToSlash(rel)
+		name := rel
 		if _, ok := references[name]; !ok {
 			return fmt.Errorf("unreferenced corpus file %q", name)
 		}

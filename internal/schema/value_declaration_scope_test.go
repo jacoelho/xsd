@@ -10,7 +10,7 @@ import (
 
 func compileGlobalsOf(t *testing.T, text string) *compiler {
 	t.Helper()
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -69,10 +69,6 @@ func (n *restrictionNormalizer) element(p contentParticle) (contentParticle, err
 	if !v.rt.Substitutions.HasMembers(p.Element) {
 		return p, nil
 	}
-	decl := v.rt.Elements[p.Element]
-	if decl.Scope != declarationScopeGlobal {
-		return p, nil
-	}
 	var members []contentParticle
 	var err error
 	v.rt.Substitutions.forEachEntryByName(p.Element, func(entry rawSubstitutionEntry) bool {
@@ -111,10 +107,11 @@ func (n *restrictionNormalizer) appendActualMember(members *[]contentParticle, e
 	return n.appendLiteralMember(members, entry.member)
 }
 
-// Generated groups are in expanded-name order (substitutionTable.forEachEntryByName),
-// including the concrete head, so the work spent before the first failing
-// member does not depend on the order names were interned. Comparison spans waive only generated order; explicit source
-// choice boundaries remain ordered.
+// insertConcreteHead inserts a non-abstract head into its generated group.
+// Generated groups are in expanded-name order
+// (substitutionTable.forEachEntryByName), including the concrete head, so the
+// work spent before the first failing member does not depend on the order
+// names were interned.
 func (n *restrictionNormalizer) insertConcreteHead(members []contentParticle, head ElementID) ([]contentParticle, error) {
 	if n.validator.rt.Elements[head].Abstract {
 		return members, nil

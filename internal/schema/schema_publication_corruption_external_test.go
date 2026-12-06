@@ -929,9 +929,9 @@ func TestPublishedAttributeSlotsFollowCanonicalUses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	read, present, valid := published.AttributeUseSetForType(typ)
-	if !present || !valid {
-		t.Fatal("published attribute set missing")
+	read, isComplex := published.AttributeUses(typ)
+	if !isComplex {
+		t.Fatal("root has a simple type")
 	}
 	checkSlots := func(t *testing.T) {
 		t.Helper()
@@ -940,13 +940,8 @@ func TestPublishedAttributeSlotsFollowCanonicalUses(t *testing.T) {
 			got  schema.AttributeUseSlots
 			want []uint32
 		}{{"required", read.RequiredSlots(), []uint32{1, 3}}, {"absent values", read.AbsentValueSlots(true), []uint32{2}}} {
-			if test.got.Len() != len(test.want) {
-				t.Fatalf("%s slots length = %d, want %d", test.name, test.got.Len(), len(test.want))
-			}
-			for i, want := range test.want {
-				if got, ok := test.got.At(i); !ok || got != want {
-					t.Fatalf("%s slot %d = %d, %v; want %d", test.name, i, got, ok, want)
-				}
+			if got := slices.Collect(test.got.All()); test.got.Len() != len(test.want) || !slices.Equal(got, test.want) {
+				t.Fatalf("%s slots = %v (length %d), want %v", test.name, got, test.got.Len(), test.want)
 			}
 		}
 	}
@@ -958,14 +953,14 @@ func TestPublishedAttributeSlotsFollowCanonicalUses(t *testing.T) {
 	uses[3].ValueConstraint.Lexical = "poison"
 	uses[3].ValueConstraint = nil
 	checkSlots(t)
-	def, ok := read.UseAt(2)
+	if _, constraint := read.AbsentValueAt(2); constraint.ApplicationText() != "" {
+		t.Fatalf("empty default = %+v", constraint)
+	}
+	declared, _, ok := read.LookupDeclaredUse(read.UseAt(3).Name())
 	if !ok {
-		t.Fatal("default use missing")
+		t.Fatal("fixed use is not declared")
 	}
-	if constraint, present := def.AbsentValueConstraint(); !present || constraint.ApplicationText() != "" {
-		t.Fatalf("empty default = %+v, %v", constraint, present)
-	}
-	if constraint, present := read.FixedValue(3); !present || constraint.ApplicationText() != "fixed" {
+	if constraint, present := declared.FixedValue(); !present || constraint.ApplicationText() != "fixed" {
 		t.Fatalf("fixed constraint = %+v, %v", constraint, present)
 	}
 	engine := validationRuntimeForTest(t, published)
@@ -1190,14 +1185,14 @@ func TestPublishRejectsInvalidComplexTypeShape(t *testing.T) {
 			name: "invalid block mask",
 			mutate: func(t *testing.T, rt *schema.SchemaBuild, ct *schema.ComplexType) {
 				t.Helper()
-				ct.Block = schema.DerivationSubstitution
+				ct.Block = schema.DerivationSubstitutionForTest
 			},
 		},
 		{
 			name: "invalid final mask",
 			mutate: func(t *testing.T, rt *schema.SchemaBuild, ct *schema.ComplexType) {
 				t.Helper()
-				ct.Final = schema.DerivationSubstitution
+				ct.Final = schema.DerivationSubstitutionForTest
 			},
 		},
 	}
@@ -1264,13 +1259,13 @@ func TestPublishRejectsInvalidElementMasks(t *testing.T) {
 		{
 			name: "invalid block",
 			mutate: func(decl *schema.ElementDecl) {
-				decl.Block = schema.DerivationList
+				decl.Block = schema.DerivationListForTest
 			},
 		},
 		{
 			name: "invalid final",
 			mutate: func(decl *schema.ElementDecl) {
-				decl.Final = schema.DerivationSubstitution
+				decl.Final = schema.DerivationSubstitutionForTest
 			},
 		},
 	}
@@ -1446,7 +1441,6 @@ func TestPublishedElementValueConstraints(t *testing.T) {
 		}
 		ids[test.name] = id
 	}
-	count := schema.ElementID(len(build.Elements)) //nolint:gosec // The fixed fixture contains fifteen element declarations.
 	fixedAlias := build.Elements[ids["fixed"]].ValueConstraint
 	defaultAlias := build.Elements[ids["default"]].ValueConstraint
 	build.Elements[ids["fixedSharedA"]].ValueConstraint = fixedAlias
@@ -1464,54 +1458,42 @@ func TestPublishedElementValueConstraints(t *testing.T) {
 		for _, test := range tests {
 			t.Run(label+"/"+test.name, func(t *testing.T) {
 				id := ids[test.name]
-				constraints, present, valid := published.ElementValueConstraints(id)
-				if !present || !valid || constraints.OwnerType() != test.owner {
-					t.Fatalf("ElementValueConstraints(%d) = %+v, %v, %v; want owner %v, present/valid", id, constraints, present, valid, test.owner)
+				var typeStart, wantTypeStart schema.TypeStart
+				published.TypeStart(test.owner, id, &wantTypeStart)
+				start := published.ElementStart(id, &typeStart)
+				if start.Block != test.block || start.Abstract != test.abstract || start.Nillable != test.nillable || start.HasFixedValue() != test.fixed {
+					t.Fatalf("ElementStart(%d) = %+v; want block %v, abstract %v, nillable %v, fixed %v", id, start, test.block, test.abstract, test.nillable, test.fixed)
 				}
-				fixed, hasFixed := constraints.FixedValue()
-				def, hasDefault := constraints.DefaultValueConstraint()
-				if hasFixed != test.fixed || hasDefault != test.def {
-					t.Fatalf("fixed/default presence = %v/%v, want %v/%v", hasFixed, hasDefault, test.fixed, test.def)
+				constraint, constrained := typeStart.Frame.TextContent.ValueConstraint()
+				if constrained != (test.fixed || test.def) || constraint.Fixed() != test.fixed {
+					t.Fatalf("ValueConstraint() = %+v, %v; want fixed %v, default %v", constraint, constrained, test.fixed, test.def)
 				}
-				value := def
-				if test.fixed {
-					value = fixed
-				}
-				if test.fixed || test.def {
+				if !constrained {
+					if constraint != (schema.ElementValueConstraint{}) {
+						t.Fatalf("absent constraint retained value %+v", constraint)
+					}
+				} else {
+					value := constraint.Value()
+					if constraint.OwnerType() != test.owner {
+						t.Fatalf("OwnerType() = %+v, want %+v", constraint.OwnerType(), test.owner)
+					}
 					if value.ApplicationText() != test.lexical || value.DiagnosticText() != test.canonical || value.Value().DiagnosticText() != test.canonical || value.Value().Type() != test.valueType {
 						t.Fatalf("constraint = lexical %q, text %q, value %+v; want %q, %q, type %d", value.ApplicationText(), value.DiagnosticText(), value.Value(), test.lexical, test.canonical, test.valueType)
 					}
 				}
-				if (!test.fixed && fixed != (schema.ValueConstraintRead{})) || (!test.def && def != (schema.ValueConstraintRead{})) {
-					t.Fatalf("absent constraint retained value: fixed %+v, default %+v", fixed, def)
-				}
-				var typeStart, wantTypeStart schema.TypeStart
-				if ok := published.TypeStart(test.owner, id, &wantTypeStart); !ok {
-					t.Fatalf("TypeStart(%+v, %d) reported no start", test.owner, id)
-				}
-				start, ok := published.ElementStart(id, &typeStart)
-				if !ok || start.Block != test.block || start.Abstract != test.abstract || start.Nillable != test.nillable || start.Fixed != test.fixed {
-					t.Fatalf("ElementStart(%d) = %+v, %v; want block %v, abstract %v, nillable %v, fixed %v", id, start, ok, test.block, test.abstract, test.nillable, test.fixed)
-				}
 				if typeStart != wantTypeStart {
 					t.Fatalf("ElementStart(%d) starts %+v, want the start of its declared type %+v", id, typeStart, wantTypeStart)
 				}
-				if rootID, ok := published.GlobalElement(published.ResolveName("", test.name)); !ok || rootID != id {
+				if rootID, ok := published.LookupGlobalElement(published.ResolveName("", test.name)); !ok || rootID != id {
 					t.Fatalf("GlobalElement(%q) = %d, %v; want %d", test.name, rootID, ok, id)
 				}
 			})
 		}
 	}
-	for _, id := range []schema.ElementID{schema.NoElement, count, count + 1} {
-		constraints, present, valid := published.ElementValueConstraints(id)
-		if constraints != (schema.ElementValueConstraints{}) || present || valid != (id == schema.NoElement) {
-			t.Fatalf("ElementValueConstraints(%d) = %+v, %v, %v; want zero, absent, validity %v", id, constraints, present, valid, id == schema.NoElement)
-		}
-		fixed, hasFixed := constraints.FixedValue()
-		def, hasDefault := constraints.DefaultValueConstraint()
-		if hasFixed || hasDefault || fixed != (schema.ValueConstraintRead{}) || def != (schema.ValueConstraintRead{}) {
-			t.Fatalf("absent element retained constraints: fixed %+v/%v, default %+v/%v", fixed, hasFixed, def, hasDefault)
-		}
+	var undeclared schema.TypeStart
+	published.TypeStart(schema.SimpleRef(stringID), schema.NoElement, &undeclared)
+	if constraint, ok := undeclared.Frame.TextContent.ValueConstraint(); ok || constraint != (schema.ElementValueConstraint{}) {
+		t.Fatalf("undeclared ValueConstraint() = %+v, %v; want zero, false", constraint, ok)
 	}
 }
 

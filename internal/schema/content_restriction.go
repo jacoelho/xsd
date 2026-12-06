@@ -1,6 +1,72 @@
 package schema
 
-import "errors"
+import (
+	"errors"
+
+	"github.com/jacoelho/xsd/xsderrors"
+)
+
+// validateComplexRestrictionModels checks each complexContent restriction
+// against its base in the scope of the derived type's definition. A
+// simpleContent restriction is not checked here: its base is decided while it
+// compiles (checkSimpleContentDerivationBase). The content models
+// may be shared groups declared in other documents, so the derived type, not
+// a model, names the violation.
+func (c *compiler) validateComplexRestrictionModels() error {
+	for id := range len(c.rt.ComplexTypes) {
+		if err := c.validateComplexRestrictionModel(complexTypeID(id)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (c *compiler) validateComplexRestrictionModel(id complexTypeID) (err error) {
+	ct := c.rt.complexType(id)
+	if ct.Derivation != derivationKindRestriction || ct.ContentKind.Simple() || baseIsUrType(&c.rt, ct) {
+		return nil
+	}
+	baseID, ok := ct.Base.complexID()
+	if !ok {
+		return xsderrors.InternalInvariant("restricted complex type has a simple base", nil)
+	}
+	n := c.complexDefinitions[id].source.sourceNode()
+	if n == nil {
+		return xsderrors.InternalInvariant("restricted complex type has no source", nil)
+	}
+	scope, err := c.enterComponent(n)
+	if err != nil {
+		return err
+	}
+	defer scope.leave(&err)
+	base := c.rt.complexType(baseID)
+	return contentRestrictionCompileError(validateContentRestriction(
+		&c.rt,
+		base.Content,
+		ct.Content,
+		c.contentWork.spend,
+		c.contentAnalysis,
+	))
+}
+
+// contentRestrictionCompileError translates a content restriction check's
+// failure. Only a contentRestrictionMismatchError is a violation of the
+// schema: the check tries another mapping of a particle only on a mismatch,
+// so any other plain failure would have cut that search short and is an
+// internal invariant.
+func contentRestrictionCompileError(err error) error {
+	var diagnostic *xsderrors.Error
+	switch {
+	case err == nil:
+		return nil
+	case isContentRestrictionMismatch(err):
+		return xsderrors.New(xsderrors.CodeSchemaContentModel, err.Error(), nil)
+	case errors.As(err, &diagnostic):
+		return err
+	default:
+		return xsderrors.InternalInvariant("", err)
+	}
+}
 
 // contentRestrictionMismatchError reports a restriction relation that is valid
 // to evaluate but not a subset of its base.
@@ -26,9 +92,6 @@ type contentRestrictionValidator struct {
 	work      *contentModelWorkState
 }
 
-// contentModelWork charges bounded content-model analysis work.
-type contentModelWork func(steps int) error
-
 type contentModelWorkState struct {
 	spend contentModelWork
 	err   error
@@ -37,15 +100,15 @@ type contentModelWorkState struct {
 // validateContentRestriction validates content-model restriction while
 // charging every graph traversal and particle comparison to work.
 //
-// An empty derived {content type} is decided by Derivation Valid
-// (Restriction, Complex) clause 5.3. Otherwise both operands have their actual substitution groups expanded
-// and prescribed pointless groups removed before structural dispatch, and each
-// case of the Particle Valid (Restriction) table applies its own occurrence
-// range rule; no rule compares aggregate ranges. RecurseLax waives
-// order only inside generated substitution choices or their flattened spans
-// (I-005); explicit siblings keep their order. Matching is bounded and
-// functional, with no permutation search. Comparison never mutates build
-// models, execution limits or reusable analysis caches, and a failure discards
+// A derived model without particles (modelEmpty) is decided by
+// validateEmptyContentRestriction. Otherwise both operands have their actual
+// substitution groups expanded and prescribed pointless groups removed before
+// structural dispatch, and each case of the Particle Valid (Restriction) table
+// applies its own occurrence range rule; no rule compares aggregate ranges.
+// RecurseLax waives order only inside generated substitution choices or their
+// flattened spans (I-005); explicit siblings keep their order. Matching is bounded and
+// functional, with no permutation search. Comparison writes no replacement ID
+// into build models or the caller's analysis caches, and a failure discards
 // the temporary comparison view. Restriction never rewrites the derived
 // particle; runtime cardinality comes from the admitted occurrence ranges.
 func validateContentRestriction(
@@ -92,7 +155,7 @@ func (v contentRestrictionValidator) finish(err error) error {
 
 func (v contentRestrictionValidator) validateContentRestriction(baseID, derivedID contentModelID) error {
 	if baseID == noContentModel || derivedID == noContentModel {
-		return nil
+		return newBuildDefect("content restriction references absent content model")
 	}
 	derived, err := v.requireContentModel(derivedID)
 	if err != nil {
@@ -108,9 +171,11 @@ func (v contentRestrictionValidator) validateContentRestriction(baseID, derivedI
 	return v.compareNormalizedRestriction(modelParticle(baseID, one), modelParticle(derivedID, one))
 }
 
-// validateEmptyContentRestriction decides an empty derived {content type} by
-// Derivation Valid (Restriction, Complex) clause 5.3: the base content is
-// empty or its particle is emptiable, read as declared.
+// validateEmptyContentRestriction decides a derived model without particles:
+// an empty {content type} by Derivation Valid (Restriction, Complex) clause
+// 5.3, and a mixed one, whose particle is the empty sequence, by clause 5.4,
+// which compares the same way. The base content is empty or its particle is
+// emptiable, read as declared.
 func (v contentRestrictionValidator) validateEmptyContentRestriction(baseID contentModelID) error {
 	emptiable, err := v.analysis.ModelEmptiable(baseID)
 	if err != nil {
@@ -122,19 +187,19 @@ func (v contentRestrictionValidator) validateEmptyContentRestriction(baseID cont
 	return nil
 }
 
-func (v contentRestrictionValidator) validateFallbackContentRestriction(base, derived contentModelNode) error {
-	for _, kind := range [...]modelKind{base.Kind, derived.Kind} {
+func (v contentRestrictionValidator) validateFallbackContentRestriction(base, derived restrictionGroup) error {
+	for _, kind := range [...]modelKind{base.model.Kind, derived.model.Kind} {
 		switch kind {
 		case modelEmpty, modelSequence, modelChoice, modelAll:
 		default:
 			return newBuildDefect("content restriction references invalid model kind")
 		}
 	}
-	derivedContainsWildcard, err := v.modelContainsWildcard(derived)
+	derivedContainsWildcard, err := v.modelContainsWildcard(derived.model)
 	if err != nil {
 		return err
 	}
-	baseContainsWildcard, err := v.modelContainsWildcard(base)
+	baseContainsWildcard, err := v.modelContainsWildcard(base.model)
 	if err != nil {
 		return err
 	}
@@ -144,77 +209,62 @@ func (v contentRestrictionValidator) validateFallbackContentRestriction(base, de
 	return contentRestrictionMismatch("content restriction is not subset of base")
 }
 
-func (v contentRestrictionValidator) validateKnownGroupRestriction(base, derived contentModelNode, baseOrder, derivedOrder restrictionChoiceOrder) (bool, error) {
+func (v contentRestrictionValidator) validateKnownGroupRestriction(base, derived restrictionGroup, baseOrder, derivedOrder restrictionChoiceOrder) (bool, error) {
 	switch {
-	case base.Kind == modelChoice && derived.Kind == modelChoice:
+	case base.model.Kind == modelChoice && derived.model.Kind == modelChoice:
 		return true, v.validateChoiceRestriction(base, derived, baseOrder, derivedOrder)
-	case base.Kind == modelSequence && derived.Kind == modelSequence:
+	case base.model.Kind == modelSequence && derived.model.Kind == modelSequence:
 		return true, v.validateOrderedGroupRestriction(base, derived, "sequence restriction is not subset of base")
-	case base.Kind == modelSequence && derived.Kind == modelChoice:
+	case base.model.Kind == modelSequence && derived.model.Kind == modelChoice:
 		return true, contentRestrictionMismatch("choice restriction of sequence is forbidden")
-	case base.Kind == modelAll && derived.Kind == modelAll:
+	case base.model.Kind == modelAll && derived.model.Kind == modelAll:
 		return true, v.validateOrderedGroupRestriction(base, derived, "all restriction is not subset of base")
-	case base.Kind == modelAll && derived.Kind == modelSequence:
+	case base.model.Kind == modelAll && derived.model.Kind == modelSequence:
 		return true, v.validateSequenceRestrictsAll(base, derived)
-	case base.Kind == modelChoice && derived.Kind == modelSequence:
+	case base.model.Kind == modelChoice && derived.model.Kind == modelSequence:
 		return true, v.validateSequenceRestrictsChoice(base, derived)
-	case base.Kind == modelSequence && derived.Kind == modelAll:
+	case base.model.Kind == modelSequence && derived.model.Kind == modelAll:
 		return true, contentRestrictionMismatch("all restriction of sequence is forbidden")
 	default:
 		return false, nil
 	}
 }
 
-func (v contentRestrictionValidator) choiceRestrictionBranchAllowed(base []contentParticle, derived contentParticle) (bool, error) {
-	for _, b := range base {
-		allowed, err := v.choiceBranchRestricts(b, derived)
-		if err != nil {
-			return false, err
-		}
-		if allowed {
-			return true, nil
-		}
-	}
-	return false, nil
-}
-
-func (v contentRestrictionValidator) validateChoiceRestriction(base, derived contentModelNode, baseOrder, derivedOrder restrictionChoiceOrder) error {
-	if !occurrenceRangeSubset(derived.Occurs, base.Occurs) {
+func (v contentRestrictionValidator) validateChoiceRestriction(base, derived restrictionGroup, baseOrder, derivedOrder restrictionChoiceOrder) error {
+	if !derived.occurs.subsetOf(base.occurs) {
 		return contentRestrictionMismatch("choice restriction occurrence is not subset of base")
 	}
 	if !baseOrder.ordered() || !derivedOrder.ordered() {
-		return v.validateChoiceSpans(base.Particles, derived.Particles, baseOrder, derivedOrder)
+		return v.validateChoiceSpans(base.model.Particles, derived.model.Particles, baseOrder, derivedOrder)
 	}
-	baseIndex := 0
-	for _, derivedParticle := range derived.Particles {
-		matched, err := v.matchChoiceRestrictionBranch(base.Particles, &baseIndex, derivedParticle)
+	// RecurseLax requires each target to follow the preceding target.
+	start := 0
+	for _, derivedParticle := range derived.model.Particles {
+		target, matched, err := v.firstRestrictedBranch(base.model.Particles, start, derivedParticle)
 		if err != nil {
 			return err
 		}
 		if !matched {
 			return contentRestrictionMismatch("choice restriction branch is not subset of base")
 		}
+		start = target + 1
 	}
 	return nil
 }
 
-func (v contentRestrictionValidator) matchChoiceRestrictionBranch(
-	base []contentParticle,
-	baseIndex *int,
-	derived contentParticle,
-) (bool, error) {
-	for *baseIndex < len(base) {
-		allowed, err := v.choiceBranchRestricts(base[*baseIndex], derived)
+// firstRestrictedBranch returns the first branch of base at or after start
+// that derived restricts: the RecurseLax mapping of one derived particle.
+func (v contentRestrictionValidator) firstRestrictedBranch(base []contentParticle, start int, derived contentParticle) (int, bool, error) {
+	for i := start; i < len(base); i++ {
+		restricts, err := v.choiceBranchRestricts(base[i], derived)
 		if err != nil {
-			return allowed, err
+			return 0, false, err
 		}
-		// RecurseLax requires each target to follow the preceding target.
-		*baseIndex++
-		if allowed {
-			return true, nil
+		if restricts {
+			return i, true, nil
 		}
 	}
-	return false, nil
+	return 0, false, nil
 }
 
 func (v contentRestrictionValidator) choiceBranchRestricts(base, derived contentParticle) (bool, error) {
@@ -228,12 +278,12 @@ func (v contentRestrictionValidator) choiceBranchRestricts(base, derived content
 	return false, err
 }
 
-func (v contentRestrictionValidator) validateOrderedGroupRestriction(base, derived contentModelNode, msg string) error {
-	if !occurrenceRangeSubset(derived.Occurs, base.Occurs) {
+func (v contentRestrictionValidator) validateOrderedGroupRestriction(base, derived restrictionGroup, msg string) error {
+	if !derived.occurs.subsetOf(base.occurs) {
 		return contentRestrictionMismatch(msg)
 	}
-	matcher := orderedGroupRestrictionMatcher{validator: v, base: base.Particles, message: msg}
-	for _, derivedParticle := range derived.Particles {
+	matcher := orderedGroupRestrictionMatcher{validator: v, base: base.model.Particles, message: msg}
+	for _, derivedParticle := range derived.model.Particles {
 		if err := matcher.match(derivedParticle); err != nil {
 			return err
 		}
@@ -283,26 +333,26 @@ func (m *orderedGroupRestrictionMatcher) validateRemainder() error {
 	return nil
 }
 
-func (v contentRestrictionValidator) validateSequenceRestrictsAll(base, derived contentModelNode) error {
-	if !occurrenceRangeSubset(derived.Occurs, base.Occurs) {
+func (v contentRestrictionValidator) validateSequenceRestrictsAll(base, derived restrictionGroup) error {
+	if !derived.occurs.subsetOf(base.occurs) {
 		return contentRestrictionMismatch("sequence restriction occurrence is not subset of all")
 	}
-	return v.validateMappedGroupRestriction(base, derived, "sequence restriction particle is not subset of all", "sequence restriction omits required all particle")
+	return v.validateMappedGroupRestriction(base, derived)
 }
 
-func (v contentRestrictionValidator) validateMappedGroupRestriction(base, derived contentModelNode, particleMsg, omittedMsg string) error {
-	unmapped := newUnmappedParticles(len(base.Particles))
-	for _, derivedParticle := range derived.Particles {
-		before, found, err := v.findMappedGroupParticle(base.Particles, unmapped, derivedParticle)
+func (v contentRestrictionValidator) validateMappedGroupRestriction(base, derived restrictionGroup) error {
+	unmapped := newUnmappedParticles(len(base.model.Particles))
+	for _, derivedParticle := range derived.model.Particles {
+		before, found, err := v.findMappedGroupParticle(base.model.Particles, unmapped, derivedParticle)
 		if err != nil {
 			return err
 		}
 		if !found {
-			return contentRestrictionMismatch(particleMsg)
+			return contentRestrictionMismatch("sequence restriction particle is not subset of all")
 		}
 		unmapped.removeAfter(before)
 	}
-	return v.validateUnmappedGroupParticles(base.Particles, unmapped, omittedMsg)
+	return v.validateUnmappedGroupParticles(base.model.Particles, unmapped)
 }
 
 // unmappedParticles lists, in base order, the indexes of the base particles
@@ -348,7 +398,6 @@ func (v contentRestrictionValidator) findMappedGroupParticle(
 func (v contentRestrictionValidator) validateUnmappedGroupParticles(
 	base []contentParticle,
 	unmapped unmappedParticles,
-	message string,
 ) error {
 	for i := unmapped[unmapped.head()]; i != unmapped.head(); i = unmapped[i] {
 		emptiable, err := v.analysis.ParticleEmptiable(base[i])
@@ -356,18 +405,18 @@ func (v contentRestrictionValidator) validateUnmappedGroupParticles(
 			return err
 		}
 		if !emptiable {
-			return contentRestrictionMismatch(message)
+			return contentRestrictionMismatch("sequence restriction omits required all particle")
 		}
 	}
 	return nil
 }
 
-func (v contentRestrictionValidator) validateSequenceRestrictsChoice(base, derived contentModelNode) error {
-	if !occurrenceRangeSubset(mapAndSumRange(derived), base.Occurs) {
+func (v contentRestrictionValidator) validateSequenceRestrictsChoice(base, derived restrictionGroup) error {
+	if !mapAndSumRange(derived).subsetOf(base.occurs) {
 		return contentRestrictionMismatch("sequence restriction occurrence is not subset of choice")
 	}
-	for _, derivedParticle := range derived.Particles {
-		allowed, err := v.choiceRestrictionBranchAllowed(base.Particles, derivedParticle)
+	for _, derivedParticle := range derived.model.Particles {
+		_, allowed, err := v.firstRestrictedBranch(base.model.Particles, 0, derivedParticle)
 		if err != nil {
 			return err
 		}
@@ -444,18 +493,22 @@ func (v contentRestrictionValidator) validateParticleRestrictsElement(base, deri
 		return contentRestrictionMismatch("particle restriction is not subset of element")
 	}
 	// NameAndTypeOK clause 2.
-	if !occurrenceRangeSubset(derived.Occurs, base.Occurs) {
+	if !declaredRange(derived.Occurs).subsetOf(declaredRange(base.Occurs)) {
 		return contentRestrictionMismatch("element restriction occurrence is not subset of base")
 	}
 	if err := v.requireSameElementName(base.Element, derived.Element); err != nil {
 		return err
 	}
-	baseDecl, derivedDecl, err := v.restrictedElementDeclarations(base.Element, derived.Element)
+	if base.Element == derived.Element {
+		return nil
+	}
+	baseDecl, err := v.elementRestriction(base.Element)
 	if err != nil {
 		return err
 	}
-	if baseDecl.Scope == declarationScopeGlobal && derivedDecl.Scope == declarationScopeGlobal {
-		return nil
+	derivedDecl, err := v.elementRestriction(derived.Element)
+	if err != nil {
+		return err
 	}
 	if err := v.validateRestrictedElementType(baseDecl, derivedDecl); err != nil {
 		return err
@@ -478,27 +531,10 @@ func (v contentRestrictionValidator) requireSameElementName(base, derived Elemen
 	return nil
 }
 
-func (v contentRestrictionValidator) restrictedElementDeclarations(
-	base, derived ElementID,
-) (baseDecl, derivedDecl particleRestrictionElement, err error) {
-	baseDecl, err = v.elementRestriction(base)
-	if err != nil {
-		return particleRestrictionElement{}, particleRestrictionElement{}, err
-	}
-	derivedDecl, err = v.elementRestriction(derived)
-	if err != nil {
-		return particleRestrictionElement{}, particleRestrictionElement{}, err
-	}
-	if baseDecl.Scope == declarationScopeInvalid || derivedDecl.Scope == declarationScopeInvalid {
-		return particleRestrictionElement{}, particleRestrictionElement{}, newBuildDefect("content restriction references element declaration with invalid scope")
-	}
-	return baseDecl, derivedDecl, nil
-}
-
 func (v contentRestrictionValidator) validateRestrictedElementType(
 	base, derived particleRestrictionElement,
 ) error {
-	const excluded = DerivationExtension | DerivationList | DerivationUnion
+	const excluded = DerivationExtension | derivationList | derivationUnion
 	mask, ok, err := deriveTypeMask(v.rt, derived.Type, base.Type, v.spend)
 	if err != nil {
 		return err
@@ -516,7 +552,10 @@ func validateRestrictedElementProperties(base, derived particleRestrictionElemen
 	if derived.Block&base.Block != base.Block {
 		return contentRestrictionMismatch("element restriction block is not subset of base")
 	}
-	if !derived.Identities.isSubsetOf(base.Identities) {
+	// Each identity constraint has one declarer
+	// (validateIdentityConstraintOwnership), so a declaration other than base
+	// holds none of base's constraints.
+	if derived.Identities.Len() != 0 {
 		return contentRestrictionMismatch("element restriction identity constraints are not subset of base")
 	}
 	if base.Fixed == nil {
@@ -532,25 +571,42 @@ func validateRestrictedElementProperties(base, derived particleRestrictionElemen
 	return nil
 }
 
+// restrictionGroup is a model group as the particle that holds it presents it
+// to Particle Valid (Restriction): occurs is the product of the group's
+// occurrence range with the particle's, and replaces model.Occurs.
+type restrictionGroup struct {
+	model  contentModelNode
+	occurs occurrenceRange
+}
+
+func (v contentRestrictionValidator) heldGroup(p contentParticle) (restrictionGroup, error) {
+	model, err := v.requireContentModel(p.Model)
+	if err != nil {
+		return restrictionGroup{}, err
+	}
+	return restrictionGroup{model: model, occurs: declaredRange(model.Occurs).times(p.Occurs)}, nil
+}
+
 func (v contentRestrictionValidator) validateParticleRestrictsModel(base, derived contentParticle) error {
-	model, err := v.requireContentModel(base.Model)
+	group, err := v.heldGroup(base)
 	if err != nil {
 		return err
 	}
-	model.Occurs = multiplyOccurrence(model.Occurs, base.Occurs)
-	var restricted contentModelNode
+	var restricted restrictionGroup
 	switch derived.Kind {
 	case particleWildcard:
 		return contentRestrictionMismatch("wildcard restriction is not subset of model group")
 	case particleElement:
 		// RecurseAsIfGroup preserves the element's bounds inside a unit group.
-		restricted = contentModelNode{Kind: model.Kind, Occurs: occurrence{Min: 1, Max: 1}, Particles: []contentParticle{derived}}
+		restricted = restrictionGroup{
+			model:  contentModelNode{Kind: group.model.Kind, Occurs: occurrence{Min: 1, Max: 1}, Particles: []contentParticle{derived}},
+			occurs: occurrenceRange{Min: 1, Max: 1},
+		}
 	case particleModel:
-		restricted, err = v.requireContentModel(derived.Model)
+		restricted, err = v.heldGroup(derived)
 		if err != nil {
 			return err
 		}
-		restricted.Occurs = multiplyOccurrence(restricted.Occurs, derived.Occurs)
 	default:
 		return newBuildDefect("content restriction references invalid particle kind")
 	}
@@ -558,10 +614,10 @@ func (v contentRestrictionValidator) validateParticleRestrictsModel(base, derive
 	if derived.Kind == particleModel {
 		derivedOrder = v.choiceOrder(derived.Model)
 	}
-	if handled, err := v.validateKnownGroupRestriction(model, restricted, v.choiceOrder(base.Model), derivedOrder); handled || err != nil {
+	if handled, err := v.validateKnownGroupRestriction(group, restricted, v.choiceOrder(base.Model), derivedOrder); handled || err != nil {
 		return err
 	}
-	return v.validateFallbackContentRestriction(model, restricted)
+	return v.validateFallbackContentRestriction(group, restricted)
 }
 
 func (v contentRestrictionValidator) validateParticleRestrictsWildcard(base, derived contentParticle) error {
@@ -582,7 +638,7 @@ func (v contentRestrictionValidator) validateParticleRestrictsWildcard(base, der
 
 // validateElementRestrictsWildcard applies NSCompat.
 func (v contentRestrictionValidator) validateElementRestrictsWildcard(base, derived contentParticle) error {
-	if !occurrenceRangeSubset(derived.Occurs, base.Occurs) {
+	if !declaredRange(derived.Occurs).subsetOf(declaredRange(base.Occurs)) {
 		return contentRestrictionMismatch("element restriction occurrence is not subset of wildcard")
 	}
 	baseWildcard, err := v.requireWildcard(base.Wildcard)
@@ -601,7 +657,7 @@ func (v contentRestrictionValidator) validateElementRestrictsWildcard(base, deri
 
 // validateWildcardRestrictsWildcard applies NSSubset.
 func (v contentRestrictionValidator) validateWildcardRestrictsWildcard(base, derived contentParticle) error {
-	if !occurrenceRangeSubset(derived.Occurs, base.Occurs) {
+	if !declaredRange(derived.Occurs).subsetOf(declaredRange(base.Occurs)) {
 		return contentRestrictionMismatch("wildcard restriction occurrence is not subset of base")
 	}
 	derivedWildcard, err := v.requireWildcard(derived.Wildcard)
@@ -632,7 +688,7 @@ func (v contentRestrictionValidator) validateModelRestrictsWildcard(base, derive
 	if err != nil {
 		return err
 	}
-	if !total.subsetOf(countRange{counts: base.Occurs}) {
+	if !total.subsetOf(declaredRange(base.Occurs)) {
 		return contentRestrictionMismatch("group restriction effective total range is not subset of wildcard")
 	}
 	model, err := v.requireContentModel(derived.Model)
@@ -690,4 +746,14 @@ func (v contentRestrictionValidator) requireWildcard(id WildcardID) (wildcardCom
 		return wildcardComponent{}, newBuildDefect("content restriction references missing wildcard")
 	}
 	return wildcard, nil
+}
+
+// particleRestrictionElement is the element-declaration projection needed to
+// evaluate particle restriction.
+type particleRestrictionElement struct {
+	Fixed      *valueConstraint
+	Identities IdentityConstraintIDs
+	Type       TypeID
+	Block      DerivationMask
+	Nillable   bool
 }

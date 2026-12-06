@@ -111,7 +111,7 @@ func (t *followTable) rootEndSet() (uint32, error) {
 }
 
 func followTableID(n int) (uint32, error) {
-	return checkedSchemaUint32(n, "content model follow table limit exceeded")
+	return checkedUint32Index(n, "content model follow table limit exceeded")
 }
 
 func (t *followTable) setLen(set uint32) int {
@@ -215,6 +215,7 @@ func (s *followSegments) at(i uint32) followSegment {
 // chargeNormalization charges normalizing the follow set of every position:
 // one step per position with a follow set, and for each the steps
 // spendDFAEntries charges for its composed entries before deduplication.
+// Once charged, it allocates classOf, one class slot per position.
 func (t *followTable) chargeNormalization(spend func(int) error) error {
 	positions := 0
 	for _, head := range t.heads {
@@ -380,4 +381,11 @@ func (t *followTable) compareEntries(a, b dfaStateEntry) int {
 		return n
 	}
 	return compareCompiledActions(pa.actions, pb.actions)
+}
+
+// cachedID caches an ID assigned on first use. known distinguishes the
+// valid ID zero from an unpopulated entry.
+type cachedID struct {
+	id    uint32
+	known bool
 }

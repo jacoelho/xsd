@@ -13,7 +13,11 @@ import (
 // against the base (AdmitBound, AdmitEnumeration); effective inheritance, bound
 // ordering, and fixed-facet derivation are owned by value.Builder.Complete.
 func (c *compiler) compileFacetChildren(parent *schemaNode, st *simpleTypeDraft, base SimpleTypeID) error {
-	state := compiledFacetState{restriction: parent, unavailable: c.rt.simpleTypeUnavailable[base]}
+	unavailable, ok := c.rt.unavailableSimpleType(base)
+	if !ok {
+		return xsderrors.InternalInvariant("facet restriction references invalid base simple type", nil)
+	}
+	state := compiledFacetState{restriction: parent, unavailable: unavailable}
 	for child := range parent.xsdChildren() {
 		if !isFacetLocal(child.local) {
 			continue
@@ -22,21 +26,7 @@ func (c *compiler) compileFacetChildren(parent *schemaNode, st *simpleTypeDraft,
 			return err
 		}
 	}
-	if !state.unavailable {
-		state.apply(st)
-	}
-	step := orderedFacetStep{
-		MinInclusive: state.stepFacets&value.FacetMinInclusive != 0,
-		MinExclusive: state.stepFacets&value.FacetMinExclusive != 0,
-		MaxInclusive: state.stepFacets&value.FacetMaxInclusive != 0,
-		MaxExclusive: state.stepFacets&value.FacetMaxExclusive != 0,
-	}
-	if err := validateOrderedFacetStep(step); err != nil {
-		return xsderrors.New(xsderrors.CodeSchemaFacet, err.Error(), nil)
-	}
-	if state.unavailable {
-		state.apply(st)
-	}
+	state.apply(st)
 	return nil
 }
 
@@ -45,7 +35,6 @@ type compiledFacetState struct {
 	restriction      *schemaNode
 	valueEnumeration []value.EnumerationLiteral
 	valuePatterns    []*value.Pattern
-	stepFacets       value.FacetMask
 	// unavailable marks a base lost to optional-import recovery. Bound and
 	// enumeration literals are then skipped rather than evaluated, while
 	// source checks and facets decidable without the base still run.
@@ -66,7 +55,6 @@ func (c *compiler) compileFacetChild(child *schemaNode, st *simpleTypeDraft, bas
 	if err != nil {
 		return err
 	}
-	state.stepFacets |= flag
 	facet, err := facetAttrs(child, flag)
 	if err != nil {
 		return err
@@ -89,17 +77,21 @@ func (c *compiler) validateFacetChildSource(child *schemaNode, base SimpleTypeID
 	return mask, nil
 }
 
+// baseLiteralFacets are the facets whose literals are values of the base
+// type, which a restriction of an unavailable base cannot evaluate.
+const baseLiteralFacets = value.FacetMinInclusive | value.FacetMaxInclusive | value.FacetMinExclusive | value.FacetMaxExclusive | value.FacetEnumeration
+
 func (c *compiler) compileFacetValue(child *schemaNode, st *simpleTypeDraft, base SimpleTypeID, state *compiledFacetState, facet facetInput) error {
+	if state.unavailable && facet.flag&baseLiteralFacets != 0 {
+		return nil
+	}
 	switch facet.flag {
 	case value.FacetLength, value.FacetMinLength, value.FacetMaxLength, value.FacetTotalDigits, value.FacetFractionDigits:
 		compileSizeFacet(st, facet)
 		return nil
 	case value.FacetMinInclusive, value.FacetMaxInclusive, value.FacetMinExclusive, value.FacetMaxExclusive:
-		return c.compileBoundFacet(child, st, base, facet, state)
+		return c.compileBoundFacet(child, st, base, facet)
 	case value.FacetEnumeration:
-		if state.unavailable {
-			return nil
-		}
 		return c.compileEnumerationFacet(child, base, facet.value, state)
 	case value.FacetPattern:
 		return c.compilePatternFacet(child, facet.parsed.pattern, state)
@@ -148,7 +140,6 @@ type facetInput struct {
 	value  string
 	parsed facetValue
 	flag   value.FacetMask
-	fixed  bool
 }
 
 func facetAttrs(n *schemaNode, flag value.FacetMask) (facetInput, error) {
@@ -157,12 +148,12 @@ func facetAttrs(n *schemaNode, flag value.FacetMask) (facetInput, error) {
 		return facetInput{}, err
 	}
 	lexical := source.Value.Value
-	return facetInput{value: lexical, parsed: source.Parsed, flag: flag, fixed: source.Parsed.fixed}, nil
+	return facetInput{value: lexical, parsed: source.Parsed, flag: flag}, nil
 }
 
 func compileSizeFacet(st *simpleTypeDraft, facet facetInput) {
 	setValueCardinalityFacet(&st.spec.Facets, facet.flag, facet.parsed.size)
-	if facet.fixed {
+	if facet.parsed.fixed {
 		st.spec.Facets.Fixed |= facet.flag
 	}
 }
@@ -170,10 +161,7 @@ func compileSizeFacet(st *simpleTypeDraft, facet facetInput) {
 // compileBoundFacet admits an ordered-bound literal against its base. Ordered
 // primitives have no QName or NOTATION values, so the literal carries no name
 // resolver.
-func (c *compiler) compileBoundFacet(child *schemaNode, st *simpleTypeDraft, base SimpleTypeID, facet facetInput, state *compiledFacetState) error {
-	if state.unavailable {
-		return nil
-	}
+func (c *compiler) compileBoundFacet(child *schemaNode, st *simpleTypeDraft, base SimpleTypeID, facet facetInput) error {
 	literal, err := c.rt.valueBuilder.AdmitBound(base, facet.flag, facet.value)
 	if err != nil {
 		return withSchemaCompileLocation(child, c.facetValueError(facet.value, err))
@@ -184,7 +172,7 @@ func (c *compiler) compileBoundFacet(child *schemaNode, st *simpleTypeDraft, bas
 
 func compileWhitespaceFacet(st *simpleTypeDraft, facet facetInput) {
 	st.spec.Facets.Whitespace = value.WhitespaceFacet{Mode: facet.parsed.whitespace, Present: true}
-	if facet.fixed {
+	if facet.parsed.fixed {
 		st.spec.Facets.Fixed |= value.FacetWhiteSpace
 	}
 }
@@ -220,7 +208,7 @@ func setValueBoundFacet(f *value.FacetSpec, facet facetInput, bound value.BoundL
 	case value.FacetLength, value.FacetMinLength, value.FacetMaxLength, value.FacetTotalDigits, value.FacetFractionDigits,
 		value.FacetEnumeration, value.FacetPattern, value.FacetWhiteSpace:
 	}
-	if facet.fixed {
+	if facet.parsed.fixed {
 		f.Fixed |= facet.flag
 	}
 }
@@ -244,9 +232,6 @@ func (c *compiler) facetValueError(lexical string, err error) error {
 // fixed compile limit, a defect of the pattern compiler, or else the pattern's
 // syntax.
 func schemaRegexError(err error) error {
-	if err == nil {
-		return nil
-	}
 	if xsdregex.IsLimit(err) {
 		return xsderrors.New(xsderrors.CodeSchemaLimit, "pattern exceeds fixed compile limit: "+err.Error(), nil)
 	}

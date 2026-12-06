@@ -28,11 +28,11 @@ func TestRuntimeNameQuoted(t *testing.T) {
 
 	rt := compileRuntimeNameFixture(t)
 	qualified := rt.ResolveName("urn:a", "x")
-	if _, ok := qualified.QName(); !ok {
+	if _, ok := qualified.LookupQName(); !ok {
 		t.Fatal("fixture lacks {urn:a}x")
 	}
 	unqualified := rt.ResolveName("", "y")
-	if _, ok := unqualified.QName(); !ok {
+	if _, ok := unqualified.LookupQName(); !ok {
 		t.Fatal("fixture lacks y")
 	}
 	tests := []struct {
@@ -97,7 +97,7 @@ func TestTypedIDValidators(t *testing.T) {
 		{
 			name:   "attribute",
 			valid:  func(id uint32, n int) bool { return validAttributeID(AttributeID(id), n) },
-			absent: func(n int) bool { return validAttributeID(AttributeID(invalidID), n) },
+			absent: func(n int) bool { return validAttributeID(noAttribute, n) },
 		},
 		{
 			name:   "content model",
@@ -271,9 +271,9 @@ func TestDerivationMaskBitsAreDistinct(t *testing.T) {
 	bits := []DerivationMask{
 		DerivationExtension,
 		DerivationRestriction,
-		DerivationSubstitution,
-		DerivationList,
-		DerivationUnion,
+		derivationSubstitution,
+		derivationList,
+		derivationUnion,
 	}
 	var seen DerivationMask
 	for _, bit := range bits {
@@ -296,14 +296,14 @@ func TestDerivationMaskClasses(t *testing.T) {
 		mask  DerivationMask
 		valid bool
 	}{
-		{name: "element block allows substitution", mask: DerivationSubstitution, valid: true, check: validElementBlockMask},
-		{name: "element block rejects list", mask: DerivationList, check: validElementBlockMask},
+		{name: "element block allows substitution", mask: derivationSubstitution, valid: true, check: validElementBlockMask},
+		{name: "element block rejects list", mask: derivationList, check: validElementBlockMask},
 		{name: "element final allows extension restriction", mask: derivationComplexMask, valid: true, check: validElementFinalMask},
-		{name: "element final rejects union", mask: DerivationUnion, check: validElementFinalMask},
+		{name: "element final rejects union", mask: derivationUnion, check: validElementFinalMask},
 		{name: "complex block allows complex mask", mask: derivationComplexMask, valid: true, check: validComplexBlockMask},
-		{name: "complex block rejects substitution", mask: DerivationSubstitution, check: validComplexBlockMask},
+		{name: "complex block rejects substitution", mask: derivationSubstitution, check: validComplexBlockMask},
 		{name: "complex final allows complex mask", mask: derivationComplexMask, valid: true, check: validComplexFinalMask},
-		{name: "complex final rejects list", mask: DerivationList, check: validComplexFinalMask},
+		{name: "complex final rejects list", mask: derivationList, check: validComplexFinalMask},
 		{name: "simple final allows simple mask", mask: derivationSimpleFinalMask, valid: true, check: validSimpleFinalMask},
 		{name: "simple final rejects extension", mask: DerivationExtension, check: validSimpleFinalMask},
 		{name: "final default allows simple and complex derivations", mask: derivationFinalDefaultMask, valid: true, check: func(mask DerivationMask) bool {

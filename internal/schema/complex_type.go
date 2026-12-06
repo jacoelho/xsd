@@ -1,10 +1,5 @@
 package schema
 
-import (
-	"errors"
-	"fmt"
-)
-
 // derivationKind is the derivation method wherever one is named: how a
 // complex type derives from its base, which of xs:extension and
 // xs:restriction a content container holds, and how an attribute use set and
@@ -42,8 +37,7 @@ const (
 	// contentSimple is simple content.
 	contentSimple
 	// contentEmpty is empty complex content. It permits neither character nor
-	// element information items. The zero value remains contentElementOnly so
-	// compiler and test fixtures that use an omitted kind retain their meaning.
+	// element information items.
 	contentEmpty
 )
 
@@ -103,16 +97,6 @@ type complexTypeRefLimits struct {
 	AnyType              complexTypeID
 }
 
-// Mixed reports whether the complex type permits mixed character content.
-func (ct complexTypeMetadata) Mixed() bool {
-	return ct.ContentKind.Mixed()
-}
-
-// SimpleContent reports whether the complex type has simple content.
-func (ct complexTypeMetadata) SimpleContent() bool {
-	return ct.ContentKind.Simple()
-}
-
 // validateComplexTypeRuntime validates complex-type metadata that can be
 // expressed in runtime vocabulary.
 func validateComplexTypeRuntime(
@@ -164,7 +148,7 @@ func validateComplexTypeReferences(id complexTypeID, ct complexTypeMetadata, mod
 }
 
 func validateComplexTypeContent(ct complexTypeMetadata, models []contentModelNode, simpleTypeCount int) error {
-	if ct.SimpleContent() {
+	if ct.ContentKind.Simple() {
 		return validateSimpleComplexTypeContent(ct, models, simpleTypeCount)
 	}
 	if ct.TextType != NoSimpleType {
@@ -189,76 +173,6 @@ func validateSimpleComplexTypeContent(ct complexTypeMetadata, models []contentMo
 	return nil
 }
 
-type complexTypeGraphState uint8
-
-const (
-	complexTypeGraphUnchecked complexTypeGraphState = iota
-	complexTypeGraphChecking
-	complexTypeGraphChecked
-)
-
-func validateComplexTypeGraph(types []complexTypeMetadata) error {
-	state := make([]complexTypeGraphState, len(types))
-	stack := make([]complexTypeID, 0, min(len(types), 1_024))
-	for root := range types {
-		if state[root] != complexTypeGraphUnchecked {
-			continue
-		}
-		state[root] = complexTypeGraphChecking
-		stack = appendDFSFrame(stack, complexTypeID(root), len(types))
-		if err := walkComplexTypeGraph(types, state, &stack); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func walkComplexTypeGraph(types []complexTypeMetadata, state []complexTypeGraphState, stack *[]complexTypeID) error {
-	for len(*stack) != 0 {
-		if err := advanceComplexTypeGraph(types, state, stack); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func advanceComplexTypeGraph(types []complexTypeMetadata, state []complexTypeGraphState, stack *[]complexTypeID) error {
-	last := len(*stack) - 1
-	id := (*stack)[last]
-	base := types[id].Base
-	switch {
-	case base == (TypeID{}), base.isSimple():
-		state[id] = complexTypeGraphChecked
-		*stack = (*stack)[:last]
-		return nil
-	case base.IsComplex():
-		baseID, _ := base.complexID()
-		return advanceComplexTypeBase(types, state, stack, id, baseID)
-	default:
-		return newBuildDefect("complex type graph references invalid base")
-	}
-}
-
-func advanceComplexTypeBase(types []complexTypeMetadata, state []complexTypeGraphState, stack *[]complexTypeID, id, baseID complexTypeID) error {
-	if !validComplexTypeID(baseID, len(types)) {
-		return newBuildDefect("complex type graph references invalid base")
-	}
-	switch state[baseID] {
-	case complexTypeGraphUnchecked:
-		state[baseID] = complexTypeGraphChecking
-		*stack = appendDFSFrame(*stack, baseID, len(types))
-		return nil
-	case complexTypeGraphChecking:
-		return newBuildDefect("complex type graph contains cycle")
-	case complexTypeGraphChecked:
-		state[id] = complexTypeGraphChecked
-		*stack = (*stack)[:len(*stack)-1]
-		return nil
-	default:
-		return newBuildDefect("complex type graph references invalid base")
-	}
-}
-
 // complexTypeDerivationBaseID returns the complex base ID for a derivation
 // whose base must be a complex type.
 func complexTypeDerivationBaseID(base TypeID, complexTypeCount int) (complexTypeID, error) {
@@ -267,192 +181,4 @@ func complexTypeDerivationBaseID(base TypeID, complexTypeCount int) (complexType
 		return noComplexType, newBuildDefect("complex type derivation references non-complex base")
 	}
 	return baseID, nil
-}
-
-// validateComplexTypeFinalAllows validates that a complex-type final mask
-// admits one complex derivation step.
-func validateComplexTypeFinalAllows(final, derivation DerivationMask) error {
-	if !validComplexFinalMask(final) {
-		return newBuildDefect("complex type final mask contains invalid derivation")
-	}
-	// DerivationMask is a bitmask; only single complex-derivation bits are valid here.
-	//exhaustive:ignore
-	switch derivation {
-	case DerivationExtension:
-		if final&DerivationExtension != 0 {
-			return errors.New("complex type extension is blocked by base final")
-		}
-	case DerivationRestriction:
-		if final&DerivationRestriction != 0 {
-			return errors.New("complex type restriction is blocked by base final")
-		}
-	default:
-		return newBuildDefect("complex type final derivation is invalid")
-	}
-	return nil
-}
-
-// Extension after restriction must retain the attribute obligations of the
-// ancestor whose base is anyType (cos-ct-extends 1.5). Intermediate restrictions
-// can be discarded by the required two-step reconstruction; their uses are not
-// retained.
-func validateComplexExtensionAttributeAncestry(rt *schemaBuild, derived complexTypeMetadata) error {
-	if derived.Derivation != derivationKindExtension {
-		return nil
-	}
-	retained, err := retainedAncestorAttributeUses(rt, derived.Base)
-	if err != nil || len(retained) == 0 {
-		return err
-	}
-	return validateRetainedAncestorAttributes(rt, retained, derived.Attrs)
-}
-
-// retainedAncestorAttributeUses returns the attribute uses of the ancestor of
-// base whose base is anyType when a restriction lies on the path to it, and
-// none otherwise.
-func retainedAncestorAttributeUses(rt *schemaBuild, base TypeID) ([]attributeUse, error) {
-	current := base
-	restricted := false
-	for range len(rt.ComplexTypes) {
-		id, ok := derivedComplexType(rt, current)
-		if !ok {
-			return nil, nil
-		}
-		if err := rt.spendTypeDerivationWork(1); err != nil {
-			return nil, err
-		}
-		// Base references are admitted before derivation checks.
-		ancestor := &rt.ComplexTypes[id]
-		if ancestor.Base != complexRef(rt.AnyType) {
-			restricted = restricted || ancestor.Derivation == derivationKindRestriction
-			current = ancestor.Base
-			continue
-		}
-		if restricted {
-			return rt.AttributeUseSets[ancestor.Attrs].Uses, nil
-		}
-		return nil, nil
-	}
-	return nil, newBuildDefect("extension ancestry contains a cycle")
-}
-
-// derivedComplexType returns the complex type t names unless t is a simple
-// type or anyType.
-func derivedComplexType(rt *schemaBuild, t TypeID) (complexTypeID, bool) {
-	id, isComplex := t.complexID()
-	return id, isComplex && id != rt.AnyType
-}
-
-func validateRetainedAncestorAttributes(rt *schemaBuild, retained []attributeUse, derivedID attributeUseSetID) error {
-	derived := rt.AttributeUseSets[derivedID]
-	for _, use := range retained {
-		if err := rt.spendTypeDerivationWork(1); err != nil {
-			return err
-		}
-		slot, present := derived.Index[use.Name]
-		if !present {
-			if use.Required {
-				return errors.New("extension omits required ancestor attribute")
-			}
-			continue
-		}
-		if err := validateAttributeUseRestriction(rt, use, derived.Uses[slot]); err != nil {
-			return wrapUnlessLimit(err, fmt.Sprintf("extension attribute %s violates original ancestor", rt.formatName(use.Name)))
-		}
-	}
-	return nil
-}
-
-// validateSimpleContentRestrictionTextType validates that a simple-content
-// restriction text type is derived from its simple-content base text type.
-func validateSimpleContentRestrictionTextType(
-	rt *schemaBuild,
-	derived, base SimpleTypeID,
-	work func(int) error,
-) error {
-	if base == NoSimpleType {
-		return nil
-	}
-	_, ok, err := deriveTypeMask(rt, simpleRef(derived), simpleRef(base), work)
-	if err != nil {
-		return err
-	}
-	if !ok {
-		return errors.New("simpleContent restriction type is not derived from base")
-	}
-	return nil
-}
-
-// baseIsUrType reports whether the {base type definition} of ct is the
-// ur-type itself (Derivation Valid (Restriction, Complex) clauses 5.1 and
-// 4.3). A type that shares xs:anyType's content or wildcard, or derives from
-// it, is not the ur-type.
-func baseIsUrType(rt *schemaBuild, ct complexTypeMetadata) bool {
-	return ct.Base == complexRef(rt.AnyType)
-}
-
-func validateComplexRestrictionAttributeWildcard(rt *schemaBuild, ct complexTypeMetadata) error {
-	if ct.Derivation != derivationKindRestriction || baseIsUrType(rt, ct) {
-		return nil
-	}
-	derivedID := rt.AttributeUseSets[ct.Attrs].Wildcard
-	if derivedID == NoWildcard {
-		return nil
-	}
-	baseID, err := complexTypeDerivationBaseID(ct.Base, len(rt.ComplexTypes))
-	if err != nil {
-		return err
-	}
-	base := rt.AttributeUseSets[rt.ComplexTypes[baseID].Attrs]
-	if !validWildcardID(base.Wildcard, len(rt.Wildcards)) {
-		return errors.New("attribute wildcard restriction requires base wildcard")
-	}
-	if !validWildcardID(derivedID, len(rt.Wildcards)) {
-		return newBuildDefect("attribute wildcard restriction references invalid wildcard")
-	}
-	// Read only admitted scalars; the cloning lookup would copy namespaces.
-	if rt.Wildcards[derivedID].Process > rt.Wildcards[base.Wildcard].Process {
-		return errors.New("attribute wildcard restriction weakens processContents")
-	}
-	return nil
-}
-
-// validateSimpleBaseComplexExtensionFinalAllows validates the final-mask rule
-// for a complex type extending a simple type through simpleContent.
-func validateSimpleBaseComplexExtensionFinalAllows(final DerivationMask) error {
-	if final&DerivationExtension != 0 {
-		return errors.New("complex type extension is blocked by simple base final")
-	}
-	return nil
-}
-
-// simpleContentDerivationBaseAllowed reports whether a simpleContent derivation
-// may use base. Restrictions may derive simple content from an emptiable mixed
-// complex base; extensions require an existing simple-content base.
-func simpleContentDerivationBaseAllowed(analysis *contentModelAnalysis, base complexTypeMetadata, derivation derivationKind) (bool, error) {
-	if base.SimpleContent() {
-		return true, nil
-	}
-	if derivation != derivationKindRestriction || !base.Mixed() {
-		return false, nil
-	}
-	return analysis.ModelEmptiable(base.Content)
-}
-
-// complexContentMixedDerivationBaseAllowed reports whether a complexContent
-// derivation with mixed=true may derive from base.
-func complexContentMixedDerivationBaseAllowed(base complexTypeMetadata, derivation derivationKind) bool {
-	if base.Mixed() {
-		return true
-	}
-	return derivation == derivationKindExtension && base.ContentKind == contentEmpty
-}
-
-// validateComplexContentMixedDerivationBase validates complexContent mixed
-// derivation admission against the compiled base type.
-func validateComplexContentMixedDerivationBase(base complexTypeMetadata, derivation derivationKind, content complexContentVariety) error {
-	if content.Mixed() && !complexContentMixedDerivationBaseAllowed(base, derivation) {
-		return errors.New("complexContent mixed derivation requires mixed base")
-	}
-	return nil
 }

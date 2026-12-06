@@ -177,8 +177,8 @@ func TestNMTokensListValidatesItemsAtTheLowestDepthLimit(t *testing.T) {
 		builtin error
 		custom  error
 	}{
-		{name: "empty", builtin: ErrFacet},
-		{name: "XML whitespace", input: " \t\r\n", builtin: ErrFacet},
+		{name: "empty", builtin: errFacet},
+		{name: "XML whitespace", input: " \t\r\n", builtin: errFacet},
 		{name: "items", input: "one two"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -846,7 +846,7 @@ func assertNumericByteCases(t *testing.T, program *Program, id TypeID, cases []n
 			if err == nil || !strings.Contains(err.Error(), test.message) {
 				t.Fatalf("ValidateBytes(%q) = %v, want %q", test.input, err, test.message)
 			}
-			if test.message != "invalid integer" && !errors.Is(err, ErrFacet) {
+			if test.message != "invalid integer" && !errors.Is(err, errFacet) {
 				t.Fatalf("ValidateBytes(%q) error %v lacks facet classification", test.input, err)
 			}
 			continue
@@ -951,7 +951,7 @@ func TestRawDecimalBoundAndDigitOutcomes(t *testing.T) {
 					if err == nil || !strings.Contains(err.Error(), tc.message) {
 						t.Fatalf("ValidateBytes(%q) = %v, want %q", tc.input, err, tc.message)
 					}
-					if !errors.Is(err, ErrFacet) {
+					if !errors.Is(err, errFacet) {
 						t.Fatalf("ValidateBytes(%q) error %v lacks facet classification", tc.input, err)
 					}
 				}
@@ -1090,6 +1090,43 @@ func TestUnprojectedStringByteResultAndWorkContract(t *testing.T) {
 				if got.IDs() != "" || got.IDRefs() != "" || got.HasQualifiedNames() {
 					t.Fatalf("%s: unexpected document or qualified-name projection", test.name)
 				}
+			}
+		})
+	}
+}
+
+func TestValidateBytesChargesAValueItLeavesToTheTypedEvaluatorOneVisit(t *testing.T) {
+	p, err := SealAll(NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolver := Resolver{QName: func(string) (ExpandedName, bool) { return ExpandedName{Local: "name"}, true }}
+	var scratch Scratch
+	for _, tc := range []struct {
+		name    string
+		id      TypeID
+		lexical string
+	}{
+		{name: "language, which has no borrowed scanner", id: BuiltinLanguage, lexical: "en-GB"},
+		{name: "QName, which needs a resolver", id: BuiltinQName, lexical: "name"},
+		{name: "token with whitespace that collapsing changes", id: BuiltinToken, lexical: "a  b"},
+		{name: "Name with whitespace inside", id: BuiltinName, lexical: "a b"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			visit := uint64(len(tc.lexical)) + 1
+			limits := func(work uint64) EvaluationLimits {
+				return EvaluationLimits{Work: work, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}
+			}
+			_, typedErr := p.Validate(tc.id, tc.lexical, resolver, 0, limits(visit), &scratch)
+			_, borrowedErr := p.ValidateBytes(tc.id, []byte(tc.lexical), resolver, 0, limits(visit), &scratch)
+			if errors.Is(typedErr, ErrLimit) || errors.Is(borrowedErr, ErrLimit) {
+				t.Fatalf("work %d: Validate = %v, ValidateBytes = %v; want neither to exceed one visit", visit, typedErr, borrowedErr)
+			}
+			if (typedErr == nil) != (borrowedErr == nil) {
+				t.Fatalf("Validate = %v, ValidateBytes = %v; want one decision", typedErr, borrowedErr)
+			}
+			if _, err := p.ValidateBytes(tc.id, []byte(tc.lexical), resolver, 0, limits(visit-1), &scratch); !errors.Is(err, ErrLimit) {
+				t.Fatalf("ValidateBytes with work %d = %v, want ErrLimit", visit-1, err)
 			}
 		})
 	}

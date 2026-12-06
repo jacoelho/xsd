@@ -97,7 +97,7 @@ func TestElementConstraintFinalizationRejectsCompletedInvalidShapes(t *testing.T
 }
 
 func TestElementConstraintFinalizationIsAtomic(t *testing.T) {
-	limits, err := schema.NormalizeOptions(schema.Options{})
+	limits, err := schema.NormalizeOptionsForTest(schema.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

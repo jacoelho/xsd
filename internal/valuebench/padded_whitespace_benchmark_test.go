@@ -1,7 +1,6 @@
 package valuebench
 
 import (
-	"errors"
 	"strings"
 	"testing"
 
@@ -89,7 +88,7 @@ func requirePaddedValues(b *testing.B, program *value.Program, id value.TypeID, 
 	wantErr := reject(invalid)
 	for _, text := range []string{padValue(invalid), indentValue(invalid)} {
 		err := reject(text)
-		if errors.Is(err, value.ErrFacet) != errors.Is(wantErr, value.ErrFacet) || rejectionReason(err) != rejectionReason(wantErr) {
+		if rejectionReason(err) != rejectionReason(wantErr) {
 			b.Fatalf("%s %q error = %v, want the same rejection as %v", local, text, err, wantErr)
 		}
 	}

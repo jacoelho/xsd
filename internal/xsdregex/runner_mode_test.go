@@ -9,8 +9,8 @@ func modeName(p *Pattern) string {
 	switch p.mode {
 	case modeLiteral:
 		return "literal"
-	case modeLinear:
-		return "linear"
+	case modeRunLength:
+		return "run-length"
 	case modeBitset:
 		return "bitset"
 	case modeGeneral:
@@ -28,9 +28,9 @@ func TestRunnerSelection(t *testing.T) {
 		{`[A-Z]{2}\d{4}`, "dfa"},
 		{`(a|b)*c`, "dfa"},
 		{`(a|ab){1,60}x`, "dfa"},
-		{`[a-z]{1,5000}`, "linear"},
-		{`[a-z]{60000}[a-z]{60000}`, "linear"},
-		{`x{1,100000}`, "linear"},
+		{`[a-z]{1,5000}`, "run-length"},
+		{`[a-z]{60000}[a-z]{60000}`, "run-length"},
+		{`x{1,100000}`, "run-length"},
 		{`(a|b)*a(a|b){12}`, "bitset"},
 		{`(a|b)*a(a|b){70}`, "general"},
 		{`(a|b){33000}`, "general"},
@@ -72,7 +72,7 @@ func TestMatchRunnerModes(t *testing.T) {
 			{"123-456-7890", true, 24}, {"123-456-789", false, 22}, {"123-45x-7890", false, 19}, {"", false, 0},
 			{"١٢٣-456-7890", true, 27},
 		}},
-		{"run lengths", `[a-z]{1,5000}`, "linear", mustCompile, []input{
+		{"run lengths", `[a-z]{1,5000}`, "run-length", mustCompile, []input{
 			{"abc", true, 20}, {"abC", false, 20}, {"", false, 5},
 		}},
 		{"bitset", `(a|b)*c`, "bitset", mustCompileWithoutDFA, []input{
@@ -97,11 +97,11 @@ func TestMatchRunnerModes(t *testing.T) {
 			for _, in := range tt.inputs {
 				options := MatchOptions{MaxWork: 1 << 40}
 				for label, scratch := range map[string]*Scratch{"fresh": new(Scratch), "reused": &reused} {
-					got, work, err := p.MatchStringWithScratch(in.text, options, scratch)
+					got, work, err := p.MatchString(in.text, options, scratch)
 					if err != nil || got != in.want || work != in.work {
 						t.Errorf("string %.20q (len %d) %s scratch = %v, %d, %v; want %v, %d", in.text, len(in.text), label, got, work, err, in.want, in.work)
 					}
-					got, work, err = p.MatchBytesWithScratch([]byte(in.text), options, scratch)
+					got, work, err = p.MatchBytes([]byte(in.text), options, scratch)
 					if err != nil || got != in.want || work != in.work {
 						t.Errorf("bytes %.20q (len %d) %s scratch = %v, %d, %v; want %v, %d", in.text, len(in.text), label, got, work, err, in.want, in.work)
 					}

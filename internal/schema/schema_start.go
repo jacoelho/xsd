@@ -6,9 +6,9 @@ func (rt *Schema) AnyTypeStart() TypeStart {
 	return rt.program.AnyTypeStart
 }
 
-// GlobalElement returns the global element declaration for name, the
+// LookupGlobalElement returns the global element declaration for name, the
 // declaration root selection and lax assessment use.
-func (rt *Schema) GlobalElement(name RuntimeName) (ElementID, bool) {
+func (rt *Schema) LookupGlobalElement(name RuntimeName) (ElementID, bool) {
 	if !name.known {
 		return NoElement, false
 	}
@@ -19,113 +19,160 @@ func (rt *Schema) GlobalElement(name RuntimeName) (ElementID, bool) {
 	return id, true
 }
 
-// ElementStart sets start to the start of an element governed by declaration
-// id at its declared type and returns the declaration. It reports false,
-// leaving start unspecified, when the schema publishes no declaration id or
-// no start for its declared type.
-func (rt *Schema) ElementStart(id ElementID, start *TypeStart) (ElementStartInfo, bool) {
-	declaration, ok := rt.program.Elements.start(id)
-	if !ok {
-		return ElementStartInfo{}, false
-	}
-	return declaration, rt.startOfType(declaration.typ, declaration.Fixed, declaration.Fixed || declaration.hasDefault, start)
+// ElementStart sets start to the start of an element governed by the
+// published declaration id at its declared type and returns the declaration.
+func (rt *Schema) ElementStart(id ElementID, start *TypeStart) ElementStartInfo {
+	declaration := rt.program.Elements.start(id)
+	rt.startOfType(declaration.typ, declaration.constraint, start)
+	return declaration
 }
 
 // TypeStart sets start to the start of an element assessed by typ, the
 // effective type after any xsi:type selection. elem is the governing
 // declaration, which owns the value constraint, or NoElement when none
-// governs. It reports false, leaving start unspecified, when typ or elem is
-// not published, or typ is a complex type without a published content model.
-func (rt *Schema) TypeStart(typ TypeID, elem ElementID, start *TypeStart) bool {
-	fixed, constrained, valid := rt.program.Elements.constraintFlags(elem)
-	if !valid {
-		return false
-	}
-	return rt.startOfType(typ, fixed, constrained, start)
+// governs. typ and elem are published: a declaration's type, a global type,
+// or xs:anyType.
+func (rt *Schema) TypeStart(typ TypeID, elem ElementID, start *TypeStart) {
+	rt.startOfType(typ, rt.program.Elements.valueConstraint(elem), start)
 }
 
-func (rt *Schema) startOfType(typ TypeID, fixed, constrained bool, start *TypeStart) bool {
+func (rt *Schema) startOfType(typ TypeID, constraint *ElementValueConstraint, start *TypeStart) {
 	if id, ok := typ.simpleID(); ok {
-		return rt.simpleTypeStart(typ, id, fixed, constrained, start)
+		rt.simpleTypeStart(typ, id, constraint, start)
+		return
 	}
-	id, ok := typ.complexID()
-	if !ok {
-		return false
-	}
-	read := rt.publishedComplexType(id)
-	if read == nil {
-		return false
-	}
-	content, valid := rt.contentFrameForModel(read.contentModel)
-	if !valid {
-		return false
-	}
+	read := rt.publishedComplexType(typ)
+	content, allWords := rt.contentStartOfModel(read.contentModel)
 	*start = TypeStart{
 		Type: typ,
 		Info: read.typeInfo(),
 		Frame: ElementFrameRead{
 			SimpleContent: NoSimpleType,
-			TextContent:   read.textContent(fixed, constrained),
+			TextContent:   read.textContent(constraint),
 			Content:       content,
+			AllWords:      allWords,
 		},
+		EmptyAttributesComplete: rt.program.AttributeUseSets[read.attributeUseSet].emptyAttributesComplete(),
 	}
 	if textType, simple := read.simpleContent(); simple {
-		unavailable, ok := rt.SimpleTypeUnavailable(textType)
-		if !ok {
-			return false
-		}
-		start.Info.Unavailable = unavailable
+		start.Info.Unavailable = rt.SimpleTypeUnavailable(textType)
 		start.Frame.SimpleContent = textType
 	}
-	// An invalid set stays incomplete, so attribute validation reports it.
-	if validAttributeUseSetID(read.attributeUseSet, len(rt.program.AttributeUseSets)) {
-		start.EmptyAttributesComplete = rt.program.AttributeUseSets[read.attributeUseSet].emptyAttributesComplete()
-	}
-	return true
 }
 
-func (rt *Schema) simpleTypeStart(typ TypeID, id SimpleTypeID, fixed, constrained bool, start *TypeStart) bool {
-	unavailable, valid := rt.SimpleTypeUnavailable(id)
-	if !valid {
-		return false
-	}
+func (rt *Schema) simpleTypeStart(typ TypeID, id SimpleTypeID, constraint *ElementValueConstraint, start *TypeStart) {
 	*start = TypeStart{
 		Type: typ,
-		Info: TypeInfo{Unavailable: unavailable},
+		Info: TypeInfo{Unavailable: rt.SimpleTypeUnavailable(id)},
 		Frame: ElementFrameRead{
 			SimpleContent: id,
-			TextContent:   ElementTextContent{kind: contentSimple, fixed: fixed, constrained: constrained},
+			TextContent:   ElementTextContent{constraint: constraint, kind: contentSimple},
 		},
 		EmptyAttributesComplete: true,
 	}
-	return true
 }
 
-// GlobalType returns the global type declaration for name.
-func (rt *Schema) GlobalType(name QName) (TypeID, bool) {
-	return globalTypeByName(rt.program.GlobalTypes, rt.program.TypeDerivations, name)
+// LookupGlobalType returns the global type declaration for name.
+func (rt *Schema) LookupGlobalType(name QName) (TypeID, bool) {
+	typ, ok := rt.program.GlobalTypes[name]
+	return typ, ok
 }
 
-// SimpleTypeUnavailable reports whether id contains an intentionally absent
-// schema subcomponent. ok is false only for invalid published metadata.
-func (rt *Schema) SimpleTypeUnavailable(id SimpleTypeID) (unavailable, ok bool) {
-	if !validSimpleTypeID(id, len(rt.program.SimpleTypeUnavailable)) {
-		return false, false
-	}
-	return rt.program.SimpleTypeUnavailable[id], true
-}
-
-// TypeDerivation reports how derived derives from base.
-func (rt *Schema) TypeDerivation(derived, base TypeID) (DerivationMask, bool) {
+// LookupTypeDerivation reports how derived derives from base, and false when
+// it does not. Both are published types.
+func (rt *Schema) LookupTypeDerivation(derived, base TypeID) (DerivationMask, bool) {
 	return rt.program.TypeDerivations.derivation(derived, base)
 }
 
-// GlobalAttribute returns the global attribute declaration for name.
-func (rt *Schema) GlobalAttribute(name QName) (id AttributeID, present, valid bool) {
-	return globalAttributeByName(rt.program.GlobalAttributes, rt.program.Attributes, name)
+// ElementStartInfo is the runtime-published data needed to start validating an
+// element declaration.
+type ElementStartInfo struct {
+	constraint *ElementValueConstraint
+	typ        TypeID
+	Block      DerivationMask
+	Abstract   bool
+	Nillable   bool
 }
 
-// WildcardView returns a validation-facing wildcard view.
-func (rt *Schema) WildcardView(id WildcardID) (WildcardView, bool) {
-	return wildcardViewByID(rt.program.Wildcards, id)
+// HasFixedValue reports whether the declaration fixes the element's value.
+func (d ElementStartInfo) HasFixedValue() bool {
+	return d.constraint != nil && d.constraint.fixed
+}
+
+// TypeInfo is the runtime-published data needed to start validating a runtime
+// type.
+type TypeInfo struct {
+	Block       DerivationMask
+	Abstract    bool
+	Unavailable bool
+}
+
+// TypeStart is the runtime-published data that starts an element assessed by
+// Type: how the type restricts the start, and the initial state of the
+// element frame.
+type TypeStart struct {
+	Frame ElementFrameRead
+	Type  TypeID
+	Info  TypeInfo
+	// EmptyAttributesComplete reports that an element with no attributes
+	// satisfies the type's attribute uses and receives no default or fixed
+	// attribute value that validation can observe.
+	EmptyAttributesComplete bool
+}
+
+// ElementFrameRead is the immutable schema projection needed to initialize
+// one validation element frame, the Frame of a TypeStart. The fields are
+// values copied from published schema tables, so changing one cannot mutate
+// the Schema.
+//
+// SimpleContent is NoSimpleType when the effective type has no simple
+// content. TextContent carries the element declaration's value constraint.
+// Content is the initial child content-model state of a
+// complex type, which always has a content model, and zero for a simple type.
+// AllWords is the number of 64-bit all-group words Content needs.
+type ElementFrameRead struct {
+	TextContent   ElementTextContent
+	SimpleContent SimpleTypeID
+	Content       ContentState
+	AllWords      int
+}
+
+// ElementTextContent summarizes whether character data is allowed in one
+// element frame and the value constraint it is assessed against.
+type ElementTextContent struct {
+	constraint *ElementValueConstraint
+	kind       complexContentVariety
+}
+
+// AllowsMixedContent reports whether non-whitespace character data is allowed
+// alongside child elements.
+func (c ElementTextContent) AllowsMixedContent() bool {
+	return c.kind.Mixed()
+}
+
+// IsEmptyContent reports whether the effective complex content is the XSD
+// empty variety. Empty content rejects every non-empty character information
+// item, including XML whitespace; zero-length CDATA has no such item.
+func (c ElementTextContent) IsEmptyContent() bool {
+	return c.kind == contentEmpty
+}
+
+// HasFixedElementValue reports whether a fixed element constraint requires
+// retaining mixed character data for later comparison.
+func (c ElementTextContent) HasFixedElementValue() bool {
+	return c.constraint != nil && c.constraint.fixed
+}
+
+// HasValueConstraint reports whether the element has a default or fixed value.
+func (c ElementTextContent) HasValueConstraint() bool {
+	return c.constraint != nil
+}
+
+// ValueConstraint returns the value constraint of the element declaration
+// that governs the frame, if it has one.
+func (c ElementTextContent) ValueConstraint() (ElementValueConstraint, bool) {
+	if c.constraint == nil {
+		return ElementValueConstraint{}, false
+	}
+	return *c.constraint, true
 }

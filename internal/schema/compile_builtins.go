@@ -21,7 +21,7 @@ func (c *compiler) addBuiltins() error {
 }
 
 func (c *compiler) addBuiltinXSIAttributes() error {
-	name, err := c.rt.internQName(vocab.XSINamespaceURI, "$schemaLocation")
+	name, err := c.rt.internQName(vocab.XSINamespaceURI, builtinSchemaLocationTypeLocal)
 	if err != nil {
 		return err
 	}
@@ -70,7 +70,7 @@ func (c *compiler) addBuiltinSimpleType(builder *value.Builder, id SimpleTypeID)
 	if _, ok := builder.TypeView(id); !ok {
 		return xsderrors.InternalInvariant("canonical builtin type has no value metadata: "+name, nil)
 	}
-	got, err := c.addSimpleType(simpleType{Name: q, Scope: declarationScopeGlobal})
+	got, err := c.addSimpleType(simpleType{Name: q})
 	if err != nil {
 		return err
 	}
@@ -107,24 +107,4 @@ func (c *compiler) addBuiltinAnyType() error {
 	}
 	_, err = c.registerBuiltinAnyType(q, builtinAnyTypeComplexType(q, modelID, attrSet))
 	return err
-}
-
-func (c *compiler) missingSimpleType() (SimpleTypeID, error) {
-	if c.missingSimple != NoSimpleType {
-		return c.missingSimple, nil
-	}
-	q, err := c.rt.internQName(vocab.EmptyNamespaceURI, missingSimpleTypeLocalName)
-	if err != nil {
-		return NoSimpleType, err
-	}
-	typ := missingSimpleType(q)
-	id, err := c.addSimpleType(typ.decl)
-	if err != nil {
-		return NoSimpleType, err
-	}
-	if err := c.completeSimpleType(id, typ); err != nil {
-		return NoSimpleType, err
-	}
-	c.missingSimple = id
-	return id, nil
 }

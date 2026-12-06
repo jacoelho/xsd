@@ -511,7 +511,7 @@ Fixture outcomes remain in the corpus manifest.
 | IBS-Q001 — root ID eligibility and successful declaration validation | [Eligibility](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#key-eas) depends on successful declaration validation; [bindings](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#iib-binding) use ID-valued attributes/children, while [cvc-id](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-id) forbids empty bindings. A directly ID-typed root's own value can create an ownerless key conditional on that same success. Preserve the success/contribution question; invent no phase, root-self owner or blanket ID-element rejection. An independently eligible IDREF can create an unambiguously empty binding. |
 | <a id="ids-q001"></a>IDS-Q001 — identity-component resolution | The later `src-resolve` list repairs the omitted identity-component kind. Adopt that clarification, already implemented: keyrefs resolve to supplied key/unique definitions; wrong category, missing target, arity and tuple checks remain. Existing `idH035` protects keyref-to-keyref rejection. No new indexing algorithm follows. Xerces-J accepts a global keyref whose `refer` names a keyref declared in a named model group, while .NET, xmlschema and libxml2 reject it (`project/identity/keyref-refer-resolution/refer-category/global-keyref-refers-keyref-in-group`). |
 | Selector/field XPath spelling | [Selector](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#c-selector-xpath)/[field](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#c-fields-xpaths) components allow whitespace/expanded axes more broadly than normative Appendix A patterns. Distinct component and XML-representation phases must both be reconciled; component permission alone does not prove XML spelling admission. |
-| Empty `xml:lang` in documentation | Dated [documentation mapping](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#element-documentation) and XML Second Edition support nonempty xml:lang; Appendix A imports an XML declaration. The 2009 revision of xml.xsd allows empty but does not establish the 2004 imported body. Preserve source selection, not generic XML rejection or automatic later-version acceptance. |
+| Empty `xml:lang` in schema documents | Dated [documentation mapping](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#element-documentation) and XML Second Edition support nonempty xml:lang; Appendix A imports an XML declaration. The 2009 revision of xml.xsd allows empty but does not establish the 2004 imported body. Preserve source selection, not generic XML rejection or automatic later-version acceptance. |
 | CMP-Q001 — empty import namespace | An [import](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#src-import) with present-empty namespace has anyURI syntax, and no Structures constraint names it, so the text alone is doubtful. Accepted W3C `msMeta/Schema_w3c.xml` schZ014_a, a schema without targetNamespace whose only child is `<xsd:import namespace=""/>`, expects invalid (accepted 2006-07-16), and that expectation decides it, as its sibling schZ014_b decides the empty targetNamespace in [I-041](#i-041--empty-target-namespace): a present `namespace` whose collapsed value is empty is a schema error, used or not. Empty is not absent; ordinary obtained-referent matching still applies. Observed on the same document (`project/namespace-schema-import-namespace-cannot-be-empty`): Xerces-J 2.12.2 and libxml2 2.9.13 accept, .NET 10.0.14 rejects the empty value and xmlschema 4.3.2 rejects it under its absent-namespace rule. With a targetNamespace present, Xerces-J, xmlschema and libxml2 accept and only .NET rejects. |
 | Attribute-group redefine contributions | Attribute-group [redefine clause 7.2](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#c-agrere) uses ordinary mapping, including nonself group contributions; its note describes explicit-only children. No inheritance from the original group is settled. The note alone does not justify rejecting otherwise matching nonself references. |
 | <a id="dcs-q001"></a>DCS-Q001 — value-constraint type validity | Local [attribute mapping](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#declare-attribute) puts a constraint on the use, while declaration rules ([a-props-correct](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#a-props-correct) and [e-props-correct](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#e-props-correct) clause 2) require "the canonical lexical representation of its value" to be valid, and [Use correctness](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#au-props-correct) has no type-validity clause. The 1.0 canonical rule is undefined for types without a canonical representation (duration, the g* types, anyURI, QName, NOTATION, the string family). **Type validity:** the selected [Simple Default Valid](SOURCES.md#selected-corrections) correction decides it at element declarations, attribute declarations and attribute uses alike: "V.{lexical form} is ·valid· with respect to T" and "V.{lexical form} maps to V.{value}"; the canonical form is not checked. This is an adopted correction, so the processor tie-break is not reached. Present fixed values use the selected typed equality in I-009. Case: `project/corrections-fixed-pattern-type-validity` (local attribute `fixed="1"` on a boolean restricted by pattern `1`: valid; Xerces-J rejects it, checking the canonical `true` against the pattern). Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13 on 56 controls (`project/attributes/value-constraint-type-validity/*`) covering local, global and referenced attributes, global and local elements, default and fixed, and boolean, decimal, float, integer, dateTime, hexBinary, duration, gYear, list and union types: Xerces-J checks its canonical string, so it rejects every control whose literal satisfies the pattern while that string does not, including duration (`PT60S` as `P0Y0M0DT0H0M60S`) and gYear (`2000+00:00` as `2000Z`), which have no 1.0 canonical representation; .NET, xmlschema and libxml2 accept them. When the literal fails the pattern and the canonical form satisfies it, every provider rejects, except libxml2, which does not check a use-level `fixed` on an attribute reference. **ID defaults:** whether declaration-only ID-default prohibitions transfer to attribute uses remains source-qualified; preserve the ID-default probes as qualified, not universal acceptance or rejection. DTD ID-default rules and E1-56 do not bridge these properties. |
@@ -530,15 +530,15 @@ does not mean arbitrary processor choice.
 | Regex Unicode version | Record Unicode version and baseline versus encouraged later support for changed categories/later blocks. A later block is not automatically a mandatory rejection. [I-054](#i-054--category-escapes-use-unicode-1700-and-d-and-w-keep-the-characters-the-w3c-suite-pins) records the version of each escape. |
 | Canonical zero and union overlap | Generic one-to-one canonical representation needs integration with decimal/integer minus-zero wording and overlapping integer/decimal union members. Conventional outputs are not disproved; two policies are not thereby permitted. Explicit nonPositiveInteger and float/double zero rules remain determined. Acceptance/member metadata cannot prove an ambiguous canonical output. |
 | Unsigned aliases / single-member union / gMonth | Complete Appendix A unsigned definitions supply signed integer aliases with bounds; preserve the prose seam. Concrete component/representation rules allow one union member despite informal “greater than 1”. Published gMonth form is `--MM`; historical deleted `--MM--` is excluded. |
-| <a id="temporal-boundaries"></a>Temporal boundaries | No lexical form has a second 60 ([I-048](#i-048--the-seconds-field-never-admits-60)), so Appendix E's arithmetic for a leap second has no input. **BCE leap years.** A year's leap status is that of [Appendix E](https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#adding-durations-to-dateTimes)'s `maximumDayInMonthFor`: the signed year as written is leap when divisible by 400, or by 4 and not by 100, so `-0004` and `-0400` are leap and `-0001`, `-0005`, `-0100` and `-0401` are not. The text is doubtful: §3.2.7 computes values "using the Gregorian algorithm" from 0001-01-01 without settling BCE years, and its note, which calls `-0001` "the year 1 BCE" and 1 BCE "a leap year", supports a proleptic, astronomical count instead. No adopted correction applies and no accepted W3C test has a BCE month-day, so the processor tie-break settles it by Xerces-J, which applies Appendix E. One leap status governs lexical admission of February 29, timezone normalization across a month end, order, bounds, enumeration and equality. There is still no year 0: the day after `-0001-12-31` is `0001-01-01`. Cases: `project/temporal-year-boundaries` (its `bce-*` phases) and `project/datatypes/temporal/bce-leap-year/*`. Xerces-J and libxml2 give the project result in each; xmlschema does too except across the year boundary, where it counts a year 0 and rejects `-0001-12-31T23:00:00-02:00` as `0001-01-01T01:00:00Z`. .NET rejects every negative year, in instances and facet literals, so it gives no evidence either way. Cross-reference time/g* rollover identity needs a source interpretation, not clock-only equality or an invented canonical g* algorithm. Mixed-zone dateTime separation exactly 14 hours is incomparable under the explicit opening rule. Date example sign/direction discrepancies do not override operative offset/interval definitions. |
+| <a id="temporal-boundaries"></a>Temporal boundaries | No lexical form has a second 60 ([I-048](#i-048--the-seconds-field-never-admits-60)), so Appendix E's arithmetic for a leap second has no input. **BCE leap years.** A year's leap status is that of [Appendix E](https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#adding-durations-to-dateTimes)'s `maximumDayInMonthFor`: the signed year as written is leap when divisible by 400, or by 4 and not by 100, so `-0004` and `-0400` are leap and `-0001`, `-0005`, `-0100` and `-0401` are not. The text is doubtful: §3.2.7 computes values "using the Gregorian algorithm" from 0001-01-01 without settling BCE years, and its note, which calls `-0001` "the year 1 BCE" and 1 BCE "a leap year", supports a proleptic, astronomical count instead. No adopted correction applies and no accepted W3C test has a BCE month-day, so the processor tie-break settles it by Xerces-J, which applies Appendix E. One leap status governs lexical admission of February 29, timezone normalization across a month end, order, bounds, enumeration and equality. There is still no year 0: the day after `-0001-12-31` is `0001-01-01`. Cases: `project/temporal-year-boundaries` (its `bce-*` phases) and `project/datatypes/temporal/bce-leap-year/*`. Xerces-J and libxml2 give the project result in each; xmlschema does too except across the year boundary, where it counts a year 0 and rejects `-0001-12-31T23:00:00-02:00` as `0001-01-01T01:00:00Z`. .NET rejects every negative year, in instances and facet literals, so it gives no evidence either way. Time identity across a day boundary is [I-045](#i-045--a-time-value-is-its-timezone-normalized-time-of-day)'s and g* identity across a calendar-unit boundary [I-059](#i-059--a-g-value-is-its-timezone-normalized-starting-instant)'s. Mixed-zone dateTime separation exactly 14 hours is incomparable under the explicit opening rule. Date example sign/direction discrepancies do not override operative offset/interval definitions. |
 | <a id="time-midnight"></a>Time midnight — [R-127](https://www.w3.org/2001/05/xmlschema-rec-comments.html#pfiTimeMidnight) | [Issue 2116](https://www.w3.org/Bugs/Public/show_bug.cgi?id=2116) identifies the conflict between §3.2.8's arbitrary-date ordering of `00:00:00` and `24:00:00` and §3.2.8.2's midnight canonical form. R-127 was classified a clarification with erratum, and the selected baseline carries no published correction. The W3C text and tests decide the midnight ([I-047](#i-047--hour-24-is-midnight)), second 60 ([I-048](#i-048--the-seconds-field-never-admits-60)) and same-side ([I-049](#i-049--same-side-restriction-clauses-order-time-bounds-by-un-wrapped-time)) questions; where they leave what a `time` value is doubtful ([I-045](#i-045--a-time-value-is-its-timezone-normalized-time-of-day)), the processor tie-break settles it by Xerces-J. [I-046](#i-046--times-with-and-without-a-timezone) orders a time with a timezone against one without. |
-| <a id="duration-equality-and-order"></a>Duration equality and order | Duration equality is value identity, as for every value space: §4.2.1 requires that “if a = b, then a and b cannot be distinguished (i.e., equality is identity)”, while §3.2.6.2 defines only the strict order, x < y iff s+x < s+y for each of four reference dateTimes. Identity is taken between (months, seconds) pairs, the value space of [XSD 1.1 §I.4](https://www.w3.org/TR/2012/REC-xmlschema11-2-20120405/datatypes.html#changes), which lets “clearly equivalent durations like P2Y and P24M” have the same value; read literally, the six coordinates of §3.2.6 would also distinguish `P1Y` from `P12M`, which no processor does for bound facets and no W3C test requires. [XSD 1.1 §3.3.6.1](https://www.w3.org/TR/2012/REC-xmlschema11-2-20120405/datatypes.html#duration) confirms that “two duration values are equal if and only if they are identical”; its preceding sentence, which orders a pair “equal” when all four sums are equal, contradicts that for pairs such as `P400Y` and `P146097D`, whose sums coincide at every reference dateTime, and is not selected. With §4.2.2, under which “a <> b is used to indicate the case when a != b and neither a < b nor b < a”, such a pair is unequal and incomparable. Every schema-level equality between duration bounds is therefore identity: the equality that admits an exclusive restatement (“or be equal to {value} in {base type definition}”, §4.3.8, §4.3.9) and the equality under a fixed base bound (“cannot specify a value for maxInclusive other than {value}”, §4.3.7.1 and its siblings), as for enumeration. `P400Y` neither restates nor keeps a fixed `P146097D`, nor the reverse: a derived exclusive bound equal to the base's only in order is an ordinary literal outside the base value space (`project/datatypes/bounds/exclusive-equal-maxExclusive-duration-years-over-days`, `project/datatypes/bounds/exclusive-equal-maxExclusive-duration-days-over-years`, `project/datatypes/bounds/exclusive-equal-minExclusive-duration-years-over-days`, `project/datatypes/bounds/exclusive-equal-minExclusive-duration-days-over-years`) and changes a fixed bound (`project/datatypes/bounds/fixed-maxInclusive-duration-years-over-days`, `project/datatypes/bounds/fixed-minInclusive-duration-days-over-years`, `project/datatypes/bounds/fixed-maxExclusive-duration-days-over-years`, `project/datatypes/bounds/fixed-minExclusive-duration-years-over-days`), while `P12M` restates `P1Y` and `PT24H` restates `P1D` (`project/datatypes/bounds/exclusive-equal-maxExclusive-duration-months-for-years`, `project/datatypes/bounds/exclusive-equal-minExclusive-duration-hours-for-day`, `project/datatypes/bounds/fixed-maxInclusive-duration-months-for-years`, `project/datatypes/bounds/fixed-minInclusive-duration-hours-for-day`, `project/datatypes/bounds/fixed-maxExclusive-duration-months-for-years`). An order-equal pair is not less, so it fails an exclusive bound. Whether it satisfies an inclusive bound is doubtful: §4.3.7.3 asks for a value “chronologically less than or equal to {value}”, which the equal sums satisfy, while §4.2.2 makes the pair incomparable and §3.2.6.3 counts an indeterminate comparison as false. The processor tie-break settles it: Xerces-J admits it, as does xmlschema, so it is admitted as a facet literal and as an instance value (`project/datatypes/bounds/restrict-maxInclusive-duration-years-at-days` valid, `project/datatypes/bounds/restrict-maxInclusive-duration-years-under-exclusive-days` invalid, `project/datatypes/bounds/instance-maxExclusive-duration-order-equal`); .NET and libxml2 order the pair strictly and do not observe the question. The asymmetry with equality is deliberate: §4.2.1 settles equality without doubt, so the tie-break is never reached there. A pair incomparable in order, such as `P1M` and `P30D`, satisfies no bound and restates nothing (§3.2.6.3, “indeterminate comparisons should be considered as "false"”; `project/datatypes/bounds/exclusive-equal-maxExclusive-duration-incomparable`, `project/datatypes/bounds/fixed-maxInclusive-duration-incomparable`). xmlschema agrees except on the incomparable restatement, where it lets an indeterminate comparison pass. Xerces-J takes order-equal durations for equal values in both relations, which §4.2.1 rules out. .NET orders durations as day counts with 365-day years and 30-day months, and libxml2 by a day range, so neither observes this pair's equality; libxml2 also rejects every restated exclusive bound. libxml2 orders `P400Y` above `P146097D`: it accepts a derived `maxExclusive` `P146097D` under `P400Y` and a derived `minExclusive` `P400Y` under `P146097D`, and rejects a derived `maxInclusive` `P400Y` under `P146097D`. |
+| <a id="duration-equality-and-order"></a>Duration equality and order | Duration equality is value identity, as for every value space: §4.2.1 requires that “if a = b, then a and b cannot be distinguished (i.e., equality is identity)”, while §3.2.6.2 defines only the strict order, x < y iff s+x < s+y for each of four reference dateTimes. Identity is taken between (months, seconds) pairs, the value space of [XSD 1.1 §I.4](https://www.w3.org/TR/2012/REC-xmlschema11-2-20120405/datatypes.html#changes), which lets “clearly equivalent durations like P2Y and P24M” have the same value; read literally, the six coordinates of §3.2.6 would also distinguish `P1Y` from `P12M`, which no processor does for bound facets and no W3C test requires. [XSD 1.1 §3.3.6.1](https://www.w3.org/TR/2012/REC-xmlschema11-2-20120405/datatypes.html#duration) confirms that “two duration values are equal if and only if they are identical”; its preceding sentence, which orders a pair “equal” when all four sums are equal, contradicts that for pairs such as `P400Y` and `P146097D`, whose sums coincide at every reference dateTime, and is not selected. With §4.2.2, under which “a <> b is used to indicate the case when a != b and neither a < b nor b < a”, such a pair is unequal and incomparable. Every schema-level equality between duration bounds is therefore identity: the equality that admits an exclusive restatement (“or be equal to {value} in {base type definition}”, §4.3.8, §4.3.9) and the equality under a fixed base bound (“cannot specify a value for maxInclusive other than {value}”, §4.3.7.1 and its siblings), as for enumeration. `P400Y` neither restates nor keeps a fixed `P146097D`, nor the reverse: a derived exclusive bound equal to the base's only in order is an ordinary literal outside the base value space (`project/datatypes/bounds/exclusive-equal-maxExclusive-duration-years-over-days`, `project/datatypes/bounds/exclusive-equal-maxExclusive-duration-days-over-years`, `project/datatypes/bounds/exclusive-equal-minExclusive-duration-years-over-days`, `project/datatypes/bounds/exclusive-equal-minExclusive-duration-days-over-years`) and changes a fixed bound (`project/datatypes/bounds/fixed-maxInclusive-duration-years-over-days`, `project/datatypes/bounds/fixed-minInclusive-duration-days-over-years`, `project/datatypes/bounds/fixed-maxExclusive-duration-days-over-years`, `project/datatypes/bounds/fixed-minExclusive-duration-years-over-days`), while `P12M` restates `P1Y` and `PT24H` restates `P1D` (`project/datatypes/bounds/exclusive-equal-maxExclusive-duration-months-for-years`, `project/datatypes/bounds/exclusive-equal-minExclusive-duration-hours-for-day`, `project/datatypes/bounds/fixed-maxInclusive-duration-months-for-years`, `project/datatypes/bounds/fixed-minInclusive-duration-hours-for-day`, `project/datatypes/bounds/fixed-maxExclusive-duration-months-for-years`). An order-equal pair is not less, so it fails an exclusive bound. Whether it satisfies an inclusive bound is doubtful: §4.3.7.3 asks for a value “chronologically less than or equal to {value}”, which the equal sums satisfy, while §4.2.2 makes the pair incomparable and §3.2.6.3 counts an indeterminate comparison as false. The processor tie-break settles it: Xerces-J admits it, as does xmlschema, so it is admitted as a facet literal and as an instance value (`project/datatypes/bounds/restrict-maxInclusive-duration-years-at-days` valid, `project/datatypes/bounds/restrict-maxInclusive-duration-years-under-exclusive-days` invalid, `project/datatypes/bounds/instance-maxExclusive-duration-order-equal`); .NET and libxml2 order the pair strictly and do not observe the question. The asymmetry with equality is deliberate: §4.2.1 settles equality without doubt, so the tie-break is never reached there. A pair incomparable in order, such as `P1M` and `P30D`, satisfies no bound and restates nothing (§3.2.6.3, “indeterminate comparisons should be considered as "false"”; `project/datatypes/bounds/exclusive-equal-maxExclusive-duration-incomparable`, `project/datatypes/bounds/fixed-maxInclusive-duration-incomparable`). xmlschema agrees except on the incomparable restatement, where it lets an indeterminate comparison pass. Xerces-J takes order-equal durations for equal values in both relations, which §4.2.1 rules out. .NET orders durations as day counts with 365-day years and 30-day months, and libxml2 by a day range, so neither observes this pair's equality; libxml2 also rejects every restated exclusive bound. libxml2 orders `P400Y` above `P146097D`: it accepts a derived `maxExclusive` `P146097D` under `P400Y` and a derived `minExclusive` `P400Y` under `P146097D`, and rejects a derived `maxInclusive` `P400Y` under `P146097D`. An element fixed value compares by the same identity (`project/elements/fixed-value-space-duration`): `PT24H` and `PT86400S` equal a fixed `P1D` and `P12M` a fixed `P1Y`, while `P365D` differs from `P1Y` and `P146097D` from `P400Y`. A union's fixed value is the value of the first member that accepts the constraint (`project/elements/fixed-value-space-duration-union`), so `PT24H` equals a fixed `P1D` when `duration` comes first and differs from it when `string` does. Xerces-J accepts `P146097D` for a fixed `P400Y`, and .NET `P365D` for a fixed `P1Y`. libxml2 compares element fixed values by spelling, so it rejects `PT24H`, `PT86400S` and `P12M`, also through the union, and it does not collapse the white space around a `duration`, so it rejects ` P1D ` as no duration. |
 | Duration / truncation prose | Duration's total-order paragraph refers to a timezone that its grammar lacks; invent no feasible timezone branch. Appendix D's right-truncation list omits gYearMonth despite its explicit type definition; specific grammars still govern. |
 | Fundamental facets | Preserve printed property formulas separately from mathematical value-set cardinality: fixed-length integer lists classify finite; enumeration/pattern alone do not trigger atomic finite classification; Appendix C labels gMonth countably infinite. Union ordered explicitly excludes anySimpleType as common ancestor while bounded does not; add no unprinted common-primitive exclusion. Boolean validity cannot expose these component properties. |
 | <a id="bounds"></a>Bounds | Repeated equal exclusive endpoints have explicit allowance; do not substitute generic instance validity. A `minExclusive` or `maxExclusive` equal to the effective same facet of the base is admitted without base value-space membership, so the base's digit and enumeration facets and its bounds of that same facet do not apply to it. The valid-restriction clauses still compare it with the base's other bounds (`project/datatypes/bounds/exclusive-equal-maxExclusive-empty-base`), and the base pattern still applies to its spelling, as for every facet literal (`project/datatypes/bounds/exclusive-equal-maxExclusive-outside-base-pattern`). Restatement equality is value equality: for `time` the equality of [I-045](#i-045--a-time-value-is-its-timezone-normalized-time-of-day), and for `duration` value identity (Duration equality and order above). A `time` literal with the value of the base facet restates it on whatever day its spelling places it, so the base's enumeration does not apply to it (`project/datatypes/bounds/exclusive-equal-maxExclusive-time-earlier-day-outside-base-enumeration`, `project/datatypes/bounds/exclusive-equal-minExclusive-time-later-day-outside-base-enumeration` valid, as Xerces-J and .NET find; xmlschema and libxml2 reject them). The same-side clause of [I-049](#i-049--same-side-restriction-clauses-order-time-bounds-by-un-wrapped-time) still orders the restatement against the base bound by un-wrapped time: one spelled on the day that does not loosen the base is admitted (`project/datatypes/bounds/exclusive-equal-maxExclusive-time-same-spelling`, `project/datatypes/bounds/exclusive-equal-maxExclusive-time-earlier-day`, `project/datatypes/bounds/exclusive-equal-minExclusive-time-later-day`), and one spelled on the day that loosens it is rejected (`project/datatypes/bounds/exclusive-equal-maxExclusive-time-later-day`, `project/datatypes/bounds/exclusive-equal-maxExclusive-time-later-day-negative-offset`, `project/datatypes/bounds/exclusive-equal-minExclusive-time-earlier-day`), where Xerces-J accepts it. Incomparable restriction endpoints need their actual prohibited-comparison wording. Inherited opposite lower-bound kinds retain the same-datatype versus same-step scope question; no blanket rewrite/rejection follows. Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13 on `project/datatypes/bounds/exclusive-equal-*`: libxml2 requires a derived `minExclusive` or `maxExclusive` to lie strictly inside the same facet of the base, so it rejects every restatement, and also applies the base's enumeration and digit facets to it; xmlschema applies the base's enumeration, `totalDigits` and `fractionDigits` to a restatement, and does not take a `dateTime` restatement written in another timezone as equal; .NET does not compare a derived bound with a base bound of another kind (a `maxExclusive` or `minInclusive` against the base `minExclusive`) and does not apply the base pattern to a facet literal; Xerces-J applies clause 4 only through base value-space membership, so a restatement that empties the range passes, and it accepts the `time` restatements spelled on the day that loosens the base. |
 | URI / language / precision | No implicit percent decoding, case folding, normalization or absolutization establishes anyURI equality. No modern language registry rejection follows from its historical pattern. [Double extrema, overflow and documented precision](SOURCES.md#floating-point-source-versions) remain separately qualified. |
 | <a id="entity-member-selection"></a>ENTITY member selection / [10662](https://www.w3.org/Bugs/Public/show_bug.cgi?id=10662) | Full later ENTITY-context assessment is not adopted. In an `ENTITY|string` union a lexical NCName such as `missing` cannot prove normative string fallback: the later [Datatype Valid](https://www.w3.org/TR/2012/REC-xmlschema11-2-20120405/datatypes.html#cvc-datatype-valid) and [String Valid](https://www.w3.org/TR/2012/REC-xmlschema11-1-20120405/#cvc-simple-type) rules separate datatype-valid member selection from ENTITY assessment against document declarations. The current unsupported ENTITY result occurs before facets, so making it immediately terminal could suppress legitimate fallback after an enclosing list or restricted union fails its datatype rules. A complete phase change would need nested value propagation and explicit facet-literal construction semantics; it is not selected under the DTD-unsupported contract. Conformance fallback witnesses use a non-NCName; NCName observations remain qualified evidence without conformance credit. |
-| <a id="observation-product-modality"></a>Observation / product / modality | Missing public canonical/PSVI/component output is unobservable, not covered. Product exclusions and resource/precision refusals are not datatype-invalid oracles. Compatibility recommendations, discouraged constructs and generic error/recovery permissions do not waive explicit must/conformance requirements or create rejection rules. A finite `minOccurs` or `maxOccurs` above 4294967295 is a library resource limit, the runtime `uint32` cap of [resource limits](../RESOURCE_LIMITS.md), not a validity rule: nonNegativeInteger admits it. `project/architecture-maxoccurs-above-uint32-is-schema-limit` (`maxOccurs="4294967296"`) is accepted by .NET 10.0.14 and xmlschema 4.3.2; `project/architecture-minoccurs-above-uint32-is-schema-limit` (`minOccurs="4294967296"`) is accepted by .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13. Xerces-J 2.12.2 rejects both at its own `int` limit, and libxml2 rejects the `maxOccurs` case. The refusal applies only where the attribute's type is nonNegativeInteger and no rule of the start tag rejects the count whatever its magnitude. The schema for schemas narrows `minOccurs` and `maxOccurs` of `xs:all` and of an element directly in it to 0 or 1, so a larger count there is outside the type and is `schema.occurrence` (`project/schema-syntax/all-occurrence/own-max-above-uint32`, `project/schema-syntax/all-occurrence/own-min-above-uint32`, `project/schema-syntax/all-occurrence/member-min-above-uint32`, `project/schema-syntax/all-occurrence/member-max-above-uint32`, `w3c/msMeta/ModelGroups_w3c.xml/mgAa006`, `w3c/msMeta/ModelGroups_w3c.xml/mgAb006`); a `minOccurs` above `maxOccurs`, written or by default, is `schema.occurrence` too (`project/schema-syntax/occurrence-values/min-above-uint32-default-max`, `project/schema-syntax/occurrence-values/min-above-max-above-uint32`). A reference to an `xs:all` group takes that group's range ([All Group Limited](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-all-limited)) once the group it names resolves, so a larger count on it is `schema.occurrence` whatever its magnitude too (`project/schema-syntax/all-occurrence/reference-max-above-uint32`, `project/schema-syntax/all-occurrence/reference-min-above-uint32`). Xerces-J, .NET, xmlschema and libxml2 reject all eight project cases. Where neither rule applies the count is a limit: .NET and xmlschema accept `project/schema-syntax/occurrence-values/min-below-max-above-uint32` (`minOccurs="4294967296"`, `maxOccurs="4294967297"`), and Xerces-J and libxml2 reject the values at their own integer limits. An XML version other than `1.0` is a product exclusion (`unsupported.xml_version`, [I-020](#i-020--xml-name-characters-follow-the-fifth-edition)), not invalidity: the `xml-1-1` instance of `project/xml/opt-out-instance-forms` is valid, as Xerces-J, xmlschema and libxml2 find, and .NET rejects the version number `1.1`. A `maxLength` above 4294967295 and a pattern whose compiled form exceeds the fixed compile bounds of [resource limits](../RESOURCE_LIMITS.md) are library resource limits too: xmlschema and libxml2 accept `project/schema-syntax/facet-values/maxlength-above-uint32`, and Xerces-J, .NET, xmlschema and libxml2 accept `project/schema-syntax/facet-values/pattern-above-compile-limit`. Below the limit, Xerces-J rejects `maxLength` and `maxOccurs` of 4294967295 at its `int` limit and libxml2 rejects that `maxOccurs`, which the library admits (`project/schema-syntax/facet-values/maxlength-uint32`, `project/schema-syntax/occurrence-values/max-uint32`). `project/architecture-derived-model-particles-exceed-dependency-budget` exceeds `MaxSchemaDependencySteps`, a library resource limit; xmlschema and libxml2 accept it. A chain of 1,025 simple types, each a restriction of the next, a list of the head of such a chain, or a union of the next, is one component over the fixed component dependency depth of [resource limits](../RESOURCE_LIMITS.md), a library resource limit whichever way the type names sort (`project/dependency-depth-*-chain-1025-*`); Xerces-J, .NET and libxml2 accept those six schemas and the six of 1,024 types the library admits (`project/dependency-depth-*-chain-1024-*`). xmlschema gives no verdict on any of the twelve: it ends in a Python `RecursionError`, as it does on a restriction chain of 100 types and does not on one of 85. The W3C cases whose valid expectation the corpus replaces by such a refusal are measured on the same terms. `w3c/msMeta/Additional_w3c.xml/addB099`, `w3c/msMeta/Group_w3c.xml/groupF009v`, `w3c/msMeta/Group_w3c.xml/groupH009v`, `w3c/msMeta/Group_w3c.xml/groupJ009v`, `w3c/msMeta/Group_w3c.xml/groupL009v`, `w3c/msMeta/Group_w3c.xml/groupN009v`, `w3c/msMeta/Particles_w3c.xml/particlesZ033_a` and `w3c/msMeta/Particles_w3c.xml/particlesZ035_a` have a `minOccurs` or `maxOccurs` above 4294967295: .NET and xmlschema accept them, and Xerces-J and libxml2 reject the value as not a valid `nonNegativeInteger` at their own integer limits. `w3c/msMeta/Particles_w3c.xml/particlesZ033_d` exceeds the content-model DFA state limit, and `w3c/msMeta/Particles_w3c.xml/particlesZ036_b1`, `w3c/msMeta/Particles_w3c.xml/particlesZ036_b2` and `w3c/msMeta/Particles_w3c.xml/particlesZ036_c` exceed `MaxContentModelAnalysisSteps`; Xerces-J, .NET, xmlschema and libxml2 accept all four schemas, and Xerces-J then fails in its content-model builder on the instances of the three `particlesZ036` cases, so it gives no instance verdict. `w3c/msMeta/Additional_w3c.xml/addB194` exceeds `MaxContentModelAnalysisSteps` compiling the content model of its type `BUXDYORKPDNSSJGSZRIRKVXSFQNYMZQMDQRFEMNBDSIaESKJXZKYXJV`, a sequence repeated up to 3224 times of an element repeated up to 3503 times and a wildcard repeated up to 3198 times, and with a larger budget it exceeds the content-model DFA state limit; Xerces-J, .NET, xmlschema and libxml2 accept the schema. |
+| <a id="observation-product-modality"></a>Observation / product / modality | Missing public canonical/PSVI/component output is unobservable, not covered. Product exclusions and resource/precision refusals are not datatype-invalid oracles. Compatibility recommendations, discouraged constructs and generic error/recovery permissions do not waive explicit must/conformance requirements or create rejection rules. A finite `minOccurs` or `maxOccurs` above 4294967295 is a library resource limit, the runtime `uint32` cap of [resource limits](../RESOURCE_LIMITS.md), not a validity rule: nonNegativeInteger admits it. `project/architecture-maxoccurs-above-uint32-is-schema-limit` (`maxOccurs="4294967296"`) is accepted by .NET 10.0.14 and xmlschema 4.3.2; `project/architecture-minoccurs-above-uint32-is-schema-limit` (`minOccurs="4294967296"`) is accepted by .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13. Xerces-J 2.12.2 rejects both at its own `int` limit, and libxml2 rejects the `maxOccurs` case. The refusal applies only where the attribute's type is nonNegativeInteger and no rule of the start tag rejects the count whatever its magnitude. The schema for schemas narrows `minOccurs` and `maxOccurs` of `xs:all` and of an element directly in it to 0 or 1, so a larger count there is outside the type and is `schema.occurrence` (`project/schema-syntax/all-occurrence/own-max-above-uint32`, `project/schema-syntax/all-occurrence/own-min-above-uint32`, `project/schema-syntax/all-occurrence/member-min-above-uint32`, `project/schema-syntax/all-occurrence/member-max-above-uint32`, `w3c/msMeta/ModelGroups_w3c.xml/mgAa006`, `w3c/msMeta/ModelGroups_w3c.xml/mgAb006`); a `minOccurs` above `maxOccurs`, written or by default, is `schema.occurrence` too (`project/schema-syntax/occurrence-values/min-above-uint32-default-max`, `project/schema-syntax/occurrence-values/min-above-max-above-uint32`). A reference to an `xs:all` group takes that group's range ([All Group Limited](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-all-limited)) once the group it names resolves, so a larger count on it is `schema.occurrence` whatever its magnitude too (`project/schema-syntax/all-occurrence/reference-max-above-uint32`, `project/schema-syntax/all-occurrence/reference-min-above-uint32`). Xerces-J, .NET, xmlschema and libxml2 reject all eight project cases. Where neither rule applies the count is a limit: .NET and xmlschema accept `project/schema-syntax/occurrence-values/min-below-max-above-uint32` (`minOccurs="4294967296"`, `maxOccurs="4294967297"`), and Xerces-J and libxml2 reject the values at their own integer limits. An XML version other than `1.0` is a product exclusion (`unsupported.xml_version`, [I-020](#i-020--xml-name-characters-follow-the-fifth-edition)), not invalidity: the `xml-1-1` instance of `project/xml/opt-out-instance-forms` is valid, as Xerces-J, xmlschema and libxml2 find, and .NET rejects the version number `1.1`. A `maxLength` above 4294967295 and a pattern whose compiled form exceeds the fixed compile bounds of [resource limits](../RESOURCE_LIMITS.md) are library resource limits too: xmlschema and libxml2 accept `project/schema-syntax/facet-values/maxlength-above-uint32`, and Xerces-J, .NET, xmlschema and libxml2 accept `project/schema-syntax/facet-values/pattern-above-compile-limit`. Below the limit, Xerces-J rejects `maxLength` and `maxOccurs` of 4294967295 at its `int` limit and libxml2 rejects that `maxOccurs`, which the library admits (`project/schema-syntax/facet-values/maxlength-uint32`, `project/schema-syntax/occurrence-values/max-uint32`); both reject the `maxOccurs` values of `project/content-models/particle-restriction/occurrence-range/nsrecurse-total-uint32-equal` and `project/content-models/particle-restriction/occurrence-range/nsrecurse-total-past-uint32-unbounded`, which .NET and xmlschema accept. `project/architecture-derived-model-particles-exceed-dependency-budget` exceeds `MaxSchemaDependencySteps`, a library resource limit; xmlschema and libxml2 accept it. A chain of 1,025 simple types, each a restriction of the next, a list of the head of such a chain, or a union of the next, is one component over the fixed component dependency depth of [resource limits](../RESOURCE_LIMITS.md), a library resource limit whichever way the type names sort (`project/dependency-depth-*-chain-1025-*`); Xerces-J, .NET and libxml2 accept those six schemas and the six of 1,024 types the library admits (`project/dependency-depth-*-chain-1024-*`). xmlschema gives no verdict on any of the twelve: it ends in a Python `RecursionError`, as it does on a restriction chain of 100 types and does not on one of 85. The W3C cases whose valid expectation the corpus replaces by such a refusal are measured on the same terms. `w3c/msMeta/Additional_w3c.xml/addB099`, `w3c/msMeta/Group_w3c.xml/groupF009v`, `w3c/msMeta/Group_w3c.xml/groupH009v`, `w3c/msMeta/Group_w3c.xml/groupJ009v`, `w3c/msMeta/Group_w3c.xml/groupL009v`, `w3c/msMeta/Group_w3c.xml/groupN009v`, `w3c/msMeta/Particles_w3c.xml/particlesZ033_a` and `w3c/msMeta/Particles_w3c.xml/particlesZ035_a` have a `minOccurs` or `maxOccurs` above 4294967295: .NET and xmlschema accept them, and Xerces-J and libxml2 reject the value as not a valid `nonNegativeInteger` at their own integer limits. `w3c/msMeta/Particles_w3c.xml/particlesZ033_d` exceeds the content-model DFA state limit, and `w3c/msMeta/Particles_w3c.xml/particlesZ036_b1`, `w3c/msMeta/Particles_w3c.xml/particlesZ036_b2` and `w3c/msMeta/Particles_w3c.xml/particlesZ036_c` exceed `MaxContentModelAnalysisSteps`; Xerces-J, .NET, xmlschema and libxml2 accept all four schemas, and Xerces-J then fails in its content-model builder on the instances of the three `particlesZ036` cases, so it gives no instance verdict. `w3c/msMeta/Additional_w3c.xml/addB194` exceeds `MaxContentModelAnalysisSteps` compiling the content model of its type `BUXDYORKPDNSSJGSZRIRKVXSFQNYMZQMDQRFEMNBDSIaESKJXZKYXJV`, a sequence repeated up to 3224 times of an element repeated up to 3503 times and a wildcard repeated up to 3198 times, and with a larger budget it exceeds the content-model DFA state limit; Xerces-J, .NET, xmlschema and libxml2 accept the schema. |
 
 Required XSD 1.0 result, WG interpretation, XSD 1.1 change, processor choice,
 unspecified behavior and unavailable observation remain distinct evidence
@@ -1898,6 +1898,9 @@ prefixes, `P1Y` equals `P12M` and differs from `P365D`
 ([Duration equality and order](#duration-equality-and-order)), and `INF` differs from `-INF`. Use-owned fixed values at
 instance time follow [I-009](#i-009--fixed-attribute-use-values); element fixed
 values follow [E1-56](corrected-reading.md#e1-56-applied-reading).
+An element of mixed content has no simple value: cvc-elt clause 5.2.2.2.1
+matches its initial value, the character children as written, against the
+constraint, so white space is neither collapsed nor trimmed.
 
 A value constraint on `<attribute ref>` belongs to the use (§3.2.2), and
 [Attribute Default Value](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#sic-attrDefault)
@@ -1939,6 +1942,9 @@ Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13:
   default namespace is in scope at its tag.
 - .NET, xmlschema and libxml2 compare a string fixed value after the `xsi:type`
   token normalization.
+- xmlschema trims the white space around the initial value of a mixed
+  element before matching it against the fixed value: it accepts ` a  b` and
+  `a  b ` for `fixed="a  b"`.
 - libxml2 ignores `fixed` on an attribute reference at instance time (a
   reference with `fixed="b"` accepts `a="other"`, the equivalent local
   declaration rejects it), does not check a reference's fixed value against
@@ -1961,6 +1967,7 @@ Cases: `project/attributes/conformance-global-fixed-qname`,
 `project/content-models/properties-fixed-value-opponent`,
 `project/elements/changed-type-constraint-actual-facets`,
 `project/elements/changed-type-constraint-simple-content/fixed`,
+`project/elements/fixed-mixed-content-lexical`,
 `project/empty-attribute-reference-default`, `project/empty-attribute-reference-fixed`,
 `project/fixed-constraint-actual-whitespace`,
 `project/namespaces/deferred-qname-value-scope/fixed-list*` and
@@ -2199,6 +2206,19 @@ HighPrivateUseSurrogates blocks", so `\p{IsHighSurrogates}`,
 accepted W3C tests `w3c/msMeta/Regex_w3c.xml/HighSurrogates`,
 `w3c/msMeta/Regex_w3c.xml/reM77` and `w3c/msMeta/Regex_w3c.xml/reN75` expect
 patterns using them to be valid; the note outranks them.
+
+The printed table lists only blocks of the Basic Multilingual Plane. The
+project also admits the nine supplementary blocks Unicode 3.1 added: `OldItalic`, `Gothic`, `Deseret`,
+`ByzantineMusicalSymbols`, `MusicalSymbols`,
+`MathematicalAlphanumericSymbols`, `CJKUnifiedIdeographsExtensionB`,
+`CJKCompatibilityIdeographsSupplement` and `Tags`. This extends the table
+rather than reading it: the W3C tests `w3c/msMeta/Regex_w3c.xml/reM89` to
+`reM97` and `reN89` to `reN97` expect them, Xerces-J and xmlschema admit
+them, and no note excludes them, unlike the surrogate blocks. Rejecting them
+was rejected: it would fail schemas that those processors and the W3C suite
+accept, for no gain in what a pattern can express. .NET rejects them as
+unknown properties; libxml2 admits any block name, so its acceptance is no
+evidence.
 
 Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13:
 
@@ -3409,18 +3429,20 @@ Cases: `project/elements/changed-type-constraint-canonical-form/*`,
 `document ::= prolog element Misc*`, and
 [production 27](https://www.w3.org/TR/2008/REC-xml-20081126/#NT-Misc) is
 `Misc ::= Comment | PI | S`, where `S` is literal white space. A second
-element, a CDATA section and a character reference after the root element match
-none of them, even when the CDATA section is empty or the reference names a
-white space character, so a schema document that ends with one is not
-well-formed and is rejected as XML input.
+element, a CDATA section, a character reference and a document type
+declaration after the root element match none of them, even when the CDATA
+section is empty or the reference names a white space character, so a schema
+document that ends with one is not well-formed and is rejected as XML input.
 
 Observed: .NET 10.0.14 accepts a schema document whose `xs:schema` element is
 followed by a second `xs:schema` element, by an empty or blank CDATA section, or
-by `&#32;`, `&#x20;` or `&#9;`, and reports nothing. Xerces-J 2.12.2, xmlschema
-4.3.2 and libxml2 2.9.13 reject each.
+by `&#32;`, `&#x20;` or `&#9;`, or by `<!DOCTYPE xs:schema>`, and reports
+nothing; its instance reader rejects the same `<!DOCTYPE` after an instance's
+root element. Xerces-J 2.12.2, xmlschema 4.3.2 and libxml2 2.9.13 reject each.
 
-Cases: `project/xml/schema-second-root` and
-`project/xml/outer-nonliteral-whitespace/schema-after-*`.
+Cases: `project/xml/schema-second-root`,
+`project/xml/outer-nonliteral-whitespace/schema-after-*` and
+`project/xml/doctype-position/schema-after-root`.
 
 ## I-057 — a declaration of a built-in type's name leaves the built-in in force
 
@@ -3724,3 +3746,194 @@ An accepted W3C test-suite expectation that pins `http://a/b/c/?y`, or a
 measurement in which Xerces-J and .NET apply `xml:base` to a schema document
 and merge a query-only value at the last slash, would return repair 1 to the
 Appendix C.1 result.
+
+## I-059 — a g* value is its timezone-normalized starting instant
+
+**Status:** the W3C text leaves gMonthDay and gDay equality across a day
+boundary doubtful; the [processor tie-break](#processor-tie-break) settles it
+by .NET, because Xerces-J has no result on the question. For gMonth,
+gYearMonth and gYear the specification text settles every measured case.
+
+[§3.2.12](https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#gMonthDay)
+orders two gMonthDay values "in an arbitrary leap year" by "the order relation
+on their starting instants", and defines no separate equality;
+[§3.2.13](https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#gDay)
+says the same of gDay "in an arbitrary month". A timezone can move a starting
+instant to another calendar day: `--01-02+14:00` and `--01-01-10:00` both
+start at January 1, 10:00Z, as do `---02+14:00` and `---01-10:00`. Whether
+they are one value, or two values neither of which precedes the other, is
+doubtful. A timezone moves the starting instant of a gMonth, gYearMonth or
+gYear too, `2001+14:00` to 2000-12-31T10:00Z, but no spelling of another
+month or year starts at the same instant: offsets span 28 hours and the
+shortest of these units is 28 days. Their values, months and years starting
+at distinct instants, are distinct by
+[§3.2.14](https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#gMonth),
+[§3.2.10](https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#gYearMonth)
+and [§3.2.11](https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#gYear),
+and [§4.2.1](https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#equal)'s
+"equality is identity" makes an identical spelling equal.
+
+A gMonthDay, gDay, gMonth, gYearMonth or gYear value is its starting instant,
+normalized to UTC, together with whether it has a timezone; gMonthDay, gDay
+and gMonth place it in the year 2000, and gDay in January. The calendar unit
+of the spelling is not part of the value, and a value with a timezone never
+equals one without ([I-046](#i-046--times-with-and-without-a-timezone) for
+`time`). Cases, each with an element fixed at a +14:00 spelling and one
+fixed at a `Z` spelling:
+
+- `project/datatypes/temporal/gmonthday-element-fixed-equal-across-day`:
+  `--01-01-10:00` equals a fixed `--01-02+14:00`, and `--01-01-09:00`,
+  `--01-02+13:00`, `--01-01Z`, `--01-01` and `--01-02` do not;
+  `--01-02+00:00` equals a fixed `--01-02Z`.
+- `project/datatypes/temporal/gday-element-fixed-equal-across-day`:
+  `---01-10:00` equals a fixed `---02+14:00`, and `---01-09:00`,
+  `---02+13:00`, `---01Z`, `---01` and `---02` do not; `---02+00:00`
+  equals a fixed `---02Z`.
+- `project/datatypes/temporal/gmonth-element-fixed-across-month`: none of
+  `--01-10:00`, `--02+13:00`, `--01Z`, `--01` and `--02` equals a fixed
+  `--02+14:00`; `--02+00:00` equals a fixed `--02Z`.
+- `project/datatypes/temporal/gyearmonth-element-fixed-across-month`: none
+  of `2001-01-10:00`, `2001-02+13:00`, `2001-01Z`, `2001-01` and
+  `2001-02` equals a fixed `2001-02+14:00`; `2001-02+00:00` equals a fixed
+  `2001-02Z`.
+- `project/datatypes/temporal/gyear-element-fixed-across-year`: none of
+  `2000-10:00`, `2001+13:00`, `2000Z`, `2000` and `2001` equals a fixed
+  `2001+14:00`; `2001+00:00` equals a fixed `2001Z`.
+
+Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13:
+.NET and xmlschema give the project result in every case. Xerces-J reports
+each fixed +14:00 value in its normalized calendar unit with the time of day
+dropped: `--01-02+14:00` as `--01-01Z`, `---02+14:00` as `---01Z`,
+`--02+14:00` as `--01Z`, `2001-02+14:00` as `2001-01Z` and `2001+14:00`
+as `2000Z`. So in every case it rejects the identical spelling, accepts the
+`Z` spelling of the previous unit, ten hours earlier, and rejects the -10:00
+spelling of the previous unit; with a zero offset it gives the project result.
+Its verdicts follow neither reading of the doubtful equality, and rejecting
+the identical spelling contradicts §4.2.1, so the tie-break takes .NET for
+gMonthDay and gDay, and the specification text decides gMonth, gYearMonth and
+gYear against it. libxml2 compares element fixed values by spelling
+([I-030](#i-030--value-constraints-compare-values)), so it rejects
+`--01-01-10:00` and `---01-10:00`, and the +00:00 spelling against a fixed
+`Z` spelling in every case.
+
+## I-060 — XML namespace attributes on schema documents
+
+**Status:** the schema for schemas and the schema of the XML namespace decide
+the attributes of XSD elements, so the
+[processor tie-break](#processor-tie-break) is not reached there; it decides
+the attributes of annotation payload, where the text leaves lax assessment
+optional.
+
+The [schema for schemas](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#normative-schemaSchema)
+imports the schema of the XML namespace, which declares `xml:lang` as an
+`xs:language` and `xml:space` as an `NCName` enumeration of `default` and
+`preserve`. `xs:schema` and `xs:documentation` declare `xml:lang` by
+reference. Every element admits the other attributes of the namespace through
+a lax `##other` attribute wildcard (`xs:openAttrs`, and the wildcards of
+`xs:appinfo` and `xs:documentation`), and a lax
+[wildcard](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#Wildcards)
+validates an attribute whose declaration it finds. So on every XSD element of
+a schema document an `xml:lang` that is not a language, after whitespace
+collapse, and an `xml:space` other than `default` or `preserve`, after
+whitespace collapse, are schema errors (`schema.invalid_attribute`), as
+`xml:base` is read as a collapsed `anyURI` everywhere
+([I-033](#i-033--whitespace-normalization)). An empty `xml:lang` is not a
+language: the dated schema of the XML namespace types it as `xs:language`
+(see the [empty `xml:lang` qualification](#remaining-source-integration-boundaries)).
+That schema declares no `xml:id`, so the wildcard skips `xml:id` as it
+skips any undeclared attribute of the namespace.
+
+The content of `xs:appinfo` and `xs:documentation` is admitted by a lax
+element wildcard, and a payload element has no declaration. Its attributes are
+assessed only if the element is
+[laxly assessed](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-assess-elt)
+against the ur-type, which the text permits ("may be laxly assessed") and does
+not require. The tie-break follows Xerces-J, which does not assess payload
+attributes, so an `xml:lang` or `xml:space` on a payload element is not
+checked.
+
+Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13:
+
+- Xerces-J checks `xml:lang` only where the schema for schemas declares it,
+  on `xs:schema` and `xs:documentation`, rejecting an empty value on
+  `xs:schema`, and checks no `xml:space`.
+- .NET checks `xml:lang` only on `xs:documentation`. Its XML reader rejects an
+  `xml:space` other than `default` or `preserve` on any element, payload
+  included, and with `xml:space="preserve"` it rejects the white space between
+  the children of element-only content as text.
+- xmlschema checks both attributes on every element, payload included, accepts
+  an empty `xml:lang` under the later schema of the XML namespace, and rejects
+  an `xml:id` that is not an `NCName` under the `xml:id` declaration that
+  schema adds.
+- libxml2 checks `xml:lang` only on `xs:documentation`, and only warns about
+  an invalid `xml:space`.
+
+Cases: `project/schema-syntax/xml-namespace-attributes/*`.
+
+## I-061 — an IPv6 literal ends in a group
+
+**Status:** decided by the specification text, the first rank of the
+[processor tie-break](#processor-tie-break).
+
+The [anyURI](https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#anyURI)
+lexical space follows RFC 2396 as amended by
+[RFC 2732](https://www.rfc-editor.org/rfc/rfc2732#section-3), whose
+`IPv6reference` brackets an `IPv6address` "as defined in RFC 2373". The
+[RFC 2373 Appendix B](https://www.rfc-editor.org/rfc/rfc2373#appendix-B)
+grammar separates groups by single colons and ends every group sequence in a
+group (`hexseq = hex4 *( ":" hex4)`), so a colon before the closing bracket,
+or before the first group, is outside the address: `http://[1:2:3:4:5:6:7:8:]/`,
+`http://[1::2:]/`, `http://[::1.2.3.4:]/` and `http://[:1::2]/` are not
+anyURI literals, while `http://[1::2]/` and `http://[::1.2.3.4]/` are.
+
+Xerces-J 2.12.2 and .NET 10.0.14 reject the four literals and accept the
+controls. xmlschema 4.3.2 and libxml2 2.9.13 accept all of them: neither
+checks the IPv6 literal of an anyURI authority.
+
+Cases: `project/datatypes/uri/ipv6-group-separators` (instances
+`eight-groups`, `groups-after-compression` and `embedded-ipv4` valid;
+`colon-after-eight-groups`, `colon-after-groups-after-compression`,
+`colon-after-embedded-ipv4` and `colon-before-groups-before-compression`
+invalid).
+
+## I-062 — an embedded IPv4 part is four octets of one to three digits
+
+**Status:** decided by the specification text, the first rank of the
+[processor tie-break](#processor-tie-break).
+
+An `IPv6address` of an anyURI authority may end in an IPv4 part
+([I-061](#i-061--an-ipv6-literal-ends-in-a-group) gives the route from the
+anyURI lexical space to RFC 2373). Each of its four dot-separated parts is
+one to three decimal digits whose value is at most 255, and a part may have
+leading zeros: `http://[::255.1.1.1]/` and `http://[::001.01.1.1]/` are
+anyURI literals, while `http://[::256.1.1.1]/`, `http://[::999.1.1.1]/`,
+`http://[::1000.1.1.1]/` and `http://[::0001.1.1.1]/` are not.
+
+[RFC 2373 §2.2](https://www.rfc-editor.org/rfc/rfc2373#section-2.2) defines
+the form `x:x:x:x:x:x:d.d.d.d`, where "the 'd's are the decimal values of
+the four low-order 8-bit pieces of the address (standard IPv4
+representation)". An 8-bit piece has no decimal value above 255. The
+[Appendix B](https://www.rfc-editor.org/rfc/rfc2373#appendix-B) grammar,
+given "for reference purposes", writes each part as `1*3DIGIT`, which bounds
+the digits but not the value; it does not widen the values §2.2 defines. Both
+admit leading zeros: `001` is three digits whose decimal value is 1. The
+dec-octet rule of RFC 3986, which forbids them, is not part of the anyURI
+grammar ([I-058](#i-058--uri-composition-is-rfc-2396-section-52-with-a-closed-list-of-repairs)).
+
+An unbracketed dotted host is outside this rule. RFC 2396 §3.2.2 writes its
+`IPv4address` as `1*digit "." 1*digit "." 1*digit "." 1*digit`, and
+`authority = server | reg_name` admits any string of digits and dots as a
+`reg_name`, so `http://256.1.1.1/` and `http://1000.1.1.1/` are anyURI
+literals.
+
+Xerces-J 2.12.2 agrees on every instance. .NET 10.0.14 agrees except that
+it rejects an embedded part with a leading zero (`01`, `001`). xmlschema
+4.3.2 and libxml2 2.9.13 accept every instance: neither checks the IPv6
+literal of an anyURI authority. All four accept the unbracketed hosts.
+
+Cases: `project/datatypes/uri/ipv6-embedded-ipv4-octets` (instances
+`octet-255`, `last-octet-255`, `octet-leading-zero`,
+`octet-three-digits-leading-zeros`, `host-octet-256` and
+`host-octet-four-digits` valid; `octet-256`, `last-octet-256`,
+`octet-999`, `octet-four-digits` and `octet-four-digits-leading-zeros`
+invalid).

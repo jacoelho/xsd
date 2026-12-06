@@ -2,6 +2,7 @@ package schema
 
 import (
 	"encoding/xml"
+	"errors"
 
 	"github.com/jacoelho/xsd/internal/value"
 	"github.com/jacoelho/xsd/internal/vocab"
@@ -11,29 +12,29 @@ import (
 func (c *compiler) compileAttributeByQName(q QName) (result AttributeID, err error) {
 	raw, exists := c.attributeComponents[q]
 	if err = c.spendComponentDependency(raw.sourceNode()); err != nil {
-		return 0, err
+		return noAttribute, err
 	}
 	if id, ok := c.rt.GlobalAttributes[q]; ok {
 		if err = c.reuseComponent(c.rt.Attributes[id].dependencyDepth); err != nil {
-			return 0, err
+			return noAttribute, err
 		}
 		return id, nil
 	}
 	if !exists {
-		return 0, schemaComponentMissingError(schemaComponentAttribute, c.rt.formatName(q))
+		return noAttribute, schemaComponentMissingError(schemaComponentAttribute, c.rt.Names.Format(q))
 	}
 	scope, err := c.enterComponent(raw.sourceNode())
 	if err != nil {
-		return 0, err
+		return noAttribute, err
 	}
 	defer scope.leave(&err)
 	decl, err := c.compileAttributeDecl(raw.ctx, raw.sourceNode(), q)
 	if err != nil {
-		return 0, err
+		return noAttribute, err
 	}
 	id, err := c.registerGlobalAttribute(q, decl)
 	if err != nil {
-		return 0, err
+		return noAttribute, err
 	}
 	c.rt.Attributes[id].dependencyDepth = scope.dependencyDepth()
 	return id, nil
@@ -58,11 +59,13 @@ func (c *compiler) compileAttributeDecl(ctx *schemaSetDocument, n *schemaNode, q
 	if err != nil {
 		return attributeDecl{}, err
 	}
-	validated, err := c.validateAttributeValueConstraint(constraint, q, typ, n, valueConstraintOwnerAttributeDeclaration)
-	if err != nil {
-		return attributeDecl{}, withSchemaCompileLocation(n, err)
+	if constraint != nil {
+		constraint, err = c.typedValueConstraint(typ, constraint, n, q, valueConstraintOwnerAttributeDeclaration)
+		if err != nil {
+			return attributeDecl{}, withSchemaCompileLocation(n, err)
+		}
 	}
-	return attributeDecl{Name: q, Type: typ, ValueConstraint: validated}, nil
+	return attributeDecl{Name: q, Type: typ, ValueConstraint: constraint}, nil
 }
 
 func (c *compiler) compileAttributeDeclType(ctx *schemaSetDocument, n *schemaNode) (SimpleTypeID, error) {
@@ -81,48 +84,6 @@ func (c *compiler) compileAttributeDeclType(ctx *schemaSetDocument, n *schemaNod
 		return c.compileAnonymousSimple(ctx, simple)
 	}
 	return value.AnySimpleTypeID, nil
-}
-
-// validateAttributeValueConstraint returns constraint, which owner carries
-// for the attribute named name, validated against typ, or nil when constraint
-// is nil or typ is unavailable.
-func (c *compiler) validateAttributeValueConstraint(
-	constraint *valueConstraint,
-	name QName,
-	typ SimpleTypeID,
-	n *schemaNode,
-	owner valueConstraintOwner,
-) (*valueConstraint, error) {
-	if !validSimpleTypeID(typ, len(c.rt.simpleTypeUnavailable)) {
-		return nil, xsderrors.InternalInvariant("attribute value constraint references invalid simple type", nil)
-	}
-	if c.rt.simpleTypeUnavailable[typ] {
-		return nil, nil //nolint:nilnil // A nil constraint is the absent {value constraint}; see valueConstraint.
-	}
-	if err := validateValueConstraintIdentity(&c.rt, typ, constraint, owner); err != nil {
-		return nil, invalidAttributeError(err)
-	}
-	if constraint == nil {
-		return nil, nil //nolint:nilnil // A nil constraint is the absent {value constraint}; see valueConstraint.
-	}
-	return c.validateValueConstraint(typ, constraint, n, name, "attribute")
-}
-
-// validateValueConstraint validates constraint, which n carries and the
-// component kind names for owner, against id.
-func (c *compiler) validateValueConstraint(id SimpleTypeID, constraint *valueConstraint, n *schemaNode, owner QName, kind string) (*valueConstraint, error) {
-	validated, err := c.rt.valueBuilder.Validate(id, constraint.Lexical, c.literalNames.of(n), value.NeedCanonical|value.NeedIdentity)
-	if failure := c.literalNames.failure(); failure != nil {
-		return nil, failure
-	}
-	if err != nil {
-		return nil, schemaValueError(c.limits, xsderrors.CodeSchemaFacet, "invalid "+kind+" "+constraint.kind().label()+" value for "+c.rt.formatName(owner), err)
-	}
-	return &valueConstraint{
-		Lexical: constraint.Lexical,
-		Value:   validated,
-		Fixed:   constraint.Fixed,
-	}, nil
 }
 
 // compileAttributeUses returns the attribute-use set of parent, which derives
@@ -147,7 +108,7 @@ func (c *compiler) compileAttributeUses(ctx *schemaSetDocument, parent *schemaNo
 }
 
 func (c *compiler) inheritsAttributeUseSet(parent *schemaNode, base attributeUseSetID, mode derivationKind) bool {
-	if base == noAttributeUseSet || (mode != derivationKindExtension && mode != derivationKindRestriction) {
+	if base == noAttributeUseSet {
 		return false
 	}
 	if mode == derivationKindRestriction && c.rt.AttributeUseSets[base].Wildcard != NoWildcard {
@@ -298,7 +259,8 @@ func (b *attributeUseCompilation) finish(parent *schemaNode) (attributeUseSetID,
 		return noAttributeUseSet, withSchemaCompileLocation(parent, err)
 	}
 	finalUses := b.finalUses()
-	// Finalization transfers the explicit-use index to the completed set.
+	// The completed set takes the explicit-use index, extended with the
+	// inherited uses finalUses appended after the explicit ones.
 	for i := len(b.uses); i < len(finalUses); i++ {
 		slot, slotErr := checkedUint32Index(i, "attribute use limit exceeded")
 		if slotErr != nil {
@@ -346,9 +308,6 @@ func (b *attributeUseCompilation) finalUses() []attributeUse {
 }
 
 func (b *attributeUseCompilation) mergeUse(use attributeUse) error {
-	if !validDerivationKind(b.wildcards.mode) {
-		return xsderrors.InternalInvariant("unknown attribute derivation", nil)
-	}
 	if index, ok := b.seen[use.Name]; ok {
 		if sameAttributeUseComponent(use, b.uses[index]) {
 			return nil
@@ -437,8 +396,8 @@ func (c *compiler) compileAttributeUse(ctx *schemaSetDocument, n *schemaNode, ov
 		return attributeUse{}, err
 	}
 	use := base.use
-	if err = validateAttributeUseValueConstraintAtNode(n, overrides.defaultAttr.Present, base.refFixed != nil); err != nil {
-		return attributeUse{}, err
+	if overrides.defaultAttr.Present && base.refFixed != nil {
+		return attributeUse{}, withSchemaCompileLocation(n, xsderrors.New(xsderrors.CodeSchemaInvalidAttribute, "attribute use default conflicts with fixed attribute declaration", nil))
 	}
 	use.Required = overrides.mode == attributeUseRequired
 	if err = c.validateAttributeUseOverrides(n, &use, base, overrides); err != nil {
@@ -484,7 +443,7 @@ func (c *compiler) validateAttributeUseOverrides(n *schemaNode, use *attributeUs
 	if err != nil || local == nil {
 		return err
 	}
-	validated, err := c.validateAttributeValueConstraint(local, use.Name, use.Type, n, valueConstraintOwnerAttributeUse)
+	validated, err := c.typedValueConstraint(use.Type, local, n, use.Name, valueConstraintOwnerAttributeUse)
 	if err != nil {
 		return withSchemaCompileLocation(n, err)
 	}
@@ -560,14 +519,11 @@ func (c *compiler) admitAttributeProhibition(ctx *schemaSetDocument, n *schemaNo
 	if err != nil {
 		return QName{}, err
 	}
-	if source.Ref.Lexical.Present {
-		if err = c.spendComponentDependency(n); err != nil {
-			return QName{}, err
-		}
-		return c.rt.internQName(effectiveReferenceNamespace(ctx, source.Ref.Name), source.Ref.Name.Local)
-	}
 	if err = c.spendComponentDependency(n); err != nil {
 		return QName{}, err
+	}
+	if source.Ref.Lexical.Present {
+		return c.rt.internQName(effectiveReferenceNamespace(ctx, source.Ref.Name), source.Ref.Name.Local)
 	}
 	scope, err := c.enterComponent(n)
 	if err != nil {
@@ -626,16 +582,7 @@ func (c *compiler) compileAttributeGroupUseID(ctx *schemaSetDocument, n *schemaN
 	if err != nil {
 		return noAttributeUseSet, err
 	}
-	return c.compileAttributeGroupByQNameID(q)
-}
-
-func (c *compiler) compileAttributeGroupByQName(q QName) ([]attributeUse, WildcardID, error) {
-	id, err := c.compileAttributeGroupByQNameID(q)
-	if err != nil {
-		return nil, NoWildcard, err
-	}
-	uses, wildcard := c.rt.attributeUsesAndWildcardForCompilation(id)
-	return uses, wildcard, nil
+	return c.compileAttributeGroupByQName(q)
 }
 
 // compiledAttributeGroup is the attribute-use set a named attribute group
@@ -647,11 +594,10 @@ type compiledAttributeGroup struct {
 	dependencyDepth uint16
 }
 
-func (c *compiler) compileAttributeGroupByQNameID(q QName) (result attributeUseSetID, err error) {
+func (c *compiler) compileAttributeGroupByQName(q QName) (result attributeUseSetID, err error) {
 	raw, exists := c.attributeGroupComponents[q]
 	if c.compilingAttrGrp[q] {
-		err = schemaComponentRecursionError(schemaComponentAttributeGroup, c.rt.formatName(q))
-		return noAttributeUseSet, withSchemaCompileLocation(raw.sourceNode(), err)
+		return noAttributeUseSet, schemaComponentRecursionError(raw, schemaComponentAttributeGroup, c.rt.Names.Format(q))
 	}
 	if err = c.spendComponentDependency(raw.sourceNode()); err != nil {
 		return noAttributeUseSet, err
@@ -663,7 +609,7 @@ func (c *compiler) compileAttributeGroupByQNameID(q QName) (result attributeUseS
 		return done.uses, nil
 	}
 	if !exists {
-		return noAttributeUseSet, schemaComponentMissingError(schemaComponentAttributeGroup, c.rt.formatName(q))
+		return noAttributeUseSet, schemaComponentMissingError(schemaComponentAttributeGroup, c.rt.Names.Format(q))
 	}
 	scope, err := c.enterComponent(raw.sourceNode())
 	if err != nil {
@@ -684,4 +630,39 @@ func (c *compiler) compileAttributeGroupByQNameID(q QName) (result attributeUseS
 	}
 	c.attrGroupDone[q] = compiledAttributeGroup{uses: id, dependencyDepth: scope.dependencyDepth()}
 	return id, nil
+}
+
+func (c *compiler) validateAttributeDeclName(n *schemaNode, q QName) error {
+	if err := validateAttributeDeclName(&c.rt.Names, q); err != nil {
+		return withSchemaCompileLocation(n, invalidAttributeError(err))
+	}
+	return nil
+}
+
+// validateAttributeUseFixedValueAtNode rejects the fixed value of the
+// attribute use n when it differs from the fixed value of the declaration it
+// references, charging the comparison to spend.
+func validateAttributeUseFixedValueAtNode(
+	n *schemaNode,
+	fixed, refFixed *valueConstraint,
+	spend func(steps int) error,
+) error {
+	if refFixed == nil || fixed == nil {
+		return nil
+	}
+	preserved, err := fixedValueConstraintEqual(refFixed, fixed, spend)
+	if err == nil && !preserved {
+		err = errors.New("attribute use fixed value conflicts with fixed attribute declaration")
+	}
+	if err != nil {
+		return withSchemaCompileLocation(n, invalidAttributeError(err))
+	}
+	return nil
+}
+
+func (c *compiler) validateAttributeUseSet(set attributeUseSet) error {
+	if err := checkAttributeUseSetIdentity(&c.rt, set); err != nil {
+		return invalidAttributeError(err)
+	}
+	return nil
 }

@@ -1,11 +1,13 @@
 package schema
 
 import (
+	"math"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/source"
+	"github.com/jacoelho/xsd/xsderrors"
 )
 
 const reachabilityFixture = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
@@ -23,13 +25,14 @@ const reachabilityFixture = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSche
     <xs:sequence minOccurs="0" maxOccurs="0"><xs:element name="absent"><xs:complexType><xs:group ref="G"/></xs:complexType></xs:element></xs:sequence>
     <xs:element name="live"><xs:complexType><xs:group ref="G"/></xs:complexType></xs:element>
     <xs:element name="seq"><xs:complexType><xs:sequence><xs:element name="a" minOccurs="0"/><xs:element name="b" minOccurs="0"/><xs:element name="c" minOccurs="0"/></xs:sequence></xs:complexType></xs:element>
+    <xs:element name="rep"><xs:complexType><xs:choice maxOccurs="unbounded"><xs:element name="x"/><xs:element name="y"/></xs:choice></xs:complexType></xs:element>
   </xs:sequence></xs:complexType></xs:element>
 </xs:schema>`
 
 func TestDetachingUnreachableComponentsSpendsNoBudget(t *testing.T) {
 	t.Parallel()
 
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,6 +59,34 @@ func TestDetachingUnreachableComponentsSpendsNoBudget(t *testing.T) {
 	}
 }
 
+func TestDetachingUnreachableComponentsRejectsAnElementWithoutAType(t *testing.T) {
+	t.Parallel()
+
+	limits, err := normalizeOptions(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := NewCompilerForTest(limits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.LoadForTest([]source.Source{source.Bytes("schema.xsd", []byte(reachabilityFixture))}); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.IndexForTest(); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.CompileGlobalsForTest(); err != nil {
+		t.Fatal(err)
+	}
+	root, ok := c.rt.Names.LookupQName("", "root")
+	if !ok {
+		t.Fatal("fixture declares no root element")
+	}
+	c.rt.Elements[c.rt.GlobalElements[root]].Type = TypeID{}
+	expectDiagnostic(t, c.detachUnreachableComponents(), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
+}
+
 func TestPublicationRejectsReachabilityCorruption(t *testing.T) {
 	t.Parallel()
 
@@ -79,6 +110,23 @@ func TestPublicationRejectsReachabilityCorruption(t *testing.T) {
 		}
 		t.Fatal("fixture publishes no content model with an edge run")
 		return compiledModelRead{}, nil
+	}
+	rowEdges := func(t *testing.T, build *schemaBuild) []compiledModelEdgeRead {
+		t.Helper()
+		content := enteredContentForTest(t, build)
+		for _, root := range content.Models {
+			model := build.CompiledContent.Models[root]
+			if build.CompiledContent.Runs[root] != nil {
+				continue
+			}
+			for i := range model.Rows {
+				if len(model.Rows[i].Edges) != 0 {
+					return model.Rows[i].Edges
+				}
+			}
+		}
+		t.Fatal("fixture publishes no row-table content model with an edge")
+		return nil
 	}
 	for _, test := range []struct {
 		name    string
@@ -119,6 +167,16 @@ func TestPublicationRejectsReachabilityCorruption(t *testing.T) {
 				}
 			}
 			t.Fatal("run model has no row with edges")
+		}},
+		{name: "edge run targeting a missing row", message: "published content-model edge targets an invalid row", corrupt: func(t *testing.T, build *schemaBuild) {
+			t.Helper()
+			_, edges := run(t, build)
+			edges[len(edges)-1].To = math.MaxUint32
+		}},
+		{name: "row edge targeting a missing row", message: "published content-model edge targets an invalid row", corrupt: func(t *testing.T, build *schemaBuild) {
+			t.Helper()
+			edges := rowEdges(t, build)
+			edges[0].To = math.MaxUint32
 		}},
 		{name: "content model naming an invalid element", message: "published content model references an invalid element declaration", corrupt: func(t *testing.T, build *schemaBuild) {
 			t.Helper()

@@ -294,19 +294,28 @@ linters:
       forbid:
         - pattern: ^strings\.TrimSpace$
           pkg: ^strings$
-          msg: use lex.TrimXMLWhitespaceString for XML/XSD lexical whitespace
+          msg: use lex.TrimXMLWhitespace for XML/XSD lexical whitespace
         - pattern: ^bytes\.TrimSpace$
           pkg: ^bytes$
-          msg: use lex.TrimXMLWhitespaceBytes for XML/XSD lexical whitespace
+          msg: use lex.TrimXMLWhitespace for XML/XSD lexical whitespace
         - pattern: ^strings\.Fields$
           pkg: ^strings$
           msg: use lex.XMLFieldsSeq for XML/XSD lexical whitespace
         - pattern: ^strings\.FieldsSeq$
           pkg: ^strings$
           msg: use lex.XMLFieldsSeq for XML/XSD lexical whitespace
+        - pattern: ^sort\.(Slice|SliceStable|SliceIsSorted)$
+          pkg: ^sort$
+          msg: sort.Slice swaps through internal/reflectlite and the library uses no reflection; use slices.SortFunc
         - pattern: ^filepath\.VolumeName$
           pkg: ^path/filepath$
           msg: Windows is not a target (AGENTS.md Project Contract), so a volume name is always empty
+        - pattern: ^filepath\.(FromSlash|ToSlash|Separator|ListSeparator|SplitList)$
+          pkg: ^path/filepath$
+          msg: Windows is not a target (AGENTS.md Project Contract), so paths are slash-separated and lists colon-separated on every target
+        - pattern: ^os\.(PathSeparator|PathListSeparator|IsPathSeparator)$
+          pkg: ^os$
+          msg: Windows is not a target (AGENTS.md Project Contract), so the path separator is always '/'
         # A test that reads the clock can compare what it reads with a
         # duration, which holds on one machine at one load. The exclusion
         # below keeps the rule to test files.

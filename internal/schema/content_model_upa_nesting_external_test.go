@@ -44,6 +44,23 @@ func TestUPAVerdictIgnoresLanguagePreservingNesting(t *testing.T) {
 	}
 }
 
+func TestUPADiagnosticPairIgnoresGroupNesting(t *testing.T) {
+	const choice = `<xs:choice><xs:any processContents="lax"/><xs:element name="a" type="xs:string"/></xs:choice>`
+	const following = `<xs:any processContents="lax"/>`
+	direct := upaNestingCompileError(t, "", strings.Replace(choice, "<xs:choice>", `<xs:choice maxOccurs="unbounded">`, 1)+following)
+	nested := upaNestingCompileError(t, "", `<xs:sequence maxOccurs="unbounded">`+choice+`</xs:sequence>`+following)
+	if direct == nil || nested == nil {
+		t.Fatalf("direct error %v, nested error %v, want UPA violations", direct, nested)
+	}
+	pair := func(err error) string {
+		_, after, _ := strings.Cut(err.Error(), "UPA violation")
+		return after
+	}
+	if pair(direct) != pair(nested) {
+		t.Errorf("direct repeated choice reports%s, the choice in a repeated sequence reports%s", pair(direct), pair(nested))
+	}
+}
+
 func memberSequences(members []string, maxLen int) [][]string {
 	var out [][]string
 	var extend func(prefix []string)

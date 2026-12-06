@@ -285,10 +285,10 @@ func BenchmarkPublishedRawDecimalBounds(b *testing.B) {
 			}
 			raw := []byte(test.input)
 			var scratch value.Scratch
-			check := func(input, message string, facet bool) value.Value {
+			check := func(input, message string) value.Value {
 				got, validationErr := program.ValidateBytes(id, []byte(input), value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
 				if message != "" {
-					if validationErr == nil || validationErr.Error() != message || facet && !errors.Is(validationErr, value.ErrFacet) {
+					if validationErr == nil || validationErr.Error() != message {
 						b.Fatalf("ValidateBytes(%q) = %v, want %q", input, validationErr, message)
 					}
 					return got
@@ -300,14 +300,14 @@ func BenchmarkPublishedRawDecimalBounds(b *testing.B) {
 				return got
 			}
 			preflight := func() {
-				check(test.input, test.message, test.fraction)
+				check(test.input, test.message)
 				if test.name == "NegativeFallback" {
-					check("0", `value "0" does not satisfy maxInclusive "-1.0"`, true)
-					check("-1.5", "", false)
+					check("0", `value "0" does not satisfy maxInclusive "-1.0"`)
+					check("-1.5", "")
 				}
 				if test.fraction {
-					check("1.25", `value "1.25" has 2 fractional digits; fractionDigits permits at most 1`, true)
-					check("1.20", "", false)
+					check("1.25", `value "1.25" has 2 fractional digits; fractionDigits permits at most 1`)
+					check("1.20", "")
 				}
 			}
 			preflight()
@@ -319,7 +319,7 @@ func BenchmarkPublishedRawDecimalBounds(b *testing.B) {
 					if err != nil {
 						b.Fatal(err)
 					}
-				} else if err == nil || err.Error() != test.message || test.fraction && !errors.Is(err, value.ErrFacet) {
+				} else if err == nil || err.Error() != test.message {
 					b.Fatalf("ValidateBytes(%q) = %v, want %q", test.input, err, test.message)
 				}
 			}

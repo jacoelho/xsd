@@ -61,7 +61,7 @@ func (v *dfaCounterVectors) intern(counters []uint32) (dfaCounterVectorID, error
 	if id, ok := v.ids[string(v.key)]; ok {
 		return id, nil
 	}
-	n, err := checkedSchemaUint32(len(v.ids), "content model DFA counter vector limit exceeded")
+	n, err := checkedUint32Index(len(v.ids), "content model DFA counter vector limit exceeded")
 	if err != nil {
 		return 0, err
 	}
@@ -265,7 +265,7 @@ func (c *deterministicModelCompilation) stateIDNormalized(configs []dfaConfig) (
 	if len(c.states) >= c.builder.limit {
 		return 0, errContentModelStateLimit
 	}
-	id, err := checkedSchemaUint32(len(c.states), "content model DFA state limit exceeded")
+	id, err := checkedUint32Index(len(c.states), "content model DFA state limit exceeded")
 	if err != nil {
 		return 0, err
 	}
@@ -313,8 +313,8 @@ func decodeUint32LE(s string) uint32 {
 	return uint32(s[0]) | uint32(s[1])<<8 | uint32(s[2])<<16 | uint32(s[3])<<24
 }
 
-// appendRow keeps only the two fields a deterministic row sets, a third of
-// compiledModelRow, until the table's length is known.
+// appendRow keeps only the two fields a deterministic row sets, half of
+// compiledModelRow on a 64-bit build, until the table's length is known.
 func (c *deterministicModelCompilation) appendRow(row compiledModelRow) {
 	c.rows = appendDoubling(c.rows, dfaDeterministicRow{Edges: row.Edges, Accept: row.Accept})
 }
@@ -623,7 +623,7 @@ func dfaTransitionKeyOf(p contentParticle, pos int) (dfaTransitionKey, error) {
 	case particleWildcard:
 		return dfaTransitionKey{Kind: p.Kind, ID: uint32(p.Wildcard)}, nil
 	case particleModel:
-		id, err := checkedSchemaUint32(pos, "content model DFA position limit exceeded")
+		id, err := checkedUint32Index(pos, "content model DFA position limit exceeded")
 		return dfaTransitionKey{Kind: p.Kind, ID: id}, err
 	default:
 		return dfaTransitionKey{}, xsderrors.InternalInvariant("content model DFA edge particle has unknown kind", nil)
@@ -668,12 +668,9 @@ func appendActions(a, b []compiledAction) []compiledAction {
 	return out
 }
 
-func resetActions(counters []uint32, except uint32) []compiledAction {
+func resetActions(counters []uint32) []compiledAction {
 	var out []compiledAction
 	for _, slot := range counters {
-		if slot == except {
-			continue
-		}
 		out = append(out, compiledAction{Slot: slot, Kind: compiledActionReset})
 	}
 	return out

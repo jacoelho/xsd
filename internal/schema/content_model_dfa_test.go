@@ -26,9 +26,9 @@ func TestCompileContentModelsBuildsWideDFA(t *testing.T) {
 	work := newWorkBudget(contentModelWorkBudget, 1_000_000)
 	analysis := newContentModelAnalysis(rt.build(), work.spend)
 	cc := newContentModelCompiler(rt.build(), 32, &work, testDependencyWork(), analysis)
-	model, err := cc.compileRootContentModel(0)
+	model, err := cc.compileReachedModel(0)
 	if err != nil {
-		t.Fatalf("compileRootContentModel() error = %v", err)
+		t.Fatalf("compileReachedModel() error = %v", err)
 	}
 	if model.Kind != compiledModelDFA {
 		t.Fatalf("compiled model kind = %d, want DFA", model.Kind)
@@ -62,9 +62,9 @@ func TestCompileContentModelExecutesNestedGroupsAsTheirFlatForm(t *testing.T) {
 			work := newWorkBudget(contentModelWorkBudget, 1_000_000)
 			analysis := newContentModelAnalysis(rt.build(), work.spend)
 			cc := newContentModelCompiler(rt.build(), 32, &work, testDependencyWork(), analysis)
-			model, err := cc.compileRootContentModel(id)
+			model, err := cc.compileReachedModel(id)
 			if err != nil {
-				t.Fatalf("compileRootContentModel(%d) error = %v", id, err)
+				t.Fatalf("compileReachedModel(%d) error = %v", id, err)
 			}
 			return model
 		}
@@ -120,9 +120,9 @@ func TestCompileContentModelExecutesReducedLaxAnyContentWithoutDFA(t *testing.T)
 			work := newWorkBudget(contentModelWorkBudget, 1_000_000)
 			analysis := newContentModelAnalysis(rt.build(), work.spend)
 			cc := newContentModelCompiler(rt.build(), 32, &work, testDependencyWork(), analysis)
-			model, err := cc.compileRootContentModel(0)
+			model, err := cc.compileReachedModel(0)
 			if err != nil {
-				t.Fatalf("compileRootContentModel() error = %v", err)
+				t.Fatalf("compileReachedModel() error = %v", err)
 			}
 			if model.Kind != test.want {
 				t.Fatalf("compiled model kind = %d, want %d", model.Kind, test.want)
@@ -161,7 +161,7 @@ func TestCheckContentModelsUPARejectsChoiceOverlap(t *testing.T) {
 	}
 	work := newWorkBudget(contentModelWorkBudget, 1_000_000)
 	analysis := newContentModelAnalysis(rt.build(), work.spend)
-	err = newContentModelUPACheck(rt.build(), 1, &work, analysis).checkModel(0, namedComplexTypeLabel(name))
+	err = newContentModelUPACheck(rt.build(), &work, analysis).checkModel(0, namedComplexTypeLabel(name))
 	expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaContentModel)
 }
 
@@ -171,22 +171,12 @@ func TestCheckContentModelsUPARejectsCorruptRuntimeSplitInputs(t *testing.T) {
 	one := occurrence{Min: 1, Max: 1}
 	twice := occurrence{Min: 1, Max: 2}
 	for _, tt := range []struct {
-		name    string
-		models  map[contentModelID]contentModelNode
-		visited int
+		name   string
+		models map[contentModelID]contentModelNode
 	}{
 		{
-			name:    "particle names a missing model",
-			models:  map[contentModelID]contentModelNode{0: {Kind: modelSequence, Occurs: one, Particles: []contentParticle{modelParticle(5, twice)}}},
-			visited: 1,
-		},
-		{
-			name: "model outside the visit table",
-			models: map[contentModelID]contentModelNode{
-				0: {Kind: modelSequence, Occurs: one, Particles: []contentParticle{modelParticle(1, twice)}},
-				1: {Kind: modelChoice, Occurs: one, Particles: []contentParticle{elementParticle(0, one)}},
-			},
-			visited: 1,
+			name:   "particle names a missing model",
+			models: map[contentModelID]contentModelNode{0: {Kind: modelSequence, Occurs: one, Particles: []contentParticle{modelParticle(5, twice)}}},
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -194,7 +184,7 @@ func TestCheckContentModelsUPARejectsCorruptRuntimeSplitInputs(t *testing.T) {
 			rt := compiledModelFixture{models: tt.models}
 			work := newWorkBudget(contentModelWorkBudget, 1_000_000)
 			analysis := newContentModelAnalysis(rt.build(), work.spend)
-			err := newContentModelUPACheck(rt.build(), tt.visited, &work, analysis).checkModel(0, namedComplexTypeLabel(QName{}))
+			err := newContentModelUPACheck(rt.build(), &work, analysis).checkModel(0, namedComplexTypeLabel(QName{}))
 			expectDiagnostic(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 		})
 	}
@@ -284,8 +274,8 @@ func TestValidateContentRestrictionRejectsElementNillableLoosening(t *testing.T)
 			2: name,
 		},
 		elementRestrictions: map[ElementID]particleRestrictionElement{
-			1: {Type: simpleRef(1), Scope: declarationScopeNonGlobal},
-			2: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Nillable: true},
+			1: {Type: simpleRef(1)},
+			2: {Type: simpleRef(1), Nillable: true},
 		},
 	}
 	err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, newContentModelAnalysis(rt.build(), unlimitedCompileContentModelWork))
@@ -310,8 +300,8 @@ func TestValidateContentRestrictionAllowsSubstitutionMemberName(t *testing.T) {
 			2: memberName,
 		},
 		elementRestrictions: map[ElementID]particleRestrictionElement{
-			1: {Type: simpleRef(1), Scope: declarationScopeGlobal},
-			2: {Type: simpleRef(2), Scope: declarationScopeGlobal, Nillable: true},
+			1: {Type: simpleRef(1)},
+			2: {Type: simpleRef(2), Nillable: true},
 		},
 		substitutions: map[ElementID]map[QName]ElementID{
 			1: {memberName: 2},
@@ -337,8 +327,8 @@ func TestValidateContentRestrictionRejectsFixedValueMismatch(t *testing.T) {
 			2: name,
 		},
 		elementRestrictions: map[ElementID]particleRestrictionElement{
-			1: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Fixed: fixedConstraintForTest(t, "string", "base")},
-			2: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Fixed: fixedConstraintForTest(t, "string", "derived")},
+			1: {Type: simpleRef(1), Fixed: fixedConstraintForTest(t, "string", "base")},
+			2: {Type: simpleRef(1), Fixed: fixedConstraintForTest(t, "string", "derived")},
 		},
 	}
 	err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, newContentModelAnalysis(rt.build(), unlimitedCompileContentModelWork))
@@ -362,8 +352,8 @@ func TestValidateContentRestrictionAllowsFixedCanonicalMatch(t *testing.T) {
 			2: name,
 		},
 		elementRestrictions: map[ElementID]particleRestrictionElement{
-			1: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Fixed: fixedConstraintForTest(t, "token", "1 2 3")},
-			2: {Type: simpleRef(1), Scope: declarationScopeNonGlobal, Fixed: fixedConstraintForTest(t, "token", "1   2   3")},
+			1: {Type: simpleRef(1), Fixed: fixedConstraintForTest(t, "token", "1 2 3")},
+			2: {Type: simpleRef(1), Fixed: fixedConstraintForTest(t, "token", "1   2   3")},
 		},
 	}
 	if err := validateContentRestriction(rt.build(), 0, 1, unlimitedCompileContentModelWork, newContentModelAnalysis(rt.build(), unlimitedCompileContentModelWork)); err != nil {
@@ -386,8 +376,8 @@ func TestValidateContentRestrictionAllowsFixedValueIdentityMatch(t *testing.T) {
 			2: name,
 		},
 		elementRestrictions: map[ElementID]particleRestrictionElement{
-			1: {Type: simpleRef(fixtureRoot), Scope: declarationScopeNonGlobal, Fixed: fixedConstraintForTest(t, "decimal", "5.0")},
-			2: {Type: simpleRef(fixtureRestriction), Scope: declarationScopeNonGlobal, Fixed: fixedConstraintForTest(t, "integer", "5")},
+			1: {Type: simpleRef(fixtureRoot), Fixed: fixedConstraintForTest(t, "decimal", "5.0")},
+			2: {Type: simpleRef(fixtureRestriction), Fixed: fixedConstraintForTest(t, "integer", "5")},
 		},
 		simpleDerivations: restrictionFixtureTypes(),
 	}
@@ -418,7 +408,7 @@ func TestValidateContentRestrictionRejectsWildcardOutsideBase(t *testing.T) {
 			1: name,
 		},
 		elementRestrictions: map[ElementID]particleRestrictionElement{
-			1: {Type: simpleRef(1), Scope: declarationScopeNonGlobal},
+			1: {Type: simpleRef(1)},
 		},
 		wildcards: map[WildcardID]wildcardComponent{
 			1: {Mode: wildcardList, Namespaces: []namespaceID{emptyNamespaceID}},
@@ -767,4 +757,16 @@ func (f compiledModelFixture) build() *schemaBuild {
 	b.SimpleTypes, b.valueBuilder = fixtureSimpleTypes(f.simpleDerivations)
 	b.ComplexTypes = fixtureComplexTypes(fixtureMapSlice(f.complexDerivations))
 	return b
+}
+
+func TestDFACounterSlotsStopBelowTheUint32Domain(t *testing.T) {
+	t.Parallel()
+
+	b := dfaBuilder{counters: ^uint32(0) - 1}
+	slot, err := b.newCounter()
+	if err != nil || slot != ^uint32(0)-1 {
+		t.Fatalf("newCounter() = %d, %v; want %d", slot, err, ^uint32(0)-1)
+	}
+	_, err = b.newCounter()
+	expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 }

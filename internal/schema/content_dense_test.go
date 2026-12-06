@@ -2,12 +2,14 @@ package schema
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/source"
+	"github.com/jacoelho/xsd/xsderrors"
 )
 
 func TestDenseDFAAdmissionPolicy(t *testing.T) {
@@ -144,7 +146,7 @@ func TestDenseDFAExcludesWildcardAndAmbiguousRows(t *testing.T) {
 			}
 			if !ambiguous {
 				rt := contentContractSchema(build, reads)
-				rt.program.Wildcards = []WildcardView{newWildcardView(nil, &wildcardComponent{Mode: wildcardAny, Process: ProcessSkip})}
+				rt.program.Wildcards = []WildcardView{newWildcardView(&wildcardComponent{Mode: wildcardAny, Process: ProcessSkip})}
 				st := ContentState{model: 0, present: true}
 				kind, _ := rt.NextContent(&st, ContentInput{Name: RuntimeName{ns: "urn:unknown"}}, &ContentScratch{})
 				if kind != ContentMatchSkip {
@@ -176,7 +178,7 @@ func TestDenseDFAEffectiveSubstitutionReturnsActualMember(t *testing.T) {
 			elements[16].SubstitutionGroupAffiliation = 0
 			elements[16].Abstract = exclusion == "abstract"
 			if exclusion == "blocked" {
-				elements[0].Block = DerivationSubstitution
+				elements[0].Block = derivationSubstitution
 			}
 			derivations := derivationFixture{anyType: 0, complex: []complexTypeDerivation{{Kind: derivationKindNone}}}
 			table, tableErr := buildSubstitutionTable(derivations.build(), &names, elements, substitutionGlobals(elements), 1, unboundedTypeDerivationWork)
@@ -212,27 +214,24 @@ func TestPublishedWidthSixteenContentDispatchIsDense(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rootName, _ := published.ResolveName("", "r").QName()
+	rootName, _ := published.ResolveName("", "r").LookupQName()
 	root := published.program.GlobalElements[rootName]
 	var start TypeStart
-	if _, ok := published.ElementStart(root, &start); !ok {
-		t.Fatal("missing compiled root start")
-	}
+	published.ElementStart(root, &start)
 	frame := start.Frame
-	st := frame.Content.ContentState()
+	st := frame.Content
 	var scratch ContentScratch
 	for i := range 16 {
 		row := &published.program.CompiledModels[st.model].Rows[st.state]
 		if row.indexKind != publishedDFADense || len(row.Edges) != 16 || row.index.nameToEdge != nil {
 			t.Fatalf("public width16 state %d did not use dense named dispatch", st.state)
 		}
-		name, known := published.ResolveName("", "n"+strconv.Itoa(i)).QName()
+		name, known := published.ResolveName("", "n"+strconv.Itoa(i)).LookupQName()
 		if !known {
 			t.Fatalf("missing child QName n%d", i)
 		}
 		kind, element := published.NextContent(&st, ContentInput{Name: RuntimeName{known: true, name: name}}, &scratch)
-		actualName, declared := published.program.Elements.name(element)
-		if kind != ContentMatchDeclared || !declared || actualName != name {
+		if kind != ContentMatchDeclared || published.program.Elements.name(element) != name {
 			t.Fatalf("public child n%d did not select its declaration", i)
 		}
 	}
@@ -262,7 +261,7 @@ func TestPublishedMapIndexPreservesWildcardOrder(t *testing.T) {
 				}
 				build := contentContractBuildFor(names, model)
 				rt := contentContractSchema(build, testCompiledModelReads(build.CompiledContent.Models))
-				rt.program.Wildcards = []WildcardView{newWildcardView(nil, &wildcardComponent{Mode: wildcardAny, Process: ProcessSkip})}
+				rt.program.Wildcards = []WildcardView{newWildcardView(&wildcardComponent{Mode: wildcardAny, Process: ProcessSkip})}
 				st := ContentState{model: 0, present: true}
 				kind, element := rt.NextContent(&st, ContentInput{Name: RuntimeName{known: true, name: QName{local: 1}}}, &ContentScratch{})
 				if (before && kind != ContentMatchSkip) || (!before && (kind != ContentMatchDeclared || element != 0)) {
@@ -299,7 +298,9 @@ func TestDenseDFAVisitAndArrayAdmissionBounds(t *testing.T) {
 			build := contentContractBuild(t, contentContractNames(16))
 			reads := testPublishedReads(build.CompiledContent.Models...)
 			budget := denseIndexBudget{bytes: test.bytes, work: test.work}
-			addDenseDFAIndexes(reads, &budget)
+			if err := addDenseDFAIndexes(reads, &budget); err != nil {
+				t.Fatal(err)
+			}
 			row := &reads[0].Rows[0]
 			if (row.indexKind == publishedDFADense) != test.want || budget.work != test.remaining {
 				t.Fatalf("admission = %v, remaining work %d; want %v/%d", row.indexKind == publishedDFADense, budget.work, test.want, test.remaining)
@@ -321,7 +322,9 @@ func TestDenseDFAExhaustionStopsRemainingConversion(t *testing.T) {
 	other := contentContractBuild(t, contentContractNames(16))
 	reads := testPublishedReads(build.CompiledContent.Models[0], other.CompiledContent.Models[0])
 	budget := denseIndexBudget{bytes: 72, work: 1000}
-	addDenseDFAIndexes(reads, &budget)
+	if err := addDenseDFAIndexes(reads, &budget); err != nil {
+		t.Fatal(err)
+	}
 	if reads[0].Rows[0].indexKind != publishedDFAMap || reads[1].Rows[0].indexKind != publishedDFAMap || budget.work != 798 || budget.bytes != 72 {
 		t.Fatalf("exhaustion did not stop after two visits and 200 scan units: %+v", budget)
 	}
@@ -341,7 +344,9 @@ func TestDenseDFAAggregateAdmissionIsStable(t *testing.T) {
 			} else {
 				budget.work = 70
 			}
-			addDenseDFAIndexes(reads, &budget)
+			if err := addDenseDFAIndexes(reads, &budget); err != nil {
+				t.Fatal(err)
+			}
 			if reads[0].Rows[0].indexKind != publishedDFADense || reads[1].Rows[0].indexKind != publishedDFAMap {
 				t.Fatal("aggregate budget did not retain the first dense row and remaining map")
 			}
@@ -362,10 +367,28 @@ func TestDenseDFAWideMapScanIsOrderIndependent(t *testing.T) {
 		}
 		reads[0].Rows[0].index.nameToEdge = index
 		budget := denseIndexBudget{bytes: 72, work: 90}
-		addDenseDFAIndexes(reads, &budget)
+		if err := addDenseDFAIndexes(reads, &budget); err != nil {
+			t.Fatal(err)
+		}
 		if reads[0].Rows[0].indexKind != publishedDFAMap || reads[1].Rows[0].indexKind != publishedDFADense || budget.work != 0 || budget.bytes != 0 {
 			t.Fatalf("map traversal changed full scan/visit accounting: %+v", budget)
 		}
+	}
+}
+
+func TestDenseDFAIndexPositionOutsideRowRejectsConversion(t *testing.T) {
+	t.Parallel()
+	first := contentContractBuild(t, contentContractNames(16))
+	second := contentContractBuild(t, contentContractNames(16))
+	reads := testPublishedReads(first.CompiledContent.Models[0], second.CompiledContent.Models[0])
+	index := maps.Clone(reads[1].Rows[0].index.nameToEdge)
+	index[QName{local: 1}] = math.MaxUint32 - 1
+	reads[1].Rows[0].index.nameToEdge = index
+	budget := defaultDenseIndexBudget()
+	err := addDenseDFAIndexes(reads, &budget)
+	expectDiagnostic(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
+	if reads[0].Rows[0].indexKind != publishedDFAMap || reads[1].Rows[0].indexKind != publishedDFAMap {
+		t.Fatal("rejected conversion changed a row representation")
 	}
 }
 
@@ -381,7 +404,9 @@ func TestDenseDFAConversionOwnsOneRepresentation(t *testing.T) {
 			build := contentContractBuild(t, names)
 			reads := testPublishedReads(build.CompiledContent.Models...)
 			budget := defaultDenseIndexBudget()
-			addDenseDFAIndexes(reads, &budget)
+			if err := addDenseDFAIndexes(reads, &budget); err != nil {
+				t.Fatal(err)
+			}
 			row := &reads[0].Rows[0]
 			if mixed && row.indexKind != publishedDFAMap {
 				t.Fatal("mixed names lost map fallback")

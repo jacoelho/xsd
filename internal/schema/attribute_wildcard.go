@@ -5,9 +5,9 @@ import (
 )
 
 // attributeWildcardBuilder owns compile-time attribute-wildcard construction.
-// Its mode is how local uses and wildcards combine with inherited ones: none
-// declares them without inheriting, extension appends uses and unions
-// wildcards, restriction validates both against the inherited ones.
+// Its mode is how local wildcards combine with the inherited one: none
+// declares them without inheriting, extension unions them with it, and
+// restriction validates them against it.
 type attributeWildcardBuilder struct {
 	wildcard          WildcardID
 	inheritedWildcard WildcardID
@@ -47,9 +47,6 @@ func (b *attributeWildcardBuilder) addGroup(c *compiler, id WildcardID) error {
 // addAnyAttribute merges a local anyAttribute wildcard into the local
 // declaration.
 func (b *attributeWildcardBuilder) addAnyAttribute(c *compiler, id WildcardID) error {
-	if id == NoWildcard {
-		return nil
-	}
 	wildcard, err := requiredAttributeWildcard(c, id)
 	if err != nil {
 		return err
@@ -146,7 +143,7 @@ func (b *attributeWildcardBuilder) finishRestriction(c *compiler) (WildcardID, e
 // wildcardOperationError reports an inexpressible union or intersection as a
 // schema error and returns a budget failure unchanged.
 func wildcardOperationError(err error) error {
-	return compileRuleError(xsderrors.CodeSchemaContentModel, "", err)
+	return compileRuleError(xsderrors.CodeSchemaInvalidAttribute, "", err)
 }
 
 func requiredAttributeWildcard(c *compiler, id WildcardID) (wildcardComponent, error) {

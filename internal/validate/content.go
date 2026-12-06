@@ -1,18 +1,11 @@
 package validate
 
 import (
+	"github.com/jacoelho/xsd/internal/lex"
 	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/internal/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
 )
-
-type validationIssue struct {
-	code    xsderrors.Code
-	message string
-}
-
-func (i validationIssue) present() bool {
-	return i.code != ""
-}
 
 func childContentPolicy(typ schema.TypeID, simpleContent schema.SimpleTypeID) validationIssue {
 	if !typ.IsComplex() {
@@ -22,4 +15,143 @@ func childContentPolicy(typ schema.TypeID, simpleContent schema.SimpleTypeID) va
 		return validationIssue{code: xsderrors.CodeValidationContent, message: msgSimpleContentChild}
 	}
 	return validationIssue{}
+}
+
+// acceptChild selects the assessment of a child into the caller-owned start
+// and advances the parent's content model past it. A recoverable content
+// failure is returned after start holds the lax assessment that recovers it.
+func (s *session) acceptChild(parent *frame, rn schema.RuntimeName, flags xsiStartAttributeFlags, line, col int, start *schemaStart) error {
+	if parent.mode != elementAssessed {
+		*start = wildcardSkippedSchemaStart()
+		return nil
+	}
+	if parent.nilled {
+		return s.recoverableChildIssue(rn, line, col, nilledContentIssue(), start)
+	}
+	if issue := childContentPolicy(parent.typ, parent.simpleContent); issue.present() {
+		return s.recoverableChildIssue(rn, line, col, issue, start)
+	}
+	scratch := s.contentScratch(parent)
+	kind, element := s.rt.NextContent(&parent.content, schema.ContentInput{
+		Name:       rn,
+		HasXSIType: flags.xsiType,
+	}, &scratch)
+	switch kind {
+	case schema.ContentMatchNone:
+		issue, err := s.unexpectedContentIssue(parent, rn)
+		if err != nil {
+			return err
+		}
+		return s.recoverableChildIssue(rn, line, col, issue, start)
+	case schema.ContentMatchStrictMissing:
+		return s.recoverableChildIssue(rn, line, col, strictMissingChildIssue(rn), start)
+	case schema.ContentMatchSkip:
+		*start = wildcardSkippedSchemaStart()
+		return nil
+	case schema.ContentMatchAssessUndeclared:
+		*start = undeclaredSchemaStart(s.rt.AnyTypeStart())
+		return nil
+	case schema.ContentMatchDeclared:
+	}
+	s.declareStart(start, element)
+	return nil
+}
+
+// recoverableChildIssue reports a parent content failure and assesses the
+// child laxly, so the child's own subtree still reports its diagnostics.
+func (s *session) recoverableChildIssue(rn schema.RuntimeName, line, col int, issue validationIssue, start *schemaStart) error {
+	s.laxSchemaStart(rn, start)
+	return validation(s.doc.context(line, col), issue.code, issue.message)
+}
+
+func (s *session) unexpectedContentIssue(parent *frame, name schema.RuntimeName) (validationIssue, error) {
+	scratch := s.contentScratch(parent)
+	expected, err := s.rt.ExpectedContent(parent.content, &scratch, schema.ExpectedNextChild)
+	if err != nil {
+		return validationIssue{}, err
+	}
+	if expected.Len() == 0 && !expected.More {
+		return unexpectedChildIssue(name), nil
+	}
+	return validationIssue{code: xsderrors.CodeValidationElement, message: "unexpected child element " + name.Quoted() + "; expected next child " + contentExpectationMessage(s.rt, expected)}, nil
+}
+
+// laxSchemaStart selects lax assessment (cvc-assess-elt) for an element no
+// particle governs: its global declaration when one exists, otherwise anyType.
+func (s *session) laxSchemaStart(rn schema.RuntimeName, start *schemaStart) {
+	id, ok := s.rt.LookupGlobalElement(rn)
+	if !ok {
+		*start = undeclaredSchemaStart(s.rt.AnyTypeStart())
+		return
+	}
+	s.declareStart(start, id)
+}
+
+func (s *session) chars(tok *xmlstream.Token) error {
+	f, ok := s.doc.current()
+	if !ok {
+		// Reader.Next admits only literal whitespace outside the document
+		// element; all other outside-root data is returned as a translated
+		// stream boundary error before this consumer sees a token.
+		return nil
+	}
+	if s.doc.syntaxOnly || len(tok.Data) == 0 || f.mode != elementAssessed {
+		return nil
+	}
+	if f.nilled {
+		return validation(s.doc.context(tok.Line, tok.Column), xsderrors.CodeValidationNil, msgNilledContent)
+	}
+	if f.simpleContent == schema.NoSimpleType {
+		keep, err := s.validateComplexCharacterData(f.textContent, tok)
+		if err != nil || !keep {
+			return err
+		}
+	}
+	if int64(len(s.doc.text)) > s.limits.InstanceTextBytes-int64(len(tok.Data)) {
+		return validation(s.doc.context(tok.Line, tok.Column), xsderrors.CodeValidationLimit, limitMessage("instance text byte", optionMaxInstanceTextBytes, int64(len(s.doc.text))+int64(len(tok.Data)), s.limits.InstanceTextBytes))
+	}
+	s.doc.text = append(s.doc.text, tok.Data...)
+	return nil
+}
+
+// validateComplexCharacterData applies the character policy of a complex
+// content type to tok and reports whether the element keeps the text. Empty
+// content rejects any nonempty character data, including XML whitespace;
+// element-only content permits whitespace only; mixed content keeps its text
+// when the element has a fixed value to compare it with. Comments, PIs and
+// zero-length CDATA never reach here, so they add no character content.
+func (s *session) validateComplexCharacterData(content schema.ElementTextContent, tok *xmlstream.Token) (keep bool, err error) {
+	if content.IsEmptyContent() {
+		return false, validation(s.doc.context(tok.Line, tok.Column), xsderrors.CodeValidationText, msgEmptyText)
+	}
+	if content.AllowsMixedContent() {
+		return content.HasFixedElementValue(), nil
+	}
+	if !lex.IsXMLWhitespaceBytes(tok.Data) {
+		return false, validation(s.doc.context(s.reader.ContentPos()), xsderrors.CodeValidationText, msgElementOnlyText)
+	}
+	return false, nil
+}
+
+func (s *session) incompleteContentError(ctx startContext, parent *frame) error {
+	scratch := s.contentScratch(parent)
+	expected, err := s.rt.ExpectedContent(parent.content, &scratch, schema.MissingRequiredContent)
+	if err != nil {
+		return err
+	}
+	return validation(ctx, xsderrors.CodeValidationContent, "content is incomplete; expected next child "+contentExpectationMessage(s.rt, expected))
+}
+
+func (s *session) completeFrame(f *frame, line, col int) error {
+	if !f.typ.IsComplex() {
+		return nil
+	}
+	if s.rt.CompleteContent(f.content) == schema.ContentCompletionComplete {
+		return nil
+	}
+	return s.incompleteContentError(s.doc.context(line, col), f)
+}
+
+func (s *session) contentScratch(f *frame) schema.ContentScratch {
+	return schema.NewContentScratch(s.doc.allBits, f.bitBase, f.allWords)
 }

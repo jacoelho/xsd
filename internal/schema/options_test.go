@@ -2,8 +2,11 @@ package schema
 
 import (
 	"errors"
+	"strconv"
+	"strings"
 	"testing"
 
+	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -31,9 +34,9 @@ func TestNormalizeOptionsRejectsNegativeLimits(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := NormalizeOptions(tt.opts)
+			_, err := normalizeOptions(tt.opts)
 			if err == nil {
-				t.Fatal("NormalizeOptions() succeeded")
+				t.Fatal("normalizeOptions() succeeded")
 			}
 			xerr, ok := errors.AsType[*xsderrors.Error](err)
 			if !ok {
@@ -47,9 +50,13 @@ func TestNormalizeOptionsRejectsNegativeLimits(t *testing.T) {
 }
 
 func TestNormalizeOptionsAppliesDefaultsAndCopiesLimits(t *testing.T) {
-	limits, err := NormalizeOptions(Options{MaxSchemaNames: 7, MaxFiniteOccurs: 11})
+	least, err := BuiltinNameCountForTest()
 	if err != nil {
-		t.Fatalf("NormalizeOptions() error = %v", err)
+		t.Fatal(err)
+	}
+	limits, err := normalizeOptions(Options{MaxSchemaNames: least, MaxFiniteOccurs: 11})
+	if err != nil {
+		t.Fatalf("normalizeOptions() error = %v", err)
 	}
 	if limits.MaxSchemaDepth != defaultMaxSchemaDepth {
 		t.Fatalf("MaxSchemaDepth = %d, want %d", limits.MaxSchemaDepth, defaultMaxSchemaDepth)
@@ -96,10 +103,28 @@ func TestNormalizeOptionsAppliesDefaultsAndCopiesLimits(t *testing.T) {
 	if limits.MaxSchemaPatternAnalysisSteps != defaultMaxSchemaPatternAnalysisSteps {
 		t.Fatalf("MaxSchemaPatternAnalysisSteps = %d, want %d", limits.MaxSchemaPatternAnalysisSteps, defaultMaxSchemaPatternAnalysisSteps)
 	}
-	if limits.MaxSchemaNames != 7 {
-		t.Fatalf("MaxSchemaNames = %d, want 7", limits.MaxSchemaNames)
+	if limits.MaxSchemaNames != least {
+		t.Fatalf("MaxSchemaNames = %d, want %d", limits.MaxSchemaNames, least)
 	}
 	if limits.MaxFiniteOccurs != 11 {
 		t.Fatalf("MaxFiniteOccurs = %d, want 11", limits.MaxFiniteOccurs)
+	}
+}
+
+func TestMaxSchemaNamesAdmitsExactlyTheBuiltinNames(t *testing.T) {
+	least, err := BuiltinNameCountForTest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	empty := []source.Source{source.Bytes("schema.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`))}
+	if _, err = Compile(Options{MaxSchemaNames: least}, empty); err != nil {
+		t.Fatalf("Compile(MaxSchemaNames: %d) error = %v, want the empty schema to compile", least, err)
+	}
+
+	_, err = Compile(Options{MaxSchemaNames: least - 1}, empty)
+	xerr, ok := errors.AsType[*xsderrors.Error](err)
+	want := "MaxSchemaNames cannot be below " + strconv.Itoa(least)
+	if !ok || xerr.Code() != xsderrors.CodeSchemaOption || !strings.Contains(xerr.Message(), want) {
+		t.Fatalf("Compile(MaxSchemaNames: %d) error = %v, want %s naming %q", least-1, err, xsderrors.CodeSchemaOption, want)
 	}
 }

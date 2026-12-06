@@ -1,12 +1,8 @@
 package validate
 
 import (
-	"encoding/xml"
-	"testing"
-
 	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/source"
-	"github.com/jacoelho/xsd/internal/value"
 )
 
 func compileSources(sources []source.Source) (*schema.Schema, error) {
@@ -18,7 +14,7 @@ func newSessionForTest(rt *schema.Schema, opts Options) (*Session, error) {
 }
 
 func initializeSessionForTest(s *session, rt *schema.Schema, opts Options) error {
-	limits, err := NormalizeOptions(opts)
+	limits, err := normalizeOptions(opts)
 	if err != nil {
 		return err
 	}
@@ -29,87 +25,11 @@ func initializeSessionForTest(s *session, rt *schema.Schema, opts Options) error
 	return nil
 }
 
-// MaxRetainedBufferCapForTest exposes the retained byte-buffer cap to tests.
-func MaxRetainedBufferCapForTest() int {
-	return maxRetainedBufferCap
-}
-
-// MaxRetainedMapLenForTest exposes the retained map cap to benchmarks.
-func MaxRetainedMapLenForTest() int {
-	return maxRetainedMapLen
-}
-
-// MaxRetainedSliceCapForTest exposes the retained slice cap to benchmarks.
-func MaxRetainedSliceCapForTest() int {
-	return maxRetainedSliceCap
-}
-
-// SessionTextCapForTest returns the retained text buffer capacity.
-func SessionTextCapForTest(s *Session) int {
-	if s == nil {
-		return 0
-	}
-	return cap(s.session.doc.text)
-}
-
-// IdentityRecorderForTest exposes identity recording hot-path helpers to benchmarks.
-type IdentityRecorderForTest struct {
-	session session
-}
-
-// NewIdentityRecorderForTest creates a benchmark identity recorder.
-func NewIdentityRecorderForTest(tb testing.TB) *IdentityRecorderForTest {
-	tb.Helper()
-	rt, err := compileSources([]source.Source{source.Bytes("recorder.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`))})
-	if err != nil {
-		tb.Fatal(err)
-	}
-	recorder := &IdentityRecorderForTest{}
-	recorder.session.rt = rt
-	recorder.session.doc.identity.limits = identityLimits{
-		Entries:    defaultMaxIdentityEntries,
-		TupleBytes: defaultMaxIdentityTupleBytes,
-	}
-	return recorder
-}
-
-// PushPath appends a path segment and its active identity frame.
-func (r *IdentityRecorderForTest) PushPath(local string) {
-	start := preparedXMLStart{name: xml.Name{Local: local}}
-	r.session.doc.CommitStart(start)
-	if err := r.session.doc.identity.startElement(identityElementStart{
-		Context: r.session.startContext(1, 1),
-		Name:    r.session.rt.ResolveName("", local),
-		Element: schema.NoElement,
-		Mode:    elementAssessed,
-	}); err != nil {
-		panic(err)
-	}
-}
-
-// PathString returns the current validation path.
-func (r *IdentityRecorderForTest) PathString() string {
-	return r.session.doc.PathString()
-}
-
-// ResetIdentity resets retained identity state.
-func (r *IdentityRecorderForTest) ResetIdentity() {
-	// Keep the active document fixture in place while resetting only the
-	// retained identity values measured by the benchmark.
-	r.session.doc.identity.identityState = r.session.doc.identity.recycled()
-}
-
-// RecordIdentityValue records one simple value identity payload.
-func (r *IdentityRecorderForTest) RecordIdentityValue(v value.Value, line, col int) error {
-	return r.session.doc.identity.recordIdentityFields(r.session.startContext(line, col), r.session.doc.Depth(), v.IDs(), v.IDRefs())
-}
-
 // testIdentityLimits admits everything the identity unit tests build.
-var testIdentityLimits = identityLimits{Entries: defaultMaxIdentityEntries, TupleBytes: defaultMaxIdentityTupleBytes}
+var testIdentityLimits = identityLimits{entries: defaultMaxIdentityEntries, tupleBytes: defaultMaxIdentityTupleBytes, scopes: defaultMaxIdentityScopes}
 
 func newIdentityEvaluationForTest(rt *schema.Schema) identityEvaluation {
 	evaluation := newIdentityEvaluation(rt)
 	evaluation.limits = testIdentityLimits
-	evaluation.maxScopes = defaultMaxIdentityScopes
 	return evaluation
 }

@@ -54,18 +54,6 @@ func TestAdmitBoundAppliesTheDigitFacetsOfTheBase(t *testing.T) {
 	}
 }
 
-func TestAdmitBoundRejectsABaseWithoutOrderedFacets(t *testing.T) {
-	t.Parallel()
-	builder := literalBuilder()
-	list := completeNew(t, builder, value.TypeSpec{Base: value.NoType, ListItem: value.BuiltinDecimal})
-	for name, base := range map[string]value.TypeID{"string": value.BuiltinString, "list of decimal": list} {
-		_, err := builder.AdmitBound(base, value.FacetMinInclusive, "1")
-		if want := "ordered facets require an ordered atomic type"; !errors.Is(err, value.ErrFacet) || err.Error() != want {
-			t.Errorf("AdmitBound(%s) = %v, want ErrFacet %q", name, err, want)
-		}
-	}
-}
-
 func TestCompleteAcceptsOnlyLiteralsAdmittedAgainstItsBase(t *testing.T) {
 	t.Parallel()
 	decimal := value.BuiltinDecimal

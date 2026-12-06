@@ -1,7 +1,6 @@
 package valuebench
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 	"testing"
@@ -102,7 +101,7 @@ func BenchmarkEnumerationKindValidation(b *testing.B) {
 					b.SetBytes(int64(len(raw)))
 					for b.Loop() {
 						_, err := program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, benchScratch)
-						if (err != nil) != wantFacet || (wantFacet && !errors.Is(err, value.ErrFacet)) {
+						if (err != nil) != wantFacet || (wantFacet && !rejectedBy(err, enumerationRejection)) {
 							b.Fatalf("ValidateBytes(%q) error = %v, want facet=%t", raw, err, wantFacet)
 						}
 					}
@@ -170,13 +169,13 @@ func requireEnumerationKind(tb testing.TB, kind enumerationKind, program *value.
 			tb.Fatalf("%s n=%d: literal %q error = %v", kind.name, len(values), lexical, err)
 		}
 	}
-	if err := validate(auditEnumerationInput(values, "miss", "short")); !errors.Is(err, value.ErrFacet) {
-		tb.Fatalf("%s n=%d: miss error = %v, want ErrFacet", kind.name, len(values), err)
+	if err := validate(auditEnumerationInput(values, "miss", "short")); !rejectedBy(err, enumerationRejection) {
+		tb.Fatalf("%s n=%d: miss error = %v, want an enumeration rejection", kind.name, len(values), err)
 	}
 	padded := " " + values[0] + " "
 	if err := validate(padded); kind.collapse && err != nil {
 		tb.Fatalf("%s n=%d: padded %q error = %v, want match", kind.name, len(values), padded, err)
-	} else if !kind.collapse && !errors.Is(err, value.ErrFacet) {
-		tb.Fatalf("%s n=%d: padded %q error = %v, want ErrFacet", kind.name, len(values), padded, err)
+	} else if !kind.collapse && !rejectedBy(err, enumerationRejection) {
+		tb.Fatalf("%s n=%d: padded %q error = %v, want an enumeration rejection", kind.name, len(values), padded, err)
 	}
 }

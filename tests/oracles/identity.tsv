@@ -590,6 +590,30 @@ project/identity/duration-value-space/unique-union-of-list	schema	dotnet	schema-
 project/identity/duration-value-space/unique-union-of-list	schema	libxml2	schema-valid	
 project/identity/duration-value-space/unique-union-of-list	schema	xerces	schema-valid	
 project/identity/duration-value-space/unique-union-of-list	schema	xmlschema	schema-valid	
+project/identity/field-attribute-step-whitespace	distinct	dotnet	valid	
+project/identity/field-attribute-step-whitespace	distinct	libxml2	valid	
+project/identity/field-attribute-step-whitespace	distinct	xerces	valid	
+project/identity/field-attribute-step-whitespace	distinct	xmlschema	valid	
+project/identity/field-attribute-step-whitespace	duplicate-after-slash	dotnet	invalid	duplicate-after-slash.xml:1:40: There is a duplicate key sequence '1' for the 'afterSlash' key or unique identity constraint.
+project/identity/field-attribute-step-whitespace	duplicate-after-slash	libxml2	invalid	duplicate-after-slash.xml:1: element i: Schemas validity error : Element 'i': Duplicate key-sequence ['1'] in unique identity-constraint 'afterSlash'.
+project/identity/field-attribute-step-whitespace	duplicate-after-slash	xerces	invalid	duplicate-after-slash.xml:1:70: cvc-identity-constraint.4.1: Duplicate unique value [1] found for identity constraint "afterSlash" of element "r".
+project/identity/field-attribute-step-whitespace	duplicate-after-slash	xmlschema	invalid	line None: duplicated value ('1',) for XsdUnique(name='afterSlash') (path /r/i[2])
+project/identity/field-attribute-step-whitespace	duplicate-after-slash-and-at	dotnet	invalid	duplicate-after-slash-and-at.xml:1:40: There is a duplicate key sequence '1' for the 'afterSlashAndAt' key or unique identity constraint.
+project/identity/field-attribute-step-whitespace	duplicate-after-slash-and-at	libxml2	invalid	duplicate-after-slash-and-at.xml:1: element i: Schemas validity error : Element 'i': Duplicate key-sequence ['1'] in unique identity-constraint 'afterSlashAndAt'.
+project/identity/field-attribute-step-whitespace	duplicate-after-slash-and-at	xerces	invalid	duplicate-after-slash-and-at.xml:1:70: cvc-identity-constraint.4.1: Duplicate unique value [1] found for identity constraint "afterSlashAndAt" of element "r".
+project/identity/field-attribute-step-whitespace	duplicate-after-slash-and-at	xmlschema	invalid	line None: duplicated value ('1',) for XsdUnique(name='afterSlashAndAt') (path /r/i[2])
+project/identity/field-attribute-step-whitespace	duplicate-after-slash-axis	dotnet	invalid	duplicate-after-slash-axis.xml:1:40: There is a duplicate key sequence '1' for the 'afterSlashAxis' key or unique identity constraint.
+project/identity/field-attribute-step-whitespace	duplicate-after-slash-axis	libxml2	invalid	duplicate-after-slash-axis.xml:1: element i: Schemas validity error : Element 'i': Duplicate key-sequence ['1'] in unique identity-constraint 'afterSlashAxis'.
+project/identity/field-attribute-step-whitespace	duplicate-after-slash-axis	xerces	invalid	duplicate-after-slash-axis.xml:1:70: cvc-identity-constraint.4.1: Duplicate unique value [1] found for identity constraint "afterSlashAxis" of element "r".
+project/identity/field-attribute-step-whitespace	duplicate-after-slash-axis	xmlschema	invalid	line None: duplicated value ('1',) for XsdUnique(name='afterSlashAxis') (path /r/i[2])
+project/identity/field-attribute-step-whitespace	duplicate-around-slash	dotnet	invalid	duplicate-around-slash.xml:1:40: There is a duplicate key sequence '1' for the 'aroundSlash' key or unique identity constraint.
+project/identity/field-attribute-step-whitespace	duplicate-around-slash	libxml2	invalid	duplicate-around-slash.xml:1: element i: Schemas validity error : Element 'i': Duplicate key-sequence ['1'] in unique identity-constraint 'aroundSlash'.
+project/identity/field-attribute-step-whitespace	duplicate-around-slash	xerces	invalid	duplicate-around-slash.xml:1:70: cvc-identity-constraint.4.1: Duplicate unique value [1] found for identity constraint "aroundSlash" of element "r".
+project/identity/field-attribute-step-whitespace	duplicate-around-slash	xmlschema	invalid	line None: duplicated value ('1',) for XsdUnique(name='aroundSlash') (path /r/i[2])
+project/identity/field-attribute-step-whitespace	schema	dotnet	schema-valid	
+project/identity/field-attribute-step-whitespace	schema	libxml2	schema-valid	
+project/identity/field-attribute-step-whitespace	schema	xerces	schema-valid	
+project/identity/field-attribute-step-whitespace	schema	xmlschema	schema-valid	
 project/identity/field-explicit-axes	key-axis-attribute-absent	dotnet	invalid	key-axis-attribute-absent.xml:1:20: The identity constraint 'axisKey' validation has failed. Either a key is missing or the existing key has an empty node.
 project/identity/field-explicit-axes	key-axis-attribute-absent	libxml2	invalid	key-axis-attribute-absent.xml:1: element s: Schemas validity error : Element 's': Not all fields of key identity-constraint 'axisKey' evaluate to a node.
 project/identity/field-explicit-axes	key-axis-attribute-absent	xerces	invalid	key-axis-attribute-absent.xml:1:23: cvc-identity-constraint.4.2.1.a: Element "winKey" has no value for the key "axisKey".

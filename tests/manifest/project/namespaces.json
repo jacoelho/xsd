@@ -1782,6 +1782,159 @@
           "role": "instance"
         }
       ]
+    },
+    {
+      "id": "project/namespaces/expanded-name-membership",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/namespaces/expanded-name-membership/schema.xsd",
+        "description": "Element names match by namespace and local name: a declared local name in another namespace is a wildcard item or nothing, a namespace outside the wildcard list is rejected, a type name is not an element name, and an unqualified or differently cased namespace is another name.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-wildcard-namespace",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-assess-elt"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/namespaces/expanded-name-membership/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-wildcard-namespace",
+          "clause": "Wildcard allows Namespace Name in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "declared-and-wildcard",
+          "file": "corpus/project/namespaces/expanded-name-membership/declared-and-wildcard.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-wildcard-namespace",
+            "clause": "Wildcard allows Namespace Name in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "default-namespace",
+          "file": "corpus/project/namespaces/expanded-name-membership/default-namespace.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-wildcard-namespace",
+            "clause": "Wildcard allows Namespace Name in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "declared-name-other-namespace",
+          "file": "corpus/project/namespaces/expanded-name-membership/declared-name-other-namespace.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+            "clause": "Element Locally Valid (Complex Type) clause 2.4 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "namespace-outside-wildcard",
+          "file": "corpus/project/namespaces/expanded-name-membership/namespace-outside-wildcard.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-wildcard-namespace",
+            "clause": "Wildcard allows Namespace Name in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "target-namespace-outside-wildcard",
+          "file": "corpus/project/namespaces/expanded-name-membership/target-namespace-outside-wildcard.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-wildcard-namespace",
+            "clause": "Wildcard allows Namespace Name in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "namespace-case-differs",
+          "file": "corpus/project/namespaces/expanded-name-membership/namespace-case-differs.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-wildcard-namespace",
+            "clause": "Wildcard allows Namespace Name in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "unqualified-child",
+          "file": "corpus/project/namespaces/expanded-name-membership/unqualified-child.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-complex-type",
+            "clause": "Element Locally Valid (Complex Type) clause 2.4 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "type-name-as-root",
+          "file": "corpus/project/namespaces/expanded-name-membership/type-name-as-root.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-assess-elt",
+            "clause": "Schema-Validity Assessment (Element) clause 1.1.1 in XML Schema Part 1: the root needs a global element declaration with its expanded name"
+          }
+        },
+        {
+          "testName": "unqualified-root",
+          "file": "corpus/project/namespaces/expanded-name-membership/unqualified-root.xml",
+          "expected": "invalid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-assess-elt",
+            "clause": "Schema-Validity Assessment (Element) clause 1.1.1 in XML Schema Part 1: the root needs a global element declaration with its expanded name"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/namespaces/expanded-name-membership/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/namespaces/expanded-name-membership/declared-and-wildcard.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/expanded-name-membership/default-namespace.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/expanded-name-membership/declared-name-other-namespace.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/expanded-name-membership/namespace-outside-wildcard.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/expanded-name-membership/target-namespace-outside-wildcard.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/expanded-name-membership/namespace-case-differs.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/expanded-name-membership/unqualified-child.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/expanded-name-membership/type-name-as-root.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/namespaces/expanded-name-membership/unqualified-root.xml",
+          "role": "instance"
+        }
+      ]
     }
   ]
 }

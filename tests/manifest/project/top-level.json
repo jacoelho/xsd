@@ -16054,7 +16054,7 @@
       ]
     },
     {
-      "id": "project/architecture-pattern-linear-input-above-state-cap",
+      "id": "project/architecture-pattern-run-length-input-above-state-cap",
       "expectedSource": "project",
       "source": {
         "kind": "project",
@@ -16062,14 +16062,14 @@
         "specification": [
           "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-regex"
         ],
-        "description": "A linear pattern matches a value of 100,001 characters: input length is bounded by the documented text limits and the pattern work budget, not by the compiled state count.",
-        "sourceFile": "tests/corpus/project/datatypes/regex/architecture-pattern-linear-input-above-state-cap"
+        "description": "A run-length pattern matches a value of 100,001 characters: input length is bounded by the documented text limits and the pattern work budget, not by the compiled state count.",
+        "sourceFile": "tests/corpus/project/datatypes/regex/architecture-pattern-run-length-input-above-state-cap"
       },
       "schema": {
         "expected": "valid",
         "documents": [
           {
-            "file": "corpus/project/datatypes/regex/architecture-pattern-linear-input-above-state-cap/schema.xsd",
+            "file": "corpus/project/datatypes/regex/architecture-pattern-run-length-input-above-state-cap/schema.xsd",
             "role": "principal"
           }
         ],
@@ -16081,7 +16081,7 @@
       "instances": [
         {
           "testName": "runes-100001",
-          "file": "corpus/project/datatypes/regex/architecture-pattern-linear-input-above-state-cap/runes-100001.xml",
+          "file": "corpus/project/datatypes/regex/architecture-pattern-run-length-input-above-state-cap/runes-100001.xml",
           "expected": "valid",
           "rule": {
             "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#cvc-pattern-valid",
@@ -16091,11 +16091,11 @@
       ],
       "files": [
         {
-          "file": "corpus/project/datatypes/regex/architecture-pattern-linear-input-above-state-cap/schema.xsd",
+          "file": "corpus/project/datatypes/regex/architecture-pattern-run-length-input-above-state-cap/schema.xsd",
           "role": "principal"
         },
         {
-          "file": "corpus/project/datatypes/regex/architecture-pattern-linear-input-above-state-cap/runes-100001.xml",
+          "file": "corpus/project/datatypes/regex/architecture-pattern-run-length-input-above-state-cap/runes-100001.xml",
           "role": "instance"
         }
       ]
@@ -16109,7 +16109,7 @@
         "specification": [
           "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-regex"
         ],
-        "description": "A non-linear pattern with alternation under a star matches and rejects values through the NFA path.",
+        "description": "A pattern with alternation under a star, outside the run-length matcher, matches and rejects values through the NFA path.",
         "sourceFile": "tests/corpus/project/datatypes/regex/architecture-pattern-alternation-star"
       },
       "schema": {

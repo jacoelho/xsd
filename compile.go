@@ -5,15 +5,6 @@ import (
 	"github.com/jacoelho/xsd/internal/validate"
 )
 
-// Engine validates against one immutable compiled schema and is safe for concurrent use.
-// Instance location hints cannot add components to that schema.
-// Only Compile and CompileWithOptions create a usable Engine: a zero or nil
-// Engine fails every call with xsderrors.CodeValidationSession, after any
-// option error.
-type Engine struct {
-	pool *validate.SessionPool
-}
-
 // CompileOptions controls schema compilation resource limits.
 type CompileOptions struct {
 	// MaxSchemaDepth caps nested schema XML elements. Zero uses the default.
@@ -46,13 +37,14 @@ type CompileOptions struct {
 	// MaxSchemaInstantiatedNodes caps aggregate schema node occurrences across effective target contexts. Zero uses the default.
 	// See docs/RESOURCE_LIMITS.md#compilation.
 	MaxSchemaInstantiatedNodes int
-	// MaxSchemaNames caps interned schema names. Zero means no explicit limit.
+	// MaxSchemaNames caps interned schema names, including the 56 names of the built-in components.
+	// Zero means no explicit limit; a positive value below 56 is rejected with schema.option.
 	// See docs/RESOURCE_LIMITS.md#compilation.
 	MaxSchemaNames int
 	// MaxFiniteOccurs caps finite maxOccurs values. Zero uses the uint32 runtime cap.
 	// See docs/RESOURCE_LIMITS.md#compilation.
 	MaxFiniteOccurs uint64
-	// MaxContentModelStates caps compiled content-model DFA states. Zero uses the default.
+	// MaxContentModelStates caps the DFA states of a compiled content model and the configurations one state holds. Zero uses the default.
 	// See docs/RESOURCE_LIMITS.md#compilation.
 	MaxContentModelStates int
 	// MaxContentModelAnalysisSteps caps content-model traversal, determinization and ambiguity-analysis work. Zero uses the default.

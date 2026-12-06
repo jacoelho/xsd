@@ -1,7 +1,6 @@
 package valuebench
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -102,7 +101,7 @@ func BenchmarkEnumerationValueKindValidation(b *testing.B) {
 					b.ReportAllocs()
 					for b.Loop() {
 						_, err := program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, benchScratch)
-						if (err != nil) != wantFacet || (wantFacet && !errors.Is(err, value.ErrFacet)) {
+						if (err != nil) != wantFacet || (wantFacet && !rejectedBy(err, enumerationRejection)) {
 							b.Fatalf("ValidateBytes(%q) error = %v, want facet=%t", raw, err, wantFacet)
 						}
 					}

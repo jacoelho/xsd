@@ -18,9 +18,9 @@ func TestParseBooleanValue(t *testing.T) {
 		want        bool
 		wantMessage string
 	}{
-		{name: "true literal", value: "\ttrue\n", want: true},
+		{name: "true literal", value: "true", want: true},
 		{name: "one literal", value: "1", want: true},
-		{name: "false literal", value: "\rfalse "},
+		{name: "false literal", value: "false"},
 		{name: "zero literal", value: "0"},
 		{name: "invalid", value: "yes", wantMessage: "invalid boolean attribute \"mixed\""},
 	}
@@ -123,7 +123,7 @@ func TestSchemaDefaultsAreAdmittedAtTheRootTag(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			limits, err := NormalizeOptions(Options{})
+			limits, err := normalizeOptions(Options{})
 			if err != nil {
 				t.Fatal(err)
 			}

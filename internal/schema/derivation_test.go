@@ -113,21 +113,18 @@ func TestTypeDerivationRead(t *testing.T) {
 	if read.AnyTypeID() != 0 {
 		t.Fatalf("AnyTypeID() = %d, want 0", read.AnyTypeID())
 	}
-	if read.SimpleTypeCount() != 1 || read.ComplexTypeCount() != 1 {
-		t.Fatalf("counts = %d, %d; want 1, 1", read.SimpleTypeCount(), read.ComplexTypeCount())
+	if len(read.index.simpleIn) != 1 || len(read.index.complexIn) != 1 {
+		t.Fatalf("counts = %d, %d; want 1, 1", len(read.index.simpleIn), len(read.index.complexIn))
 	}
-	if !validTypeID(simpleRef(0), read.SimpleTypeCount(), read.ComplexTypeCount()) ||
-		!validTypeID(complexRef(0), read.SimpleTypeCount(), read.ComplexTypeCount()) ||
-		validTypeID(simpleRef(1), read.SimpleTypeCount(), read.ComplexTypeCount()) ||
-		validTypeID(complexRef(1), read.SimpleTypeCount(), read.ComplexTypeCount()) ||
-		validTypeID(TypeID{}, read.SimpleTypeCount(), read.ComplexTypeCount()) {
+	if !validTypeID(simpleRef(0), len(read.index.simpleIn), len(read.index.complexIn)) ||
+		!validTypeID(complexRef(0), len(read.index.simpleIn), len(read.index.complexIn)) ||
+		validTypeID(simpleRef(1), len(read.index.simpleIn), len(read.index.complexIn)) ||
+		validTypeID(complexRef(1), len(read.index.simpleIn), len(read.index.complexIn)) ||
+		validTypeID(TypeID{}, len(read.index.simpleIn), len(read.index.complexIn)) {
 		t.Fatal("type ID validation did not match published graph bounds")
 	}
 	if mask, valid := read.derivation(simpleRef(0), simpleRef(0)); !valid || mask != 0 {
 		t.Fatalf("published self derivation = %v, %v; want 0, true", mask, valid)
-	}
-	if mask, valid := read.derivation(simpleRef(1), simpleRef(0)); valid || mask != 0 {
-		t.Fatalf("missing published derivation = %v, %v; want 0, false", mask, valid)
 	}
 }
 
@@ -277,7 +274,7 @@ func TestTypeDerivationMaskFindsRestrictionOfALaterUnionMember(t *testing.T) {
 	}
 }
 
-func TestTypeDerivationIndexReportsCorruptTypeTablesAsBuildDefects(t *testing.T) {
+func TestTypeDerivationIndexReportsCorruptTypeTablesAsInternalInvariants(t *testing.T) {
 	t.Parallel()
 	type tables struct {
 		anyType complexTypeID
@@ -526,31 +523,6 @@ func (f derivationFixture) build() *schemaBuild {
 	}
 }
 
-func TestMarkSimpleTypeSeenTreatsAnIDBeyondTheSetAsUnmarkable(t *testing.T) {
-	for _, id := range []SimpleTypeID{64, 1 << 31, 1<<31 + 1, ^SimpleTypeID(0)} {
-		seen := make([]uint64, 1)
-		if markSimpleTypeSeen(seen, id) {
-			t.Errorf("markSimpleTypeSeen(%d) = true, want false for an ID beyond the set", id)
-		}
-		if seen[0] != 0 {
-			t.Errorf("markSimpleTypeSeen(%d) set %#x, want nothing", id, seen[0])
-		}
-	}
-}
-
-func TestMarkSimpleTypeSeenMarksAnIDOnce(t *testing.T) {
-	seen := make([]uint64, 2)
-	if !markSimpleTypeSeen(seen, 127) {
-		t.Fatal("first markSimpleTypeSeen(127) = false, want true")
-	}
-	if markSimpleTypeSeen(seen, 127) {
-		t.Fatal("second markSimpleTypeSeen(127) = true, want false")
-	}
-	if seen[0] != 0 || seen[1] != 1<<63 {
-		t.Fatalf("seen = %#x, want only bit 63 of word 1", seen)
-	}
-}
-
 // buildWithUncompletedSimpleType returns a build of restrictionFixtureTypes
 // that also declares a simple type its value builder never completed.
 func buildWithUncompletedSimpleType() (*schemaBuild, SimpleTypeID) {
@@ -560,7 +532,7 @@ func buildWithUncompletedSimpleType() (*schemaBuild, SimpleTypeID) {
 	return build, uncompleted
 }
 
-func TestSimpleTypeDerivationReportsATypeWithoutAValueDefinitionAsABuildDefect(t *testing.T) {
+func TestSimpleTypeDerivationReportsATypeWithoutAValueDefinitionAsAnInternalInvariant(t *testing.T) {
 	t.Parallel()
 
 	build, uncompleted := buildWithUncompletedSimpleType()
@@ -577,7 +549,7 @@ func TestSimpleTypeDerivationReportsATypeWithoutAValueDefinitionAsABuildDefect(t
 	}
 }
 
-func TestSimpleDerivationWalksReportATypeWithoutAValueDefinitionAsABuildDefect(t *testing.T) {
+func TestSimpleDerivationWalksReportATypeWithoutAValueDefinitionAsAnInternalInvariant(t *testing.T) {
 	t.Parallel()
 
 	walks := map[string]func(rt *schemaBuild, uncompleted SimpleTypeID) error{
@@ -590,7 +562,7 @@ func TestSimpleDerivationWalksReportATypeWithoutAValueDefinitionAsABuildDefect(t
 			return err
 		},
 		"union membership of a base without a value definition": func(rt *schemaBuild, uncompleted SimpleTypeID) error {
-			_, err := new(unionMemberWalk).reaches(rt, fixtureRoot, uncompleted, unboundedTypeDerivationWork)
+			_, err := unionMembership(rt, fixtureRoot, uncompleted, unboundedTypeDerivationWork)
 			return err
 		},
 		"union flattening of a member without a value definition": func(rt *schemaBuild, uncompleted SimpleTypeID) error {
@@ -609,11 +581,12 @@ func TestSimpleDerivationWalksReportATypeWithoutAValueDefinitionAsABuildDefect(t
 
 			build, uncompleted := buildWithUncompletedSimpleType()
 			if err := walk(build, uncompleted); !errors.Is(err, errSimpleDerivationNoValueType) {
-				t.Fatalf("walk error = %v, want a missing value definition build defect", err)
+				t.Fatalf("walk error = %v, want a missing value definition internal invariant", err)
 			}
 			build.SimpleTypes[uncompleted].Missing = true
-			if err := walk(build, uncompleted); errors.Is(err, errSimpleDerivationNoValueType) || isBuildDefect(err) {
-				t.Fatalf("walk error over a missing type = %v, want no build defect", err)
+			err := walk(build, uncompleted)
+			if diagnostic, ok := errors.AsType[*xsderrors.Error](err); ok && diagnostic.Code() == xsderrors.CodeInternalInvariant {
+				t.Fatalf("walk error over a missing type = %v, want no internal invariant", err)
 			}
 		})
 	}

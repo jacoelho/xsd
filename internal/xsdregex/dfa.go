@@ -77,14 +77,14 @@ const maxDFAEntries = 1 << 16
 // spent. A nil table with a nil error means the caller compiles another
 // matcher.
 //
-// An NFA of more than limits.dfaStates states gets no table and spends no
-// step. A started attempt is abandoned when the table would exceed
+// An NFA of more than limits.dfaStates states, or any NFA when
+// limits.dfaEntries exceeds maxDFAEntries, gets no table and spends no step. A started attempt is abandoned when the table would exceed
 // limits.dfaEntries entries or construction limits.dfaSteps steps, when
 // newClasses or alphabet.index refuses the pattern's sets, or when two rows
 // hash alike.
 //
-// A non-nil error is internal: the NFA compiler refuses root, or unrolled
-// undercounts its states.
+// A non-nil error is internal: the NFA compiler refuses root, unrolled
+// undercounts its states, or a closure walk reaches a counter head.
 func compileDFA(root *node, unrolled uint64, limits compileLimits) (*dfa, uint64, error) {
 	if unrolled > limits.dfaStates || limits.dfaEntries > maxDFAEntries {
 		return nil, 0, nil
@@ -95,7 +95,11 @@ func compileDFA(root *node, unrolled uint64, limits compileLimits) (*dfa, uint64
 		return nil, 0, err
 	}
 	b := dfaBuilder{states: c.states, budget: buildBudget{remaining: limits.dfaSteps}, entries: limits.dfaEntries}
-	return b.build(start), limits.dfaSteps - b.budget.remaining, nil
+	table := b.build(start)
+	if b.defect != nil {
+		return nil, 0, b.defect
+	}
+	return table, limits.dfaSteps - b.budget.remaining, nil
 }
 
 type dfaBuilder struct {
@@ -113,8 +117,10 @@ type dfaBuilder struct {
 	members     []uint32
 	table       []uint16
 	// seen marks the states one closure walk visited with its generation.
-	seen    []uint32
-	stack   []int
+	seen  []uint32
+	stack []int
+	// defect holds the internal error that stopped the build, if any.
+	defect  error
 	classes classes
 	budget  buildBudget
 	entries uint64
@@ -193,7 +199,7 @@ func (b *dfaBuilder) closure(dst []uint32, pc int) ([]uint32, bool) {
 	for len(b.stack) != 0 {
 		current := b.stack[len(b.stack)-1]
 		b.stack = b.stack[:len(b.stack)-1]
-		if current < 0 || current >= len(b.states) || !b.budget.spend(1) {
+		if !b.budget.spend(1) {
 			return nil, false
 		}
 		if b.seen[current] == b.mark {
@@ -201,6 +207,7 @@ func (b *dfaBuilder) closure(dst []uint32, pc int) ([]uint32, bool) {
 		}
 		b.seen[current] = b.mark
 		if !walkEpsilonState(b.states[current], current, &b.stack, &dst) {
+			b.defect = errCounterHeadInWalk
 			return nil, false
 		}
 	}

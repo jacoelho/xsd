@@ -2,7 +2,14 @@
 //
 // It parses normalized lexical text once into typed values, applies the
 // constraining facets of a sealed type program, and returns canonical and
-// document-identity projections. It has no schema, XML stream, or validation
-// session dependencies; callers provide namespace and notation resolution at
-// the boundary.
+// document-identity projections. A [Builder] defines simple types, admits
+// their facet literals and seals them into an immutable [Program], whose
+// Validate and ValidateBytes evaluate instance values under caller-supplied
+// work limits.
+//
+// It does not own XML character admission or tokenizing (internal/xmlstream),
+// whitespace and name classes (internal/lex), regular-expression syntax and
+// matching (internal/xsdregex), or schema documents and component references
+// (internal/schema). Callers provide namespace and notation resolution
+// through a [Resolver].
 package value

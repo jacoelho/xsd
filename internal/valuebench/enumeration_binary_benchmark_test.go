@@ -2,7 +2,6 @@ package valuebench
 
 import (
 	"encoding/base64"
-	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -29,7 +28,7 @@ func BenchmarkAuditStringEnumerationValidation(b *testing.B) {
 					b.SetBytes(int64(len(input)))
 					for b.Loop() {
 						_, err := program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, benchScratch)
-						if (err != nil) != wantFacet || (wantFacet && !errors.Is(err, value.ErrFacet)) {
+						if (err != nil) != wantFacet || (wantFacet && !rejectedBy(err, enumerationRejection)) {
 							b.Fatalf("ValidateBytes(%q) error = %v, want facet=%t", input, err, wantFacet)
 						}
 					}
@@ -64,7 +63,7 @@ func BenchmarkAuditBase64EnumerationValidation(b *testing.B) {
 								} else {
 									_, err = program.Validate(id, input, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, benchScratch)
 								}
-								if (err != nil) != wantFacet || (wantFacet && !errors.Is(err, value.ErrFacet)) {
+								if (err != nil) != wantFacet || (wantFacet && !rejectedBy(err, enumerationRejection)) {
 									b.Fatalf("validation(%q) error = %v, want facet=%t", input, err, wantFacet)
 								}
 							}

@@ -19,11 +19,12 @@ func TestSubstitutionMembershipDiagnosticMapsRejectedEdges(t *testing.T) {
 	rt := substitutionMembershipFixture{
 		complex: map[complexTypeID]complexTypeDerivation{
 			0: {},
-			1: {Base: complexRef(0), Kind: derivationKindExtension},
-			2: {},
+			1: {Base: complexRef(0), Kind: derivationKindRestriction},
+			2: {Base: complexRef(1), Kind: derivationKindExtension},
+			3: {Base: complexRef(0), Kind: derivationKindRestriction},
 		},
 	}
-	head := elementDecl{Type: complexRef(0)}
+	head := elementDecl{Type: complexRef(1)}
 
 	tests := []struct {
 		name    string
@@ -35,7 +36,7 @@ func TestSubstitutionMembershipDiagnosticMapsRejectedEdges(t *testing.T) {
 		{
 			name:    "not derived",
 			head:    head,
-			member:  elementDecl{Type: complexRef(2)},
+			member:  elementDecl{Type: complexRef(3)},
 			message: "substitution group member m type memberType is not derived from head h type headType",
 			cause:   errSubstitutionMemberTypeNotDerived,
 		},
@@ -46,7 +47,7 @@ func TestSubstitutionMembershipDiagnosticMapsRejectedEdges(t *testing.T) {
 				h.Final = DerivationExtension
 				return h
 			}(),
-			member:  elementDecl{Type: complexRef(1)},
+			member:  elementDecl{Type: complexRef(2)},
 			message: "substitution group member type uses excluded derivation",
 			cause:   errSubstitutionMemberTypeExcludedDerivation,
 		},
@@ -55,7 +56,7 @@ func TestSubstitutionMembershipDiagnosticMapsRejectedEdges(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			_, edgeErr := validateSubstitutionEdge(rt.build(), []elementDecl{tt.head, tt.member}, 1, 0, new(unionMemberWalk), unboundedTypeDerivationWork)
+			_, edgeErr := validateSubstitutionEdge(rt.build(), []elementDecl{tt.head, tt.member}, 1, 0, unboundedTypeDerivationWork)
 			membership, ok := errors.AsType[substitutionMembershipError](edgeErr)
 			if !errors.Is(edgeErr, tt.cause) || !ok || !errors.Is(membership.Cause, tt.cause) || membership.Member != 1 || membership.Head != 0 {
 				t.Fatalf("edge error = %#v, want %v for member1/head0", edgeErr, tt.cause)

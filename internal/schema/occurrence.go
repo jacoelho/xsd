@@ -6,16 +6,11 @@ import (
 	"strings"
 
 	"github.com/jacoelho/xsd/internal/diagnostictext"
-	"github.com/jacoelho/xsd/internal/lex"
 	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-const (
-	// maxUint32Text is the decimal text form of math.MaxUint32.
-	maxUint32Text              = "4294967295"
-	occurrenceUnboundedLexical = "unbounded"
-)
+const occurrenceUnboundedLexical = "unbounded"
 
 // occurrenceScope is what the parent of a particle adds to the occurrence
 // range of that particle's start tag (cos-all-limited).
@@ -183,15 +178,19 @@ func (a *occurrenceAdmission) complete() (occurrence, error) {
 	if maximum.unbounded {
 		return occurrence{Min: uint32(minimum.value), Unbounded: true}, nil // #nosec G115 -- checked against the uint32 cap above.
 	}
-	if maxOccursLimitExceeded(maximum.count.value, a.limit) {
-		return occurrence{}, xsderrors.New(xsderrors.CodeSchemaLimit, maxOccursLimitMessage(a.limit), nil)
+	if limit, configured := maxOccursCap(a.limit); maximum.count.value > limit {
+		message := "maxOccurs exceeds uint32 limit"
+		if configured {
+			message = "maxOccurs exceeds " + optionMaxFiniteOccurs + "=" + strconv.FormatUint(limit, 10)
+		}
+		return occurrence{}, xsderrors.New(xsderrors.CodeSchemaLimit, message, nil)
 	}
 	return occurrence{Min: uint32(minimum.value), Max: uint32(maximum.count.value)}, nil // #nosec G115 -- checked against the uint32 caps above.
 }
 
 // parseMinOccursLexical parses the lexical form of minOccurs.
 func parseMinOccursLexical(value string) (occurrenceCount, error) {
-	count, err := parseOccurrenceCount(lex.TrimXMLWhitespaceString(value))
+	count, err := parseOccurrenceCount(value)
 	if err != nil {
 		return occurrenceCount{}, xsderrors.New(xsderrors.CodeSchemaOccurrence, "invalid minOccurs "+diagnostictext.Quote(value), nil)
 	}
@@ -201,16 +200,16 @@ func parseMinOccursLexical(value string) (occurrenceCount, error) {
 // occurrenceCount is a finite occurrence count as written. value is exact
 // through uint32; above it value only signals the overflow
 // (parseSchemaNonNegativeInteger) and less compares the decimal digits of
-// text, the count's trimmed lexical form, so counts of any magnitude compare
+// text, the count's lexical form, so counts of any magnitude compare
 // exactly.
 type occurrenceCount struct {
 	text  string
 	value uint64
 }
 
-func parseOccurrenceCount(trimmed string) (occurrenceCount, error) {
-	value, err := parseSchemaNonNegativeInteger(trimmed)
-	return occurrenceCount{text: trimmed, value: value}, err
+func parseOccurrenceCount(lexical string) (occurrenceCount, error) {
+	value, err := parseSchemaNonNegativeInteger(lexical)
+	return occurrenceCount{text: lexical, value: value}, err
 }
 
 // less reports whether c is a smaller count than d.
@@ -241,11 +240,10 @@ type maxOccursValue struct {
 
 // parseMaxOccursLexical parses the lexical form of maxOccurs.
 func parseMaxOccursLexical(value string) (maxOccursValue, error) {
-	trimmed := lex.TrimXMLWhitespaceString(value)
-	if trimmed == occurrenceUnboundedLexical {
+	if value == occurrenceUnboundedLexical {
 		return maxOccursValue{unbounded: true}, nil
 	}
-	count, err := parseOccurrenceCount(trimmed)
+	count, err := parseOccurrenceCount(value)
 	if err != nil {
 		return maxOccursValue{}, xsderrors.New(xsderrors.CodeSchemaOccurrence, "invalid maxOccurs "+diagnostictext.Quote(value), nil)
 	}
@@ -264,17 +262,12 @@ func allGroupMaxAdmitted(maximum maxOccursValue) bool {
 	return !maximum.unbounded && maximum.count.value == 1
 }
 
-func maxOccursLimitExceeded(number, limit uint64) bool {
-	limitCap := maxUint32Value
-	if limit != 0 && limit < limitCap {
-		limitCap = limit
-	}
-	return number > limitCap
-}
-
-func maxOccursLimitMessage(limit uint64) string {
+// maxOccursCap returns the largest finite maxOccurs that limit, a
+// MaxFiniteOccurs value, admits: limit when it is set and below the uint32
+// cap, which configured then reports, and the uint32 cap otherwise.
+func maxOccursCap(limit uint64) (maximum uint64, configured bool) {
 	if limit != 0 && limit < maxUint32Value {
-		return "maxOccurs exceeds " + optionMaxFiniteOccurs + "=" + strconv.FormatUint(limit, 10)
+		return limit, true
 	}
-	return "maxOccurs exceeds uint32 limit"
+	return maxUint32Value, false
 }

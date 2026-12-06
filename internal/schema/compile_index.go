@@ -2,6 +2,7 @@ package schema
 
 import (
 	"github.com/jacoelho/xsd/internal/vocab"
+	"github.com/jacoelho/xsd/xsderrors"
 )
 
 // index scans each plan document once per effective-namespace context, so a
@@ -33,17 +34,17 @@ func (c *compiler) indexSchemaDocument(ctx *schemaSetDocument) error {
 
 func (c *compiler) indexTopLevelSchemaDeclaration(ctx *schemaSetDocument, name lexicalAttribute, child *schemaNode) error {
 	// Top-level shape and declaration attributes were validated before the
-	// immutable source node was published. Indexing only performs notation's
-	// compiler-owned child check and registers the admitted declaration.
+	// immutable source node was published, so indexing only registers the
+	// declaration.
+	if !name.Present {
+		return withSchemaCompileLocation(child, xsderrors.InternalInvariant("top-level schema component has no name", nil))
+	}
 	if child.local == vocab.XSDElemNotation {
 		return c.indexNotation(ctx, child, name.Value)
 	}
-	if !name.Present {
-		return nil
-	}
 	q, err := c.rt.internQName(ctx.effectiveTargetNS, name.Value)
 	if err != nil {
-		return err
+		return withSchemaCompileLocation(child, err)
 	}
 	return c.indexNamedTopLevelSchemaChild(child, q, schemaComponent{ctx: ctx, node: child})
 }
@@ -63,7 +64,7 @@ func (c *compiler) indexNamedTopLevelSchemaChild(child *schemaNode, q QName, com
 	case vocab.XSDElemAttributeGroup:
 		return withSchemaCompileLocation(child, addSchemaComponent(&c.rt.Names, c.attributeGroupComponents, q, component))
 	}
-	return nil
+	return withSchemaCompileLocation(child, xsderrors.InternalInvariant("named top-level schema component has no symbol space", nil))
 }
 
 // indexType runs before any declaration is compiled, so a name GlobalTypes
@@ -71,7 +72,7 @@ func (c *compiler) indexNamedTopLevelSchemaChild(child *schemaNode, q QName, com
 func (c *compiler) indexType(child *schemaNode, q QName, component schemaComponent, dst map[QName]schemaComponent) error {
 	if _, builtin := c.rt.GlobalTypes[q]; builtin {
 		if _, exists := c.builtinRedeclarations[q]; exists {
-			return withSchemaCompileLocation(child, schemaTypeNameConflictError(c.rt.formatName(q)))
+			return withSchemaCompileLocation(child, schemaTypeNameConflictError(c.rt.Names.Format(q)))
 		}
 		if c.builtinRedeclarations == nil {
 			c.builtinRedeclarations = make(map[QName]schemaComponent)
@@ -83,17 +84,13 @@ func (c *compiler) indexType(child *schemaNode, q QName, component schemaCompone
 		return withSchemaCompileLocation(child, addSchemaComponent(&c.rt.Names, dst, q, component))
 	}
 	if c.typeQNameKnown(q) {
-		return withSchemaCompileLocation(child, schemaTypeNameConflictError(c.rt.formatName(q)))
+		return withSchemaCompileLocation(child, schemaTypeNameConflictError(c.rt.Names.Format(q)))
 	}
 	return withSchemaCompileLocation(child, addSchemaComponent(&c.rt.Names, dst, q, component))
 }
 
 func (c *compiler) typeQNameKnown(q QName) bool {
 	return c.simpleTypeQNameKnown(q) || c.complexTypeQNameKnown(q)
-}
-
-func (c *compiler) typeQNameMayBeUnavailable(q QName) bool {
-	return c.rt.Names.Namespace(q.namespace) != vocab.XSDNamespaceURI
 }
 
 func (c *compiler) simpleTypeQNameKnown(q QName) bool {
@@ -122,7 +119,7 @@ func (c *compiler) indexModelGroup(child *schemaNode, q QName, component schemaC
 func (c *compiler) indexNotation(ctx *schemaSetDocument, n *schemaNode, name string) error {
 	q, err := c.rt.internQName(ctx.effectiveTargetNS, name)
 	if err != nil {
-		return err
+		return withSchemaCompileLocation(n, err)
 	}
 	return withSchemaCompileLocation(n, addNotation(&c.rt.Names, c.rt.Notations, q))
 }

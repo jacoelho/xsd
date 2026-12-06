@@ -74,10 +74,10 @@ func TestComplexTypeContentHelpers(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			if got := tt.ct.Mixed(); got != tt.mixed {
+			if got := tt.ct.ContentKind.Mixed(); got != tt.mixed {
 				t.Fatalf("Mixed() = %v, want %v", got, tt.mixed)
 			}
-			if got := tt.ct.SimpleContent(); got != tt.simpleContent {
+			if got := tt.ct.ContentKind.Simple(); got != tt.simpleContent {
 				t.Fatalf("SimpleContent() = %v, want %v", got, tt.simpleContent)
 			}
 		})
@@ -183,7 +183,7 @@ func TestValidateComplexTypeRuntime(t *testing.T) {
 			id:   1,
 			ct: func() complexTypeMetadata {
 				ct := valid
-				ct.Block = DerivationSubstitution
+				ct.Block = derivationSubstitution
 				return ct
 			}(),
 			wantErr: "complex type block mask contains invalid derivation",
@@ -193,7 +193,7 @@ func TestValidateComplexTypeRuntime(t *testing.T) {
 			id:   1,
 			ct: func() complexTypeMetadata {
 				ct := valid
-				ct.Final = DerivationList
+				ct.Final = derivationList
 				return ct
 			}(),
 			wantErr: "complex type final mask contains invalid derivation",
@@ -344,75 +344,6 @@ func TestValidateComplexTypeRuntime(t *testing.T) {
 	}
 }
 
-func TestValidateComplexTypeGraph(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name    string
-		wantErr string
-		types   []complexTypeMetadata
-	}{
-		{
-			name: "valid forward backward and shared bases",
-			types: []complexTypeMetadata{
-				{Base: complexRef(2)},
-				{Base: simpleRef(0)},
-				{},
-				{Base: complexRef(2)},
-				{Base: complexRef(0)},
-			},
-		},
-		{
-			name:    "invalid base",
-			types:   []complexTypeMetadata{{Base: complexRef(1)}},
-			wantErr: "complex type graph references invalid base",
-		},
-		{
-			name:    "self cycle",
-			types:   []complexTypeMetadata{{Base: complexRef(0)}},
-			wantErr: "complex type graph contains cycle",
-		},
-		{
-			name: "multi-node cycle",
-			types: []complexTypeMetadata{
-				{Base: complexRef(1)},
-				{Base: complexRef(0)},
-			},
-			wantErr: "complex type graph contains cycle",
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			err := validateComplexTypeGraph(tt.types)
-			if tt.wantErr == "" {
-				if err != nil {
-					t.Fatalf("validateComplexTypeGraph() error = %v", err)
-				}
-				return
-			}
-			if err == nil || err.Error() != tt.wantErr {
-				t.Fatalf("validateComplexTypeGraph() error = %v, want %q", err, tt.wantErr)
-			}
-		})
-	}
-}
-
-func TestValidateComplexTypeGraphHandlesDeepForwardChain(t *testing.T) {
-	t.Parallel()
-
-	const depth = 10_000
-	types := make([]complexTypeMetadata, depth)
-	for i := range depth - 1 {
-		types[i].Base = complexRef(complexTypeID(i + 1))
-	}
-	types[depth-1].Base = simpleRef(0)
-	if err := validateComplexTypeGraph(types); err != nil {
-		t.Fatalf("validateComplexTypeGraph() error = %v", err)
-	}
-}
-
 func TestComplexTypeDerivationBaseID(t *testing.T) {
 	t.Parallel()
 
@@ -469,77 +400,6 @@ func TestComplexTypeDerivationBaseID(t *testing.T) {
 				t.Fatalf("ComplexTypeDerivationBaseID() error = %v, want %q", err, tt.wantErr)
 			}
 		})
-	}
-}
-
-func TestValidateComplexTypeFinalAllows(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name       string
-		wantErr    string
-		final      DerivationMask
-		derivation DerivationMask
-	}{
-		{
-			name:       "extension allowed",
-			derivation: DerivationExtension,
-		},
-		{
-			name:       "restriction allowed",
-			derivation: DerivationRestriction,
-		},
-		{
-			name:       "extension blocked",
-			final:      DerivationExtension,
-			derivation: DerivationExtension,
-			wantErr:    "complex type extension is blocked by base final",
-		},
-		{
-			name:       "restriction blocked",
-			final:      DerivationRestriction,
-			derivation: DerivationRestriction,
-			wantErr:    "complex type restriction is blocked by base final",
-		},
-		{
-			name:       "invalid final mask",
-			final:      DerivationList,
-			derivation: DerivationExtension,
-			wantErr:    "complex type final mask contains invalid derivation",
-		},
-		{
-			name:       "invalid derivation",
-			derivation: DerivationList,
-			wantErr:    "complex type final derivation is invalid",
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			err := validateComplexTypeFinalAllows(tt.final, tt.derivation)
-			if tt.wantErr == "" {
-				if err != nil {
-					t.Fatalf("ValidateComplexTypeFinalAllows() error = %v", err)
-				}
-				return
-			}
-			if err == nil || err.Error() != tt.wantErr {
-				t.Fatalf("ValidateComplexTypeFinalAllows() error = %v, want %q", err, tt.wantErr)
-			}
-		})
-	}
-}
-
-func TestValidateSimpleBaseComplexExtensionFinalAllows(t *testing.T) {
-	t.Parallel()
-
-	if err := validateSimpleBaseComplexExtensionFinalAllows(0); err != nil {
-		t.Fatalf("ValidateSimpleBaseComplexExtensionFinalAllows() error = %v", err)
-	}
-	err := validateSimpleBaseComplexExtensionFinalAllows(DerivationExtension)
-	if err == nil || err.Error() != "complex type extension is blocked by simple base final" {
-		t.Fatalf("ValidateSimpleBaseComplexExtensionFinalAllows() error = %v, want blocked extension", err)
 	}
 }
 
@@ -653,171 +513,6 @@ func TestSimpleContentDerivationBaseAllowed(t *testing.T) {
 			}
 			if got != tt.want {
 				t.Fatalf("SimpleContentDerivationBaseAllowed() = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestComplexContentMixedDerivationBaseAllowed(t *testing.T) {
-	t.Parallel()
-
-	const (
-		emptyID contentModelID = iota
-		seqID
-	)
-	tests := []struct {
-		name       string
-		base       complexTypeMetadata
-		derivation derivationKind
-		want       bool
-	}{
-		{
-			name: "mixed base",
-			base: complexTypeMetadata{
-				Content:     seqID,
-				ContentKind: contentMixed,
-			},
-			derivation: derivationKindRestriction,
-			want:       true,
-		},
-		{
-			name: "simple base restriction",
-			base: complexTypeMetadata{
-				Content:     emptyID,
-				TextType:    0,
-				ContentKind: contentSimple,
-			},
-			derivation: derivationKindRestriction,
-			want:       false,
-		},
-		{
-			name: "true empty extension",
-			base: complexTypeMetadata{
-				Content:     emptyID,
-				ContentKind: contentEmpty,
-			},
-			derivation: derivationKindExtension,
-			want:       true,
-		},
-		{
-			name: "normalized element-only extension",
-			base: complexTypeMetadata{
-				Content:     emptyID,
-				ContentKind: contentElementOnly,
-			},
-			derivation: derivationKindExtension,
-		},
-		{
-			name: "empty element-only restriction",
-			base: complexTypeMetadata{
-				Content:     emptyID,
-				ContentKind: contentElementOnly,
-			},
-			derivation: derivationKindRestriction,
-		},
-		{
-			name: "non-empty element-only extension",
-			base: complexTypeMetadata{
-				Content:     seqID,
-				ContentKind: contentElementOnly,
-			},
-			derivation: derivationKindExtension,
-		},
-		{
-			name: "simple base without mixed",
-			base: complexTypeMetadata{
-				Content:     emptyID,
-				TextType:    0,
-				ContentKind: contentSimple,
-			},
-			derivation: derivationKindExtension,
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			if got := complexContentMixedDerivationBaseAllowed(tt.base, tt.derivation); got != tt.want {
-				t.Fatalf("ComplexContentMixedDerivationBaseAllowed() = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestValidateComplexContentMixedDerivationBase(t *testing.T) {
-	t.Parallel()
-
-	const (
-		emptyID contentModelID = iota
-		seqID
-	)
-	tests := []struct {
-		name       string
-		wantErr    string
-		base       complexTypeMetadata
-		derivation derivationKind
-		content    complexContentVariety
-	}{
-		{
-			name: "not mixed",
-			base: complexTypeMetadata{
-				Content:     seqID,
-				ContentKind: contentElementOnly,
-			},
-			derivation: derivationKindRestriction,
-			content:    contentElementOnly,
-		},
-		{
-			name: "mixed base",
-			base: complexTypeMetadata{
-				Content:     seqID,
-				ContentKind: contentMixed,
-			},
-			derivation: derivationKindRestriction,
-			content:    contentMixed,
-		},
-		{
-			name: "true empty extension",
-			base: complexTypeMetadata{
-				Content:     emptyID,
-				ContentKind: contentEmpty,
-			},
-			derivation: derivationKindExtension,
-			content:    contentMixed,
-		},
-		{
-			name: "non-empty element-only extension",
-			base: complexTypeMetadata{
-				Content:     seqID,
-				ContentKind: contentElementOnly,
-			},
-			derivation: derivationKindExtension,
-			content:    contentMixed,
-			wantErr:    "complexContent mixed derivation requires mixed base",
-		},
-		{
-			name: "empty element-only restriction",
-			base: complexTypeMetadata{
-				Content:     emptyID,
-				ContentKind: contentElementOnly,
-			},
-			derivation: derivationKindRestriction,
-			content:    contentMixed,
-			wantErr:    "complexContent mixed derivation requires mixed base",
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			err := validateComplexContentMixedDerivationBase(tt.base, tt.derivation, tt.content)
-			if tt.wantErr == "" {
-				if err != nil {
-					t.Fatalf("ValidateComplexContentMixedDerivationBase() error = %v", err)
-				}
-				return
-			}
-			if err == nil || err.Error() != tt.wantErr {
-				t.Fatalf("ValidateComplexContentMixedDerivationBase() error = %v, want %q", err, tt.wantErr)
 			}
 		})
 	}

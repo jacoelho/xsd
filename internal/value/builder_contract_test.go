@@ -108,8 +108,8 @@ func TestBuilderFailedCompleteExposesNoMetadataAndMayBeRetried(t *testing.T) {
 		Base: value.BuiltinQName, ListItem: value.NoType,
 		Facets: value.FacetSpec{Enumeration: []value.EnumerationLiteral{item}, Fixed: value.FacetEnumeration},
 	}
-	if err = builder.Complete(id, spec); !errors.Is(err, value.ErrFacet) {
-		t.Fatalf("Complete() with a fixed enumeration = %v, want ErrFacet", err)
+	if err = builder.Complete(id, spec); !errors.Is(err, value.ErrMetadata) {
+		t.Fatalf("Complete() with a fixed enumeration = %v, want ErrMetadata", err)
 	}
 	if got, available := builder.InputRequirements(id); available || got != (value.InputRequirements{}) {
 		t.Fatalf("failed InputRequirements() = %#v, %t, want zero, false", got, available)
@@ -152,5 +152,97 @@ func TestBuilderCompleteRejectsANilPatternBeforeChargingStorage(t *testing.T) {
 	}
 	if err = builder.Complete(id, value.TypeSpec{Base: text, ListItem: value.NoType}); err != nil {
 		t.Fatalf("Complete() without facets after the rejection = %v, want nil", err)
+	}
+}
+
+func TestBuilderMaxDepthBoundsDependencyDepthAtComplete(t *testing.T) {
+	limits := value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}
+	unionOf := func(t *testing.T, b *value.Builder, member value.TypeID) (value.TypeID, error) {
+		t.Helper()
+		id, err := b.Reserve()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id, value.CompleteText(b, id, value.TypeText{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{member}})
+	}
+	for _, test := range []struct {
+		name     string
+		maxDepth uint16
+		outer    error
+	}{
+		{name: "a union of a user union reaches depth one", maxDepth: 1, outer: value.ErrDepthLimit},
+		{name: "a union of a user union is below depth two", maxDepth: 2},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			b := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxDepth: test.maxDepth})
+			inner, err := unionOf(t, b, value.BuiltinString)
+			if err != nil {
+				t.Fatalf("Complete() of a union of xs:string = %v, want nil", err)
+			}
+			outer, err := unionOf(t, b, inner)
+			if !errors.Is(err, test.outer) {
+				t.Fatalf("Complete() of a union of that union = %v, want %v", err, test.outer)
+			}
+			valid := []value.TypeID{inner}
+			if test.outer == nil {
+				valid = append(valid, outer)
+			} else if err = value.CompleteText(b, outer, value.TypeText{Base: value.BuiltinString, ListItem: value.NoType}); err != nil {
+				t.Fatal(err)
+			}
+			p, err := value.SealAll(b)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, id := range valid {
+				if _, err := p.Validate(id, "x", value.Resolver{}, 0, limits, new(value.Scratch)); err != nil {
+					t.Fatalf("Validate(%d, %q) = %v, want nil", id, "x", err)
+				}
+				if _, err := p.ValidateBytes(id, []byte("x"), value.Resolver{}, 0, limits, new(value.Scratch)); err != nil {
+					t.Fatalf("ValidateBytes(%d, %q) = %v, want nil", id, "x", err)
+				}
+			}
+		})
+	}
+}
+
+func TestIncrementalBuilderValidatesCompletedTypesBeforeSeal(t *testing.T) {
+	b := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
+	base, err := b.Reserve()
+	if err != nil {
+		t.Fatal(err)
+	}
+	derived, err := b.Reserve()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = value.CompleteText(b, derived, value.TypeText{
+		Facets: value.FacetText{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}},
+		Base:   base, ListItem: value.NoType,
+	}); !errors.Is(err, value.ErrMetadata) {
+		t.Fatalf("Complete before base = %v, want ErrMetadata", err)
+	}
+	if err = value.CompleteText(b, base, value.TypeText{
+		Base: value.BuiltinDecimal, ListItem: value.NoType,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = b.Validate(base, "2", value.Resolver{}, value.NeedCanonical); err != nil {
+		t.Fatalf("Validate completed base = %v", err)
+	}
+	if err = value.CompleteText(b, derived, value.TypeText{
+		Facets: value.FacetText{Whitespace: value.WhitespaceFacet{Mode: value.WhitespaceCollapse, Present: true}},
+		Base:   base, ListItem: value.NoType,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = b.Validate(derived, "2", value.Resolver{}, 0); err != nil {
+		t.Fatalf("Validate completed derived = %v", err)
+	}
+	p, err := value.SealAll(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = p.Validate(derived, "2", value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch)); err != nil {
+		t.Fatalf("Validate sealed derived = %v", err)
 	}
 }

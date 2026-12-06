@@ -145,7 +145,7 @@ func declaredFuzzTargets(t *testing.T, root string) []fuzzTarget {
 		for _, decl := range file.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
 			if ok && fn.Recv == nil && strings.HasPrefix(fn.Name.Name, "Fuzz") && isTestFunctionName(fn.Name.Name) {
-				declared = append(declared, fuzzTarget{pkg: "./" + filepath.ToSlash(dir), name: fn.Name.Name})
+				declared = append(declared, fuzzTarget{pkg: "./" + dir, name: fn.Name.Name})
 			}
 		}
 		return nil

@@ -5,15 +5,15 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
 // compileSubstitutions runs after every type and substitution affiliation is
 // complete. It finalizes element value constraints and effective substitution
 // types on a copy of the elements and installs them with the bounded transitive
-// substitution table together, so a failure leaves the build unchanged. That
-// table is the only substitution lookup the published schema retains.
+// substitution table together, so a failure leaves the element and
+// substitution tables unchanged. That table is the only substitution lookup the
+// published schema retains.
 func (c *compiler) compileSubstitutions() error {
 	compilation := newSubstitutionCompilation(c)
 	if err := compilation.linkAffiliations(); err != nil {
@@ -26,7 +26,7 @@ func (c *compiler) compileSubstitutions() error {
 	if err := compilation.finalizeElementConstraints(); err != nil {
 		return err
 	}
-	table, err := buildSubstitutionTable(&c.rt, &c.rt.Names, compilation.elements, c.rt.GlobalElements, c.limits.MaxSubstitutionClosureEntries, c.rt.spendTypeDerivationWork)
+	table, err := buildSubstitutionTable(&c.rt, &c.rt.Names, compilation.elements, c.rt.GlobalElements, c.limits.MaxSubstitutionClosureEntries, c.rt.typeWork.spend)
 	if err != nil {
 		return c.substitutionTableError(err, compilation.elements)
 	}
@@ -76,7 +76,7 @@ func (s *substitutionCompilation) linkAffiliation(memberQName QName) error {
 	if !ok || !validElementID(member, len(s.elements)) {
 		return xsderrors.InternalInvariant("substitution member was not compiled", nil)
 	}
-	s.inheritsType[member] = elementUsesSubstitutionType(raw.sourceNode(), source)
+	s.inheritsType[member] = elementTypeDefinitionOf(raw.sourceNode(), source).absent()
 	headQName, err := s.compiler.referenceQName(raw.ctx, raw.sourceNode(), source.SubstitutionGroup.Name)
 	if err != nil {
 		return err
@@ -116,10 +116,12 @@ func (s *substitutionCompilation) propagateInheritedTypes() {
 func (s *substitutionCompilation) rejectCycles() error {
 	for _, memberQName := range s.elementNames {
 		member, ok := s.compiler.rt.GlobalElements[memberQName]
-		if !ok || s.indegree[member] == 0 {
-			continue
+		if !ok {
+			return xsderrors.InternalInvariant("global element was not compiled", nil)
 		}
-		return s.cycleError(member)
+		if s.indegree[member] != 0 {
+			return s.cycleError(member)
+		}
 	}
 	return nil
 }
@@ -130,7 +132,7 @@ func (s *substitutionCompilation) cycleError(member ElementID) error {
 		return err
 	}
 	name := s.elements[cycle].Name
-	return s.compiler.atGlobalElement(name, xsderrors.New(xsderrors.CodeSchemaReference, "cyclic substitution group "+s.compiler.rt.formatName(name), nil))
+	return s.compiler.atGlobalElement(name, xsderrors.New(xsderrors.CodeSchemaReference, "cyclic substitution group "+s.compiler.rt.Names.Format(name), nil))
 }
 
 // atGlobalElement locates diagnostic at the declaration of the global element
@@ -139,7 +141,7 @@ func (s *substitutionCompilation) cycleError(member ElementID) error {
 func (c *compiler) atGlobalElement(name QName, diagnostic error) error {
 	raw, exists := c.elementComponents[name]
 	if !exists {
-		return xsderrors.InternalInvariant("substitution group element "+c.rt.formatName(name)+" has no global declaration", nil)
+		return xsderrors.InternalInvariant("substitution group element "+c.rt.Names.Format(name)+" has no global declaration", nil)
 	}
 	return withSchemaCompileLocation(raw.sourceNode(), diagnostic)
 }
@@ -162,7 +164,7 @@ func (s *substitutionCompilation) finalizeElementConstraint(pending pendingEleme
 		return xsderrors.InternalInvariant("pending element constraint targets finalized declaration", nil)
 	}
 	decl.ValueConstraint = pending.constraint
-	if err := s.compiler.validateElementValueConstraints(&decl, pending.node, s.compiler.rt.simpleTypeUnavailable); err != nil {
+	if err := s.compiler.validateElementValueConstraints(&decl, pending.node); err != nil {
 		return withSchemaCompileLocation(pending.node, err)
 	}
 	s.elements[pending.element] = decl
@@ -177,7 +179,7 @@ func (c *compiler) substitutionTableError(err error, elements []elementDecl) err
 		validElementID(membership.Member, len(elements)) && validElementID(membership.Head, len(elements)) {
 		return c.substitutionMembershipError(membership, elements[membership.Member], elements[membership.Head])
 	}
-	if diagnostic, ok := errors.AsType[*xsderrors.Error](err); ok && diagnostic != nil {
+	if _, ok := errors.AsType[*xsderrors.Error](err); ok {
 		return err
 	}
 	return xsderrors.InternalInvariant("", err)
@@ -195,9 +197,9 @@ func (c *compiler) substitutionMembershipError(membership substitutionMembership
 		return err
 	}
 	diagnostic := substitutionMembershipDiagnostic(membership.Cause, substitutionMembershipLabels{
-		MemberName: c.rt.formatName(member.Name),
+		MemberName: c.rt.Names.Format(member.Name),
 		MemberType: memberType,
-		HeadName:   c.rt.formatName(head.Name),
+		HeadName:   c.rt.Names.Format(head.Name),
 		HeadType:   headType,
 	})
 	return c.atGlobalElement(member.Name, diagnostic)
@@ -217,12 +219,27 @@ func substitutionCycleElement(start ElementID, elements []elementDecl) (ElementI
 	return current, nil
 }
 
-func elementUsesSubstitutionType(n *schemaNode, source *schemaElementSource) bool {
-	if source.Type.Lexical.Present {
-		return false
+// substitutionMembershipLabels carries formatted names used in compile
+// diagnostics when a substitution member is rejected by runtime rules.
+type substitutionMembershipLabels struct {
+	MemberName string
+	MemberType string
+	HeadName   string
+	HeadType   string
+}
+
+func substitutionMembershipDiagnostic(err error, labels substitutionMembershipLabels) error {
+	switch {
+	case errors.Is(err, errSubstitutionMemberTypeNotDerived):
+		return xsderrors.New(
+			xsderrors.CodeSchemaReference,
+			"substitution group member "+labels.MemberName+" "+labels.MemberType+
+				" is not derived from head "+labels.HeadName+" "+labels.HeadType,
+			nil,
+		)
+	case errors.Is(err, errSubstitutionMemberTypeExcludedDerivation):
+		return xsderrors.New(xsderrors.CodeSchemaReference, "substitution group member type uses excluded derivation", nil)
+	default:
+		return xsderrors.InternalInvariant("unknown substitution membership cause", err)
 	}
-	if n.firstXS(vocab.XSDElemSimpleType) != nil || n.firstXS(vocab.XSDElemComplexType) != nil {
-		return false
-	}
-	return source.SubstitutionGroup.Lexical.Present
 }

@@ -1,5 +1,9 @@
 package xmlstream
 
+import (
+	"errors"
+)
+
 // DocumentFailure identifies the document-structure rule a Reader failure
 // broke. The set is closed; consumers choose their own text and codes for
 // each in one exhaustive switch.
@@ -16,8 +20,8 @@ const (
 	DocumentTextOutsideRoot
 	// DocumentCDATAOutsideRoot is a CDATA section outside the root element.
 	DocumentCDATAOutsideRoot
-	// DocumentReferenceOutsideRoot is a character reference outside the root
-	// element.
+	// DocumentReferenceOutsideRoot is a character or entity reference outside
+	// the root element.
 	DocumentReferenceOutsideRoot
 )
 
@@ -41,3 +45,12 @@ func DocumentFailureOf(err error) (DocumentFailure, bool) {
 	}
 	return 0, false
 }
+
+var (
+	errNoRoot               = errors.New("XML document has no root element")
+	errMultipleRoots        = errors.New("XML document has multiple root elements")
+	errUnclosedElements     = errors.New("XML document has unclosed elements")
+	errTextOutsideRoot      = errors.New("character data outside the document element")
+	errCDATAOutsideRoot     = errors.New("CDATA outside the document element")
+	errReferenceOutsideRoot = errors.New("reference outside the document element")
+)

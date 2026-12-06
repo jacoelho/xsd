@@ -42,11 +42,10 @@ func TestIdentityFieldDispatchHoldsEachPathUnderItsFinalNameTest(t *testing.T) {
 		attribute, descendant bool
 	}
 	branches := func(reads IdentityFieldDispatchReads) []branch {
-		out := make([]branch, reads.Len())
-		for index := range out {
-			read, _ := reads.At(index)
+		var out []branch
+		for read := range reads.All() {
 			path := read.Path()
-			out[index] = branch{steps: len(path.steps), field: read.Field(), attribute: path.attributePath, descendant: path.descendant}
+			out = append(out, branch{steps: len(path.steps), field: read.Field(), attribute: path.attributePath, descendant: path.descendant})
 		}
 		return out
 	}
@@ -91,11 +90,11 @@ func TestIdentityFieldDispatchDoesNotAliasConstructionSteps(t *testing.T) {
 	for _, fields := range []IdentityFieldDispatchReads{
 		dispatch.ElementExact(elem), dispatch.AttributeExact(attr), dispatch.AttributeNamespace(QName{namespace: emptyNamespaceID}),
 	} {
-		field, ok := fields.At(0)
-		if !ok {
+		published := slices.Collect(fields.All())
+		if len(published) == 0 {
 			t.Fatal("published field is missing")
 		}
-		if path := field.Path(); len(path.steps) == 0 || path.steps[0].Name != elem {
+		if path := published[0].Path(); len(path.steps) == 0 || path.steps[0].Name != elem {
 			t.Fatalf("published field steps = %v, want original element first", path.steps)
 		}
 	}
@@ -138,8 +137,7 @@ func TestIdentityFieldDispatchKeepsConstraintFieldAndPathOrder(t *testing.T) {
 		if bucket.fields.Len() != 75 {
 			t.Fatalf("%s candidates = %d, want 75", bucket.name, bucket.fields.Len())
 		}
-		for index := range 75 {
-			field, _ := bucket.fields.At(index)
+		for index, field := range slices.Collect(bucket.fields.All()) {
 			constraint, fieldIndex, pathIndex := index/25, index%25/5, index%5
 			path := field.Path()
 			if field.Constraint() != IdentityConstraintID(constraint) || field.Field() != fieldIndex ||
@@ -148,10 +146,13 @@ func TestIdentityFieldDispatchKeepsConstraintFieldAndPathOrder(t *testing.T) {
 			}
 		}
 		for constraint := range 3 {
-			own := bucket.fields.ForConstraint(IdentityConstraintID(constraint))
-			first, _ := own.At(0)
-			if own.Len() != 25 || first.Constraint() != IdentityConstraintID(constraint) || first.Field() != 0 {
-				t.Fatalf("%s candidates of constraint %d = %d, first %+v; want its 25 in order", bucket.name, constraint, own.Len(), first)
+			own := slices.Collect(bucket.fields.ForConstraint(IdentityConstraintID(constraint)).All())
+			var first IdentityFieldDispatchRead
+			if len(own) != 0 {
+				first = own[0]
+			}
+			if len(own) != 25 || first.Constraint() != IdentityConstraintID(constraint) || first.Field() != 0 {
+				t.Fatalf("%s candidates of constraint %d = %d, first %+v; want its 25 in order", bucket.name, constraint, len(own), first)
 			}
 		}
 		if bucket.fields.ForConstraint(3).Len() != 0 {
@@ -163,8 +164,7 @@ func TestIdentityFieldDispatchKeepsConstraintFieldAndPathOrder(t *testing.T) {
 		if elements.Len() != 15 {
 			t.Fatalf("element candidates of path %d = %d, want 15", pathIndex, elements.Len())
 		}
-		for index := range 15 {
-			field, _ := elements.At(index)
+		for index, field := range slices.Collect(elements.All()) {
 			if path := field.Path(); field.Constraint() != IdentityConstraintID(index/5) || field.Field() != index%5 || path.descendant != wantDescendant[pathIndex] || path.attributePath {
 				t.Fatalf("element candidate %d of path %d = constraint %d, field %d, path %+v", index, pathIndex, field.Constraint(), field.Field(), path)
 			}
@@ -296,14 +296,7 @@ func TestIdentityReadAccessors(t *testing.T) {
 	)
 	identities[0] = newIdentityConstraint(identities[0].Kind, identities[0].Name, identities[0].Refer, identities[0].Selector, identities[0].Fields)
 	dispatch := newIdentityDispatchRead(identities)
-	invalid := IdentityConstraintID(99)
-	read, readOK := dispatch.Program(0)
-	if !readOK {
-		t.Fatal("IdentityDispatchRead.Program() rejected valid constraint")
-	}
-	if _, ok := dispatch.Program(invalid); ok {
-		t.Fatal("IdentityDispatchRead.Program() accepted invalid constraint")
-	}
+	read := dispatch.Program(0)
 
 	if len(read.selectors) != 2 {
 		t.Fatalf("selector count = %d, want %d", len(read.selectors), 2)
@@ -350,52 +343,37 @@ func TestPublishedIdentityReadBounds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rootName, rootKnown := rt.ResolveName("", "rows").QName()
+	rootName, rootKnown := rt.ResolveName("", "rows").LookupQName()
 	if !rootKnown {
 		t.Fatal("missing root name")
 	}
-	root, ok := rt.GlobalElement(RuntimeName{name: rootName, known: true})
+	root, ok := rt.LookupGlobalElement(RuntimeName{name: rootName, known: true})
 	if !ok {
 		t.Fatal("missing root element")
 	}
-	constraints, ok := rt.ElementIdentityConstraints(root)
-	if !ok || constraints.Len() != 1 {
-		t.Fatal("expected one attached identity")
+	constraints := rt.ElementIdentityConstraints(root)
+	var ids []IdentityConstraintID
+	for _, id := range constraints.All() {
+		ids = append(ids, id)
 	}
-	id, ok := constraints.At(0)
-	if !ok || id != 0 {
-		t.Fatalf("identity = %v, %v; want 0, true", id, ok)
+	if !slices.Equal(ids, []IdentityConstraintID{0}) {
+		t.Fatalf("identities = %v, want [0]", ids)
 	}
-	rowName, rowOK := rt.ResolveName("", "row").QName()
-	idName, idOK := rt.ResolveName("", "id").QName()
+	id := ids[0]
+	rowName, rowOK := rt.ResolveName("", "row").LookupQName()
+	idName, idOK := rt.ResolveName("", "id").LookupQName()
 	if !rowOK || !idOK {
 		t.Fatal("missing path names")
 	}
 	dispatch := rt.IdentityDispatch()
-	selectors, fields := dispatch.SelectorExact(rowName), dispatch.ElementExact(idName)
-	selector, selectorOK := selectors.At(0)
-	field, fieldOK := fields.At(0)
-	if selectors.Len() != 1 || fields.Len() != 1 || !selectorOK || !fieldOK || selector.Constraint() != id || field.Constraint() != id || field.Field() != 0 {
+	selectors := slices.Collect(dispatch.SelectorExact(rowName).All())
+	fields := slices.Collect(dispatch.ElementExact(idName).All())
+	if len(selectors) != 1 || len(fields) != 1 {
 		t.Fatal("expected one selector branch and one field branch of the key")
 	}
-	for _, index := range []int{-1, 1} {
-		if _, ok := constraints.At(index); ok {
-			t.Fatalf("constraint index %d accepted", index)
-		}
-		if _, ok := selectors.At(index); ok {
-			t.Fatalf("selector index %d accepted", index)
-		}
-		if _, ok := fields.At(index); ok {
-			t.Fatalf("field index %d accepted", index)
-		}
-	}
-	if got, ok := constraints.At(0); !ok || got != 0 {
-		t.Fatal("constraint changed after rejected reads")
-	}
-	selector, selectorOK = selectors.At(0)
-	field, fieldOK = fields.At(0)
-	if !selectorOK || !fieldOK || field.Field() != 0 || !slices.Equal(selector.Path().steps, []identityStep{{Name: rowName}}) || !slices.Equal(field.Path().steps, []identityStep{{Name: idName}}) {
-		t.Fatal("published paths changed after rejected reads")
+	selector, field := selectors[0], fields[0]
+	if selector.Constraint() != id || field.Constraint() != id || field.Field() != 0 || !slices.Equal(selector.Path().steps, []identityStep{{Name: rowName}}) || !slices.Equal(field.Path().steps, []identityStep{{Name: idName}}) {
+		t.Fatalf("selector %+v and field %+v; want the row selector and the id field 0 of the key", selector, field)
 	}
 }
 

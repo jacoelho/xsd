@@ -1,12 +1,14 @@
 package schema_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/schema"
+	"github.com/jacoelho/xsd/xsderrors"
 )
 
-func TestDetachedIdentityConstraintPublishesNoProgramOrSelectorBranch(t *testing.T) {
+func TestDetachedIdentityConstraintPublishesNoSelectorBranch(t *testing.T) {
 	t.Parallel()
 	rt := mustCompile(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:p="urn:t" targetNamespace="urn:t" elementFormDefault="qualified">
 <xs:element name="root"><xs:complexType><xs:sequence>
@@ -19,37 +21,30 @@ func TestDetachedIdentityConstraintPublishesNoProgramOrSelectorBranch(t *testing
 <xs:key name="owned"><xs:selector xpath="p:k"/><xs:field xpath="."/></xs:key>
 </xs:element></xs:schema>`)
 	dispatch := rt.IdentityDispatch()
-	if _, ok := rt.DiagnosticIdentityName(2); ok {
-		t.Fatal("DiagnosticIdentityName(2) succeeded, want exactly two published identity constraints")
-	}
+	_, err := rt.DiagnosticIdentityName(2)
+	expectCode(t, err, xsderrors.CodeInternalInvariant)
 	ids := map[string]schema.IdentityConstraintID{}
 	for _, id := range []schema.IdentityConstraintID{0, 1} {
-		name, ok := rt.DiagnosticIdentityName(id)
-		if !ok {
-			t.Fatalf("DiagnosticIdentityName(%d) failed", id)
+		name, err := rt.DiagnosticIdentityName(id)
+		if err != nil {
+			t.Fatalf("DiagnosticIdentityName(%d): %v", id, err)
 		}
 		ids[name.Local] = id
 	}
-	detached, owned := ids["detached"], ids["owned"]
+	owned := ids["owned"]
 	if len(ids) != 2 {
 		t.Fatalf("published identity constraints = %v, want detached and owned", ids)
 	}
-	if _, ok := dispatch.Program(detached); ok {
-		t.Fatal("Program(detached) published a program for a constraint no scope evaluates")
-	}
-	if _, ok := dispatch.Program(owned); !ok {
-		t.Fatal("Program(owned) has no program")
-	}
-	k, ok := rt.ResolveName("urn:t", "k").QName()
+	k, ok := rt.ResolveName("urn:t", "k").LookupQName()
 	if !ok {
 		t.Fatal("LookupQName(k) failed")
 	}
-	branches := dispatch.SelectorExact(k)
-	if branches.Len() != 1 {
-		t.Fatalf("SelectorExact(k) = %d branches, want only the owned constraint's", branches.Len())
+	branches := slices.Collect(dispatch.SelectorExact(k).All())
+	if len(branches) != 1 {
+		t.Fatalf("SelectorExact(k) = %d branches, want only the owned constraint's", len(branches))
 	}
-	if branch, _ := branches.At(0); branch.Constraint() != owned {
-		t.Fatalf("SelectorExact(k) branch constraint = %d, want owned %d", branch.Constraint(), owned)
+	if branches[0].Constraint() != owned {
+		t.Fatalf("SelectorExact(k) branch constraint = %d, want owned %d", branches[0].Constraint(), owned)
 	}
 }
 
@@ -65,15 +60,14 @@ func TestSchemaWithOnlyDetachedIdentityConstraintsHasNoneToEvaluate(t *testing.T
 	if rt.HasIdentityConstraints() {
 		t.Fatal("HasIdentityConstraints() = true for a schema whose only constraint is detached")
 	}
-	if name, ok := rt.DiagnosticIdentityName(0); !ok || name.Local != "detached" {
-		t.Fatalf("DiagnosticIdentityName(0) = %+v, %v; want the detached constraint published", name, ok)
+	if name, err := rt.DiagnosticIdentityName(0); err != nil || name.Local != "detached" {
+		t.Fatalf("DiagnosticIdentityName(0) = %+v, %v; want the detached constraint published", name, err)
 	}
-	if _, ok := rt.DiagnosticIdentityName(1); ok {
-		t.Fatal("DiagnosticIdentityName(1) succeeded, want only the detached constraint")
-	}
+	_, err := rt.DiagnosticIdentityName(1)
+	expectCode(t, err, xsderrors.CodeInternalInvariant)
 }
 
-func TestKeyNoInstanceReachesPublishesNoProgram(t *testing.T) {
+func TestKeyNoInstanceReachesLeavesNoConstraintToEvaluate(t *testing.T) {
 	t.Parallel()
 	const keyed = `<xs:element name="inner"><xs:complexType><xs:sequence><xs:element name="k" type="xs:string" maxOccurs="unbounded"/></xs:sequence></xs:complexType>
   <xs:key name="hidden"><xs:selector xpath="k"/><xs:field xpath="."/></xs:key></xs:element>`
@@ -96,15 +90,11 @@ func TestKeyNoInstanceReachesPublishesNoProgram(t *testing.T) {
 			if rt.HasIdentityConstraints() {
 				t.Error("HasIdentityConstraints() = true, want false for a key no instance element reaches")
 			}
-			if name, ok := rt.DiagnosticIdentityName(0); !ok || name.Local != "hidden" {
-				t.Fatalf("DiagnosticIdentityName(0) = %+v, %v; want the declared key", name, ok)
+			if name, err := rt.DiagnosticIdentityName(0); err != nil || name.Local != "hidden" {
+				t.Fatalf("DiagnosticIdentityName(0) = %+v, %v; want the declared key", name, err)
 			}
-			if _, ok := rt.DiagnosticIdentityName(1); ok {
-				t.Fatal("DiagnosticIdentityName(1) succeeded, want only the declared key")
-			}
-			if _, ok := rt.IdentityDispatch().Program(0); ok {
-				t.Error("Program(hidden) published a program for a key no instance element reaches")
-			}
+			_, err := rt.DiagnosticIdentityName(1)
+			expectCode(t, err, xsderrors.CodeInternalInvariant)
 		})
 	}
 }

@@ -386,3 +386,40 @@ func assertStartDiagnostics(t *testing.T, err error, want []startDiagnostic) {
 		t.Fatalf("diagnostics = %+v, want %+v", got, want)
 	}
 }
+
+func TestElementStartIssueMessagesNameTheirCause(t *testing.T) {
+	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:t="urn:t" targetNamespace="urn:t">
+<xs:complexType name="Base" abstract="true"/>
+<xs:complexType name="Abstract" abstract="true"><xs:complexContent><xs:extension base="t:Base"/></xs:complexContent></xs:complexType>
+<xs:element name="root"><xs:complexType><xs:sequence>
+<xs:element name="base" type="t:Base" minOccurs="0" form="qualified"/>
+<xs:element name="plain" type="xs:string" minOccurs="0" form="qualified"/>
+<xs:element name="fixed" type="xs:string" fixed="v" nillable="true" minOccurs="0" form="qualified"/>
+</xs:sequence></xs:complexType></xs:element>
+</xs:schema>`
+	pool := validate.NewSessionPool(compileSchema(t, xsdText))
+	for _, test := range []struct {
+		name, child, message string
+		code                 xsderrors.Code
+	}{
+		{"abstract declared type", `<t:base/>`, `complex type "{urn:t}Base" is abstract; use a concrete derived xsi:type`, xsderrors.CodeValidationType},
+		{"abstract xsi:type", `<t:base xsi:type="t:Abstract"/>`, `complex type "{urn:t}Abstract" is abstract; use a concrete derived xsi:type`, xsderrors.CodeValidationType},
+		{"not nillable", `<t:plain xsi:nil="true"/>`, `element "{urn:t}plain": xsi:nil is not allowed because the element declaration is not nillable`, xsderrors.CodeValidationNil},
+		{"nilled fixed", `<t:fixed xsi:nil="true"/>`, `element "{urn:t}fixed": xsi:nil cannot be true because the element has a fixed value`, xsderrors.CodeValidationNil},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			doc := `<t:root xmlns:t="urn:t" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">` + test.child + `</t:root>`
+			leaves := xsderrors.Flatten(pool.Validate(strings.NewReader(doc), validate.Options{}))
+			if len(leaves) != 1 {
+				t.Fatalf("diagnostics = %v, want one", leaves)
+			}
+			var got *xsderrors.Error
+			if !errors.As(leaves[0], &got) {
+				t.Fatalf("diagnostic %T is not *xsderrors.Error", leaves[0])
+			}
+			if got.Code() != test.code || got.Message() != test.message {
+				t.Fatalf("diagnostic = %s %q, want %s %q", got.Code(), got.Message(), test.code, test.message)
+			}
+		})
+	}
+}

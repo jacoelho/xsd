@@ -34,11 +34,11 @@ func TestChildPolicies(t *testing.T) {
 
 func builtinTypeForTest(t *testing.T, rt *schema.Schema, local string) schema.TypeID {
 	t.Helper()
-	name, ok := rt.ResolveName("http://www.w3.org/2001/XMLSchema", local).QName()
+	name, ok := rt.ResolveName("http://www.w3.org/2001/XMLSchema", local).LookupQName()
 	if !ok {
 		t.Fatalf("ResolveName(xs:%s).QName() did not find the name", local)
 	}
-	typ, ok := rt.GlobalType(name)
+	typ, ok := rt.LookupGlobalType(name)
 	if !ok {
 		t.Fatalf("Type(xs:%s) did not find the type", local)
 	}

@@ -6,7 +6,7 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-// modelKind identifies the runtime content-model shape.
+// modelKind identifies the compositor a content model declares.
 type modelKind uint8
 
 const (
@@ -41,10 +41,12 @@ type occurrence struct {
 
 // IsAbsent reports whether a particle with this occurrence range corresponds
 // to no component. The XML representations of xs:element (Structures
-// §3.3.2), xs:group (§3.7.2), xs:sequence and xs:choice (§3.8.2) map an item
-// with minOccurs and maxOccurs 0 to no component at all, so the item's own
-// references are neither resolved nor import-authorized. Every decision that
-// drops a particle source item, or the particle it lowers to, uses it.
+// §3.3.2), xs:group (§3.7.2), xs:sequence and xs:choice (§3.8.2) and xs:any
+// (§3.10.2) map an item with minOccurs and maxOccurs 0 to no component at all,
+// so the item's own references are neither resolved nor import-authorized. Every decision that
+// drops a particle source item, or the particle it lowers to, uses it, except
+// for a model group reference, whose occurrence is decided before the group it
+// names resolves (occurrenceAdmission.referencesNothing).
 func (o occurrence) IsAbsent() bool {
 	return o.Max == 0 && !o.Unbounded
 }
@@ -60,8 +62,9 @@ func (o occurrence) Repeats() bool {
 	return o.Unbounded || o.Max > 1
 }
 
-// contentModelNode is a model group of the model table as declared: lowering
-// drops absent particles (occurrence.IsAbsent) and keeps every declared group
+// contentModelNode is a model group of the model table as declared: the
+// compilation of each particle source item drops an absent particle
+// (occurrence.IsAbsent), lowering keeps every declared group
 // as a particle of its own, and executionModel derives what compilation
 // executes. It records no mixed flag: the {content type} variety alone says
 // whether content is mixed.
@@ -87,12 +90,10 @@ type contentModelNode struct {
 // model's occurrence, a root or the unit-occurrence term of a repeated base
 // root, shares that model's particles at one dependency step, so the particles
 // across the table are not bounded by the dependency steps that admitted them.
-// The walk to the models complex types reach (complexTypeReachableModels), the
-// walk to the components instances reach (detachUnreachableComponents) and the
-// publication table audit (validateContentModelTable) read particles only
-// through it; Element
-// Declarations Consistent and the per-root analyses charge each particle as
-// they visit it.
+// The walk to the models complex types reach (complexTypeReachableModels) and
+// the publication table audit (validateContentModelTable) read particles only
+// through it; Element Declarations Consistent and the per-root analyses
+// charge each particle as they visit it.
 func chargedParticles(work contentModelWork, model contentModelNode) ([]contentParticle, error) {
 	if err := work(1 + len(model.Particles)); err != nil {
 		return nil, err
@@ -124,17 +125,6 @@ type contentParticle struct {
 type contentModelRefLimits struct {
 	ElementCount  int
 	WildcardCount int
-}
-
-// particleRestrictionElement is the element-declaration projection needed to
-// evaluate particle restriction.
-type particleRestrictionElement struct {
-	Fixed      *valueConstraint
-	Identities IdentityConstraintIDs
-	Type       TypeID
-	Block      DerivationMask
-	Scope      declarationScope
-	Nillable   bool
 }
 
 // elementParticle returns an element particle with inactive fields pinned.

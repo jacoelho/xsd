@@ -299,7 +299,7 @@ func TestResolverReceivesInheritedXMLBase(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Compile() error = %v", err)
 	}
-	wantBase := filepath.Join("schemas", "sub", "nested") + string(filepath.Separator)
+	wantBase := filepath.Join("schemas", "sub", "nested") + "/"
 	if gotBase != wantBase || gotLocation != "child.xsd" {
 		t.Fatalf("resolver arguments = (%q, %q), want (%q, child.xsd)", gotBase, gotLocation, wantBase)
 	}

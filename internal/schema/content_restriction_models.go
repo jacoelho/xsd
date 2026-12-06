@@ -12,11 +12,24 @@ func (m *restrictionModelView) model(id contentModelID) (contentModelNode, bool)
 	if uint64(id) < uint64(len(m.original)) {
 		return m.original[id], true
 	}
-	index := uint64(id) - uint64(len(m.original))
-	if index >= uint64(len(m.added)) {
+	added, ok := m.addedModel(id)
+	if !ok {
 		return contentModelNode{}, false
 	}
-	return m.added[index].model, true
+	return added.model, true
+}
+
+// addedModel returns the comparison node id names when id is past the
+// borrowed models.
+func (m *restrictionModelView) addedModel(id contentModelID) (*restrictionModel, bool) {
+	if uint64(id) < uint64(len(m.original)) {
+		return nil, false
+	}
+	index := uint64(id) - uint64(len(m.original))
+	if index >= uint64(len(m.added)) {
+		return nil, false
+	}
+	return &m.added[index], true
 }
 
 // A comparison node owns its order provenance. Whole generated choices need
@@ -34,22 +47,16 @@ type restrictionModel struct {
 }
 
 func (m *restrictionModelView) ignorable(id contentModelID) bool {
-	if uint64(id) < uint64(len(m.original)) {
-		return false
-	}
-	index := uint64(id) - uint64(len(m.original))
-	return index < uint64(len(m.added)) && m.added[index].ignorable
+	added, ok := m.addedModel(id)
+	return ok && added.ignorable
 }
 
 func (m *restrictionModelView) term(id contentModelID) (countRange, bool) {
-	if uint64(id) < uint64(len(m.original)) {
+	added, ok := m.addedModel(id)
+	if !ok {
 		return countRange{}, false
 	}
-	index := uint64(id) - uint64(len(m.original))
-	if index >= uint64(len(m.added)) {
-		return countRange{}, false
-	}
-	return m.added[index].term, true
+	return added.term, true
 }
 
 type restrictionChoiceOrder struct {
@@ -62,10 +69,11 @@ func (o restrictionChoiceOrder) ordered() bool {
 }
 
 func (m *restrictionModelView) choiceOrder(id contentModelID) restrictionChoiceOrder {
-	if uint64(id) < uint64(len(m.original)) {
+	added, ok := m.addedModel(id)
+	if !ok {
 		return restrictionChoiceOrder{}
 	}
-	return m.added[uint64(id)-uint64(len(m.original))].order
+	return added.order
 }
 
 func (v contentRestrictionValidator) choiceOrder(id contentModelID) restrictionChoiceOrder {
@@ -148,14 +156,12 @@ func (v contentRestrictionValidator) matchDerivedChoiceSpan(base, derived []cont
 }
 
 func (v contentRestrictionValidator) matchChoiceSpanBranch(base []contentParticle, after []int, start int, derived contentParticle) (int, error) {
-	for i := start; i < len(base); i++ {
-		allowed, err := v.choiceBranchRestricts(base[i], derived)
-		if err != nil {
-			return 0, err
-		}
-		if allowed {
-			return after[i], nil
-		}
+	target, matched, err := v.firstRestrictedBranch(base, start, derived)
+	if err != nil {
+		return 0, err
 	}
-	return 0, contentRestrictionMismatch("choice restriction branch is not subset of base")
+	if !matched {
+		return 0, contentRestrictionMismatch("choice restriction branch is not subset of base")
+	}
+	return after[target], nil
 }

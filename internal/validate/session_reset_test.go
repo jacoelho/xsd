@@ -259,7 +259,7 @@ func TestSessionResetDropsOversizedDocumentState(t *testing.T) {
 func TestSessionResetClearsActiveDocumentReferences(t *testing.T) {
 	var s session
 	s.doc.elements = make([]xmlDocumentElement[frame], 0, maxRetainedSliceCap)
-	s.doc.CommitExpandedStart(preparedXMLStart{name: xml.Name{Space: "urn:stale", Local: "stale"}}, 1)
+	s.doc.commitExpandedStart(preparedXMLStart{name: xml.Name{Space: "urn:stale", Local: "stale"}}, 1)
 	_ = s.doc.retainPathAtDepth(1)
 
 	s.reset()
@@ -280,22 +280,22 @@ func TestSessionResetClearsActiveDocumentReferences(t *testing.T) {
 
 func TestSessionPathStringRendersCurrentPath(t *testing.T) {
 	var s session
-	s.doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "root"}})
-	s.doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "row"}})
+	s.doc.commitStart(preparedXMLStart{name: xml.Name{Local: "root"}})
+	s.doc.commitStart(preparedXMLStart{name: xml.Name{Local: "row"}})
 
-	if got := s.doc.PathString(); got != "/root/row" {
+	if got := s.doc.pathString(); got != "/root/row" {
 		t.Fatalf("pathString() = %q, want /root/row", got)
 	}
 }
 
 func TestSessionPopPathReturnsParentPath(t *testing.T) {
 	var s session
-	s.doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "root"}})
-	if got := s.doc.PathString(); got != "/root" {
+	s.doc.commitStart(preparedXMLStart{name: xml.Name{Local: "root"}})
+	if got := s.doc.pathString(); got != "/root" {
 		t.Fatalf("pathString() = %q, want /root", got)
 	}
-	s.doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "child"}})
-	if got := s.doc.PathString(); got != "/root/child" {
+	s.doc.commitStart(preparedXMLStart{name: xml.Name{Local: "child"}})
+	if got := s.doc.pathString(); got != "/root/child" {
 		t.Fatalf("pathString() = %q, want /root/child", got)
 	}
 
@@ -303,7 +303,7 @@ func TestSessionPopPathReturnsParentPath(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := s.doc.PathString(); got != "/root" {
+	if got := s.doc.pathString(); got != "/root" {
 		t.Fatalf("pathString() after pop = %q, want /root", got)
 	}
 }

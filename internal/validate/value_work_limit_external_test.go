@@ -169,6 +169,30 @@ func TestInstanceValueWorkScalarBoundaryAndSessionReuse(t *testing.T) {
 	}
 }
 
+func TestInstanceValueWorkChargesAListAndEachItemOneVisit(t *testing.T) {
+	for _, itemType := range []string{"xs:int", "xs:anyURI", "xs:string"} {
+		schemaText := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:simpleType name="items"><xs:list itemType="` + itemType + `"/></xs:simpleType>
+  <xs:element name="root"><xs:complexType><xs:simpleContent><xs:extension base="items">
+    <xs:attribute name="a" type="items"/>
+  </xs:extension></xs:simpleContent></xs:complexType></xs:element>
+</xs:schema>`
+		pool := validate.NewSessionPool(compileSchema(t, schemaText))
+		const charge = uint64(len("1 2") + 1 + 2*(len("1")+1))
+		for _, instance := range []struct{ name, text string }{
+			{name: "element", text: `<root>1 2</root>`},
+			{name: "attribute", text: `<root a="1 2"/>`},
+		} {
+			t.Run(itemType+"/"+instance.name, func(t *testing.T) {
+				if err := pool.Validate(strings.NewReader(instance.text), validate.Options{MaxInstanceValueWork: charge}); err != nil {
+					t.Fatalf("Validate() at charge error = %v", err)
+				}
+				expectValidationCode(t, pool.Validate(strings.NewReader(instance.text), validate.Options{MaxInstanceValueWork: charge - 1}), xsderrors.CodeValidationLimit)
+			})
+		}
+	}
+}
+
 const valueWorkUnionListSchema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="item">
     <xs:union memberTypes="xs:int xs:string"/>

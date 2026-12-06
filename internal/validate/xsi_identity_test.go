@@ -17,7 +17,7 @@ func TestXSIAttributeIdentityKey(t *testing.T) {
 	rt := compileRuntimeForTest(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="URIs"><xs:list itemType="xs:anyURI"/></xs:simpleType>
 </xs:schema>`)
-	ctx := startContext{Line: 2, Column: 3, Path: "/root"}
+	ctx := identityTestContext("/root", 2, 3)
 	ordinary := func(local, lexical string, resolve value.QNameResolver) value.Value {
 		t.Helper()
 		v, err := rt.ValueProgram().Validate(simpleTypeIDByNameForTest(t, rt, vocab.XSDNamespaceURI, local), lexical, value.Resolver{QName: resolve}, value.NeedIdentity, testEval(), new(value.Scratch))
@@ -102,9 +102,9 @@ func TestXSIEvaluationOfANameTheSchemaDoesNotDeclareIsAnInternalInvariant(t *tes
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			_, err := xsiEvaluationForTest(startContext{}, rt, test.attribute, nil, testEval()).identityKey("a")
+			_, err := xsiEvaluationForTest(identityTestContext("", 0, 0), rt, test.attribute, nil, testEval()).identityKey("a")
 			expectXSDCode(t, err, xsderrors.CodeInternalInvariant)
-			err = xsiEvaluationForTest(startContext{}, rt, test.attribute, nil, testEval()).checkSchemaLocationHint("a")
+			err = xsiEvaluationForTest(identityTestContext("", 0, 0), rt, test.attribute, nil, testEval()).checkSchemaLocationHint("a")
 			expectXSDCode(t, err, xsderrors.CodeInternalInvariant)
 		})
 	}
@@ -114,7 +114,7 @@ func TestXSIAttributeWithoutAValidDeclaredValueHasNoIdentityKeyAndNoDiagnostic(t
 	t.Parallel()
 
 	rt := compileRuntimeForTest(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`)
-	ctx := startContext{Line: 2, Column: 3, Path: "/root"}
+	ctx := identityTestContext("/root", 2, 3)
 	unbound := func(string) (value.ExpandedName, bool) { return value.ExpandedName{}, false }
 
 	for _, test := range []struct {
@@ -141,16 +141,16 @@ func TestXSIAttributeWithoutAValidDeclaredValueHasNoIdentityKeyAndNoDiagnostic(t
 func simpleTypeIDByNameForTest(t *testing.T, rt *schema.Schema, ns, local string) schema.SimpleTypeID {
 	t.Helper()
 
-	name, ok := rt.ResolveName(ns, local).QName()
+	name, ok := rt.ResolveName(ns, local).LookupQName()
 	if !ok {
 		t.Fatalf("ResolveName(%q, %q).QName() did not find compiled name", ns, local)
 	}
-	typ, ok := rt.GlobalType(name)
+	typ, ok := rt.LookupGlobalType(name)
 	if !ok {
 		t.Fatalf("Type(%q, %q) did not find compiled type", ns, local)
 	}
 	var start schema.TypeStart
-	if !rt.TypeStart(typ, schema.NoElement, &start) || start.Frame.SimpleContent == schema.NoSimpleType {
+	if rt.TypeStart(typ, schema.NoElement, &start); start.Frame.SimpleContent == schema.NoSimpleType {
 		t.Fatalf("Type(%q, %q) has no simple content", ns, local)
 	}
 	return start.Frame.SimpleContent
@@ -160,8 +160,8 @@ func xsiEvaluationForTest(ctx startContext, rt *schema.Schema, name xml.Name, re
 	return &xsiEvaluation{ctx: ctx, rt: rt, name: name, resolver: value.Resolver{QName: resolve}, eval: eval, scratch: new(value.Scratch)}
 }
 
-func testLimits() Limits {
-	return Limits{InstanceValueWork: defaultMaxInstanceValueWork, InstancePatternWork: defaultMaxInstancePatternWork}
+func testLimits() validationLimits {
+	return validationLimits{InstanceValueWork: defaultMaxInstanceValueWork, InstancePatternWork: defaultMaxInstancePatternWork}
 }
 
 func testEval() value.EvaluationLimits {
@@ -178,7 +178,7 @@ func TestXSIAttributeIdentityKeyUsesSuppliedEvaluation(t *testing.T) {
 	unfunded := value.EvaluationLimits{Work: defaultMaxInstanceValueWork, PatternWork: defaultMaxInstancePatternWork}
 	resolveType := func(string) (value.ExpandedName, bool) { return value.ExpandedName{Local: "T"}, true }
 	for _, local := range []string{vocab.XSIAttrNil, vocab.XSIAttrType, vocab.XSIAttrNoNamespaceSchemaLocation, vocab.XSIAttrSchemaLocation} {
-		_, err := xsiEvaluationForTest(startContext{}, rt, xml.Name{Space: vocab.XSINamespaceURI, Local: local}, resolveType, unfunded).identityKey("a b")
+		_, err := xsiEvaluationForTest(identityTestContext("", 0, 0), rt, xml.Name{Space: vocab.XSINamespaceURI, Local: local}, resolveType, unfunded).identityKey("a b")
 		if diagnostic, ok := errors.AsType[*xsderrors.Error](err); !ok || diagnostic.Code() != xsderrors.CodeInternalInvariant {
 			t.Errorf("%s: error = %v, want internal invariant from the unfunded evaluation", local, err)
 		}
@@ -195,7 +195,7 @@ func TestCaptureXSIAttributeReportsOnlyFailuresThatEndTheDocument(t *testing.T) 
   </xs:element>
 </xs:schema>`)
 	elemName := resolveKnownNameForTest(t, rt, "", "root")
-	elemID, ok := rt.GlobalElement(elemName)
+	elemID, ok := rt.LookupGlobalElement(elemName)
 	if !ok {
 		t.Fatal("GlobalElement(root) failed")
 	}
@@ -216,10 +216,10 @@ func TestCaptureXSIAttributeReportsOnlyFailuresThatEndTheDocument(t *testing.T) 
 			evaluation := newIdentityEvaluationForTest(rt)
 			ctx := identityTestContext("/root", 1, 1)
 			if err := evaluation.startElement(identityElementStart{
-				Context: ctx,
-				Name:    elemName,
-				Element: elemID,
-				Mode:    elementAssessed,
+				context: ctx,
+				name:    elemName,
+				element: elemID,
+				mode:    elementAssessed,
 			}); err != nil {
 				t.Fatalf("startElement() error = %v", err)
 			}

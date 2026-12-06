@@ -209,10 +209,10 @@ func TestSchemaReaderFailuresAreLocatedLikeInstanceReaderFailures(t *testing.T) 
 		{"text outside root after crlf", root + "\r\n\tx", xsderrors.CodeSchemaXML, 2, 2},
 		{"unclosed root at end of input", "<xs:schema " + xsNS + ">\n", xsderrors.CodeSchemaXML, 2, 1},
 		{"unclosed child at end of input", "<xs:schema " + xsNS + ">\n<xs:annotation>\n", xsderrors.CodeSchemaXML, 3, 1},
-		{"declared ISO-8859-1 encoding", `<?xml version="1.0" encoding="ISO-8859-1"?>` + root, xsderrors.CodeUnsupportedNonUTF8, 1, 1},
+		{"declared ISO-8859-1 encoding", `<?xml version="1.0" encoding="ISO-8859-1"?>` + root, xsderrors.CodeUnsupportedNonUTF8, 1, len(`<?xml version="1.0" encoding="ISO-8859-1"`)},
 		{"UTF-16 big-endian byte order mark", "\xFE\xFF\x00<", xsderrors.CodeUnsupportedNonUTF8, 1, 1},
 		{"UTF-16 little-endian byte order mark", "\xFF\xFE<\x00", xsderrors.CodeUnsupportedNonUTF8, 1, 1},
-		{"XML version 1.1", `<?xml version="1.1"?>` + root, xsderrors.CodeUnsupportedXMLVersion, 1, 1},
+		{"XML version 1.1", `<?xml version="1.1"?>` + root, xsderrors.CodeUnsupportedXMLVersion, 1, len(`<?xml version="1.1"`)},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
@@ -441,5 +441,115 @@ func TestSchemaTextDiagnosticLocatedAtFirstNonWhitespaceCharacter(t *testing.T) 
 		if !ok || diagnostic.Code() != xsderrors.CodeSchemaContentModel || diagnostic.Line() != test.line || diagnostic.Column() != test.column {
 			t.Fatalf("%q: error = %v, want %s at %d:%d", test.text, err, xsderrors.CodeSchemaContentModel, test.line, test.column)
 		}
+	}
+}
+
+func TestDefinitionCycleIsLocatedAtTheDefinitionItNames(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		name    string
+		tag     string
+		label   string
+		members []string
+		body    string
+	}{
+		{
+			name: "complex type extending itself", tag: "complexType", label: "cyclic complex type", members: []string{"A"},
+			body: `<xs:complexType name="A">
+  <xs:complexContent>
+    <xs:extension base="t:A"/>
+  </xs:complexContent>
+</xs:complexType>`,
+		},
+		{
+			name: "complex types deriving from each other", tag: "complexType", label: "cyclic complex type", members: []string{"A", "B"},
+			body: `<xs:complexType name="A">
+  <xs:complexContent>
+    <xs:restriction base="t:B"/>
+  </xs:complexContent>
+</xs:complexType>
+<xs:complexType name="B">
+  <xs:simpleContent>
+    <xs:extension base="t:A"/>
+  </xs:simpleContent>
+</xs:complexType>`,
+		},
+		{
+			name: "simple type restricting itself", tag: "simpleType", label: "cyclic simple type", members: []string{"A"},
+			body: `<xs:simpleType name="A">
+  <xs:restriction base="t:A"/>
+</xs:simpleType>`,
+		},
+		{
+			name: "simple types deriving from each other", tag: "simpleType", label: "cyclic simple type", members: []string{"A", "B"},
+			body: `<xs:simpleType name="A">
+  <xs:list itemType="t:B"/>
+</xs:simpleType>
+<xs:simpleType name="B">
+  <xs:union memberTypes="t:A"/>
+</xs:simpleType>`,
+		},
+		{
+			name: "attribute group referencing itself", tag: "attributeGroup", label: "recursive attribute group", members: []string{"A"},
+			body: `<xs:attributeGroup name="A">
+  <xs:attributeGroup ref="t:A"/>
+</xs:attributeGroup>`,
+		},
+		{
+			name: "attribute groups referencing each other", tag: "attributeGroup", label: "recursive attribute group", members: []string{"A", "B"},
+			body: `<xs:attributeGroup name="A">
+  <xs:attributeGroup ref="t:B"/>
+</xs:attributeGroup>
+<xs:attributeGroup name="B">
+  <xs:attributeGroup ref="t:A"/>
+</xs:attributeGroup>`,
+		},
+		{
+			name: "model group referencing itself", tag: "group", label: "recursive model group", members: []string{"A"},
+			body: `<xs:group name="A">
+  <xs:sequence>
+    <xs:group ref="t:A"/>
+  </xs:sequence>
+</xs:group>`,
+		},
+		{
+			name: "model groups referencing each other", tag: "group", label: "recursive model group", members: []string{"A", "B"},
+			body: `<xs:group name="A">
+  <xs:choice>
+    <xs:group ref="t:B"/>
+  </xs:choice>
+</xs:group>
+<xs:group name="B">
+  <xs:sequence>
+    <xs:group ref="t:A"/>
+  </xs:sequence>
+</xs:group>`,
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			text := "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:t=\"urn:t\" targetNamespace=\"urn:t\">\n" + test.body + "\n</xs:schema>"
+			definitionLines := make(map[string]int, len(test.members))
+			for i, line := range strings.Split(text, "\n") {
+				for _, member := range test.members {
+					if strings.HasPrefix(line, "<xs:"+test.tag+" name=\""+member+"\"") {
+						definitionLines[test.label+" \"{urn:t}"+member+"\""] = i + 1
+					}
+				}
+			}
+			_, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("cycle.xsd", []byte(text))})
+			diagnostic := singleDiagnostic(t, err)
+			if diagnostic.Code() != xsderrors.CodeSchemaReference {
+				t.Fatalf("code = %s, want %s: %v", diagnostic.Code(), xsderrors.CodeSchemaReference, err)
+			}
+			line, ok := definitionLines[diagnostic.Message()]
+			if !ok {
+				t.Fatalf("message = %q, want one of %v", diagnostic.Message(), definitionLines)
+			}
+			if diagnostic.Path() != "cycle.xsd" || diagnostic.Line() != line {
+				t.Fatalf("location = %s:%d, want cycle.xsd:%d, the definition of the named component", diagnostic.Path(), diagnostic.Line(), line)
+			}
+		})
 	}
 }

@@ -1,9 +1,20 @@
 package uriref
 
-import "math"
+import (
+	"math"
+	"unicode/utf8"
+)
 
 type byteText interface {
 	~string | ~[]byte
+}
+
+// HasScheme reports whether text starts with an RFC 2396 scheme and its ":"
+// separator. It reads nothing after the separator, so it also classifies text
+// that Parse rejects.
+func HasScheme[T byteText](text T) bool {
+	separator := schemeSeparator(text, len(text))
+	return separator > 0 && validScheme(text, separator)
 }
 
 // analyze validates text as an RFC 2396 URI reference, as amended by RFC
@@ -95,7 +106,7 @@ type layout struct {
 
 func decompose[T byteText](text T) layout {
 	l := layout{fragmentStart: len(text)}
-	if i := indexByte(text, '#'); i >= 0 {
+	if i := indexByteRange(text, '#', 0, len(text)); i >= 0 {
 		l.fragmentStart, l.hasFragment = i, true
 	}
 	l.pathEnd = l.fragmentStart
@@ -158,7 +169,7 @@ func validLayout[T byteText](text T, l layout) bool {
 	if l.hasQuery && !validComponent(text, l.pathEnd+1, l.fragmentStart, &uricChars) {
 		return false
 	}
-	if l.hasScheme && !validScheme(text, 0, l.schemeEnd) {
+	if l.hasScheme && !validScheme(text, l.schemeEnd) {
 		return false
 	}
 	switch {
@@ -192,19 +203,11 @@ func validOpaque[T byteText](text T, start, end int) bool {
 	return b != '[' && b != ']' && validComponent(text, start, end, &uricChars)
 }
 
-// HasScheme reports whether text starts with an RFC 2396 scheme and its ":"
-// separator. It reads nothing after the separator, so it also classifies text
-// that Parse rejects.
-func HasScheme[T byteText](text T) bool {
-	separator := schemeSeparator(text, len(text))
-	return separator > 0 && validScheme(text, 0, separator)
-}
-
-func validScheme[T byteText](text T, start, end int) bool {
-	if start == end || !isAlpha(text[start]) {
+func validScheme[T byteText](text T, end int) bool {
+	if end == 0 || !isAlpha(text[0]) {
 		return false
 	}
-	for i := start + 1; i < end; i++ {
+	for i := 1; i < end; i++ {
 		b := text[i]
 		if !isAlpha(b) && !isDigit(b) && b != '+' && b != '-' && b != '.' {
 			return false
@@ -229,7 +232,7 @@ func validAuthority[T byteText](text T, start, end int) bool {
 }
 
 func validIPLiteralPrefix[T byteText](text T, start, left int) bool {
-	at := lastIndexByteRange(text, '@', start, left)
+	at := lastAtSign(text, start, left)
 	if at < 0 {
 		return left == start
 	}
@@ -284,21 +287,30 @@ func indexDoubleColon[T byteText](text T, start, end int) int {
 	return -1
 }
 
+// countIPv6Groups counts the groups of a colon-separated list, which is
+// empty only beside a "::"; every ':' in it, the last included, separates two
+// groups.
 func countIPv6Groups[T byteText](text T, start, end int, kind ipv6SideKind) (int, bool) {
+	if start == end {
+		return 0, true
+	}
 	groups := 0
-	for start < end {
+	for {
 		segmentEnd := indexByteRange(text, ':', start, end)
-		if segmentEnd < 0 {
+		last := segmentEnd < 0
+		if last {
 			segmentEnd = end
 		}
-		width, ok := ipv6SegmentWidth(text, start, segmentEnd, kind, segmentEnd == end)
+		width, ok := ipv6SegmentWidth(text, start, segmentEnd, kind, last)
 		if !ok {
 			return 0, false
 		}
 		groups += width
+		if last {
+			return groups, true
+		}
 		start = segmentEnd + 1
 	}
-	return groups, true
 }
 
 func ipv6SegmentWidth[T byteText](text T, start, end int, kind ipv6SideKind, last bool) (int, bool) {
@@ -410,50 +422,19 @@ var (
 )
 
 func isAlpha(b byte) bool { return b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' }
-func isDigit(b byte) bool { return b >= '0' && b <= '9' }
-func isHex(b byte) bool   { return isDigit(b) || b >= 'a' && b <= 'f' || b >= 'A' && b <= 'F' }
 
+func isDigit(b byte) bool { return b >= '0' && b <= '9' }
+
+func isHex(b byte) bool { return isDigit(b) || b >= 'a' && b <= 'f' || b >= 'A' && b <= 'F' }
+
+// utf8SequenceLen returns the width of the well-formed UTF-8 sequence at
+// text[i], or 0 when none starts there.
 func utf8SequenceLen[T byteText](text T, i int) int {
-	width, secondMin, secondMax := utf8SequenceShape(text[i])
-	if width == 0 || i+width > len(text) {
+	r, width := utf8.DecodeRuneInString(string(text[i:min(i+utf8.UTFMax, len(text))]))
+	if r == utf8.RuneError && width == 1 {
 		return 0
-	}
-	if text[i+1] < secondMin || text[i+1] > secondMax {
-		return 0
-	}
-	for j := i + 2; j < i+width; j++ {
-		if !continuation(text[j]) {
-			return 0
-		}
 	}
 	return width
-}
-
-func utf8SequenceShape(b byte) (width int, secondMin, secondMax byte) {
-	switch {
-	case b >= 0xc2 && b <= 0xdf:
-		return 2, 0x80, 0xbf
-	case b == 0xe0:
-		return 3, 0xa0, 0xbf
-	case b >= 0xe1 && b <= 0xec, b >= 0xee && b <= 0xef:
-		return 3, 0x80, 0xbf
-	case b == 0xed:
-		return 3, 0x80, 0x9f
-	case b == 0xf0:
-		return 4, 0x90, 0xbf
-	case b >= 0xf1 && b <= 0xf3:
-		return 4, 0x80, 0xbf
-	case b == 0xf4:
-		return 4, 0x80, 0x8f
-	default:
-		return 0, 0, 0
-	}
-}
-
-func continuation(b byte) bool { return b >= 0x80 && b <= 0xbf }
-
-func indexByte[T byteText](text T, want byte) int {
-	return indexByteRange(text, want, 0, len(text))
 }
 
 func indexByteRange[T byteText](text T, want byte, start, end int) int {
@@ -465,9 +446,9 @@ func indexByteRange[T byteText](text T, want byte, start, end int) int {
 	return -1
 }
 
-func lastIndexByteRange[T byteText](text T, want byte, start, end int) int {
+func lastAtSign[T byteText](text T, start, end int) int {
 	for i := end - 1; i >= start; i-- {
-		if text[i] == want {
+		if text[i] == '@' {
 			return i
 		}
 	}

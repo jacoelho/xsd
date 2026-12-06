@@ -20,10 +20,31 @@ type SchemaBuild = schemaBuild
 
 var PublishSchema = publishSchema
 
+var NormalizeOptionsForTest = normalizeOptions
+
+// BuiltinNameCountForTest returns the names a compiler interns for the
+// built-in components, the least positive MaxSchemaNames it admits.
+func BuiltinNameCountForTest() (int, error) {
+	limits, err := normalizeOptions(Options{})
+	if err != nil {
+		return 0, err
+	}
+	c, err := newCompiler(limits)
+	if err != nil {
+		return 0, err
+	}
+	return c.rt.Names.NameCount(), nil
+}
+
+const (
+	DerivationSubstitutionForTest = derivationSubstitution
+	DerivationListForTest         = derivationList
+)
+
 // newTestSchemaBuild returns an empty build over names with an unlimited
 // dependency budget and a value builder at the default limits.
 func newTestSchemaBuild(names nameTable) schemaBuild {
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		panic(err)
 	}
@@ -33,14 +54,14 @@ func newTestSchemaBuild(names nameTable) schemaBuild {
 // ValidateBuildForTest checks construction invariants without consuming the
 // value builder, so fault-injection tests can validate then mutate a fixture.
 func ValidateBuildForTest(build *schemaBuild) error {
-	return validateSchema(&schemaValidation{build: build, contentModelWork: unlimitedContentModelWork})
+	return validateSchema(&publicationAudit{build: build, contentModelWork: unlimitedContentModelWork})
 }
 
 // SchemaNode exposes parsed semantic nodes to package-boundary white-box tests.
 type SchemaNode = schemaNode
 
 // NewCompilerForTest creates a compiler for package-boundary regression tests.
-func NewCompilerForTest(limits Limits) (*Compiler, error) {
+func NewCompilerForTest(limits compileLimits) (*Compiler, error) {
 	return newCompiler(limits)
 }
 
@@ -92,8 +113,8 @@ func (c *compiler) DocumentNamesForTest() []string {
 }
 
 // ParseSchemaRootForTest parses a schema document and returns its root node.
-func ParseSchemaRootForTest(data []byte, limits Limits) (*SchemaNode, error) {
-	doc, err := parseTypedSchemaSourceDocument("test.xsd", "test.xsd", bytes.NewReader(data), limits, new(xmlstream.Reader), testSchemaPatterns(limits))
+func ParseSchemaRootForTest(data []byte, limits compileLimits) (*SchemaNode, error) {
+	doc, err := parseSchemaDocument("test.xsd", "test.xsd", bytes.NewReader(data), limits, new(xmlstream.Reader), testSchemaPatterns(limits))
 	if err != nil {
 		return nil, err
 	}
@@ -169,7 +190,7 @@ const (
 	ContentElementOnly        = contentElementOnly
 	ContentMixed              = contentMixed
 	DeclarationScopeGlobal    = declarationScopeGlobal
-	DeclarationScopeInvalid   = declarationScopeInvalid
+	DeclarationScopeInvalid   = declarationScope(0)
 	DeclarationScopeNonGlobal = declarationScopeNonGlobal
 	ModelChoice               = modelChoice
 	ModelSequence             = modelSequence

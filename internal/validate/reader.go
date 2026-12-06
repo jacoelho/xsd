@@ -1,7 +1,6 @@
 package validate
 
 import (
-	"errors"
 	"io"
 	"strconv"
 
@@ -13,16 +12,16 @@ import (
 // diagnostics. It classifies by origin, so a caller reader's error is never
 // taken for this package's own failure whatever its chain carries. Order:
 // reader misuse (internal.invariant), reader limits ('<option>=<n> exceeded'), unsupported features,
-// caller-reader failures (validation.read, including a nil reader; exclusive),
+// caller-reader failures (validation.read; exclusive),
 // document-structure failures (xmlstream.DocumentFailureOf), and finally well-formedness failures.
 // A failure is located at reader.ErrorPos(err) and the current path of
-// document; a nil input reader stays unlocated.
-func streamError(reader *xmlstream.Reader, err error, document pathSource, limits Limits) error {
+// document.
+func streamError(reader *xmlstream.Reader, err error, document pathSource, limits validationLimits) error {
 	if xmlstream.IsMisuse(err) {
 		return xsderrors.InternalInvariant("xml reader lifecycle misuse", err)
 	}
 	line, col := reader.ErrorPos(err)
-	path := document.PathString()
+	path := document.pathString()
 	if limit, ok := xmlstream.LimitOf(err); ok {
 		option, configured, known := readerLimitOption(limit, limits)
 		if !known {
@@ -34,9 +33,6 @@ func streamError(reader *xmlstream.Reader, err error, document pathSource, limit
 		return xsderrors.WithLocation(path, line, col, unsupportedInstanceFeature(feature, err))
 	}
 	if xmlstream.IsInputFailure(err) {
-		if errors.Is(err, xmlstream.ErrXMLInputNilReader) {
-			return xsderrors.New(xsderrors.CodeValidationRead, msgReaderNil, nil)
-		}
 		return xsderrors.WithLocation(path, line, col, xsderrors.New(xsderrors.CodeValidationRead, "read instance document", err))
 	}
 	if failure, ok := xmlstream.DocumentFailureOf(err); ok {
@@ -83,11 +79,31 @@ func unsupportedInstanceFeature(feature xmlstream.UnsupportedFeature, err error)
 // resetInstanceReader starts reader on one instance document under the
 // instance limits. Session validation and the schema-free well-formedness check
 // both start here, so they enforce the same reader limits and classify reset
-// failures the same way. document holds no open element, so a prologue
-// failure is located at the document root path.
-func resetInstanceReader(reader *xmlstream.Reader, r io.Reader, document pathSource, limits Limits) error {
+// failures the same way. A nil r is an unlocated validation.read failure.
+// document holds no open element, so a prologue failure is located at the
+// document root path.
+func resetInstanceReader(reader *xmlstream.Reader, r io.Reader, document pathSource, limits validationLimits) error {
+	if r == nil {
+		return xsderrors.New(xsderrors.CodeValidationRead, msgReaderNil, nil)
+	}
 	if err := reader.Reset(r, limits.readerConfig()); err != nil {
 		return streamError(reader, err, document, limits)
 	}
 	return nil
+}
+
+// readerLimitOption maps every reader limit to the instance option that
+// configured it, and reports false for a limit the reader does not define.
+func readerLimitOption(limit xmlstream.Limit, limits validationLimits) (option string, configured int64, ok bool) {
+	switch limit {
+	case xmlstream.LimitInputBytes:
+		return optionMaxInstanceBytes, limits.InstanceBytes, true
+	case xmlstream.LimitTokenBytes:
+		return optionMaxInstanceTokenBytes, limits.InstanceTokenBytes, true
+	case xmlstream.LimitAttrs:
+		return optionMaxInstanceAttributes, int64(limits.InstanceAttributes), true
+	case xmlstream.LimitDepth:
+		return optionMaxInstanceDepth, int64(limits.InstanceDepth), true
+	}
+	return "", 0, false
 }

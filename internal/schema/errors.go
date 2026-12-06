@@ -13,9 +13,6 @@ type schemaLocated interface {
 }
 
 func schemaCompileAt(n schemaLocated, code xsderrors.Code, msg string) error {
-	if n == nil {
-		return xsderrors.New(code, msg, nil)
-	}
 	path, line, column := n.schemaLocation()
 	return xsderrors.WithLocation(path, line, column, xsderrors.New(code, msg, nil))
 }
@@ -36,8 +33,10 @@ func isSchemaLimit(err error) bool {
 }
 
 // buildDefectError reports a state that only a corrupt build reaches, such as an
-// out-of-range ID or an unknown kind. A schema violation found by the same
-// check is a plain error.
+// out-of-range ID or an unknown kind, from a check that also returns schema
+// violations as plain errors; the caller's translation (compileRuleError,
+// auditError) makes it an internal invariant. A check whose failures are
+// otherwise all diagnostics returns xsderrors.InternalInvariant instead.
 type buildDefectError struct {
 	message string
 }
@@ -68,7 +67,7 @@ func compileRuleError(code xsderrors.Code, subject string, err error) error {
 	if isBuildDefect(err) {
 		return xsderrors.InternalInvariant(subject, err)
 	}
-	if diagnostic, ok := errors.AsType[*xsderrors.Error](err); ok && diagnostic != nil {
+	if _, ok := errors.AsType[*xsderrors.Error](err); ok {
 		return err
 	}
 	if subject == "" {
@@ -98,7 +97,7 @@ func auditError(subject string, err error) error {
 	if err == nil {
 		return nil
 	}
-	if diagnostic, ok := errors.AsType[*xsderrors.Error](err); ok && diagnostic != nil {
+	if diagnostic, ok := errors.AsType[*xsderrors.Error](err); ok {
 		if code := diagnostic.Code(); code == xsderrors.CodeSchemaLimit || code == xsderrors.CodeInternalInvariant {
 			return err
 		}
@@ -107,13 +106,14 @@ func auditError(subject string, err error) error {
 }
 
 func withSchemaCompileLocation(n schemaLocated, err error) error {
-	if n == nil || err == nil {
-		return err
-	}
 	path, line, column := n.schemaLocation()
 	return xsderrors.WithLocation(path, line, column, err)
 }
 
 func schemaParseAt(line, col int, code xsderrors.Code, msg string, cause error) error {
 	return xsderrors.WithLocation("", line, col, xsderrors.New(code, msg, cause))
+}
+
+func invalidAttributeError(err error) error {
+	return compileRuleError(xsderrors.CodeSchemaInvalidAttribute, "", err)
 }

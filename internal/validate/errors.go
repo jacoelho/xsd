@@ -9,83 +9,41 @@ import (
 	"github.com/jacoelho/xsd/internal/diagnostictext"
 	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/value"
-	"github.com/jacoelho/xsd/internal/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
 // Message construction belongs here; assessment and recovery stay with their
 // state owners. Call diagnostic formatting only after a check has failed.
 const (
-	elementNotNillableMessage     = "xsi:nil is not allowed because the element declaration is not nillable"
-	msgNilledFixed                = "xsi:nil cannot be true because the element has a fixed value"
-	msgAbstractType               = "the selected complex type is abstract; use a concrete derived xsi:type"
-	msgNilledContent              = "an element with xsi:nil=\"true\" must have no text or child elements"
-	msgSimpleTypeChild            = "child elements are not allowed because the element has a simple type"
-	msgSimpleContentChild         = "child elements are not allowed because the element has simple content"
-	msgEmptyText                  = "character data, including whitespace, is not allowed because the content type is empty"
-	msgElementOnlyText            = "non-whitespace character data is not allowed because the content type is element-only"
-	msgAbstractElement            = "the element declaration is abstract; use a concrete substitution-group member"
-	msgSessionInUse               = "validation session is already in use"
-	msgEngineNotCompiled          = "validation engine was not created by Compile or CompileWithOptions"
-	msgSessionNotCreated          = "validation session was not created by Engine.NewSession"
-	msgReaderNil                  = "instance reader is nil"
-	msgInstanceUTF8               = "instance documents must be UTF-8"
-	msgExternalEntity             = "external or undeclared entity resolution is not supported"
-	msgTextOutsideRoot            = "text outside root element"
-	msgCDATAOutsideRoot           = "CDATA section outside root element"
-	msgReferenceOutsideRoot       = "reference outside root element"
-	msgMultipleRoots              = "multiple root elements"
-	msgNoRoot                     = "instance document has no root element"
-	msgUnclosedElement            = "unclosed element"
-	msgSimpleValueLimit           = "simple value validation limit exceeded"
-	msgInvalidSimpleContent       = "invalid simple content"
-	msgContentExpectationMetadata = "content expectation metadata is invalid"
+	msgElementNotNillable   = "xsi:nil is not allowed because the element declaration is not nillable"
+	msgNilledFixed          = "xsi:nil cannot be true because the element has a fixed value"
+	msgNilledContent        = "an element with xsi:nil=\"true\" must have no text or child elements"
+	msgSimpleTypeChild      = "child elements are not allowed because the element has a simple type"
+	msgSimpleContentChild   = "child elements are not allowed because the element has simple content"
+	msgEmptyText            = "character data, including whitespace, is not allowed because the content type is empty"
+	msgElementOnlyText      = "non-whitespace character data is not allowed because the content type is element-only"
+	msgSessionInUse         = "validation session is already in use"
+	msgEngineNotCompiled    = "validation engine was not created by Compile or CompileWithOptions"
+	msgSessionNotCreated    = "validation session was not created by Engine.NewSession"
+	msgReaderNil            = "instance reader is nil"
+	msgInstanceUTF8         = "instance documents must be UTF-8"
+	msgExternalEntity       = "external or undeclared entity resolution is not supported"
+	msgTextOutsideRoot      = "text outside root element"
+	msgCDATAOutsideRoot     = "CDATA section outside root element"
+	msgReferenceOutsideRoot = "reference outside root element"
+	msgMultipleRoots        = "multiple root elements"
+	msgNoRoot               = "instance document has no root element"
+	msgUnclosedElement      = "unclosed element"
+	msgSimpleValueLimit     = "simple value validation limit exceeded"
+	msgInvalidSimpleContent = "invalid simple content"
 )
 
 func validation(ctx startContext, code xsderrors.Code, msg string) error {
-	return xsderrors.WithLocation(ctx.PathString(), ctx.Line, ctx.Column, xsderrors.New(code, msg, nil))
+	return locatedValidation(ctx.document.pathString(), ctx.line, ctx.column, code, msg)
 }
 
-// unlocated reports whether err is directly a non-internal diagnostic with
-// neither path nor line. errors.Join values are not inspected; a site that
-// joins diagnostics must locate them before joining.
-func unlocated(err error) bool {
-	diagnostic, ok := err.(*xsderrors.Error) //nolint:errorlint // Only a direct diagnostic can be decorated; wrappers and aggregates keep their structure.
-	return ok && diagnostic != nil &&
-		diagnostic.Category() != xsderrors.CategoryInternal &&
-		diagnostic.Path() == "" && diagnostic.Line() == 0
-}
-
-// locatePendingStart locates an unlocated diagnostic on the admitted start
-// that is not committed yet. The path is projected from the document-owned
-// parent path, so diagnostics about the parent's content stay located on the
-// parent by the sites that locate them. mode is the assessment mode selected
-// for the start; the commit renders the same segment from the same mode. A
-// fatal failure that precedes selection passes elementWildcardSkipped and so
-// renders the lexical segment even for an unknown namespaced element that
-// selection would have assessed: an element is expanded only once selected as
-// assessed, and such a failure ends the document, so no later path renders the
-// element.
-func (s *session) locatePendingStart(err error, mode elementMode) error {
-	if !unlocated(err) {
-		return err
-	}
-	location, locationErr := s.reader.StartLocation()
-	if locationErr != nil {
-		return xsderrors.InternalInvariant("element-start diagnostic requires an admitted XML start", locationErr)
-	}
-	namespace, local := s.reader.StartSymbols()
-	rn := s.rt.ResolveSymbols(namespace, local, location.Name.Space, location.Name.Local)
-	return xsderrors.WithLocation(s.doc.pathStringWithChild(location.Name, expandedInstancePath(mode, rn)), location.Line, location.Column, err)
-}
-
-// locateCurrent locates an unlocated diagnostic on the current document path
-// at the given position.
-func (s *session) locateCurrent(err error, line, col int) error {
-	if !unlocated(err) {
-		return err
-	}
-	return xsderrors.WithLocation(s.doc.PathString(), line, col, err)
+func locatedValidation(path string, line, column int, code xsderrors.Code, msg string) error {
+	return xsderrors.WithLocation(path, line, column, xsderrors.New(code, msg, nil))
 }
 
 func invalidAttributeMessage(name schema.RuntimeName) string {
@@ -119,6 +77,15 @@ func limitMessage(name, option string, observed, configured int64) string {
 	return name + " limit exceeded: " + strconv.FormatInt(observed, 10) + " exceeds " + option + "=" + strconv.FormatInt(configured, 10)
 }
 
+type validationIssue struct {
+	code    xsderrors.Code
+	message string
+}
+
+func (i validationIssue) present() bool {
+	return i.code != ""
+}
+
 func unexpectedChildIssue(name schema.RuntimeName) validationIssue {
 	return validationIssue{code: xsderrors.CodeValidationElement, message: "unexpected child element " + name.Quoted() + "; no child elements are allowed here"}
 }
@@ -131,7 +98,7 @@ func nilledContentIssue() validationIssue {
 
 func contentExpectationMessage(rt *schema.Schema, expected schema.ContentExpectations) string {
 	alternative := func(index int) string {
-		item, _ := expected.At(index)
+		item := expected.At(index)
 		if item.IsWildcard {
 			return rt.WildcardDescription(item)
 		}
@@ -152,52 +119,65 @@ func invalidXSITypeQNameMessage(lexical string) string {
 func unknownXSITypeMessage(lexical string, name value.ExpandedName) string {
 	return "xsi:type " + diagnostictext.Quote(lexical) + " resolves to " + diagnostictext.ExpandedName(name.Namespace, name.Local) + ", but no global type declaration is available"
 }
-func typeDiagnosticLabel(rt *schema.Schema, id schema.TypeID) string {
-	if name, ok := rt.DiagnosticTypeName(id); ok {
-		return diagnostictext.ExpandedName(name.Namespace, name.Local)
+func typeDiagnosticLabel(rt *schema.Schema, id schema.TypeID) (string, error) {
+	name, err := rt.DiagnosticTypeName(id)
+	if err != nil {
+		return "", err
 	}
-	return "(anonymous)"
-}
-func xsiTypeDerivationMessage(rt *schema.Schema, actual, declared schema.TypeID) string {
-	return "xsi:type " + typeDiagnosticLabel(rt, actual) + " is not validly derived from declared type " + typeDiagnosticLabel(rt, declared)
-}
-func xsiTypeBlockedByDeclarationMessage(rt *schema.Schema, actual schema.TypeID, method string) string {
-	return "xsi:type " + typeDiagnosticLabel(rt, actual) + " uses " + method + ", which the element declaration blocks"
-}
-func xsiTypeBlockedByTypeMessage(rt *schema.Schema, actual, declared schema.TypeID, method string) string {
-	return "xsi:type " + typeDiagnosticLabel(rt, actual) + " uses " + method + ", which declared type " + typeDiagnosticLabel(rt, declared) + " blocks"
-}
-func identityConstraintLabel(rt *schema.Schema, id schema.IdentityConstraintID) string {
-	if name, ok := rt.DiagnosticIdentityName(id); ok {
-		return "identity constraint " + diagnostictext.ExpandedName(name.Namespace, name.Local)
+	if name.Anonymous {
+		return "(anonymous)", nil
 	}
-	return "identity constraint"
+	return diagnostictext.ExpandedName(name.Name.Namespace, name.Name.Local), nil
 }
-func identityFieldMessage(rt *schema.Schema, id schema.IdentityConstraintID, index int, problem string) string {
-	return identityConstraintLabel(rt, id) + ", field " + strconv.Itoa(index+1) + ": " + problem
-}
-func identityDuplicateMessage(rt *schema.Schema, id schema.IdentityConstraintID, path string) string {
-	return "duplicate value for " + identityConstraintLabel(rt, id) + "; first seen at " + path
-}
-func identityReferenceMessage(rt *schema.Schema, id schema.IdentityConstraintID) string {
-	return "keyref value does not match any value of referenced " + identityConstraintLabel(rt, id)
-}
-
-func missingKeyFieldMessage(rt *schema.Schema, id schema.IdentityConstraintID, fields []identityFieldValue) string {
-	for index, field := range fields {
-		if field.state == identityFieldAbsent || field.state == identityFieldNilled {
-			return identityFieldMessage(rt, id, index, "a key requires a value, but the selected node is absent or nilled")
-		}
+func xsiTypeDerivationError(rt *schema.Schema, actual, declared schema.TypeID) error {
+	actualLabel, err := typeDiagnosticLabel(rt, actual)
+	if err != nil {
+		return err
 	}
-	return identityConstraintLabel(rt, id) + ": a key field is missing"
+	declaredLabel, err := typeDiagnosticLabel(rt, declared)
+	if err != nil {
+		return err
+	}
+	return xsderrors.New(xsderrors.CodeValidationType, "xsi:type "+actualLabel+" is not validly derived from declared type "+declaredLabel, nil)
+}
+func xsiTypeBlockedByDeclarationError(rt *schema.Schema, actual schema.TypeID, method string) error {
+	actualLabel, err := typeDiagnosticLabel(rt, actual)
+	if err != nil {
+		return err
+	}
+	return xsderrors.New(xsderrors.CodeValidationType, "xsi:type "+actualLabel+" uses "+method+", which the element declaration blocks", nil)
+}
+func xsiTypeBlockedByTypeError(rt *schema.Schema, actual, declared schema.TypeID, method string) error {
+	actualLabel, err := typeDiagnosticLabel(rt, actual)
+	if err != nil {
+		return err
+	}
+	declaredLabel, err := typeDiagnosticLabel(rt, declared)
+	if err != nil {
+		return err
+	}
+	return xsderrors.New(xsderrors.CodeValidationType, "xsi:type "+actualLabel+" uses "+method+", which declared type "+declaredLabel+" blocks", nil)
+}
+func identityConstraintLabel(name schema.ExpandedName) string {
+	return "identity constraint " + diagnostictext.ExpandedName(name.Namespace, name.Local)
+}
+func identityFieldMessage(constraint schema.ExpandedName, index int, problem string) string {
+	return identityConstraintLabel(constraint) + ", field " + strconv.Itoa(index+1) + ": " + problem
+}
+func identityDuplicateMessage(constraint schema.ExpandedName, path string) string {
+	return "duplicate value for " + identityConstraintLabel(constraint) + "; first seen at " + path
+}
+func identityReferenceMessage(constraint schema.ExpandedName) string {
+	return "keyref value does not match any value of referenced " + identityConstraintLabel(constraint)
 }
 
 const (
-	msgIdentityMultipleNodes = "selects multiple nodes; at most one is allowed"
-	msgIdentityNoSimpleValue = "selects a node without a simple value"
-	msgIdentityNillableKey   = "a key field must not select a nillable element declaration"
-	msgMultipleIDAttributes  = "an element must not have more than one attribute of type xs:ID"
-	msgWildcardIDDeclaredUse = "wildcard ID attribute conflicts with a declared ID attribute use"
+	msgIdentityAbsentKeyField = "a key requires a value, but the selected node is absent or nilled"
+	msgIdentityMultipleNodes  = "selects multiple nodes; at most one is allowed"
+	msgIdentityNoSimpleValue  = "selects a node without a simple value"
+	msgIdentityNillableKey    = "a key field must not select a nillable element declaration"
+	msgMultipleIDAttributes   = "an element must not have more than one attribute of type xs:ID"
+	msgWildcardIDDeclaredUse  = "wildcard ID attribute conflicts with a declared ID attribute use"
 )
 
 func simpleTypeAttributeMessage(name schema.RuntimeName) string {
@@ -222,27 +202,6 @@ func duplicateIDMessage(lexical, path string) string {
 	return "duplicate ID " + diagnostictext.Quote(lexical) + "; first seen at " + path
 }
 
-func (s *session) unexpectedContentIssue(parent *frame, name schema.RuntimeName) (validationIssue, error) {
-	scratch := s.contentScratch(parent)
-	expected, valid := s.rt.ExpectedContent(parent.Content, &scratch, schema.ExpectedNextChild)
-	if !valid {
-		return validationIssue{}, xsderrors.InternalInvariant(msgContentExpectationMetadata, nil)
-	}
-	if expected.Len() == 0 && !expected.More {
-		return unexpectedChildIssue(name), nil
-	}
-	return validationIssue{code: xsderrors.CodeValidationElement, message: "unexpected child element " + name.Quoted() + "; expected next child " + contentExpectationMessage(s.rt, expected)}, nil
-}
-
-func (s *session) incompleteContentError(ctx startContext, parent *frame) error {
-	scratch := s.contentScratch(parent)
-	expected, valid := s.rt.ExpectedContent(parent.Content, &scratch, schema.MissingRequiredContent)
-	if !valid {
-		return xsderrors.InternalInvariant(msgContentExpectationMetadata, nil)
-	}
-	return validation(ctx, xsderrors.CodeValidationContent, "content is incomplete; expected next child "+contentExpectationMessage(s.rt, expected))
-}
-
 func attributeValidation(ctx startContext, msg string) error {
 	return validation(ctx, xsderrors.CodeValidationAttribute, msg)
 }
@@ -265,57 +224,61 @@ func terminalValueError(ctx startContext, err error, eval value.EvaluationLimits
 	if xsderrors.IsUnsupported(err) {
 		// WithLocation fills a direct diagnostic only, so a wrapper or
 		// join keeps its structure and causes.
-		if ctx.document != nil || ctx.Path != "" || ctx.Line > 0 {
-			return xsderrors.WithLocation(ctx.PathString(), ctx.Line, ctx.Column, err)
-		}
-		return err
+		return xsderrors.WithLocation(ctx.document.pathString(), ctx.line, ctx.column, err)
 	}
 	return nil
 }
 
-func simpleValueError(ctx startContext, code xsderrors.Code, message string, err error, eval value.EvaluationLimits) error {
+func simpleValueError(ctx startContext, message string, err error, eval value.EvaluationLimits) error {
 	if terminalErr := terminalValueError(ctx, err, eval); terminalErr != nil {
 		return terminalErr
 	}
-	return validation(ctx, code, message+": "+err.Error())
+	return validation(ctx, xsderrors.CodeValidationFacet, message+": "+err.Error())
 }
 
 func optionError(msg string) error {
 	return xsderrors.New(xsderrors.CodeValidationOption, msg, nil)
 }
 
-func abstractElementMessage(rt *schema.Schema, id schema.ElementID) string {
-	if name, ok := rt.DiagnosticElementName(id); ok {
-		return "element " + diagnostictext.ExpandedName(name.Namespace, name.Local) + " is abstract; use a concrete substitution-group member"
+// abstractElementError returns the diagnostic of an element governed by the
+// abstract declaration id.
+func abstractElementError(rt *schema.Schema, id schema.ElementID) error {
+	name, err := rt.DiagnosticElementName(id)
+	if err != nil {
+		return err
 	}
-	return msgAbstractElement
-}
-func elementStartDiagnosticIssue(rt *schema.Schema, start *schemaStart, issue validationIssue) validationIssue {
-	if issue.code == xsderrors.CodeValidationType {
-		issue.message = "complex type " + typeDiagnosticLabel(rt, start.selected.Type) + " is abstract; use a concrete derived xsi:type"
-		return issue
-	}
-	if name, ok := rt.DiagnosticElementName(start.element); ok {
-		issue.message = "element " + diagnostictext.ExpandedName(name.Namespace, name.Local) + ": " + issue.message
-	}
-	return issue
-}
-func unavailableElementTypeMessage(rt *schema.Schema, id schema.TypeID) string {
-	return "element type " + typeDiagnosticLabel(rt, id) + " is unavailable because its schema declaration was not loaded"
+	return xsderrors.New(xsderrors.CodeValidationElement, "element "+diagnostictext.ExpandedName(name.Namespace, name.Local)+" is abstract; use a concrete substitution-group member", nil)
 }
 
-// readerLimitOption maps every reader limit to the instance option that
-// configured it, and reports false for a limit the reader does not define.
-func readerLimitOption(limit xmlstream.Limit, limits Limits) (option string, configured int64, ok bool) {
-	switch limit {
-	case xmlstream.LimitInputBytes:
-		return optionMaxInstanceBytes, limits.InstanceBytes, true
-	case xmlstream.LimitTokenBytes:
-		return optionMaxInstanceTokenBytes, limits.InstanceTokenBytes, true
-	case xmlstream.LimitAttrs:
-		return optionMaxInstanceAttributes, int64(limits.InstanceAttributes), true
-	case xmlstream.LimitDepth:
-		return optionMaxInstanceDepth, int64(limits.InstanceDepth), true
+// elementStartIssueError returns the diagnostic of startIssue, or nil for
+// noElementStartIssue. The xsi:nil issues arise only under an element
+// declaration and name it.
+func elementStartIssueError(rt *schema.Schema, start *schemaStart, startIssue elementStartIssue) error {
+	var message string
+	switch startIssue {
+	case abstractTypeIssue:
+		label, err := typeDiagnosticLabel(rt, start.selected.Type)
+		if err != nil {
+			return err
+		}
+		return xsderrors.New(xsderrors.CodeValidationType, "complex type "+label+" is abstract; use a concrete derived xsi:type", nil)
+	case notNillableIssue:
+		message = msgElementNotNillable
+	case nilledFixedIssue:
+		message = msgNilledFixed
+	case noElementStartIssue:
+		return nil
 	}
-	return "", 0, false
+	name, err := rt.DiagnosticElementName(start.element)
+	if err != nil {
+		return err
+	}
+	return xsderrors.New(xsderrors.CodeValidationNil, "element "+diagnostictext.ExpandedName(name.Namespace, name.Local)+": "+message, nil)
+}
+func unavailableElementTypeMessage(rt *schema.Schema, id schema.TypeID) (string, error) {
+	label, err := typeDiagnosticLabel(rt, id)
+	if err != nil {
+		return "", err
+	}
+	return "element type " + label + " is unavailable because its schema declaration was not loaded", nil
 }

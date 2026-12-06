@@ -1,0 +1,4 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="r" type="xs:gMonth" fixed="--02+14:00"/>
+  <xs:element name="z" type="xs:gMonth" fixed="--02Z"/>
+</xs:schema>

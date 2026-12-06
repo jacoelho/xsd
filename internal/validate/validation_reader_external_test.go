@@ -93,7 +93,7 @@ func TestValidationPreservesJoinedReaderErrorAfterBareCR(t *testing.T) {
 		t.Fatal(err)
 	}
 	sentinel := errors.New("read failed")
-	err = session.Validate(&dataAndErrorReader{data: `<r/>\r`, err: errors.Join(io.EOF, sentinel)})
+	err = session.Validate(&dataAndErrorReader{data: "<r/>\r", err: errors.Join(io.EOF, sentinel)})
 	expectValidationCode(t, err, xsderrors.CodeValidationRead)
 	if !errors.Is(err, sentinel) {
 		t.Fatalf("Session.Validate() error = %v, want reader cause", err)

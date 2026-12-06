@@ -17,7 +17,7 @@ func BenchmarkCompileRepeatedCategoryTerms(b *testing.B) {
 				if err != nil {
 					b.Fatal(err)
 				}
-				matched, _, err := pattern.MatchStringWithScratch("A", unlimitedWork, &scratch)
+				matched, _, err := pattern.MatchString("A", unlimitedWork, &scratch)
 				if err != nil || !matched {
 					b.Fatalf("MatchString(A) = %v, %v", matched, err)
 				}
@@ -58,7 +58,7 @@ func BenchmarkCompileBitsetWhitespace(b *testing.B) {
 	if pattern.mode != modeBitset {
 		b.Fatal("benchmark requires the general bitset NFA")
 	}
-	if matched, _, err := pattern.MatchStringWithScratch(" a ", unlimitedWork, new(Scratch)); err != nil || !matched {
+	if matched, _, err := pattern.MatchString(" a ", unlimitedWork, new(Scratch)); err != nil || !matched {
 		b.Fatalf("fixture match = %v, %v", matched, err)
 	}
 	limits := withoutDFA()
@@ -70,7 +70,7 @@ func BenchmarkCompileBitsetWhitespace(b *testing.B) {
 			b.Fatalf("compile = %v, %v", pattern, err)
 		}
 	}
-	if matched, _, err := pattern.MatchStringWithScratch(" a ", unlimitedWork, new(Scratch)); err != nil || !matched {
+	if matched, _, err := pattern.MatchString(" a ", unlimitedWork, new(Scratch)); err != nil || !matched {
 		b.Fatalf("compiled match = %v, %v", matched, err)
 	}
 }
@@ -129,5 +129,21 @@ func BenchmarkCompileNodeAdmission(b *testing.B) {
 				}
 			}
 		})
+	}
+}
+
+func BenchmarkUnionManyRepeatedRanges(b *testing.B) {
+	base := makeRangeSetForTest(128)
+	sets := make([]rangeSet, 512)
+	for i := range sets {
+		sets[i] = base
+	}
+	budget := unboundedSets()
+	b.ReportAllocs()
+	for b.Loop() {
+		got := mustSet(unionMany(sets, budget))
+		if len(got.ranges) != len(base.ranges) {
+			b.Fatalf("unionMany() = %d ranges, want %d", len(got.ranges), len(base.ranges))
+		}
 	}
 }

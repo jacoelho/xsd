@@ -1,7 +1,6 @@
 package valuebench
 
 import (
-	"errors"
 	"strings"
 	"testing"
 
@@ -37,14 +36,14 @@ func BenchmarkSimplePatternVariableNoMatchGroupScratch(b *testing.B) {
 	}
 	input := strings.Repeat("a", 4096)
 	var scratch value.Scratch
-	if _, err := program.Validate(id, input, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch); !errors.Is(err, value.ErrFacet) {
-		b.Fatalf("pattern validation = %v; want %v", err, value.ErrFacet)
+	if _, err := program.Validate(id, input, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch); !rejectedBy(err, patternRejection) {
+		b.Fatalf("pattern validation = %v; want a pattern rejection", err)
 	}
 	b.ReportAllocs()
 	b.ResetTimer()
 	for b.Loop() {
-		if _, err := program.Validate(id, input, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch); !errors.Is(err, value.ErrFacet) {
-			b.Fatalf("pattern validation = %v; want %v", err, value.ErrFacet)
+		if _, err := program.Validate(id, input, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch); !rejectedBy(err, patternRejection) {
+			b.Fatalf("pattern validation = %v; want a pattern rejection", err)
 		}
 	}
 }

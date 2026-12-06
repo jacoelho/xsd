@@ -55,6 +55,14 @@ const (
 // BuiltinTypeCount is the fixed number of XSD simple types.
 const BuiltinTypeCount = BuiltinENTITIES + 1
 
+// BuiltinTypeName returns the fixed local name for id.
+func BuiltinTypeName(id TypeID) (string, bool) {
+	if id >= BuiltinTypeCount {
+		return "", false
+	}
+	return builtinMetadata[id].name, true
+}
+
 type builtinMeta struct {
 	name       string
 	min        string
@@ -70,8 +78,7 @@ type builtinMeta struct {
 	fraction   bool
 }
 
-// Canonical primitive records precede their derived records. primitiveType
-// skips anySimpleType because its string value space is not xs:string.
+// builtinMetadata holds the record of each builtin at its TypeID.
 var builtinMetadata = [...]builtinMeta{
 	{name: "anySimpleType", base: NoType, primitive: primitiveString, whitespace: WhitespacePreserve},
 	{name: "string", base: AnySimpleTypeID, primitive: primitiveString, whitespace: WhitespacePreserve},
@@ -98,7 +105,7 @@ var builtinMetadata = [...]builtinMeta{
 	{name: "float", base: AnySimpleTypeID, primitive: primitiveFloat, whitespace: WhitespaceCollapse},
 	{name: "double", base: AnySimpleTypeID, primitive: primitiveDouble, whitespace: WhitespaceCollapse},
 	{name: "duration", base: AnySimpleTypeID, primitive: primitiveDuration, whitespace: WhitespaceCollapse},
-	{name: dateTypeName, base: AnySimpleTypeID, primitive: primitiveDate, whitespace: WhitespaceCollapse},
+	{name: "date", base: AnySimpleTypeID, primitive: primitiveDate, whitespace: WhitespaceCollapse},
 	{name: "dateTime", base: AnySimpleTypeID, primitive: primitiveDateTime, whitespace: WhitespaceCollapse},
 	{name: "time", base: AnySimpleTypeID, primitive: primitiveTime, whitespace: WhitespaceCollapse},
 	{name: "gYearMonth", base: AnySimpleTypeID, primitive: primitiveGYearMonth, whitespace: WhitespaceCollapse},
@@ -132,6 +139,7 @@ func buildBuiltinDefinitions() [BuiltinTypeCount]typeDef {
 			builtin:    m.builtin,
 			carriers:   m.carriers,
 			needsQName: m.primitive == primitiveQName || m.primitive == primitiveNotation,
+			holdsList:  m.variety == List,
 			base:       m.base,
 			listItem:   NoType,
 			facets:     builtinFacetProgram(m),
@@ -184,20 +192,22 @@ func builtinBound(text string) *boundValue {
 	return &boundValue{value: atomicValue{kind: primitiveDecimal, decimal: d}}
 }
 
-// primitiveType returns the canonical builtin ID for a primitive family.
-func primitiveType(kind primitiveKind) TypeID {
-	for id := BuiltinString; id < BuiltinTypeCount; id++ {
-		if builtinMetadata[id].primitive == kind {
-			return id
-		}
-	}
-	return NoType
-}
+// builtinKind identifies lexical rules attached to XSD-derived built-ins.
+type builtinKind uint8
 
-// BuiltinTypeName returns the fixed local name for id.
-func BuiltinTypeName(id TypeID) (string, bool) {
-	if id >= BuiltinTypeCount {
-		return "", false
-	}
-	return builtinMetadata[id].name, true
-}
+const (
+	// builtinNoLexical indicates that no derived builtin lexical rule applies.
+	builtinNoLexical builtinKind = iota
+	// builtinIntegerLexical applies integer-family lexical rules.
+	builtinIntegerLexical
+	// builtinNameLexical applies xs:Name lexical rules.
+	builtinNameLexical
+	// builtinNCNameLexical applies xs:NCName lexical rules.
+	builtinNCNameLexical
+	// builtinNMTOKENLexical applies xs:NMTOKEN lexical rules.
+	builtinNMTOKENLexical
+	// builtinLanguageLexical applies xs:language lexical rules.
+	builtinLanguageLexical
+	// builtinEntity applies xs:ENTITY lexical rules.
+	builtinEntity
+)

@@ -80,7 +80,7 @@ func TestValidateElementDeclRuntime(t *testing.T) {
 			decl: elementDecl{
 				Name:  validName,
 				Type:  simpleRef(0),
-				Block: DerivationList,
+				Block: derivationList,
 			},
 			wantErr: "element declaration block mask contains invalid derivation",
 		},
@@ -89,7 +89,7 @@ func TestValidateElementDeclRuntime(t *testing.T) {
 			decl: elementDecl{
 				Name:  validName,
 				Type:  simpleRef(0),
-				Final: DerivationUnion,
+				Final: derivationUnion,
 			},
 			wantErr: "element declaration final mask contains invalid derivation",
 		},
@@ -178,23 +178,19 @@ func TestElementDeclarationValueConstraintIdentity(t *testing.T) {
 		t.Fatal("missing builtin ID")
 	}
 	tests := []struct {
-		name       string
-		typ        SimpleTypeID
-		constraint *valueConstraint
-		wantErr    string
+		name    string
+		typ     SimpleTypeID
+		wantErr string
 	}{
-		{name: "absent constraint", typ: id},
-		{name: "mixed constraint", typ: NoSimpleType, constraint: &valueConstraint{}},
-		{name: "non-ID default", typ: stringID, constraint: &valueConstraint{}},
-		{name: "ID default", typ: id, constraint: &valueConstraint{}, wantErr: "ID-typed element declaration stores value constraint"},
-		{name: "ID fixed", typ: id, constraint: &valueConstraint{Fixed: true}, wantErr: "ID-typed element declaration stores value constraint"},
-		{name: "enumerated notation default", typ: fixture.enumerated, constraint: &valueConstraint{}},
-		{name: "invalid value type", typ: 999, constraint: &valueConstraint{}, wantErr: "declaration value constraint references invalid type"},
+		{name: "non-ID type", typ: stringID},
+		{name: "ID type", typ: id, wantErr: "ID-typed element declaration stores value constraint"},
+		{name: "enumerated notation", typ: fixture.enumerated},
+		{name: "invalid value type", typ: 999, wantErr: "declaration value constraint references invalid type"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			err := validateValueConstraintIdentity(rt, tt.typ, tt.constraint, valueConstraintOwnerElementDeclaration)
+			err := validateValueConstraintIdentity(rt, tt.typ, valueConstraintOwnerElementDeclaration)
 			if tt.wantErr == "" {
 				if err != nil {
 					t.Fatalf("validateValueConstraintIdentity() error = %v", err)
@@ -214,23 +210,20 @@ func TestAttributeDeclarationValueConstraintIdentity(t *testing.T) {
 	stringID := value.BuiltinString
 	id, list, union := idTypes[0].id, idTypes[1].id, idTypes[2].id
 	tests := []struct {
-		name       string
-		typ        SimpleTypeID
-		constraint *valueConstraint
-		wantErr    string
+		name    string
+		typ     SimpleTypeID
+		wantErr string
 	}{
-		{name: "absent constraint", typ: id},
-		{name: "non-ID default", typ: stringID, constraint: &valueConstraint{}},
-		{name: "ID default", typ: id, constraint: &valueConstraint{}, wantErr: "ID-typed attribute declaration stores value constraint"},
-		{name: "ID fixed", typ: id, constraint: &valueConstraint{Fixed: true}, wantErr: "ID-typed attribute declaration stores value constraint"},
-		{name: "list of ID default", typ: list, constraint: &valueConstraint{}, wantErr: "ID-typed attribute declaration stores value constraint"},
-		{name: "union with ID fixed", typ: union, constraint: &valueConstraint{Fixed: true}, wantErr: "ID-typed attribute declaration stores value constraint"},
-		{name: "invalid value type", typ: 999, constraint: &valueConstraint{}, wantErr: "declaration value constraint references invalid type"},
+		{name: "non-ID type", typ: stringID},
+		{name: "ID type", typ: id, wantErr: "ID-typed attribute declaration stores value constraint"},
+		{name: "list of ID", typ: list, wantErr: "ID-typed attribute declaration stores value constraint"},
+		{name: "union with ID member", typ: union, wantErr: "ID-typed attribute declaration stores value constraint"},
+		{name: "invalid value type", typ: 999, wantErr: "declaration value constraint references invalid type"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			err := validateValueConstraintIdentity(rt, tt.typ, tt.constraint, valueConstraintOwnerAttributeDeclaration)
+			err := validateValueConstraintIdentity(rt, tt.typ, valueConstraintOwnerAttributeDeclaration)
 			if tt.wantErr == "" {
 				if err != nil {
 					t.Fatalf("validateValueConstraintIdentity() error = %v", err)

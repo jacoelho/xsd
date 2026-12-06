@@ -29,9 +29,13 @@ func parseDecimalCanonical(s string) (decimalValue, error) {
 	if err != nil {
 		return decimalValue{}, err
 	}
-	out.canonical = out.canonicalText()
-	out.integerCanonical = out.integerCanonicalText()
+	precomputeDecimalCanonical(&out)
 	return out, nil
+}
+
+func precomputeDecimalCanonical(v *decimalValue) {
+	v.canonical = v.canonicalText()
+	v.integerCanonical = v.integerCanonicalText()
 }
 
 // parseDecimalValue parses an xs:decimal lexical value without precomputing
@@ -97,9 +101,6 @@ func (d decimalValue) canonicalText() string {
 	if d.canonical != "" {
 		return d.canonical
 	}
-	if d.text == "" {
-		return decimalZeroCanonical
-	}
 	intDigits := d.intDigits()
 	fracDigits := d.fracDigits()
 	if intDigits == 0 && fracDigits == 0 {
@@ -154,9 +155,6 @@ func (d decimalValue) canonicalTextWithZeroPart(intDigits, fracDigits int) strin
 func (d decimalValue) integerCanonicalText() string {
 	if d.integerCanonical != "" {
 		return d.integerCanonical
-	}
-	if d.text == "" {
-		return "0"
 	}
 	intDigits := d.intDigits()
 	if intDigits == 0 {
@@ -226,9 +224,25 @@ func compareDecimalFractionValues(a, b decimalValue) int {
 	return compareFraction(a.text[a.fracStart:a.fracTrimEnd], b.text[b.fracStart:b.fracTrimEnd])
 }
 
-func checkedUint32(n int, exceeded error) (uint32, error) {
-	if n < 0 || uint64(n) > uint64(^uint32(0)) {
-		return 0, exceeded
+// compareFraction orders the fraction digits of decimal, temporal and duration
+// values. Fractions are normalized without trailing zeroes, and empty means
+// zero, so lexical order agrees with order after padding the shorter fraction
+// with zeroes.
+func compareFraction[T byteText](a T, b string) int {
+	common := min(len(a), len(b))
+	for i := range common {
+		if a[i] < b[i] {
+			return -1
+		}
+		if a[i] > b[i] {
+			return 1
+		}
 	}
-	return uint32(n), nil
+	if len(a) < len(b) {
+		return -1
+	}
+	if len(a) > len(b) {
+		return 1
+	}
+	return 0
 }

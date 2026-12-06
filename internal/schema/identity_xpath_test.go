@@ -289,7 +289,7 @@ type identityXPathFixture struct {
 
 func newIdentityXPathFixture(t *testing.T, prefixes map[string]string) *identityXPathFixture {
 	t.Helper()
-	names, err := newRuntimeNameTable(0)
+	names, err := newRuntimeNameTable()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -309,11 +309,11 @@ func newIdentityXPathFixture(t *testing.T, prefixes map[string]string) *identity
 	if _, _, err := reader.Start(); err != nil {
 		t.Fatal(err)
 	}
-	return &identityXPathFixture{resolver: tagIdentityPrefixResolver{node: &schemaSyntaxNode{scope: reader}}, names: names}
+	return &identityXPathFixture{resolver: tagIdentityPrefixResolver{node: &schemaSyntaxNode{doc: &schemaDocument{}, scope: reader}}, names: names}
 }
 
 func (f *identityXPathFixture) selector(xpath string) ([]identityPath, error) {
-	syntax, err := parseIdentityPaths(xpath, f.resolver)
+	syntax, err := parseIdentityXPath(xpath, f.resolver, identitySelectorXPath)
 	if err != nil {
 		return nil, err
 	}
@@ -321,7 +321,7 @@ func (f *identityXPathFixture) selector(xpath string) ([]identityPath, error) {
 }
 
 func (f *identityXPathFixture) field(xpath string) ([]identityFieldPath, error) {
-	syntax, err := parseIdentityFieldPaths(xpath, f.resolver)
+	syntax, err := parseIdentityXPath(xpath, f.resolver, identityFieldXPath)
 	if err != nil {
 		return nil, err
 	}
@@ -358,7 +358,7 @@ func TestSelectorAndFieldBindTheirNamesAtTheStartTagAndEachCompilerInternsThemIn
     </xs:key>
   </xs:element>
 </xs:schema>`
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -372,7 +372,7 @@ func TestSelectorAndFieldBindTheirNamesAtTheStartTagAndEachCompilerInternsThemIn
 	wildcard := testSemanticSource[*schemaIdentityXPathSource](t, &key.children[2].semantic)
 
 	for _, unrelated := range [][]string{nil, {"cell", "code", "row", "id", "urn:outer"}} {
-		names, err := newRuntimeNameTable(0)
+		names, err := newRuntimeNameTable()
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -438,7 +438,7 @@ func TestUnboundXPathPrefixIsReportedAtItsStartTag(t *testing.T) {
     </xs:key>
   </xs:element>
 </xs:schema>`
-			limits, err := NormalizeOptions(Options{})
+			limits, err := normalizeOptions(Options{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -476,15 +476,15 @@ func TestMalformedIdentityPathIsRejectedWithoutAllocatingPerSeparator(t *testing
 		parse func() error
 	}{
 		{name: "selector branches", parse: func() error {
-			_, err := parseIdentityPaths(branches, resolver)
+			_, err := parseIdentityXPath(branches, resolver, identitySelectorXPath)
 			return err
 		}},
 		{name: "field branches", parse: func() error {
-			_, err := parseIdentityFieldPaths(branches, resolver)
+			_, err := parseIdentityXPath(branches, resolver, identityFieldXPath)
 			return err
 		}},
 		{name: "selector steps", parse: func() error {
-			_, err := parseIdentityPaths(steps, resolver)
+			_, err := parseIdentityXPath(steps, resolver, identitySelectorXPath)
 			return err
 		}},
 	}

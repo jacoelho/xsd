@@ -206,7 +206,7 @@ func TestContentPosSkipsLeadingWhitespaceAfterDecoding(t *testing.T) {
 	}
 }
 
-func TestOutsideRootFailureLocatedAtFirstContentByte(t *testing.T) {
+func TestOutsideRootFailureLocatedAtTheByteTheRegionRejects(t *testing.T) {
 	t.Parallel()
 
 	for _, test := range []struct {
@@ -221,7 +221,10 @@ func TestOutsideRootFailureLocatedAtFirstContentByte(t *testing.T) {
 		{"reference after whitespace", "\r\n  &#32;", errReferenceOutsideRoot, 2, 3},
 		{"whitespace reference before text", "\n &#32;x", errReferenceOutsideRoot, 2, 2},
 		{"text before reference", "\n x&amp;", errTextOutsideRoot, 2, 2},
-		{"cdata after lf", "\n<![CDATA[x]]>", errCDATAOutsideRoot, 2, 1},
+		{"cdata after lf", "\n<![CDATA[x]]>", errCDATAOutsideRoot, 2, 3},
+		{"second root", " <s/>", errMultipleRoots, 1, 7},
+		{"end tag", "\n</r>", errUnexpectedEnd, 2, 2},
+		{"non-ascii text", "\u00a0", errTextOutsideRoot, 1, 5},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
@@ -250,6 +253,44 @@ func TestOutsideRootFailureLocatedAtFirstContentByte(t *testing.T) {
 				if line, column := reader.ErrorPos(err); line != test.line || column != test.column {
 					t.Fatalf("%s: ErrorPos() = %d:%d, want %d:%d", rc.name, line, column, test.line, test.column)
 				}
+			}
+		})
+	}
+}
+
+func TestDiagnosticPosOfAReaderWithoutInputIsTheDocumentStart(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		prepare func(t *testing.T, reader *Reader)
+	}{
+		{name: "never reset", prepare: func(*testing.T, *Reader) {}},
+		{name: "detached inside a document", prepare: func(t *testing.T, reader *Reader) {
+			t.Helper()
+			if err := reader.Reset(strings.NewReader("<r>\n\n  <a/></r>"), Config{}); err != nil {
+				t.Fatal(err)
+			}
+			for range 3 {
+				tok := mustNextToken(t, reader)
+				if tok.Kind == KindStart {
+					if _, _, err := reader.Start(); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			reader.Detach()
+		}},
+		{name: "failed reset", prepare: func(t *testing.T, reader *Reader) {
+			t.Helper()
+			if err := reader.Reset(nil, Config{}); err == nil {
+				t.Fatal("Reset(nil) succeeded")
+			}
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var reader Reader
+			test.prepare(t, &reader)
+			if line, column := reader.DiagnosticPos(); line != 1 || column != 1 {
+				t.Fatalf("DiagnosticPos() = %d:%d, want 1:1", line, column)
 			}
 		})
 	}

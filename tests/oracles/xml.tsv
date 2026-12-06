@@ -1,3 +1,31 @@
+project/xml/doctype-position/instance	after-root	dotnet	invalid	DTD must be defined before the document root element. Line 1, position 5.
+project/xml/doctype-position/instance	after-root	libxml2	invalid	instance-after-root.xml:1: parser error : Extra content at the end of the document␊<r/><!DOCTYPE r>␊    ^
+project/xml/doctype-position/instance	after-root	xerces	invalid	instance-after-root.xml:1:7: Comment must start with "<!--".
+project/xml/doctype-position/instance	after-root	xmlschema	invalid	not well-formed: invalid XML syntax: junk after document element: line 1, column 4
+project/xml/doctype-position/instance	in-content	dotnet	invalid	Unexpected DTD declaration. Line 1, position 6.
+project/xml/doctype-position/instance	in-content	libxml2	invalid	instance-in-content.xml:1: parser error : StartTag: invalid element name␊<r><!DOCTYPE r></r>␊    ^
+project/xml/doctype-position/instance	in-content	xerces	invalid	instance-in-content.xml:1:13: A DOCTYPE is not allowed in content.
+project/xml/doctype-position/instance	in-content	xmlschema	invalid	not well-formed: invalid XML syntax: not well-formed (invalid token): line 1, column 5
+project/xml/doctype-position/instance	prolog-after-misc	dotnet	valid	
+project/xml/doctype-position/instance	prolog-after-misc	libxml2	valid	
+project/xml/doctype-position/instance	prolog-after-misc	xerces	valid	
+project/xml/doctype-position/instance	prolog-after-misc	xmlschema	valid	
+project/xml/doctype-position/instance	schema	dotnet	schema-valid	
+project/xml/doctype-position/instance	schema	libxml2	schema-valid	
+project/xml/doctype-position/instance	schema	xerces	schema-valid	
+project/xml/doctype-position/instance	schema	xmlschema	schema-valid	
+project/xml/doctype-position/schema-after-root	schema	dotnet	schema-valid	
+project/xml/doctype-position/schema-after-root	schema	libxml2	schema-invalid	schema-after-root.xsd:3: parser error : Extra content at the end of the document␊</xs:schema><!DOCTYPE xs:schema>␊            ^␊Schemas parser error : Failed to parse the XML resource 'schema-after-root.xsd'.␊WXS schema schema-after-root.xsd failed to compile
+project/xml/doctype-position/schema-after-root	schema	xerces	schema-invalid	schema-after-root.xsd:3:15: Comment must start with "<!--".
+project/xml/doctype-position/schema-after-root	schema	xmlschema	schema-invalid	invalid XML syntax: junk after document element: line 3, column 12
+project/xml/doctype-position/schema-in-content	schema	dotnet	schema-invalid	Unexpected DTD declaration. Line 1, position 58.
+project/xml/doctype-position/schema-in-content	schema	libxml2	schema-invalid	schema-in-content.xsd:1: parser error : StartTag: invalid element name␊<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><!DOCTYPE xs:schema>␊                                                        ^␊Schemas parser error : Failed to parse the XML resource 'schema-in-content.xsd'.␊WXS schema schema-in-content.xsd failed to compile
+project/xml/doctype-position/schema-in-content	schema	xerces	schema-invalid	schema-in-content.xsd:1:65: A DOCTYPE is not allowed in content.
+project/xml/doctype-position/schema-in-content	schema	xmlschema	schema-invalid	invalid XML syntax: not well-formed (invalid token): line 1, column 57
+project/xml/doctype-position/schema-prolog-after-misc	schema	dotnet	schema-valid	
+project/xml/doctype-position/schema-prolog-after-misc	schema	libxml2	schema-valid	
+project/xml/doctype-position/schema-prolog-after-misc	schema	xerces	schema-valid	
+project/xml/doctype-position/schema-prolog-after-misc	schema	xmlschema	schema-valid	
 project/xml/document-without-root-or-end-tag	closed	dotnet	valid	warning: closed.xml:2:4: Could not find schema information for the element 'a'.
 project/xml/document-without-root-or-end-tag	closed	libxml2	valid	
 project/xml/document-without-root-or-end-tag	closed	xerces	valid	

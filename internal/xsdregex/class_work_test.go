@@ -2,6 +2,7 @@ package xsdregex
 
 import (
 	"errors"
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -38,9 +39,22 @@ func TestClassConstructionIsChargedAndBounded(t *testing.T) {
 	}
 }
 
+func TestPositiveShorthandEscapesHoldOnlyXMLCharactersAndBuildNoSet(t *testing.T) {
+	t.Parallel()
+	for _, source := range []string{`\d`, `\s`, `\w`, `\i`, `\c`, `.`} {
+		budget := &buildBudget{remaining: math.MaxUint64}
+		if outside := mustSet(subtractSets(parsedSet(t, source), xmlCharacters, budget)); len(outside.ranges) != 0 {
+			t.Errorf("%s holds %d ranges of characters that are not XML characters", source, len(outside.ranges))
+		}
+		if got := setSteps(t, source); got != 0 {
+			t.Errorf("%s spends %d set steps, want 0: its set is fixed", source, got)
+		}
+	}
+}
+
 func TestSetStepBoundAdmitsExactlyTheStepsAPatternSpends(t *testing.T) {
 	t.Parallel()
-	for _, source := range []string{`\d`, `\P{L}`, `[abc]`, `[^a-z]`, `[\w\W]`, `[\p{L}-[a-z]]`, `[\d\d\s\d]`} {
+	for _, source := range []string{`\D`, `\P{L}`, `[abc]`, `[^a-z]`, `[\w\W]`, `[\p{L}-[a-z]]`, `[\d\d\s\d]`} {
 		limits := withoutDFA()
 		spent := mustCompileWithoutDFA(t, source).AnalysisSteps()
 		if spent == 0 {
@@ -52,8 +66,17 @@ func TestSetStepBoundAdmitsExactlyTheStepsAPatternSpends(t *testing.T) {
 		}
 		limits.setSteps = spent - 1
 		_, err := compileWithLimits(source, limits)
-		if failure, ok := errors.AsType[*patternError](err); !ok || failure.Kind != errorLimit || failure.What != setStepLimitError {
+		if failure, ok := errors.AsType[*patternError](err); !ok || failure.kind != errorLimit || failure.what != setStepLimitError {
 			t.Errorf("%q under %d set steps, one fewer than it spends: error = %v, want the set-step limit", source, spent-1, err)
+		}
+	}
+}
+
+func TestBuiltSetsCarryNoAppendSlack(t *testing.T) {
+	t.Parallel()
+	for _, source := range []string{`[a-z]`, `\p{L}`, `\P{L}`, `[^\p{L}]`, `[\p{L}\p{N} ]`, `[\w-[a-z]]`, `\D`, `\W`} {
+		if set := parsedSet(t, source); cap(set.ranges) != len(set.ranges) {
+			t.Errorf("%s holds %d ranges in an array of %d", source, len(set.ranges), cap(set.ranges))
 		}
 	}
 }

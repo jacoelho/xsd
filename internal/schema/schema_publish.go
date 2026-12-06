@@ -4,9 +4,10 @@ import "github.com/jacoelho/xsd/xsderrors"
 
 // publishSchema validates compiler-owned state, constructs one immutable
 // validation program, and seals the result. The caller must provide exclusive
-// access to build for the duration of the call. A rejected build is left
-// unchanged. On success, build is cleared and the returned schema owns all
-// validation-facing storage. The schema takes the global attribute and type
+// access to build for the duration of the call. A rejected build must be
+// discarded: a rejection after its value program is sealed leaves the value
+// builder sealed. On success, build is cleared and the returned schema owns
+// all validation-facing storage. The schema takes the global attribute and type
 // bindings, the notation declarations, the name indexes, the indexes of the
 // attribute-use sets and the compiled content tables, already over published
 // element IDs, without copying them, and copies the substitution table over
@@ -27,8 +28,8 @@ func sealSchemaProgram(build *schemaBuild, work contentModelWork) (*Schema, erro
 	if err := validateSchemaBuildOwnership(build); err != nil {
 		return nil, err
 	}
-	validation := schemaValidation{build: build, contentModelWork: work}
-	if err := validateSchema(&validation); err != nil {
+	audit := publicationAudit{build: build, contentModelWork: work}
+	if err := validateSchema(&audit); err != nil {
 		return nil, err
 	}
 	program, err := newSchemaProgram(build, work)
@@ -44,13 +45,14 @@ func sealSchemaProgram(build *schemaBuild, work contentModelWork) (*Schema, erro
 	}
 	program.Value = valueProgram
 	published := &Schema{program: program}
-	if !published.TypeStart(complexRef(program.TypeDerivations.AnyTypeID()), NoElement, &published.program.AnyTypeStart) {
-		return nil, xsderrors.InternalInvariant("schema anyType start metadata is invalid", nil)
-	}
+	published.TypeStart(complexRef(program.TypeDerivations.AnyTypeID()), NoElement, &published.program.AnyTypeStart)
 	// Dense conversion rewrites rows that build still shares, so it follows
-	// the last step that can reject the build.
+	// every other step that can reject the build, and rewrites none when it
+	// rejects the build itself.
 	dense := defaultDenseIndexBudget()
-	addDenseDFAIndexes(published.program.CompiledModels, &dense)
+	if err := addDenseDFAIndexes(published.program.CompiledModels, &dense); err != nil {
+		return nil, auditError("", err)
+	}
 	return published, nil
 }
 
@@ -169,7 +171,7 @@ func newSchemaProgram(build *schemaBuild, work contentModelWork) (schemaProgram,
 		Attributes:            newAttributeDeclReadsForDecls(build.Attributes),
 		TypeDerivations:       typeDerivations,
 		SimpleTypeUnavailable: append([]bool(nil), build.simpleTypeUnavailable...),
-		Wildcards:             newWildcardViews(&build.Names, build.Wildcards),
+		Wildcards:             newWildcardViews(build.Wildcards),
 		CompiledModels:        elementReads.models,
 		Elements:              elementReads.elements,
 		IdentityDispatch:      newIdentityDispatchRead(build.Identities),
@@ -187,4 +189,28 @@ func newSchemaProgram(build *schemaBuild, work contentModelWork) (schemaProgram,
 		return schemaProgram{}, err
 	}
 	return reads, nil
+}
+
+func (c *compiler) publishSchema() (*Schema, error) {
+	if len(c.deferredModelChildren) != 0 {
+		return nil, xsderrors.InternalInvariant("omitted compositor descendants were not completed", nil)
+	}
+	for _, definition := range c.complexDefinitions {
+		if definition.state != complexTypeComplete {
+			return nil, xsderrors.InternalInvariant("complex type definitions were not completed", nil)
+		}
+	}
+	if len(c.pendingElementConstraints) != 0 {
+		return nil, xsderrors.InternalInvariant("element value constraints were not finalized", nil)
+	}
+	return publishSchema(&c.rt, c.contentWork.spend)
+}
+
+// publishedNotations returns the notation declarations a published schema
+// reads, which it shares with the build: nil when the schema declares none.
+func publishedNotations(notations map[QName]struct{}) map[QName]struct{} {
+	if len(notations) == 0 {
+		return nil
+	}
+	return notations
 }

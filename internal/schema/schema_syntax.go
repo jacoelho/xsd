@@ -6,19 +6,19 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-// validateSchemaTargetNamespace validates the raw xs:schema targetNamespace
-// attribute value.
-func validateSchemaTargetNamespace(target lexicalAttribute) error {
-	if target.Present && target.Value == "" {
+// validateSchemaTargetNamespace validates the value of an xs:schema
+// targetNamespace attribute.
+func validateSchemaTargetNamespace(target string) error {
+	if target == "" {
 		return xsderrors.New(xsderrors.CodeSchemaInvalidAttribute, "schema targetNamespace cannot be empty", nil)
 	}
 	return nil
 }
 
-// validateSchemaImportNamespace validates the raw xs:import namespace
-// attribute value.
-func validateSchemaImportNamespace(namespace lexicalAttribute) error {
-	if namespace.Present && namespace.Value == "" {
+// validateSchemaImportNamespace validates the value of an xs:import namespace
+// attribute.
+func validateSchemaImportNamespace(namespace string) error {
+	if namespace == "" {
 		return xsderrors.New(xsderrors.CodeSchemaInvalidAttribute, "import namespace cannot be empty", nil)
 	}
 	return nil

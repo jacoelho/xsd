@@ -6,11 +6,10 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-func TestAppendParticle(t *testing.T) {
+func TestAppendModelParticles(t *testing.T) {
 	t.Parallel()
 
 	one := occurrence{Min: 1, Max: 1}
@@ -27,16 +26,9 @@ func TestAppendParticle(t *testing.T) {
 		wantCode  xsderrors.Code
 		wantErr   string
 	}{
-		{name: "omits zero count", modelKind: modelSequence, occurs: zero},
+		{name: "rejects zero count", modelKind: modelSequence, occurs: zero, wantErr: "absent particle reaches a content model"},
 		{name: "sequence accepts repeating particle", modelKind: modelSequence, occurs: repeated, wantLen: 1},
 		{name: "all accepts non-repeating particle", modelKind: modelAll, occurs: one, wantLen: 1},
-		{
-			name:      "all rejects wildcard particle",
-			modelKind: modelAll,
-			occurs:    one,
-			particle:  func(occurs occurrence) contentParticle { return wildcardParticle(1, occurs) },
-			wantCode:  xsderrors.CodeSchemaContentModel,
-		},
 		{
 			name:      "sequence accepts repeating particle naming unit model",
 			modelKind: modelSequence,
@@ -74,7 +66,7 @@ func TestAppendParticle(t *testing.T) {
 			if tt.particle != nil {
 				particle = tt.particle
 			}
-			err := appendParticle(testDependencyWork(), tt.models, &model, particle(tt.occurs))
+			err := appendModelParticles(testDependencyWork(), tt.models, &model, particle(tt.occurs))
 			if tt.wantCode != "" {
 				expectDiagnostic(t, err, xsderrors.CategorySchema, tt.wantCode)
 				return
@@ -82,7 +74,7 @@ func TestAppendParticle(t *testing.T) {
 			if tt.wantErr != "" {
 				expectDiagnostic(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 				if diag, _ := errors.AsType[*xsderrors.Error](err); diag.Message() != tt.wantErr {
-					t.Fatalf("AppendParticle() error = %v, want %q", err, tt.wantErr)
+					t.Fatalf("appendModelParticles() error = %v, want %q", err, tt.wantErr)
 				}
 				if len(model.Particles) != 0 {
 					t.Fatalf("rejected particle was appended: %v", model.Particles)
@@ -90,7 +82,7 @@ func TestAppendParticle(t *testing.T) {
 				return
 			}
 			if err != nil {
-				t.Fatalf("AppendParticle() error = %v", err)
+				t.Fatalf("appendModelParticles() error = %v", err)
 			}
 			if len(model.Particles) != tt.wantLen {
 				t.Fatalf("particle count = %d, want %d", len(model.Particles), tt.wantLen)
@@ -99,109 +91,7 @@ func TestAppendParticle(t *testing.T) {
 	}
 }
 
-func TestValidateModelGroupChildAdmission(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name     string
-		parent   modelKind
-		child    modelChildAdmission
-		wantCode xsderrors.Code
-	}{
-		{
-			name:   "sequence accepts element child",
-			parent: modelSequence,
-			child:  modelChildAdmission{Kind: particleElement},
-		},
-		{
-			name:   "all accepts element child",
-			parent: modelAll,
-			child:  modelChildAdmission{Kind: particleElement},
-		},
-		{
-			name:     "all rejects wildcard child",
-			parent:   modelAll,
-			child:    modelChildAdmission{Kind: particleWildcard},
-			wantCode: xsderrors.CodeSchemaContentModel,
-		},
-		{
-			name:     "all rejects nested model child",
-			parent:   modelAll,
-			child:    modelChildAdmission{Kind: particleModel, ModelKind: modelSequence},
-			wantCode: xsderrors.CodeSchemaContentModel,
-		},
-		{
-			name:     "sequence rejects all model child",
-			parent:   modelSequence,
-			child:    modelChildAdmission{Kind: particleModel, ModelKind: modelAll},
-			wantCode: xsderrors.CodeSchemaContentModel,
-		},
-		{
-			name:   "sequence accepts sequence model child",
-			parent: modelSequence,
-			child:  modelChildAdmission{Kind: particleModel, ModelKind: modelSequence},
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			err := validateModelGroupChildAdmission(tt.parent, tt.child)
-			if tt.wantCode != "" {
-				expectDiagnostic(t, err, xsderrors.CategorySchema, tt.wantCode)
-				return
-			}
-			if err != nil {
-				t.Fatalf("ValidateModelGroupChildAdmission() error = %v", err)
-			}
-		})
-	}
-}
-
-func TestModelKindForLocal(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		local       string
-		want        modelKind
-		wantMessage string
-	}{
-		{local: vocab.XSDElemSequence, want: modelSequence},
-		{local: vocab.XSDElemChoice, want: modelChoice},
-		{local: vocab.XSDElemAll, want: modelAll},
-		{local: vocab.XSDElemElement, wantMessage: "unsupported model \"element\""},
-	}
-	for _, tt := range tests {
-		t.Run(tt.local, func(t *testing.T) {
-			t.Parallel()
-
-			got, err := modelKindForLocal(tt.local)
-			if tt.wantMessage != "" {
-				expectSchemaContentModelMessage(t, err, tt.wantMessage)
-				return
-			}
-			if err != nil {
-				t.Fatalf("ModelKindForLocal() error = %v", err)
-			}
-			if got != tt.want {
-				t.Fatalf("ModelKindForLocal() = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
-func expectSchemaContentModelMessage(t *testing.T, err error, message string) {
-	t.Helper()
-	diag, ok := errors.AsType[*xsderrors.Error](err)
-	if !ok {
-		t.Fatalf("error = %T %[1]v, want xsderrors.Error", err)
-	}
-	if diag.Category() != xsderrors.CategorySchema || diag.Code() != xsderrors.CodeSchemaContentModel || diag.Message() != message {
-		t.Fatalf("diagnostic = (%s, %s, %q), want (%s, %s, %q)", diag.Category(), diag.Code(), diag.Message(), xsderrors.CategorySchema, xsderrors.CodeSchemaContentModel, message)
-	}
-}
-
-func TestModelParticleNormalizesRepeatedModel(t *testing.T) {
+func TestContentTypeParticleNormalizesRepeatedModel(t *testing.T) {
 	t.Parallel()
 
 	repeated := occurrence{Min: 2, Max: 3}
@@ -212,12 +102,12 @@ func TestModelParticleNormalizesRepeatedModel(t *testing.T) {
 			elementParticle(1, occurrence{Min: 1, Max: 1}),
 		},
 	}})
-	p, ok, err := compileModelParticle(rt.build(), rt.addModel, 0)
+	p, err := contentTypeParticle(rt.build(), rt.addModel, 0)
 	if err != nil {
-		t.Fatalf("ModelParticle() error = %v", err)
+		t.Fatalf("contentTypeParticle() error = %v", err)
 	}
-	if !ok || p.Kind != particleModel || p.Model != 1 || p.Occurs != repeated {
-		t.Fatalf("ModelParticle() = %+v, %v; want normalized model particle", p, ok)
+	if p.Kind != particleModel || p.Model != 1 || p.Occurs != repeated {
+		t.Fatalf("contentTypeParticle() = %+v; want normalized model particle", p)
 	}
 	if len(rt.models) != 2 || !rt.models[1].Occurs.IsExactlyOne() {
 		t.Fatalf("normalized model = %#v, want appended exactly-one model", rt.models)
@@ -225,10 +115,8 @@ func TestModelParticleNormalizesRepeatedModel(t *testing.T) {
 
 	zero := contentModelNode{Kind: modelSequence, Occurs: occurrence{}}
 	rt = newContentModelLoweringRuntime([]contentModelNode{zero})
-	p, ok, err = compileModelParticle(rt.build(), rt.addModel, 0)
-	if err != nil || ok || p != (contentParticle{}) {
-		t.Fatalf("ModelParticle(zero) = %+v, %v, %v; want no particle", p, ok, err)
-	}
+	_, err = contentTypeParticle(rt.build(), rt.addModel, 0)
+	expectDiagnostic(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 }
 
 type contentModelLoweringFixture struct {

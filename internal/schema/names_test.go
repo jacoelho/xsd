@@ -7,12 +7,14 @@ import (
 	"strings"
 	"testing"
 	"unsafe"
+
+	"github.com/jacoelho/xsd/xsderrors"
 )
 
 func TestNameIDAllocatorsReserveAbsentSentinel(t *testing.T) {
-	names, err := newNameTable(0, testRequiredNamespaces, testRequiredNames)
+	names, err := newRuntimeNameTable()
 	if err != nil {
-		t.Fatalf("NewNameTable() error = %v", err)
+		t.Fatalf("newRuntimeNameTable() error = %v", err)
 	}
 	if names.ValidQName(noQName()) {
 		t.Fatal("NameTable.ValidQName() accepted NoQName()")
@@ -44,55 +46,62 @@ func TestNameIDAllocatorsReserveAbsentSentinel(t *testing.T) {
 	}
 }
 
-var testRequiredNamespaces = []string{
-	EmptyNamespaceURI,
-	XSDNamespaceURI,
-	XSINamespaceURI,
-}
-
-var testRequiredNames = []ExpandedName{
-	{Namespace: XSINamespaceURI, Local: "type"},
-	{Namespace: XSINamespaceURI, Local: "nil"},
-}
-
 func TestNameTableOwnsEmptyNamespaceIdentity(t *testing.T) {
 	for _, namespaces := range [][]string{nil, {"urn:other"}, {"urn:other", ""}, {"", "urn:other", ""}} {
-		names, err := newNameTable(0, namespaces, []ExpandedName{{Local: "item"}})
+		names, err := newRuntimeNameTable()
 		if err != nil {
+			t.Fatal(err)
+		}
+		interner := newNameInterner(&names)
+		for _, uri := range namespaces {
+			if _, err := interner.InternNamespace(uri); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := interner.InternQName("", "item"); err != nil {
 			t.Fatal(err)
 		}
 		name, ok := names.LookupQName("", "item")
 		if !ok || names.Namespace(name.namespace) != "" {
-			t.Fatalf("unqualified name with seeds %q resolves to %q, found %v", namespaces, names.Namespace(name.namespace), ok)
+			t.Fatalf("unqualified name after interning %q resolves to %q, found %v", namespaces, names.Namespace(name.namespace), ok)
 		}
 		if name.namespace != emptyNamespaceID {
 			t.Fatalf("empty namespace ID = %d, want %d", name.namespace, emptyNamespaceID)
 		}
 		published := &Schema{program: schemaProgram{Names: newNameReadView(&names)}}
-		if resolved, known := published.ResolveName("", "item").QName(); !known || resolved != name {
+		if resolved, known := published.ResolveName("", "item").LookupQName(); !known || resolved != name {
 			t.Fatalf("the published name view resolves the unqualified name to %+v, known %v, want %+v", resolved, known, name)
 		}
-		if err := names.Validate(namespaces, []ExpandedName{{Local: "item"}}); err != nil {
+		if err := names.Validate(); err != nil {
 			t.Fatal(err)
 		}
 	}
 }
 
-func TestNameTableChargesRequiredEmptyNamespace(t *testing.T) {
-	if _, err := newNameTable(1, []string{"urn:other"}, nil); !errors.Is(err, errNameLimit) {
-		t.Fatalf("one-slot table = %v, want name limit for two namespaces", err)
+func TestNameLimitBelowTheHeldNamesIncludingTheEmptyNamespaceIsAnOptionError(t *testing.T) {
+	names, err := newRuntimeNameTable()
+	if err != nil {
+		t.Fatal(err)
 	}
-	if _, err := newNameTable(2, []string{"urn:other"}, nil); err != nil {
-		t.Fatalf("two-slot table = %v, want success", err)
+	held := names.NameCount()
+	err = names.limitNames(held - 1)
+	if xerr, ok := errors.AsType[*xsderrors.Error](err); !ok || xerr.Code() != xsderrors.CodeSchemaOption {
+		t.Fatalf("a limit one name short of the %d held = %v, want %s", held, err, xsderrors.CodeSchemaOption)
+	}
+	if err = names.limitNames(held); err != nil {
+		t.Fatalf("a limit with room for the %d held = %v, want success", held, err)
 	}
 }
 
 func TestNameTableValidationRejectsMisplacedEmptyNamespace(t *testing.T) {
-	names := nameTable{
-		namespaces: []string{"urn:other", ""},
-		nsIndex:    map[string]namespaceID{"urn:other": 0, "": 1},
+	names, err := newRuntimeNameTable()
+	if err != nil {
+		t.Fatal(err)
 	}
-	if err := names.Validate(nil, nil); err == nil {
+	other := names.nsIndex[XSDNamespaceURI]
+	names.namespaces[emptyNamespaceID], names.namespaces[other] = names.namespaces[other], names.namespaces[emptyNamespaceID]
+	names.nsIndex[EmptyNamespaceURI], names.nsIndex[XSDNamespaceURI] = other, emptyNamespaceID
+	if err := names.Validate(); err == nil {
 		t.Fatal("Validate accepted an empty namespace with a nonzero ID")
 	}
 }
@@ -100,13 +109,12 @@ func TestNameTableValidationRejectsMisplacedEmptyNamespace(t *testing.T) {
 func TestNameTableLimitStopsGrowthAfterFailure(t *testing.T) {
 	t.Parallel()
 
-	seed, err := newNameTable(0, testRequiredNamespaces, testRequiredNames)
+	names, err := newRuntimeNameTable()
 	if err != nil {
-		t.Fatalf("NewNameTable() error = %v", err)
+		t.Fatalf("newRuntimeNameTable() error = %v", err)
 	}
-	names, err := newNameTable(seed.NameCount()+1, testRequiredNamespaces, testRequiredNames)
-	if err != nil {
-		t.Fatalf("NewNameTable() with limit error = %v", err)
+	if err = names.limitNames(names.NameCount() + 1); err != nil {
+		t.Fatalf("limitNames() error = %v", err)
 	}
 	base := names.NameCount()
 	interner := newNameInterner(&names)
@@ -131,22 +139,22 @@ func TestNameTableValidateRejectsInconsistentIndexes(t *testing.T) {
 
 	newNames := func() nameTable {
 		t.Helper()
-		names, err := newNameTable(0, testRequiredNamespaces, testRequiredNames)
+		names, err := newRuntimeNameTable()
 		if err != nil {
-			t.Fatalf("NewNameTable() error = %v", err)
+			t.Fatalf("newRuntimeNameTable() error = %v", err)
 		}
 		return names
 	}
 
 	missingLocal := newNames()
 	delete(missingLocal.localIndex, "type")
-	if err := missingLocal.Validate(testRequiredNamespaces, testRequiredNames); err == nil {
+	if err := missingLocal.Validate(); err == nil {
 		t.Fatal("Validate() accepted missing local reverse map")
 	}
 
 	staleNamespace := newNames()
 	staleNamespace.nsIndex[XSDNamespaceURI] = emptyNamespaceID
-	if err := staleNamespace.Validate(testRequiredNamespaces, testRequiredNames); err == nil {
+	if err := staleNamespace.Validate(); err == nil {
 		t.Fatal("Validate() accepted stale namespace reverse map")
 	}
 }
@@ -154,11 +162,11 @@ func TestNameTableValidateRejectsInconsistentIndexes(t *testing.T) {
 func TestRuntimeNameTableIncludesRequiredSeeds(t *testing.T) {
 	t.Parallel()
 
-	names, err := newRuntimeNameTable(0)
+	names, err := newRuntimeNameTable()
 	if err != nil {
 		t.Fatalf("NewRuntimeNameTable() error = %v", err)
 	}
-	if err := names.Validate(requiredRuntimeNamespaces, requiredRuntimeNames); err != nil {
+	if err := names.Validate(); err != nil {
 		t.Fatalf("Validate() error = %v", err)
 	}
 	for _, uri := range []string{
@@ -184,13 +192,13 @@ func TestRuntimeNameTableIncludesRequiredSeeds(t *testing.T) {
 	}
 
 	delete(names.localIndex, "type")
-	if err := names.Validate(requiredRuntimeNamespaces, requiredRuntimeNames); err == nil {
+	if err := names.Validate(); err == nil {
 		t.Fatal("Validate() accepted missing required name")
 	}
 }
 
 func TestInternedNamesDoNotRetainTheirSourceString(t *testing.T) {
-	names, err := newRuntimeNameTable(0)
+	names, err := newRuntimeNameTable()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -234,7 +242,7 @@ func TestInterningDistinctShortNamesAllocatesFarFewerTimesThanThereAreNames(t *t
 	}
 	var last QName
 	allocs := testing.AllocsPerRun(3, func() {
-		names, err := newBoundedNameTable(0, nil, nil, 1, count)
+		names, err := newRuntimeNameTable()
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -289,18 +297,36 @@ func TestTheRuntimeNameSeedFitsTheFirstArenaChunk(t *testing.T) {
 	}
 }
 
-// newNameTable returns a name table seeded with the given names, sized to
-// them. Every table reserves emptyNamespaceID for the empty namespace
-// independently of the seed order.
-func newNameTable(maxNames int, requiredNamespaces []string, requiredNames []ExpandedName) (nameTable, error) {
-	return newBoundedNameTable(maxNames, requiredNamespaces, requiredNames, len(requiredNamespaces), len(requiredNames))
+// newNameTable returns a table that holds the empty namespace, with
+// emptyNamespaceID, then namespaces and names, interned in order, and none of
+// the runtime seeds, so a test reads the IDs of its own names.
+func newNameTable(maxNames int, namespaces []string, names []ExpandedName) (nameTable, error) {
+	table := nameTable{nsIndex: map[string]namespaceID{}, localIndex: map[string]localNameID{}, maxNames: maxNames}
+	interner := newNameInterner(&table)
+	for _, uri := range append([]string{EmptyNamespaceURI}, namespaces...) {
+		if _, err := interner.InternNamespace(uri); err != nil {
+			return nameTable{}, err
+		}
+	}
+	for _, name := range names {
+		if _, err := interner.InternQName(name.Namespace, name.Local); err != nil {
+			return nameTable{}, err
+		}
+	}
+	return table, nil
 }
 
 func TestPublishedNamespacesKeepTheirIDsAndRankInTextOrder(t *testing.T) {
 	seeds := []string{"urn:m", "urn:z", "urn:a", "urn:mm", "http://b", "urn:c", "urn:y", "urn:b"}
-	names, err := newNameTable(0, seeds, nil)
+	names, err := newRuntimeNameTable()
 	if err != nil {
 		t.Fatal(err)
+	}
+	interner := newNameInterner(&names)
+	for _, uri := range seeds {
+		if _, err := interner.InternNamespace(uri); err != nil {
+			t.Fatal(err)
+		}
 	}
 	view := newNameReadView(&names)
 	ids := make([]namespaceID, 0, len(names.namespaces))
@@ -310,8 +336,8 @@ func TestPublishedNamespacesKeepTheirIDsAndRankInTextOrder(t *testing.T) {
 		}
 		ids = append(ids, namespaceID(id))
 	}
-	if len(ids) != len(seeds)+1 {
-		t.Fatalf("the table holds %d namespaces, want the %d seeds and no namespace", len(ids), len(seeds))
+	if want := len(seeds) + len(requiredRuntimeNamespaces); len(ids) != want {
+		t.Fatalf("the table holds %d namespaces, want the %d interned and the %d runtime seeds", len(ids), len(seeds), len(requiredRuntimeNamespaces))
 	}
 	for _, a := range ids {
 		for _, b := range ids {

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -189,8 +190,35 @@ func TestRuntimeLimitsNameConfiguredOptionAndObservedSize(t *testing.T) {
 	if !strings.Contains(err.Error(), `3 exceeds MaxInstanceTextBytes=2`) {
 		t.Fatalf("limit diagnostic lacks observed/configured sizes: %v", err)
 	}
-	_, err = NormalizeOptions(Options{MaxErrors: -7})
+	_, err = normalizeOptions(Options{MaxErrors: -7})
 	if err == nil || !strings.Contains(err.Error(), `MaxErrors must be non-negative; got -7`) {
 		t.Fatalf("option diagnostic lacks rejected value: %v", err)
+	}
+}
+
+func TestTypeDiagnosticOfAnUnpublishedTypeIsInternalInvariant(t *testing.T) {
+	t.Parallel()
+
+	_, err := typeDiagnosticLabel(emptySchemaForTest(), schema.TypeID{})
+	requireCode(t, err, xsderrors.CodeInternalInvariant)
+}
+
+func TestElementStartDiagnosticWithoutDeclarationNameIsInternalInvariant(t *testing.T) {
+	t.Parallel()
+
+	rt := emptySchemaForTest()
+	start := schemaStart{element: schema.NoElement}
+	for _, test := range []struct {
+		name string
+		err  error
+	}{
+		{"abstract element", abstractElementError(rt, schema.NoElement)},
+		{"not nillable", elementStartIssueError(rt, &start, notNillableIssue)},
+		{"nilled fixed", elementStartIssueError(rt, &start, nilledFixedIssue)},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			requireCode(t, test.err, xsderrors.CodeInternalInvariant)
+		})
 	}
 }

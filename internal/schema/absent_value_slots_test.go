@@ -100,9 +100,9 @@ func TestAbsentValueSlotsAreTheOnesValidationObserves(t *testing.T) {
 			t.Parallel()
 			rt := compileStartSchema(t, strings.ReplaceAll(test.schema, "FIELD", test.field))
 			start := globalTypeStart(t, rt, "row")
-			set, present, valid := rt.AttributeUseSetForType(start.Type)
-			if !present || !valid {
-				t.Fatalf("AttributeUseSetForType(row) = present %v, valid %v", present, valid)
+			set, isComplex := rt.AttributeUses(start.Type)
+			if !isComplex {
+				t.Fatal("AttributeUses(row) reports a simple type")
 			}
 			if got := absentValueSlotNames(t, rt, &set, set.AbsentValueSlots(false)); !slices.Equal(got, test.always) {
 				t.Errorf("slots observed outside a selection = %v, want %v", got, test.always)
@@ -217,17 +217,17 @@ func TestAbsentValueSlotsHoldTwoValuesForEachWildcardFieldTest(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			name, ok := rt.ResolveName("urn:t", "row").QName()
+			name, ok := rt.ResolveName("urn:t", "row").LookupQName()
 			if !ok {
 				t.Fatal("the schema does not know the name row")
 			}
-			typ, ok := rt.GlobalType(name)
+			typ, ok := rt.LookupGlobalType(name)
 			if !ok {
 				t.Fatal("GlobalType(row) is missing")
 			}
-			set, present, valid := rt.AttributeUseSetForType(typ)
-			if !present || !valid {
-				t.Fatalf("AttributeUseSetForType(row) = present %v, valid %v", present, valid)
+			set, isComplex := rt.AttributeUses(typ)
+			if !isComplex {
+				t.Fatal("AttributeUses(row) reports a simple type")
 			}
 			if got := absentValueSlotNames(t, rt, &set, set.AbsentValueSlots(true)); !slices.Equal(got, test.want) {
 				t.Errorf("slots observed while a selection awaits fields = %v, want %v", got, test.want)
@@ -249,17 +249,15 @@ func TestAbsentValueSlotsFollowANamespaceWildcardField(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id, ok := rt.GlobalElement(rt.ResolveName("urn:t", "row"))
+	id, ok := rt.LookupGlobalElement(rt.ResolveName("urn:t", "row"))
 	if !ok {
 		t.Fatal("GlobalElement(row) is missing")
 	}
 	var start TypeStart
-	if _, ok := rt.ElementStart(id, &start); !ok {
-		t.Fatal("ElementStart(row) is missing")
-	}
-	set, present, valid := rt.AttributeUseSetForType(start.Type)
-	if !present || !valid {
-		t.Fatalf("AttributeUseSetForType(row) = present %v, valid %v", present, valid)
+	rt.ElementStart(id, &start)
+	set, isComplex := rt.AttributeUses(start.Type)
+	if !isComplex {
+		t.Fatal("AttributeUses(row) reports a simple type")
 	}
 	if got, want := absentValueSlotNames(t, rt, &set, set.AbsentValueSlots(true)), []string{"global"}; !slices.Equal(got, want) {
 		t.Errorf("slots observed while a selection awaits fields = %v, want %v", got, want)
@@ -269,18 +267,10 @@ func TestAbsentValueSlotsFollowANamespaceWildcardField(t *testing.T) {
 func absentValueSlotNames(t *testing.T, rt *Schema, set *AttributeUseSetRead, slots AttributeUseSlots) []string {
 	t.Helper()
 	var names []string
-	for i := range slots.Len() {
-		slot, ok := slots.At(i)
-		if !ok {
-			t.Fatalf("slot %d of %d is missing", i, slots.Len())
-		}
-		use, ok := set.UseAt(int(slot))
-		if !ok {
-			t.Fatalf("UseAt(%d) is missing", slot)
-		}
-		name, ok := rt.DiagnosticAttributeName(use.Name())
-		if !ok {
-			t.Fatalf("attribute name of slot %d is missing", slot)
+	for slot := range slots.All() {
+		name, err := rt.DiagnosticName(set.UseAt(slot).Name())
+		if err != nil {
+			t.Fatalf("attribute name of slot %d: %v", slot, err)
 		}
 		names = append(names, name.Local)
 	}

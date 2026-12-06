@@ -61,7 +61,10 @@ func (c *compiler) detachUnreachableComponents() error {
 	}
 	for i := range c.rt.Identities {
 		declarer := c.rt.Identities[i].Declarer
-		c.rt.Identities[i].Detached = declarer == NoElement || !validElementID(declarer, len(r.elements)) || !r.elements[declarer]
+		if declarer != NoElement && !validElementID(declarer, len(r.elements)) {
+			return xsderrors.InternalInvariant("identity constraint references invalid declaring element", nil)
+		}
+		c.rt.Identities[i].Detached = declarer == NoElement || !r.elements[declarer]
 	}
 	c.rt.ReachableElements = r.elements
 	c.rt.ReachableSimpleTypes = r.simpleTypes
@@ -155,11 +158,11 @@ func (c *compiler) reachSimpleType(r *componentReach, id SimpleTypeID) error {
 // markSimpleType records a user-defined simple type as reached and reports
 // whether it was not reached before.
 func (r *componentReach) markSimpleType(id SimpleTypeID) (bool, error) {
-	if id == NoSimpleType || id < value.BuiltinTypeCount {
+	user, ok := userSimpleTypeIndex(id)
+	if !ok {
 		return false, nil
 	}
-	user := int(id - value.BuiltinTypeCount)
-	if uint64(id-value.BuiltinTypeCount) >= uint64(len(r.simpleTypes)) {
+	if user >= uint64(len(r.simpleTypes)) {
 		return false, xsderrors.InternalInvariant("simple type reference is invalid", nil)
 	}
 	if r.simpleTypes[user] {
@@ -198,10 +201,11 @@ func (c *compiler) reachElement(r *componentReach, id ElementID) error {
 	if simple, ok := typ.simpleID(); ok {
 		return c.reachSimpleType(r, simple)
 	}
-	if complexType, ok := typ.complexID(); ok {
-		return c.reachComplexType(r, complexType)
+	complexType, ok := typ.complexID()
+	if !ok {
+		return xsderrors.InternalInvariant("element declaration has no type", nil)
 	}
-	return nil
+	return c.reachComplexType(r, complexType)
 }
 
 func (c *compiler) reachComplexType(r *componentReach, id complexTypeID) error {
@@ -250,11 +254,8 @@ func (r *componentReach) reachModel(id contentModelID) error {
 }
 
 func (c *compiler) reachParticleElements(r *componentReach, id contentModelID) error {
-	particles, err := chargedParticles(uncharged, c.rt.Models[id])
-	if err != nil {
-		return err
-	}
-	for _, particle := range particles {
+	var err error
+	for _, particle := range c.rt.Models[id].Particles {
 		switch particle.Kind { //nolint:exhaustive // a wildcard reaches only global declarations, which are roots.
 		case particleElement:
 			if !validElementID(particle.Element, len(r.elements)) {
@@ -499,11 +500,18 @@ func validatePublishedSimpleTypes(p *schemaProgram, build *schemaBuild) error {
 type reachedSimpleTypes []bool
 
 func (r reachedSimpleTypes) keeps(id SimpleTypeID) bool {
+	user, ok := userSimpleTypeIndex(id)
+	return !ok || user < uint64(len(r)) && r[user]
+}
+
+// userSimpleTypeIndex returns the position of id among the user-defined
+// simple types, which follow the builtins, and false for a builtin or
+// NoSimpleType.
+func userSimpleTypeIndex(id SimpleTypeID) (uint64, bool) {
 	if id == NoSimpleType || id < value.BuiltinTypeCount {
-		return true
+		return 0, false
 	}
-	user := uint64(id - value.BuiltinTypeCount)
-	return user < uint64(len(r)) && r[user]
+	return uint64(id - value.BuiltinTypeCount), true
 }
 
 func (r reachedSimpleTypes) keepsType(typ TypeID) bool {
@@ -557,5 +565,3 @@ func (r reachedSimpleTypes) keepGlobalTypes(types map[QName]TypeID) bool {
 	}
 	return true
 }
-
-func uncharged(int) error { return nil }

@@ -21,7 +21,7 @@ func TestIdentityFieldMatchMarksDeduplicateBySlotAndClear(t *testing.T) {
 			matches = evaluation.appendIdentityFieldMatch(matches, selection, 0)
 		}
 	}
-	if want := []identityFieldMatch{{Selection: 0, Field: 0}, {Selection: 2, Field: 0}}; !slices.Equal(matches, want) {
+	if want := []identityFieldMatch{{selection: 0, field: 0}, {selection: 2, field: 0}}; !slices.Equal(matches, want) {
 		t.Fatalf("repeated matches = %v, want %v", matches, want)
 	}
 	matches = evaluation.appendIdentityFieldMatch(matches, 1, 0)
@@ -36,7 +36,7 @@ func TestIdentityFieldMatchMarksDeduplicateBySlotAndClear(t *testing.T) {
 	for _, field := range []int{0, 1, 2, 0, 1, 2} {
 		matches = evaluation.appendIdentityFieldMatch(matches, 0, field)
 	}
-	if want := []identityFieldMatch{{Selection: 0, Field: 0}, {Selection: 0, Field: 1}, {Selection: 0, Field: 2}}; !slices.Equal(matches, want) {
+	if want := []identityFieldMatch{{selection: 0, field: 0}, {selection: 0, field: 1}, {selection: 0, field: 2}}; !slices.Equal(matches, want) {
 		t.Fatalf("cleared marks kept stale match bits: %v, want %v", matches, want)
 	}
 	evaluation.clearIdentityFieldMatches(matches)
@@ -82,9 +82,9 @@ func TestIdentityFieldDispatchDoesNotAdmitBitmapWithoutMatches(t *testing.T) {
 	fixture := compiledIdentityRuntimeForTest(t)
 	evaluation := newIdentityEvaluationForTest(fixture.rt)
 	if err := evaluation.startElement(identityElementStart{
-		Name:    fixture.elemName,
-		Element: fixture.elemID,
-		Mode:    elementAssessed,
+		name:    fixture.elemName,
+		element: fixture.elemID,
+		mode:    elementAssessed,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func TestIdentityFieldDispatchDoesNotAdmitBitmapWithoutMatches(t *testing.T) {
 	evaluation.selections[0].fieldStart = 64
 	for range 2 {
 		matches = evaluation.dispatchElementFieldMatches()
-		if !slices.Equal(matches, []identityFieldMatch{{Selection: 0, Field: 0}}) {
+		if !slices.Equal(matches, []identityFieldMatch{{selection: 0, field: 0}}) {
 			t.Fatalf("first match at slot64 after no-hit collection: %v", matches)
 		}
 	}
@@ -134,12 +134,12 @@ func TestIdentityFieldJoinStrategiesAgree(t *testing.T) {
 		t.Fatal(err)
 	}
 	name := resolveKnownNameForTest(t, rt, "", "n")
-	element, ok := rt.GlobalElement(name)
+	element, ok := rt.LookupGlobalElement(name)
 	if !ok {
 		t.Fatal("GlobalElement(n) failed")
 	}
-	nameID, _ := name.QName()
-	id, ok := rt.ResolveName("", "id").QName()
+	nameID, _ := name.LookupQName()
+	id, ok := rt.ResolveName("", "id").LookupQName()
 	if !ok {
 		t.Fatal("the schema does not know the name id")
 	}
@@ -188,7 +188,7 @@ func TestIdentityFieldJoinStrategiesAgree(t *testing.T) {
 	descend := func(step string, levels int) {
 		t.Helper()
 		for range levels {
-			if err := evaluation.startElement(identityElementStart{Context: ctx, Name: name, Element: element, Mode: elementAssessed}); err != nil {
+			if err := evaluation.startElement(identityElementStart{context: ctx, name: name, element: element, mode: elementAssessed}); err != nil {
 				t.Fatalf("%s: startElement() error = %v", step, err)
 			}
 			check(step)
@@ -197,7 +197,7 @@ func TestIdentityFieldJoinStrategiesAgree(t *testing.T) {
 	ascend := func(step string, levels int) {
 		t.Helper()
 		for range levels {
-			if err := evaluation.endElement(identityElementEnd{Context: ctx, Element: element, Mode: elementAssessed, ContentCaptured: true}, failIdentityReport(t)); err != nil {
+			if err := evaluation.endElement(identityElementEnd{context: ctx, mode: elementAssessed, contentCaptured: true}, failIdentityReport(t)); err != nil {
 				t.Fatalf("%s: endElement() error = %v", step, err)
 			}
 			if len(evaluation.path) != 0 {

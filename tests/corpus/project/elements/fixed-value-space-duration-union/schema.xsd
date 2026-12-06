@@ -1,0 +1,10 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:simpleType name="durationOrString">
+    <xs:union memberTypes="xs:duration xs:string"/>
+  </xs:simpleType>
+  <xs:simpleType name="stringOrDuration">
+    <xs:union memberTypes="xs:string xs:duration"/>
+  </xs:simpleType>
+  <xs:element name="durationFirst" type="durationOrString" fixed="P1D"/>
+  <xs:element name="stringFirst" type="stringOrDuration" fixed="P1D"/>
+</xs:schema>

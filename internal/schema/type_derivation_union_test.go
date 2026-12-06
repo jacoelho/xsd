@@ -14,11 +14,11 @@ func globalTypeID(t *testing.T, rt *Schema, local string) TypeID {
 	if builtin {
 		namespace, local = vocab.XSDNamespaceURI, strings.TrimPrefix(local, "xs:")
 	}
-	name, ok := rt.ResolveName(namespace, local).QName()
+	name, ok := rt.ResolveName(namespace, local).LookupQName()
 	if !ok {
 		t.Fatalf("ResolveName(%q) is unknown", local)
 	}
-	typ, ok := rt.GlobalType(name)
+	typ, ok := rt.LookupGlobalType(name)
 	if !ok {
 		t.Fatalf("GlobalType(%q) is missing", local)
 	}
@@ -65,7 +65,7 @@ func TestTypeDerivationFromAUnionFollowsItsMembers(t *testing.T) {
 			{"unionRestriction", true},
 			{"union", base == "union"},
 		} {
-			mask, derived := rt.TypeDerivation(globalTypeID(t, rt, test.derived), globalTypeID(t, rt, base))
+			mask, derived := rt.LookupTypeDerivation(globalTypeID(t, rt, test.derived), globalTypeID(t, rt, base))
 			wantMask := DerivationRestriction
 			if test.derived == base || !test.want {
 				wantMask = 0
@@ -76,7 +76,7 @@ func TestTypeDerivationFromAUnionFollowsItsMembers(t *testing.T) {
 		}
 	}
 	for _, member := range []string{"xs:float", "xs:double"} {
-		if mask, derived := rt.TypeDerivation(globalTypeID(t, rt, member), globalTypeID(t, rt, "constrained")); derived {
+		if mask, derived := rt.LookupTypeDerivation(globalTypeID(t, rt, member), globalTypeID(t, rt, "constrained")); derived {
 			t.Errorf("TypeDerivation(%s, constrained) = %02b, true; a union with facets passes no derivation to its members", member, mask)
 		}
 	}
@@ -97,7 +97,7 @@ func TestTypeDerivationFromAWideUnionFindsEachMember(t *testing.T) {
 	rt := compileStartSchema(t, body.String())
 	union := globalTypeID(t, rt, "union")
 	restriction := globalTypeID(t, rt, "r0")
-	if allocs := testing.AllocsPerRun(100, func() { rt.TypeDerivation(restriction, union) }); allocs != 0 {
+	if allocs := testing.AllocsPerRun(100, func() { rt.LookupTypeDerivation(restriction, union) }); allocs != 0 {
 		t.Errorf("TypeDerivation(r0, union) allocates %v times, want 0", allocs)
 	}
 	for i := range members {
@@ -106,7 +106,7 @@ func TestTypeDerivationFromAWideUnionFindsEachMember(t *testing.T) {
 			want   bool
 		}{{"m", true}, {"r", true}, {"o", false}} {
 			name := fmt.Sprintf("%s%d", test.prefix, i)
-			if _, derived := rt.TypeDerivation(globalTypeID(t, rt, name), union); derived != test.want {
+			if _, derived := rt.LookupTypeDerivation(globalTypeID(t, rt, name), union); derived != test.want {
 				t.Errorf("TypeDerivation(%s, union) = %v, want %v", name, derived, test.want)
 			}
 		}
@@ -150,7 +150,7 @@ func TestTypeDerivationFromUnionsOfSharedMembers(t *testing.T) {
 		for i := range 4 {
 			want := strings.Contains(union.members, fmt.Sprint(i))
 			for _, derived := range []string{fmt.Sprintf("m%d", i), fmt.Sprintf("r%d", i)} {
-				if _, got := rt.TypeDerivation(globalTypeID(t, rt, derived), base); got != want {
+				if _, got := rt.LookupTypeDerivation(globalTypeID(t, rt, derived), base); got != want {
 					t.Errorf("TypeDerivation(%s, %s) = %v, want %v", derived, union.name, got, want)
 				}
 			}
@@ -166,7 +166,7 @@ func TestTypeDerivationFromUnionsOfSharedMembers(t *testing.T) {
 	for _, ordered := range distinct {
 		want += ordered
 	}
-	if got := len(lists) - 2*rt.program.TypeDerivations.SimpleTypeCount(); got != want {
+	if got := len(lists) - 2*len(rt.program.TypeDerivations.index.simpleIn); got != want {
 		t.Errorf("the index holds %d ordered members, want %d: each distinct member set once", got, want)
 	}
 }

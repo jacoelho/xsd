@@ -15977,6 +15977,10 @@ project/datatypes/regex/conformance-invalid-missing-property	schema	dotnet	schem
 project/datatypes/regex/conformance-invalid-missing-property	schema	libxml2	schema-invalid	regexp error : failed to compile: Unknown char property␊regexp error : failed to compile: internal: no atom generated␊regexp error : failed to compile: generate transition: atom == NULL
 project/datatypes/regex/conformance-invalid-missing-property	schema	xerces	schema-invalid	schema.xsd:3:70: InvalidRegex: Pattern value '\p{}' is not a valid regular expression. The reported error was: 'Unknown property.'.
 project/datatypes/regex/conformance-invalid-missing-property	schema	xmlschema	schema-invalid	'' doesn't match any Unicode category:␊␊Schema component:␊␊  <xs:pattern xmlns:xs="http://www.w3.org/2001/XMLSchema" value="\p{}" />␊␊Path: /xs:schema/xs:element/xs:simpleType/xs:restriction/xs:pattern␊␊Schema URL: schema.xsd
+project/datatypes/regex/conformance-invalid-negated-group-empty	schema	dotnet	schema-invalid	schema.xsd:3:71: The Pattern constraining facet is invalid - Invalid pattern '^([^])$' at offset 7. Unterminated [] set.
+project/datatypes/regex/conformance-invalid-negated-group-empty	schema	libxml2	schema-invalid	regexp error : failed to compile: Expecting a char range
+project/datatypes/regex/conformance-invalid-negated-group-empty	schema	xerces	schema-invalid	schema.xsd:3:70: InvalidRegex: Pattern value '[^]' is not a valid regular expression. The reported error was: '']' is invalid in a character class.  Write '\]'.'.
+project/datatypes/regex/conformance-invalid-negated-group-empty	schema	xmlschema	schema-invalid	empty character class at position 2: '[^]':␊␊Schema component:␊␊  <xs:pattern xmlns:xs="http://www.w3.org/2001/XMLSchema" value="[^]" />␊␊Path: /xs:schema/xs:element/xs:simpleType/xs:restriction/xs:pattern␊␊Schema URL: schema.xsd
 project/datatypes/regex/conformance-invalid-raw-nested-class	schema	dotnet	schema-valid	
 project/datatypes/regex/conformance-invalid-raw-nested-class	schema	libxml2	schema-invalid	regexp error : failed to compile: Expecting a char range␊regexp error : failed to compile: xmlFAParseCharClass: ']' expected␊regexp error : failed to compile: xmlFAParseRegExp: extra characters
 project/datatypes/regex/conformance-invalid-raw-nested-class	schema	xerces	schema-invalid	schema.xsd:3:70: InvalidRegex: Pattern value '[a[b]]' is not a valid regular expression. The reported error was: ''[' is invalid in a character class.  Write '\['.'.
@@ -16049,6 +16053,54 @@ project/datatypes/regex/conformance-invalid-unknown-escape	schema	dotnet	schema-
 project/datatypes/regex/conformance-invalid-unknown-escape	schema	libxml2	schema-invalid	regexp error : failed to compile: Wrong escape sequence, misuse of character '\'␊regexp error : failed to compile: internal: no atom generated␊regexp error : failed to compile: generate transition: atom == NULL␊regexp error : failed to compile: xmlFAParseRegExp: extra characters
 project/datatypes/regex/conformance-invalid-unknown-escape	schema	xerces	schema-valid	
 project/datatypes/regex/conformance-invalid-unknown-escape	schema	xmlschema	schema-invalid	bad escape \q at position 4:␊␊Schema component:␊␊  <xs:pattern xmlns:xs="http://www.w3.org/2001/XMLSchema" value="\q" />␊␊Path: /xs:schema/xs:element/xs:simpleType/xs:restriction/xs:pattern␊␊Schema URL: schema.xsd
+project/datatypes/regex/conformance-negated-group-caret-range	opponent-0	dotnet	invalid	opponent-0.xml:1:7: The 'r' element is invalid - The value '^' is invalid according to its datatype 'String' - The Pattern constraint failed.
+project/datatypes/regex/conformance-negated-group-caret-range	opponent-0	libxml2	invalid	opponent-0.xml:1: element r: Schemas validity error : Element 'r': [facet 'pattern'] The value '^' is not accepted by the pattern '[^^-a]'.
+project/datatypes/regex/conformance-negated-group-caret-range	opponent-0	xerces	invalid	opponent-0.xml:1:9: cvc-pattern-valid: Value '^' is not facet-valid with respect to pattern '[^^-a]' for type '#AnonType_r'.
+project/datatypes/regex/conformance-negated-group-caret-range	opponent-0	xmlschema	invalid	line None: value doesn't match any pattern of ['[^^-a]'] (path /r)
+project/datatypes/regex/conformance-negated-group-caret-range	opponent-1	dotnet	invalid	opponent-1.xml:1:7: The 'r' element is invalid - The value '_' is invalid according to its datatype 'String' - The Pattern constraint failed.
+project/datatypes/regex/conformance-negated-group-caret-range	opponent-1	libxml2	invalid	opponent-1.xml:1: element r: Schemas validity error : Element 'r': [facet 'pattern'] The value '_' is not accepted by the pattern '[^^-a]'.
+project/datatypes/regex/conformance-negated-group-caret-range	opponent-1	xerces	invalid	opponent-1.xml:1:9: cvc-pattern-valid: Value '_' is not facet-valid with respect to pattern '[^^-a]' for type '#AnonType_r'.
+project/datatypes/regex/conformance-negated-group-caret-range	opponent-1	xmlschema	invalid	line None: value doesn't match any pattern of ['[^^-a]'] (path /r)
+project/datatypes/regex/conformance-negated-group-caret-range	opponent-2	dotnet	invalid	opponent-2.xml:1:7: The 'r' element is invalid - The value 'a' is invalid according to its datatype 'String' - The Pattern constraint failed.
+project/datatypes/regex/conformance-negated-group-caret-range	opponent-2	libxml2	invalid	opponent-2.xml:1: element r: Schemas validity error : Element 'r': [facet 'pattern'] The value 'a' is not accepted by the pattern '[^^-a]'.
+project/datatypes/regex/conformance-negated-group-caret-range	opponent-2	xerces	invalid	opponent-2.xml:1:9: cvc-pattern-valid: Value 'a' is not facet-valid with respect to pattern '[^^-a]' for type '#AnonType_r'.
+project/datatypes/regex/conformance-negated-group-caret-range	opponent-2	xmlschema	invalid	line None: value doesn't match any pattern of ['[^^-a]'] (path /r)
+project/datatypes/regex/conformance-negated-group-caret-range	positive-0	dotnet	valid	
+project/datatypes/regex/conformance-negated-group-caret-range	positive-0	libxml2	valid	
+project/datatypes/regex/conformance-negated-group-caret-range	positive-0	xerces	valid	
+project/datatypes/regex/conformance-negated-group-caret-range	positive-0	xmlschema	valid	
+project/datatypes/regex/conformance-negated-group-caret-range	positive-1	dotnet	valid	
+project/datatypes/regex/conformance-negated-group-caret-range	positive-1	libxml2	valid	
+project/datatypes/regex/conformance-negated-group-caret-range	positive-1	xerces	valid	
+project/datatypes/regex/conformance-negated-group-caret-range	positive-1	xmlschema	valid	
+project/datatypes/regex/conformance-negated-group-caret-range	schema	dotnet	schema-valid	
+project/datatypes/regex/conformance-negated-group-caret-range	schema	libxml2	schema-valid	
+project/datatypes/regex/conformance-negated-group-caret-range	schema	xerces	schema-valid	
+project/datatypes/regex/conformance-negated-group-caret-range	schema	xmlschema	schema-valid	
+project/datatypes/regex/conformance-negated-group-leading-caret	opponent-0	dotnet	invalid	opponent-0.xml:1:7: The 'r' element is invalid - The value '^' is invalid according to its datatype 'String' - The Pattern constraint failed.
+project/datatypes/regex/conformance-negated-group-leading-caret	opponent-0	libxml2	invalid	opponent-0.xml:1: element r: Schemas validity error : Element 'r': [facet 'pattern'] The value '^' is not accepted by the pattern '[^^]'.
+project/datatypes/regex/conformance-negated-group-leading-caret	opponent-0	xerces	invalid	opponent-0.xml:1:9: cvc-pattern-valid: Value '^' is not facet-valid with respect to pattern '[^^]' for type '#AnonType_r'.
+project/datatypes/regex/conformance-negated-group-leading-caret	opponent-0	xmlschema	invalid	line None: value doesn't match any pattern of ['[^^]'] (path /r)
+project/datatypes/regex/conformance-negated-group-leading-caret	opponent-1	dotnet	invalid	opponent-1.xml:1:8: The 'r' element is invalid - The value '^^' is invalid according to its datatype 'String' - The Pattern constraint failed.
+project/datatypes/regex/conformance-negated-group-leading-caret	opponent-1	libxml2	invalid	opponent-1.xml:1: element r: Schemas validity error : Element 'r': [facet 'pattern'] The value '^^' is not accepted by the pattern '[^^]'.
+project/datatypes/regex/conformance-negated-group-leading-caret	opponent-1	xerces	invalid	opponent-1.xml:1:10: cvc-pattern-valid: Value '^^' is not facet-valid with respect to pattern '[^^]' for type '#AnonType_r'.
+project/datatypes/regex/conformance-negated-group-leading-caret	opponent-1	xmlschema	invalid	line None: value doesn't match any pattern of ['[^^]'] (path /r)
+project/datatypes/regex/conformance-negated-group-leading-caret	opponent-2	dotnet	invalid	opponent-2.xml:1:6: The 'r' element is invalid - The value '' is invalid according to its datatype 'String' - The Pattern constraint failed.
+project/datatypes/regex/conformance-negated-group-leading-caret	opponent-2	libxml2	invalid	opponent-2.xml:1: element r: Schemas validity error : Element 'r': [facet 'pattern'] The value '' is not accepted by the pattern '[^^]'.
+project/datatypes/regex/conformance-negated-group-leading-caret	opponent-2	xerces	invalid	opponent-2.xml:1:8: cvc-pattern-valid: Value '' is not facet-valid with respect to pattern '[^^]' for type '#AnonType_r'.
+project/datatypes/regex/conformance-negated-group-leading-caret	opponent-2	xmlschema	invalid	line None: value doesn't match any pattern of ['[^^]'] (path /r)
+project/datatypes/regex/conformance-negated-group-leading-caret	positive-0	dotnet	valid	
+project/datatypes/regex/conformance-negated-group-leading-caret	positive-0	libxml2	valid	
+project/datatypes/regex/conformance-negated-group-leading-caret	positive-0	xerces	valid	
+project/datatypes/regex/conformance-negated-group-leading-caret	positive-0	xmlschema	valid	
+project/datatypes/regex/conformance-negated-group-leading-caret	positive-1	dotnet	valid	
+project/datatypes/regex/conformance-negated-group-leading-caret	positive-1	libxml2	valid	
+project/datatypes/regex/conformance-negated-group-leading-caret	positive-1	xerces	valid	
+project/datatypes/regex/conformance-negated-group-leading-caret	positive-1	xmlschema	valid	
+project/datatypes/regex/conformance-negated-group-leading-caret	schema	dotnet	schema-valid	
+project/datatypes/regex/conformance-negated-group-leading-caret	schema	libxml2	schema-valid	
+project/datatypes/regex/conformance-negated-group-leading-caret	schema	xerces	schema-valid	
+project/datatypes/regex/conformance-negated-group-leading-caret	schema	xmlschema	schema-valid	
 project/datatypes/regex/conformance-repeat-closed-nonnullable	count-0	dotnet	invalid	count-0.xml:1:6: The 'r' element is invalid - The value '' is invalid according to its datatype 'String' - The Pattern constraint failed.
 project/datatypes/regex/conformance-repeat-closed-nonnullable	count-0	libxml2	invalid	count-0.xml:1: element r: Schemas validity error : Element 'r': [facet 'pattern'] The value '' is not accepted by the pattern 'a{2,3}'.
 project/datatypes/regex/conformance-repeat-closed-nonnullable	count-0	xerces	invalid	count-0.xml:1:8: cvc-pattern-valid: Value '' is not facet-valid with respect to pattern 'a{2,3}' for type '#AnonType_r'.
@@ -17848,6 +17900,214 @@ project/datatypes/temporal/conformance-time-zone	utc	dotnet	valid
 project/datatypes/temporal/conformance-time-zone	utc	libxml2	valid	
 project/datatypes/temporal/conformance-time-zone	utc	xerces	valid	
 project/datatypes/temporal/conformance-time-zone	utc	xmlschema	valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	empty	dotnet	valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	empty	libxml2	valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	empty	xerces	valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	empty	xmlschema	valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	no-timezone	dotnet	invalid	no-timezone.xml:1:11: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gday-element-fixed-equal-across-day	no-timezone	libxml2	invalid	no-timezone.xml:1: element r: Schemas validity error : Element 'r': The actual value '---01' does not match the fixed value constraint '---02+14:00'.
+project/datatypes/temporal/gday-element-fixed-equal-across-day	no-timezone	xerces	invalid	no-timezone.xml:1:13: cvc-elt.5.2.2.2.2: The value '---01' of element 'r' does not match the {value constraint} value '---01Z'.
+project/datatypes/temporal/gday-element-fixed-equal-across-day	no-timezone	xmlschema	invalid	line None: must have the fixed value '---02+14:00' (path /r)
+project/datatypes/temporal/gday-element-fixed-equal-across-day	other-day-spelling	dotnet	valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	other-day-spelling	libxml2	invalid	other-day-spelling.xml:1: element r: Schemas validity error : Element 'r': The actual value '---01-10:00' does not match the fixed value constraint '---02+14:00'.
+project/datatypes/temporal/gday-element-fixed-equal-across-day	other-day-spelling	xerces	invalid	other-day-spelling.xml:1:19: cvc-elt.5.2.2.2.2: The value '---01-10:00' of element 'r' does not match the {value constraint} value '---01Z'.
+project/datatypes/temporal/gday-element-fixed-equal-across-day	other-day-spelling	xmlschema	valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	other-instant	dotnet	invalid	other-instant.xml:1:17: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gday-element-fixed-equal-across-day	other-instant	libxml2	invalid	other-instant.xml:1: element r: Schemas validity error : Element 'r': The actual value '---01-09:00' does not match the fixed value constraint '---02+14:00'.
+project/datatypes/temporal/gday-element-fixed-equal-across-day	other-instant	xerces	invalid	other-instant.xml:1:19: cvc-elt.5.2.2.2.2: The value '---01-09:00' of element 'r' does not match the {value constraint} value '---01Z'.
+project/datatypes/temporal/gday-element-fixed-equal-across-day	other-instant	xmlschema	invalid	line None: must have the fixed value '---02+14:00' (path /r)
+project/datatypes/temporal/gday-element-fixed-equal-across-day	same-day-no-timezone	dotnet	invalid	same-day-no-timezone.xml:1:11: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gday-element-fixed-equal-across-day	same-day-no-timezone	libxml2	invalid	same-day-no-timezone.xml:1: element r: Schemas validity error : Element 'r': The actual value '---02' does not match the fixed value constraint '---02+14:00'.
+project/datatypes/temporal/gday-element-fixed-equal-across-day	same-day-no-timezone	xerces	invalid	same-day-no-timezone.xml:1:13: cvc-elt.5.2.2.2.2: The value '---02' of element 'r' does not match the {value constraint} value '---01Z'.
+project/datatypes/temporal/gday-element-fixed-equal-across-day	same-day-no-timezone	xmlschema	invalid	line None: must have the fixed value '---02+14:00' (path /r)
+project/datatypes/temporal/gday-element-fixed-equal-across-day	same-day-other-offset	dotnet	invalid	same-day-other-offset.xml:1:17: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gday-element-fixed-equal-across-day	same-day-other-offset	libxml2	invalid	same-day-other-offset.xml:1: element r: Schemas validity error : Element 'r': The actual value '---02+13:00' does not match the fixed value constraint '---02+14:00'.
+project/datatypes/temporal/gday-element-fixed-equal-across-day	same-day-other-offset	xerces	invalid	same-day-other-offset.xml:1:19: cvc-elt.5.2.2.2.2: The value '---02+13:00' of element 'r' does not match the {value constraint} value '---01Z'.
+project/datatypes/temporal/gday-element-fixed-equal-across-day	same-day-other-offset	xmlschema	invalid	line None: must have the fixed value '---02+14:00' (path /r)
+project/datatypes/temporal/gday-element-fixed-equal-across-day	same-spelling	dotnet	valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	same-spelling	libxml2	valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	same-spelling	xerces	invalid	same-spelling.xml:1:19: cvc-elt.5.2.2.2.2: The value '---02+14:00' of element 'r' does not match the {value constraint} value '---01Z'.
+project/datatypes/temporal/gday-element-fixed-equal-across-day	same-spelling	xmlschema	valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	schema	dotnet	schema-valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	schema	libxml2	schema-valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	schema	xerces	schema-valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	schema	xmlschema	schema-valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	utc-start-of-other-day	dotnet	invalid	utc-start-of-other-day.xml:1:12: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gday-element-fixed-equal-across-day	utc-start-of-other-day	libxml2	invalid	utc-start-of-other-day.xml:1: element r: Schemas validity error : Element 'r': The actual value '---01Z' does not match the fixed value constraint '---02+14:00'.
+project/datatypes/temporal/gday-element-fixed-equal-across-day	utc-start-of-other-day	xerces	valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	utc-start-of-other-day	xmlschema	invalid	line None: must have the fixed value '---02+14:00' (path /r)
+project/datatypes/temporal/gday-element-fixed-equal-across-day	zulu-same-spelling	dotnet	valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	zulu-same-spelling	libxml2	valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	zulu-same-spelling	xerces	valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	zulu-same-spelling	xmlschema	valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	zulu-zero-offset	dotnet	valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	zulu-zero-offset	libxml2	invalid	zulu-zero-offset.xml:1: element z: Schemas validity error : Element 'z': The actual value '---02+00:00' does not match the fixed value constraint '---02Z'.
+project/datatypes/temporal/gday-element-fixed-equal-across-day	zulu-zero-offset	xerces	valid	
+project/datatypes/temporal/gday-element-fixed-equal-across-day	zulu-zero-offset	xmlschema	valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	empty	dotnet	valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	empty	libxml2	valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	empty	xerces	valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	empty	xmlschema	valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	no-timezone	dotnet	invalid	no-timezone.xml:1:10: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gmonth-element-fixed-across-month	no-timezone	libxml2	invalid	no-timezone.xml:1: element r: Schemas validity error : Element 'r': The actual value '--01' does not match the fixed value constraint '--02+14:00'.
+project/datatypes/temporal/gmonth-element-fixed-across-month	no-timezone	xerces	invalid	no-timezone.xml:1:12: cvc-elt.5.2.2.2.2: The value '--01' of element 'r' does not match the {value constraint} value '--01Z'.
+project/datatypes/temporal/gmonth-element-fixed-across-month	no-timezone	xmlschema	invalid	line None: must have the fixed value '--02+14:00' (path /r)
+project/datatypes/temporal/gmonth-element-fixed-across-month	other-month-spelling	dotnet	invalid	other-month-spelling.xml:1:16: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gmonth-element-fixed-across-month	other-month-spelling	libxml2	invalid	other-month-spelling.xml:1: element r: Schemas validity error : Element 'r': The actual value '--01-10:00' does not match the fixed value constraint '--02+14:00'.
+project/datatypes/temporal/gmonth-element-fixed-across-month	other-month-spelling	xerces	invalid	other-month-spelling.xml:1:18: cvc-elt.5.2.2.2.2: The value '--01-10:00' of element 'r' does not match the {value constraint} value '--01Z'.
+project/datatypes/temporal/gmonth-element-fixed-across-month	other-month-spelling	xmlschema	invalid	line None: must have the fixed value '--02+14:00' (path /r)
+project/datatypes/temporal/gmonth-element-fixed-across-month	same-month-no-timezone	dotnet	invalid	same-month-no-timezone.xml:1:10: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gmonth-element-fixed-across-month	same-month-no-timezone	libxml2	invalid	same-month-no-timezone.xml:1: element r: Schemas validity error : Element 'r': The actual value '--02' does not match the fixed value constraint '--02+14:00'.
+project/datatypes/temporal/gmonth-element-fixed-across-month	same-month-no-timezone	xerces	invalid	same-month-no-timezone.xml:1:12: cvc-elt.5.2.2.2.2: The value '--02' of element 'r' does not match the {value constraint} value '--01Z'.
+project/datatypes/temporal/gmonth-element-fixed-across-month	same-month-no-timezone	xmlschema	invalid	line None: must have the fixed value '--02+14:00' (path /r)
+project/datatypes/temporal/gmonth-element-fixed-across-month	same-month-other-offset	dotnet	invalid	same-month-other-offset.xml:1:16: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gmonth-element-fixed-across-month	same-month-other-offset	libxml2	invalid	same-month-other-offset.xml:1: element r: Schemas validity error : Element 'r': The actual value '--02+13:00' does not match the fixed value constraint '--02+14:00'.
+project/datatypes/temporal/gmonth-element-fixed-across-month	same-month-other-offset	xerces	invalid	same-month-other-offset.xml:1:18: cvc-elt.5.2.2.2.2: The value '--02+13:00' of element 'r' does not match the {value constraint} value '--01Z'.
+project/datatypes/temporal/gmonth-element-fixed-across-month	same-month-other-offset	xmlschema	invalid	line None: must have the fixed value '--02+14:00' (path /r)
+project/datatypes/temporal/gmonth-element-fixed-across-month	same-spelling	dotnet	valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	same-spelling	libxml2	valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	same-spelling	xerces	invalid	same-spelling.xml:1:18: cvc-elt.5.2.2.2.2: The value '--02+14:00' of element 'r' does not match the {value constraint} value '--01Z'.
+project/datatypes/temporal/gmonth-element-fixed-across-month	same-spelling	xmlschema	valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	schema	dotnet	schema-valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	schema	libxml2	schema-valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	schema	xerces	schema-valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	schema	xmlschema	schema-valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	utc-start-of-other-month	dotnet	invalid	utc-start-of-other-month.xml:1:11: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gmonth-element-fixed-across-month	utc-start-of-other-month	libxml2	invalid	utc-start-of-other-month.xml:1: element r: Schemas validity error : Element 'r': The actual value '--01Z' does not match the fixed value constraint '--02+14:00'.
+project/datatypes/temporal/gmonth-element-fixed-across-month	utc-start-of-other-month	xerces	valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	utc-start-of-other-month	xmlschema	invalid	line None: must have the fixed value '--02+14:00' (path /r)
+project/datatypes/temporal/gmonth-element-fixed-across-month	zulu-same-spelling	dotnet	valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	zulu-same-spelling	libxml2	valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	zulu-same-spelling	xerces	valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	zulu-same-spelling	xmlschema	valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	zulu-zero-offset	dotnet	valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	zulu-zero-offset	libxml2	invalid	zulu-zero-offset.xml:1: element z: Schemas validity error : Element 'z': The actual value '--02+00:00' does not match the fixed value constraint '--02Z'.
+project/datatypes/temporal/gmonth-element-fixed-across-month	zulu-zero-offset	xerces	valid	
+project/datatypes/temporal/gmonth-element-fixed-across-month	zulu-zero-offset	xmlschema	valid	
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	empty	dotnet	valid	
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	empty	libxml2	valid	
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	empty	xerces	valid	
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	empty	xmlschema	valid	
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	no-timezone	dotnet	invalid	no-timezone.xml:1:13: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	no-timezone	libxml2	invalid	no-timezone.xml:1: element r: Schemas validity error : Element 'r': The actual value '--01-01' does not match the fixed value constraint '--01-02+14:00'.
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	no-timezone	xerces	invalid	no-timezone.xml:1:15: cvc-elt.5.2.2.2.2: The value '--01-01' of element 'r' does not match the {value constraint} value '--01-01Z'.
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	no-timezone	xmlschema	invalid	line None: must have the fixed value '--01-02+14:00' (path /r)
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	other-day-spelling	dotnet	valid	
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	other-day-spelling	libxml2	invalid	other-day-spelling.xml:1: element r: Schemas validity error : Element 'r': The actual value '--01-01-10:00' does not match the fixed value constraint '--01-02+14:00'.
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	other-day-spelling	xerces	invalid	other-day-spelling.xml:1:21: cvc-elt.5.2.2.2.2: The value '--01-01-10:00' of element 'r' does not match the {value constraint} value '--01-01Z'.
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	other-day-spelling	xmlschema	valid	
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	other-instant	dotnet	invalid	other-instant.xml:1:19: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	other-instant	libxml2	invalid	other-instant.xml:1: element r: Schemas validity error : Element 'r': The actual value '--01-01-09:00' does not match the fixed value constraint '--01-02+14:00'.
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	other-instant	xerces	invalid	other-instant.xml:1:21: cvc-elt.5.2.2.2.2: The value '--01-01-09:00' of element 'r' does not match the {value constraint} value '--01-01Z'.
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	other-instant	xmlschema	invalid	line None: must have the fixed value '--01-02+14:00' (path /r)
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	same-day-no-timezone	dotnet	invalid	same-day-no-timezone.xml:1:13: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	same-day-no-timezone	libxml2	invalid	same-day-no-timezone.xml:1: element r: Schemas validity error : Element 'r': The actual value '--01-02' does not match the fixed value constraint '--01-02+14:00'.
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	same-day-no-timezone	xerces	invalid	same-day-no-timezone.xml:1:15: cvc-elt.5.2.2.2.2: The value '--01-02' of element 'r' does not match the {value constraint} value '--01-01Z'.
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	same-day-no-timezone	xmlschema	invalid	line None: must have the fixed value '--01-02+14:00' (path /r)
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	same-day-other-offset	dotnet	invalid	same-day-other-offset.xml:1:19: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	same-day-other-offset	libxml2	invalid	same-day-other-offset.xml:1: element r: Schemas validity error : Element 'r': The actual value '--01-02+13:00' does not match the fixed value constraint '--01-02+14:00'.
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	same-day-other-offset	xerces	invalid	same-day-other-offset.xml:1:21: cvc-elt.5.2.2.2.2: The value '--01-02+13:00' of element 'r' does not match the {value constraint} value '--01-01Z'.
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	same-day-other-offset	xmlschema	invalid	line None: must have the fixed value '--01-02+14:00' (path /r)
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	same-spelling	dotnet	valid	
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	same-spelling	libxml2	valid	
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	same-spelling	xerces	invalid	same-spelling.xml:1:21: cvc-elt.5.2.2.2.2: The value '--01-02+14:00' of element 'r' does not match the {value constraint} value '--01-01Z'.
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	same-spelling	xmlschema	valid	
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	schema	dotnet	schema-valid	
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	schema	libxml2	schema-valid	
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	schema	xerces	schema-valid	
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	schema	xmlschema	schema-valid	
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	utc-start-of-other-day	dotnet	invalid	utc-start-of-other-day.xml:1:14: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	utc-start-of-other-day	libxml2	invalid	utc-start-of-other-day.xml:1: element r: Schemas validity error : Element 'r': The actual value '--01-01Z' does not match the fixed value constraint '--01-02+14:00'.
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	utc-start-of-other-day	xerces	valid	
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	utc-start-of-other-day	xmlschema	invalid	line None: must have the fixed value '--01-02+14:00' (path /r)
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	zulu-same-spelling	dotnet	valid	
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	zulu-same-spelling	libxml2	valid	
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	zulu-same-spelling	xerces	valid	
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	zulu-same-spelling	xmlschema	valid	
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	zulu-zero-offset	dotnet	valid	
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	zulu-zero-offset	libxml2	invalid	zulu-zero-offset.xml:1: element z: Schemas validity error : Element 'z': The actual value '--01-02+00:00' does not match the fixed value constraint '--01-02Z'.
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	zulu-zero-offset	xerces	valid	
+project/datatypes/temporal/gmonthday-element-fixed-equal-across-day	zulu-zero-offset	xmlschema	valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	empty	dotnet	valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	empty	libxml2	valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	empty	xerces	valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	empty	xmlschema	valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	no-timezone	dotnet	invalid	no-timezone.xml:1:10: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gyear-element-fixed-across-year	no-timezone	libxml2	invalid	no-timezone.xml:1: element r: Schemas validity error : Element 'r': The actual value '2000' does not match the fixed value constraint '2001+14:00'.
+project/datatypes/temporal/gyear-element-fixed-across-year	no-timezone	xerces	invalid	no-timezone.xml:1:12: cvc-elt.5.2.2.2.2: The value '2000' of element 'r' does not match the {value constraint} value '2000Z'.
+project/datatypes/temporal/gyear-element-fixed-across-year	no-timezone	xmlschema	invalid	line None: must have the fixed value '2001+14:00' (path /r)
+project/datatypes/temporal/gyear-element-fixed-across-year	other-year-spelling	dotnet	invalid	other-year-spelling.xml:1:16: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gyear-element-fixed-across-year	other-year-spelling	libxml2	invalid	other-year-spelling.xml:1: element r: Schemas validity error : Element 'r': The actual value '2000-10:00' does not match the fixed value constraint '2001+14:00'.
+project/datatypes/temporal/gyear-element-fixed-across-year	other-year-spelling	xerces	invalid	other-year-spelling.xml:1:18: cvc-elt.5.2.2.2.2: The value '2000-10:00' of element 'r' does not match the {value constraint} value '2000Z'.
+project/datatypes/temporal/gyear-element-fixed-across-year	other-year-spelling	xmlschema	invalid	line None: must have the fixed value '2001+14:00' (path /r)
+project/datatypes/temporal/gyear-element-fixed-across-year	same-spelling	dotnet	valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	same-spelling	libxml2	valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	same-spelling	xerces	invalid	same-spelling.xml:1:18: cvc-elt.5.2.2.2.2: The value '2001+14:00' of element 'r' does not match the {value constraint} value '2000Z'.
+project/datatypes/temporal/gyear-element-fixed-across-year	same-spelling	xmlschema	valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	same-year-no-timezone	dotnet	invalid	same-year-no-timezone.xml:1:10: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gyear-element-fixed-across-year	same-year-no-timezone	libxml2	invalid	same-year-no-timezone.xml:1: element r: Schemas validity error : Element 'r': The actual value '2001' does not match the fixed value constraint '2001+14:00'.
+project/datatypes/temporal/gyear-element-fixed-across-year	same-year-no-timezone	xerces	invalid	same-year-no-timezone.xml:1:12: cvc-elt.5.2.2.2.2: The value '2001' of element 'r' does not match the {value constraint} value '2000Z'.
+project/datatypes/temporal/gyear-element-fixed-across-year	same-year-no-timezone	xmlschema	invalid	line None: must have the fixed value '2001+14:00' (path /r)
+project/datatypes/temporal/gyear-element-fixed-across-year	same-year-other-offset	dotnet	invalid	same-year-other-offset.xml:1:16: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gyear-element-fixed-across-year	same-year-other-offset	libxml2	invalid	same-year-other-offset.xml:1: element r: Schemas validity error : Element 'r': The actual value '2001+13:00' does not match the fixed value constraint '2001+14:00'.
+project/datatypes/temporal/gyear-element-fixed-across-year	same-year-other-offset	xerces	invalid	same-year-other-offset.xml:1:18: cvc-elt.5.2.2.2.2: The value '2001+13:00' of element 'r' does not match the {value constraint} value '2000Z'.
+project/datatypes/temporal/gyear-element-fixed-across-year	same-year-other-offset	xmlschema	invalid	line None: must have the fixed value '2001+14:00' (path /r)
+project/datatypes/temporal/gyear-element-fixed-across-year	schema	dotnet	schema-valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	schema	libxml2	schema-valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	schema	xerces	schema-valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	schema	xmlschema	schema-valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	utc-start-of-other-year	dotnet	invalid	utc-start-of-other-year.xml:1:11: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gyear-element-fixed-across-year	utc-start-of-other-year	libxml2	invalid	utc-start-of-other-year.xml:1: element r: Schemas validity error : Element 'r': The actual value '2000Z' does not match the fixed value constraint '2001+14:00'.
+project/datatypes/temporal/gyear-element-fixed-across-year	utc-start-of-other-year	xerces	valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	utc-start-of-other-year	xmlschema	invalid	line None: must have the fixed value '2001+14:00' (path /r)
+project/datatypes/temporal/gyear-element-fixed-across-year	zulu-same-spelling	dotnet	valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	zulu-same-spelling	libxml2	valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	zulu-same-spelling	xerces	valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	zulu-same-spelling	xmlschema	valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	zulu-zero-offset	dotnet	valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	zulu-zero-offset	libxml2	invalid	zulu-zero-offset.xml:1: element z: Schemas validity error : Element 'z': The actual value '2001+00:00' does not match the fixed value constraint '2001Z'.
+project/datatypes/temporal/gyear-element-fixed-across-year	zulu-zero-offset	xerces	valid	
+project/datatypes/temporal/gyear-element-fixed-across-year	zulu-zero-offset	xmlschema	valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	empty	dotnet	valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	empty	libxml2	valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	empty	xerces	valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	empty	xmlschema	valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	no-timezone	dotnet	invalid	no-timezone.xml:1:13: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	no-timezone	libxml2	invalid	no-timezone.xml:1: element r: Schemas validity error : Element 'r': The actual value '2001-01' does not match the fixed value constraint '2001-02+14:00'.
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	no-timezone	xerces	invalid	no-timezone.xml:1:15: cvc-elt.5.2.2.2.2: The value '2001-01' of element 'r' does not match the {value constraint} value '2001-01Z'.
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	no-timezone	xmlschema	invalid	line None: must have the fixed value '2001-02+14:00' (path /r)
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	other-month-spelling	dotnet	invalid	other-month-spelling.xml:1:19: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	other-month-spelling	libxml2	invalid	other-month-spelling.xml:1: element r: Schemas validity error : Element 'r': The actual value '2001-01-10:00' does not match the fixed value constraint '2001-02+14:00'.
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	other-month-spelling	xerces	invalid	other-month-spelling.xml:1:21: cvc-elt.5.2.2.2.2: The value '2001-01-10:00' of element 'r' does not match the {value constraint} value '2001-01Z'.
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	other-month-spelling	xmlschema	invalid	line None: must have the fixed value '2001-02+14:00' (path /r)
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	same-month-no-timezone	dotnet	invalid	same-month-no-timezone.xml:1:13: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	same-month-no-timezone	libxml2	invalid	same-month-no-timezone.xml:1: element r: Schemas validity error : Element 'r': The actual value '2001-02' does not match the fixed value constraint '2001-02+14:00'.
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	same-month-no-timezone	xerces	invalid	same-month-no-timezone.xml:1:15: cvc-elt.5.2.2.2.2: The value '2001-02' of element 'r' does not match the {value constraint} value '2001-01Z'.
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	same-month-no-timezone	xmlschema	invalid	line None: must have the fixed value '2001-02+14:00' (path /r)
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	same-month-other-offset	dotnet	invalid	same-month-other-offset.xml:1:19: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	same-month-other-offset	libxml2	invalid	same-month-other-offset.xml:1: element r: Schemas validity error : Element 'r': The actual value '2001-02+13:00' does not match the fixed value constraint '2001-02+14:00'.
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	same-month-other-offset	xerces	invalid	same-month-other-offset.xml:1:21: cvc-elt.5.2.2.2.2: The value '2001-02+13:00' of element 'r' does not match the {value constraint} value '2001-01Z'.
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	same-month-other-offset	xmlschema	invalid	line None: must have the fixed value '2001-02+14:00' (path /r)
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	same-spelling	dotnet	valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	same-spelling	libxml2	valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	same-spelling	xerces	invalid	same-spelling.xml:1:21: cvc-elt.5.2.2.2.2: The value '2001-02+14:00' of element 'r' does not match the {value constraint} value '2001-01Z'.
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	same-spelling	xmlschema	valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	schema	dotnet	schema-valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	schema	libxml2	schema-valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	schema	xerces	schema-valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	schema	xmlschema	schema-valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	utc-start-of-other-month	dotnet	invalid	utc-start-of-other-month.xml:1:14: The value of the 'r' element does not equal its fixed value.
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	utc-start-of-other-month	libxml2	invalid	utc-start-of-other-month.xml:1: element r: Schemas validity error : Element 'r': The actual value '2001-01Z' does not match the fixed value constraint '2001-02+14:00'.
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	utc-start-of-other-month	xerces	valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	utc-start-of-other-month	xmlschema	invalid	line None: must have the fixed value '2001-02+14:00' (path /r)
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	zulu-same-spelling	dotnet	valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	zulu-same-spelling	libxml2	valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	zulu-same-spelling	xerces	valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	zulu-same-spelling	xmlschema	valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	zulu-zero-offset	dotnet	valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	zulu-zero-offset	libxml2	invalid	zulu-zero-offset.xml:1: element z: Schemas validity error : Element 'z': The actual value '2001-02+00:00' does not match the fixed value constraint '2001-02Z'.
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	zulu-zero-offset	xerces	valid	
+project/datatypes/temporal/gyearmonth-element-fixed-across-month	zulu-zero-offset	xmlschema	valid	
 project/datatypes/temporal/midnight-year-rollover	first-instant	dotnet	valid	
 project/datatypes/temporal/midnight-year-rollover	first-instant	libxml2	valid	
 project/datatypes/temporal/midnight-year-rollover	first-instant	xerces	valid	
@@ -18525,6 +18785,86 @@ project/datatypes/uri/empty-authority	schema	dotnet	schema-valid
 project/datatypes/uri/empty-authority	schema	libxml2	schema-valid	
 project/datatypes/uri/empty-authority	schema	xerces	schema-valid	
 project/datatypes/uri/empty-authority	schema	xmlschema	schema-valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	host-octet-256	dotnet	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	host-octet-256	libxml2	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	host-octet-256	xerces	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	host-octet-256	xmlschema	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	host-octet-four-digits	dotnet	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	host-octet-four-digits	libxml2	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	host-octet-four-digits	xerces	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	host-octet-four-digits	xmlschema	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	last-octet-255	dotnet	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	last-octet-255	libxml2	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	last-octet-255	xerces	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	last-octet-255	xmlschema	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	last-octet-256	dotnet	invalid	last-octet-256.xml:1:30: The 'root' element is invalid - The value 'http://[::1.1.1.256]/' is invalid according to its datatype 'http://www.w3.org/2001/XMLSchema:anyURI' - The string 'http://[::1.1.1.256]/' is not a valid Uri value.
+project/datatypes/uri/ipv6-embedded-ipv4-octets	last-octet-256	libxml2	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	last-octet-256	xerces	invalid	last-octet-256.xml:1:35: cvc-datatype-valid.1.2.1: 'http://[::1.1.1.256]/' is not a valid value for 'anyURI'.
+project/datatypes/uri/ipv6-embedded-ipv4-octets	last-octet-256	xmlschema	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-255	dotnet	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-255	libxml2	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-255	xerces	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-255	xmlschema	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-256	dotnet	invalid	octet-256.xml:1:30: The 'root' element is invalid - The value 'http://[::256.1.1.1]/' is invalid according to its datatype 'http://www.w3.org/2001/XMLSchema:anyURI' - The string 'http://[::256.1.1.1]/' is not a valid Uri value.
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-256	libxml2	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-256	xerces	invalid	octet-256.xml:1:35: cvc-datatype-valid.1.2.1: 'http://[::256.1.1.1]/' is not a valid value for 'anyURI'.
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-256	xmlschema	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-999	dotnet	invalid	octet-999.xml:1:30: The 'root' element is invalid - The value 'http://[::999.1.1.1]/' is invalid according to its datatype 'http://www.w3.org/2001/XMLSchema:anyURI' - The string 'http://[::999.1.1.1]/' is not a valid Uri value.
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-999	libxml2	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-999	xerces	invalid	octet-999.xml:1:35: cvc-datatype-valid.1.2.1: 'http://[::999.1.1.1]/' is not a valid value for 'anyURI'.
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-999	xmlschema	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-four-digits	dotnet	invalid	octet-four-digits.xml:1:31: The 'root' element is invalid - The value 'http://[::1000.1.1.1]/' is invalid according to its datatype 'http://www.w3.org/2001/XMLSchema:anyURI' - The string 'http://[::1000.1.1.1]/' is not a valid Uri value.
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-four-digits	libxml2	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-four-digits	xerces	invalid	octet-four-digits.xml:1:36: cvc-datatype-valid.1.2.1: 'http://[::1000.1.1.1]/' is not a valid value for 'anyURI'.
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-four-digits	xmlschema	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-four-digits-leading-zeros	dotnet	invalid	octet-four-digits-leading-zeros.xml:1:31: The 'root' element is invalid - The value 'http://[::0001.1.1.1]/' is invalid according to its datatype 'http://www.w3.org/2001/XMLSchema:anyURI' - The string 'http://[::0001.1.1.1]/' is not a valid Uri value.
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-four-digits-leading-zeros	libxml2	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-four-digits-leading-zeros	xerces	invalid	octet-four-digits-leading-zeros.xml:1:36: cvc-datatype-valid.1.2.1: 'http://[::0001.1.1.1]/' is not a valid value for 'anyURI'.
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-four-digits-leading-zeros	xmlschema	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-leading-zero	dotnet	invalid	octet-leading-zero.xml:1:29: The 'root' element is invalid - The value 'http://[::01.1.1.1]/' is invalid according to its datatype 'http://www.w3.org/2001/XMLSchema:anyURI' - The string 'http://[::01.1.1.1]/' is not a valid Uri value.
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-leading-zero	libxml2	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-leading-zero	xerces	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-leading-zero	xmlschema	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-three-digits-leading-zeros	dotnet	invalid	octet-three-digits-leading-zeros.xml:1:30: The 'root' element is invalid - The value 'http://[::001.1.1.1]/' is invalid according to its datatype 'http://www.w3.org/2001/XMLSchema:anyURI' - The string 'http://[::001.1.1.1]/' is not a valid Uri value.
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-three-digits-leading-zeros	libxml2	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-three-digits-leading-zeros	xerces	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	octet-three-digits-leading-zeros	xmlschema	valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	schema	dotnet	schema-valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	schema	libxml2	schema-valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	schema	xerces	schema-valid	
+project/datatypes/uri/ipv6-embedded-ipv4-octets	schema	xmlschema	schema-valid	
+project/datatypes/uri/ipv6-group-separators	colon-after-eight-groups	dotnet	invalid	colon-after-eight-groups.xml:1:35: The 'root' element is invalid - The value 'http://[1:2:3:4:5:6:7:8:]/' is invalid according to its datatype 'http://www.w3.org/2001/XMLSchema:anyURI' - The string 'http://[1:2:3:4:5:6:7:8:]/' is not a valid Uri value.
+project/datatypes/uri/ipv6-group-separators	colon-after-eight-groups	libxml2	valid	
+project/datatypes/uri/ipv6-group-separators	colon-after-eight-groups	xerces	invalid	colon-after-eight-groups.xml:1:40: cvc-datatype-valid.1.2.1: 'http://[1:2:3:4:5:6:7:8:]/' is not a valid value for 'anyURI'.
+project/datatypes/uri/ipv6-group-separators	colon-after-eight-groups	xmlschema	valid	
+project/datatypes/uri/ipv6-group-separators	colon-after-embedded-ipv4	dotnet	invalid	colon-after-embedded-ipv4.xml:1:29: The 'root' element is invalid - The value 'http://[::1.2.3.4:]/' is invalid according to its datatype 'http://www.w3.org/2001/XMLSchema:anyURI' - The string 'http://[::1.2.3.4:]/' is not a valid Uri value.
+project/datatypes/uri/ipv6-group-separators	colon-after-embedded-ipv4	libxml2	valid	
+project/datatypes/uri/ipv6-group-separators	colon-after-embedded-ipv4	xerces	invalid	colon-after-embedded-ipv4.xml:1:34: cvc-datatype-valid.1.2.1: 'http://[::1.2.3.4:]/' is not a valid value for 'anyURI'.
+project/datatypes/uri/ipv6-group-separators	colon-after-embedded-ipv4	xmlschema	valid	
+project/datatypes/uri/ipv6-group-separators	colon-after-groups-after-compression	dotnet	invalid	colon-after-groups-after-compression.xml:1:24: The 'root' element is invalid - The value 'http://[1::2:]/' is invalid according to its datatype 'http://www.w3.org/2001/XMLSchema:anyURI' - The string 'http://[1::2:]/' is not a valid Uri value.
+project/datatypes/uri/ipv6-group-separators	colon-after-groups-after-compression	libxml2	valid	
+project/datatypes/uri/ipv6-group-separators	colon-after-groups-after-compression	xerces	invalid	colon-after-groups-after-compression.xml:1:29: cvc-datatype-valid.1.2.1: 'http://[1::2:]/' is not a valid value for 'anyURI'.
+project/datatypes/uri/ipv6-group-separators	colon-after-groups-after-compression	xmlschema	valid	
+project/datatypes/uri/ipv6-group-separators	colon-before-groups-before-compression	dotnet	invalid	colon-before-groups-before-compression.xml:1:24: The 'root' element is invalid - The value 'http://[:1::2]/' is invalid according to its datatype 'http://www.w3.org/2001/XMLSchema:anyURI' - The string 'http://[:1::2]/' is not a valid Uri value.
+project/datatypes/uri/ipv6-group-separators	colon-before-groups-before-compression	libxml2	valid	
+project/datatypes/uri/ipv6-group-separators	colon-before-groups-before-compression	xerces	invalid	colon-before-groups-before-compression.xml:1:29: cvc-datatype-valid.1.2.1: 'http://[:1::2]/' is not a valid value for 'anyURI'.
+project/datatypes/uri/ipv6-group-separators	colon-before-groups-before-compression	xmlschema	valid	
+project/datatypes/uri/ipv6-group-separators	eight-groups	dotnet	valid	
+project/datatypes/uri/ipv6-group-separators	eight-groups	libxml2	valid	
+project/datatypes/uri/ipv6-group-separators	eight-groups	xerces	valid	
+project/datatypes/uri/ipv6-group-separators	eight-groups	xmlschema	valid	
+project/datatypes/uri/ipv6-group-separators	embedded-ipv4	dotnet	valid	
+project/datatypes/uri/ipv6-group-separators	embedded-ipv4	libxml2	valid	
+project/datatypes/uri/ipv6-group-separators	embedded-ipv4	xerces	valid	
+project/datatypes/uri/ipv6-group-separators	embedded-ipv4	xmlschema	valid	
+project/datatypes/uri/ipv6-group-separators	groups-after-compression	dotnet	valid	
+project/datatypes/uri/ipv6-group-separators	groups-after-compression	libxml2	valid	
+project/datatypes/uri/ipv6-group-separators	groups-after-compression	xerces	valid	
+project/datatypes/uri/ipv6-group-separators	groups-after-compression	xmlschema	valid	
+project/datatypes/uri/ipv6-group-separators	schema	dotnet	schema-valid	
+project/datatypes/uri/ipv6-group-separators	schema	libxml2	schema-valid	
+project/datatypes/uri/ipv6-group-separators	schema	xerces	schema-valid	
+project/datatypes/uri/ipv6-group-separators	schema	xmlschema	schema-valid	
 project/datatypes/whitespace/conformance-collapse-before-digits	at-limits	dotnet	valid	
 project/datatypes/whitespace/conformance-collapse-before-digits	at-limits	libxml2	valid	
 project/datatypes/whitespace/conformance-collapse-before-digits	at-limits	xerces	valid	

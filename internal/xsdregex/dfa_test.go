@@ -230,14 +230,14 @@ func TestDFAMatchesDoNotAllocate(t *testing.T) {
 		pattern := mustCompileDFA(t, test.source)
 		raw := []byte(test.input)
 		if allocations := testing.AllocsPerRun(100, func() {
-			if _, _, err := pattern.MatchStringWithScratch(test.input, unlimitedWork, new(Scratch)); err != nil {
+			if _, _, err := pattern.MatchString(test.input, unlimitedWork, new(Scratch)); err != nil {
 				t.Fatal(err)
 			}
 		}); allocations != 0 {
 			t.Errorf("%q: string match allocated %v times", test.source, allocations)
 		}
 		if allocations := testing.AllocsPerRun(100, func() {
-			if _, _, err := pattern.MatchBytesWithScratch(raw, unlimitedWork, new(Scratch)); err != nil {
+			if _, _, err := pattern.MatchBytes(raw, unlimitedWork, new(Scratch)); err != nil {
 				t.Fatal(err)
 			}
 		}); allocations != 0 {
@@ -318,11 +318,11 @@ func TestDFAStepBudgetOnlyDecidesWhetherATableIsBuilt(t *testing.T) {
 			}
 			built = true
 			for _, input := range inputs {
-				expected, _, err := want.MatchStringWithScratch(input, unlimitedWork, new(Scratch))
+				expected, _, err := want.MatchString(input, unlimitedWork, new(Scratch))
 				if err != nil {
 					t.Fatal(err)
 				}
-				if matched, _, err := pattern.MatchStringWithScratch(input, unlimitedWork, new(Scratch)); err != nil || matched != expected {
+				if matched, _, err := pattern.MatchString(input, unlimitedWork, new(Scratch)); err != nil || matched != expected {
 					t.Fatalf("%q with %d steps on %q = %v, %v; the %s runner says %v", source, steps, input, matched, err, modeName(want), expected)
 				}
 			}
@@ -466,10 +466,51 @@ func TestExponentialDFAsCompileToAnotherRunner(t *testing.T) {
 				"a" + test.other + strings.Repeat("a", tail-1): true,
 				"a" + strings.Repeat(test.other, tail) + "-":   false,
 			} {
-				if matched, _, err := pattern.MatchStringWithScratch(input, unlimitedWork, new(Scratch)); err != nil || matched != want {
+				if matched, _, err := pattern.MatchString(input, unlimitedWork, new(Scratch)); err != nil || matched != want {
 					t.Errorf("%q (runner %s) on %.12q... (%d bytes) = %v, %v; want %v", source, modeName(pattern), input, len(input), matched, err, want)
 				}
 			}
 		}
 	}
+}
+
+// FuzzDFAMatchesFallback compares a DFA with the matcher the same pattern
+// compiles to without one, through both entry points.
+func FuzzDFAMatchesFallback(f *testing.F) {
+	for _, seed := range [][2]string{
+		{`[A-Z]{2}\d{4}`, "AB1234"},
+		{`(a|ab)*c`, "aababc"},
+		{`[\p{L}-[a-z]]+`, "\u00c9\u0080\u07ff\u0800"},
+		{`\i\c*`, "x\xff"},
+		{`([^a]|ab){1,9}`, "\U0010FFFF\ud7ff\ue000"},
+		{`(a?){2,5}b|.`, "\n"},
+	} {
+		f.Add(seed[0], seed[1])
+	}
+	f.Fuzz(func(t *testing.T, source, input string) {
+		if len(source) > 256 || len(input) > 256 || !utf8.ValidString(source) {
+			return
+		}
+		pattern, err := Compile(source)
+		if err != nil || pattern.mode != modeDFA {
+			return
+		}
+		fallback := mustCompileWithoutDFA(t, source)
+		for name, match := range matchers() {
+			got, work, err := match(pattern, input, unlimitedWork, new(Scratch))
+			if err != nil {
+				t.Fatalf("%s DFA %q on %q: %v", name, source, input, err)
+			}
+			want, _, err := match(fallback, input, unlimitedWork, new(Scratch))
+			if err != nil {
+				t.Fatalf("%s %s runner %q on %q: %v", name, modeName(fallback), source, input, err)
+			}
+			if got != want {
+				t.Fatalf("%s %q on %q: DFA matched = %v, %s runner matched = %v", name, source, input, got, modeName(fallback), want)
+			}
+			if limit := 2 * uint64(len(input)); work > limit {
+				t.Fatalf("%s %q on %q: DFA work %d exceeds twice the input bytes", name, source, input, work)
+			}
+		}
+	})
 }

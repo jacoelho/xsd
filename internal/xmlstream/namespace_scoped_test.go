@@ -1,6 +1,7 @@
 package xmlstream
 
 import (
+	"encoding/xml"
 	"errors"
 	"io"
 	"strings"
@@ -95,6 +96,46 @@ func TestScopedNamespaceNumbersTheNamespacesInScopeByName(t *testing.T) {
 			elements = elements[:len(elements)-1]
 			forgetOutOfScope()
 		case KindCharData, KindComment, KindPI:
+		}
+	}
+}
+
+func TestXMLPrefixResolvesWithoutABindingWhenDeclared(t *testing.T) {
+	t.Parallel()
+	for _, document := range []string{
+		`<xml:r xml:a="1"/>`,
+		`<xml:r xmlns:xml="http://www.w3.org/XML/1998/namespace" xml:a="1"/>`,
+	} {
+		var reader Reader
+		if err := reader.Reset(strings.NewReader(document), Config{}); err != nil {
+			t.Fatal(err)
+		}
+		token, err := reader.Next()
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, element, err := reader.Start()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := (xml.Name{Space: "http://www.w3.org/XML/1998/namespace", Local: "r"}); element != want {
+			t.Errorf("%s: element = %v, want %v", document, element, want)
+		}
+		attr := token.Start.Attr[len(token.Start.Attr)-1].Name
+		if want := (xml.Name{Space: "http://www.w3.org/XML/1998/namespace", Local: "a"}); attr != want {
+			t.Errorf("%s: attribute = %v, want %v", document, attr, want)
+		}
+		if declaration := reader.StartNamespaceDeclaration(); declaration != xmlPrefixDeclaration {
+			t.Errorf("%s: StartNamespaceDeclaration() = %d, want %d", document, declaration, xmlPrefixDeclaration)
+		}
+		if number := reader.ScopedNamespace("xml"); number != 0 {
+			t.Errorf("%s: ScopedNamespace(xml) = %d, want 0", document, number)
+		}
+		if uri, declaration, ok := reader.NamespaceDeclaration("xml"); uri != "http://www.w3.org/XML/1998/namespace" || declaration != 1 || !ok {
+			t.Errorf("%s: NamespaceDeclaration(xml) = %q, %d, %v, want the xml namespace, 1, true", document, uri, declaration, ok)
+		}
+		if uri, symbol, ok := reader.LookupNamespace("xml"); uri != "http://www.w3.org/XML/1998/namespace" || symbol != 0 || !ok {
+			t.Errorf("%s: LookupNamespace(xml) = %q, %d, %v, want the xml namespace, 0, true", document, uri, symbol, ok)
 		}
 	}
 }

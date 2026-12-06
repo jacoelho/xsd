@@ -77,7 +77,7 @@ func loadObservations(t *testing.T, dir string, inv *corpus.Inventory) corpus.Ob
 
 func readTestFile(t *testing.T, dir, name string) string {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(name))) //nolint:gosec // Test harness reads repository-owned paths.
+	data, err := os.ReadFile(filepath.Join(dir, name)) //nolint:gosec // Test harness reads repository-owned paths.
 	if err != nil {
 		t.Fatalf("ReadFile() error = %v", err)
 	}

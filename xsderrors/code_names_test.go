@@ -16,9 +16,9 @@ var codeNameExceptions = map[string]string{
 }
 
 func TestCodeConstantsSpellTheirWireCodes(t *testing.T) {
-	parsed, err := parser.ParseFile(token.NewFileSet(), "errors.go", nil, parser.SkipObjectResolution)
+	parsed, err := parser.ParseFile(token.NewFileSet(), "codes.go", nil, parser.SkipObjectResolution)
 	if err != nil {
-		t.Fatalf("parse errors.go: %v", err)
+		t.Fatalf("parse codes.go: %v", err)
 	}
 	separators := strings.NewReplacer(".", "", "_", "")
 	checked := 0
@@ -54,6 +54,6 @@ func TestCodeConstantsSpellTheirWireCodes(t *testing.T) {
 		}
 	}
 	if checked == 0 {
-		t.Fatal("errors.go declares no Code constant with a literal wire code")
+		t.Fatal("codes.go declares no Code constant with a literal wire code")
 	}
 }

@@ -7,8 +7,54 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-// newSchemaBuild returns an empty build over names that charges derivation
-// traversals to typeWork and constructs simple types in values.
+// schemaBuild is compiler-owned mutable schema state. publishSchema is the
+// only supported transition to an immutable validation Schema.
+type schemaBuild struct {
+	GlobalAttributes map[QName]AttributeID
+	GlobalElements   map[QName]ElementID
+	Notations        map[QName]struct{}
+	GlobalIdentities map[QName]IdentityConstraintID
+	GlobalTypes      map[QName]TypeID
+	// typeWork is the compiler's dependency budget, which the build's reads
+	// charge while it is being compiled.
+	typeWork *workBudget
+	// valueBuilder owns canonical simple-type construction until publication.
+	// It is private compiler state and never escapes as a mutable object.
+	valueBuilder          *value.Builder
+	Substitutions         compileSubstitutionTable
+	Models                []contentModelNode
+	AttributeUseSets      []attributeUseSet
+	Wildcards             []wildcardComponent
+	CompiledContent       compiledContent
+	SimpleTypes           []simpleType
+	simpleTypeUnavailable []bool
+	Attributes            []attributeDecl
+	Elements              []elementDecl
+	Identities            []identityConstraintSpec
+	ComplexTypes          []complexTypeMetadata
+	// ReachableElements is parallel to Elements and reports whether an
+	// instance element can be assessed against each declaration
+	// (detachUnreachableComponents). Only reached declarations are published
+	// (publishedElements).
+	ReachableElements []bool
+	// ReachableSimpleTypes is parallel to the user simple types, the
+	// SimpleTypes from value.BuiltinTypeCount, and reports whether validation
+	// can read each one's value definition: a published holder names it, or
+	// it is the base, list item or union member of such a type
+	// (detachUnreachableComponents). Publication seals the value program
+	// keeping only these; builtins are always kept.
+	ReachableSimpleTypes []bool
+	Names                nameTable
+	// droppedSimpleTypes counts the simple types dropSimpleTypesFrom removed.
+	// newSchemaProgram charges one MaxContentModelAnalysisSteps step for each,
+	// as for a simple type it publishes, so removing a type changes no limit
+	// verdict.
+	droppedSimpleTypes int
+	AnyType            complexTypeID
+}
+
+// newSchemaBuild returns an empty build over names that charges its reads to
+// typeWork and constructs simple types in values.
 func newSchemaBuild(names nameTable, typeWork *workBudget, values *value.Builder) schemaBuild {
 	return schemaBuild{
 		Names:            names,
@@ -28,21 +74,8 @@ func newSchemaBuild(names nameTable, typeWork *workBudget, values *value.Builder
 	}
 }
 
-func (rt *schemaBuild) formatName(q QName) string {
-	return rt.Names.Format(q)
-}
-
 func (rt *schemaBuild) complexType(id complexTypeID) complexTypeMetadata {
 	return rt.ComplexTypes[id]
-}
-
-// ValueConstraintComplexType returns compiler-owned value-constraint metadata.
-func (rt *schemaBuild) ValueConstraintComplexType(id complexTypeID) (valueConstraintComplexType, bool) {
-	ct, ok := complexTypeByID(rt.ComplexTypes, id)
-	if !ok {
-		return valueConstraintComplexType{}, false
-	}
-	return newValueConstraintComplexTypeForComplexType(*ct), true
 }
 
 func (rt *schemaBuild) notationDeclared(q QName) bool {
@@ -51,7 +84,7 @@ func (rt *schemaBuild) notationDeclared(q QName) bool {
 }
 
 func sortedBuildQNames[T any](rt *schemaBuild, values map[QName]T) []QName {
-	return sortedQNames(values, rt.Names)
+	return sortedQNames(values, &rt.Names)
 }
 
 // nameInterner returns the interner of the names of the schema's sources,
@@ -69,64 +102,13 @@ func (rt *schemaBuild) simpleTypeFinalMask(id SimpleTypeID) DerivationMask {
 	return rt.SimpleTypes[id].Final
 }
 
-// appendFlattenedUnionMember appends to dst the members the member type id
-// gives a union, and returns how many it appended: those scratch.positions
-// does not find in dst. A nested union with effective facets stays one member
-// so evaluation cannot discard its constraints; see I-010 in
-// docs/spec/INTERPRETATIONS.md. A union without facets gives the members of
-// its member list, which the union that flattens reads once however many of
-// its member types share that list: scratch.resolved holds, from index read,
-// the owners of the lists it has read. The positions find a type in both
-// lists because no type is in both: dst holds no union without facets.
-func (rt *schemaBuild) appendFlattenedUnionMember(
-	dst *[]SimpleTypeID,
-	id SimpleTypeID,
-	scratch *unionMemberScratch,
-	read int,
-) (int, error) {
-	derivation, _, err := rt.SimpleTypeDerivation(id)
-	if err != nil {
-		return 0, err
+// unavailableSimpleType reports whether id contains an intentionally absent
+// schema subcomponent. ok is false for an id outside the simple type table.
+func (rt *schemaBuild) unavailableSimpleType(id SimpleTypeID) (unavailable, ok bool) {
+	if !validSimpleTypeID(id, len(rt.simpleTypeUnavailable)) {
+		return false, false
 	}
-	members := unionMembers(derivation)
-	if len(members) == 0 {
-		if scratch.positions.add(dst, 0, id) {
-			return 1, nil
-		}
-		return 0, nil
-	}
-	owner, err := rt.unionMemberListOwner(id, derivation)
-	if err != nil || !scratch.positions.add(&scratch.resolved, read, owner) {
-		return 0, err
-	}
-	added := 0
-	for _, member := range members {
-		if scratch.positions.add(dst, 0, member) {
-			added++
-		}
-	}
-	return added, nil
-}
-
-// unionMemberListOwner returns the union definition whose member list typ,
-// the derivation of the union without facets id, has: id itself, or the
-// union at the end of the restrictions id restricts (sharesUnionMembersOf).
-// Each of those restrictions costs one step of derivation work.
-func (rt *schemaBuild) unionMemberListOwner(id SimpleTypeID, typ simpleTypeDerivation) (SimpleTypeID, error) {
-	for typ.Base != NoSimpleType {
-		base, _, err := rt.SimpleTypeDerivation(typ.Base)
-		if err != nil {
-			return NoSimpleType, err
-		}
-		if !sharesUnionMembersOf(base) {
-			break
-		}
-		if err = rt.spendTypeDerivationWork(1); err != nil {
-			return NoSimpleType, err
-		}
-		id, typ = typ.Base, base
-	}
-	return id, nil
+	return rt.simpleTypeUnavailable[id], true
 }
 
 // derivedSimpleType starts a restriction step of the completed type id: its
@@ -140,6 +122,7 @@ func (rt *schemaBuild) derivedSimpleType(id SimpleTypeID, name QName) (simpleTyp
 	decl := rt.SimpleTypes[id]
 	decl.Name = name
 	decl.Final = 0
+	decl.dependencyDepth = 0
 	return simpleTypeDraft{
 		decl:       decl,
 		restricted: view,
@@ -191,7 +174,7 @@ func (c *compiler) registerGlobalElement(q QName, decl elementDecl) (ElementID, 
 func (c *compiler) registerGlobalAttribute(q QName, decl attributeDecl) (AttributeID, error) {
 	id, err := nextAttributeID(len(c.rt.Attributes))
 	if err != nil {
-		return 0, err
+		return noAttribute, err
 	}
 	c.rt.Attributes = append(c.rt.Attributes, decl)
 	c.rt.GlobalAttributes[q] = id
@@ -401,7 +384,8 @@ func (c *compiler) simpleTypeHasMissingDependency(draft simpleTypeDraft) bool {
 	}
 	spec := draft.spec
 	unavailable := func(id SimpleTypeID) bool {
-		return validSimpleTypeID(id, len(c.rt.simpleTypeUnavailable)) && c.rt.simpleTypeUnavailable[id]
+		unavailable, _ := c.rt.unavailableSimpleType(id)
+		return unavailable
 	}
 	if unavailable(spec.Base) || unavailable(spec.ListItem) {
 		return true
@@ -413,7 +397,7 @@ func (c *compiler) simpleTypeHasMissingDependency(draft simpleTypeDraft) bool {
 // particle appended to a content model costs one step, charged before the
 // append by appendModelParticles; admitting a model record costs one step,
 // an attribute-use set len(Uses) and a wildcard len(Namespaces). An admitted
-// model or wildcard is immutable and reads share it; a wildcard's namespace
+// wildcard is immutable and reads share it; a wildcard's namespace
 // list is stored clipped, so a reader's append copies it instead of writing
 // past it. A new retained table must charge in its admission function.
 // These functions return unlocated budget errors; componentScope.leave locates
@@ -476,8 +460,8 @@ func (c *compiler) appendModel(model contentModelNode, source *schemaNode, defin
 	return id, nil
 }
 
-// completeModel installs particles that appendModelParticles already charged;
-// with appendModel it is the only writer of the model table.
+// completeModel installs particles that appendModelParticles already charged
+// in the record appendModel admitted.
 func (c *compiler) completeModel(id contentModelID, model contentModelNode) {
 	model.Particles = slices.Clip(model.Particles)
 	c.rt.Models[id] = model
@@ -505,21 +489,87 @@ func (c *compiler) registerBuiltinAnyType(q QName, typ complexTypeMetadata) (com
 	return id, nil
 }
 
-func (c *compiler) publishSchema() (*Schema, error) {
-	if len(c.deferredModelChildren) != 0 {
-		return nil, xsderrors.InternalInvariant("omitted compositor descendants were not completed", nil)
+// SimpleTypeDerivation returns the derivation of the simple type id, and
+// false for a missing type, which derives from nothing. An id outside the
+// build, or a type the value builder has not completed, is an internal invariant.
+func (rt *schemaBuild) SimpleTypeDerivation(id SimpleTypeID) (simpleTypeDerivation, bool, error) {
+	st, ok := simpleTypeByID(rt.SimpleTypes, id)
+	if !ok {
+		return simpleTypeDerivation{}, false, errSimpleDerivationTypeInvalid
 	}
-	for _, definition := range c.complexDefinitions {
-		if definition.state != complexTypeComplete {
-			return nil, xsderrors.InternalInvariant("complex type definitions were not completed", nil)
-		}
+	if st.Missing {
+		return simpleTypeDerivation{}, false, nil
 	}
-	if len(c.pendingElementConstraints) != 0 {
-		return nil, xsderrors.InternalInvariant("element value constraints were not finalized", nil)
-	}
-	published, err := publishSchema(&c.rt, c.contentWork.spend)
+	derivation, err := valueSimpleTypeDerivation(rt.valueBuilder, id)
 	if err != nil {
-		return nil, err
+		return simpleTypeDerivation{}, false, err
 	}
-	return published, nil
+	return derivation, true, nil
+}
+
+// ComplexTypeDerivation returns compiler-owned complex-type derivation metadata.
+func (rt *schemaBuild) ComplexTypeDerivation(id complexTypeID) (complexTypeDerivation, bool) {
+	ct, ok := complexTypeByID(rt.ComplexTypes, id)
+	if !ok {
+		return complexTypeDerivation{}, false
+	}
+	return newComplexTypeDerivationForComplexType(*ct), true
+}
+
+// ElementName returns a compiler-owned element name by ID.
+func (rt *schemaBuild) ElementName(id ElementID) (QName, bool) {
+	decl, ok := elementDeclByID(rt.Elements, id)
+	if !ok {
+		return QName{}, false
+	}
+	return decl.Name, true
+}
+
+// ElementRestriction returns compiler-owned particle-restriction metadata.
+func (rt *schemaBuild) ElementRestriction(id ElementID) (particleRestrictionElement, bool) {
+	if !validElementID(id, len(rt.Elements)) {
+		return particleRestrictionElement{}, false
+	}
+	decl := rt.Elements[id]
+	return particleRestrictionElement{
+		Identities: borrowedIdentityConstraintIDs(decl.Identity),
+		Type:       decl.Type,
+		Block:      decl.Block,
+		Fixed:      decl.ValueConstraint.fixedConstraint(),
+		Nillable:   decl.Nillable,
+	}, true
+}
+
+// elementTypeLabel names the type t of an element declaration in a
+// diagnostic: a global type by its name, the unavailable-type sentinel as
+// unavailable, and any other type, which has no name, by its kind.
+func (rt *schemaBuild) elementTypeLabel(t TypeID) (string, error) {
+	if !validTypeID(t, len(rt.SimpleTypes), len(rt.ComplexTypes)) {
+		return "", xsderrors.InternalInvariant("element type label references an invalid type", nil)
+	}
+	if id, simple := t.simpleID(); simple {
+		typ := rt.SimpleTypes[id]
+		switch {
+		case typ.Scope == declarationScopeGlobal:
+			return "type " + rt.Names.Format(typ.Name), nil
+		case typ.Missing:
+			return "unavailable type", nil
+		}
+		return "local simple type", nil
+	}
+	id, _ := t.complexID()
+	if typ := rt.ComplexTypes[id]; typ.Scope == declarationScopeGlobal {
+		return "type " + rt.Names.Format(typ.Name), nil
+	}
+	return "local complex type", nil
+}
+
+// SimpleTypeCarriesID reports the value program's single ID-ness predicate
+// (I-016) for a completed simple type.
+func (rt *schemaBuild) SimpleTypeCarriesID(id SimpleTypeID) (carries, ok bool) {
+	if _, found := simpleTypeByID(rt.SimpleTypes, id); !found {
+		return false, false
+	}
+	requirements, ok := rt.valueBuilder.InputRequirements(id)
+	return requirements.CarriesID, ok
 }

@@ -51,6 +51,59 @@ func TestChoiceWithoutBranchesCostsNoMoreThanItsElementTwin(t *testing.T) {
 	}
 }
 
+func TestRequiredChoiceWithoutBranchesInAChoiceCostsNoState(t *testing.T) {
+	t.Parallel()
+
+	contentType := func(choices int) string {
+		branches := strings.Repeat(`<xs:choice minOccurs="2" maxOccurs="2"/>`, choices)
+		return `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:complexType name="c"><xs:choice><xs:element name="a"/>` + branches + `</xs:choice></xs:complexType></xs:schema>`
+	}
+	ample := schema.Options{MaxContentModelStates: oracleCostCeiling, MaxContentModelAnalysisSteps: oracleCostCeiling, MaxSchemaDependencySteps: oracleCostCeiling}
+	states := oracleCostLimits[0]
+	want := leastLimit(t, contentType(0), ample, states)
+	for _, choices := range []int{1, 3} {
+		if got := leastLimit(t, contentType(choices), ample, states); got != want {
+			t.Errorf("a choice of one element and %d required choices without branches needs %s %d, want %d as without them", choices, states.name, got, want)
+		}
+	}
+}
+
+// TestCompetingAllGroupCostsNoMoreThanItsSequenceTwin compares an xs:all of
+// optional element references whose heads have substitution members with a
+// sequence of the same particles: in both, every particle competes with every
+// other, so Unique Particle Attribution compares each pair once.
+func TestCompetingAllGroupCostsNoMoreThanItsSequenceTwin(t *testing.T) {
+	t.Parallel()
+
+	const heads = 40
+	model := func(compositor string, competing bool) string {
+		var text strings.Builder
+		text.WriteString(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:t="urn:t" targetNamespace="urn:t">`)
+		for i := range heads {
+			n := strconv.Itoa(i)
+			text.WriteString(`<xs:element name="h` + n + `" type="xs:string"/>`)
+			if competing {
+				text.WriteString(`<xs:element name="m` + n + `" substitutionGroup="t:h` + n + `"/>`)
+			}
+		}
+		text.WriteString(`<xs:complexType name="c"><xs:` + compositor + `>`)
+		for i := range heads {
+			text.WriteString(`<xs:element ref="t:h` + strconv.Itoa(i) + `" minOccurs="0"/>`)
+		}
+		text.WriteString(`</xs:` + compositor + `></xs:complexType></xs:schema>`)
+		return text.String()
+	}
+	ample := schema.Options{MaxContentModelStates: oracleCostCeiling, MaxContentModelAnalysisSteps: oracleCostCeiling, MaxSchemaDependencySteps: oracleCostCeiling}
+	analysis := oracleCostLimits[1]
+	competition := func(compositor string) int {
+		return leastLimit(t, model(compositor, true), ample, analysis) - leastLimit(t, model(compositor, false), ample, analysis)
+	}
+	all, sequence := competition("all"), competition("sequence")
+	if all > sequence {
+		t.Fatalf("substitution members add %d %s to the xs:all and %d to the sequence of the same particles; want no more for the xs:all", all, analysis.name, sequence)
+	}
+}
+
 // elementTwin returns model with one element declaration no other particle
 // names added to each choice without branches, and whether model holds such
 // a choice.

@@ -27,12 +27,12 @@ func TestCompileRootContentModelChargesItsRecordRowsEdgesAndTerms(t *testing.T) 
 				retained := newWorkBudget(dependencyWorkBudget, limit)
 				analysis := newContentModelAnalysis(rt.build(), work.spend)
 				cc := newContentModelCompiler(rt.build(), 32, &work, &retained, analysis)
-				_, err := cc.compileRootContentModel(0)
+				_, err := cc.compileReachedModel(0)
 				if err == nil {
 					return true
 				}
 				if diagnostic, ok := errors.AsType[*xsderrors.Error](err); !ok || diagnostic.Code() != xsderrors.CodeSchemaLimit {
-					t.Fatalf("compileRootContentModel() error = %v, want schema.limit", err)
+					t.Fatalf("compileReachedModel() error = %v, want schema.limit", err)
 				}
 				return false
 			}
@@ -65,18 +65,18 @@ func TestCompileRootContentModelChargesOnlyAutomatonTablesWhenDirectCompilationD
 				retained := newWorkBudget(dependencyWorkBudget, limit)
 				analysis := newContentModelAnalysis(rt.build(), work.spend)
 				cc := newContentModelCompiler(rt.build(), 32, &work, &retained, analysis)
-				return cc.compileRootContentModel(0)
+				return cc.compileReachedModel(0)
 			}
 			compiled, err := compile(1_000_000)
 			if err != nil {
-				t.Fatalf("compileRootContentModel() error = %v", err)
+				t.Fatalf("compileReachedModel() error = %v", err)
 			}
 			want := 2 + len(compiled.Rows)
 			for _, row := range compiled.Rows {
 				want += len(row.Edges)
 			}
 			if _, err = compile(want); err != nil {
-				t.Fatalf("compileRootContentModel() at its table's %d records error = %v", want, err)
+				t.Fatalf("compileReachedModel() at its table's %d records error = %v", want, err)
 			}
 			_, err = compile(want - 1)
 			expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
@@ -174,7 +174,7 @@ func TestCheckContentModelsUPAChargesSharedModelForEachRoot(t *testing.T) {
 			t.Parallel()
 			work := newWorkBudget(contentModelWorkBudget, tt.limit)
 			analysis := newContentModelAnalysis(rt.build(), work.spend)
-			upa := newContentModelUPACheck(rt.build(), 4, &work, analysis)
+			upa := newContentModelUPACheck(rt.build(), &work, analysis)
 			var err error
 			for id := range contentModelID(4) {
 				if err = upa.checkModel(id, namedComplexTypeLabel(QName{})); err != nil {
@@ -197,7 +197,7 @@ func checkUPAWithin(t *testing.T, models map[contentModelID]contentModelNode, ro
 	rt := compiledModelFixture{models: models}
 	work := newWorkBudget(contentModelWorkBudget, limit)
 	analysis := newContentModelAnalysis(rt.build(), work.spend)
-	upa := newContentModelUPACheck(rt.build(), len(models), &work, analysis)
+	upa := newContentModelUPACheck(rt.build(), &work, analysis)
 	for _, id := range roots {
 		if err := upa.checkModel(id, namedComplexTypeLabel(QName{})); err != nil {
 			return work.limit - work.remaining, err
@@ -271,71 +271,6 @@ func TestCheckContentModelsUPAChargesNothingAfterASplitIsDecided(t *testing.T) {
 	expectChargeLimit(t, oneMember, func(limit int) (int, error) {
 		return checkUPAWithin(t, splitRootWith(30), []contentModelID{0}, limit)
 	})
-}
-
-func wildcardOverlapPassWithin(t *testing.T, models map[contentModelID]contentModelNode, limit int) (int, error) {
-	t.Helper()
-	rt := compiledModelFixture{models: models}
-	work := newWorkBudget(contentModelWorkBudget, limit)
-	analysis := newContentModelAnalysis(rt.build(), work.spend)
-	c := newContentModelCompiler(rt.build(), 0, &work, testDependencyWork(), analysis)
-	overlap, err := c.sequenceHasWildcardEquivalentOverlap(models[0])
-	if overlap {
-		t.Fatal("sequenceHasWildcardEquivalentOverlap() = true for a sequence without wildcards")
-	}
-	return work.limit - work.remaining, err
-}
-
-func TestWildcardOverlapPassChargesNothingForARepeatedElementMember(t *testing.T) {
-	t.Parallel()
-
-	const following = 30
-	one := occurrence{Min: 1, Max: 1}
-	optional := occurrence{Min: 0, Max: 1}
-	sequence := func(first occurrence) map[contentModelID]contentModelNode {
-		particles := []contentParticle{elementParticle(0, first)}
-		for i := range following {
-			particles = append(particles, elementParticle(ElementID(1+i), optional))
-		}
-		return map[contentModelID]contentModelNode{0: {Kind: modelSequence, Occurs: one, Particles: particles}}
-	}
-	single, err := wildcardOverlapPassWithin(t, sequence(one), 1_000_000)
-	if err != nil {
-		t.Fatalf("sequenceHasWildcardEquivalentOverlap() error = %v", err)
-	}
-	expectChargeLimit(t, single, func(limit int) (int, error) {
-		return wildcardOverlapPassWithin(t, sequence(occurrence{Min: 1, Max: 2}), limit)
-	})
-}
-
-func TestWildcardOverlapPassChargesAGroupsElementCandidatesOncePerModel(t *testing.T) {
-	t.Parallel()
-
-	one := occurrence{Min: 1, Max: 1}
-	twice := occurrence{Min: 1, Max: 2}
-	pass := func(references, width int) int {
-		choice := make([]contentParticle, width)
-		for i := range choice {
-			choice[i] = elementParticle(ElementID(i), one)
-		}
-		var sequence []contentParticle
-		for range references {
-			sequence = append(sequence, modelParticle(1, twice))
-		}
-		sequence = append(sequence, elementParticle(1_000, one))
-		steps, err := wildcardOverlapPassWithin(t, map[contentModelID]contentModelNode{
-			0: {Kind: modelSequence, Occurs: one, Particles: sequence},
-			1: {Kind: modelChoice, Occurs: twice, Particles: choice},
-		}, 1_000_000)
-		if err != nil {
-			t.Fatalf("sequenceHasWildcardEquivalentOverlap() error = %v", err)
-		}
-		return steps
-	}
-	once := pass(1, 40) - pass(1, 1)
-	if many := pass(8, 40) - pass(8, 1); many != once {
-		t.Fatalf("39 more choice members cost %d steps across 8 references, want %d as across 1", many, once)
-	}
 }
 
 func TestDFAFollowStateLookupChargesCacheHits(t *testing.T) {

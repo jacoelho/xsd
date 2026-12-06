@@ -56,7 +56,7 @@ func newFieldJoinFixture(t *testing.T, fields []string) *fieldJoinFixture {
 		t.Fatal(err)
 	}
 	n := resolveKnownNameForTest(t, rt, "", "n")
-	element, ok := rt.GlobalElement(n)
+	element, ok := rt.LookupGlobalElement(n)
 	if !ok {
 		t.Fatal("GlobalElement(n) failed")
 	}
@@ -65,14 +65,14 @@ func newFieldJoinFixture(t *testing.T, fields []string) *fieldJoinFixture {
 
 func (f *fieldJoinFixture) start(t *testing.T, name schema.RuntimeName, element schema.ElementID) {
 	t.Helper()
-	if err := f.evaluation.startElement(identityElementStart{Context: identityTestContext("/n", 1, 1), Name: name, Element: element, Mode: elementAssessed}); err != nil {
+	if err := f.evaluation.startElement(identityElementStart{context: identityTestContext("/n", 1, 1), name: name, element: element, mode: elementAssessed}); err != nil {
 		t.Fatalf("startElement() error = %v", err)
 	}
 }
 
 func (f *fieldJoinFixture) fieldsNamed(t *testing.T, local string) schema.IdentityFieldDispatchReads {
 	t.Helper()
-	name, ok := f.rt.ResolveName("", local).QName()
+	name, ok := f.rt.ResolveName("", local).LookupQName()
 	if !ok {
 		t.Fatalf("the schema does not know the name %s", local)
 	}

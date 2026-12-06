@@ -9,16 +9,11 @@ const (
 
 type elementReadMeta struct {
 	typ           TypeID
-	identityStart int
-	identityCount int
+	identityStart uint32
+	identityCount uint32
 	constraint    int
 	block         DerivationMask
 	flags         elementReadFlags
-}
-
-type elementConstraintRead struct {
-	value ValueConstraintRead
-	kind  valueConstraintKind
 }
 
 // elementReadTable is the sole published owner of element declaration facts.
@@ -32,7 +27,7 @@ type elementReadTable struct {
 	names       []QName
 	meta        []elementReadMeta
 	identities  []IdentityConstraintID
-	constraints []elementConstraintRead
+	constraints []ElementValueConstraint
 }
 
 // newElementReadTable publishes the declarations of decls that have a
@@ -44,7 +39,7 @@ func newElementReadTable(decls []elementDecl, published publishedElements) eleme
 		names:       make([]QName, published.count),
 		meta:        make([]elementReadMeta, published.count),
 		identities:  make([]IdentityConstraintID, 0, identityCount),
-		constraints: make([]elementConstraintRead, 0, constraintCount),
+		constraints: make([]ElementValueConstraint, 0, constraintCount),
 	}
 	for i := range decls {
 		if id, ok := published.id(ElementID(i)); ok { // #nosec G115 -- decls is an element-declaration table.
@@ -72,8 +67,8 @@ func (t *elementReadTable) addDeclaration(index int, decl elementDecl) {
 	meta := elementReadMeta{
 		typ:           decl.Type,
 		block:         decl.Block,
-		identityStart: len(t.identities),
-		identityCount: len(decl.Identity),
+		identityStart: uint32(len(t.identities)),  // #nosec G115 -- each identity constraint has one owner (validateIdentityConstraintOwnership), so identities is no longer than the uint32-indexed identity table.
+		identityCount: uint32(len(decl.Identity)), // #nosec G115 -- as identityStart.
 		constraint:    -1,
 		flags:         elementFlags(decl),
 	}
@@ -98,87 +93,40 @@ func (t *elementReadTable) addValueConstraint(decl elementDecl) int {
 	if !ok {
 		return -1
 	}
-	t.constraints = append(t.constraints, elementConstraintRead{value: value, kind: decl.ValueConstraint.kind()})
+	t.constraints = append(t.constraints, ElementValueConstraint{value: value, owner: decl.Type, fixed: decl.ValueConstraint.Fixed})
 	return len(t.constraints) - 1
 }
 
-func (t *elementReadTable) name(id ElementID) (QName, bool) {
-	if !validElementID(id, len(t.meta)) || len(t.names) != len(t.meta) {
-		return QName{}, false
-	}
-	return t.names[id], true
+func (t *elementReadTable) name(id ElementID) QName {
+	return t.names[id]
 }
 
-func (t *elementReadTable) start(id ElementID) (ElementStartInfo, bool) {
-	if !validElementID(id, len(t.meta)) || len(t.names) != len(t.meta) {
-		return ElementStartInfo{}, false
-	}
+func (t *elementReadTable) start(id ElementID) ElementStartInfo {
 	meta := t.meta[id]
-	constraint, valid := t.constraintAt(meta.constraint)
-	if !valid {
-		return ElementStartInfo{}, false
-	}
 	return ElementStartInfo{
 		typ:        meta.typ,
+		constraint: t.valueConstraint(id),
 		Block:      meta.block,
 		Abstract:   meta.flags&elementReadAbstract != 0,
 		Nillable:   meta.flags&elementReadNillable != 0,
-		Fixed:      constraint != nil && constraint.kind == valueConstraintFixed,
-		hasDefault: constraint != nil && constraint.kind == valueConstraintDefault,
-	}, true
+	}
 }
 
-func (t *elementReadTable) identityConstraints(id ElementID) (IdentityConstraintIDs, bool) {
-	if !validElementID(id, len(t.meta)) {
-		return IdentityConstraintIDs{}, false
-	}
+func (t *elementReadTable) identityConstraints(id ElementID) IdentityConstraintIDs {
 	meta := t.meta[id]
-	end := meta.identityStart + meta.identityCount
-	if meta.identityStart < 0 || meta.identityCount < 0 || end < meta.identityStart || end > len(t.identities) {
-		return IdentityConstraintIDs{}, false
-	}
-	return borrowedIdentityConstraintIDs(t.identities[meta.identityStart:end]), true
+	return borrowedIdentityConstraintIDs(t.identities[meta.identityStart : meta.identityStart+meta.identityCount])
 }
 
-func (t *elementReadTable) valueConstraints(id ElementID) (constraints ElementValueConstraints, present, valid bool) {
+// valueConstraint returns the value constraint of declaration id, nil when it
+// has none or id is NoElement. It is the one reading of that fact for element
+// start.
+func (t *elementReadTable) valueConstraint(id ElementID) *ElementValueConstraint {
 	if id == NoElement {
-		return ElementValueConstraints{}, false, true
+		return nil
 	}
-	if !validElementID(id, len(t.meta)) {
-		return ElementValueConstraints{}, false, false
-	}
-	meta := t.meta[id]
-	constraint, ok := t.constraintAt(meta.constraint)
-	if !ok {
-		return ElementValueConstraints{}, false, false
-	}
-	if constraint == nil {
-		return ElementValueConstraints{owner: meta.typ}, true, true
-	}
-	return ElementValueConstraints{constraint: *constraint, owner: meta.typ}, true, true
-}
-
-func (t *elementReadTable) constraintAt(index int) (*elementConstraintRead, bool) {
+	index := t.meta[id].constraint
 	if index < 0 {
-		return nil, true
+		return nil
 	}
-	if index >= len(t.constraints) {
-		return nil, false
-	}
-	return &t.constraints[index], true
-}
-
-func (t *elementReadTable) constraintFlags(id ElementID) (fixed, present, valid bool) {
-	if id == NoElement {
-		return false, false, true
-	}
-	if !validElementID(id, len(t.meta)) {
-		return false, false, false
-	}
-	constraint, valid := t.constraintAt(t.meta[id].constraint)
-	if constraint == nil {
-		return false, false, valid
-	}
-	fixed = constraint.kind == valueConstraintFixed
-	return fixed, fixed || constraint.kind == valueConstraintDefault, true
+	return &t.constraints[index]
 }

@@ -5,14 +5,13 @@ import (
 	"iter"
 
 	"github.com/jacoelho/xsd/internal/lex"
-
 	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
 // schemaNode is the compact immutable semantic source record consumed by the
 // compiler. XML syntax nodes are used only during admission. Children are
-// linked through document-local IDs; compiler bindings hold node pointers.
+// held as node pointers in document order.
 type schemaNode struct {
 	semantic schemaSemanticSource
 	doc      *schemaDocument
@@ -35,7 +34,7 @@ type schemaTextPosition struct {
 }
 
 func (n *schemaNode) schemaLocation() (path string, line int, column int) {
-	if n == nil || n.doc == nil {
+	if n == nil {
 		return "", 0, 0
 	}
 	return n.doc.name, n.line, n.column
@@ -47,22 +46,15 @@ func (n *schemaNode) HasNonWhitespaceText() bool {
 
 // textLocation locates n's first character that is not XML whitespace.
 func (n *schemaNode) textLocation() (path string, line int, column int) {
-	if n.doc == nil {
-		return "", 0, 0
-	}
 	return n.doc.name, n.text.line, n.text.column
 }
 
 func (n *schemaNode) xsdChildren() iter.Seq[*schemaNode] {
 	return func(yield func(*schemaNode) bool) {
-		n.yieldXSDChildren(yield)
-	}
-}
-
-func (n *schemaNode) yieldXSDChildren(yield func(*schemaNode) bool) {
-	for _, child := range n.children {
-		if !yield(child) {
-			return
+		for _, child := range n.children {
+			if !yield(child) {
+				return
+			}
 		}
 	}
 }
@@ -81,7 +73,7 @@ func (n *schemaNode) firstXS(local string) *schemaNode {
 // for no namespace. It reports false for a malformed QName or an unbound
 // prefix; the value layer owns the diagnostic.
 func (n *schemaNode) resolveQName(lexical string) (namespace valueBinding, local string, ok bool) {
-	parts, ok := lex.SplitQName(lex.TrimXMLWhitespaceString(lexical))
+	parts, ok := lex.SplitQName(lex.TrimXMLWhitespace(lexical))
 	if !ok {
 		return valueBinding{}, "", false
 	}
@@ -153,9 +145,11 @@ type schemaFacetSource struct {
 	Value  lexicalAttribute
 }
 
+//nolint:govet // The embedded particle leads (embeddedstructfieldcheck); the record keeps its 288-byte size class.
 type schemaElementSource struct {
 	schemaParticleSource
 
+	Ref               schemaQNameAttribute
 	Global            schemaGlobalSource
 	Default           lexicalAttribute
 	Fixed             lexicalAttribute
@@ -202,15 +196,13 @@ type schemaUnionDerivationSource struct {
 	MemberTypes schemaQNameListAttribute
 }
 
-// schemaParticleSource is shared by element/any and model-group particles. It stores only particle vocabulary; declaration-specific fields
-// stay in their owning records above.
-//
-//nolint:govet // Occurs leads so that the records embedding this one first keep their pointer data contiguous.
+// schemaParticleSource is shared by element/any and model-group particles. It
+// stores only particle vocabulary; declaration-specific fields stay in their
+// owning records.
 type schemaParticleSource struct {
 	// Occurs is the occurrence its start tag admitted; see
 	// occurrenceAdmission.
 	Occurs occurrence
-	Ref    schemaQNameAttribute
 }
 
 // schemaModelSource is the typed source record for sequence, choice, and all
@@ -233,6 +225,7 @@ type schemaIdentityXPathSource struct {
 	XPath identityXPathSyntax
 }
 
+//nolint:govet // The embedded particle leads (embeddedstructfieldcheck); the record keeps its 48-byte size class.
 type schemaWildcardSource struct {
 	schemaParticleSource
 
@@ -455,8 +448,8 @@ func buildSemanticKind(n *schemaSyntaxNode, values *admittedValues) schemaSemant
 		return &schemaElementSource{
 			schemaParticleSource: schemaParticleSource{
 				Occurs: values.occurs,
-				Ref:    values.ref,
 			},
+			Ref:               values.ref,
 			Global:            schemaGlobalSourceFor(n),
 			Type:              values.typeName,
 			SubstitutionGroup: values.substitutionGroup,
@@ -494,18 +487,13 @@ func buildSemanticKind(n *schemaSyntaxNode, values *admittedValues) schemaSemant
 		return &schemaListDerivationSource{ItemType: values.itemType}
 	case vocab.XSDElemUnion:
 		return &schemaUnionDerivationSource{MemberTypes: values.memberTypes}
-	case vocab.XSDElemSequence, vocab.XSDElemChoice, vocab.XSDElemAll, vocab.XSDElemGroup:
-		if n.Name.Local != vocab.XSDElemGroup {
-			kind := mustModelKindForLocal(n.Name.Local)
-			//nolint:modernize // Keep the embedded particle owner explicit at construction.
-			return &schemaModelSource{
-				schemaParticleSource: schemaParticleSource{
-					Occurs: values.occurs,
-					Ref:    values.ref,
-				},
-				Kind: kind,
-			}
-		}
+	case vocab.XSDElemSequence:
+		return newSchemaModelSource(modelSequence, values.occurs)
+	case vocab.XSDElemChoice:
+		return newSchemaModelSource(modelChoice, values.occurs)
+	case vocab.XSDElemAll:
+		return newSchemaModelSource(modelAll, values.occurs)
+	case vocab.XSDElemGroup:
 		return &schemaGroupSource{
 			Ref:        values.ref,
 			Occurrence: values.occurrence,
@@ -539,12 +527,14 @@ func buildSemanticKind(n *schemaSyntaxNode, values *admittedValues) schemaSemant
 	return nil
 }
 
-func mustModelKindForLocal(local string) modelKind {
-	kind, err := modelKindForLocal(local)
-	if err != nil {
-		panic(err)
+func newSchemaModelSource(kind modelKind, occurs occurrence) *schemaModelSource {
+	//nolint:modernize // Keep the embedded particle owner explicit at construction.
+	return &schemaModelSource{
+		schemaParticleSource: schemaParticleSource{
+			Occurs: occurs,
+		},
+		Kind: kind,
 	}
-	return kind
 }
 
 func schemaNodeHasQNameAttr(n *schemaSyntaxNode, local string) bool {

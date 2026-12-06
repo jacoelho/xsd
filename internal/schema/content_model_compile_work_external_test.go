@@ -178,6 +178,24 @@ var contentModelWorkFamilies = []contentModelWorkFamily{
 		growthLimit: 1.25,
 	},
 	{
+		name: "repeated groups of wildcards in sequence",
+		schema: func(components, size int) string {
+			var b strings.Builder
+			b.WriteString(workSchemaOpen)
+			for c := range components {
+				fmt.Fprintf(&b, `<xs:complexType name="T%d"><xs:sequence>`, c)
+				for i := range size {
+					fmt.Fprintf(&b, `<xs:sequence maxOccurs="2"><xs:sequence><xs:any namespace="urn:n%d"/></xs:sequence></xs:sequence>`, i)
+				}
+				b.WriteString(`</xs:sequence></xs:complexType>`)
+			}
+			return b.String() + `</xs:schema>`
+		},
+		small: 32, large: 512,
+		// Measured growth 0.99.
+		growthLimit: 1.25,
+	},
+	{
 		name: "group references",
 		schema: func(components, size int) string {
 			var b strings.Builder
@@ -247,7 +265,7 @@ var contentModelWorkFamilies = []contentModelWorkFamily{
 			return b.String() + `</xs:schema>`
 		},
 		small: 32, large: 512,
-		// Measured growth 0.81, and 3.55 with an uncharged loop cubic in the list modelEmptiableValue reads.
+		// Measured growth 0.81, and 3.55 with an uncharged loop cubic in the list modelTermCountRange reads.
 		growthLimit: 1.7,
 	},
 	{
@@ -341,6 +359,23 @@ var contentModelWorkFamilies = []contentModelWorkFamily{
 		growthLimit: 1.3,
 	},
 	{
+		name: "sequence of references to a group of groups of empty groups",
+		schema: func(components, size int) string {
+			var b strings.Builder
+			b.WriteString(workSchemaOpen + `<xs:group name="E"><xs:sequence/></xs:group><xs:group name="M"><xs:sequence>`)
+			b.WriteString(strings.Repeat(`<xs:group ref="t:E"/>`, size))
+			b.WriteString(`</xs:sequence></xs:group><xs:group name="C"><xs:sequence><xs:group ref="t:M"/><xs:group ref="t:M"/></xs:sequence></xs:group>`)
+			for c := range components {
+				fmt.Fprintf(&b, `<xs:complexType name="T%d"><xs:sequence><xs:element name="x" maxOccurs="unbounded"/>`, c)
+				b.WriteString(strings.Repeat(`<xs:group ref="t:C"/>`, size))
+				b.WriteString(`<xs:element name="y"/></xs:sequence></xs:complexType>`)
+			}
+			return b.String() + `</xs:schema>`
+		},
+		small: 64, large: 1024,
+		growthLimit: 1.3,
+	},
+	{
 		name: "sequence of counted particles",
 		schema: func(components, size int) string {
 			var b strings.Builder
@@ -389,7 +424,6 @@ var contentModelWorkFamilies = []contentModelWorkFamily{
 			return b.String() + `</xs:sequence></xs:complexType></xs:schema>`
 		},
 		small: 64, large: 1024,
-		// Measured growth 1.00, and 3.44 when the wildcard-overlap pass reads every continuation candidate, uncharged, instead of only the wildcards among them.
 		growthLimit: 1.5,
 		rejection:   rejectedWith("schema.content_model", "UPA violation in complex type"),
 	},

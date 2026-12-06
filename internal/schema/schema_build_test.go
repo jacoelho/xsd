@@ -54,7 +54,7 @@ func TestSchemaBuildPlaceholderCompletionKeepsStableID(t *testing.T) {
 func TestElementCompilationFailureKeepsReservedPlaceholder(t *testing.T) {
 	t.Parallel()
 
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestElementCompilationFailureKeepsReservedPlaceholder(t *testing.T) {
 func TestSchemaBuildInstallsCorrelatedSubstitutionTables(t *testing.T) {
 	t.Parallel()
 
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func TestSchemaBuildInstallsCorrelatedSubstitutionTables(t *testing.T) {
 func TestSchemaBuildBuiltinHandlesMatchRegisteredDeclarations(t *testing.T) {
 	t.Parallel()
 
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,8 +188,11 @@ func TestAttributeUseSetProjectionDoesNotAliasTheUseSet(t *testing.T) {
 func TestSchemaBuildOwnsNameInterning(t *testing.T) {
 	t.Parallel()
 
-	names, err := newRuntimeNameTable(16)
+	names, err := newRuntimeNameTable()
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err = names.limitNames(names.NameCount() + 2); err != nil {
 		t.Fatal(err)
 	}
 	rt := newTestSchemaBuild(names)
@@ -215,7 +218,7 @@ func TestCachedGlobalLookupConsumesDependencyBudget(t *testing.T) {
 			return uint32(id), err
 		}},
 		{name: "complex", local: "C", lookup: func(c *compiler, q QName) (uint32, error) {
-			id, err := c.compileComplexByQName(q, nil)
+			id, err := c.compileComplexByQName(q)
 			return uint32(id), err
 		}},
 		{name: "attribute", local: "a", lookup: func(c *compiler, q QName) (uint32, error) {
@@ -230,7 +233,7 @@ func TestCachedGlobalLookupConsumesDependencyBudget(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			limits, err := NormalizeOptions(Options{})
+			limits, err := normalizeOptions(Options{})
 			if err != nil {
 				t.Fatal(err)
 			}

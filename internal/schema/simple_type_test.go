@@ -106,11 +106,11 @@ func TestValidateSimpleTypeFinalAllows(t *testing.T) {
 		},
 		{
 			name:       "list allowed",
-			derivation: DerivationList,
+			derivation: derivationList,
 		},
 		{
 			name:       "union allowed",
-			derivation: DerivationUnion,
+			derivation: derivationUnion,
 		},
 		{
 			name:       "restriction blocked",
@@ -120,14 +120,14 @@ func TestValidateSimpleTypeFinalAllows(t *testing.T) {
 		},
 		{
 			name:       "list blocked",
-			final:      DerivationList | DerivationUnion,
-			derivation: DerivationList,
+			final:      derivationList | derivationUnion,
+			derivation: derivationList,
 			wantErr:    "simple type final blocks list",
 		},
 		{
 			name:       "union blocked",
-			final:      DerivationUnion,
-			derivation: DerivationUnion,
+			final:      derivationUnion,
+			derivation: derivationUnion,
 			wantErr:    "simple type final blocks union",
 		},
 		{

@@ -11,7 +11,7 @@ import (
 
 func durationForTest(t *testing.T, text string) durationValue {
 	t.Helper()
-	d, err := parseDurationValue(text)
+	d, err := parseDurationLexical(text)
 	if err != nil {
 		t.Fatalf("ParseDurationValue(%q): %v", text, err)
 	}
@@ -198,7 +198,7 @@ func BenchmarkDurationParse(b *testing.B) {
 		b.Run(input, func(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
-				if _, err := parseDurationValue(input); err != nil {
+				if _, err := parseDurationLexical(input); err != nil {
 					b.Fatal(err)
 				}
 			}

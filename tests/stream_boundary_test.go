@@ -8,7 +8,7 @@ import (
 	"go/types"
 	"io/fs"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -53,12 +53,11 @@ func collectXMLStreamPackages(t *testing.T, root string, fset *token.FileSet) []
 		if err != nil {
 			return err
 		}
-		slash := filepath.ToSlash(rel)
 		if entry.IsDir() {
-			if slash != "." && goCommandIgnores(entry.Name()) {
+			if rel != "." && goCommandIgnores(entry.Name()) {
 				return filepath.SkipDir
 			}
-			switch slash {
+			switch rel {
 			case "docs/spec", "tests/corpus", "internal/xmlstream":
 				return filepath.SkipDir
 			}
@@ -78,7 +77,7 @@ func collectXMLStreamPackages(t *testing.T, root string, fset *token.FileSet) []
 		if parseErr != nil {
 			return parseErr
 		}
-		dir := filepath.ToSlash(filepath.Dir(slash))
+		dir := filepath.Dir(rel)
 		key := dir + "\x00" + file.Name.Name
 		pkg := byPackage[key]
 		if pkg == nil {
@@ -100,7 +99,7 @@ func collectXMLStreamPackages(t *testing.T, root string, fset *token.FileSet) []
 			result = append(result, pkg)
 		}
 	}
-	sort.Slice(result, func(i, j int) bool { return result[i].dir < result[j].dir })
+	slices.SortFunc(result, func(a, b *xmlStreamPackage) int { return strings.Compare(a.dir, b.dir) })
 	return result
 }
 

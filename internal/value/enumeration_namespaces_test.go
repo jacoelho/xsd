@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/jacoelho/xsd/internal/diagnostictext"
 )
 
 // prefixResolver resolves a QName whose prefix is a key of namespaces.
@@ -141,6 +143,15 @@ func TestEnumerationDiagnosticWritesTheCanonicalTextOfALiteralOfNames(t *testing
 	}{{names, "a2:x"}, {names, "y"}, {lists, "a2:x b:y a:z w b:v"}, {lists, "b:x"}} {
 		if _, err := program.Validate(accepted.id, accepted.lexical, resolver, 0, limits, new(Scratch)); err != nil {
 			t.Errorf("Validate(%q) = %v, want a literal accepted", accepted.lexical, err)
+		}
+	}
+}
+
+func TestLiteralTextBytesQuoteAsTheWholeText(t *testing.T) {
+	for _, unit := range []string{"a", "\xc3\xa9", "\x00"} {
+		text := strings.Repeat(unit, 2*literalTextBytes)
+		if got, want := diagnostictext.Quote(text[:literalTextBytes]), diagnostictext.Quote(text); got != want {
+			t.Errorf("Quote of the first %d bytes of %q repeated = %s, want %s as for the whole text", literalTextBytes, unit, got, want)
 		}
 	}
 }

@@ -5,20 +5,6 @@ const (
 	booleanCanonicalTrue  = "true"
 )
 
-// booleanLexicalOK reports whether raw is an XML Schema boolean lexical value.
-func booleanLexicalOK[T byteText](raw T) bool {
-	_, ok := parseBooleanLexical(raw)
-	return ok
-}
-
-// validateBooleanLexical validates raw as an XML Schema boolean lexical value.
-func validateBooleanLexical[T byteText](raw T) error {
-	if booleanLexicalOK(raw) {
-		return nil
-	}
-	return errInvalidBoolean
-}
-
 // ParseBooleanValue parses raw as an XML Schema boolean value.
 func ParseBooleanValue[T byteText](raw T) (bool, error) {
 	value, ok := parseBooleanLexical(raw)
@@ -26,6 +12,14 @@ func ParseBooleanValue[T byteText](raw T) (bool, error) {
 		return false, errInvalidBoolean
 	}
 	return value, nil
+}
+
+// validateBooleanLexical validates raw as an XML Schema boolean lexical value.
+func validateBooleanLexical[T byteText](raw T) error {
+	if _, ok := parseBooleanLexical(raw); ok {
+		return nil
+	}
+	return errInvalidBoolean
 }
 
 func parseBooleanLexical[T byteText](v T) (value, valid bool) {

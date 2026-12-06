@@ -51,7 +51,7 @@ func requireValueSpaceMembership(t *testing.T, program *Program, id TypeID, labe
 				switch {
 				case want && err != nil:
 					t.Errorf("%s: %s(%q) needs=%d error = %v, want a member", label, validator.name, input, needs, err)
-				case !want && !errors.Is(err, ErrFacet):
+				case !want && !errors.Is(err, errFacet):
 					t.Errorf("%s: %s(%q) needs=%d error = %v, want ErrFacet", label, validator.name, input, needs, err)
 				}
 			}
@@ -78,7 +78,7 @@ func TestARestrictionOfAnEnumerationHoldsExactlyTheValuesOfItsOwnLiterals(t *tes
 					base := append([]string{pair.literal}, fillers...)
 					if !pair.equal {
 						builder, ids := enumerationRestrictions(t, kind, base)
-						if _, err := builder.AdmitEnumeration(ids[0], pair.input, valueSpaceResolver); !errors.Is(err, ErrFacet) {
+						if _, err := builder.AdmitEnumeration(ids[0], pair.input, valueSpaceResolver); !errors.Is(err, errFacet) {
 							t.Errorf("base %q: AdmitEnumeration(%q) error = %v, want ErrFacet for a literal outside the base", base, pair.input, err)
 						}
 						continue

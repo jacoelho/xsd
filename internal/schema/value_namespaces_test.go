@@ -31,7 +31,7 @@ func TestDeferredValueResolvesEveryPrefixItSpells(t *testing.T) {
 	}
 	document := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:unused="urn:unused"` + declarations.String() +
 		`><xs:element name="root" default="` + value.String() + `unbound:n"/></xs:schema>`
-	limits, err := NormalizeOptions(Options{})
+	limits, err := normalizeOptions(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
