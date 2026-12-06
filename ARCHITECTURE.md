@@ -729,7 +729,9 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   members, each with its facets; a restriction gets its variety, primitive,
   builtin kind, item, members and whitespace from the base, and a facet is
   declared exactly when its field holds one, so the compiler cannot state
-  structure or presence that disagrees with the builder's.
+  structure or presence that disagrees with the builder's. `Complete`
+  returns `ErrMetadata` for a list item that is a list or a union with a
+  list member, which the compiler rejects first as a schema error.
   `SealKeeping` keeps every type's ID but drops the definition of each type
   the compiler did not reach, after checking that no kept type's base, list
   item or union member is dropped. Evaluation and diagnostics read those
