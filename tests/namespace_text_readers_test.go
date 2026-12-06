@@ -417,14 +417,9 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 		callers: []string{"internal/xmlstream: stack.appendBinding", "internal/xmlstream: stack.setSymbols"},
 		paid:    "one lookup of the symbol of a namespace name for each namespace declaration read, which spells the name, and one of the empty name when symbols are attached",
 	},
-	"internal/xmlstream: stack.resolveAttribute": {
-		reads:   map[string]int{"hashes text": 1},
-		callers: []string{"internal/xmlstream: stack.resolveAttributes", "internal/xmlstream: stack.resolveWideAttributes"},
-		paid:    textPrefix,
-	},
 	"internal/xmlstream: stack.resolvePrefix": {
 		reads:   map[string]int{"hashes text": 1},
-		callers: []string{"internal/xmlstream: Reader.LookupNamespace", "internal/xmlstream: stack.declaration", "internal/xmlstream: stack.lookup", "internal/xmlstream: stack.matchClosingName", "internal/xmlstream: stack.resolveElement", "internal/xmlstream: stack.scopedNamespace"},
+		callers: []string{"internal/xmlstream: Reader.LookupNamespace", "internal/xmlstream: stack.declaration", "internal/xmlstream: stack.lookup", "internal/xmlstream: stack.matchClosingName", "internal/xmlstream: stack.resolveAttribute", "internal/xmlstream: stack.resolveElement", "internal/xmlstream: stack.scopedNamespace"},
 		paid:    textPrefix,
 	},
 	"internal/xmlstream: trimSpelling": {

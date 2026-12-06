@@ -348,24 +348,22 @@ func sharesLocalName(attrs []Attr) bool {
 // tells its namespace from those of the other attributes of the start tag,
 // with the symbol of the namespace.
 func (s *stack) resolveAttribute(name xml.Name) (xml.Name, attributeNamespace, error) {
-	if name.Space == "" {
-		if name.Local == vocab.XMLNSPrefix {
-			return expandedNamespaceName(name), attributeNamespace{reserved: reservedXMLNSNamespace}, nil
-		}
-		return name, attributeNamespace{symbol: s.noNamespace, reserved: reservedNoNamespace}, nil
-	}
-	if name.Space == vocab.XMLNSPrefix {
+	if isLexicalNamespaceName(name) {
 		return expandedNamespaceName(name), attributeNamespace{reserved: reservedXMLNSNamespace}, nil
 	}
-	if name.Space == vocab.XMLPrefix {
-		return xml.Name{Space: vocab.XMLNamespaceURI, Local: name.Local}, attributeNamespace{reserved: reservedXMLNamespace}, nil
+	if name.Space == "" {
+		return name, attributeNamespace{symbol: s.noNamespace, reserved: reservedNoNamespace}, nil
 	}
-	head, ok := s.active[name.Space]
+	uri, binding, ok := s.resolvePrefix(name.Space)
 	if !ok {
 		return xml.Name{}, attributeNamespace{}, unboundPrefixError(name.Space)
 	}
-	b := &s.bindings[head-1]
-	return xml.Name{Space: b.uri, Local: name.Local}, attributeNamespace{binding: head, symbol: b.symbol}, nil
+	namespace := attributeNamespace{binding: binding.head, symbol: binding.symbol}
+	if binding.head == 0 {
+		// Of the prefixes, only xml resolves without a binding.
+		namespace.reserved = reservedXMLNamespace
+	}
+	return xml.Name{Space: uri, Local: name.Local}, namespace, nil
 }
 
 // attributeNamespace tells the namespace of an attribute from those of the
