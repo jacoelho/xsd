@@ -168,7 +168,6 @@ const (
 	ExpectedInvalid Expectation = "invalid"
 )
 
-// known reports whether e is a project expectation.
 func (e Expectation) known() bool {
 	return e == ExpectedValid || e == ExpectedInvalid
 }
