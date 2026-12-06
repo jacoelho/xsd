@@ -29,9 +29,13 @@ func parseDecimalCanonical(s string) (decimalValue, error) {
 	if err != nil {
 		return decimalValue{}, err
 	}
-	out.canonical = out.canonicalText()
-	out.integerCanonical = out.integerCanonicalText()
+	precomputeDecimalCanonical(&out)
 	return out, nil
+}
+
+func precomputeDecimalCanonical(v *decimalValue) {
+	v.canonical = v.canonicalText()
+	v.integerCanonical = v.integerCanonicalText()
 }
 
 // parseDecimalValue parses an xs:decimal lexical value without precomputing
