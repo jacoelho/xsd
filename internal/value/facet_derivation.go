@@ -326,7 +326,15 @@ func validateFixedBound(fixed FacetMask, flag FacetMask, own, base sideBounds) e
 	if baseBound == nil {
 		return ErrMetadata
 	}
-	if declared := own.ofKind(exclusive); declared != nil && !equalAtomic(&declared.value, &baseBound.value) {
+	declared := own.ofKind(exclusive)
+	if declared == nil {
+		return nil
+	}
+	equal, err := equalAtomic(&declared.value, &baseBound.value)
+	if err != nil {
+		return err
+	}
+	if !equal {
 		return errFixedOrderedChanges
 	}
 	return nil

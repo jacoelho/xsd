@@ -80,8 +80,6 @@ func selectedTypeFailureMessage[T byteText](program *Program, t *typeDef, lexica
 	switch {
 	case failedListItem(t, parsed, cause):
 		return fmt.Sprintf("value %s is not a valid list of %s: %s", diagnostictext.Quote(lexical), diagnosticTypeDescription(program, t.listItem, 0), cause.Error()), nil
-	case errors.Is(cause, errDigitFacet):
-		return digitDiagnostic(t, lexical, parsed)
 	default:
 		return facetDiagnostic(t, lexical, parsed, cause)
 	}
@@ -139,38 +137,53 @@ func unionDiagnostic[T byteText](program *Program, t *typeDef, lexical T) string
 // derives, and lexical is only quoted. A facet failure of a facet t lacks is a
 // corrupt program, ErrMetadata.
 func facetDiagnostic[T byteText](t *typeDef, lexical T, parsed *parsedValue, cause error) (string, error) {
+	named, held := heldFacetFailure(&t.facets, cause)
+	if !named {
+		return "", nil
+	}
+	if !held {
+		return "", fmt.Errorf("%w: %s of a type without that facet", ErrMetadata, cause.Error())
+	}
 	var normal []byte
 	if parsed == nil {
 		normal = trimCollapsedBytes(t.whitespace, []byte(lexical))
 	}
 	switch {
 	case errors.Is(cause, errEnumerationFacet):
-		group := t.facets.enumeration
-		if group == nil {
-			return "", fmt.Errorf("%w: enumeration failure of a type without enumeration", ErrMetadata)
-		}
-		return enumerationDiagnostic(lexical, group), nil
+		return enumerationDiagnostic(lexical, t.facets.enumeration), nil
 	case errors.Is(cause, errLengthFacet):
 		return lengthDiagnostic(t, lexical, normal, parsed), nil
+	case errors.Is(cause, errDigitFacet):
+		return digitDiagnostic(t, lexical, parsed)
 	case errors.Is(cause, errPatternFacet):
-		if t.facets.patterns == nil {
-			return "", fmt.Errorf("%w: pattern failure of a type without patterns", ErrMetadata)
-		}
 		return "value " + diagnostictext.Quote(lexical) + " does not satisfy pattern groups " + diagnosticPatternGroups(t.facets.patterns), nil
 	case errors.Is(cause, errLowerBoundFacet):
 		bound := t.facets.lower.effective
-		if bound == nil {
-			return "", fmt.Errorf("%w: lower bound failure of a type without one", ErrMetadata)
-		}
 		return boundDiagnostic(t, lexical, diagnosticBoundName(minBoundPrefix, bound), bound), nil
-	case errors.Is(cause, errUpperBoundFacet):
+	default:
 		bound := t.facets.upper.effective
-		if bound == nil {
-			return "", fmt.Errorf("%w: upper bound failure of a type without one", ErrMetadata)
-		}
 		return boundDiagnostic(t, lexical, diagnosticBoundName(maxBoundPrefix, bound), bound), nil
 	}
-	return "", nil
+}
+
+// heldFacetFailure reports whether cause names the failure of a facet, and
+// whether f holds that facet.
+func heldFacetFailure(f *facetProgram, cause error) (named, held bool) {
+	switch {
+	case errors.Is(cause, errEnumerationFacet):
+		return true, f.enumeration != nil
+	case errors.Is(cause, errLengthFacet):
+		return true, f.length.Present || f.minLength.Present || f.maxLength.Present
+	case errors.Is(cause, errDigitFacet):
+		return true, f.totalDigits.Present || f.fractionDigits.Present
+	case errors.Is(cause, errPatternFacet):
+		return true, f.patterns != nil
+	case errors.Is(cause, errLowerBoundFacet):
+		return true, f.lower.effective != nil
+	case errors.Is(cause, errUpperBoundFacet):
+		return true, f.upper.effective != nil
+	}
+	return false, false
 }
 
 func digitDiagnostic[T byteText](t *typeDef, lexical T, parsed *parsedValue) (string, error) {

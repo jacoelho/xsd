@@ -189,7 +189,10 @@ func (b *Builder) AdmitBound(base TypeID, facet FacetMask, lexical string) (Boun
 	if err != nil {
 		return BoundLiteral{}, describeValueFailure(p, base, lexical, &v, err)
 	}
-	admission := newBoundAdmission(&t.facets, facet, &v.atom)
+	admission, err := newBoundAdmission(&t.facets, facet, &v.atom)
+	if err != nil {
+		return BoundLiteral{}, err
+	}
 	nonBound := admission.nonBoundFacets()
 	if err = applyFacets(&nonBound, &v, normalized, b.scratch, &budget); err != nil {
 		checked := typeWithFacets(t, nonBound)
@@ -229,15 +232,23 @@ type boundAdmission struct {
 	restated boundSide
 }
 
-func newBoundAdmission(base *facetProgram, facet FacetMask, literal *atomicValue) boundAdmission {
+func newBoundAdmission(base *facetProgram, facet FacetMask, literal *atomicValue) (boundAdmission, error) {
 	admission := boundAdmission{base: base}
-	switch {
-	case facet == FacetMinExclusive && restatesExclusiveBound(base.lower, literal):
-		admission.restated = lowerBoundSide
-	case facet == FacetMaxExclusive && restatesExclusiveBound(base.upper, literal):
-		admission.restated = upperBoundSide
+	if facet != FacetMinExclusive && facet != FacetMaxExclusive {
+		return admission, nil
 	}
-	return admission
+	side, restated := base.lower, lowerBoundSide
+	if facet == FacetMaxExclusive {
+		side, restated = base.upper, upperBoundSide
+	}
+	restates, err := restatesExclusiveBound(side, literal)
+	if err != nil {
+		return boundAdmission{}, err
+	}
+	if restates {
+		admission.restated = restated
+	}
+	return admission, nil
 }
 
 func (a boundAdmission) nonBoundFacets() facetProgram {
@@ -273,9 +284,12 @@ func typeWithFacets(t *typeDef, checked facetProgram) typeDef {
 
 // restatesExclusiveBound reports whether literal equals the exclusive bound
 // of side, the bounds of base on the restated facet's side.
-func restatesExclusiveBound(side sideBounds, literal *atomicValue) bool {
+func restatesExclusiveBound(side sideBounds, literal *atomicValue) (bool, error) {
 	exclusive := side.ofKind(true)
-	return exclusive != nil && equalAtomic(literal, &exclusive.value)
+	if exclusive == nil {
+		return false, nil
+	}
+	return equalAtomic(literal, &exclusive.value)
 }
 
 // enumerationInlineKeyBytes is the longest value key an EnumerationLiteral
