@@ -61,7 +61,9 @@ func (p *parser) parse() (*node, error) {
 		return nil, err
 	}
 	if p.pos != len(p.source) {
-		return nil, p.syntax("unexpected character")
+		// parseRegexp(0) stops only at the end or at a failure: every atom
+		// consumes a rune or fails, and only the end or '|' ends a branch.
+		return nil, &patternError{kind: errorInternal, offset: p.pos, what: "parser stopped before the end of the pattern"}
 	}
 	if p.nested {
 		splice(root)

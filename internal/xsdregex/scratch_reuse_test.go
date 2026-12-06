@@ -166,3 +166,35 @@ func TestCountedMatchAfterScratchResetIgnoresEarlierMatches(t *testing.T) {
 		}
 	}
 }
+
+func TestFixedRunLengthMatchBuildsNoRows(t *testing.T) {
+	input := strings.Repeat("abc", 100)
+	fixed := scratchCase{name: "fixed", source: `[a-c]{300}`, input: input, runner: "run-length"}
+	variable := scratchCase{name: "variable", source: `[a-c]{1,300}`, input: input, runner: "run-length"}
+	fixedPattern, variablePattern := fixed.compile(t), variable.compile(t)
+	if !fixedPattern.runLength.fixed || variablePattern.runLength.fixed {
+		t.Fatal("precondition: one fixed and one variable run-length pattern")
+	}
+	unusedScratchAllocations := func(c scratchCase, pattern *Pattern) map[string]float64 {
+		var scratch Scratch
+		allocations := make(map[string]float64)
+		for entry, match := range c.entryPoints(pattern, &scratch) {
+			var err error
+			allocations[entry] = testing.AllocsPerRun(20, func() {
+				scratch = Scratch{}
+				err = match()
+			})
+			if err != nil {
+				t.Fatalf("%s %s: %v", c.name, entry, err)
+			}
+		}
+		return allocations
+	}
+	fixedAllocations := unusedScratchAllocations(fixed, fixedPattern)
+	variableAllocations := unusedScratchAllocations(variable, variablePattern)
+	for entry, want := range variableAllocations {
+		if got := fixedAllocations[entry]; got != want-1 {
+			t.Errorf("%s: fixed pattern %v allocations on an unused Scratch, want %v: the %v of the variable pattern less its rows", entry, got, want-1, want)
+		}
+	}
+}

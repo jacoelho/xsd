@@ -158,16 +158,14 @@ func (p *runLengthPattern) matchString(input string, budget *matchBudget, scratc
 	if len(input) <= runLengthStackRunes {
 		return p.matchShortInput(runLengthInput{stringInput: input}, budget)
 	}
-	runes := scratch.runLength.decodeString(input)
-	return p.matchPreparedRunes(runes, budget, scratch.runLength.rows(len(runes)))
+	return p.matchDecodedRunes(scratch.runLength.decodeString(input), budget, &scratch.runLength)
 }
 
 func (p *runLengthPattern) matchBytes(input []byte, budget *matchBudget, scratch *Scratch) (bool, error) {
 	if len(input) <= runLengthStackRunes {
 		return p.matchShortInput(runLengthInput{bytesInput: input, isBytes: true}, budget)
 	}
-	runes := scratch.runLength.decodeBytes(input)
-	return p.matchPreparedRunes(runes, budget, scratch.runLength.rows(len(runes)))
+	return p.matchDecodedRunes(scratch.runLength.decodeBytes(input), budget, &scratch.runLength)
 }
 
 const (
@@ -189,8 +187,18 @@ type runLengthInput struct {
 func (p *runLengthPattern) matchShortInput(input runLengthInput, budget *matchBudget) (bool, error) {
 	var runes [runLengthStackRunes]rune
 	decodedCount := decodeRunLengthInput(input, runes[:])
+	if p.fixed {
+		return p.matchFixed(runes[:decodedCount], budget)
+	}
 	var states [runLengthStackStates]bool
-	return p.matchPreparedRunes(runes[:decodedCount], budget, prepareRunLengthStates(decodedCount, states[:0]))
+	return p.matchRuns(runes[:decodedCount], budget, prepareRunLengthStates(decodedCount, states[:0]))
+}
+
+func (p *runLengthPattern) matchDecodedRunes(runes []rune, budget *matchBudget, scratch *runLengthScratch) (bool, error) {
+	if p.fixed {
+		return p.matchFixed(runes, budget)
+	}
+	return p.matchRuns(runes, budget, scratch.rows(len(runes)))
 }
 
 func (input runLengthInput) length() int {
@@ -286,19 +294,20 @@ func prepareRunLengthStates(runeCount int, states []bool) []bool {
 	return states[:size]
 }
 
-func (p *runLengthPattern) matchPreparedRunes(runes []rune, budget *matchBudget, states []bool) (bool, error) {
-	rowSize := len(runes) + 1
-	if p.fixed {
-		state := runLengthMatchState{budget: budget}
-		// Charge every atom as the run scan does, even when an exact-count
-		// mismatch could finish without visiting every atom.
-		for range p.atoms {
-			if err := state.chargeAtom(rowSize); err != nil {
-				return false, err
-			}
+// matchFixed charges every atom as the run scan does, even when an
+// exact-count mismatch could finish without visiting every atom.
+func (p *runLengthPattern) matchFixed(runes []rune, budget *matchBudget) (bool, error) {
+	state := runLengthMatchState{budget: budget}
+	for range p.atoms {
+		if err := state.chargeAtom(len(runes) + 1); err != nil {
+			return false, err
 		}
-		return p.matchFixedRunes(runes), nil
 	}
+	return p.matchFixedRunes(runes), nil
+}
+
+func (p *runLengthPattern) matchRuns(runes []rune, budget *matchBudget, states []bool) (bool, error) {
+	rowSize := len(runes) + 1
 	prev, next := states[:rowSize], states[rowSize:]
 	clear(prev)
 	prev[0] = true
