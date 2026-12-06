@@ -272,15 +272,15 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 		callers: []string{"internal/schema: validateComplexExtensionAttributeAncestry"},
 		paid:    "the name of the one attribute in the one retained ancestor attribute diagnostic of a compilation, written after the restriction of that attribute failed",
 	},
-	"internal/schema: wrapUnlessLimit":          {},
-	"internal/validate: abstractElementMessage": {reads: map[string]int{"concatenates text": 1, "hands text to internal/diagnostictext.ExpandedName": 1}, callerPays: true},
+	"internal/schema: wrapUnlessLimit":        {},
+	"internal/validate: abstractElementError": {},
 	"internal/validate: appendDiagnosticPathSegment": {
 		reads:   map[string]int{"hands text to internal/diagnostictext.AppendEscaped": 1},
 		callers: []string{"internal/validate: elideDiagnosticPath", "internal/validate: renderDiagnosticPath", "internal/validate: xmlDocument.pathPrefix", "internal/validate: xmlDocument.pathStringWithChild"},
 		paid:    "writes the namespace name of one segment of a path: diagnostictext.AppendEscaped keeps at most MaxEscapedValueBytes of a name, and a path at most maxDiagnosticPathBytes",
 	},
 	"internal/validate: contentExpectationMessage":       {reads: map[string]int{"calls internal/schema: Schema.WildcardDescription": 1, "hands text to internal/diagnostictext.ExpandedName": 1, "hands to another package what a callback returns": 2}, callerPays: true},
-	"internal/validate: elementStartDiagnosticIssue":     {reads: map[string]int{"calls internal/validate: typeDiagnosticLabel": 1, "concatenates text": 2, "hands text to internal/diagnostictext.ExpandedName": 1}, callerPays: true},
+	"internal/validate: elementStartIssueError":          {},
 	"internal/validate: fixedAttributeMessage":           {reads: map[string]int{"calls internal/schema: RuntimeName.Quoted": 1, "concatenates text": 1}, callerPays: true},
 	"internal/validate: identityConstraintLabel":         {reads: map[string]int{"concatenates text": 1, "hands text to internal/diagnostictext.ExpandedName": 1}, callerPays: true},
 	"internal/validate: identityDuplicateMessage":        {reads: map[string]int{"calls internal/validate: identityConstraintLabel": 1}, callerPays: true},
@@ -305,11 +305,6 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 		callers: []string{"internal/validate: session.startType"},
 		paid:    textDiagnostic,
 	},
-	"internal/validate: session.assessElementStart": {
-		reads:   map[string]int{"calls internal/validate: elementStartDiagnosticIssue": 1},
-		callers: []string{"internal/validate: session.start"},
-		paid:    textDiagnostic,
-	},
 	"internal/validate: session.assessXSIType": {},
 	"internal/validate: session.attributeValueError": {
 		reads:   map[string]int{"calls internal/validate: invalidAttributeMessage": 1, "calls internal/validate: invalidWildcardAttributeMessage": 1},
@@ -320,11 +315,6 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 		reads:   map[string]int{"calls internal/schema: Schema.ResolveName": 1},
 		callers: []string{"internal/validate: session.validateReservedAttribute"},
 		paid:    textXSIName,
-	},
-	"internal/validate: session.completeElementStartAssessment": {
-		reads:   map[string]int{"calls internal/validate: elementStartDiagnosticIssue": 1},
-		callers: []string{"internal/validate: session.assessXSIElementStart"},
-		paid:    textDiagnostic,
 	},
 	"internal/validate: session.incompleteContentError": {},
 	"internal/validate: session.initialElementAssessment": {
@@ -380,7 +370,7 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 	"internal/validate: undeclaredRootMessage":             {reads: map[string]int{"concatenates text": 1, "hands text to internal/diagnostictext.ExpandedName": 1}, callerPays: true},
 	"internal/validate: unexpectedChildIssue":              {reads: map[string]int{"calls internal/schema: RuntimeName.Quoted": 1, "concatenates text": 1}, callerPays: true},
 	"internal/validate: unknownXSITypeMessage":             {reads: map[string]int{"concatenates text": 1, "hands text to internal/diagnostictext.ExpandedName": 1}, callerPays: true},
-	"internal/validate: validateIdentityScopeRefs":         {},
+	"internal/validate: unresolvedReferenceError":          {},
 	"internal/validate: validateXSITypeOverride":           {},
 	"internal/validate: xsiEvaluation.declaredType": {
 		reads:   map[string]int{"calls internal/schema: Schema.ResolveName": 1},

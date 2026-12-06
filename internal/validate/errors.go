@@ -22,7 +22,6 @@ const (
 	msgSimpleContentChild         = "child elements are not allowed because the element has simple content"
 	msgEmptyText                  = "character data, including whitespace, is not allowed because the content type is empty"
 	msgElementOnlyText            = "non-whitespace character data is not allowed because the content type is element-only"
-	msgAbstractElement            = "the element declaration is abstract; use a concrete substitution-group member"
 	msgSessionInUse               = "validation session is already in use"
 	msgEngineNotCompiled          = "validation engine was not created by Compile or CompileWithOptions"
 	msgSessionNotCreated          = "validation session was not created by Engine.NewSession"
@@ -136,32 +135,37 @@ func xsiTypeBlockedByDeclarationMessage(rt *schema.Schema, actual schema.TypeID,
 func xsiTypeBlockedByTypeMessage(rt *schema.Schema, actual, declared schema.TypeID, method string) string {
 	return "xsi:type " + typeDiagnosticLabel(rt, actual) + " uses " + method + ", which declared type " + typeDiagnosticLabel(rt, declared) + " blocks"
 }
-func identityConstraintLabel(rt *schema.Schema, id schema.IdentityConstraintID) string {
-	if name, ok := rt.DiagnosticIdentityName(id); ok {
-		return "identity constraint " + diagnostictext.ExpandedName(name.Namespace, name.Local)
-	}
-	return "identity constraint"
-}
-func identityFieldMessage(rt *schema.Schema, id schema.IdentityConstraintID, index int, problem string) string {
-	return identityConstraintLabel(rt, id) + ", field " + strconv.Itoa(index+1) + ": " + problem
-}
-func identityDuplicateMessage(rt *schema.Schema, id schema.IdentityConstraintID, path string) string {
-	return "duplicate value for " + identityConstraintLabel(rt, id) + "; first seen at " + path
-}
-func identityReferenceMessage(rt *schema.Schema, id schema.IdentityConstraintID) string {
-	return "keyref value does not match any value of referenced " + identityConstraintLabel(rt, id)
-}
 
-func missingKeyFieldMessage(rt *schema.Schema, id schema.IdentityConstraintID, index int) string {
-	return identityFieldMessage(rt, id, index, "a key requires a value, but the selected node is absent or nilled")
+// identityConstraintName returns the name of the constraint id for a
+// diagnostic. Every identity constraint has a name, so a missing one is an
+// internal invariant.
+func identityConstraintName(rt *schema.Schema, id schema.IdentityConstraintID) (schema.ExpandedName, error) {
+	name, ok := rt.DiagnosticIdentityName(id)
+	if !ok {
+		return schema.ExpandedName{}, xsderrors.InternalInvariant("identity constraint name is missing", nil)
+	}
+	return name, nil
+}
+func identityConstraintLabel(name schema.ExpandedName) string {
+	return "identity constraint " + diagnostictext.ExpandedName(name.Namespace, name.Local)
+}
+func identityFieldMessage(constraint schema.ExpandedName, index int, problem string) string {
+	return identityConstraintLabel(constraint) + ", field " + strconv.Itoa(index+1) + ": " + problem
+}
+func identityDuplicateMessage(constraint schema.ExpandedName, path string) string {
+	return "duplicate value for " + identityConstraintLabel(constraint) + "; first seen at " + path
+}
+func identityReferenceMessage(constraint schema.ExpandedName) string {
+	return "keyref value does not match any value of referenced " + identityConstraintLabel(constraint)
 }
 
 const (
-	msgIdentityMultipleNodes = "selects multiple nodes; at most one is allowed"
-	msgIdentityNoSimpleValue = "selects a node without a simple value"
-	msgIdentityNillableKey   = "a key field must not select a nillable element declaration"
-	msgMultipleIDAttributes  = "an element must not have more than one attribute of type xs:ID"
-	msgWildcardIDDeclaredUse = "wildcard ID attribute conflicts with a declared ID attribute use"
+	msgIdentityAbsentKeyField = "a key requires a value, but the selected node is absent or nilled"
+	msgIdentityMultipleNodes  = "selects multiple nodes; at most one is allowed"
+	msgIdentityNoSimpleValue  = "selects a node without a simple value"
+	msgIdentityNillableKey    = "a key field must not select a nillable element declaration"
+	msgMultipleIDAttributes   = "an element must not have more than one attribute of type xs:ID"
+	msgWildcardIDDeclaredUse  = "wildcard ID attribute conflicts with a declared ID attribute use"
 )
 
 func simpleTypeAttributeMessage(name schema.RuntimeName) string {
@@ -224,28 +228,37 @@ func optionError(msg string) error {
 	return xsderrors.New(xsderrors.CodeValidationOption, msg, nil)
 }
 
-func abstractElementMessage(rt *schema.Schema, id schema.ElementID) string {
-	if name, ok := rt.DiagnosticElementName(id); ok {
-		return "element " + diagnostictext.ExpandedName(name.Namespace, name.Local) + " is abstract; use a concrete substitution-group member"
+// abstractElementError returns the diagnostic of an element governed by the
+// abstract declaration id. Every element declaration has a name, so a missing
+// one is an internal invariant.
+func abstractElementError(rt *schema.Schema, id schema.ElementID) error {
+	name, ok := rt.DiagnosticElementName(id)
+	if !ok {
+		return xsderrors.InternalInvariant("abstract element declaration name is missing", nil)
 	}
-	return msgAbstractElement
+	return xsderrors.New(xsderrors.CodeValidationElement, "element "+diagnostictext.ExpandedName(name.Namespace, name.Local)+" is abstract; use a concrete substitution-group member", nil)
 }
-func elementStartDiagnosticIssue(rt *schema.Schema, start *schemaStart, startIssue elementStartIssue) validationIssue {
-	issue := validationIssue{code: xsderrors.CodeValidationNil}
+
+// elementStartIssueError returns the diagnostic of startIssue, or nil for
+// noElementStartIssue. The xsi:nil issues arise only under an element
+// declaration and name it; a missing name is an internal invariant.
+func elementStartIssueError(rt *schema.Schema, start *schemaStart, startIssue elementStartIssue) error {
+	var message string
 	switch startIssue {
 	case abstractTypeIssue:
-		return validationIssue{code: xsderrors.CodeValidationType, message: "complex type " + typeDiagnosticLabel(rt, start.selected.Type) + " is abstract; use a concrete derived xsi:type"}
+		return xsderrors.New(xsderrors.CodeValidationType, "complex type "+typeDiagnosticLabel(rt, start.selected.Type)+" is abstract; use a concrete derived xsi:type", nil)
 	case notNillableIssue:
-		issue.message = msgElementNotNillable
+		message = msgElementNotNillable
 	case nilledFixedIssue:
-		issue.message = msgNilledFixed
+		message = msgNilledFixed
 	case noElementStartIssue:
-		return validationIssue{}
+		return nil
 	}
-	if name, ok := rt.DiagnosticElementName(start.element); ok {
-		issue.message = "element " + diagnostictext.ExpandedName(name.Namespace, name.Local) + ": " + issue.message
+	name, ok := rt.DiagnosticElementName(start.element)
+	if !ok {
+		return xsderrors.InternalInvariant("nil-assessed element declaration name is missing", nil)
 	}
-	return issue
+	return xsderrors.New(xsderrors.CodeValidationNil, "element "+diagnostictext.ExpandedName(name.Namespace, name.Local)+": "+message, nil)
 }
 func unavailableElementTypeMessage(rt *schema.Schema, id schema.TypeID) string {
 	return "element type " + typeDiagnosticLabel(rt, id) + " is unavailable because its schema declaration was not loaded"

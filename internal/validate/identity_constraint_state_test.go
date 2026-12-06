@@ -336,6 +336,22 @@ func TestIdentityStateStartScopeEnforcesLimit(t *testing.T) {
 	}
 }
 
+// identitySchemaForTest returns a schema whose identity constraints 0, 1
+// and 2 are named c0, c1 and c2.
+var identitySchemaForTest = sync.OnceValue(func() *schema.Schema {
+	rt, err := compileSources([]source.Source{source.Bytes("schema.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="r">
+    <xs:unique name="c0"><xs:selector xpath="r"/><xs:field xpath="."/></xs:unique>
+    <xs:unique name="c1"><xs:selector xpath="r"/><xs:field xpath="."/></xs:unique>
+    <xs:unique name="c2"><xs:selector xpath="r"/><xs:field xpath="."/></xs:unique>
+  </xs:element>
+</xs:schema>`))})
+	if err != nil {
+		panic(err)
+	}
+	return rt
+})
+
 func TestIdentityStateCaptureFieldsRejectsInvalidAndDuplicateMatches(t *testing.T) {
 	t.Parallel()
 
@@ -344,16 +360,16 @@ func TestIdentityStateCaptureFieldsRejectsInvalidAndDuplicateMatches(t *testing.
 	startIdentityScope(t, &state, []schema.IdentityConstraintID{id}, 1, "/root")
 	state.startSelectionForTest(identityTestContext("/row", 4, 5), 0, 2, id, 1)
 
-	err := state.captureFields(identityTestContext("/row/id", 6, 7), emptySchemaForTest(), []identityFieldMatch{{selection: 1, field: 0}}, identityFieldValue{value: "a", state: identityFieldPresent})
+	err := state.captureFields(identityTestContext("/row/id", 6, 7), identitySchemaForTest(), []identityFieldMatch{{selection: 1, field: 0}}, identityFieldValue{value: "a", state: identityFieldPresent})
 	expectXSDCode(t, err, xsderrors.CodeInternalInvariant)
 
-	err = state.captureFields(identityTestContext("/row/id", 6, 7), emptySchemaForTest(), []identityFieldMatch{{selection: 0, field: 0}}, identityFieldValue{value: "a", state: identityFieldPresent})
+	err = state.captureFields(identityTestContext("/row/id", 6, 7), identitySchemaForTest(), []identityFieldMatch{{selection: 0, field: 0}}, identityFieldValue{value: "a", state: identityFieldPresent})
 	if err != nil {
 		t.Fatalf("captureFields(first) error = %v", err)
 	}
-	err = state.captureFields(identityTestContext("/row", 8, 9), emptySchemaForTest(), []identityFieldMatch{{selection: 0, field: 0}}, identityFieldValue{value: "b", state: identityFieldPresent})
+	err = state.captureFields(identityTestContext("/row", 8, 9), identitySchemaForTest(), []identityFieldMatch{{selection: 0, field: 0}}, identityFieldValue{value: "b", state: identityFieldPresent})
 	expectXSDCode(t, err, xsderrors.CodeValidationIdentity)
-	expectXSDMessage(t, err, "identity constraint, field 1: selects multiple nodes; at most one is allowed")
+	expectXSDMessage(t, err, "identity constraint \"c1\", field 1: selects multiple nodes; at most one is allowed")
 	expectXSDLocation(t, err, "/row", 8, 9)
 	if state.fieldValues[0].state != identityFieldInvalid {
 		t.Fatal("duplicate field match did not invalidate field")
@@ -361,7 +377,7 @@ func TestIdentityStateCaptureFieldsRejectsInvalidAndDuplicateMatches(t *testing.
 	if !state.scopes[0].invalid {
 		t.Fatal("duplicate field match did not invalidate its owning scope")
 	}
-	if err := state.finishSelectionWithConstraint(identityTestContext("/row", 10, 11), emptySchemaForTest(),
+	if err := state.finishSelectionWithConstraint(identityTestContext("/row", 10, 11), identitySchemaForTest(),
 		schema.IdentityUnique,
 		unreadReferForTest,
 		state.selections[0],
@@ -387,7 +403,7 @@ func TestIdentityStateCompleteRowOfUnknownKindIsAnInternalInvariant(t *testing.T
 	state.startSelectionForTest(identityTestContext("/root/item", 4, 5), 0, 2, id, 1)
 	captureIdentityField(t, &state, 0, "a")
 
-	err := state.finishSelectionWithConstraint(identityTestContext("/root/item", 6, 7), emptySchemaForTest(),
+	err := state.finishSelectionWithConstraint(identityTestContext("/root/item", 6, 7), identitySchemaForTest(),
 		schema.IdentityKeyRef+1,
 		unreadReferForTest,
 		state.selections[0],
@@ -407,11 +423,11 @@ func TestIdentityStateRejectFieldsWithoutSimpleValueInvalidatesField(t *testing.
 	startIdentityScope(t, &state, []schema.IdentityConstraintID{id}, 1, "/root")
 	state.startSelectionForTest(identityTestContext("/root/item", 4, 5), 0, 2, id, 1)
 
-	err := state.rejectFieldsWithoutSimpleValue(identityTestContext("/root/item", 6, 7), emptySchemaForTest(),
+	err := state.rejectFieldsWithoutSimpleValue(identityTestContext("/root/item", 6, 7), identitySchemaForTest(),
 		[]identityFieldMatch{{selection: 0, field: 0}},
 	)
 	expectXSDCode(t, err, xsderrors.CodeValidationIdentity)
-	expectXSDMessage(t, err, "identity constraint, field 1: selects a node without a simple value")
+	expectXSDMessage(t, err, "identity constraint \"c1\", field 1: selects a node without a simple value")
 	expectXSDLocation(t, err, "/root/item", 6, 7)
 	if state.fieldValues[0].state != identityFieldInvalid {
 		t.Fatal("field not invalid after rejected field node")
@@ -419,7 +435,7 @@ func TestIdentityStateRejectFieldsWithoutSimpleValueInvalidatesField(t *testing.
 	if !state.scopes[0].invalid {
 		t.Fatal("rejected field node did not invalidate its owning scope")
 	}
-	if err := state.finishSelectionWithConstraint(identityTestContext("/root/item", 8, 9), emptySchemaForTest(),
+	if err := state.finishSelectionWithConstraint(identityTestContext("/root/item", 8, 9), identitySchemaForTest(),
 		schema.IdentityKey,
 		unreadReferForTest,
 		state.selections[0],
@@ -493,7 +509,7 @@ func TestIdentityStateFinishSelectionsReportsMissingKeyField(t *testing.T) {
 		t.Fatalf("FinishSelections() error = %v", err)
 	}
 	expectXSDCode(t, got, xsderrors.CodeValidationIdentity)
-	expectXSDMessage(t, got, "identity constraint, field 1: a key requires a value, but the selected node is absent or nilled")
+	expectXSDMessage(t, got, "identity constraint \"c1\", field 1: a key requires a value, but the selected node is absent or nilled")
 	expectXSDLocation(t, got, "/row", 6, 7)
 	if len(state.selections) != 0 || len(state.fieldValues) != 0 {
 		t.Fatalf("unfinished selection state: selections=%d fields=%d", len(state.selections), len(state.fieldValues))
@@ -527,7 +543,7 @@ func TestIdentityStateFinishSelectionsRejectsDuplicateKeyWithoutSecondReserve(t 
 		t.Fatalf("FinishSelections() error = %v", err)
 	}
 	expectXSDCode(t, got, xsderrors.CodeValidationIdentity)
-	expectXSDMessage(t, got, "duplicate value for identity constraint; first seen at /first")
+	expectXSDMessage(t, got, "duplicate value for identity constraint \"c1\"; first seen at /first")
 	expectXSDLocation(t, got, "/second", 8, 9)
 	if state.entries != 1 {
 		t.Fatalf("entries = %d, want 1", state.entries)
@@ -592,7 +608,7 @@ func TestIdentityStateCloseScopesReportsUnresolvedKeyRef(t *testing.T) {
 		t.Fatal("closeScopes() invalid = false, want true")
 	}
 	expectXSDCode(t, got, xsderrors.CodeValidationIdentity)
-	expectXSDMessage(t, got, "keyref value does not match any value of referenced identity constraint")
+	expectXSDMessage(t, got, "keyref value does not match any value of referenced identity constraint \"c1\"")
 	expectXSDLocation(t, got, "/ref", 4, 5)
 }
 
@@ -644,7 +660,7 @@ func TestIdentityStateMergedChildKeyConflictKeepsParentKeyRefUnresolved(t *testi
 		t.Fatalf("closeScopes(parent) error = %v", err)
 	}
 	expectXSDCode(t, got, xsderrors.CodeValidationIdentity)
-	expectXSDMessage(t, got, "keyref value does not match any value of referenced identity constraint")
+	expectXSDMessage(t, got, "keyref value does not match any value of referenced identity constraint \"c1\"")
 	expectXSDLocation(t, got, "/root/ref", 12, 13)
 }
 
@@ -693,7 +709,7 @@ func TestIdentityTableLocalEntryWinsPropagatedChildInEitherCompletionOrder(t *te
 			t.Fatal(err)
 		}
 
-		err := state.publishIdentityKey(identityTestContext("/root", 2, 3), emptySchemaForTest(),
+		err := state.publishIdentityKey(identityTestContext("/root", 2, 3), identitySchemaForTest(),
 			&state.scopes[0],
 			identitySelection{constraint: keyID, depth: 1, node: 1},
 			"x",
@@ -799,7 +815,7 @@ func TestIdentityStateMergedChildKeyConflictUsesSelectedNodeNotPath(t *testing.T
 		t.Fatalf("closeScopes(parent) error = %v", err)
 	}
 	expectXSDCode(t, got, xsderrors.CodeValidationIdentity)
-	expectXSDMessage(t, got, "keyref value does not match any value of referenced identity constraint")
+	expectXSDMessage(t, got, "keyref value does not match any value of referenced identity constraint \"c1\"")
 	expectXSDLocation(t, got, "/root/ref", 12, 13)
 }
 
@@ -835,7 +851,7 @@ func finishSelectionsForTest(
 		if !ok {
 			return xsderrors.InternalInvariant("identity constraint metadata is invalid", nil)
 		}
-		if err := s.finishSelectionWithConstraint(ctx, emptySchemaForTest(), info.Kind, info.Refer, sel, testIdentityLimits); err != nil {
+		if err := s.finishSelectionWithConstraint(ctx, identitySchemaForTest(), info.Kind, info.Refer, sel, testIdentityLimits); err != nil {
 			clear(s.selectionFields(sel))
 			if recoverErr := report(err); recoverErr != nil {
 				dst = append(dst, orig[i+1:]...)
@@ -858,7 +874,7 @@ func finishSelectionsForTest(
 // declared a keyref to every constraint, so a scope below the root hands its
 // tables to its parent.
 func closeIdentityScopesForTest(s *identityState, depth int, report func(error) error) (bool, error) {
-	evaluation := identityEvaluation{rt: emptySchemaForTest(), identityState: *s}
+	evaluation := identityEvaluation{rt: identitySchemaForTest(), identityState: *s}
 	evaluation.reserveActivities(0)
 	for index, scope := range evaluation.scopes {
 		for order, id := range scope.constraints.All() {
@@ -933,7 +949,7 @@ func scopeIdentityConstraintsForTest(tb testing.TB, ids ...schema.IdentityConstr
 
 func captureIdentityField(t *testing.T, state *identityState, selection int, lexical string) {
 	t.Helper()
-	err := state.captureFields(identityTestContext("/field", 1, 1), emptySchemaForTest(), []identityFieldMatch{{selection: selection, field: 0}}, identityFieldValue{value: lexical, state: identityFieldPresent})
+	err := state.captureFields(identityTestContext("/field", 1, 1), identitySchemaForTest(), []identityFieldMatch{{selection: selection, field: 0}}, identityFieldValue{value: lexical, state: identityFieldPresent})
 	if err != nil {
 		t.Fatalf("captureFields(selection=%d) error = %v", selection, err)
 	}
@@ -945,4 +961,19 @@ func failIdentityReport(t *testing.T) func(error) error {
 		t.Fatalf("unexpected identity error: %v", err)
 		return nil
 	}
+}
+
+func TestIdentityStateDiagnosticWithoutConstraintNameIsInternalInvariant(t *testing.T) {
+	t.Parallel()
+
+	var state identityState
+	const id schema.IdentityConstraintID = 1
+	startIdentityScope(t, &state, []schema.IdentityConstraintID{id}, 1, "/root")
+	state.startSelectionForTest(identityTestContext("/row", 4, 5), 0, 2, id, 1)
+	match := []identityFieldMatch{{selection: 0, field: 0}}
+	if err := state.captureFields(identityTestContext("/row/id", 6, 7), emptySchemaForTest(), match, identityFieldValue{value: "a", state: identityFieldPresent}); err != nil {
+		t.Fatalf("captureFields(first) error = %v", err)
+	}
+	err := state.captureFields(identityTestContext("/row/id", 8, 9), emptySchemaForTest(), match, identityFieldValue{value: "b", state: identityFieldPresent})
+	expectXSDCode(t, err, xsderrors.CodeInternalInvariant)
 }

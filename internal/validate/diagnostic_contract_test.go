@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -192,5 +193,25 @@ func TestRuntimeLimitsNameConfiguredOptionAndObservedSize(t *testing.T) {
 	_, err = normalizeOptions(Options{MaxErrors: -7})
 	if err == nil || !strings.Contains(err.Error(), `MaxErrors must be non-negative; got -7`) {
 		t.Fatalf("option diagnostic lacks rejected value: %v", err)
+	}
+}
+
+func TestElementStartDiagnosticWithoutDeclarationNameIsInternalInvariant(t *testing.T) {
+	t.Parallel()
+
+	rt := emptySchemaForTest()
+	start := schemaStart{element: schema.NoElement}
+	for _, test := range []struct {
+		name string
+		err  error
+	}{
+		{"abstract element", abstractElementError(rt, schema.NoElement)},
+		{"not nillable", elementStartIssueError(rt, &start, notNillableIssue)},
+		{"nilled fixed", elementStartIssueError(rt, &start, nilledFixedIssue)},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			requireCode(t, test.err, xsderrors.CodeInternalInvariant)
+		})
 	}
 }

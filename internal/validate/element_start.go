@@ -198,9 +198,7 @@ func (s *session) assessElementStart(
 		if !abstractComplexType(selected.Type, selected.Info) {
 			return false, nil
 		}
-		issue := elementStartDiagnosticIssue(s.rt, start, abstractTypeIssue)
-		err := xsderrors.New(issue.code, issue.message, nil)
-		return false, s.recoverElementStartAssessment(start, err)
+		return false, s.recoverElementStartAssessment(start, elementStartIssueError(s.rt, start, abstractTypeIssue))
 	}
 	state := elementEffectiveState{declaration: start.declaration, typeID: selected.Type, typeInfo: selected.Info}
 	return s.assessXSIElementStart(start, attrs, flags, state)
@@ -271,9 +269,7 @@ func (s *session) completeElementStartAssessment(start *schemaStart, state eleme
 	if startIssue == noElementStartIssue {
 		return state.nilled(), nil
 	}
-	issue := elementStartDiagnosticIssue(s.rt, start, startIssue)
-	err := xsderrors.New(issue.code, issue.message, nil)
-	return state.nilled(), s.recoverElementStartAssessment(start, err)
+	return state.nilled(), s.recoverElementStartAssessment(start, elementStartIssueError(s.rt, start, startIssue))
 }
 
 type startDeclaration struct {
@@ -297,7 +293,7 @@ type elementEffectiveState struct {
 }
 
 // elementStartIssue is what makes an element start's effective type or
-// xsi:nil invalid; elementStartDiagnosticIssue renders it.
+// xsi:nil invalid; elementStartIssueError renders it.
 type elementStartIssue uint8
 
 const (
@@ -336,8 +332,7 @@ func (s *session) initialElementAssessment(start *schemaStart) error {
 	if !start.selected.Info.Unavailable {
 		if start.declaration.present && start.declaration.abstract {
 			// An abstract declaration still governs: its type assesses the content.
-			err := xsderrors.New(xsderrors.CodeValidationElement, abstractElementMessage(s.rt, start.element), nil)
-			return s.recoverElementStartAssessment(start, err)
+			return s.recoverElementStartAssessment(start, abstractElementError(s.rt, start.element))
 		}
 		return nil
 	}
