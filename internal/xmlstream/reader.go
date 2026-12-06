@@ -274,7 +274,7 @@ func (r *Reader) StartNamespaceDeclaration() uint64 {
 	// The binding of the element is known from its admission, so a session,
 	// which asks at every start whose path segment is written with its
 	// namespace, looks no prefix up.
-	_, declaration := r.ns.prefixDeclaration(r.ns.currentLexical().prefix, r.ns.elementBinding)
+	_, declaration := r.ns.prefixDeclaration(r.ns.elementBinding)
 	return declaration
 }
 
