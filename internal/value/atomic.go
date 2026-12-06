@@ -289,27 +289,27 @@ func equalAtomic(a, b *atomicValue) bool {
 	}
 }
 
-func compareAtomic(a, b *atomicValue) (orderedFacetRelation, bool) {
+func compareAtomic(a, b *atomicValue) (orderedFacetRelation, error) {
 	if a.kind != b.kind {
-		return orderedFacetIncomparable, false
+		return orderedFacetIncomparable, ErrMetadata
 	}
 	switch a.kind {
 	case primitiveDecimal:
-		return orderedFacetRelationFromInt(compareDecimalValues(a.decimal, b.decimal)), true
+		return orderedFacetRelationFromInt(compareDecimalValues(a.decimal, b.decimal)), nil
 	case primitiveFloat, primitiveDouble:
-		return floatRelation(a.float, b.float), true
+		return floatRelation(a.float, b.float), nil
 	case primitiveDuration:
-		return compareDurationValues(a.duration, b.duration), true
+		return compareDurationValues(a.duration, b.duration), nil
 	case primitiveDate, primitiveDateTime:
-		return compareTemporalValues(a.temporal, b.temporal), true
+		return compareTemporalValues(a.temporal, b.temporal), nil
 	case primitiveTime:
-		return compareTimePartial(a.time, b.time), true
+		return compareTimePartial(a.time, b.time), nil
 	case primitiveGYearMonth, primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth:
-		return compareTemporalValues(a.g.temporal(), b.g.temporal()), true
+		return compareTemporalValues(a.g.temporal(), b.g.temporal()), nil
 	case primitiveString, primitiveBoolean, primitiveHexBinary, primitiveBase64Binary, primitiveAnyURI, primitiveQName, primitiveNotation:
-		return orderedFacetIncomparable, false
+		return orderedFacetIncomparable, ErrMetadata
 	}
-	return orderedFacetIncomparable, false
+	return orderedFacetIncomparable, ErrMetadata
 }
 
 // prepareBase64Canonical compacts one document-local value when an

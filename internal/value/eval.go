@@ -401,14 +401,20 @@ func prepareBase64EnumerationValue(value *parsedValue) {
 // type (sideBounds); a nil bound leaves its side open.
 func applyBounds(lower, upper *boundValue, value *parsedValue) error {
 	if lower != nil {
-		relation, ok := compareAtomic(&value.atom, &lower.value)
-		if !ok || !orderedFacetLowerBoundAccepts(lower.exclusive, relation) {
+		relation, err := compareAtomic(&value.atom, &lower.value)
+		if err != nil {
+			return err
+		}
+		if !orderedFacetLowerBoundAccepts(lower.exclusive, relation) {
 			return errLowerBoundFacet
 		}
 	}
 	if upper != nil {
-		relation, ok := compareAtomic(&value.atom, &upper.value)
-		if !ok || !orderedFacetUpperBoundAccepts(upper.exclusive, relation) {
+		relation, err := compareAtomic(&value.atom, &upper.value)
+		if err != nil {
+			return err
+		}
+		if !orderedFacetUpperBoundAccepts(upper.exclusive, relation) {
 			return errUpperBoundFacet
 		}
 	}

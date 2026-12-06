@@ -183,32 +183,32 @@ func sameCardinality(a, b CardinalityFacet) bool {
 }
 
 func validateDeclaredOrderedRestriction(own, base facetProgram) error {
-	if !restrictsEach(own.lower.effective, base.lower, orderedFacetLowerRestricts) {
-		return errLowerBoundLoosensBase
+	if err := restrictsEach(own.lower.effective, base.lower, orderedFacetLowerRestricts, errLowerBoundLoosensBase); err != nil {
+		return err
 	}
-	if !restrictsEach(own.upper.effective, base.upper, orderedFacetUpperRestricts) {
-		return errUpperBoundLoosensBase
-	}
-	return nil
+	return restrictsEach(own.upper.effective, base.upper, orderedFacetUpperRestricts, errUpperBoundLoosensBase)
 }
 
-// restrictsEach reports whether own, the bound a step declares on a side, is
-// absent or restricts each bound its base holds on that side, as restricts
-// decides from the order of the two.
-func restrictsEach(own *boundValue, base sideBounds, restricts func(ownExclusive, baseExclusive bool, relation orderedFacetRelation) bool) bool {
+// restrictsEach returns loosens unless own, the bound a step declares on a
+// side, is absent or restricts each bound its base holds on that side, as
+// restricts decides from the order of the two.
+func restrictsEach(own *boundValue, base sideBounds, restricts func(ownExclusive, baseExclusive bool, relation orderedFacetRelation) bool, loosens error) error {
 	if own == nil {
-		return true
+		return nil
 	}
 	for _, inherited := range base.declared() {
 		if inherited == nil {
 			continue
 		}
-		relation, ok := compareDerivationBounds(own, inherited)
-		if !ok || !restricts(own.exclusive, inherited.exclusive, relation) {
-			return false
+		relation, err := compareDerivationBounds(own, inherited)
+		if err != nil {
+			return err
+		}
+		if !restricts(own.exclusive, inherited.exclusive, relation) {
+			return loosens
 		}
 	}
-	return true
+	return nil
 }
 
 // validateDeclaredBoundPairs checks every pair of a lower and an upper bound
@@ -225,19 +225,28 @@ func validateDeclaredBoundPairs(own, base facetProgram) error {
 		{inheritedLower[0], upper},
 		{inheritedLower[1], upper},
 	} {
-		if pair.lower != nil && pair.upper != nil && !validBoundPair(pair.lower, pair.upper) {
-			return errInvalidOrderedBounds
+		if pair.lower == nil || pair.upper == nil {
+			continue
+		}
+		if err := validateBoundPair(pair.lower, pair.upper); err != nil {
+			return err
 		}
 	}
 	return nil
 }
 
-func validBoundPair(lower, upper *boundValue) bool {
-	relation, ok := compareAtomic(&lower.value, &upper.value)
+func validateBoundPair(lower, upper *boundValue) error {
+	relation, err := compareAtomic(&lower.value, &upper.value)
+	if err != nil {
+		return err
+	}
 	// The pair constraints require the order to relate the endpoints, so
 	// incomparable endpoints are inconsistent, the reading for unordered
 	// values that docs/spec/INTERPRETATIONS.md records.
-	return ok && (relation == orderedFacetLess || relation == orderedFacetEqual && lower.exclusive == upper.exclusive)
+	if relation == orderedFacetLess || relation == orderedFacetEqual && lower.exclusive == upper.exclusive {
+		return nil
+	}
+	return errInvalidOrderedBounds
 }
 
 // compareDerivationBounds orders a derived bound against the base bound of
@@ -247,11 +256,11 @@ func validBoundPair(lower, upper *boundValue) bool {
 // time_maxInclusive007_119). Every other relation between bounds and values
 // uses compareAtomic, which knows no day (the time value reading in
 // docs/spec/INTERPRETATIONS.md).
-func compareDerivationBounds(derived, base *boundValue) (orderedFacetRelation, bool) {
+func compareDerivationBounds(derived, base *boundValue) (orderedFacetRelation, error) {
 	if derived.value.kind != primitiveTime || base.value.kind != primitiveTime {
 		return compareAtomic(&derived.value, &base.value)
 	}
-	return compareTimePartial(unwrappedTime(derived), unwrappedTime(base)), true
+	return compareTimePartial(unwrappedTime(derived), unwrappedTime(base)), nil
 }
 
 func unwrappedTime(bound *boundValue) timeValue {
