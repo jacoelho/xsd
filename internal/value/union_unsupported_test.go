@@ -30,6 +30,7 @@ func TestUnionWithoutAcceptingMemberReportsUnsupportedEntity(t *testing.T) {
 		"entity last":                      union(decimal, boolean, entity),
 		"entity in a nested union":         union(decimal, union(boolean, entity)),
 		"list of entities":                 union(decimal, entities),
+		"entity first":                     union(entity, decimal),
 	}
 	supported := union(decimal, boolean)
 	program, err := value.SealAll(builder)
