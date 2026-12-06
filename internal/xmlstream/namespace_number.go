@@ -11,7 +11,7 @@ import (
 // supplies: an unbound one, xml, or the empty prefix without a default
 // namespace declaration.
 func (s *stack) scopedNamespace(prefix string) uint32 {
-	if _, binding, ok := s.resolvePrefix(prefix); ok && binding.head != 0 {
+	if _, binding, ok := s.resolvePrefix(prefix); ok && binding.head != 0 && binding.head != xmlBindingHead {
 		return s.scopedNumber(binding.head)
 	}
 	return 0
@@ -122,14 +122,14 @@ func (s *stack) declaration(prefix string) (uri string, number uint64, ok bool) 
 	if !ok {
 		return "", 0, false
 	}
-	uri, number = s.prefixDeclaration(prefix, binding.head)
+	uri, number = s.prefixDeclaration(binding.head)
 	return uri, number, true
 }
 
 // prefixDeclaration returns the namespace name and the declaration number of
-// prefix, which the binding head supplies unless prefix is xml.
-func (s *stack) prefixDeclaration(prefix string, head uint32) (uri string, number uint64) {
-	if prefix == vocab.XMLPrefix {
+// the binding head that resolvePrefix gave a prefix.
+func (s *stack) prefixDeclaration(head uint32) (uri string, number uint64) {
+	if head == xmlBindingHead {
 		return vocab.XMLNamespaceURI, xmlPrefixDeclaration
 	}
 	return s.bindingDeclaration(head)

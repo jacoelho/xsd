@@ -89,9 +89,8 @@ type stack struct {
 	// admitted. Zero in either stands for a symbol the stack does not hold.
 	noNamespace      uint32
 	elementNamespace uint32
-	// elementBinding is the head of the binding that supplies the namespace
-	// of that element, zero when no binding does, and is read under the same
-	// condition.
+	// elementBinding is the binding head resolvePrefix gave the prefix of
+	// that element, and is read under the same condition.
 	elementBinding uint32
 }
 
@@ -225,7 +224,7 @@ func (s *stack) appendBinding(name xml.Name, uri string) error {
 	if err != nil {
 		return err
 	}
-	if uint64(len(s.bindings)) >= uint64(math.MaxUint32) {
+	if uint64(len(s.bindings)) >= uint64(xmlBindingHead-1) {
 		return errors.New("namespace binding limit exceeded")
 	}
 	var previousSame uint32
@@ -243,7 +242,7 @@ func (s *stack) appendBinding(name xml.Name, uri string) error {
 		previousSame: previousSame,
 		symbol:       s.namespaceSymbol(uri),
 	})
-	head := uint32(len(s.bindings)) //nolint:gosec // The MaxUint32 guard above proves the conversion safe.
+	head := uint32(len(s.bindings)) //nolint:gosec // The guard above holds every head below xmlBindingHead.
 	if prefix == "" {
 		s.defaultHead = head
 	} else {
@@ -359,9 +358,8 @@ func (s *stack) resolveAttribute(name xml.Name) (xml.Name, attributeNamespace, e
 		return xml.Name{}, attributeNamespace{}, unboundPrefixError(name.Space)
 	}
 	namespace := attributeNamespace{binding: binding.head, symbol: binding.symbol}
-	if binding.head == 0 {
-		// Of the prefixes, only xml resolves without a binding.
-		namespace.reserved = reservedXMLNamespace
+	if binding.head == xmlBindingHead {
+		namespace = attributeNamespace{reserved: reservedXMLNamespace}
 	}
 	return xml.Name{Space: uri, Local: name.Local}, namespace, nil
 }
@@ -555,7 +553,7 @@ func (s *stack) lookup(prefix string) (string, bool) {
 // resolvePrefix resolves a namespace prefix in the active stack.
 func (s *stack) resolvePrefix(prefix string) (uri string, binding namespaceBinding, ok bool) {
 	if prefix == vocab.XMLPrefix {
-		return vocab.XMLNamespaceURI, namespaceBinding{}, true
+		return vocab.XMLNamespaceURI, namespaceBinding{head: xmlBindingHead}, true
 	}
 	head := s.defaultHead
 	if prefix != "" {
@@ -576,10 +574,15 @@ func unboundPrefixError(prefix string) error {
 // namespaceBinding tells how the stack holds the namespace a prefix resolves
 // to. symbol is the symbol of the namespace, zero when the stack holds none:
 // no symbols are attached, or the prefix is xml, which no binding supplies.
-// head is the head of the binding that supplies the namespace, zero when
-// none does: the prefix is xml, or it is empty and no default namespace
-// declaration is in scope.
+// head is the head of the binding that supplies the namespace, counted from
+// one; xmlBindingHead for the xml prefix; and zero for the empty prefix when
+// no default namespace declaration is in scope.
 type namespaceBinding struct {
 	symbol uint32
 	head   uint32
 }
+
+// xmlBindingHead is the head of the xml prefix, which resolves without a
+// binding, so a declaration of it in scope does not supply its namespace.
+// appendBinding admits too few bindings for a binding to have it.
+const xmlBindingHead = math.MaxUint32
