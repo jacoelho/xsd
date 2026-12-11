@@ -33,11 +33,11 @@ func (c scratchCase) entryPoints(pattern *Pattern, scratch *Scratch) map[string]
 	raw := []byte(c.input)
 	return map[string]func() error{
 		"string": func() error {
-			_, _, err := pattern.MatchString(c.input, unlimitedWork, scratch)
+			_, _, err := pattern.Match([]byte(c.input), unlimitedWork, scratch)
 			return err
 		},
 		"bytes": func() error {
-			_, _, err := pattern.MatchBytes(raw, unlimitedWork, scratch)
+			_, _, err := pattern.Match(raw, unlimitedWork, scratch)
 			return err
 		},
 	}
@@ -160,7 +160,7 @@ func TestCountedMatchAfterScratchResetIgnoresEarlierMatches(t *testing.T) {
 		if i != 0 {
 			scratch.Reset(4096)
 		}
-		matched, _, err := p.MatchString(input, unlimitedWork, &scratch)
+		matched, _, err := p.Match([]byte(input), unlimitedWork, &scratch)
 		if err != nil || !matched {
 			t.Fatalf("input %d match = %t, %v; want true, nil", i+1, matched, err)
 		}

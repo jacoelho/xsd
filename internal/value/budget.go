@@ -99,19 +99,12 @@ func matchPattern[T byteText](b *evaluationBudget, p *xsdregex.Pattern, lexical 
 		return false, err
 	}
 	grant := min(perRem, totRem)
-	options := xsdregex.MatchOptions{MaxWork: grant}
-	var matched bool
-	var work uint64
-	if text, ok := any(lexical).(string); ok {
-		matched, work, err = p.MatchString(text, options, s)
-	} else {
-		matched, work, err = p.MatchBytes([]byte(lexical), options, s)
-	}
+	matched, work, err := p.Match([]byte(lexical), xsdregex.MatchOptions{MaxWork: grant}, s)
 	return b.settle(matched, work, err, perRem, totRem, grant)
 }
 
 // settle charges the work of one match. A match fails only with a limit
-// error (xsdregex.Pattern.MatchString), which consumed the whole grant.
+// error (xsdregex.Pattern.Match), which consumed the whole grant.
 func (b *evaluationBudget) settle(matched bool, work uint64, err error, perRem, totRem, grant uint64) (bool, error) {
 	if err != nil {
 		b.chargePattern(grant)

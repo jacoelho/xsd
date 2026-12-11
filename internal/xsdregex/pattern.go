@@ -201,35 +201,15 @@ type MatchOptions struct {
 	MaxWork uint64
 }
 
-// MatchString matches complete valid UTF-8 XML text using
-// caller-owned bounded scratch, which must not be nil. Scratch is not safe for
+// Match matches complete valid UTF-8 XML text using caller-owned bounded
+// scratch, which must not be nil. Callers must validate the text before
+// matching; a string converts to input without a copy. Scratch is not safe for
 // concurrent use by multiple goroutines.
 //
 // work is the number of units consumed, at most options.MaxWork, and is
 // meaningful only when err is nil, which is a limit error otherwise. Equal inputs report equal work. Every
 // matcher pays one unit per input byte before it decodes or grows scratch.
-func (p *Pattern) MatchString(input string, options MatchOptions, scratch *Scratch) (matched bool, work uint64, err error) {
-	budget := matchBudget{limit: options.MaxWork}
-	if !budget.admit(uint64(len(input))) {
-		return false, 0, errMatchWorkLimit()
-	}
-	switch p.mode {
-	case modeLiteral:
-		matched = input == p.literal
-	case modeDFA:
-		matched, err = p.dfa.matchString(input, &budget)
-	case modeRunLength:
-		matched, err = p.runLength.matchString(input, &budget, scratch)
-	case modeBitset, modeGeneral:
-		matched, err = matchNFAString(p, input, &budget, scratch)
-	}
-	return matched, budget.work, err
-}
-
-// MatchBytes matches validated XML bytes using caller-owned bounded
-// scratch, which must not be nil. Callers must validate the byte stream before
-// matching. work has the meaning documented on MatchString.
-func (p *Pattern) MatchBytes(input []byte, options MatchOptions, scratch *Scratch) (matched bool, work uint64, err error) {
+func (p *Pattern) Match(input []byte, options MatchOptions, scratch *Scratch) (matched bool, work uint64, err error) {
 	budget := matchBudget{limit: options.MaxWork}
 	if !budget.admit(uint64(len(input))) {
 		return false, 0, errMatchWorkLimit()
@@ -238,11 +218,11 @@ func (p *Pattern) MatchBytes(input []byte, options MatchOptions, scratch *Scratc
 	case modeLiteral:
 		matched = string(input) == p.literal
 	case modeDFA:
-		matched, err = p.dfa.matchBytes(input, &budget)
+		matched, err = p.dfa.match(input, &budget)
 	case modeRunLength:
-		matched, err = p.runLength.matchBytes(input, &budget, scratch)
+		matched, err = p.runLength.match(input, &budget, scratch)
 	case modeBitset, modeGeneral:
-		matched, err = matchNFABytes(p, input, &budget, scratch)
+		matched, err = matchNFA(p, input, &budget, scratch)
 	}
 	return matched, budget.work, err
 }

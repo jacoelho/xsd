@@ -17,13 +17,11 @@ type dfa struct {
 	acceptFrom int
 }
 
-// matchBytes reports whether the automaton accepts input. It charges one unit
+// match reports whether the automaton accepts input. It charges one unit
 // per rune it steps over: all of them, or those up to the one that enters the
 // dead state. The charge follows the loop, which the caller's charge for the
 // input bytes already bounds.
-//
-//nolint:dupl // String and []byte inputs keep separate loops so each decodes its own representation without conversion.
-func (d *dfa) matchBytes(input []byte, budget *matchBudget) (bool, error) {
+func (d *dfa) match(input []byte, budget *matchBudget) (bool, error) {
 	next := d.next
 	state := d.start
 	offset, continuation := 0, 0
@@ -34,30 +32,6 @@ func (d *dfa) matchBytes(input []byte, budget *matchBudget) (bool, error) {
 			offset++
 		} else {
 			value, size := utf8.DecodeRune(input[offset:])
-			class = d.alphabet.class(value)
-			offset += size
-			continuation += size - 1
-		}
-		state = int(next[state+int(class)])
-	}
-	if err := budget.step(uint64(offset - continuation)); err != nil {
-		return false, err
-	}
-	return state >= d.acceptFrom, nil
-}
-
-//nolint:dupl // String and []byte inputs keep separate loops so each decodes its own representation without conversion.
-func (d *dfa) matchString(input string, budget *matchBudget) (bool, error) {
-	next := d.next
-	state := d.start
-	offset, continuation := 0, 0
-	for offset < len(input) && state != 0 {
-		var class uint8
-		if first := input[offset]; first < utf8.RuneSelf {
-			class = d.alphabet.ascii[first]
-			offset++
-		} else {
-			value, size := utf8.DecodeRuneInString(input[offset:])
 			class = d.alphabet.class(value)
 			offset += size
 			continuation += size - 1

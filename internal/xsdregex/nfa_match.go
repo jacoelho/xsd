@@ -5,32 +5,9 @@ import (
 	"unicode/utf8"
 )
 
-// matchNFAString runs the thread matcher with budget already charged for the
-// input bytes. String and []byte inputs keep separate loops so each decodes
-// its own representation without conversion.
-//
-// Rejected: one loop generic over string and []byte. Generic code cannot name
-// the utf8 function of its input's type. Decoding from a string conversion
-// copies every rune of several bytes of a []byte input (+13% on
-// BenchmarkBitsetMatchUnicode/bytes); a decoder passed as an argument makes
-// the input escape, so a caller that holds a value on the stack allocates.
-func matchNFAString(pattern *Pattern, input string, budget *matchBudget, scratch *Scratch) (bool, error) {
-	runner := newRunner(pattern, budget, &scratch.nfa)
-	if err := runner.start(); err != nil {
-		return false, err
-	}
-	offset := 0
-	for offset < len(input) {
-		value, size := utf8.DecodeRuneInString(input[offset:])
-		if err := runner.rune(value); err != nil {
-			return false, err
-		}
-		offset += size
-	}
-	return runner.accepts()
-}
-
-func matchNFABytes(pattern *Pattern, input []byte, budget *matchBudget, scratch *Scratch) (bool, error) {
+// matchNFA runs the thread matcher with budget already charged for the
+// input bytes.
+func matchNFA(pattern *Pattern, input []byte, budget *matchBudget, scratch *Scratch) (bool, error) {
 	runner := newRunner(pattern, budget, &scratch.nfa)
 	if err := runner.start(); err != nil {
 		return false, err
@@ -315,7 +292,7 @@ type thread struct {
 // only after a match that failed. Marker growth and the clear in begin are
 // uncharged: the fixed per-pattern state bound caps them, and charging them
 // would make reported work depend on scratch history, which
-// MatchString rules out: equal inputs report equal work.
+// Match rules out: equal inputs report equal work.
 func (s *nfaScratch) prepare(pattern *Pattern) {
 	s.seen = sizeMarkers(s.seen, pattern.trackedSlots())
 	if pattern.counted != nil {

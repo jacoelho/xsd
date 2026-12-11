@@ -152,20 +152,13 @@ func isASCII(r rune) bool {
 	return uint32(r) < utf8.RuneSelf //nolint:gosec // A negative rune converts above utf8.RuneSelf, so it is not ASCII.
 }
 
-// matchString and matchBytes run with budget already charged for the input
-// bytes; they charge the per-row work of the dynamic program on top of it.
-func (p *runLengthPattern) matchString(input string, budget *matchBudget, scratch *Scratch) (bool, error) {
+// match runs with budget already charged for the input bytes; it charges
+// the per-row work of the dynamic program on top of it.
+func (p *runLengthPattern) match(input []byte, budget *matchBudget, scratch *Scratch) (bool, error) {
 	if len(input) <= runLengthStackRunes {
-		return p.matchShortInput(runLengthInput{stringInput: input}, budget)
+		return p.matchShortInput(input, budget)
 	}
-	return p.matchDecodedRunes(scratch.runLength.decodeString(input), budget, &scratch.runLength)
-}
-
-func (p *runLengthPattern) matchBytes(input []byte, budget *matchBudget, scratch *Scratch) (bool, error) {
-	if len(input) <= runLengthStackRunes {
-		return p.matchShortInput(runLengthInput{bytesInput: input, isBytes: true}, budget)
-	}
-	return p.matchDecodedRunes(scratch.runLength.decodeBytes(input), budget, &scratch.runLength)
+	return p.matchDecodedRunes(scratch.runLength.decode(input), budget, &scratch.runLength)
 }
 
 const (
@@ -173,20 +166,9 @@ const (
 	runLengthStackStates = 2 * (runLengthStackRunes + 1)
 )
 
-// runLengthInput is the runtime-tagged string/byte carrier for the run-length
-// matcher's path that decodes onto the stack. Rejected: extending it to all regex loops,
-// because matched small-machine and retained-scratch workloads exceeded the allowed
-// 3% median CPU loss; representation-specific rune loops keep compiler
-// specialization.
-type runLengthInput struct {
-	stringInput string
-	bytesInput  []byte
-	isBytes     bool
-}
-
-func (p *runLengthPattern) matchShortInput(input runLengthInput, budget *matchBudget) (bool, error) {
+func (p *runLengthPattern) matchShortInput(input []byte, budget *matchBudget) (bool, error) {
 	var runes [runLengthStackRunes]rune
-	decodedCount := decodeRunLengthInput(input, runes[:])
+	decodedCount := decodeRunes(input, runes[:])
 	if p.fixed {
 		return p.matchFixed(runes[:decodedCount], budget)
 	}
@@ -201,25 +183,11 @@ func (p *runLengthPattern) matchDecodedRunes(runes []rune, budget *matchBudget, 
 	return p.matchRuns(runes, budget, scratch.rows(len(runes)))
 }
 
-func (input runLengthInput) length() int {
-	if input.isBytes {
-		return len(input.bytesInput)
-	}
-	return len(input.stringInput)
-}
-
-func (input runLengthInput) runeAt(offset int) (rune, int) {
-	if input.isBytes {
-		return utf8.DecodeRune(input.bytesInput[offset:])
-	}
-	return utf8.DecodeRuneInString(input.stringInput[offset:])
-}
-
-// decodeRunLengthInput fills dst, which must hold every rune of input.
-func decodeRunLengthInput(input runLengthInput, dst []rune) int {
+// decodeRunes fills dst, which must hold every rune of input.
+func decodeRunes(input []byte, dst []rune) int {
 	count := 0
-	for offset := 0; offset < input.length(); {
-		value, size := input.runeAt(offset)
+	for offset := 0; offset < len(input); {
+		value, size := utf8.DecodeRune(input[offset:])
 		dst[count] = value
 		count++
 		offset += size
@@ -255,18 +223,7 @@ func retainedStateLimit(maxRetainedRunes int) int {
 	return 2 * (maxRetainedRunes + 1)
 }
 
-func (s *runLengthScratch) decodeString(input string) []rune {
-	runes := s.runes[:0]
-	for offset := 0; offset < len(input); {
-		value, size := utf8.DecodeRuneInString(input[offset:])
-		runes = append(runes, value)
-		offset += size
-	}
-	s.runes = runes
-	return runes
-}
-
-func (s *runLengthScratch) decodeBytes(input []byte) []rune {
+func (s *runLengthScratch) decode(input []byte) []rune {
 	runes := s.runes[:0]
 	for offset := 0; offset < len(input); {
 		value, size := utf8.DecodeRune(input[offset:])

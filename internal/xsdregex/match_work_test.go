@@ -16,11 +16,8 @@ type matcherFunc func(*Pattern, string, MatchOptions, *Scratch) (bool, uint64, e
 
 func matchers() map[string]matcherFunc {
 	return map[string]matcherFunc{
-		"string": func(p *Pattern, input string, options MatchOptions, scratch *Scratch) (bool, uint64, error) {
-			return p.MatchString(input, options, scratch)
-		},
-		"bytes": func(p *Pattern, input string, options MatchOptions, scratch *Scratch) (bool, uint64, error) {
-			return p.MatchBytes([]byte(input), options, scratch)
+		"match": func(p *Pattern, input string, options MatchOptions, scratch *Scratch) (bool, uint64, error) {
+			return p.Match([]byte(input), options, scratch)
 		},
 	}
 }
@@ -68,14 +65,6 @@ func TestMatchWorkIsExactBudget(t *testing.T) {
 					if _, _, err := match(pattern, test.input, MatchOptions{MaxWork: work - 1}, scratch); !IsLimit(err) {
 						t.Errorf("%s %q at work-1: error = %v, want limit", name, test.source, err)
 					}
-				}
-				_, s, errString := matchers()["string"](pattern, test.input, unlimitedWork, new(Scratch))
-				_, b, errBytes := matchers()["bytes"](pattern, test.input, unlimitedWork, new(Scratch))
-				if errString != nil || errBytes != nil {
-					t.Fatalf("%q: string error %v, bytes error %v", test.source, errString, errBytes)
-				}
-				if s != b {
-					t.Errorf("%q: string work %d != bytes work %d", test.source, s, b)
 				}
 			})
 		}
@@ -150,7 +139,6 @@ func TestMatchWorkIsBoundedByRunesTimesStates(t *testing.T) {
 		}
 		for _, n := range []uint64{1_000, 2_000} {
 			input := strings.Repeat("a", int(n)) //nolint:gosec // Test constants are small.
-			var works []uint64
 			for name, match := range matchers() {
 				_, work, err := match(pattern, input, MatchOptions{MaxWork: math.MaxUint64}, new(Scratch))
 				if err != nil {
@@ -159,10 +147,6 @@ func TestMatchWorkIsBoundedByRunesTimesStates(t *testing.T) {
 				if bound := k * (n + 1) * states; work > bound {
 					t.Errorf("%s %q n=%d: work %d exceeds %d", name, source, n, work, bound)
 				}
-				works = append(works, work)
-			}
-			if works[0] != works[1] {
-				t.Errorf("%q n=%d: string and bytes work differ: %v", source, n, works)
 			}
 		}
 	}
@@ -188,7 +172,7 @@ func TestCountedRepeatWorkGrowsLinearlyWithBoundUnlessMinimumIsLarge(t *testing.
 			if pattern.mode != modeGeneral {
 				t.Fatalf("%s: runner %s, want general", source, modeName(pattern))
 			}
-			matched, work, err := pattern.MatchString(strings.Repeat(c.unit, bound), unlimitedWork, new(Scratch))
+			matched, work, err := pattern.Match([]byte(strings.Repeat(c.unit, bound)), unlimitedWork, new(Scratch))
 			if err != nil || !matched {
 				t.Fatalf("%s: matched=%v err=%v", source, matched, err)
 			}

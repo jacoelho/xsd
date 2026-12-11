@@ -261,7 +261,7 @@ func TestCountedRepeatIsNotExpanded(t *testing.T) {
 	if got := pattern.RetainedBytes(); got > 1024 {
 		t.Fatalf("huge exact repeat retains %d bytes, want at most 1024", got)
 	}
-	if matched, _, err := pattern.MatchString("aaa", MatchOptions{MaxWork: 1 << 20}, new(Scratch)); err != nil || matched {
+	if matched, _, err := pattern.Match([]byte("aaa"), MatchOptions{MaxWork: 1 << 20}, new(Scratch)); err != nil || matched {
 		t.Fatalf("huge exact repeat matched three characters = %t, %v", matched, err)
 	}
 	if _, err := Compile(`a{18446744073709551616}`); !IsLimit(err) {

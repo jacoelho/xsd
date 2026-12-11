@@ -48,8 +48,7 @@ func compilations(tb testing.TB, source string) map[string]*Pattern {
 }
 
 // matchAgreed matches input against each of patterns, which are compilations
-// of source, through both entry points, with a fresh scratch and with one it
-// reuses. It fails the test unless all agree, and returns their answer.
+// of source, with a fresh scratch and with one it reuses. It fails the test unless all agree, and returns their answer.
 func matchAgreed(tb testing.TB, source, input string, patterns map[string]*Pattern) bool {
 	tb.Helper()
 	answers := map[bool][]string{}
@@ -84,11 +83,11 @@ func matchEvery(tb testing.TB, source, input string) bool {
 
 func TestMatchLimits(t *testing.T) {
 	t.Parallel()
-	if _, _, err := mustCompile(t, `abc`).MatchString("abc", MatchOptions{MaxWork: 2}, new(Scratch)); !IsLimit(err) {
+	if _, _, err := mustCompile(t, `abc`).Match([]byte("abc"), MatchOptions{MaxWork: 2}, new(Scratch)); !IsLimit(err) {
 		t.Fatalf("literal work limit error = %v, want limit", err)
 	}
 	for label, p := range compilations(t, `(a|aa)*b`) {
-		if _, _, err := p.MatchString(strings.Repeat("a", 2_000)+"b", MatchOptions{MaxWork: 10}, new(Scratch)); !IsLimit(err) {
+		if _, _, err := p.Match([]byte(strings.Repeat("a", 2_000)+"b"), MatchOptions{MaxWork: 10}, new(Scratch)); !IsLimit(err) {
 			t.Fatalf("%s: bounded match error = %v, want limit", label, err)
 		}
 	}
@@ -116,7 +115,7 @@ func TestMatchLimitsBoundScratchAndAdversarialClosure(t *testing.T) {
 	t.Parallel()
 	p := mustCompileWithoutDFA(t, `(a|aa)*b`)
 	var scratch Scratch
-	if _, _, err := p.MatchString("", MatchOptions{MaxWork: 1}, &scratch); !IsLimit(err) {
+	if _, _, err := p.Match([]byte(""), MatchOptions{MaxWork: 1}, &scratch); !IsLimit(err) {
 		t.Fatalf("initial closure with tiny work budget = %v, want limit", err)
 	}
 }
@@ -141,7 +140,7 @@ func TestShortRunLengthMatchesDoNotAllocate(t *testing.T) {
 			var err error
 			allocations := testing.AllocsPerRun(100, func() {
 				var scratch Scratch
-				matched, _, err = pattern.MatchString(input, unlimitedWork, &scratch)
+				matched, _, err = pattern.Match([]byte(input), unlimitedWork, &scratch)
 			})
 			if err != nil || matched != want {
 				t.Fatalf("string match = %t, %v; want %t, nil", matched, err, want)
@@ -151,7 +150,7 @@ func TestShortRunLengthMatchesDoNotAllocate(t *testing.T) {
 			}
 			allocations = testing.AllocsPerRun(100, func() {
 				var scratch Scratch
-				matched, _, err = pattern.MatchBytes(raw, unlimitedWork, &scratch)
+				matched, _, err = pattern.Match(raw, unlimitedWork, &scratch)
 			})
 			if err != nil || matched != want {
 				t.Fatalf("byte match = %t, %v; want %t, nil", matched, err, want)
@@ -197,7 +196,7 @@ func FuzzXSDRegexSyntax(f *testing.F) {
 		if pattern == nil {
 			t.Fatal("Compile returned nil pattern without error")
 		}
-		if _, _, err := pattern.MatchString("", unlimitedWork, new(Scratch)); err != nil && !IsLimit(err) {
+		if _, _, err := pattern.Match([]byte(""), unlimitedWork, new(Scratch)); err != nil && !IsLimit(err) {
 			t.Fatalf("MatchString(%q) returned unclassified error %T: %v", source, err, err)
 		}
 	})
