@@ -40,22 +40,13 @@ func TestBitsetMatchWorkAccounting(t *testing.T) {
 			if test.closure == 3 {
 				pattern.states[0].out = 2
 			}
-			var scratch Scratch
-			for _, raw := range []bool{false, true} {
-				var matched bool
-				var err error
-				if raw {
-					matched, _, err = pattern.Match([]byte(test.input), test.options, &scratch)
-				} else {
-					matched, _, err = pattern.Match([]byte(test.input), test.options, &scratch)
+			matched, _, err := pattern.Match([]byte(test.input), test.options, new(Scratch))
+			if test.failure == "" {
+				if err != nil || matched != test.matched {
+					t.Fatalf("match = %v, %v", matched, err)
 				}
-				if test.failure == "" {
-					if err != nil || matched != test.matched {
-						t.Fatalf("bytes=%v: match = %v, %v", raw, matched, err)
-					}
-				} else {
-					assertMatchLimitError(t, err, test.failure)
-				}
+			} else {
+				assertMatchLimitError(t, err, test.failure)
 			}
 		})
 	}
@@ -78,19 +69,11 @@ func TestBitsetMatchChargesOverlappingClosures(t *testing.T) {
 		t.Fatalf("precondition: runner %s, want bitset", modeName(pattern))
 	}
 	for _, work := range []uint64{7, 8} {
-		for _, raw := range []bool{false, true} {
-			var matched bool
-			var err error
-			if raw {
-				matched, _, err = pattern.Match([]byte("a"), MatchOptions{MaxWork: work}, new(Scratch))
-			} else {
-				matched, _, err = pattern.Match([]byte("a"), MatchOptions{MaxWork: work}, new(Scratch))
-			}
-			if work == 7 {
-				assertMatchLimitError(t, err, matchWorkLimitError)
-			} else if err != nil || !matched {
-				t.Fatalf("match = %v, %v", matched, err)
-			}
+		matched, _, err := pattern.Match([]byte("a"), MatchOptions{MaxWork: work}, new(Scratch))
+		if work == 7 {
+			assertMatchLimitError(t, err, matchWorkLimitError)
+		} else if err != nil || !matched {
+			t.Fatalf("match = %v, %v", matched, err)
 		}
 	}
 }
@@ -112,11 +95,7 @@ func TestPatternLanguageAndScratchReuse(t *testing.T) {
 				for _, scratch := range []*Scratch{new(Scratch), &reused, &reused} {
 					matched, _, err := pattern.Match([]byte(test.input), unlimitedWork, scratch)
 					if err != nil || matched != test.matched {
-						t.Fatalf("%q %q string: %v, %v", test.source, test.input, matched, err)
-					}
-					matched, _, err = pattern.Match([]byte(test.input), unlimitedWork, scratch)
-					if err != nil || matched != test.matched {
-						t.Fatalf("%q %q bytes: %v, %v", test.source, test.input, matched, err)
+						t.Fatalf("%q %q: %v, %v", test.source, test.input, matched, err)
 					}
 				}
 			})
@@ -138,11 +117,7 @@ func TestPatternConcurrentMatchesUseIndependentScratch(t *testing.T) {
 			for range 20 {
 				matched, _, err := pattern.Match([]byte("aab"), unlimitedWork, &scratch)
 				if err != nil || !matched {
-					t.Fatalf("independent string match = %v, %v", matched, err)
-				}
-				matched, _, err = pattern.Match([]byte("aab"), unlimitedWork, &scratch)
-				if err != nil || !matched {
-					t.Fatalf("independent bytes match = %v, %v", matched, err)
+					t.Fatalf("independent match = %v, %v", matched, err)
 				}
 			}
 		})

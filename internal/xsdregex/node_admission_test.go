@@ -33,7 +33,7 @@ func TestNodeAdmissionConstructorBoundaries(t *testing.T) {
 				}
 				matched, _, err := pattern.Match([]byte(test.input), unlimitedWork, new(Scratch))
 				if err != nil || !matched {
-					t.Fatalf("MatchString(%q) = %v, %v; want true, nil", test.input, matched, err)
+					t.Fatalf("Match(%q) = %v, %v; want true, nil", test.input, matched, err)
 				}
 			}
 			if test.oneNode {

@@ -30,7 +30,7 @@ func TestWholeStringAndLiteralAnchors(t *testing.T) {
 			t.Parallel()
 			got := matchEvery(t, test.pattern, test.input)
 			if got != test.want {
-				t.Fatalf("MatchString(%q) = %v, want %v", test.input, got, test.want)
+				t.Fatalf("Match(%q) = %v, want %v", test.input, got, test.want)
 			}
 		})
 	}
@@ -66,7 +66,7 @@ func TestEscapesAndShorthands(t *testing.T) {
 			t.Parallel()
 			got := matchEvery(t, test.pattern, test.input)
 			if got != test.want {
-				t.Fatalf("MatchString(%q) = %v, want %v", test.input, got, test.want)
+				t.Fatalf("Match(%q) = %v, want %v", test.input, got, test.want)
 			}
 		})
 	}
@@ -88,7 +88,7 @@ func TestUnicodeVersionForDecimalDigitEscapes(t *testing.T) {
 	for _, test := range tests {
 		got := matchEvery(t, test.pattern, test.input)
 		if got != test.want {
-			t.Errorf("%s.MatchString(%q) = %v, want %v", test.pattern, test.input, got, test.want)
+			t.Errorf("%s.Match(%q) = %v, want %v", test.pattern, test.input, got, test.want)
 		}
 	}
 }
@@ -121,7 +121,7 @@ func TestBlocksAndSubtraction(t *testing.T) {
 			t.Parallel()
 			got := matchEvery(t, test.pattern, test.input)
 			if got != test.want {
-				t.Fatalf("MatchString(%q) = %v, want %v", test.input, got, test.want)
+				t.Fatalf("Match(%q) = %v, want %v", test.input, got, test.want)
 			}
 		})
 	}
@@ -149,7 +149,7 @@ func TestUnicodeBlocksAndXMLNameBoundaries(t *testing.T) {
 			t.Parallel()
 			got := matchEvery(t, test.pattern, test.input)
 			if got != test.want {
-				t.Fatalf("MatchString(%q) = %v, want %v", test.input, got, test.want)
+				t.Fatalf("Match(%q) = %v, want %v", test.input, got, test.want)
 			}
 		})
 	}
@@ -340,7 +340,7 @@ func TestCharacterClassLiteralCaretAndDashSubtraction(t *testing.T) {
 	for _, test := range tests {
 		got := matchEvery(t, test.pattern, test.input)
 		if got != test.want {
-			t.Errorf("%s.MatchString(%q) = %v, want %v", test.pattern, test.input, got, test.want)
+			t.Errorf("%s.Match(%q) = %v, want %v", test.pattern, test.input, got, test.want)
 		}
 	}
 }
@@ -372,7 +372,7 @@ func TestCharacterClassCaretRangeEndpoints(t *testing.T) {
 			t.Parallel()
 			got := matchEvery(t, test.pattern, test.input)
 			if got != test.want {
-				t.Fatalf("MatchString(%q) = %v, want %v", test.input, got, test.want)
+				t.Fatalf("Match(%q) = %v, want %v", test.input, got, test.want)
 			}
 		})
 	}

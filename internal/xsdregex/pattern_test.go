@@ -197,7 +197,7 @@ func FuzzXSDRegexSyntax(f *testing.F) {
 			t.Fatal("Compile returned nil pattern without error")
 		}
 		if _, _, err := pattern.Match([]byte(""), unlimitedWork, new(Scratch)); err != nil && !IsLimit(err) {
-			t.Fatalf("MatchString(%q) returned unclassified error %T: %v", source, err, err)
+			t.Fatalf("Match(%q) returned unclassified error %T: %v", source, err, err)
 		}
 	})
 }

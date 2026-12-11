@@ -19,7 +19,7 @@ func BenchmarkCompileRepeatedCategoryTerms(b *testing.B) {
 				}
 				matched, _, err := pattern.Match([]byte("A"), unlimitedWork, &scratch)
 				if err != nil || !matched {
-					b.Fatalf("MatchString(A) = %v, %v", matched, err)
+					b.Fatalf("Match(A) = %v, %v", matched, err)
 				}
 			}
 		})
