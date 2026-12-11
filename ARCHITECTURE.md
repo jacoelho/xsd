@@ -1432,16 +1432,10 @@ instance validation, and formatting share one `Reader` contract:
   while one of them is in scope and is then free for another name. The reader
   reads a binding's name when the binding is first asked for and when it is
   popped, so numbering costs in proportion to the declarations of a document
-  and not to the values that use them. The numbers live in one record the
-  stack allocates on the first request (`scopedNamespaces`), bounded by the
-  bindings in scope; a reader nobody asks, as when a schema is parsed, holds
-  none unless admission needs one. Admission tells the namespaces of the
-  attributes of one start tag apart by their bindings and, for two bindings,
-  by these numbers (`stack.sameNamespace`): it compares local names and no
-  namespace name, pairwise up to 16 attributes and through a set keyed by
-  local name and number for a wider tag (`wideAttribute`). It asks for a
-  number only when two attributes of one local name have different prefixes,
-  or a tag wider than 16 has a prefixed attribute.
+  and not to the values that use them, and holds storage bounded by the
+  bindings in scope only once something asks (`scopedNamespaces`). Attribute
+  admission tells the namespaces of one start tag apart by these numbers and
+  compares no namespace name (`stack.sameNamespace`).
 - `Reader.NamespaceDeclaration` numbers, on request, the namespace
   declarations of a document: a declaration keeps one number while it is in
   scope and no other declaration of the document gets it. The `xml` prefix
@@ -1449,15 +1443,11 @@ instance validation, and formatting share one `Reader` contract:
   element count up from 2 in document order and hold nothing: none goes out
   of scope, so its position is its number. Those below the root element
   follow in the order they are first asked for. Numbering reads no namespace
-  name. The numbers of the declarations below the root element live in one
-  record the stack allocates on the first request for one
-  (`declarationNumbers`), eight bytes for each such binding in scope; a
-  reader nobody asks holds none. A schema's reader is asked for the
+  name, and a reader nobody asks holds no storage for it
+  (`declarationNumbers`). A schema's reader is asked for the
   declarations its deferred values name, and a session's for the declaration
   of each element whose path segment is written with its namespace
-  (`Reader.StartNamespaceDeclaration`). The
-  numbers of a closed element are dropped at the next request and not at its
-  end tag, which therefore does no work for them.
+  (`Reader.StartNamespaceDeclaration`).
 - A consumer can attach `NameSymbols` to a reader (`Reader.SetNameSymbols`).
   The reader then asks for a symbol once for each name spelling its cache
   owns and once for each namespace binding, keeps it beside the spelling or
@@ -1475,9 +1465,7 @@ instance validation, and formatting share one `Reader` contract:
   default namespace is in scope. So `Attr.Symbols` looks nothing up
   and is meaningful only for an attribute of the admitted element, and the
   consumer resolves an attribute in a namespace without reading the
-  namespace name. The attribute record stays 64 bytes with both symbols: a
-  value the tokenizer skipped is marked by its bounds in the value buffer
-  (`skippedAttrValue`) and not by a flag. The
+  namespace name. The
   consumer resolves a name without symbols itself. Attaching stops an
   active input and drops the cached spellings, so no cached spelling or
   live binding predates the symbols. Only validation sessions attach
@@ -1494,8 +1482,9 @@ instance validation, and formatting share one `Reader` contract:
   `BenchmarkSessionValidateChangedTypeQualifiedConstraint` rows, five of
   them resolved from noise, and a first session by 1.1 and 1.2% on two of
   the five `BenchmarkIdentityDispatchFirstUse` rows, neither resolved
-  from noise. A reader whose cache owns its 512 spellings retains about
-  8 KiB more with symbols attached.
+  from noise. Every entry of a reader's caches holds a symbol, zero for the
+  value cache and without symbols, so a cache that owns its 512 spellings
+  retains about 9 KiB more than one that held spellings alone.
 - A namespace binding is readable only while its element is open
   (`Reader.Lookup`), in time independent of the number of declarations in
   scope; the reader keeps no binding of a closed element. A consumer that
