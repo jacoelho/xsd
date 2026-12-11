@@ -105,7 +105,11 @@ func contentExpectationMessage(rt *schema.Schema, expected schema.ContentExpecta
 		return diagnostictext.ExpandedName(item.Name.Namespace, item.Name.Local)
 	}
 	var text strings.Builder
-	diagnostictext.WriteList(&text, expected.Len(), expected.More, alternative)
+	if expected.More {
+		diagnostictext.WriteTruncatedList(&text, expected.Len(), alternative)
+	} else {
+		diagnostictext.WriteList(&text, expected.Len(), alternative)
+	}
 	return text.String()
 }
 func invalidXSITypeQNameMessage(lexical string) string {

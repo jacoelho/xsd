@@ -125,7 +125,7 @@ func unionDiagnostic[T byteText](program *Program, t *typeDef, lexical T) string
 	message.WriteString("value ")
 	message.WriteString(diagnostictext.Quote(lexical))
 	message.WriteString(" does not match any union member; expected one of ")
-	diagnostictext.WriteList(&message, len(t.union), false, func(index int) string {
+	diagnostictext.WriteList(&message, len(t.union), func(index int) string {
 		return diagnosticTypeDescription(program, t.union[index], 0)
 	})
 	return message.String()
@@ -365,7 +365,7 @@ func diagnosticEnumeration(group *enumerationGroup) string {
 }
 
 func writeEnumerationLiterals(text *strings.Builder, group *enumerationGroup) {
-	diagnostictext.WriteList(text, len(group.literals), false, func(index int) string {
+	diagnostictext.WriteList(text, len(group.literals), func(index int) string {
 		return group.namespaces.quoteLiteral(group.literals[index].canonical)
 	})
 }
