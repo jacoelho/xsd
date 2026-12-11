@@ -111,7 +111,7 @@ func schemaCase(t *testing.T, id string) *corpus.Case {
 	t.Helper()
 	file := strings.ReplaceAll(id, "/", "-") + ".xsd"
 	writeTestTree(t, map[string]string{file: "<schema/>"})
-	return &corpus.Case{ID: id, ExpectedSource: corpus.SourceProject, Schema: &corpus.Schema{Expected: corpus.ExpectedValid, Documents: []corpus.Document{{File: file}}}}
+	return &corpus.Case{ID: id, ExpectedSource: corpus.SourceProject, Schema: &corpus.Schema{Expected: corpus.ExpectedValid, Documents: []corpus.File{{File: file}}}}
 }
 
 // passingRun is a fake run.sh that prints, for every provider, a schema-valid

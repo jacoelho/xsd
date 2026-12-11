@@ -128,7 +128,7 @@ func TestInvalidSchemaInstancesAreAccountedAsBlocked(t *testing.T) {
 		ExpectedSource: corpus.SourceProject,
 		Schema: &corpus.Schema{
 			Expected:  corpus.ExpectedInvalid,
-			Documents: []corpus.Document{{File: "schema.xsd"}},
+			Documents: []corpus.File{{File: "schema.xsd"}},
 		},
 		Instances: []corpus.Instance{
 			{TestName: "first", Expected: corpus.ExpectedValid},
@@ -508,4 +508,3 @@ func schemaDocumentFiles(tc corpus.Case) []string {
 	}
 	return files
 }
-

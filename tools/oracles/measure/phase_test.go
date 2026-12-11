@@ -21,7 +21,7 @@ func TestMountRootCoversDeclaredFiles(t *testing.T) {
 	c := &corpus.Case{
 		ID:             "project/a",
 		ExpectedSource: corpus.SourceProject,
-		Schema:         &corpus.Schema{Expected: corpus.ExpectedValid, Documents: []corpus.Document{{File: "corpus/case/main/a.xsd"}}},
+		Schema:         &corpus.Schema{Expected: corpus.ExpectedValid, Documents: []corpus.File{{File: "corpus/case/main/a.xsd"}}},
 		Instances:      []corpus.Instance{{TestName: "i", File: "corpus/case/main/i.xml", Expected: corpus.ExpectedValid}},
 		Files:          []corpus.File{{File: "corpus/case/shared/dep.xsd", Role: "dependency"}},
 	}
