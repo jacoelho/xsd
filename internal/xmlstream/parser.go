@@ -8,7 +8,7 @@ import (
 
 // parser tokenizes XML into borrowed stream tokens for Reader.
 type parser struct {
-	names *nameCache
+	names *cache
 	// expectedEnd is the open element's name, supplied by Reader before each
 	// token. It only lets an end tag that spells it skip interning; Reader
 	// still owns topology and the closing-name match.
@@ -45,7 +45,7 @@ type parser struct {
 }
 
 // reset atomically prepares p to read r with one validated configuration.
-func (p *parser) reset(r io.Reader, names *nameCache, config Config) error {
+func (p *parser) reset(r io.Reader, names *cache, config Config) error {
 	p.detach()
 	if r == nil {
 		return errNilReader()

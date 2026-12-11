@@ -10,9 +10,18 @@ import (
 // ones in front of the map, and survives Reader.Reset within that bound.
 // The name cache holds only validated prefix and local NCName components,
 // never expanded names, so every start admission resolves namespace bindings
-// anew.
+// anew. With symbols attached, every entry the cache owns keeps the local
+// symbol of its spelling, so a spelling and its symbol never part.
 type cache struct {
-	state *cacheState
+	state   *cacheState
+	symbols NameSymbols
+}
+
+// cachedString is a spelling the cache owns and the local symbol of it, zero
+// when the cache has no symbols.
+type cachedString struct {
+	spelling string
+	symbol   uint32
 }
 
 const (
@@ -39,102 +48,100 @@ const (
 // the name bytes, which keeps hitting on vocabularies wider than the ring
 // whatever order they repeat in.
 type cacheState struct {
-	interned map[string]string
-	table    *[recentCacheSets][2]string
-	ring     [recentRingEntries]string
+	interned map[string]cachedString
+	table    *[recentCacheSets][2]cachedString
+	ring     [recentRingEntries]cachedString
 	misses   int
 	next     uint8
 }
 
 // intern returns a cached string copy of b when b is small enough to cache.
 func (c *cache) intern(b []byte) string {
+	s, _ := c.internSymbol(b)
+	return s
+}
+
+// internSymbol returns the cached spelling of b and its local symbol, zero
+// when no symbols are attached or b is too long to cache.
+func (c *cache) internSymbol(b []byte) (string, uint32) {
 	if len(b) == 0 {
-		return ""
+		return "", 0
 	}
 	state := c.cacheState()
 	if state.table != nil {
-		return state.internHashed(b)
+		return state.internHashed(b, c.symbols)
 	}
-	if s, ok := state.ringString(b); ok {
-		return s
+	for offset := range recentRingEntries {
+		entry := state.ring[(int(state.next)+recentRingEntries-1-offset)&recentRingMask]
+		if stringBytesEqual(entry.spelling, b) {
+			return entry.spelling, entry.symbol
+		}
 	}
 	if len(b) > maxByteStringCacheLen {
-		return string(b)
+		return string(b), 0
 	}
 	state.misses++
 	if state.misses >= recentCachePromotions {
 		state.promote()
-		return state.internHashed(b)
+		return state.internHashed(b, c.symbols)
 	}
-	s := state.lookupOrInsert(b)
-	state.remember(s)
-	return s
+	entry := state.lookupOrInsert(b, c.symbols)
+	state.ring[state.next&recentRingMask] = entry
+	state.next++
+	return entry.spelling, entry.symbol
 }
 
 func (c *cache) cacheState() *cacheState {
 	if c.state == nil {
-		c.state = &cacheState{interned: make(map[string]string)}
+		c.state = &cacheState{interned: make(map[string]cachedString)}
 	}
 	return c.state
 }
 
-func (c *cacheState) internHashed(b []byte) string {
+func (c *cacheState) internHashed(b []byte, symbols NameSymbols) (string, uint32) {
 	if len(b) > maxByteStringCacheLen {
-		return string(b)
+		return string(b), 0
 	}
 	set := &c.table[recentCacheSet(b)]
-	if stringBytesEqual(set[0], b) {
-		return set[0]
+	if stringBytesEqual(set[0].spelling, b) {
+		return set[0].spelling, set[0].symbol
 	}
-	if stringBytesEqual(set[1], b) {
-		return set[1]
+	if stringBytesEqual(set[1].spelling, b) {
+		return set[1].spelling, set[1].symbol
 	}
-	s := c.lookupOrInsert(b)
-	set[1], set[0] = set[0], s
-	return s
+	entry := c.lookupOrInsert(b, symbols)
+	set[1], set[0] = set[0], entry
+	return entry.spelling, entry.symbol
 }
 
-// lookupOrInsert returns the map's spelling of b, or a copy that a full map
+// lookupOrInsert returns the map's entry for b, or a copy that a full map
 // does not keep: the ring or table slot the caller writes then owns it, so a
 // spelling first seen after the map filled is reused while it stays recent.
-func (c *cacheState) lookupOrInsert(b []byte) string {
-	if s, ok := c.interned[string(b)]; ok {
-		return s
+func (c *cacheState) lookupOrInsert(b []byte, symbols NameSymbols) cachedString {
+	if entry, ok := c.interned[string(b)]; ok {
+		return entry
 	}
-	s := string(b)
+	entry := cachedString{spelling: string(b)}
+	if symbols != nil {
+		entry.symbol = symbols.LocalSymbol(entry.spelling)
+	}
 	if len(c.interned) < maxByteStringCacheEntries {
-		c.interned[s] = s
+		c.interned[entry.spelling] = entry
 	}
-	return s
-}
-
-func (c *cacheState) ringString(b []byte) (string, bool) {
-	for offset := range recentRingEntries {
-		index := (int(c.next) + recentRingEntries - 1 - offset) & recentRingMask
-		s := c.ring[index]
-		if stringBytesEqual(s, b) {
-			return s, true
-		}
-	}
-	return "", false
-}
-
-func (c *cacheState) remember(s string) {
-	c.ring[c.next&recentRingMask] = s
-	c.next++
+	return entry
 }
 
 func (c *cacheState) promote() {
-	c.table = new([recentCacheSets][2]string)
+	c.table = new([recentCacheSets][2]cachedString)
 	for offset := range recentRingEntries {
-		s := c.ring[(int(c.next)+offset)&recentRingMask]
-		if s == "" {
+		entry := c.ring[(int(c.next)+offset)&recentRingMask]
+		if entry.spelling == "" {
 			continue
 		}
-		set := &c.table[recentCacheSet([]byte(s))]
-		set[1], set[0] = set[0], s
+		set := &c.table[recentCacheSet([]byte(entry.spelling))]
+		set[1], set[0] = set[0], entry
 	}
-	c.ring = [recentRingEntries]string{}
+	c.ring = [recentRingEntries]cachedString{}
 }
 
 // NameSymbols gives a reader the caller's symbol for each name it reads, so
@@ -149,118 +156,8 @@ type NameSymbols interface {
 	LocalSymbol(local string) uint32
 }
 
-// nameCache is a reader's name cache. With symbols attached it keeps the
-// local symbol of every spelling it owns: beside the ring while the cache is
-// small, then in a symbolTable that replaces spellings. intern writes every
-// slot, so a spelling and its symbol never part.
-type nameCache struct {
-	spellings   cache
-	symbols     NameSymbols
-	promoted    *symbolTable
-	ringSymbols [recentRingEntries]uint32
-}
-
-// intern returns the cached spelling of b and its local symbol, zero when no
-// symbols are attached or the spelling is too long to cache.
-func (c *nameCache) intern(b []byte) (string, uint32) {
-	if c.symbols == nil {
-		return c.spellings.intern(b), 0
-	}
-	return c.internSymbol(b)
-}
-
-func (c *nameCache) internSymbol(b []byte) (string, uint32) {
-	if len(b) == 0 {
-		return "", 0
-	}
-	if c.promoted != nil {
-		return c.promoted.intern(b, c.symbols)
-	}
-	state := c.spellings.cacheState()
-	for offset := range recentRingEntries {
-		slot := (int(state.next) + recentRingEntries - 1 - offset) & recentRingMask
-		if s := state.ring[slot]; stringBytesEqual(s, b) {
-			return s, c.ringSymbols[slot]
-		}
-	}
-	if len(b) > maxByteStringCacheLen {
-		return string(b), 0
-	}
-	state.misses++
-	if state.misses >= recentCachePromotions {
-		c.promote(state)
-		return c.promoted.intern(b, c.symbols)
-	}
-	s := state.lookupOrInsert(b)
-	symbol := c.symbols.LocalSymbol(s)
-	c.ringSymbols[state.next&recentRingMask] = symbol
-	state.remember(s)
-	return s, symbol
-}
-
-// promote replaces the ring and map of state with a symbolTable that owns the
-// same spellings.
-func (c *nameCache) promote(state *cacheState) {
-	table := &symbolTable{interned: make(map[string]symbolSpelling, len(state.interned))}
-	for s := range state.interned {
-		table.interned[s] = symbolSpelling{spelling: s, symbol: c.symbols.LocalSymbol(s)}
-	}
-	for offset := range recentRingEntries {
-		slot := (int(state.next) + offset) & recentRingMask
-		if s := state.ring[slot]; s != "" {
-			table.place(recentCacheSet([]byte(s)), s, c.ringSymbols[slot])
-		}
-	}
-	c.promoted = table
-	c.spellings = cache{}
-}
-
-// symbolTable is the promoted form of a nameCache with symbols: the two-way
-// table and the spelling map of a cacheState, each entry with its symbol.
-type symbolTable struct {
-	interned  map[string]symbolSpelling
-	spellings [recentCacheSets][2]string
-	symbols   [recentCacheSets][2]uint32
-}
-
-type symbolSpelling struct {
-	spelling string
-	symbol   uint32
-}
-
-func (t *symbolTable) intern(b []byte, symbols NameSymbols) (string, uint32) {
-	if len(b) > maxByteStringCacheLen {
-		return string(b), 0
-	}
-	set := recentCacheSet(b)
-	spellings, setSymbols := &t.spellings[set], &t.symbols[set]
-	if stringBytesEqual(spellings[0], b) {
-		return spellings[0], setSymbols[0]
-	}
-	if stringBytesEqual(spellings[1], b) {
-		return spellings[1], setSymbols[1]
-	}
-	entry, ok := t.interned[string(b)]
-	if !ok {
-		entry.spelling = string(b)
-		entry.symbol = symbols.LocalSymbol(entry.spelling)
-		if len(t.interned) < maxByteStringCacheEntries {
-			t.interned[entry.spelling] = entry
-		}
-	}
-	t.place(set, entry.spelling, entry.symbol)
-	return entry.spelling, entry.symbol
-}
-
-// place makes s the most recent spelling of set, dropping its older way.
-func (t *symbolTable) place(set uint64, s string, symbol uint32) {
-	spellings, symbols := &t.spellings[set], &t.symbols[set]
-	spellings[1], spellings[0] = spellings[0], s
-	symbols[1], symbols[0] = symbols[0], symbol
-}
-
 // recentCacheSet returns the set of the two-way recent table that holds the
-// spelling b, in a cacheState and in a symbolTable alike.
+// spelling b.
 func recentCacheSet(b []byte) uint64 {
 	return nameHash(b) >> (64 - recentCacheSetBits)
 }

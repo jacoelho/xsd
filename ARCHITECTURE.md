@@ -3306,7 +3306,7 @@ condition on a job or step and no path filter on a trigger.
   the inlining budget: with it, and with the ring scanned through a helper
   that returned a slot, the benchmark was 2.1% slower than with both
   written out in `session.start` and
-  `nameCache.internSymbol`.
+  `cache.internSymbol`.
 - The reader's 8-entry ring in front of its spelling map is promoted, after 1024
   ring misses, to a two-way set-associative table of 32 sets indexed by a hash
   of the name bytes, and the ring entries move into it. A ring that inserts on a
