@@ -7,12 +7,14 @@ const MaxAlternatives = 8
 
 // WriteList writes at most MaxAlternatives of count items to message as a
 // bracketed, comma-separated list; a last entry "..." marks the items past
-// the bound. item returns the text of one item, already bounded and escaped.
-func WriteList(message *strings.Builder, count int, item func(index int) string) {
+// the bound, and the items the caller already cut from a longer list when
+// truncated is set. item returns the text of one item, already bounded and
+// escaped.
+func WriteList(message *strings.Builder, count int, truncated bool, item func(index int) string) {
 	shown := min(count, MaxAlternatives)
 	message.WriteByte('[')
 	writeItems(message, shown, listSeparator, item)
-	if shown < count {
+	if truncated || shown < count {
 		writeOmitted(message, shown)
 	}
 	message.WriteByte(']')
@@ -31,27 +33,10 @@ func WriteDisjunction(message *strings.Builder, count, limit int, item func(inde
 	return shown
 }
 
-// WriteTruncatedList is WriteList for items the caller already cut from a
-// longer list: the last entry "..." is always present.
-func WriteTruncatedList(message *strings.Builder, count int, item func(index int) string) {
-	shown := min(count, MaxAlternatives)
-	message.WriteByte('[')
-	writeItems(message, shown, listSeparator, item)
-	writeOmitted(message, shown)
-	message.WriteByte(']')
-}
-
 // QuoteList is WriteList over quoted values.
-func QuoteList(values []string) string {
+func QuoteList(values []string, truncated bool) string {
 	var list strings.Builder
-	WriteList(&list, len(values), quotedItem(values))
-	return list.String()
-}
-
-// QuoteTruncatedList is WriteTruncatedList over quoted values.
-func QuoteTruncatedList(values []string) string {
-	var list strings.Builder
-	WriteTruncatedList(&list, len(values), quotedItem(values))
+	WriteList(&list, len(values), truncated, quotedItem(values))
 	return list.String()
 }
 

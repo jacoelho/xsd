@@ -188,7 +188,7 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 		callers: []string{"internal/schema: declaredTargets.declare", "internal/schema: numberSourceNamespaces"},
 		paid:    "each targetNamespace and each import namespace once when planning numbers the sources: against at most declaredTargetLinearLimit names, or by one hash",
 	},
-	"internal/schema: describeWildcard":                                           {reads: map[string]int{"concatenates text": 3, "hands text to internal/diagnostictext.Quote": 1, "hands text to internal/diagnostictext.QuoteList": 1, "hands text to internal/diagnostictext.QuoteTruncatedList": 1}, callerPays: true},
+	"internal/schema: describeWildcard":                                           {reads: map[string]int{"concatenates text": 2, "hands text to internal/diagnostictext.Quote": 1, "hands text to internal/diagnostictext.QuoteList": 1}, callerPays: true},
 	"internal/schema: elementDeclarationConsistencyChecker.addElementDeclaration": {},
 	"internal/schema: firstNamespacesInOrder": {
 		reads:   map[string]int{"calls internal/schema: nameTable.compareNamespaces": 1},
@@ -279,7 +279,7 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 		callers: []string{"internal/validate: elideDiagnosticPath", "internal/validate: renderDiagnosticPath", "internal/validate: xmlDocument.pathPrefix", "internal/validate: xmlDocument.pathStringWithChild"},
 		paid:    "writes the namespace name of one segment of a path: diagnostictext.AppendEscaped keeps at most MaxEscapedValueBytes of a name, and a path at most maxDiagnosticPathBytes",
 	},
-	"internal/validate: contentExpectationMessage": {reads: map[string]int{"calls internal/schema: Schema.WildcardDescription": 1, "hands text to internal/diagnostictext.ExpandedName": 1, "hands to another package what a callback returns": 2}, callerPays: true},
+	"internal/validate: contentExpectationMessage": {reads: map[string]int{"calls internal/schema: Schema.WildcardDescription": 1, "hands text to internal/diagnostictext.ExpandedName": 1, "hands to another package what a callback returns": 1}, callerPays: true},
 	"internal/validate: elementStartIssueError": {
 		reads:   map[string]int{"calls internal/validate: typeDiagnosticLabel": 1},
 		callers: []string{"internal/validate: session.assessElementStart", "internal/validate: session.completeElementStartAssessment"},
