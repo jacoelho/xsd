@@ -216,7 +216,7 @@ func runCase(t *testing.T, dir string, unsupported unsupportedAllowlist, tc corp
 
 func validateInstance(t *testing.T, dir string, engine *xsd.Engine, unsupported unsupportedAllowlist, tc corpus.Case, inst corpus.Instance) {
 	t.Helper()
-	f, err := os.Open(harnessFile(dir, inst.File))
+	f, err := os.Open(filepath.Join(dir, inst.File))
 	if err != nil {
 		t.Fatalf("Open() error = %v", err)
 	}
@@ -493,7 +493,7 @@ func schemaSources(dir string, tc corpus.Case) []xsd.SchemaSource {
 	files := schemaDocumentFiles(tc)
 	sources := make([]xsd.SchemaSource, 0, len(files))
 	for _, file := range files {
-		sources = append(sources, xsd.File(harnessFile(dir, file)))
+		sources = append(sources, xsd.File(filepath.Join(dir, file)))
 	}
 	return sources
 }
@@ -509,6 +509,3 @@ func schemaDocumentFiles(tc corpus.Case) []string {
 	return files
 }
 
-func harnessFile(dir, name string) string {
-	return filepath.Join(dir, name)
-}
