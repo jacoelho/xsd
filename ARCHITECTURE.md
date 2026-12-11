@@ -1030,16 +1030,9 @@ compile-bound failure as `schema.limit`. The state bound charges a counted
 repeat as if unrolled, whether or not it compiles to a counter; the
 `compileLimits` doc comment owns how that bounds every match-time state set.
 It never limits input length.
-Set algebra is metered where it runs: the union, intersection, subtraction and
-complement of `ranges.go` each take a step budget and spend the ranges they
-read before reading them, so a parse cannot call one uncharged. The
-constructors that take no budget, and the unlimited budget, build only the
-package's fixed sets, and only the charged union and subtraction name the
-kernels that do their work (`mergeRangeSets`, `subtractRange`), which take
-none; `TestSetWorkAlwaysHasABudget` fails a function
-that uses one or creates a budget without being listed there. A character
-class holds each escape set it names once, however often the class names it. A pattern over the fixed set-step
-bound is a limit failure, because its sets, unlike a table, cannot be left
+Set algebra is metered where it runs, so a parse cannot build a set uncharged
+(the set operations of `ranges.go`; `TestSetWorkAlwaysHasABudget`). A
+pattern over the fixed set-step bound is a limit failure, because its sets, unlike a table, cannot be left
 unbuilt.
 A pattern has one matcher, chosen at compile time from the pattern text alone.
 For a pattern other than a literal, Compile first builds the deterministic
@@ -1055,25 +1048,15 @@ building the pattern's sets and on its table attempt, kept or abandoned, and
 `internal/schema` sums them over
 distinct pattern texts against `MaxSchemaPatternAnalysisSteps`.
 Per-pattern bounds do not bound aggregate memory either. `Pattern.RetainedBytes` is
-the admitted measure: an estimate covering the table and its alphabet, or
-instructions or run-length atoms with their ASCII membership bits and the closure
-bitsets of the mode that retains them, the source and the character ranges, weighted by byte constants that tests keep at
-least `unsafe.Sizeof` of what they estimate. Every retained slice is charged by
-capacity and built at its length (`TestRetainedSlicesCarryNoAppendSlack`),
-and every retained derived structure must have a term there; a test
-parses the package and fails on a slice field the estimate does not name. The
-`runnerMode` doc comment owns which runner a `Pattern` uses, and the `Pattern`
-doc comment owns which tables each mode retains.
-Ranges are charged once per backing array, by capacity; the over-count for
-subslices is deliberate. `internal/schema` sums the estimate over distinct pattern
-texts. Matching takes only a work budget (`MatchOptions.MaxWork`)
+the admitted measure, an estimate of every structure a pattern retains whose
+terms its doc comment owns and whose weights tests keep at least
+`unsafe.Sizeof` of what they estimate; `internal/schema` sums it over
+distinct pattern texts. The `runnerMode` doc comment owns which runner a
+`Pattern` uses. Matching takes only a work budget (`MatchOptions.MaxWork`)
 whose unit definition lives in the `MatchOptions` doc comment and reports the
 work it used. `internal/value` charges that work to its per-value pattern
 budget and maps exhaustion to `ErrPatternLimit`. Transition validity is
-established once, at compile: `checkTransitions` confirms that the start and
-every transition of a finished machine name one of its states and that every
-state has a known kind, and the closure walks, the DFA builder and the runners
-index states without checks of their own. A match therefore fails only with a
+established once, at compile (`checkTransitions`), so a match fails only with a
 limit error, and `IsInternal` reports only compile failures. Compiled patterns are
 immutable and safe to share. Scratch is owned by the caller, and every match
 and value evaluation requires one: `Scratch.Reset`
