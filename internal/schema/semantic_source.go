@@ -2,7 +2,6 @@ package schema
 
 import (
 	"encoding/xml"
-	"iter"
 
 	"github.com/jacoelho/xsd/internal/lex"
 	"github.com/jacoelho/xsd/internal/vocab"
@@ -49,18 +48,8 @@ func (n *schemaNode) textLocation() (path string, line int, column int) {
 	return n.doc.name, n.text.line, n.text.column
 }
 
-func (n *schemaNode) xsdChildren() iter.Seq[*schemaNode] {
-	return func(yield func(*schemaNode) bool) {
-		for _, child := range n.children {
-			if !yield(child) {
-				return
-			}
-		}
-	}
-}
-
 func (n *schemaNode) firstXS(local string) *schemaNode {
-	for child := range n.xsdChildren() {
+	for _, child := range n.children {
 		if child.local == local {
 			return child
 		}
@@ -346,7 +335,7 @@ func schemaSimpleTypeChildren(n *schemaNode) []*schemaNode {
 		return nil
 	}
 	children := make([]*schemaNode, 0, len(n.children))
-	for child := range n.xsdChildren() {
+	for _, child := range n.children {
 		if child.local == vocab.XSDElemSimpleType {
 			children = append(children, child)
 		}

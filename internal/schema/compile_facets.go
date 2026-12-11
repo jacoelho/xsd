@@ -18,7 +18,7 @@ func (c *compiler) compileFacetChildren(parent *schemaNode, st *simpleTypeDraft,
 		return xsderrors.InternalInvariant("facet restriction references invalid base simple type", nil)
 	}
 	state := compiledFacetState{restriction: parent, unavailable: unavailable}
-	for child := range parent.xsdChildren() {
+	for _, child := range parent.children {
 		if !isFacetLocal(child.local) {
 			continue
 		}
@@ -118,7 +118,7 @@ func (c *compiler) compileEnumerationFacet(child *schemaNode, literalType Simple
 // declares, the capacity that holds its admitted literals without growing.
 func enumerationFacets(restriction *schemaNode) int {
 	count := 0
-	for child := range restriction.xsdChildren() {
+	for _, child := range restriction.children {
 		if child.local == vocab.XSDFacetEnumeration {
 			count++
 		}

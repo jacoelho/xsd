@@ -113,7 +113,7 @@ func (c *compiler) compileSimpleType(ctx *schemaSetDocument, n *schemaNode, name
 }
 
 func simpleTypeDerivationChild(n *schemaNode) *schemaNode {
-	for child := range n.xsdChildren() {
+	for _, child := range n.children {
 		if child.local == vocab.XSDElemAnnotation {
 			continue
 		}

@@ -227,7 +227,7 @@ func TestSchemaSemanticSourceResolvesQNameAttributes(t *testing.T) {
 		t.Fatalf("member substitution group = %#v, want urn:test:head", got)
 	}
 	sequence := container.firstXS(vocab.XSDElemSequence)
-	sequenceChildren := slices.Collect(sequence.xsdChildren())
+	sequenceChildren := sequence.children
 	if sequence == nil || sequence.semantic.particle() == nil || len(sequenceChildren) != 2 {
 		t.Fatal("expected typed sequence particle")
 	}
@@ -366,7 +366,7 @@ func TestSchemaSemanticSourceTypesAllModelDispatch(t *testing.T) {
 	if _, ok := semanticSource[*schemaModelSource](&all.semantic); !ok {
 		t.Fatal("all has no typed model source")
 	}
-	children := slices.Collect(all.xsdChildren())
+	children := all.children
 	if len(children) != 2 || children[0].local != vocab.XSDElemElement || children[1].local != vocab.XSDElemElement ||
 		testSemanticSource[*schemaElementSource](t, &children[0].semantic).Global.Name.Value != "first" || testSemanticSource[*schemaElementSource](t, &children[1].semantic).Global.Name.Value != "second" {
 		t.Fatalf("all model child dispatch = %#v; want two element particles", children)
@@ -420,7 +420,7 @@ func TestSchemaSemanticQNameNamesRetainNodeBindings(t *testing.T) {
 
 func schemaGlobalNodesForTest(doc *schemaDocument) []*schemaNode {
 	var globals []*schemaNode
-	for child := range doc.root.xsdChildren() {
+	for _, child := range doc.root.children {
 		if _, global := schemaGlobalName(&child.semantic); global {
 			globals = append(globals, child)
 		}

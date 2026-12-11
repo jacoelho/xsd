@@ -661,7 +661,7 @@ func (l *schemaSetLoader) bindPendingReferences(target string) error {
 
 func schemaDocumentReferences(doc *schemaDocument) ([]schemaReference, error) {
 	var refs []schemaReference
-	for child := range doc.root.xsdChildren() {
+	for _, child := range doc.root.children {
 		ref, present, err := schemaReferenceOf(child)
 		if err != nil {
 			return nil, err

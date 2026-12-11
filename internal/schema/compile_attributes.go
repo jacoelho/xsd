@@ -114,7 +114,7 @@ func (c *compiler) inheritsAttributeUseSet(parent *schemaNode, base attributeUse
 	if mode == derivationKindRestriction && c.rt.AttributeUseSets[base].Wildcard != NoWildcard {
 		return false
 	}
-	for child := range parent.xsdChildren() {
+	for _, child := range parent.children {
 		switch child.local {
 		case vocab.XSDElemAttribute, vocab.XSDElemAttributeGroup, vocab.XSDElemAnyAttribute:
 			return false
@@ -140,7 +140,7 @@ func (c *compiler) compileDirectAttributeGroupUse(ctx *schemaSetDocument, parent
 
 func soleAttributeGroupChild(parent *schemaNode) (*schemaNode, bool) {
 	var group *schemaNode
-	for child := range parent.xsdChildren() {
+	for _, child := range parent.children {
 		if child.local == vocab.XSDElemAnnotation {
 			continue
 		}
@@ -183,7 +183,7 @@ func newAttributeUseCompilation(ctx *schemaSetDocument, c *compiler, inherited [
 }
 
 func (b *attributeUseCompilation) addChildren(parent *schemaNode) error {
-	for child := range parent.xsdChildren() {
+	for _, child := range parent.children {
 		if child.local == vocab.XSDElemAnnotation {
 			continue
 		}

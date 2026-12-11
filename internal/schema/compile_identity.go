@@ -7,7 +7,7 @@ import (
 
 func identityConstraintNodes(n *schemaNode) []*schemaNode {
 	var nodes []*schemaNode
-	for child := range n.xsdChildren() {
+	for _, child := range n.children {
 		switch child.local {
 		case vocab.XSDElemKey, vocab.XSDElemKeyref, vocab.XSDElemUnique:
 			nodes = append(nodes, child)
@@ -50,7 +50,7 @@ func (c *compiler) declareIdentityConstraintsInTree(ctx *schemaSetDocument, n *s
 			}
 		}
 	}
-	for child := range n.xsdChildren() {
+	for _, child := range n.children {
 		if err := c.declareIdentityConstraintsInTree(ctx, child); err != nil {
 			return err
 		}

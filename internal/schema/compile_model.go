@@ -254,7 +254,7 @@ func modelKindForNode(n *schemaNode) (modelKind, error) {
 }
 
 func (c *compiler) compileModelChildren(ctx *schemaSetDocument, n *schemaNode, m *contentModelNode, owner complexTypeID) error {
-	for child := range n.xsdChildren() {
+	for _, child := range n.children {
 		if child.local == vocab.XSDElemAnnotation {
 			continue
 		}
@@ -312,7 +312,7 @@ func (c *compiler) appendNestedModelChild(ctx *schemaSetDocument, m *contentMode
 // constraint and no recursion edge is invented, and the models it creates
 // belong to no complex type.
 func (c *compiler) compileDeferredModelChildren(source schemaComponent) error {
-	for child := range source.sourceNode().xsdChildren() {
+	for _, child := range source.sourceNode().children {
 		var err error
 		switch child.local {
 		case vocab.XSDElemAnnotation:

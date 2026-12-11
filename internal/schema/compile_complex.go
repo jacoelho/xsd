@@ -225,7 +225,7 @@ func explicitContentEmpty(modelNode *schemaNode) (bool, error) {
 	if !ok {
 		return false, withSchemaCompileLocation(modelNode, xsderrors.InternalInvariant("model node has no typed model kind", nil))
 	}
-	for child := range modelNode.xsdChildren() {
+	for _, child := range modelNode.children {
 		if child.local != vocab.XSDElemAnnotation {
 			return false, nil
 		}
@@ -670,7 +670,7 @@ func (c *compiler) compileSimpleContentFacetRestriction(parent *schemaNode, base
 }
 
 func firstModelChild(n *schemaNode) *schemaNode {
-	for child := range n.xsdChildren() {
+	for _, child := range n.children {
 		switch child.local {
 		case vocab.XSDElemSequence, vocab.XSDElemChoice, vocab.XSDElemAll, vocab.XSDElemGroup:
 			return child
@@ -680,7 +680,7 @@ func firstModelChild(n *schemaNode) *schemaNode {
 }
 
 func firstFacetChild(n *schemaNode) *schemaNode {
-	for child := range n.xsdChildren() {
+	for _, child := range n.children {
 		if isFacetLocal(child.local) {
 			return child
 		}

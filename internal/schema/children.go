@@ -641,7 +641,7 @@ type contentDerivationSource struct {
 // xs:simpleContent or xs:complexContent whose child order admitted exactly
 // one.
 func contentDerivationOf(n *schemaNode) (contentDerivationSource, error) {
-	for child := range n.xsdChildren() {
+	for _, child := range n.children {
 		switch child.local {
 		case vocab.XSDElemExtension:
 			return contentDerivationSource{node: child, kind: derivationKindExtension}, nil
@@ -655,7 +655,7 @@ func contentDerivationOf(n *schemaNode) (contentDerivationSource, error) {
 // topLevelGroupModel selects the model group of n, a top-level xs:group,
 // whose child order admitted exactly one.
 func topLevelGroupModel(n *schemaNode) (*schemaNode, error) {
-	for child := range n.xsdChildren() {
+	for _, child := range n.children {
 		switch child.local {
 		case vocab.XSDElemSequence, vocab.XSDElemChoice, vocab.XSDElemAll:
 			return child, nil
@@ -669,7 +669,7 @@ func topLevelGroupModel(n *schemaNode) (*schemaNode, error) {
 // field.
 func identityConstraintChildren(n *schemaNode) (identityConstraintSyntax, error) {
 	var syntax identityConstraintSyntax
-	for child := range n.xsdChildren() {
+	for _, child := range n.children {
 		switch child.local {
 		case vocab.XSDElemSelector:
 			syntax.selector = child
