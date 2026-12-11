@@ -69,5 +69,5 @@ func temporalBenchmarkProgram(b *testing.B) *value.Program {
 }
 
 func temporalBenchmarkLimits() value.EvaluationLimits {
-	return value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}
+	return value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}
 }

@@ -51,7 +51,7 @@ func BenchmarkPublishedRawUnionLateMember(b *testing.B) {
 	raw := []byte("value")
 	b.ReportAllocs()
 	for b.Loop() {
-		if _, err := program.ValidateBytes(unionID, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, benchScratch); err != nil {
+		if _, err := program.ValidateBytes(unionID, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, benchScratch); err != nil {
 			b.Fatal(err)
 		}
 	}
@@ -128,9 +128,9 @@ func BenchmarkPublishedUnionRejectedMember(b *testing.B) {
 					validate := func(needs value.Needs) (value.Value, error) {
 						switch api {
 						case "bytes":
-							return program.ValidateBytes(unionID, raw, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+							return program.ValidateBytes(unionID, raw, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, &scratch)
 						default:
-							return program.Validate(unionID, fixture.input, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+							return program.Validate(unionID, fixture.input, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, &scratch)
 						}
 					}
 					projected, validationErr := validate(value.NeedCanonical | value.NeedIdentity)

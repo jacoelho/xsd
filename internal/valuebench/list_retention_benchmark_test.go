@@ -103,14 +103,14 @@ func benchmarkNestedListEnumerationProgram(b *testing.B) (*value.Program, value.
 
 func benchmarkListRetention(b *testing.B, program *value.Program, id value.TypeID, input, rejection string) {
 	b.Helper()
-	if _, err := program.Validate(id, input, value.Resolver{}, 0, value.EvaluationLimits{Work: 1 << 40, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, benchScratch); rejection == "" && err != nil || rejection != "" && !rejectedBy(err, rejection) {
+	if _, err := program.Validate(id, input, value.Resolver{}, 0, value.EvaluationLimits{Work: 1 << 40, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, benchScratch); rejection == "" && err != nil || rejection != "" && !rejectedBy(err, rejection) {
 		b.Fatalf("Validate() error = %v, want rejection %q", err, rejection)
 	}
 	b.ReportAllocs()
 	b.SetBytes(int64(len(input)))
 	failures := 0
 	for b.Loop() {
-		if _, err := program.Validate(id, input, value.Resolver{}, 0, value.EvaluationLimits{Work: 1 << 40, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, benchScratch); err != nil {
+		if _, err := program.Validate(id, input, value.Resolver{}, 0, value.EvaluationLimits{Work: 1 << 40, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, benchScratch); err != nil {
 			failures++
 		}
 	}

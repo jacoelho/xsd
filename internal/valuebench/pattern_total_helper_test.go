@@ -11,8 +11,6 @@ var benchPatternTotal = func() *value.PatternAccount {
 	return &a
 }()
 
-func testPatternTotal() *value.PatternAccount { return benchPatternTotal }
-
 // benchScratch is the one matcher scratch of every benchmark, as a session
 // holds one for all its values: a scratch built inside the timed call would
 // be cleared on every iteration and counted against the value.

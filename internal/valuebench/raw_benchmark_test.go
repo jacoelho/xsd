@@ -29,7 +29,7 @@ func BenchmarkPublishedRawStringEnumeration(b *testing.B) {
 	raw := []byte("ready")
 	b.ReportAllocs()
 	for b.Loop() {
-		if _, err := program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, benchScratch); err != nil {
+		if _, err := program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, benchScratch); err != nil {
 			b.Fatal(err)
 		}
 	}
@@ -44,7 +44,7 @@ func BenchmarkPublishedRawNMTokensList(b *testing.B) {
 	raw := []byte("one two three")
 	b.ReportAllocs()
 	for b.Loop() {
-		if _, err := program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, benchScratch); err != nil {
+		if _, err := program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, benchScratch); err != nil {
 			b.Fatal(err)
 		}
 	}
@@ -59,7 +59,7 @@ func BenchmarkPublishedRawIntegerBounds(b *testing.B) {
 	raw := []byte("18446744073709551615")
 	b.ReportAllocs()
 	for b.Loop() {
-		if _, err := program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, benchScratch); err != nil {
+		if _, err := program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, benchScratch); err != nil {
 			b.Fatal(err)
 		}
 	}
@@ -127,7 +127,7 @@ func BenchmarkAdmittedNumericBounds(b *testing.B) {
 			var last value.Value
 			b.ReportAllocs()
 			for b.Loop() {
-				last, err = program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+				last, err = program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, &scratch)
 				if err != nil {
 					b.Fatal(err)
 				}
@@ -183,7 +183,7 @@ func buildAdmittedNumericPair(specs [2]typeText) (*value.Program, [2]value.TypeI
 func checkAdmittedNumericFixture(tb testing.TB, program *value.Program, id value.TypeID, f admittedNumericFixture, scratch *value.Scratch) {
 	tb.Helper()
 	for _, opponent := range f.opponents {
-		got, err := program.ValidateBytes(id, []byte(opponent.input), value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, scratch)
+		got, err := program.ValidateBytes(id, []byte(opponent.input), value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, scratch)
 		if opponent.message != "" {
 			if err == nil || err.Error() != opponent.message {
 				tb.Fatalf("ValidateBytes(%q) = %v, want %q", opponent.input, err, opponent.message)
@@ -195,7 +195,7 @@ func checkAdmittedNumericFixture(tb testing.TB, program *value.Program, id value
 			checkRawPlanResult(tb, got, id)
 		}
 	}
-	got, err := program.ValidateBytes(id, []byte(f.input), value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, scratch)
+	got, err := program.ValidateBytes(id, []byte(f.input), value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, scratch)
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -220,7 +220,7 @@ func BenchmarkCanonicalMagnitudePresentZeroRaw(b *testing.B) {
 	}
 	var scratch value.Scratch
 	for _, test := range []struct{ input, message string }{{"-.1", `value "-.1" does not satisfy minInclusive "0.0"`}, {".1", `value ".1" does not satisfy maxInclusive "0.0"`}, {"0", ""}} {
-		_, checkErr := program.ValidateBytes(id, []byte(test.input), value.Resolver{}, 0, value.EvaluationLimits{Work: 1 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+		_, checkErr := program.ValidateBytes(id, []byte(test.input), value.Resolver{}, 0, value.EvaluationLimits{Work: 1 << 20, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, &scratch)
 		if test.message == "" {
 			if checkErr != nil {
 				b.Fatal(checkErr)
@@ -230,13 +230,13 @@ func BenchmarkCanonicalMagnitudePresentZeroRaw(b *testing.B) {
 		}
 	}
 	raw := []byte("-000.0000")
-	got, err := program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 1 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+	got, err := program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 1 << 20, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, &scratch)
 	if err != nil {
 		b.Fatal(err)
 	}
 	checkRawPlanResult(b, got, id)
 	for b.Loop() {
-		got, err = program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 1 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+		got, err = program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 1 << 20, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, &scratch)
 		if err != nil {
 			b.Fatal(err)
 		}
@@ -286,7 +286,7 @@ func BenchmarkPublishedRawDecimalBounds(b *testing.B) {
 			raw := []byte(test.input)
 			var scratch value.Scratch
 			check := func(input, message string) value.Value {
-				got, validationErr := program.ValidateBytes(id, []byte(input), value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+				got, validationErr := program.ValidateBytes(id, []byte(input), value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, &scratch)
 				if message != "" {
 					if validationErr == nil || validationErr.Error() != message {
 						b.Fatalf("ValidateBytes(%q) = %v, want %q", input, validationErr, message)
@@ -314,7 +314,7 @@ func BenchmarkPublishedRawDecimalBounds(b *testing.B) {
 			var last value.Value
 			b.ReportAllocs()
 			for b.Loop() {
-				last, err = program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+				last, err = program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, &scratch)
 				if test.message == "" {
 					if err != nil {
 						b.Fatal(err)
@@ -367,11 +367,11 @@ func BenchmarkUnprojectedProbeOpposing(b *testing.B) {
 	} {
 		b.Run(tc.name, func(b *testing.B) {
 			var scratch value.Scratch
-			last, validationErr := program.ValidateBytes(tc.id, tc.raw, value.Resolver{}, tc.needs, value.EvaluationLimits{Work: tc.work, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+			last, validationErr := program.ValidateBytes(tc.id, tc.raw, value.Resolver{}, tc.needs, value.EvaluationLimits{Work: tc.work, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, &scratch)
 			checkProbeOppSuccess(b, last, validationErr, tc.id, tc.want)
 			b.ReportAllocs()
 			for b.Loop() {
-				last, validationErr = program.ValidateBytes(tc.id, tc.raw, value.Resolver{}, tc.needs, value.EvaluationLimits{Work: tc.work, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+				last, validationErr = program.ValidateBytes(tc.id, tc.raw, value.Resolver{}, tc.needs, value.EvaluationLimits{Work: tc.work, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, &scratch)
 			}
 			checkProbeOppSuccess(b, last, validationErr, tc.id, tc.want)
 		})
@@ -379,15 +379,15 @@ func BenchmarkUnprojectedProbeOpposing(b *testing.B) {
 	b.Run("limit_then_reuse_pair", func(b *testing.B) {
 		var scratch value.Scratch
 		raw := []byte("é")
-		failed, failedErr := program.ValidateBytes(stringID, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 2, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
-		passed, passedErr := program.ValidateBytes(stringID, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 3, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+		failed, failedErr := program.ValidateBytes(stringID, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 2, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, &scratch)
+		passed, passedErr := program.ValidateBytes(stringID, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 3, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, &scratch)
 		checkProbeOppFailure(b, failed, failedErr)
 		checkProbeOppSuccess(b, passed, passedErr, stringID, probeOppExpected{})
 		b.ReportAllocs()
 		// One operation is the full failure/success pair, each with a fresh call budget.
 		for b.Loop() {
-			failed, failedErr = program.ValidateBytes(stringID, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 2, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
-			passed, passedErr = program.ValidateBytes(stringID, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 3, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+			failed, failedErr = program.ValidateBytes(stringID, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 2, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, &scratch)
+			passed, passedErr = program.ValidateBytes(stringID, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 3, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, &scratch)
 		}
 		checkProbeOppFailure(b, failed, failedErr)
 		checkProbeOppSuccess(b, passed, passedErr, stringID, probeOppExpected{})

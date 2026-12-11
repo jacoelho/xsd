@@ -136,7 +136,7 @@ func benchmarkProgramValidate(b *testing.B, p *value.Program, id value.TypeID, l
 	b.Helper()
 	b.ReportAllocs()
 	for range b.N {
-		if _, err := p.Validate(id, lexical, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, benchScratch); err != nil {
+		if _, err := p.Validate(id, lexical, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, benchScratch); err != nil {
 			b.Fatal(err)
 		}
 	}
@@ -277,9 +277,9 @@ func checkFloatPolicyFixture(tb testing.TB, fixture floatPolicyFixture) {
 		var got value.Value
 		var err error
 		if row.raw != nil {
-			got, err = fixture.program.ValidateBytes(row.id, row.raw, value.Resolver{}, fixture.needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+			got, err = fixture.program.ValidateBytes(row.id, row.raw, value.Resolver{}, fixture.needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, &scratch)
 		} else {
-			got, err = fixture.program.Validate(row.id, row.input, value.Resolver{}, fixture.needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+			got, err = fixture.program.Validate(row.id, row.input, value.Resolver{}, fixture.needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, &scratch)
 		}
 		if err != nil {
 			tb.Fatal(err)
@@ -287,20 +287,20 @@ func checkFloatPolicyFixture(tb testing.TB, fixture floatPolicyFixture) {
 		checkFloatPolicyResult(tb, got, row)
 	}
 	for _, row := range fixture.rows {
-		if _, err := fixture.program.Validate(row.id, "INX", value.Resolver{}, fixture.needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch); err == nil {
+		if _, err := fixture.program.Validate(row.id, "INX", value.Resolver{}, fixture.needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, &scratch); err == nil {
 			tb.Fatal("malformed lexical accepted")
 		}
-		got, err := fixture.program.Validate(row.id, row.input, value.Resolver{}, fixture.needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+		got, err := fixture.program.Validate(row.id, row.input, value.Resolver{}, fixture.needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, &scratch)
 		if err != nil {
 			tb.Fatal(err)
 		}
 		checkFloatPolicyResult(tb, got, row)
 	}
 	if fixture.name == "FloatList" {
-		if _, err := fixture.program.Validate(fixture.rows[0].id, "1 INX", value.Resolver{}, fixture.needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch); err == nil || !strings.HasSuffix(err.Error(), "invalid float") {
+		if _, err := fixture.program.Validate(fixture.rows[0].id, "1 INX", value.Resolver{}, fixture.needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, &scratch); err == nil || !strings.HasSuffix(err.Error(), "invalid float") {
 			tb.Fatalf("list member rejection: %v", err)
 		}
-		got, err := fixture.program.Validate(fixture.rows[0].id, fixture.rows[0].input, value.Resolver{}, fixture.needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+		got, err := fixture.program.Validate(fixture.rows[0].id, fixture.rows[0].input, value.Resolver{}, fixture.needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, &scratch)
 		if err != nil {
 			tb.Fatal(err)
 		}
@@ -319,9 +319,9 @@ func BenchmarkFloatCanonicalPolicy(b *testing.B) {
 				for i, row := range fixture.rows {
 					var err error
 					if row.raw != nil {
-						outputs[i], err = fixture.program.ValidateBytes(row.id, row.raw, value.Resolver{}, fixture.needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+						outputs[i], err = fixture.program.ValidateBytes(row.id, row.raw, value.Resolver{}, fixture.needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, &scratch)
 					} else {
-						outputs[i], err = fixture.program.Validate(row.id, row.input, value.Resolver{}, fixture.needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+						outputs[i], err = fixture.program.Validate(row.id, row.input, value.Resolver{}, fixture.needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, &scratch)
 					}
 					if err != nil {
 						b.Fatal(err)
@@ -436,7 +436,7 @@ func checkAdmittedOrderedResult(tb testing.TB, got value.Value, id value.TypeID)
 
 func checkAdmittedOrderedRow(tb testing.TB, program *value.Program, row admittedOrderedRow, scratch *value.Scratch) {
 	tb.Helper()
-	got, err := program.Validate(row.id, row.input, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, scratch)
+	got, err := program.Validate(row.id, row.input, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, scratch)
 	checkAdmittedOrderedOutcome(tb, got, err, row)
 }
 
@@ -481,7 +481,7 @@ func BenchmarkAdmittedOrderedBounds(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
 				for i, row := range fixture.rows {
-					outputs[i], outcomes[i] = fixture.program.Validate(row.id, row.input, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, &scratch)
+					outputs[i], outcomes[i] = fixture.program.Validate(row.id, row.input, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, &scratch)
 					if (outcomes[i] != nil) != (row.message != "") {
 						b.Fatalf("Validate(%q) unexpected error presence: %v", row.input, outcomes[i])
 					}
