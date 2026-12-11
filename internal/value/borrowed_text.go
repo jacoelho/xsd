@@ -213,32 +213,10 @@ func validateNameOrAnyURIText(t *typeDef, text []byte) error {
 	if t.facets.raw == rawPlanAnyURI {
 		return validateAnyURIText(&t.facets, text)
 	}
-	if err := validateNameLexicalBytes(t.builtin, text); err != nil {
+	if err := validateNameLexical(t.builtin, text); err != nil {
 		return err
 	}
 	return validateTextLengthBytes(&t.facets, text)
-}
-
-// validateNameLexicalBytes checks text against the built-in rule of a string
-// type that rawLexicalKind gives rawPlanName, as validateBuiltinDerived does.
-func validateNameLexicalBytes(builtin builtinKind, text []byte) error {
-	switch builtin { //nolint:exhaustive // rawLexicalKind gives rawPlanName to these rules only.
-	case builtinNameLexical:
-		if !lex.IsXMLName(text) {
-			return errInvalidName
-		}
-	case builtinNCNameLexical:
-		if !lex.IsNCName(text) {
-			return errInvalidNCName
-		}
-	case builtinNMTOKENLexical:
-		if !lex.IsNMTOKEN(text) {
-			return errInvalidNMTOKEN
-		}
-	default:
-		return ErrMetadata
-	}
-	return nil
 }
 
 // validateAnyURIText checks text as parseAnyURIValue does and applies the
@@ -429,7 +407,7 @@ const (
 	rawPlanNone rawEvaluationKind = iota
 	rawPlanString
 	// rawPlanName scans a string type by its built-in name rule
-	// (validateNameLexicalBytes).
+	// (validateNameLexical).
 	rawPlanName
 	rawPlanAnyURI
 	rawPlanPrimitive
