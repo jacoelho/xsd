@@ -15,10 +15,12 @@ func validateBuiltinDerived(kind builtinKind, normalized string) error {
 		return validateEntityLexical(normalized)
 	case builtinLanguageLexical:
 		return validateLanguageLexical(normalized)
+	case builtinNameLexical, builtinNCNameLexical, builtinNMTOKENLexical:
+		return validateNameLexical(kind, normalized)
 	case builtinNoLexical:
 		return nil
 	}
-	return validateNameLexical(kind, normalized)
+	return ErrMetadata
 }
 
 // validateNameLexical checks text against the Name, NCName or NMTOKEN rule
