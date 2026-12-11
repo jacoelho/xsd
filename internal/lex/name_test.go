@@ -45,14 +45,14 @@ func TestXMLNameBytesAcceptUnicodeNames(t *testing.T) {
 	if !IsXMLName("é:name") {
 		t.Fatal("IsXMLName rejected unicode XML name")
 	}
-	if !IsNCNameBytes([]byte("é_name")) {
-		t.Fatal("IsNCNameBytes rejected unicode NCName")
+	if !IsNCName([]byte("é_name")) {
+		t.Fatal("IsNCName rejected unicode NCName")
 	}
-	if IsNCNameBytes([]byte("é:name")) {
-		t.Fatal("IsNCNameBytes accepted colon")
+	if IsNCName([]byte("é:name")) {
+		t.Fatal("IsNCName accepted colon")
 	}
-	if !IsNMTOKENBytes([]byte("é.name")) {
-		t.Fatal("IsNMTOKENBytes rejected unicode token")
+	if !IsNMTOKEN([]byte("é.name")) {
+		t.Fatal("IsNMTOKEN rejected unicode token")
 	}
 }
 
@@ -112,8 +112,8 @@ func TestNMTOKENValidatorsAcceptOnlyXMLNameCharacters(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.in, func(t *testing.T) {
 			t.Parallel()
-			if got := IsNMTOKENBytes([]byte(tt.in)); got != tt.want {
-				t.Errorf("IsNMTOKENBytes(%q) = %v, want %v", tt.in, got, tt.want)
+			if got := IsNMTOKEN([]byte(tt.in)); got != tt.want {
+				t.Errorf("IsNMTOKEN(%q) = %v, want %v", tt.in, got, tt.want)
 			}
 			if got := IsNMTOKEN(tt.in); got != tt.want {
 				t.Errorf("IsNMTOKEN(%q) = %v, want %v", tt.in, got, tt.want)
@@ -128,10 +128,10 @@ func BenchmarkNameBytes(b *testing.B) {
 		input string
 		valid func([]byte) bool
 	}{
-		{name: "NCNameASCII", input: "purchaseOrder-2026.07", valid: IsNCNameBytes},
-		{name: "NCNameShortASCII", input: "id", valid: IsNCNameBytes},
-		{name: "XMLNameASCIIColon", input: "po:purchaseOrder-2026", valid: IsXMLNameBytes},
-		{name: "NCNameNonASCII", input: "commande-été-2026", valid: IsNCNameBytes},
+		{name: "NCNameASCII", input: "purchaseOrder-2026.07", valid: IsNCName[[]byte]},
+		{name: "NCNameShortASCII", input: "id", valid: IsNCName[[]byte]},
+		{name: "XMLNameASCIIColon", input: "po:purchaseOrder-2026", valid: IsXMLName[[]byte]},
+		{name: "NCNameNonASCII", input: "commande-été-2026", valid: IsNCName[[]byte]},
 	} {
 		b.Run(bench.name, func(b *testing.B) {
 			input := []byte(bench.input)

@@ -168,7 +168,7 @@ func (s *referenceScan) end(body []byte) (rune, error) {
 // follow Namespaces in XML §7 and contain no colon. A well-formed general
 // entity name is reported as unsupported; anything else is malformed.
 func namedEntityError(entity []byte) error {
-	if lex.IsNCNameBytes(entity) {
+	if lex.IsNCName(entity) {
 		return errUnsupportedEntityReference
 	}
 	return errInvalidCharacterEntity

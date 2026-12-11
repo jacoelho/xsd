@@ -94,7 +94,7 @@ func (p *parser) finishPIWithContent(dst *Token, position processingInstructionP
 
 func (p *parser) validatePITarget(position processingInstructionPosition) (bool, error) {
 	// Namespaces in XML §7: PI targets contain no colon.
-	if !lex.IsNCNameBytes(p.nameBuf) {
+	if !lex.IsNCName(p.nameBuf) {
 		return false, errInvalidPITarget
 	}
 	if bytes.EqualFold(p.nameBuf, xmlDeclarationTarget) {

@@ -6,38 +6,24 @@ import (
 )
 
 // IsXMLName reports whether s is an XML Name.
-func IsXMLName(s string) bool {
-	return isName(s, xmlName)
+func IsXMLName[T ~string | ~[]byte](s T) bool {
+	return isName([]byte(s), xmlName)
 }
 
 // IsNCName reports whether s is an XML NCName.
-func IsNCName(s string) bool {
-	return isName(s, ncName)
+func IsNCName[T ~string | ~[]byte](s T) bool {
+	return isName([]byte(s), ncName)
 }
 
 // IsNMTOKEN reports whether s is an XML NMTOKEN.
-func IsNMTOKEN(s string) bool {
-	return IsNMTOKENBytes([]byte(s))
-}
-
-// IsXMLNameBytes reports whether b is an XML Name.
-func IsXMLNameBytes(b []byte) bool {
-	return isNameBytes(b, xmlName)
-}
-
-// IsNCNameBytes reports whether b is an XML NCName.
-func IsNCNameBytes(b []byte) bool {
-	return isNameBytes(b, ncName)
-}
-
-// IsNMTOKENBytes reports whether b is an XML NMTOKEN.
-func IsNMTOKENBytes(b []byte) bool {
+func IsNMTOKEN[T ~string | ~[]byte](s T) bool {
+	b := []byte(s)
 	if len(b) == 0 {
 		return false
 	}
 	for i, c := range b {
 		if c >= utf8.RuneSelf {
-			return isNMTOKENBytesUnicode(b[i:])
+			return isNMTOKENUnicode(b[i:])
 		}
 		if !IsASCIIXMLNameChar(c) {
 			return false
@@ -53,23 +39,19 @@ const (
 	ncName
 )
 
-func isName(s string, kind nameKind) bool {
-	return isNameBytes([]byte(s), kind)
-}
-
-func isNameBytes(b []byte, kind nameKind) bool {
+func isName(b []byte, kind nameKind) bool {
 	if len(b) == 0 {
 		return false
 	}
 	if b[0] >= utf8.RuneSelf {
-		return isNameBytesUnicode(b, kind, nameFirstPosition)
+		return isNameUnicode(b, kind, nameFirstPosition)
 	}
 	if !kind.acceptsASCIIStart(b[0]) {
 		return false
 	}
 	for i := 1; i < len(b); i++ {
 		if b[i] >= utf8.RuneSelf {
-			return isNameBytesUnicode(b[i:], kind, nameSubsequentPosition)
+			return isNameUnicode(b[i:], kind, nameSubsequentPosition)
 		}
 		if !kind.acceptsASCIIChar(b[i]) {
 			return false
@@ -78,7 +60,7 @@ func isNameBytes(b []byte, kind nameKind) bool {
 	return true
 }
 
-func isNameBytesUnicode(b []byte, kind nameKind, position namePosition) bool {
+func isNameUnicode(b []byte, kind nameKind, position namePosition) bool {
 	for len(b) > 0 {
 		r, size := utf8.DecodeRune(b)
 		if r == utf8.RuneError && size == 1 {
@@ -122,7 +104,7 @@ func (k nameKind) acceptsRune(r rune, position namePosition) bool {
 	return isXMLNameChar(r)
 }
 
-func isNMTOKENBytesUnicode(b []byte) bool {
+func isNMTOKENUnicode(b []byte) bool {
 	for len(b) > 0 {
 		r, size := utf8.DecodeRune(b)
 		if r == utf8.RuneError && size == 1 {

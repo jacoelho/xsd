@@ -33,8 +33,8 @@ func TestNameAdmissionAcrossEncodingBoundaries(t *testing.T) {
 			if got := IsNCName(test.input); got != test.ncname {
 				t.Errorf("IsNCName(%q) = %v, want %v", test.input, got, test.ncname)
 			}
-			if got := IsNCNameBytes([]byte(test.input)); got != test.ncname {
-				t.Errorf("IsNCNameBytes(%q) = %v, want %v", test.input, got, test.ncname)
+			if got := IsNCName([]byte(test.input)); got != test.ncname {
+				t.Errorf("IsNCName(%q) = %v, want %v", test.input, got, test.ncname)
 			}
 		})
 	}
@@ -58,14 +58,14 @@ func TestASCIINameAdmissionAtEachPosition(t *testing.T) {
 			{input: []byte{'a', b, 'z'}, ncname: continues},
 		} {
 			xml := test.ncname || b == ':'
-			if got := IsXMLNameBytes(test.input); got != xml {
-				t.Errorf("IsXMLNameBytes(%q) = %v, want %v", test.input, got, xml)
+			if got := IsXMLName(test.input); got != xml {
+				t.Errorf("IsXMLName(%q) = %v, want %v", test.input, got, xml)
 			}
 			if got := IsXMLName(string(test.input)); got != xml {
 				t.Errorf("IsXMLName(%q) = %v, want %v", test.input, got, xml)
 			}
-			if got := IsNCNameBytes(test.input); got != test.ncname {
-				t.Errorf("IsNCNameBytes(%q) = %v, want %v", test.input, got, test.ncname)
+			if got := IsNCName(test.input); got != test.ncname {
+				t.Errorf("IsNCName(%q) = %v, want %v", test.input, got, test.ncname)
 			}
 			if got := IsNCName(string(test.input)); got != test.ncname {
 				t.Errorf("IsNCName(%q) = %v, want %v", test.input, got, test.ncname)

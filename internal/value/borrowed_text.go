@@ -224,15 +224,15 @@ func validateNameOrAnyURIText(t *typeDef, text []byte) error {
 func validateNameLexicalBytes(builtin builtinKind, text []byte) error {
 	switch builtin { //nolint:exhaustive // rawLexicalKind gives rawPlanName to these rules only.
 	case builtinNameLexical:
-		if !lex.IsXMLNameBytes(text) {
+		if !lex.IsXMLName(text) {
 			return errInvalidName
 		}
 	case builtinNCNameLexical:
-		if !lex.IsNCNameBytes(text) {
+		if !lex.IsNCName(text) {
 			return errInvalidNCName
 		}
 	case builtinNMTOKENLexical:
-		if !lex.IsNMTOKENBytes(text) {
+		if !lex.IsNMTOKEN(text) {
 			return errInvalidNMTOKEN
 		}
 	default:
@@ -406,7 +406,7 @@ func scanNMTokensListBytes(t *typeDef, lexical []byte, budget *evaluationBudget)
 		if err := budget.charge(lexicalLength(len(field))); err != nil {
 			return err
 		}
-		if !lex.IsNMTOKENBytes(field) {
+		if !lex.IsNMTOKEN(field) {
 			return errInvalidNMTOKEN
 		}
 		start = next

@@ -32,8 +32,8 @@ func SplitQNameParts(s []byte) (prefix, local []byte, ok bool) {
 // IndexByte of their representation so the search runs vectorized.
 func splitQNameAt[T ~string | ~[]byte](s T, colon int) (prefix, local T, ok bool) {
 	if colon < 0 {
-		return prefix, s, isNameBytes([]byte(s), ncName)
+		return prefix, s, isName([]byte(s), ncName)
 	}
 	prefix, local = s[:colon], s[colon+1:]
-	return prefix, local, isNameBytes([]byte(prefix), ncName) && isNameBytes([]byte(local), ncName)
+	return prefix, local, isName([]byte(prefix), ncName) && isName([]byte(local), ncName)
 }

@@ -62,9 +62,9 @@ func specQName(name string) (xml.Name, bool) {
 	}
 	prefix, local, prefixed := strings.Cut(name, ":")
 	if !prefixed {
-		return xml.Name{Local: name}, lex.IsNCNameBytes([]byte(name))
+		return xml.Name{Local: name}, lex.IsNCName([]byte(name))
 	}
-	valid := lex.IsNCNameBytes([]byte(prefix)) && lex.IsNCNameBytes([]byte(local))
+	valid := lex.IsNCName([]byte(prefix)) && lex.IsNCName([]byte(local))
 	return xml.Name{Space: prefix, Local: local}, valid
 }
 
