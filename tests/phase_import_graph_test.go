@@ -47,7 +47,8 @@ type importRow struct {
 func TestModuleImportAllowlist(t *testing.T) {
 	rows := map[string]importRow{
 		module: allowProjectImports(
-			"internal/schema", "internal/source", "internal/validate", "xsderrors"),
+			"internal/schema", "internal/source", "internal/validate").
+			withTestImports("xsderrors"),
 		module + "/xsderrors": {},
 		module + "/cmd/wasmxsd": allowProjectImports(
 			"", "internal/format", "internal/validate", "xsderrors"),
