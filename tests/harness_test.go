@@ -216,7 +216,7 @@ func runCase(t *testing.T, dir string, unsupported unsupportedAllowlist, tc corp
 
 func validateInstance(t *testing.T, dir string, engine *xsd.Engine, unsupported unsupportedAllowlist, tc corpus.Case, inst corpus.Instance) {
 	t.Helper()
-	f, err := os.Open(filepath.Join(dir, inst.File))
+	f, err := os.Open(filepath.Join(dir, inst.File)) //nolint:gosec // The corpus manifest names instance files below the fixture root.
 	if err != nil {
 		t.Fatalf("Open() error = %v", err)
 	}
