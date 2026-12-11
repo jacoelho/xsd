@@ -198,58 +198,26 @@ owns no XSD vocabulary or graph policy.
   which authorities it represents. `ReferenceBase.WithXMLBase` fails
   only when `uriref` breaks its `Resolve` contract, an `internal.invariant`.
 - A composition costs time and memory linear in the bytes of the base and the
-  reference, whatever path segments those bytes spell, so this module composes
+  reference, whatever path segments those bytes spell: this module composes
   only on request and keeps no base, and neither it nor `uriref` lists the
-  segments of a path: each writes its result once, into the buffer it removes
-  the dot segments in (`removeURLDotSegments`, `appendMergedPath`). A
-  reference beside a local file is put in normal form in such a buffer, which
-  is on the stack up to 4 KiB of escaped text, and written once behind its
-  directory (`normalLocalReference`, `localReferenceAbove`). The path
-  cleaner of the standard library cleans that directory alone, and
-  `directoryAbove` climbs the cleaned directory by its separators, so a
-  parent segment costs no write; a reference spelled in its normal form
-  beside a file without a directory is read as spelled and copies nothing.
-  The local path a custom resolver receives is joined as one string that the
-  cleaner copies only when it changes it (`localReferenceUnder`). What
-  follows a cleaned path, the separator of a directory, a query or the rest
-  of a base, is written with it in one write (`localPathText`). A canonical
-  local path is canonicalized again without a write
-  (`canonicalLocalName`): the cleaner is given a path without the `./`
-  that keeps it a local name, which it would copy the path to remove, and
-  the result is the text of the argument wherever the argument spells it.
-  So the key of a composed target is that target, the directory of a
-  composed base is read as it is (`directoryAbove`), and a join writes the
-  `./` its path needs in its own write (`joinedLocalPath`).
+  segments of a path. How each spelling is written once is package-local
+  (`local_path.go`, `removeURLDotSegments`, `appendMergedPath`).
   `ReferenceBase.CompositionBytes` is the size of a base and a reference in
-  the resolver spelling and again in the built-in one, as XLink escaping
-  lengthens it, which the schema loader charges to its reference text budget
-  before it calls `WithXMLBase` or `ResolveFrom`. Which base the built-in
-  backends compose a reference with is one decision (`builtinBase`) that the
-  composition and its charge both read, so a base is never read uncharged
+  the resolver spelling and again in the built-in one, which the schema loader
+  charges to its reference text budget before it calls `WithXMLBase` or
+  `ResolveFrom`. `builtinBase` is the one decision of which base a built-in
+  composition reads, for the composition and its charge alike, so a base is
+  never read uncharged
   (`TestCompositionBytesCountBothSpellingsOfTheBaseAndTheReference`). The
-  bytes a composition may allocate for each byte charged are published in
-  [Compilation](docs/RESOURCE_LIMITS.md#compilation), with the writes of
-  each spelling that each way of resolving a composition makes
-  (`TestACompositionWritesEachSpellingAsOftenAsPublished` holds each
-  resolver count by itself, in a row whose text is long in that spelling
-  alone, and a built-in count by itself only beside a composed directory and
-  beside the rest of a base: the others are what the bytes of a row leave
-  above its resolver count, as the row of the test in
-  [Tests And Enforcement](#tests-and-enforcement) says;
-  `TestAnEnumeratedCompositionAllocatesInProportionToItsCharge` holds the
-  bound for the compositions generated from the parts of a source name and a
-  value that reach each way a composition is resolved, and
-  `FuzzACompositionAllocatesInProportionToItsCharge` for the compositions
-  the fuzzer makes from a sample of them). `ResolveFrom` hands
-  the custom resolver the base and the location as they are and composes only
-  the built-in spelling of the location, which is the key of the document it
-  names and is not canonicalized again (`TestABuiltinTargetIsItsOwnKey`;
-  `FuzzResolveFromAdmittedReferences` holds it, and that a key is its own
-  key, for the names and references it generates). What it allocates is
-  therefore bounded by the built-in part of the charge alone, which is how
-  both measure it: the resolver spelling of a base can be a few
-  bytes beside a built-in spelling of any length, where the path cleaner
-  and the URI normal form remove different segments.
+  bytes a composition may allocate per byte charged are published in
+  [Compilation](docs/RESOURCE_LIMITS.md#compilation) and held by
+  `TestACompositionWritesEachSpellingAsOftenAsPublished`,
+  `TestAnEnumeratedCompositionAllocatesInProportionToItsCharge` and
+  `FuzzACompositionAllocatesInProportionToItsCharge`. `ResolveFrom` hands the
+  custom resolver the base and the location as they are and composes only the
+  built-in spelling of the location, which is the key of the document it names
+  (`TestABuiltinTargetIsItsOwnKey`), so what it allocates is bounded by the
+  built-in part of the charge.
 - `Source.ResolveFrom` marks a failure of the custom resolver by its origin
   (`ResolverFailure`): the error the resolver returned, or its answer of a
   source without a name. The schema loader reports a marked failure as
@@ -1990,8 +1958,8 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `tests/test_file_placement_test.go` and the root `external_api_smoke_test.go` | External callers use only the supported public packages and interface. Root tests use `package xsd_test` and import no internal package, and a root test file that declares a test, example, fuzz target or benchmark is one of the listed facade files |
 | `tests/test_file_placement_test.go` (the file list of `tests/`) | Every file of `tests/` that declares a test, example, fuzz target or benchmark is listed with its class: corpus harness, module-wide guard or large-document benchmark. An unlisted file, a listed file that is missing or declares none, and a benchmark in a file not listed as a large-document benchmark each fail, so a test of one package added to `tests/` fails until a reviewer lists it. The guard checks the list and the benchmark rule; that a file fits its class is the reviewer's judgement |
 | `tests/fuzz_smoke_inventory_test.go` | Every fuzz target a test file of the module declares, under any build constraint, is run by exactly one line of the `fuzz-smoke` recipe of the `Makefile`, anchored to that one name in the target's package. A target with no line, a line for a target its package does not declare, which `go test` would pass while fuzzing nothing, a repeated line and a line of another shape each fail. It reads the recipe as text and does not run it |
-| `internal/source/composition_test.go` (`TestACompositionWritesEachSpellingAsOftenAsPublished`) | Each way of resolving a composition writes the resolver spelling and the built-in spelling exactly as often as its row states, for a text of 1 MiB: the counts [Compilation](docs/RESOURCE_LIMITS.md#compilation) publishes and the smaller ones of cheaper compositions. A write added to a path fails its row, and so does one removed, until the row and the published count follow. A row asserts the bytes its two counts weigh together, which holds each count only where the spellings differ in length, so beside the rows whose text is as long in both, each published way has a row whose text is long in one spelling alone. A base of `a/%2e%2e/` repeated, of which the built-in backends keep nothing, and a long source name beside a value with a scheme, which they do not compose it with, hold the resolver count by itself; a base of `x//../` repeated, of which the resolver keeps nothing, holds the built-in count beside a composed directory and beside the rest of a base. The built-in counts beside a local source name that is not clean and beside a URI have no such row: the name is one text in both spellings, and the built-in spelling of a URI is longer than the resolver's only by its escapes. They are what the bytes of their row leave above a resolver count that another row holds by itself. With the two counts exchanged in the assertion a row of every `xml:base` way fails |
-| `internal/source/composition_test.go` (`TestAnEnumeratedCompositionAllocatesInProportionToItsCharge`, `FuzzACompositionAllocatesInProportionToItsCharge`, `TestEveryCompositionPartIsInASampledComposition`) | `WithXMLBase` allocates at most the bytes that [Compilation](docs/RESOURCE_LIMITS.md#compilation) publishes for the charge `CompositionBytes` returns, and `ResolveFrom` at most those bytes for the built-in part of that charge (`compositionCase.checkAllocation`). The test holds it for every generated composition (`enumeratedCompositions`): every value made of a head, a repeated unit and a tail from its lists, and for each value every set of its source name, the value and its second value that can be long, the empty set included, so each text is long alone and with each other. The text of a value chooses its source name, second value, source kind and size, so a part added to a list changes those of no other value. A way of resolving a composition is reached by a part in those lists and not by a row for one shape; the two compositions that exceeded the bound at an earlier revision are enumerated as well, at every size. The fuzz target holds it for what the fuzzer makes of a sample of them (`sampledCompositions`): the value each head, unit and tail ranks highest, the two that exceeded the bound, and the first enumerated value that chooses each source name, second value, source kind and size those leave out. Every part of every list is in a seed, and beside the two that exceeded the bound the sample has at most one value for each part, which `TestEveryCompositionPartIsInASampledComposition` holds. The fuzzer runs every seed before it mutates one, inside the time `make fuzz-smoke` gives the target, so the seeds grow with the number of parts and not with its product, and a part added to a list takes at most one value's seeds, one to eight, from the search |
+| `internal/source/composition_test.go` (`TestACompositionWritesEachSpellingAsOftenAsPublished`) | Each way of resolving a composition writes the resolver spelling and the built-in spelling exactly as often as [Compilation](docs/RESOURCE_LIMITS.md#compilation) publishes, for a text of 1 MiB. A write added to or removed from a path fails its row until the row and the published count follow; each published way has a row whose text is long in one spelling alone, so the two counts cannot be exchanged |
+| `internal/source/composition_test.go` (`TestAnEnumeratedCompositionAllocatesInProportionToItsCharge`, `FuzzACompositionAllocatesInProportionToItsCharge`, `TestEveryCompositionPartIsInASampledComposition`) | `WithXMLBase` allocates at most the bytes that [Compilation](docs/RESOURCE_LIMITS.md#compilation) publishes for the charge `CompositionBytes` returns, and `ResolveFrom` at most those bytes for the built-in part of that charge, for every enumerated composition (`enumeratedCompositions`) and for what the fuzzer makes of a sample of them (`sampledCompositions`); their godoc states how the parts are chosen and why the sample stays inside the `make fuzz-smoke` time |
 | `tests/ci_workflow_test.go` | `.github/workflows/test.yml` has no `if` key and no `paths` or `paths-ignore` filter, so a change to any file, a Markdown file included, runs every check of the workflow. It reads the keys as text and does not evaluate the workflow |
 | `tests/stream_boundary_test.go` | Structural borrowed-type restrictions and intraprocedural retention checks, including raw byte fields and aliases erased to interfaces |
 | `internal/schema/schema_private_state_external_test.go` | `schema.Schema` has no exported field, so code outside `internal/schema` reads a published schema only through that package's functions and cannot alter it |
