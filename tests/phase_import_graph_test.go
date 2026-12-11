@@ -492,7 +492,7 @@ var sourceUses = map[string][]string{
 		"ReferenceBase.CompositionBytes", "ReferenceBase.WithXMLBase",
 		"Resolution.Source", "Resolution.Target",
 		"Source.ContentFixedByName", "Source.Name", "Source.OpenInput", "Source.ReferenceBase",
-		"Source.ResolveFrom", "Source.SameResolutionContext", "Source.SharesContent",
+		"Source.ContentIdentity", "Source.ResolutionContext", "Source.ResolveFrom",
 	},
 }
 

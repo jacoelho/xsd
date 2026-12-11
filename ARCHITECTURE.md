@@ -183,8 +183,8 @@ owns no XSD vocabulary or graph policy.
   must not bypass or duplicate either.
 - Content identity is `ReadResult` byte count plus SHA-256, compared by
   `internal/schema` across reopenings: a collision-resistance assumption, not
-  exact equality. `Source.SharesContent` is the one proof of equal content
-  that reads nothing: two in-memory sources over the same bytes, which a
+  exact equality. Equal `Source.ContentIdentity` values are the one proof of
+  equal content that reads nothing: two in-memory sources over the same bytes, which a
   source and a copy of it are and non-empty sources built by separate
   `Bytes` calls never are.
 - Resolver spelling and built-in fallback capability are tracked separately
@@ -1507,10 +1507,12 @@ Compilation flow:
    the content already charged. There are two proofs: a File source whose
    file was already read for the document (`Source.ContentFixedByName`), and
    an in-memory source that shares its bytes with a source of the document
-   (`Source.SharesContent`). An opener source is therefore reopened and
+   (`Source.ContentIdentity`). An opener source is therefore reopened and
    charged on every reach, and so is an in-memory source that a resolver
    builds per call. Differing content is
-   an error. Every explicit source is read before a reference is followed.
+   an error. The loader indexes the names and in-memory contents of each
+   document, so recognising a source again does not grow with the number of
+   aliases the document has. Every explicit source is read before a reference is followed.
 
    Planning is the one decision point for src-include and src-import: each
    edge is checked once per target-context view against its effective target

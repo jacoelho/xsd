@@ -90,21 +90,37 @@ func (s Source) Name() string {
 	return s.name
 }
 
-// SameResolutionContext reports whether s and other resolve descendants with
-// the same resolver owner and built-in backend capabilities.
-func (s Source) SameResolutionContext(other Source) bool {
-	return s.context == other.context
+// ResolutionContext identifies how a source resolves descendants: two
+// sources with equal contexts have the same resolver owner and built-in
+// backend capabilities.
+type ResolutionContext struct {
+	context resolutionContext
 }
 
-// SharesContent reports whether s and other are in-memory sources over the
-// same bytes, as a source and a copy of it are. It proves equal content
-// without reading it. Non-empty sources built by separate Bytes calls share
-// nothing, even when built from equal data.
-func (s Source) SharesContent(other Source) bool {
-	if s.kind != sourceBytes || other.kind != sourceBytes || len(s.data) != len(other.data) {
-		return false
+// ResolutionContext returns the context in which s resolves descendants.
+func (s Source) ResolutionContext() ResolutionContext {
+	return ResolutionContext{context: s.context}
+}
+
+// ContentIdentity identifies the bytes of an in-memory source.
+type ContentIdentity struct {
+	first *byte
+	n     int
+}
+
+// ContentIdentity returns the identity of the bytes of s, and false when s is
+// not an in-memory source. Two in-memory sources over the same bytes, as a
+// source and a copy of it are, have equal identities, which proves equal
+// content without reading it. Non-empty sources built by separate Bytes calls
+// have different identities, even when built from equal data.
+func (s Source) ContentIdentity() (ContentIdentity, bool) {
+	if s.kind != sourceBytes {
+		return ContentIdentity{}, false
 	}
-	return len(s.data) == 0 || &s.data[0] == &other.data[0]
+	if len(s.data) == 0 {
+		return ContentIdentity{}, true
+	}
+	return ContentIdentity{first: &s.data[0], n: len(s.data)}, true
 }
 
 // ContentFixedByName reports whether the source's content is determined by its
@@ -112,7 +128,7 @@ func (s Source) SharesContent(other Source) bool {
 // File sources: two of them with the same name open the same file, and File
 // names each by its Key, so content read through one need not be reread
 // through another with that key. It is false for Bytes sources
-// (SharesContent is their proof) and for Opener sources, whose content is
+// (ContentIdentity is their proof) and for Opener sources, whose content is
 // whatever the opener returns. The resolution context is
 // irrelevant: WithResolver does not change what a File source opens.
 func (s Source) ContentFixedByName() bool { return s.kind == sourceFile }

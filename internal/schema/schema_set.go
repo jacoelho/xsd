@@ -68,6 +68,8 @@ type schemaSetDocument struct {
 // docs/RESOURCE_LIMITS.md; chargeReferenceText is its only writer.
 type schemaSetLoader struct {
 	byKey             map[string]loadedSchemaDocument
+	presentations     map[documentPresentation]struct{}
+	sharedContents    map[documentContent]struct{}
 	pendingReferences map[string][]*schemaReference
 	dependencyWork    *workBudget
 	patterns          *schemaPatterns
@@ -82,7 +84,6 @@ type schemaSetLoader struct {
 
 type loadedSchemaDocument struct {
 	doc          *schemaDocument
-	sources      []source.Source
 	content      schemaContent
 	index        int
 	explicitRoot bool
@@ -174,6 +175,8 @@ func loadSchemaGraphOwned(
 		limits:         limits,
 		referenceText:  referenceTextBound(limits),
 		byKey:          make(map[string]loadedSchemaDocument),
+		presentations:  make(map[documentPresentation]struct{}),
+		sharedContents: make(map[documentContent]struct{}),
 		dependencyWork: dependencyWork,
 		patterns:       patterns,
 	}
@@ -382,9 +385,9 @@ func (l *schemaSetLoader) registerDocument(request schemaSourceRequest, key stri
 	if err := l.bindPendingReferences(key); err != nil {
 		return err
 	}
+	l.addSource(key, src)
 	l.byKey[key] = loadedSchemaDocument{
 		doc:          doc,
-		sources:      []source.Source{src},
 		content:      content,
 		explicitRoot: request.explicit(),
 		fileRead:     src.ContentFixedByName(),
@@ -399,7 +402,7 @@ func (l *schemaSetLoader) readLoaded(
 	queue *[]schemaReferenceRequest,
 ) error {
 	src := request.source
-	sameSource := loadedSchemaContainsSource(loaded, src)
+	sameSource := l.hasPresentation(key, src)
 	compared, err := l.validateLoadedSourceBytes(request, key, loaded)
 	if err != nil {
 		return err
@@ -411,18 +414,39 @@ func (l *schemaSetLoader) readLoaded(
 	if sameSource {
 		return nil
 	}
-	loaded.sources = append(loaded.sources, src)
-	l.byKey[key] = loaded
+	l.addSource(key, src)
 	return l.enqueueReferences(src, loaded.doc, queue)
 }
 
-func loadedSchemaContainsSource(loaded loadedSchemaDocument, src source.Source) bool {
-	for _, existing := range loaded.sources {
-		if existing.SameResolutionContext(src) && existing.Name() == src.Name() {
-			return true
-		}
+// documentPresentation is one name under which, in one resolution context,
+// the document of key was presented.
+type documentPresentation struct {
+	key     string
+	context source.ResolutionContext
+	name    string
+}
+
+// documentContent is the bytes of an in-memory source of the document of
+// key, each of which was charged and found equal to its content when it
+// joined.
+type documentContent struct {
+	key      string
+	identity source.ContentIdentity
+}
+
+// addSource records src as a source of the document of key. The loader
+// indexes the sources of each document so that recognising a source again
+// costs the same however many aliases the document has.
+func (l *schemaSetLoader) addSource(key string, src source.Source) {
+	l.presentations[documentPresentation{key: key, context: src.ResolutionContext(), name: src.Name()}] = struct{}{}
+	if identity, ok := src.ContentIdentity(); ok {
+		l.sharedContents[documentContent{key: key, identity: identity}] = struct{}{}
 	}
-	return false
+}
+
+func (l *schemaSetLoader) hasPresentation(key string, src source.Source) bool {
+	_, ok := l.presentations[documentPresentation{key: key, context: src.ResolutionContext(), name: src.Name()}]
+	return ok
 }
 
 // validateLoadedSourceBytes checks that the source of request serves the
@@ -430,7 +454,7 @@ func loadedSchemaContainsSource(loaded loadedSchemaDocument, src source.Source) 
 // the content already charged is acquired, and so charged, again. compared is
 // true only when the source was acquired and found equal to loaded.content.
 func (l *schemaSetLoader) validateLoadedSourceBytes(request schemaSourceRequest, key string, loaded loadedSchemaDocument) (compared bool, err error) {
-	if presentsChargedContent(loaded, request.source) {
+	if l.presentsChargedContent(key, loaded, request.source) {
 		return false, nil
 	}
 	// A missing optional representation can use the already compiled document.
@@ -454,16 +478,16 @@ func (l *schemaSetLoader) validateLoadedSourceBytes(request schemaSourceRequest,
 // on-disk change, which the first read is not protected against either. An
 // in-memory source is proven by sharing its bytes with a source of the
 // document, each of which was charged and found equal when it joined.
-func presentsChargedContent(loaded loadedSchemaDocument, src source.Source) bool {
+func (l *schemaSetLoader) presentsChargedContent(key string, loaded loadedSchemaDocument, src source.Source) bool {
 	if src.ContentFixedByName() {
 		return loaded.fileRead
 	}
-	for _, registered := range loaded.sources {
-		if registered.SharesContent(src) {
-			return true
-		}
+	identity, ok := src.ContentIdentity()
+	if !ok {
+		return false
 	}
-	return false
+	_, shared := l.sharedContents[documentContent{key: key, identity: identity}]
+	return shared
 }
 
 func sourceIdentityError(request schemaSourceRequest, key string) error {
