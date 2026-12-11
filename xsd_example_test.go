@@ -93,7 +93,7 @@ func ExampleSchemaSource_WithResolver() {
 		"types.xsd": xsd.Bytes("types.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:complexType name="Root"><xs:sequence/></xs:complexType>
 </xs:schema>`)),
-	}))
+	}.ResolveSchema))
 
 	if err != nil {
 		fmt.Println(err)

@@ -148,8 +148,7 @@ only the detailed module and flow sections reached by that route.
 
 - `github.com/jacoelho/xsd` is the facade package. It owns the exported
   compile, validate, session, option, and schema-source API, and adapts public
-  options, source wrappers, resolvers, and sessions to internal types. The
-  adapter normalizes nil resolver forms before they reach `internal/source`.
+  options, source wrappers, resolvers, and sessions to internal types.
 - `github.com/jacoelho/xsd/xsderrors` owns public diagnostics: structured
   immutable errors, aggregates, the category/code catalog, location decoration,
   the `Flatten` presentation projection, and the conservative

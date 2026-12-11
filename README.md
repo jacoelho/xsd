@@ -204,7 +204,7 @@ func compileIncludes() (*xsd.Engine, error) {
   <xs:complexType name="Root"><xs:sequence/></xs:complexType>
 </xs:schema>`)),
 	}
-	resolver := xsd.ResolverFunc(func(base, location string) (xsd.SchemaSource, error) {
+	resolver := xsd.Resolver(func(base, location string) (xsd.SchemaSource, error) {
 		source, ok := sources[location]
 		if !ok {
 			return xsd.SchemaSource{}, xsderrors.ErrSchemaNotFound

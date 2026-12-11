@@ -44,16 +44,11 @@ var (
 	_ func(string, []byte) xsd.SchemaSource                                 = xsd.Bytes
 	_ func(string, func() (io.ReadCloser, error)) xsd.SchemaSource          = xsd.Open
 	_ func(xsd.SchemaSource, xsd.Resolver) xsd.SchemaSource                 = xsd.SchemaSource.WithResolver
-	_ func(xsd.Resolver, string, string) (xsd.SchemaSource, error)          = xsd.Resolver.ResolveSchema
-	_ func(xsd.ResolverFunc, string, string) (xsd.SchemaSource, error)      = xsd.ResolverFunc.ResolveSchema
-	_ xsd.Resolver                                                          = xsd.ResolverFunc(func(string, string) (xsd.SchemaSource, error) { return xsd.SchemaSource{}, nil })
+	_ xsd.Resolver                                                          = func(string, string) (xsd.SchemaSource, error) { return xsd.SchemaSource{}, nil }
 	_ func(error) bool                                                       = xsderrors.IsConclusiveValidation
 )
 
 func TestExternalAPI(t *testing.T) {
-	var _ xsd.Resolver = xsd.ResolverFunc(func(string, string) (xsd.SchemaSource, error) {
-		return xsd.SchemaSource{}, xsderrors.ErrSchemaNotFound
-	})
 	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(`+"`"+`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root" type="xs:int"/></xs:schema>`+"`"+`)))
 	if err != nil {
 		t.Fatal(err)

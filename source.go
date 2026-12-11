@@ -4,7 +4,6 @@ import (
 	"io"
 
 	"github.com/jacoelho/xsd/internal/source"
-	"github.com/jacoelho/xsd/xsderrors"
 )
 
 // SchemaSource identifies a schema document passed to Compile. Its name is the
@@ -44,20 +43,7 @@ type SchemaSource struct {
 // reference to the document. [Bytes] copies and hashes its data on every
 // call, and compilation charges an in-memory source built for a document it
 // has already loaded against MaxSchemaTotalBytes again.
-type Resolver interface {
-	ResolveSchema(base, location string) (SchemaSource, error)
-}
-
-// ResolverFunc adapts a function to Resolver.
-type ResolverFunc func(base, location string) (SchemaSource, error)
-
-// ResolveSchema resolves one schema include/import location.
-func (f ResolverFunc) ResolveSchema(base, location string) (SchemaSource, error) {
-	if f == nil {
-		return SchemaSource{}, xsderrors.ErrSchemaNotFound
-	}
-	return f(base, location)
-}
+type Resolver func(base, location string) (SchemaSource, error)
 
 // File returns a file schema source and resolves local schemaLocation refs. A
 // relative path is made absolute when File is called so its identity and
@@ -92,9 +78,8 @@ func Open(name string, open func() (io.ReadCloser, error)) SchemaSource {
 // WithResolver returns s with r used for every schema include/import reached
 // from s. A source returned by r remains in that resolver-owned graph regardless
 // of its own resolver, and its non-empty name is the authoritative document
-// identity for deduplication and descendant resolution. A nil resolver,
-// including a nil ResolverFunc or *ResolverFunc, removes custom resolution
-// from s; a File source keeps its built-in local schemaLocation resolution.
+// identity for deduplication and descendant resolution. A nil resolver
+// removes custom resolution from s; a File source keeps its built-in local schemaLocation resolution.
 //
 // Each call creates a distinct resolution context, even for the same r;
 // resolvers are not compared. Copies of the result, and sources r returns,
@@ -123,18 +108,8 @@ func adaptPublicResolver(r Resolver) source.Resolver {
 	if r == nil {
 		return nil
 	}
-	switch resolver := r.(type) {
-	case ResolverFunc:
-		if resolver == nil {
-			return nil
-		}
-	case *ResolverFunc:
-		if resolver == nil || *resolver == nil {
-			return nil
-		}
-	}
 	return func(base, location string) (source.Source, error) {
-		src, err := r.ResolveSchema(base, location)
+		src, err := r(base, location)
 		return src.src, err
 	}
 }
