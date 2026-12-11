@@ -3806,10 +3806,10 @@ condition on a job or step and no path filter on a trigger.
   `docs/RESOURCE_LIMITS.md` owns the public option reference (zero-value rules,
   meaning, limit interaction) and the session retention bound;
   `internal/schema/limits_doc_test.go` and
-  `internal/validate/limits_doc_test.go` check the default of every option in
-  its tables against the limits zero-value options normalize to, and
-  `tests/resource_limits_doc_test.go` checks that the tables list every public
-  option and no other, its idle-session count and memory
+  `internal/validate/limits_doc_test.go` check that its tables list every
+  option and no other, each with the default zero-value options normalize to
+  (the public options convert to these), and
+  `tests/resource_limits_doc_test.go` checks its idle-session count and memory
   bound against the declared type of the pool's idle slot, which no other
   document restates, and its per-session bound against
   `publishedSessionRetentionBytes`. The

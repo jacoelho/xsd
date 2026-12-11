@@ -8,46 +8,16 @@ import (
 	"go/types"
 	"os"
 	"path/filepath"
-	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd"
 	"github.com/jacoelho/xsd/internal/limitsdoc"
 )
 
 // xmlSpace is the XML lexical whitespace set.
 const xmlSpace = " \t\r\n"
-
-func TestResourceLimitsDocListsEveryPublicOption(t *testing.T) {
-	module := os.DirFS(repoRoot(t))
-	for _, test := range []struct {
-		heading string
-		options reflect.Type
-	}{
-		{"Compilation", reflect.TypeFor[xsd.CompileOptions]()},
-		{"Validation", reflect.TypeFor[xsd.ValidateOptions]()},
-	} {
-		t.Run(test.heading, func(t *testing.T) {
-			documented, err := limitsdoc.Defaults(module, test.heading)
-			if err != nil {
-				t.Fatal(err)
-			}
-			for field := range test.options.Fields() {
-				if _, ok := documented[field.Name]; !ok {
-					t.Errorf("public option %s is not documented", field.Name)
-				}
-			}
-			for name := range documented {
-				if _, ok := test.options.FieldByName(name); !ok {
-					t.Errorf("documented option %s is not a public option", name)
-				}
-			}
-		})
-	}
-}
 
 func TestOptionDocCommentsLinkResourceLimits(t *testing.T) {
 	module := os.DirFS(repoRoot(t))
