@@ -186,13 +186,10 @@ func (rt *Schema) PublishedContentModelCountForTest() int {
 
 // Aliases expose unexported identifiers to the external schema_test package.
 const (
-	CompiledModelAll          = compiledModelAll
 	ContentElementOnly        = contentElementOnly
-	ContentMixed              = contentMixed
 	DeclarationScopeGlobal    = declarationScopeGlobal
 	DeclarationScopeInvalid   = declarationScope(0)
 	DeclarationScopeNonGlobal = declarationScopeNonGlobal
-	ModelChoice               = modelChoice
 	ModelSequence             = modelSequence
 	NoAttributeUseSet         = noAttributeUseSet
 	NoContentModel            = noContentModel
@@ -211,7 +208,6 @@ type (
 	ContentModelID    = contentModelID
 	DerivationKind    = derivationKind
 	ElementDecl       = elementDecl
-	IdentityField     = identityField
 	IdentityFieldPath = identityFieldPath
 	IdentityStep      = identityStep
 	ModelKind         = modelKind
@@ -239,12 +235,4 @@ func ResizeSimpleTypeAvailabilityForTest(build *schemaBuild, delta int) {
 		return
 	}
 	build.simpleTypeUnavailable = append(build.simpleTypeUnavailable, make([]bool, delta)...)
-}
-
-// FormatExpandedName formats a namespace URI and local name as an expanded XML name.
-func FormatExpandedName(ns, local string) string {
-	if ns == "" {
-		return local
-	}
-	return "{" + ns + "}" + local
 }
