@@ -27,7 +27,7 @@ func (a *contentModelAnalysis) ParticleContinuations(particles []contentParticle
 		return a.leafContinuations(particles[i : i+1])
 	}
 	var sets continuationSets
-	if countsRepeat(p.Occurs) {
+	if declaredRange(p.Occurs).repeats() {
 		start, err := a.groupStart(p.Model)
 		if err != nil {
 			return continuationSets{}, err
@@ -157,7 +157,7 @@ func (a *contentModelAnalysis) lastParticles(model contentModelNode) ([]contentP
 
 // repeatedStart returns the start particles of model when the model repeats.
 func (a *contentModelAnalysis) repeatedStart(model contentModelNode) ([]contentParticle, error) {
-	if !countsRepeat(model.Occurs) {
+	if !declaredRange(model.Occurs).repeats() {
 		return nil, nil
 	}
 	return a.startParticles(model)
@@ -275,10 +275,6 @@ func (a *contentModelAnalysis) sequenceStart(particles []contentParticle) ([]con
 		}
 	}
 	return particles, nil
-}
-
-func countsRepeat(o occurrence) bool {
-	return o.Unbounded || o.Max > o.Min
 }
 
 // continuationMerge builds one continuation set from the shared sets it is
