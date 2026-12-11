@@ -145,9 +145,9 @@ func parseTemporalAtomic(out *parsedValue, kind primitiveKind, normalized string
 		if err != nil {
 			return err
 		}
-		out.atom.temporal = v.temporal()
+		out.atom.temporal = v
 		if needs.has(primitiveNeedCanonical) {
-			out.canonical = v.canonicalText()
+			out.canonical = dateCanonicalText(v)
 		}
 		return nil
 	case primitiveDateTime:
@@ -155,9 +155,9 @@ func parseTemporalAtomic(out *parsedValue, kind primitiveKind, normalized string
 		if err != nil {
 			return err
 		}
-		out.atom.temporal = v.temporal()
+		out.atom.temporal = v
 		if needs.has(primitiveNeedCanonical) {
-			out.canonical = v.canonicalText()
+			out.canonical = dateTimeCanonicalText(v)
 		}
 		return nil
 	case primitiveTime:
