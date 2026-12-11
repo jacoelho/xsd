@@ -244,7 +244,8 @@ func validateAnyURIText(f *facetProgram, text []byte) error {
 func validatePrimitiveLexicalBytes(primitive primitiveKind, text []byte) error {
 	switch primitive {
 	case primitiveBoolean:
-		return validateBooleanLexical(text)
+		_, err := ParseBooleanValue(text)
+		return err
 	case primitiveFloat, primitiveDouble:
 		return validateFloatLexical(text)
 	case primitiveDuration:

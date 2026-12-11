@@ -7,38 +7,22 @@ const (
 
 // ParseBooleanValue parses raw as an XML Schema boolean value.
 func ParseBooleanValue[T byteText](raw T) (bool, error) {
-	value, ok := parseBooleanLexical(raw)
-	if !ok {
-		return false, errInvalidBoolean
-	}
-	return value, nil
-}
-
-// validateBooleanLexical validates raw as an XML Schema boolean lexical value.
-func validateBooleanLexical[T byteText](raw T) error {
-	if _, ok := parseBooleanLexical(raw); ok {
-		return nil
-	}
-	return errInvalidBoolean
-}
-
-func parseBooleanLexical[T byteText](v T) (value, valid bool) {
-	switch len(v) {
+	switch len(raw) {
 	case 1:
-		switch v[0] {
+		switch raw[0] {
 		case '1':
-			return true, true
+			return true, nil
 		case '0':
-			return false, true
+			return false, nil
 		}
 	case len(booleanCanonicalTrue):
-		if string(v) == booleanCanonicalTrue {
-			return true, true
+		if string(raw) == booleanCanonicalTrue {
+			return true, nil
 		}
 	case len(booleanCanonicalFalse):
-		if string(v) == booleanCanonicalFalse {
-			return false, true
+		if string(raw) == booleanCanonicalFalse {
+			return false, nil
 		}
 	}
-	return false, false
+	return false, errInvalidBoolean
 }
