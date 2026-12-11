@@ -45,7 +45,7 @@ type wildcardComponent struct {
 // wildcardByID resolves a wildcard from a wildcard table. The result shares
 // the admitted namespace list, which is immutable.
 func wildcardByID(wildcards []wildcardComponent, id WildcardID) (wildcardComponent, bool) {
-	if !validWildcardID(id, len(wildcards)) {
+	if !validID(id, len(wildcards)) {
 		return wildcardComponent{}, false
 	}
 	return wildcards[id], true

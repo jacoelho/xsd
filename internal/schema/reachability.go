@@ -61,7 +61,7 @@ func (c *compiler) detachUnreachableComponents() error {
 	}
 	for i := range c.rt.Identities {
 		declarer := c.rt.Identities[i].Declarer
-		if declarer != NoElement && !validElementID(declarer, len(r.elements)) {
+		if declarer != NoElement && !validID(declarer, len(r.elements)) {
 			return xsderrors.InternalInvariant("identity constraint references invalid declaring element", nil)
 		}
 		c.rt.Identities[i].Detached = declarer == NoElement || !r.elements[declarer]
@@ -209,7 +209,7 @@ func (c *compiler) reachElement(r *componentReach, id ElementID) error {
 }
 
 func (c *compiler) reachComplexType(r *componentReach, id complexTypeID) error {
-	if !validComplexTypeID(id, len(c.rt.ComplexTypes)) {
+	if !validID(id, len(c.rt.ComplexTypes)) {
 		return xsderrors.InternalInvariant("element declaration references invalid complex type", nil)
 	}
 	if !c.rt.ComplexTypes[id].Detached {
@@ -227,7 +227,7 @@ func (c *compiler) reachComplexType(r *componentReach, id complexTypeID) error {
 }
 
 func (c *compiler) reachAttributeUseSet(r *componentReach, id attributeUseSetID) error {
-	if !validAttributeUseSetID(id, len(r.attributeSets)) {
+	if !validID(id, len(r.attributeSets)) {
 		return xsderrors.InternalInvariant("complex type references invalid attribute use set", nil)
 	}
 	if r.attributeSets[id] {
@@ -243,7 +243,7 @@ func (c *compiler) reachAttributeUseSet(r *componentReach, id attributeUseSetID)
 }
 
 func (r *componentReach) reachModel(id contentModelID) error {
-	if !validContentModelID(id, len(r.models)) {
+	if !validID(id, len(r.models)) {
 		return xsderrors.InternalInvariant("content model reference is invalid", nil)
 	}
 	if !r.models[id] {
@@ -258,7 +258,7 @@ func (c *compiler) reachParticleElements(r *componentReach, id contentModelID) e
 	for _, particle := range c.rt.Models[id].Particles {
 		switch particle.Kind { //nolint:exhaustive // a wildcard reaches only global declarations, which are roots.
 		case particleElement:
-			if !validElementID(particle.Element, len(r.elements)) {
+			if !validID(particle.Element, len(r.elements)) {
 				return xsderrors.InternalInvariant("particle references invalid element", nil)
 			}
 			err = c.reachElement(r, particle.Element)
@@ -339,7 +339,7 @@ func (p publishedElements) identity() bool {
 // id returns the published ID of the declaration buildID names, and false
 // when buildID names no declaration or an unreached one.
 func (p publishedElements) id(buildID ElementID) (ElementID, bool) {
-	if !validElementID(buildID, p.declarations) {
+	if !validID(buildID, p.declarations) {
 		return NoElement, false
 	}
 	if p.table == nil {
@@ -352,7 +352,7 @@ func (p publishedElements) id(buildID ElementID) (ElementID, bool) {
 // buildID returns the build ID of the declaration published as id, and false
 // when id names no published declaration.
 func (p publishedElements) buildID(id publishedElementID) (ElementID, bool) {
-	if !validElementID(ElementID(id), p.count) {
+	if !validID(ElementID(id), p.count) {
 		return NoElement, false
 	}
 	if p.table == nil {
@@ -444,7 +444,7 @@ func validateGlobalComplexTypesAttached(types []complexTypeMetadata) error {
 
 func validateReachableElementType(build *schemaBuild, id ElementID) error {
 	typ, ok := build.Elements[id].Type.complexID()
-	if build.ReachableElements[id] && ok && validComplexTypeID(typ, len(build.ComplexTypes)) && build.ComplexTypes[typ].Detached {
+	if build.ReachableElements[id] && ok && validID(typ, len(build.ComplexTypes)) && build.ComplexTypes[typ].Detached {
 		return xsderrors.InternalInvariant("reachable element declaration has a detached complex type", nil)
 	}
 	return nil
@@ -457,7 +457,7 @@ func validateReachableElementType(build *schemaBuild, id ElementID) error {
 func validatePublishedIdentityConstraints(elements *elementReadTable, identities []identityConstraintSpec) error {
 	named := make([]bool, len(identities))
 	for _, id := range elements.identities {
-		if !validIdentityConstraintID(id, len(identities)) || named[id] {
+		if !validID(id, len(identities)) || named[id] {
 			return xsderrors.InternalInvariant("published element reads name an identity constraint invalidly or twice", nil)
 		}
 		named[id] = true

@@ -52,7 +52,7 @@ type elementDecl struct {
 
 // elementDeclByID resolves an element declaration ID against an element table.
 func elementDeclByID(decls []elementDecl, id ElementID) (*elementDecl, bool) {
-	if !validElementID(id, len(decls)) {
+	if !validID(id, len(decls)) {
 		return nil, false
 	}
 	return &decls[id], true
@@ -90,7 +90,7 @@ func validateElementDeclRuntime(names *nameTable, decl elementDecl, limits declR
 	if !validElementFinalMask(decl.Final) {
 		return newBuildDefect("element declaration final mask contains invalid derivation")
 	}
-	if decl.SubstitutionGroupAffiliation != NoElement && !validElementID(decl.SubstitutionGroupAffiliation, limits.ElementCount) {
+	if decl.SubstitutionGroupAffiliation != NoElement && !validID(decl.SubstitutionGroupAffiliation, limits.ElementCount) {
 		return newBuildDefect("element declaration references invalid substitution head")
 	}
 	return nil
@@ -99,7 +99,7 @@ func validateElementDeclRuntime(names *nameTable, decl elementDecl, limits declR
 // validateAttributeDeclRuntime validates attribute declaration metadata that can
 // be expressed in runtime vocabulary.
 func validateAttributeDeclRuntime(names *nameTable, decl attributeDecl, limits declRefLimits) error {
-	if !names.ValidQName(decl.Name) || !validSimpleTypeID(decl.Type, limits.SimpleTypeCount) {
+	if !names.ValidQName(decl.Name) || !validID(decl.Type, limits.SimpleTypeCount) {
 		return newBuildDefect("attribute declaration references invalid name or type")
 	}
 	return nil

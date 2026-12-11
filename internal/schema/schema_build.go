@@ -105,7 +105,7 @@ func (rt *schemaBuild) simpleTypeFinalMask(id SimpleTypeID) DerivationMask {
 // unavailableSimpleType reports whether id contains an intentionally absent
 // schema subcomponent. ok is false for an id outside the simple type table.
 func (rt *schemaBuild) unavailableSimpleType(id SimpleTypeID) (unavailable, ok bool) {
-	if !validSimpleTypeID(id, len(rt.simpleTypeUnavailable)) {
+	if !validID(id, len(rt.simpleTypeUnavailable)) {
 		return false, false
 	}
 	return rt.simpleTypeUnavailable[id], true
@@ -116,7 +116,7 @@ func (rt *schemaBuild) unavailableSimpleType(id SimpleTypeID) (unavailable, ok b
 // inherits, which the value builder derives again from the base.
 func (rt *schemaBuild) derivedSimpleType(id SimpleTypeID, name QName) (simpleTypeDraft, error) {
 	view, ok := rt.valueBuilder.TypeView(id)
-	if !ok || !validSimpleTypeID(id, len(rt.SimpleTypes)) {
+	if !ok || !validID(id, len(rt.SimpleTypes)) {
 		return simpleTypeDraft{}, xsderrors.InternalInvariant("restriction base has no completed simple type", nil)
 	}
 	decl := rt.SimpleTypes[id]
@@ -155,7 +155,7 @@ func (rt *schemaBuild) attributeUsesAndWildcardForCompilation(id attributeUseSet
 // or a union with a list among its flattened members.
 func (c *compiler) simpleListItemReachesList(id SimpleTypeID) (bool, error) {
 	view, ok := c.rt.valueBuilder.TypeView(id)
-	if !ok || !validSimpleTypeID(id, len(c.rt.SimpleTypes)) {
+	if !ok || !validID(id, len(c.rt.SimpleTypes)) {
 		return false, xsderrors.InternalInvariant("list item or union member has no completed simple type", nil)
 	}
 	return view.Variety == value.List || c.rt.SimpleTypes[id].unionContainsList, nil
@@ -172,7 +172,7 @@ func (c *compiler) registerGlobalElement(q QName, decl elementDecl) (ElementID, 
 }
 
 func (c *compiler) registerGlobalAttribute(q QName, decl attributeDecl) (AttributeID, error) {
-	id, err := nextAttributeID(len(c.rt.Attributes))
+	id, err := nextID[AttributeID](len(c.rt.Attributes), "attribute declaration")
 	if err != nil {
 		return noAttribute, err
 	}
@@ -205,7 +205,7 @@ func (c *compiler) registerGlobalSimpleType(q QName, typ simpleType) (SimpleType
 // source, whose node locates its compile checks. Its local name is interned
 // later, by nameIdentityConstraint.
 func (c *compiler) reserveIdentity(name declaredIdentityName, source *schemaNode) (IdentityConstraintID, error) {
-	id, err := nextIdentityConstraintID(len(c.rt.Identities))
+	id, err := nextID[IdentityConstraintID](len(c.rt.Identities), "identity constraint")
 	if err != nil {
 		return noIdentityConstraint, err
 	}
@@ -239,7 +239,7 @@ func (c *compiler) nameIdentityConstraint(id IdentityConstraintID) error {
 }
 
 func (c *compiler) addElement(decl elementDecl) (ElementID, error) {
-	id, err := nextElementID(len(c.rt.Elements))
+	id, err := nextID[ElementID](len(c.rt.Elements), "element declaration")
 	if err != nil {
 		return NoElement, err
 	}
@@ -254,7 +254,7 @@ func (c *compiler) completeElement(id ElementID, decl elementDecl) {
 }
 
 func (c *compiler) addComplexType(typ complexTypeMetadata) (complexTypeID, error) {
-	id, err := nextComplexTypeID(len(c.rt.ComplexTypes))
+	id, err := nextID[complexTypeID](len(c.rt.ComplexTypes), "complex type")
 	if err != nil {
 		return noComplexType, err
 	}
@@ -272,7 +272,7 @@ func (c *compiler) completeComplexType(id complexTypeID, typ complexTypeMetadata
 // addSimpleType reserves the ID of a simple type and records its declaration;
 // completeSimpleType completes it, except for builtins, which value owns.
 func (c *compiler) addSimpleType(typ simpleType) (SimpleTypeID, error) {
-	id, err := nextSimpleTypeID(len(c.rt.SimpleTypes))
+	id, err := nextID[SimpleTypeID](len(c.rt.SimpleTypes), "simple type")
 	if err != nil {
 		return NoSimpleType, err
 	}
@@ -354,7 +354,7 @@ func (c *compiler) simpleTypeHolders() simpleTypeHolderCounts {
 // them (schemaBuild.droppedSimpleTypes), so dropping changes no diagnostic or
 // limit verdict.
 func (c *compiler) dropSimpleTypesFrom(next SimpleTypeID) error {
-	if next < value.BuiltinTypeCount || !validSimpleTypeID(next, len(c.rt.SimpleTypes)) {
+	if next < value.BuiltinTypeCount || !validID(next, len(c.rt.SimpleTypes)) {
 		return xsderrors.InternalInvariant("dropped simple types start outside the user simple types", nil)
 	}
 	keep := NoSimpleType
@@ -403,7 +403,7 @@ func (c *compiler) simpleTypeHasMissingDependency(draft simpleTypeDraft) bool {
 // These functions return unlocated budget errors; componentScope.leave locates
 // them at the component being compiled.
 func (c *compiler) appendWildcard(wildcard wildcardComponent) (WildcardID, error) {
-	id, err := nextWildcardID(len(c.rt.Wildcards))
+	id, err := nextID[WildcardID](len(c.rt.Wildcards), "wildcard")
 	if err != nil {
 		return NoWildcard, err
 	}
@@ -416,7 +416,7 @@ func (c *compiler) appendWildcard(wildcard wildcardComponent) (WildcardID, error
 }
 
 func (c *compiler) addAttributeUseSet(set attributeUseSet) (attributeUseSetID, error) {
-	id, err := nextAttributeUseSetID(len(c.rt.AttributeUseSets))
+	id, err := nextID[attributeUseSetID](len(c.rt.AttributeUseSets), "attribute use set")
 	if err != nil {
 		return noAttributeUseSet, err
 	}
@@ -446,7 +446,7 @@ func (c *compiler) addBuiltinModel(model contentModelNode) (contentModelID, erro
 }
 
 func (c *compiler) appendModel(model contentModelNode, source *schemaNode, definer complexTypeID) (contentModelID, error) {
-	id, err := nextContentModelID(len(c.rt.Models))
+	id, err := nextID[contentModelID](len(c.rt.Models), "content model")
 	if err != nil {
 		return noContentModel, err
 	}
@@ -527,7 +527,7 @@ func (rt *schemaBuild) ElementName(id ElementID) (QName, bool) {
 
 // ElementRestriction returns compiler-owned particle-restriction metadata.
 func (rt *schemaBuild) ElementRestriction(id ElementID) (particleRestrictionElement, bool) {
-	if !validElementID(id, len(rt.Elements)) {
+	if !validID(id, len(rt.Elements)) {
 		return particleRestrictionElement{}, false
 	}
 	decl := rt.Elements[id]

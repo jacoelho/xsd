@@ -11,7 +11,7 @@ import (
 // so completed list and union types require no repeated descendant walk.
 func checkNotationTypeUse(build *schemaBuild, id SimpleTypeID) error {
 	unavailable, ok := build.unavailableSimpleType(id)
-	if !validSimpleTypeID(id, len(build.SimpleTypes)) || !ok {
+	if !validID(id, len(build.SimpleTypes)) || !ok {
 		return newBuildDefect("NOTATION use references invalid simple type")
 	}
 	if unavailable {

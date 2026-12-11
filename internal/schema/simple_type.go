@@ -43,7 +43,7 @@ type simpleTypeDraft struct {
 
 // simpleTypeByID returns the declaration at id when it is within types.
 func simpleTypeByID(types []simpleType, id SimpleTypeID) (*simpleType, bool) {
-	if !validSimpleTypeID(id, len(types)) {
+	if !validID(id, len(types)) {
 		return nil, false
 	}
 	return &types[id], true

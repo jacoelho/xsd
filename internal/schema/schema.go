@@ -70,7 +70,7 @@ func newComplexTypeReads(types []complexTypeMetadata, publishedModels []contentM
 			continue
 		}
 		set := types[i].Attrs
-		if !validAttributeUseSetID(set, len(sets)) {
+		if !validID(set, len(sets)) {
 			return nil, nil, xsderrors.InternalInvariant("complex type references invalid attribute use set", nil)
 		}
 		if position[set] == noAttributeUseSet {

@@ -95,7 +95,7 @@ func (n *restrictionNormalizer) appendActualMember(members *[]contentParticle, e
 	if err := v.charge(); err != nil {
 		return err
 	}
-	if !validElementID(entry.member, len(v.rt.Elements)) {
+	if !validID(entry.member, len(v.rt.Elements)) {
 		return newBuildDefect("substitution group references missing element")
 	}
 	if err := v.charge(); err != nil {
@@ -371,7 +371,7 @@ func (n *restrictionNormalizer) addGroup(model restrictionModel, occurs occurren
 	if err := n.validator.charge(); err != nil {
 		return contentParticle{}, err
 	}
-	id, err := nextContentModelID(len(n.models.original) + len(n.models.added))
+	id, err := nextID[contentModelID](len(n.models.original)+len(n.models.added), "content model")
 	if err != nil {
 		return contentParticle{}, err
 	}

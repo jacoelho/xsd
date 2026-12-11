@@ -183,7 +183,7 @@ func validateRuntimeGlobals(rt *publicationAudit) error {
 
 func validateGlobalAttributes(rt *publicationAudit) error {
 	for q, id := range rt.build.GlobalAttributes {
-		if !rt.build.Names.ValidQName(q) || !validAttributeID(id, len(rt.build.Attributes)) {
+		if !rt.build.Names.ValidQName(q) || !validID(id, len(rt.build.Attributes)) {
 			return xsderrors.InternalInvariant("global attribute references invalid declaration", nil)
 		}
 		if rt.build.Attributes[id].Name != q {
@@ -195,7 +195,7 @@ func validateGlobalAttributes(rt *publicationAudit) error {
 
 func validateGlobalElements(rt *publicationAudit) error {
 	for q, id := range rt.build.GlobalElements {
-		if !rt.build.Names.ValidQName(q) || !validElementID(id, len(rt.build.Elements)) {
+		if !rt.build.Names.ValidQName(q) || !validID(id, len(rt.build.Elements)) {
 			return xsderrors.InternalInvariant("global element references invalid declaration", nil)
 		}
 		if rt.build.Elements[id].Name != q {
@@ -220,7 +220,7 @@ func validateGlobalTypes(rt *publicationAudit) error {
 
 func validateGlobalIdentities(rt *publicationAudit) error {
 	for q, id := range rt.build.GlobalIdentities {
-		if !rt.build.Names.ValidQName(q) || !validIdentityConstraintID(id, len(rt.build.Identities)) {
+		if !rt.build.Names.ValidQName(q) || !validID(id, len(rt.build.Identities)) {
 			return xsderrors.InternalInvariant("global identity references invalid declaration", nil)
 		}
 		if rt.build.Identities[id].Name != q {
@@ -446,7 +446,7 @@ func validateBuiltinXSIAttributes(rt *publicationAudit) error {
 			return xsderrors.InternalInvariant("intrinsic XSI attribute name is missing", nil)
 		}
 		id, ok := rt.build.GlobalAttributes[q]
-		if !ok || !validAttributeID(id, len(rt.build.Attributes)) {
+		if !ok || !validID(id, len(rt.build.Attributes)) {
 			return xsderrors.InternalInvariant("intrinsic XSI attribute binding is missing", nil)
 		}
 		decl := rt.build.Attributes[id]
@@ -458,7 +458,7 @@ func validateBuiltinXSIAttributes(rt *publicationAudit) error {
 }
 
 func validateBuiltinSchemaLocationType(rt *publicationAudit) error {
-	if !validSimpleTypeID(builtinSchemaLocationTypeID, len(rt.build.SimpleTypes)) {
+	if !validID(builtinSchemaLocationTypeID, len(rt.build.SimpleTypes)) {
 		return xsderrors.InternalInvariant("intrinsic schemaLocation type is missing", nil)
 	}
 	name, ok := rt.build.Names.LookupQName(vocab.XSINamespaceURI, builtinSchemaLocationTypeLocal)
@@ -473,7 +473,7 @@ func validateBuiltinSchemaLocationType(rt *publicationAudit) error {
 
 func validateBuiltinSimpleBinding(rt *publicationAudit, id SimpleTypeID) error {
 	name, ok := value.BuiltinTypeName(id)
-	if !ok || !validSimpleTypeID(id, len(rt.build.SimpleTypes)) {
+	if !ok || !validID(id, len(rt.build.SimpleTypes)) {
 		return xsderrors.InternalInvariant("builtin simple type declaration is missing", nil)
 	}
 	q, ok := rt.build.Names.LookupQName(vocab.XSDNamespaceURI, name)
@@ -506,7 +506,7 @@ func validateBuiltinDeclarations(rt *publicationAudit) error {
 
 func validateBuiltinAnyType(rt *publicationAudit) error {
 	anyType := rt.build.AnyType
-	if !validComplexTypeID(anyType, len(rt.build.ComplexTypes)) {
+	if !validID(anyType, len(rt.build.ComplexTypes)) {
 		return xsderrors.InternalInvariant("builtin anyType references invalid declaration", nil)
 	}
 	q, ok := builtinAnyTypeQName(&rt.build.Names)
@@ -523,8 +523,8 @@ func validateBuiltinAnyType(rt *publicationAudit) error {
 		ct.Base != (TypeID{}) ||
 		ct.ContentKind != contentMixed ||
 		ct.TextType != NoSimpleType ||
-		!validContentModelID(ct.Content, len(rt.build.Models)) ||
-		!validAttributeUseSetID(ct.Attrs, len(rt.build.AttributeUseSets)) {
+		!validID(ct.Content, len(rt.build.Models)) ||
+		!validID(ct.Attrs, len(rt.build.AttributeUseSets)) {
 		return xsderrors.InternalInvariant("builtin anyType shape does not match handle", nil)
 	}
 	return validateBuiltinAnyTypeComponents(rt, ct)
@@ -602,7 +602,7 @@ func validateComplexTypeRecord(build *schemaBuild, id complexTypeID, ct complexT
 }
 
 func validateAttributeUseSetRuntime(rt *publicationAudit, set attributeUseSet) error {
-	if set.Wildcard != NoWildcard && !validWildcardID(set.Wildcard, len(rt.build.Wildcards)) {
+	if set.Wildcard != NoWildcard && !validID(set.Wildcard, len(rt.build.Wildcards)) {
 		return xsderrors.InternalInvariant("attribute use set references invalid wildcard", nil)
 	}
 	if err := validateAttributeUseSetRecord(&rt.build.Names, len(rt.build.SimpleTypes), set); err != nil {

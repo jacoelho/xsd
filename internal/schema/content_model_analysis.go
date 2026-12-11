@@ -33,7 +33,7 @@ func (a *contentModelAnalysis) contentModel(id contentModelID) (contentModelNode
 	if a.models != nil {
 		return a.models.model(id)
 	}
-	if !validContentModelID(id, len(a.rt.Models)) {
+	if !validID(id, len(a.rt.Models)) {
 		return contentModelNode{}, false
 	}
 	return a.rt.Models[id], true

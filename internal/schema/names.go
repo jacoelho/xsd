@@ -158,7 +158,7 @@ func (v nameReadView) namespaceID(ns string) (namespaceID, bool) {
 
 // Namespace returns the URI for id, or "" when id is not valid.
 func (v nameReadView) Namespace(id namespaceID) string {
-	if !validRuntimeID(uint32(id), len(v.namespaces)) {
+	if !validID(id, len(v.namespaces)) {
 		return ""
 	}
 	return v.namespaces[id].name
@@ -238,7 +238,7 @@ func (n *nameTable) validateNamespaceIndex() error {
 		}
 	}
 	for uri, id := range n.nsIndex {
-		if !validRuntimeID(uint32(id), len(n.namespaces)) || n.namespaces[id] != uri {
+		if !validID(id, len(n.namespaces)) || n.namespaces[id] != uri {
 			return newBuildDefect("name table namespace slice does not match namespace index")
 		}
 	}
@@ -253,7 +253,7 @@ func (n *nameTable) validateLocalIndex() error {
 		}
 	}
 	for local, id := range n.localIndex {
-		if !validRuntimeID(uint32(id), len(n.locals)) || n.locals[id] != local {
+		if !validID(id, len(n.locals)) || n.locals[id] != local {
 			return newBuildDefect("name table local slice does not match local index")
 		}
 	}
@@ -282,13 +282,13 @@ func (n *nameTable) validateRequiredNames() error {
 
 // ValidQName reports whether q indexes interned namespace and local names.
 func (n *nameTable) ValidQName(q QName) bool {
-	return validRuntimeID(uint32(q.namespace), len(n.namespaces)) &&
-		validRuntimeID(uint32(q.local), len(n.locals))
+	return validID(q.namespace, len(n.namespaces)) &&
+		validID(q.local, len(n.locals))
 }
 
 // ValidNamespaceID reports whether id indexes an interned namespace URI.
 func (n *nameTable) ValidNamespaceID(id namespaceID) bool {
-	return validRuntimeID(uint32(id), len(n.namespaces))
+	return validID(id, len(n.namespaces))
 }
 
 // LookupNamespace returns the interned namespace ID for uri.
@@ -333,7 +333,7 @@ func (n *nameTable) Namespace(id namespaceID) string {
 
 // Local returns the local name for id, or "" when id is not valid.
 func (n *nameTable) Local(id localNameID) string {
-	if !validRuntimeID(uint32(id), len(n.locals)) {
+	if !validID(id, len(n.locals)) {
 		return ""
 	}
 	return n.locals[id]

@@ -45,7 +45,7 @@ func newDiagnosticNames(build *schemaBuild, published nameReadView) diagnosticNa
 // such as the name of a declared attribute use. A name outside the published
 // name table is an internal invariant.
 func (rt *Schema) DiagnosticName(name QName) (ExpandedName, error) {
-	if !validRuntimeID(uint32(name.local), len(rt.program.DiagnosticNames.locals)) || !validRuntimeID(uint32(name.namespace), len(rt.program.Names.namespaces)) {
+	if !validID(name.local, len(rt.program.DiagnosticNames.locals)) || !validID(name.namespace, len(rt.program.Names.namespaces)) {
 		return ExpandedName{}, xsderrors.InternalInvariant("diagnostic name is not published", nil)
 	}
 	return ExpandedName{Namespace: rt.program.Names.Namespace(name.namespace), Local: rt.program.DiagnosticNames.locals[name.local]}, nil
@@ -54,7 +54,7 @@ func (rt *Schema) DiagnosticName(name QName) (ExpandedName, error) {
 // DiagnosticElementName returns the expanded name of the published element
 // declaration id on failure.
 func (rt *Schema) DiagnosticElementName(id ElementID) (ExpandedName, error) {
-	if !validElementID(id, len(rt.program.Elements.names)) {
+	if !validID(id, len(rt.program.Elements.names)) {
 		return ExpandedName{}, xsderrors.InternalInvariant("diagnostic element declaration is not published", nil)
 	}
 	return rt.DiagnosticName(rt.program.Elements.name(id))
@@ -63,7 +63,7 @@ func (rt *Schema) DiagnosticElementName(id ElementID) (ExpandedName, error) {
 // DiagnosticIdentityName returns the expanded name of the identity
 // constraint id on failure.
 func (rt *Schema) DiagnosticIdentityName(id IdentityConstraintID) (ExpandedName, error) {
-	if !validIdentityConstraintID(id, len(rt.program.DiagnosticNames.identities)) {
+	if !validID(id, len(rt.program.DiagnosticNames.identities)) {
 		return ExpandedName{}, xsderrors.InternalInvariant("diagnostic identity constraint is not published", nil)
 	}
 	return rt.DiagnosticName(rt.program.DiagnosticNames.identities[id])
@@ -95,10 +95,10 @@ func (rt *Schema) DiagnosticTypeName(id TypeID) (TypeDiagnosticName, error) {
 
 func (rt *Schema) typeDiagnosticQName(id TypeID) (QName, error) {
 	names := &rt.program.DiagnosticNames
-	if simple, ok := id.simpleID(); ok && validSimpleTypeID(simple, len(names.simpleTypes)) {
+	if simple, ok := id.simpleID(); ok && validID(simple, len(names.simpleTypes)) {
 		return names.simpleTypes[simple], nil
 	}
-	if complexID, ok := id.complexID(); ok && validComplexTypeID(complexID, len(names.complexTypes)) {
+	if complexID, ok := id.complexID(); ok && validID(complexID, len(names.complexTypes)) {
 		return names.complexTypes[complexID], nil
 	}
 	return QName{}, xsderrors.InternalInvariant("diagnostic type is not published", nil)
@@ -231,7 +231,7 @@ const (
 // At most 256 edges, all terms, and raw substitution entries are inspected.
 // A state or metadata the published schema excludes is an internal invariant.
 func (rt *Schema) ExpectedContent(state ContentState, scratch *ContentScratch, purpose ContentExpectationPurpose) (ContentExpectations, error) {
-	if !state.hasModel() || !validContentModelID(state.model, len(rt.program.CompiledModels)) {
+	if !state.hasModel() || !validID(state.model, len(rt.program.CompiledModels)) {
 		return ContentExpectations{}, errInvalidContentExpectation()
 	}
 	if purpose != ExpectedNextChild && purpose != MissingRequiredContent {
@@ -355,7 +355,7 @@ func (p *contentExpectationProjection) particle(particle compiledParticleRead) e
 	case particleElement:
 		return p.element(ElementID(particle.Element))
 	case particleWildcard:
-		if !validWildcardID(particle.Wildcard, len(p.schema.program.Wildcards)) || !validWildcardID(particle.Wildcard, len(p.schema.program.DiagnosticNames.wildcards)) {
+		if !validID(particle.Wildcard, len(p.schema.program.Wildcards)) || !validID(particle.Wildcard, len(p.schema.program.DiagnosticNames.wildcards)) {
 			return xsderrors.InternalInvariant("content expectation wildcard is not published", nil)
 		}
 		p.add(ContentExpectation{IsWildcard: true, wildcard: p.schema.program.DiagnosticNames.wildcards[particle.Wildcard]})
@@ -367,7 +367,7 @@ func (p *contentExpectationProjection) particle(particle compiledParticleRead) e
 }
 
 func (p *contentExpectationProjection) element(id ElementID) error {
-	if !validElementID(id, len(p.schema.program.Elements.names)) {
+	if !validID(id, len(p.schema.program.Elements.names)) {
 		return xsderrors.InternalInvariant("content expectation element declaration is not published", nil)
 	}
 	if !p.schema.program.Elements.start(id).Abstract {

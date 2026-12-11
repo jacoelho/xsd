@@ -105,7 +105,7 @@ func chargedParticles(work contentModelWork, model contentModelNode) ([]contentP
 // returns the stored model: admitted models are immutable, the Particles slice
 // is shared and has no spare capacity, and callers must not write its elements.
 func contentModelByID(models []contentModelNode, id contentModelID) (contentModelNode, bool) {
-	if !validContentModelID(id, len(models)) {
+	if !validID(id, len(models)) {
 		return contentModelNode{}, false
 	}
 	return models[id], true
@@ -179,15 +179,15 @@ func validateAllContentModelShape(model contentModelNode) error {
 func validateParticleRuntimeReference(particle contentParticle, limits contentModelRefLimits, modelCount int) error {
 	switch particle.Kind {
 	case particleElement:
-		if !validElementID(particle.Element, limits.ElementCount) {
+		if !validID(particle.Element, limits.ElementCount) {
 			return newBuildDefect("particle references invalid element")
 		}
 	case particleModel:
-		if !validContentModelID(particle.Model, modelCount) {
+		if !validID(particle.Model, modelCount) {
 			return newBuildDefect("particle references invalid content model")
 		}
 	case particleWildcard:
-		if !validWildcardID(particle.Wildcard, limits.WildcardCount) {
+		if !validID(particle.Wildcard, limits.WildcardCount) {
 			return newBuildDefect("particle references invalid wildcard")
 		}
 	default:

@@ -73,7 +73,7 @@ func (s *substitutionCompilation) linkAffiliation(memberQName QName) error {
 		return nil
 	}
 	member, ok := s.compiler.rt.GlobalElements[memberQName]
-	if !ok || !validElementID(member, len(s.elements)) {
+	if !ok || !validID(member, len(s.elements)) {
 		return xsderrors.InternalInvariant("substitution member was not compiled", nil)
 	}
 	s.inheritsType[member] = elementTypeDefinitionOf(raw.sourceNode(), source).absent()
@@ -85,7 +85,7 @@ func (s *substitutionCompilation) linkAffiliation(memberQName QName) error {
 	if !ok {
 		return nil
 	}
-	if !validElementID(head, len(s.elements)) {
+	if !validID(head, len(s.elements)) {
 		return xsderrors.InternalInvariant("substitution head was not compiled", nil)
 	}
 	s.elements[member].SubstitutionGroupAffiliation = head
@@ -156,7 +156,7 @@ func (s *substitutionCompilation) finalizeElementConstraints() error {
 }
 
 func (s *substitutionCompilation) finalizeElementConstraint(pending pendingElementConstraint) error {
-	if !validElementID(pending.element, len(s.elements)) {
+	if !validID(pending.element, len(s.elements)) {
 		return xsderrors.InternalInvariant("pending element constraint references invalid element", nil)
 	}
 	decl := s.elements[pending.element]
@@ -176,7 +176,7 @@ func (c *compiler) substitutionTableError(err error, elements []elementDecl) err
 		return xsderrors.New(xsderrors.CodeSchemaLimit, "substitution-group closure exceeds "+optionMaxSubstitutionClosureEntries+" ("+strconv.Itoa(limitErr.Limit)+")", nil)
 	}
 	if membership, ok := errors.AsType[substitutionMembershipError](err); ok &&
-		validElementID(membership.Member, len(elements)) && validElementID(membership.Head, len(elements)) {
+		validID(membership.Member, len(elements)) && validID(membership.Head, len(elements)) {
 		return c.substitutionMembershipError(membership, elements[membership.Member], elements[membership.Head])
 	}
 	if _, ok := errors.AsType[*xsderrors.Error](err); ok {
@@ -208,12 +208,12 @@ func (c *compiler) substitutionMembershipError(membership substitutionMembership
 func substitutionCycleElement(start ElementID, elements []elementDecl) (ElementID, error) {
 	current := start
 	for range elements {
-		if !validElementID(current, len(elements)) {
+		if !validID(current, len(elements)) {
 			return NoElement, xsderrors.InternalInvariant("substitution cycle references invalid element", nil)
 		}
 		current = elements[current].SubstitutionGroupAffiliation
 	}
-	if !validElementID(current, len(elements)) {
+	if !validID(current, len(elements)) {
 		return NoElement, xsderrors.InternalInvariant("substitution residual does not lead to a cycle", nil)
 	}
 	return current, nil

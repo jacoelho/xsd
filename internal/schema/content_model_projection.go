@@ -196,7 +196,7 @@ func validatePublishedParticle(particle compiledParticleRead, count int) error {
 	case particleWildcard:
 		return nil
 	case particleElement:
-		if !validElementID(ElementID(particle.Element), count) {
+		if !validID(ElementID(particle.Element), count) {
 			return xsderrors.InternalInvariant("published content model references an invalid element declaration", nil)
 		}
 		return nil

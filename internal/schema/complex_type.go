@@ -82,7 +82,7 @@ type complexTypeMetadata struct {
 
 // complexTypeByID resolves a complex type ID against a complex-type table.
 func complexTypeByID(types []complexTypeMetadata, id complexTypeID) (*complexTypeMetadata, bool) {
-	if !validComplexTypeID(id, len(types)) {
+	if !validID(id, len(types)) {
 		return nil, false
 	}
 	return &types[id], true
@@ -138,10 +138,10 @@ func validateComplexTypeReferences(id complexTypeID, ct complexTypeMetadata, mod
 	} else if !validTypeID(ct.Base, limits.SimpleTypeCount, limits.ComplexTypeCount) {
 		return newBuildDefect("complex type references invalid base")
 	}
-	if !validContentModelID(ct.Content, len(models)) {
+	if !validID(ct.Content, len(models)) {
 		return newBuildDefect("complex type references invalid content model")
 	}
-	if !validAttributeUseSetID(ct.Attrs, limits.AttributeUseSetCount) {
+	if !validID(ct.Attrs, limits.AttributeUseSetCount) {
 		return newBuildDefect("complex type references invalid attribute use set")
 	}
 	return nil
@@ -164,7 +164,7 @@ func validateComplexTypeContent(ct complexTypeMetadata, models []contentModelNod
 }
 
 func validateSimpleComplexTypeContent(ct complexTypeMetadata, models []contentModelNode, simpleTypeCount int) error {
-	if !validSimpleTypeID(ct.TextType, simpleTypeCount) {
+	if !validID(ct.TextType, simpleTypeCount) {
 		return newBuildDefect("complex type references invalid text type")
 	}
 	if models[ct.Content].Kind != modelEmpty {
@@ -177,7 +177,7 @@ func validateSimpleComplexTypeContent(ct complexTypeMetadata, models []contentMo
 // whose base must be a complex type.
 func complexTypeDerivationBaseID(base TypeID, complexTypeCount int) (complexTypeID, error) {
 	baseID, ok := base.complexID()
-	if !ok || !validComplexTypeID(baseID, complexTypeCount) {
+	if !ok || !validID(baseID, complexTypeCount) {
 		return noComplexType, newBuildDefect("complex type derivation references non-complex base")
 	}
 	return baseID, nil

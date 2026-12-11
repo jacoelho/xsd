@@ -181,7 +181,7 @@ func appendUnionMembers(lists unionMemberLists, id SimpleTypeID, count int, simp
 		return nil, err
 	}
 	for _, member := range members {
-		if !validSimpleTypeID(member, count) {
+		if !validID(member, count) {
 			return nil, errSimpleDerivationTypeInvalid
 		}
 		nested, err := simpleType(member)

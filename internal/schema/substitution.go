@@ -346,7 +346,7 @@ func (t substitutionTable) HasMembers(head ElementID) bool {
 // span returns head's span, which lies within the entries: publication
 // audits every span (validNameOrder), and a compiled table is built in bounds.
 func (t substitutionTable) span(head ElementID) (substitutionSpan, bool) {
-	if !validElementID(head, len(t.spans)) {
+	if !validID(head, len(t.spans)) {
 		return substitutionSpan{}, false
 	}
 	return t.spans[head], true
@@ -476,7 +476,7 @@ func validateSubstitutionAffiliation(
 	if !ok || globalMember != memberID {
 		return NoElement, newBuildDefect("substitution member is not a global element")
 	}
-	if !validElementID(member.SubstitutionGroupAffiliation, len(elements)) {
+	if !validID(member.SubstitutionGroupAffiliation, len(elements)) {
 		return NoElement, newBuildDefect("element declaration references invalid substitution head")
 	}
 	head := elements[member.SubstitutionGroupAffiliation]

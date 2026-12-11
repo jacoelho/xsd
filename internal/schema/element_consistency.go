@@ -117,7 +117,7 @@ func (c *elementDeclarationConsistencyChecker) collectModel(
 	if err := c.work(1); err != nil {
 		return nil, err
 	}
-	if !validContentModelID(id, len(c.models)) {
+	if !validID(id, len(c.models)) {
 		return nil, xsderrors.InternalInvariant("element declaration consistency check references missing content model", nil)
 	}
 	collected := &c.models[id]
@@ -196,7 +196,7 @@ func (c *elementDeclarationConsistencyChecker) countParticles(particles []conten
 // nestedModel returns the collection state of the model a model particle
 // names, and nil for any other particle and for a name collectModel rejects.
 func (c *elementDeclarationConsistencyChecker) nestedModel(p contentParticle) *collectedContentModel {
-	if p.Kind != particleModel || !validContentModelID(p.Model, len(c.models)) {
+	if p.Kind != particleModel || !validID(p.Model, len(c.models)) {
 		return nil
 	}
 	return &c.models[p.Model]

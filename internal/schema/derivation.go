@@ -118,7 +118,7 @@ func newTypeDerivationRead(
 	simpleType simpleDerivationOf,
 	complexTypes []complexTypeMetadata,
 ) (typeDerivationRead, error) {
-	if !validComplexTypeID(anyType, len(complexTypes)) {
+	if !validID(anyType, len(complexTypes)) {
 		return typeDerivationRead{}, errDerivationAnyTypeInvalid
 	}
 	index := &typeDerivationIndex{anyType: anyType}
@@ -173,7 +173,7 @@ func simpleDerivationParents(count int, simpleType simpleDerivationOf) ([]int, e
 		if typ.Base == NoSimpleType {
 			continue
 		}
-		if !validSimpleTypeID(typ.Base, count) {
+		if !validID(typ.Base, count) {
 			return nil, errSimpleDerivationBaseInvalid
 		}
 		parents[i] = int(typ.Base)
@@ -187,13 +187,13 @@ func complexDerivationParents(simpleCount int, complexTypes []complexTypeMetadat
 		parents[i] = -1
 		base, ok := complexTypes[i].Base.complexID()
 		if ok {
-			if !validComplexTypeID(base, len(complexTypes)) {
+			if !validID(base, len(complexTypes)) {
 				return nil, errComplexDerivationBaseInvalid
 			}
 			parents[i] = int(base)
 			continue
 		}
-		if base, ok := complexTypes[i].Base.simpleID(); ok && !validSimpleTypeID(base, simpleCount) {
+		if base, ok := complexTypes[i].Base.simpleID(); ok && !validID(base, simpleCount) {
 			return nil, errComplexDerivationSimpleInvalid
 		}
 	}
@@ -1019,7 +1019,7 @@ func complexTypeDerivationMask(
 	derived, base complexTypeID,
 	work func(int) error,
 ) (DerivationMask, bool, error) {
-	if !validComplexTypeID(base, len(rt.ComplexTypes)) {
+	if !validID(base, len(rt.ComplexTypes)) {
 		return 0, false, xsderrors.InternalInvariant("complex type derivation references invalid base", nil)
 	}
 	var mask DerivationMask

@@ -215,7 +215,7 @@ func TestZeroCountInlineTypeCreatingTheMissingTypeKeepsOnlyThePlaceholder(t *tes
 	}
 	g := build.Attributes[build.GlobalAttributes[mustBuildQName(t, build, "g")]].Type
 	item := buildListItem(t, build, g)
-	if !validSimpleTypeID(item, len(build.SimpleTypes)) || !build.SimpleTypes[item].Missing {
+	if !validID(item, len(build.SimpleTypes)) || !build.SimpleTypes[item].Missing {
 		t.Fatalf("g's list item = %d of %d simple types, want the missing-type placeholder", item, len(build.SimpleTypes))
 	}
 	rt, err := publishSchema(build, unlimitedContentModelWork)

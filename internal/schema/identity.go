@@ -155,7 +155,7 @@ func validateKeyrefReference(identities []identityConstraintSpec, ic identityCon
 // checkKeyrefReference checks the reference of the keyref ic, one of
 // identities: it refers to a key or unique constraint with as many fields.
 func checkKeyrefReference(identities []identityConstraintSpec, ic identityConstraintSpec) error {
-	if !validIdentityConstraintID(ic.Refer, len(identities)) {
+	if !validID(ic.Refer, len(identities)) {
 		return newBuildDefect("keyref references missing identity constraint")
 	}
 	ref := identities[ic.Refer]

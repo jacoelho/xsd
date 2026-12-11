@@ -96,7 +96,7 @@ func validateCompiledContent(build *schemaBuild) error {
 		return xsderrors.InternalInvariant("schema compiled content-model table does not match its sources", nil)
 	}
 	for i, id := range content.Sources {
-		if !validContentModelID(id, len(build.Models)) || (i > 0 && content.Sources[i-1] >= id) {
+		if !validID(id, len(build.Models)) || (i > 0 && content.Sources[i-1] >= id) {
 			return xsderrors.InternalInvariant("schema compiled content-model sources are not ascending source models", nil)
 		}
 	}

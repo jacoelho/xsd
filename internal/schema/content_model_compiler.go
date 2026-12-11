@@ -460,7 +460,7 @@ func (c *contentModelCompiler) executionSingleton(p contentParticle) (contentPar
 	if err := c.work.spend(1); err != nil {
 		return contentParticle{}, false, err
 	}
-	if !validContentModelID(p.Model, len(c.rt.Models)) {
+	if !validID(p.Model, len(c.rt.Models)) {
 		return contentParticle{}, false, xsderrors.InternalInvariant("execution particle references missing content model", nil)
 	}
 	child, ok := flattenedSingleParticle(c.rt.Models[p.Model])

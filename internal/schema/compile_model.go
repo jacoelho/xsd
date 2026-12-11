@@ -584,7 +584,7 @@ func (r *modelReach) ids() []reachedModel {
 // reach records id, reported against its definer or, for a model no type
 // definition created, against reachedFrom.
 func (r *modelReach) reach(id contentModelID, reachedFrom complexTypeID) error {
-	if !validContentModelID(id, len(r.reached)) {
+	if !validID(id, len(r.reached)) {
 		return xsderrors.InternalInvariant("content model reachability references missing content model", nil)
 	}
 	if !r.reached[id] {

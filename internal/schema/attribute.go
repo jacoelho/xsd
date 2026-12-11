@@ -129,7 +129,7 @@ func newAttributeUseSetRead(names *nameTable, set *attributeUseSet, values *valu
 	for j := range set.Uses {
 		uses[j] = newAttributeUseRead(names, set.Uses[j], constraints)
 		input, ok := values.InputRequirements(set.Uses[j].Type)
-		if !ok || !validSimpleTypeID(set.Uses[j].Type, len(unavailable)) {
+		if !ok || !validID(set.Uses[j].Type, len(unavailable)) {
 			return AttributeUseSetRead{}, xsderrors.InternalInvariant("attribute use input metadata is invalid", nil)
 		}
 		uses[j].facts = newAttributeTypeFacts(input, unavailable[set.Uses[j].Type])
@@ -535,7 +535,7 @@ func validateAttributeUseRuntime(
 	i int,
 	use attributeUse,
 ) error {
-	if !names.ValidQName(use.Name) || !validSimpleTypeID(use.Type, simpleTypeCount) {
+	if !names.ValidQName(use.Name) || !validID(use.Type, simpleTypeCount) {
 		return newBuildDefect("attribute use references invalid name or type")
 	}
 	slot, ok := newUint32Index(i)
