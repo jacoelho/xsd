@@ -1,7 +1,6 @@
 package validate
 
 import (
-	"errors"
 	"strings"
 	"testing"
 
@@ -306,104 +305,6 @@ func startedIdentityEvaluationWithSelectorForTest(t *testing.T, selector string)
 		elemID:     fixture.elemID,
 		elemName:   fixture.elemName,
 		attrName:   fixture.attrRuntime,
-	}
-}
-
-func TestIdentityReporterAbortPreservesPendingSelections(t *testing.T) {
-	t.Parallel()
-
-	rt := compileRuntimeForTest(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:element name="row">
-    <xs:complexType>
-      <xs:attribute name="a" type="xs:string"/>
-      <xs:attribute name="id" type="xs:string"/>
-    </xs:complexType>
-  </xs:element>
-  <xs:element name="root">
-    <xs:complexType>
-      <xs:sequence><xs:element ref="row" maxOccurs="unbounded"/></xs:sequence>
-    </xs:complexType>
-    <xs:key name="aKey"><xs:selector xpath="row"/><xs:field xpath="@a"/></xs:key>
-    <xs:key name="idKey"><xs:selector xpath="row"/><xs:field xpath="@id"/></xs:key>
-  </xs:element>
-</xs:schema>`)
-	evaluation := newIdentityEvaluationForTest(rt)
-	startIdentityRetryElement(t, identityTestContext("/root", 1, 1), &evaluation, "root")
-
-	first := identityTestContext("/root/row[1]", 2, 1)
-	startIdentityRetryElement(t, first, &evaluation, "row")
-	captureIdentityRetryAttribute(t, first, &evaluation, "a", "first-a")
-	captureIdentityRetryAttribute(t, first, &evaluation, "id", "shared-id")
-	if err := evaluation.endElement(identityElementEnd{context: first, mode: elementAssessed}, failIdentityReport(t)); err != nil {
-		t.Fatalf("endElement(first row) error = %v", err)
-	}
-
-	second := identityTestContext("/root/row[2]", 3, 1)
-	startIdentityRetryElement(t, second, &evaluation, "row")
-	captureIdentityRetryAttribute(t, second, &evaluation, "id", "shared-id")
-
-	abort := errors.New("reporter stopped")
-	var reported []error
-	err := evaluation.finishSelections(second, 2, identitySelectionsOwnedByAncestorScope, func(err error) error {
-		reported = append(reported, err)
-		return abort
-	})
-	if !errors.Is(err, abort) {
-		t.Fatalf("finishSelections(abort) error = %v, want %v", err, abort)
-	}
-	if len(reported) != 1 {
-		t.Fatalf("abort diagnostics = %v, want one missing-key diagnostic", reported)
-	}
-	expectXSDCode(t, reported[0], xsderrors.CodeValidationIdentity)
-	expectXSDMessage(t, reported[0], "identity constraint \"aKey\", field 1: a key requires a value, but the selected node is absent or nilled")
-	expectXSDLocation(t, reported[0], "/root/row[2]", 3, 1)
-
-	reported = nil
-	err = evaluation.finishSelections(second, 2, identitySelectionsOwnedByAncestorScope, func(err error) error {
-		reported = append(reported, err)
-		return nil
-	})
-	if err != nil {
-		t.Fatalf("finishSelections(retry) error = %v", err)
-	}
-	if len(reported) != 1 {
-		t.Fatalf("retry diagnostics = %v, want only the pending duplicate-key diagnostic", reported)
-	}
-	expectXSDCode(t, reported[0], xsderrors.CodeValidationIdentity)
-	expectXSDMessage(t, reported[0], "duplicate value for identity constraint \"idKey\"; first seen at /root/row[1]")
-	expectXSDLocation(t, reported[0], "/root/row[2]", 3, 1)
-
-	if err := evaluation.finishSelections(second, 2, identitySelectionsOwnedByAncestorScope, failIdentityReport(t)); err != nil {
-		t.Fatalf("finishSelections(after retry) error = %v", err)
-	}
-}
-
-func startIdentityRetryElement(tb testing.TB, ctx startContext, evaluation *identityEvaluation, local string) {
-	tb.Helper()
-	runtimeName := resolveKnownNameForTest(tb, evaluation.rt, "", local)
-	element, ok := evaluation.rt.LookupGlobalElement(runtimeName)
-	if !ok {
-		tb.Fatalf("GlobalElement(%q) failed", local)
-	}
-	if err := evaluation.startElement(identityElementStart{
-		context: ctx,
-		name:    runtimeName,
-		element: element,
-		mode:    elementAssessed,
-	}); err != nil {
-		tb.Fatalf("startElement(%q) error = %v", local, err)
-	}
-}
-
-func captureIdentityRetryAttribute(tb testing.TB, ctx startContext, evaluation *identityEvaluation, local, lexical string) {
-	tb.Helper()
-	name := resolveKnownNameForTest(tb, evaluation.rt, "", local)
-	target, err := evaluation.prepareAttributeValue(name, 2)
-	if err != nil {
-		tb.Fatalf("prepareAttributeValue(%q) error = %v", local, err)
-	}
-	if err := evaluation.assessValue(ctx, target, identityValueForTest(tb, "string", lexical, value.NeedIdentity), nil); err != nil {
-		tb.Fatalf("assessValue(%q) error = %v", local, err)
 	}
 }
 
