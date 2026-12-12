@@ -36,8 +36,8 @@ type namespaceTable struct {
 	exceeded  bool
 }
 
-// namespaceEntryBytes is the fixed charge of one namespace name: its two
-// string headers and its index entry.
+// namespaceEntryBytes is the fixed charge of one namespace name: its
+// string header and its index entry.
 const namespaceEntryBytes = uint64(64)
 
 // begin starts an admission that may charge available bytes of storage.

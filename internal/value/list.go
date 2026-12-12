@@ -188,7 +188,7 @@ func (b *listValueBuilder) separateCanonical() {
 // appendNameKey appends the key of a QName or NOTATION item, or drops the
 // list's key when no enumeration literal has the item's namespace: the list
 // then equals no literal. An item in the namespace of the item before it
-// costs no lookup, which would read the namespace name.
+// repeats no lookup.
 func (b *listValueBuilder) appendNameKey(atom *atomicValue) {
 	kind, name := atom.kind, &atom.expandedName
 	var number uint32

@@ -202,7 +202,7 @@ func (g *enumerationGroup) containsTextValue(value *parsedValue) bool {
 
 // holdsKey reports whether key is that of a literal of g. The conversions in
 // place copy nothing.
-func holdsKey[T string | []byte](g *enumerationGroup, key T) bool {
+func holdsKey[T byteText](g *enumerationGroup, key T) bool {
 	if g.index != nil {
 		_, ok := g.index[string(key)]
 		return ok
