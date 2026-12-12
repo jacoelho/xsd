@@ -147,7 +147,7 @@ func (b *dfaBuilder) appendRootEndFollows(last []dfaEntry) error {
 	if len(last) == 0 {
 		return nil
 	}
-	end, err := b.follow.rootEndSet()
+	end, err := b.follow.addSet([]int{dfaEndPos})
 	if err != nil {
 		return err
 	}

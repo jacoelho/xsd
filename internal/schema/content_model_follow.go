@@ -31,7 +31,6 @@ type followTable struct {
 	classOf   []cachedID
 	entries   []dfaStateEntry
 	key       []byte
-	endSet    cachedID
 }
 
 // followSegment stands for one entry per position of set, each carrying the
@@ -97,17 +96,6 @@ func (t *followTable) addSet(positions []int) (uint32, error) {
 	}
 	t.sets = appendDoubling(t.sets, followSet{positions: positions})
 	return id, nil
-}
-
-func (t *followTable) rootEndSet() (uint32, error) {
-	if !t.endSet.known {
-		id, err := t.addSet([]int{dfaEndPos})
-		if err != nil {
-			return 0, err
-		}
-		t.endSet = cachedID{id: id, known: true}
-	}
-	return t.endSet.id, nil
 }
 
 func followTableID(n int) (uint32, error) {
