@@ -121,8 +121,7 @@ type Attr struct {
 
 // Symbols returns the namespace and local symbols of a, an attribute of the
 // admitted element, zero where the reader holds no symbol. The reader holds
-// no namespace symbol for an attribute in the xml namespace or for a
-// namespace declaration.
+// no namespace symbol for a namespace declaration.
 func (a *Attr) Symbols() (namespace, local uint32) {
 	return a.namespaceSymbol, a.localSymbol
 }

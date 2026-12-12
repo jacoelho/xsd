@@ -1319,28 +1319,27 @@ instance validation, and formatting share one `Reader` contract:
   (`Reader.StartNamespaceDeclaration`).
 - A consumer can attach `NameSymbols` to a reader (`Reader.SetNameSymbols`).
   The reader then asks for a symbol once for each name spelling its cache
-  owns and once for each namespace binding, keeps it beside the spelling or
-  the binding, and returns the symbols of the admitted element
-  (`Reader.StartSymbols`) and of each of its attributes
-  (`Attr.Symbols`), so the consumer resolves a repeated name without
-  looking it up. Symbols are opaque to the reader, which knows no schema. A
-  zero symbol means the reader holds none: nothing is attached, its cache
-  does not own the local spelling, the element or attribute is in the xml
-  namespace, the attribute is a namespace declaration, or no start is
-  admitted (`Reader.StartSymbols` answers while `Reader.StartLocation`
-  does). An attribute carries its local symbol from the read of its name and
-  its namespace symbol from admission, which resolves its prefix: the symbol
-  of the binding, or that of no namespace for an unprefixed name, whatever
-  default namespace is in scope. So `Attr.Symbols` looks nothing up
-  and is meaningful only for an attribute of the admitted element, and the
-  consumer resolves an attribute in a namespace without reading the
-  namespace name. The
-  consumer resolves a name without symbols itself. Attaching stops an
-  active input and drops the cached spellings, so no cached spelling or
-  live binding predates the symbols. Only validation sessions attach
-  symbols; schema parsing, `CheckXMLWellFormed`, and formatting read
-  without them and pay for the shared name path. Against the tree without
-  symbols, `BenchmarkLargePaymentsValidation` is 6.2% faster and
+  owns, once for each namespace binding, and once each for no namespace and
+  the xml namespace, keeps it beside the spelling or the binding, and
+  returns the symbols of the admitted element (`Reader.StartSymbols`) and of
+  each of its attributes (`Attr.Symbols`), so the consumer resolves a
+  repeated name without looking it up. Symbols are opaque to the reader,
+  which knows no schema. A zero symbol means the reader holds none: nothing
+  is attached, its cache does not own the local spelling, the attribute is a
+  namespace declaration, or no start is admitted (`Reader.StartSymbols`
+  answers while `Reader.StartLocation` does). An attribute carries its local
+  symbol from the read of its name and its namespace symbol from admission,
+  which resolves its prefix: the symbol of the binding, or that of no
+  namespace for an unprefixed name, whatever default namespace is in scope.
+  So `Attr.Symbols` looks nothing up and is meaningful only for an attribute
+  of the admitted element, and the consumer resolves an attribute in a
+  namespace without reading the namespace name. The consumer resolves a name
+  without symbols itself. Attaching stops an active input and drops the
+  cached spellings, so no cached spelling or live binding predates the
+  symbols. Only validation sessions attach symbols; schema parsing,
+  `CheckXMLWellFormed`, and formatting read without them and pay for the
+  shared name path. Against the tree without symbols,
+  `BenchmarkLargePaymentsValidation` is 6.2% faster and
   `BenchmarkLargeStreamingValidation` 5.4%, with compiles and allocations
   unchanged. A reader with nothing attached reads names 1.5 to 2.7% slower
   on seven of the ten `BenchmarkParserNameVocabulary` and
@@ -1350,9 +1349,9 @@ instance validation, and formatting share one `Reader` contract:
   `BenchmarkSessionValidateChangedTypeConstraint` and
   `BenchmarkSessionValidateChangedTypeQualifiedConstraint` rows, five of
   them resolved from noise, and a first session by 1.1 and 1.2% on two of
-  the five `BenchmarkIdentityDispatchFirstUse` rows, neither resolved
-  from noise. A reader whose cache owns its 512 spellings retains about
-  8 KiB more with symbols attached.
+  the five `BenchmarkIdentityDispatchFirstUse` rows, neither resolved from
+  noise. A reader whose cache owns its 512 spellings retains about 8 KiB
+  more with symbols attached.
 - A namespace binding is readable only while its element is open
   (`Reader.Lookup`), in time independent of the number of declarations in
   scope; the reader keeps no binding of a closed element. A consumer that
