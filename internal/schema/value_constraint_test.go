@@ -63,11 +63,11 @@ func TestValueConstraintRecordProjections(t *testing.T) {
 		Value:   v,
 	}
 
-	read, ok := newValueConstraintReadFromConstraint(vc)
+	read, ok := newValueConstraintRead(vc)
 	if !ok || read.ApplicationText() != "p:item" || read.DiagnosticText() != "{urn:test}item" || !read.Value().Equal(v) {
 		t.Fatalf("NewValueConstraintReadFromConstraint() = %+v, %v; want projected value", read, ok)
 	}
-	if read, ok := newValueConstraintReadFromConstraint(nil); ok || read != (ValueConstraintRead{}) {
+	if read, ok := newValueConstraintRead(nil); ok || read != (ValueConstraintRead{}) {
 		t.Fatalf("NewValueConstraintReadFromConstraint(nil) = %+v, %v; want zero, false", read, ok)
 	}
 }
@@ -76,7 +76,7 @@ func TestValueConstraintRead(t *testing.T) {
 	t.Parallel()
 
 	v := testBuiltinValue(t, value.BuiltinDecimal, "1")
-	vc, ok := newValueConstraintReadFromConstraint(&valueConstraint{Lexical: "01", Value: v})
+	vc, ok := newValueConstraintRead(&valueConstraint{Lexical: "01", Value: v})
 	if !ok || vc.ApplicationText() != "1.0" {
 		t.Fatalf("ApplicationText() = %q, present %v; want 1.0, true", vc.ApplicationText(), ok)
 	}

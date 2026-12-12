@@ -218,7 +218,7 @@ func (c *compiler) resolveModelGroupRef(ctx *schemaSetDocument, n *schemaNode, r
 	if !ok {
 		return modelGroupRefSource{}, withSchemaCompileLocation(n, schemaComponentMissingError(schemaComponentModelGroup, c.rt.Names.Format(q)))
 	}
-	modelNode, err := topLevelGroupModel(raw.sourceNode())
+	modelNode, err := topLevelGroupModel(raw.node)
 	if err != nil {
 		return modelGroupRefSource{}, err
 	}
@@ -313,7 +313,7 @@ func (c *compiler) appendNestedModelChild(ctx *schemaSetDocument, m *contentMode
 // constraint and no recursion edge is invented, and the models it creates
 // belong to no complex type.
 func (c *compiler) compileDeferredModelChildren(source schemaComponent) error {
-	for _, child := range source.sourceNode().children {
+	for _, child := range source.node.children {
 		var err error
 		switch child.local {
 		case vocab.XSDElemAnnotation:

@@ -197,5 +197,6 @@ func (l *literalNames) notation(name value.ExpandedName) bool {
 	if name.Namespace != "" {
 		namespace = namespaceOfSymbol(name.NamespaceID)
 	}
-	return l.build.notationDeclared(QName{namespace: namespace, local: local})
+	_, declared := l.build.Notations[QName{namespace: namespace, local: local}]
+	return declared
 }

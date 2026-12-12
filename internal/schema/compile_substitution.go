@@ -50,7 +50,7 @@ func newSubstitutionCompilation(c *compiler) substitutionCompilation {
 		compiler: c, elements: elements,
 		members:  make([][]ElementID, len(elements)),
 		indegree: make([]uint8, len(elements)), inheritsType: make([]bool, len(elements)),
-		elementNames: sortedBuildQNames(&c.rt, c.elementComponents),
+		elementNames: sortedQNames(c.elementComponents, &c.rt.Names),
 	}
 }
 
@@ -65,7 +65,7 @@ func (s *substitutionCompilation) linkAffiliations() error {
 
 func (s *substitutionCompilation) linkAffiliation(memberQName QName) error {
 	raw := s.compiler.elementComponents[memberQName]
-	source, err := requiredSemanticSource[*schemaElementSource](raw.sourceNode())
+	source, err := requiredSemanticSource[*schemaElementSource](raw.node)
 	if err != nil {
 		return err
 	}
@@ -76,8 +76,8 @@ func (s *substitutionCompilation) linkAffiliation(memberQName QName) error {
 	if !ok || !validID(member, len(s.elements)) {
 		return xsderrors.InternalInvariant("substitution member was not compiled", nil)
 	}
-	s.inheritsType[member] = elementTypeDefinitionOf(raw.sourceNode(), source).absent()
-	headQName, err := s.compiler.referenceQName(raw.ctx, raw.sourceNode(), source.SubstitutionGroup.Name)
+	s.inheritsType[member] = elementTypeDefinitionOf(raw.node, source).absent()
+	headQName, err := s.compiler.referenceQName(raw.ctx, raw.node, source.SubstitutionGroup.Name)
 	if err != nil {
 		return err
 	}
@@ -143,7 +143,7 @@ func (c *compiler) atGlobalElement(name QName, diagnostic error) error {
 	if !exists {
 		return xsderrors.InternalInvariant("substitution group element "+c.rt.Names.Format(name)+" has no global declaration", nil)
 	}
-	return withSchemaCompileLocation(raw.sourceNode(), diagnostic)
+	return withSchemaCompileLocation(raw.node, diagnostic)
 }
 
 func (s *substitutionCompilation) finalizeElementConstraints() error {

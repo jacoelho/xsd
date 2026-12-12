@@ -250,7 +250,7 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 	"internal/schema: schemaTypeNameConflictError": {},
 	"internal/schema: sortedQNames": {
 		reads:   map[string]int{"calls internal/schema: compareQNameText": 1},
-		callers: []string{"internal/schema: sortedBuildQNames"},
+		callers: []string{"internal/schema: compiler.compileGlobalAttributeAndModelGroups", "internal/schema: compiler.compileGlobalElements", "internal/schema: compiler.compileGlobalTypes", "internal/schema: newSubstitutionCompilation"},
 		paid:    "sorts the global components of one kind once for a compilation, a logarithm of their number in comparisons for each; nameInterner charged each of them for its namespace name when it was declared, so MaxSchemaDependencySteps bounds how many can have a long one",
 	},
 	"internal/schema: substitutionCompilation.cycleError": {},

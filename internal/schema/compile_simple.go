@@ -13,7 +13,7 @@ func (c *compiler) compileSimpleByQName(q QName) (result SimpleTypeID, err error
 		return NoSimpleType, err
 	}
 	raw, exists := c.simpleComponents[q]
-	if err = c.spendComponentDependency(raw.sourceNode()); err != nil {
+	if err = c.spendComponentDependency(raw.node); err != nil {
 		return NoSimpleType, err
 	}
 	if id, ok := c.rt.GlobalTypes[q].simpleID(); ok {
@@ -25,7 +25,7 @@ func (c *compiler) compileSimpleByQName(q QName) (result SimpleTypeID, err error
 	if !exists {
 		return NoSimpleType, schemaComponentMissingError(schemaComponentSimpleType, c.rt.Names.Format(q))
 	}
-	scope, err := c.enterComponent(raw.sourceNode())
+	scope, err := c.enterComponent(raw.node)
 	if err != nil {
 		return NoSimpleType, err
 	}
@@ -36,11 +36,11 @@ func (c *compiler) compileSimpleByQName(q QName) (result SimpleTypeID, err error
 	if err != nil {
 		return NoSimpleType, err
 	}
-	st, err := c.compileSimpleType(raw.ctx, raw.sourceNode(), q)
+	st, err := c.compileSimpleType(raw.ctx, raw.node, q)
 	if err != nil {
 		return NoSimpleType, err
 	}
-	if err := c.completeDeclaredSimpleType(raw.ctx, raw.sourceNode(), id, st); err != nil {
+	if err := c.completeDeclaredSimpleType(raw.ctx, raw.node, id, st); err != nil {
 		return NoSimpleType, err
 	}
 	c.rt.SimpleTypes[id].dependencyDepth = scope.dependencyDepth()
@@ -137,7 +137,7 @@ func (c *compiler) restrictSimpleType(parent, at *schemaNode, baseID SimpleTypeI
 	if err := checkSimpleRestrictionBase(baseID); err != nil {
 		return simpleTypeDraft{}, withSchemaCompileLocation(at, err)
 	}
-	if err := checkSimpleTypeFinalAllows(c.rt.simpleTypeFinalMask(baseID), DerivationRestriction); err != nil {
+	if err := checkSimpleTypeFinalAllows(c.rt.SimpleTypes[baseID].Final, DerivationRestriction); err != nil {
 		return simpleTypeDraft{}, withSchemaCompileLocation(at, err)
 	}
 	st, err := c.rt.derivedSimpleType(baseID, name)
@@ -211,7 +211,7 @@ func (c *compiler) compileList(ctx *schemaSetDocument, n *schemaNode, name QName
 }
 
 func (c *compiler) admitListItemType(n *schemaNode, item SimpleTypeID) error {
-	if err := checkSimpleTypeFinalAllows(c.rt.simpleTypeFinalMask(item), derivationList); err != nil {
+	if err := checkSimpleTypeFinalAllows(c.rt.SimpleTypes[item].Final, derivationList); err != nil {
 		return withSchemaCompileLocation(n, err)
 	}
 	reachesList, err := c.simpleListItemReachesList(item)
@@ -399,7 +399,7 @@ func (c *simpleUnionCompilation) resolveNamed(member xml.Name) error {
 }
 
 func (c *simpleUnionCompilation) resolve(node *schemaNode, id SimpleTypeID) error {
-	if err := checkSimpleTypeFinalAllows(c.compiler.rt.simpleTypeFinalMask(id), derivationUnion); err != nil {
+	if err := checkSimpleTypeFinalAllows(c.compiler.rt.SimpleTypes[id].Final, derivationUnion); err != nil {
 		return withSchemaCompileLocation(node, err)
 	}
 	if err := c.compiler.admitNotationTypeUse(node, id); err != nil {

@@ -11,7 +11,7 @@ import (
 
 func (c *compiler) compileAttributeByQName(q QName) (result AttributeID, err error) {
 	raw, exists := c.attributeComponents[q]
-	if err = c.spendComponentDependency(raw.sourceNode()); err != nil {
+	if err = c.spendComponentDependency(raw.node); err != nil {
 		return noAttribute, err
 	}
 	if id, ok := c.rt.GlobalAttributes[q]; ok {
@@ -23,12 +23,12 @@ func (c *compiler) compileAttributeByQName(q QName) (result AttributeID, err err
 	if !exists {
 		return noAttribute, schemaComponentMissingError(schemaComponentAttribute, c.rt.Names.Format(q))
 	}
-	scope, err := c.enterComponent(raw.sourceNode())
+	scope, err := c.enterComponent(raw.node)
 	if err != nil {
 		return noAttribute, err
 	}
 	defer scope.leave(&err)
-	decl, err := c.compileAttributeDecl(raw.ctx, raw.sourceNode(), q)
+	decl, err := c.compileAttributeDecl(raw.ctx, raw.node, q)
 	if err != nil {
 		return noAttribute, err
 	}
@@ -581,7 +581,7 @@ func (c *compiler) compileAttributeGroupByQName(q QName) (result attributeUseSet
 	if c.compilingAttrGrp[q] {
 		return noAttributeUseSet, schemaComponentRecursionError(raw, schemaComponentAttributeGroup, c.rt.Names.Format(q))
 	}
-	if err = c.spendComponentDependency(raw.sourceNode()); err != nil {
+	if err = c.spendComponentDependency(raw.node); err != nil {
 		return noAttributeUseSet, err
 	}
 	if done, ok := c.attrGroupDone[q]; ok {
@@ -593,7 +593,7 @@ func (c *compiler) compileAttributeGroupByQName(q QName) (result attributeUseSet
 	if !exists {
 		return noAttributeUseSet, schemaComponentMissingError(schemaComponentAttributeGroup, c.rt.Names.Format(q))
 	}
-	scope, err := c.enterComponent(raw.sourceNode())
+	scope, err := c.enterComponent(raw.node)
 	if err != nil {
 		return noAttributeUseSet, err
 	}
@@ -603,7 +603,7 @@ func (c *compiler) compileAttributeGroupByQName(q QName) (result attributeUseSet
 	}
 	c.compilingAttrGrp[q] = true
 	defer delete(c.compilingAttrGrp, q)
-	id, err := c.compileAttributeUses(raw.ctx, raw.sourceNode(), noAttributeUseSet, derivationKindNone)
+	id, err := c.compileAttributeUses(raw.ctx, raw.node, noAttributeUseSet, derivationKindNone)
 	if err != nil {
 		return noAttributeUseSet, err
 	}

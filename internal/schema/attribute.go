@@ -96,7 +96,7 @@ func (p publishedValueConstraints) read(vc *valueConstraint) *ValueConstraintRea
 	if read, ok := p[vc]; ok {
 		return read
 	}
-	read, _ := newValueConstraintReadFromConstraint(vc)
+	read, _ := newValueConstraintRead(vc)
 	p[vc] = &read
 	return &read
 }
@@ -457,7 +457,7 @@ type AttributeDeclRead struct {
 // newAttributeDeclRead returns an immutable validation read projection for one
 // global attribute declaration.
 func newAttributeDeclRead(decl attributeDecl) AttributeDeclRead {
-	fixed, hasFixed := newValueConstraintReadFromConstraint(decl.ValueConstraint.fixedConstraint())
+	fixed, hasFixed := newValueConstraintRead(decl.ValueConstraint.fixedConstraint())
 	return AttributeDeclRead{
 		typ:      decl.Type,
 		fixed:    fixed,

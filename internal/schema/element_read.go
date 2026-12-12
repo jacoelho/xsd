@@ -89,7 +89,7 @@ func elementFlags(decl elementDecl) elementReadFlags {
 }
 
 func (t *elementReadTable) addValueConstraint(decl elementDecl) int {
-	value, ok := newValueConstraintReadFromConstraint(decl.ValueConstraint)
+	value, ok := newValueConstraintRead(decl.ValueConstraint)
 	if !ok {
 		return -1
 	}

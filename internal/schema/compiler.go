@@ -110,10 +110,6 @@ type schemaComponent struct {
 	node *schemaNode
 }
 
-func (c schemaComponent) sourceNode() *schemaNode {
-	return c.node
-}
-
 type compilerIndexState struct {
 	simpleComponents         map[QName]schemaComponent
 	complexComponents        map[QName]schemaComponent
@@ -340,12 +336,12 @@ func (c *compiler) compileGlobals() error {
 }
 
 func (c *compiler) compileGlobalTypes() error {
-	for _, q := range sortedBuildQNames(&c.rt, c.simpleComponents) {
+	for _, q := range sortedQNames(c.simpleComponents, &c.rt.Names) {
 		if _, err := c.compileSimpleByQName(q); err != nil {
 			return err
 		}
 	}
-	for _, q := range sortedBuildQNames(&c.rt, c.complexComponents) {
+	for _, q := range sortedQNames(c.complexComponents, &c.rt.Names) {
 		if _, err := c.compileComplexByQName(q); err != nil {
 			return err
 		}
@@ -353,7 +349,7 @@ func (c *compiler) compileGlobalTypes() error {
 	if len(c.builtinRedeclarations) == 0 {
 		return nil
 	}
-	for _, q := range sortedBuildQNames(&c.rt, c.builtinRedeclarations) {
+	for _, q := range sortedQNames(c.builtinRedeclarations, &c.rt.Names) {
 		if err := c.compileBuiltinRedeclaration(q, c.builtinRedeclarations[q]); err != nil {
 			return err
 		}
@@ -362,7 +358,7 @@ func (c *compiler) compileGlobalTypes() error {
 }
 
 func (c *compiler) compileBuiltinRedeclaration(q QName, raw schemaComponent) error {
-	n := raw.sourceNode()
+	n := raw.node
 	if n.local == vocab.XSDElemSimpleType {
 		_, err := c.compileAnonymousSimple(raw.ctx, n)
 		return err
@@ -375,17 +371,17 @@ func (c *compiler) compileBuiltinRedeclaration(q QName, raw schemaComponent) err
 }
 
 func (c *compiler) compileGlobalAttributeAndModelGroups() error {
-	for _, q := range sortedBuildQNames(&c.rt, c.attributeComponents) {
+	for _, q := range sortedQNames(c.attributeComponents, &c.rt.Names) {
 		if _, err := c.compileAttributeByQName(q); err != nil {
 			return err
 		}
 	}
-	for _, q := range sortedBuildQNames(&c.rt, c.attributeGroupComponents) {
+	for _, q := range sortedQNames(c.attributeGroupComponents, &c.rt.Names) {
 		if _, err := c.compileAttributeGroupByQName(q); err != nil {
 			return err
 		}
 	}
-	for _, q := range sortedBuildQNames(&c.rt, c.groupComponents) {
+	for _, q := range sortedQNames(c.groupComponents, &c.rt.Names) {
 		if err := c.compileGlobalModelGroup(c.groupComponents[q]); err != nil {
 			return err
 		}
@@ -394,7 +390,7 @@ func (c *compiler) compileGlobalAttributeAndModelGroups() error {
 }
 
 func (c *compiler) compileGlobalElements() error {
-	for _, q := range sortedBuildQNames(&c.rt, c.elementComponents) {
+	for _, q := range sortedQNames(c.elementComponents, &c.rt.Names) {
 		if _, err := c.compileElementByQName(q); err != nil {
 			return err
 		}
@@ -457,7 +453,7 @@ func (c *compiler) finalizeCompiledGlobals() error {
 }
 
 func (c *compiler) compileGlobalModelGroup(raw schemaComponent) error {
-	modelNode, err := topLevelGroupModel(raw.sourceNode())
+	modelNode, err := topLevelGroupModel(raw.node)
 	if err != nil {
 		return err
 	}

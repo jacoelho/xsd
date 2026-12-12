@@ -106,7 +106,7 @@ var nilDependencies = map[string]map[string]string{
 		"validateValueConstraintRuntime(vc)":               absentValueConstraint,
 		"valueConstraint.kind(vc)":                         absentValueConstraint,
 		"valueConstraint.fixedConstraint(vc)":              absentValueConstraint,
-		"newValueConstraintReadFromConstraint(vc)":         absentValueConstraint,
+		"newValueConstraintRead(vc)":                       absentValueConstraint,
 		"fixedValueConstraintEqual(base)":                  absentValueConstraint,
 		"fixedValueConstraintEqual(derived)":               absentValueConstraint,
 		"validateAttributeUseFixedValueAtNode(fixed)":      absentValueConstraint,

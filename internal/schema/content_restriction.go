@@ -22,7 +22,7 @@ func (c *compiler) validateComplexRestrictionModels() error {
 }
 
 func (c *compiler) validateComplexRestrictionModel(id complexTypeID) (err error) {
-	ct := c.rt.complexType(id)
+	ct := c.rt.ComplexTypes[id]
 	if ct.Derivation != derivationKindRestriction || ct.ContentKind.Simple() || baseIsUrType(&c.rt, ct) {
 		return nil
 	}
@@ -30,7 +30,7 @@ func (c *compiler) validateComplexRestrictionModel(id complexTypeID) (err error)
 	if !ok {
 		return xsderrors.InternalInvariant("restricted complex type has a simple base", nil)
 	}
-	n := c.complexDefinitions[id].source.sourceNode()
+	n := c.complexDefinitions[id].source.node
 	if n == nil {
 		return xsderrors.InternalInvariant("restricted complex type has no source", nil)
 	}
@@ -39,7 +39,7 @@ func (c *compiler) validateComplexRestrictionModel(id complexTypeID) (err error)
 		return err
 	}
 	defer scope.leave(&err)
-	base := c.rt.complexType(baseID)
+	base := c.rt.ComplexTypes[baseID]
 	return contentRestrictionCompileError(validateContentRestriction(
 		&c.rt,
 		base.Content,

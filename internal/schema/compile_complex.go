@@ -43,7 +43,7 @@ func (c *compiler) compileComplexByQName(q QName) (complexTypeID, error) {
 
 func (c *compiler) reserveNamedComplexType(q QName) (complexTypeID, error) {
 	raw, exists := c.complexComponents[q]
-	if err := c.spendComponentDependency(raw.sourceNode()); err != nil {
+	if err := c.spendComponentDependency(raw.node); err != nil {
 		return noComplexType, err
 	}
 	if id, ok := c.rt.GlobalTypes[q].complexID(); ok {
@@ -157,7 +157,7 @@ func (c *compiler) completeComplexDefinition(id complexTypeID) (err error) {
 	default:
 		return xsderrors.InternalInvariant("unknown complex type completion state", nil)
 	}
-	n := definition.source.sourceNode()
+	n := definition.source.node
 	if n == nil {
 		return xsderrors.InternalInvariant("complex type definition has no source", nil)
 	}
@@ -370,7 +370,7 @@ func (c *compiler) complexContentBase(ctx *schemaSetDocument, child *schemaNode)
 	if err != nil {
 		return noComplexType, complexTypeMetadata{}, withSchemaCompileLocation(child, err)
 	}
-	return baseID, c.rt.complexType(baseID), nil
+	return baseID, c.rt.ComplexTypes[baseID], nil
 }
 
 func (c *compiler) contentDerivationBaseQName(ctx *schemaSetDocument, child *schemaNode) (QName, error) {
@@ -382,7 +382,7 @@ func (c *compiler) contentDerivationBaseQName(ctx *schemaSetDocument, child *sch
 }
 
 func (c *compiler) compileComplexContentExtension(ctx *schemaSetDocument, owner complexTypeOwner, child *schemaNode, ct complexTypeMetadata, baseID complexTypeID, mixedKind complexContentVariety) (complexTypeMetadata, error) {
-	base := c.rt.complexType(baseID)
+	base := c.rt.ComplexTypes[baseID]
 	if err := checkComplexTypeFinalAllows(base.Final, derivationKindExtension); err != nil {
 		return complexTypeMetadata{}, withSchemaCompileLocation(child, err)
 	}
@@ -603,7 +603,7 @@ func (c *compiler) compileSimpleContentComplexBase(child *schemaNode, kind deriv
 	if err != nil {
 		return complexTypeMetadata{}, NoSimpleType, withSchemaCompileLocation(child, err)
 	}
-	base := c.rt.complexType(baseComplex)
+	base := c.rt.ComplexTypes[baseComplex]
 	if err := checkSimpleContentDerivationBase(c.contentAnalysis, base, kind); err != nil {
 		return complexTypeMetadata{}, NoSimpleType, withSchemaCompileLocation(child, err)
 	}

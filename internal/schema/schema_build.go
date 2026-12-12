@@ -74,19 +74,6 @@ func newSchemaBuild(names nameTable, typeWork *workBudget, values *value.Builder
 	}
 }
 
-func (rt *schemaBuild) complexType(id complexTypeID) complexTypeMetadata {
-	return rt.ComplexTypes[id]
-}
-
-func (rt *schemaBuild) notationDeclared(q QName) bool {
-	_, declared := rt.Notations[q]
-	return declared
-}
-
-func sortedBuildQNames[T any](rt *schemaBuild, values map[QName]T) []QName {
-	return sortedQNames(values, &rt.Names)
-}
-
 // nameInterner returns the interner of the names of the schema's sources,
 // which charges each lookup of a namespace name to the compiler's dependency
 // work.
@@ -96,10 +83,6 @@ func (rt *schemaBuild) nameInterner() nameInterner {
 
 func (rt *schemaBuild) internQName(ns, local string) (QName, error) {
 	return rt.nameInterner().InternQName(ns, local)
-}
-
-func (rt *schemaBuild) simpleTypeFinalMask(id SimpleTypeID) DerivationMask {
-	return rt.SimpleTypes[id].Final
 }
 
 // unavailableSimpleType reports whether id contains an intentionally absent

@@ -111,20 +111,11 @@ type ValueConstraintRead struct {
 
 // newValueConstraintRead returns the immutable validation read projection for
 // one prevalidated value constraint.
-func newValueConstraintRead(application string, v value.Value) ValueConstraintRead {
-	return ValueConstraintRead{
-		application: application,
-		value:       v,
-	}
-}
-
-// newValueConstraintReadFromConstraint returns the immutable validation read
-// projection for one prevalidated value constraint.
-func newValueConstraintReadFromConstraint(vc *valueConstraint) (ValueConstraintRead, bool) {
+func newValueConstraintRead(vc *valueConstraint) (ValueConstraintRead, bool) {
 	if vc == nil {
 		return ValueConstraintRead{}, false
 	}
-	return newValueConstraintRead(valueConstraintApplication(vc.Lexical, vc.Value), vc.Value), true
+	return ValueConstraintRead{application: valueConstraintApplication(vc.Lexical, vc.Value), value: vc.Value}, true
 }
 
 func valueConstraintApplication(lexical string, v value.Value) string {
