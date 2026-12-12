@@ -411,13 +411,14 @@ first time, access to PyPI.
 
 ## Benchmarks
 
-These results compare this library with libxml2's `xmllint --stream`, measured
-with `make bench-libxml2`. This library's figures are from 2026-12-06 and
-libxml2's from 2026-11-15, and each CPU ratio divides one by the other. In a
-2026-11-29 run, libxml2's CPU times were within 1.3% of the ones in the table.
-The machine was an Apple M2 Max with 32 GiB RAM, running Go 1.27.4 and libxml2
-2.9.13. In each run both validators used the same generated files and ran
-alternately.
+These results compare this library with libxml2's `xmllint --stream`. This
+library's figures are from 2026-12-12 and libxml2's from 2026-11-15, and each
+CPU ratio divides one by the other. The two were timed in separate runs of the
+same harness on the same machine, so a ratio also includes any change in machine
+speed between those dates. In a 2026-11-29 run, libxml2's CPU times were within
+1.3% of the ones in the table. The machine was an Apple M2 Max with 32 GiB RAM,
+running Go 1.27.4 and libxml2 2.9.13. `make bench-libxml2` times both validators
+alternately in one run.
 
 CPU time is user plus system time. All measurements include process startup and
 schema compilation. Tables before 2026-11-15 timed libxml2 with
@@ -426,12 +427,12 @@ not directly comparable.
 
 | Workload | Go CPU | libxml2 `--stream` CPU | CPU ratio | Go elapsed | libxml2 elapsed | Go peak RSS | libxml2 peak RSS |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Streaming, 20 MiB | 250.965 ms | 304.398 ms | 0.824 | 252.255 ms | 305.499 ms | 6.70 MiB | 1.91 MiB |
-| Streaming, 100 MiB | 1.230 s | 1.487 s | 0.827 | 1.232 s | 1.488 s | 6.80 MiB | 1.91 MiB |
-| Streaming, 500 MiB | 6.086 s | 7.367 s | 0.826 | 6.087 s | 7.369 s | 6.83 MiB | 1.91 MiB |
-| Streaming, 1 GiB | 12.429 s | 15.075 s | 0.824 | 12.430 s | 15.078 s | 7.02 MiB | 1.91 MiB |
-| Streaming, 2 GiB | 24.849 s | 30.106 s | 0.825 | 24.849 s | 30.110 s | 7.02 MiB | 1.91 MiB |
-| Identity constraints, 100,000 rows | 249.488 ms | 300.383 ms | 0.831 | 207.832 ms | 301.699 ms | 74.91 MiB | 74.66 MiB |
+| Streaming, 20 MiB | 228.155 ms | 304.398 ms | 0.750 | 229.189 ms | 305.499 ms | 6.62 MiB | 1.91 MiB |
+| Streaming, 100 MiB | 1.134 s | 1.487 s | 0.763 | 1.136 s | 1.488 s | 6.61 MiB | 1.91 MiB |
+| Streaming, 500 MiB | 5.562 s | 7.367 s | 0.755 | 5.561 s | 7.369 s | 6.73 MiB | 1.91 MiB |
+| Streaming, 1 GiB | 11.322 s | 15.075 s | 0.751 | 11.321 s | 15.078 s | 6.77 MiB | 1.91 MiB |
+| Streaming, 2 GiB | 22.713 s | 30.106 s | 0.754 | 22.707 s | 30.110 s | 6.89 MiB | 1.91 MiB |
+| Identity constraints, 100,000 rows | 238.937 ms | 300.383 ms | 0.795 | 193.772 ms | 301.699 ms | 77.06 MiB | 74.66 MiB |
 
 [Benchmark methodology](docs/BENCHMARKS.md) covers measurement rules,
 reproduction commands, the package each in-process benchmark lives in and
