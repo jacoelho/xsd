@@ -53,7 +53,7 @@ func TestNormalizeOptionsCapsIdentityEntriesAt32BitIndexes(t *testing.T) {
 			t.Fatalf("normalizeOptions(MaxIdentityEntries: %d) error = %v", entries, err)
 		}
 		if want := min(entries, math.MaxInt32); limits.MaxIdentityEntries != want {
-			t.Fatalf("normalizeOptions(MaxIdentityEntries: %d).IdentityEntries = %d, want %d", entries, limits.MaxIdentityEntries, want)
+			t.Fatalf("normalizeOptions(MaxIdentityEntries: %d).MaxIdentityEntries = %d, want %d", entries, limits.MaxIdentityEntries, want)
 		}
 	}
 }
@@ -65,7 +65,7 @@ func TestNormalizeOptionsAcceptsUnsignedValueWorkAboveMaxInt64(t *testing.T) {
 		t.Fatalf("normalizeOptions() error = %v", err)
 	}
 	if limits.MaxInstanceValueWork != configured {
-		t.Fatalf("InstanceValueWork = %d, want %d", limits.MaxInstanceValueWork, configured)
+		t.Fatalf("MaxInstanceValueWork = %d, want %d", limits.MaxInstanceValueWork, configured)
 	}
 }
 
