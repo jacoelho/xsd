@@ -35,13 +35,13 @@ func TestDeclaredAttributeUsePublishesTheFactsOfItsType(t *testing.T) {
 	}
 	unavailable, fixed := 0, 0
 	for slot := range set.UseCount() {
-		stored := set.UseAt(uint32(slot))
-		expanded, err := rt.DiagnosticName(stored.Name())
+		stored := set.NameAt(uint32(slot))
+		expanded, err := rt.DiagnosticName(stored)
 		if err != nil {
 			t.Fatalf("DiagnosticName(slot %d): %v", slot, err)
 		}
 		name := expanded.Local
-		use, found, ok := set.LookupDeclaredUse(stored.Name())
+		use, found, ok := set.LookupDeclaredUse(stored)
 		if !ok || found != slot {
 			t.Fatalf("DeclaredUse(%s) = slot %d, %v; want slot %d", name, found, ok, slot)
 		}

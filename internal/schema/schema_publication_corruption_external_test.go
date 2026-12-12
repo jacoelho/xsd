@@ -953,10 +953,10 @@ func TestPublishedAttributeSlotsFollowCanonicalUses(t *testing.T) {
 	uses[3].ValueConstraint.Lexical = "poison"
 	uses[3].ValueConstraint = nil
 	checkSlots(t)
-	if _, constraint := read.AbsentValueAt(2); constraint.ApplicationText() != "" {
-		t.Fatalf("empty default = %+v", constraint)
+	if empty := read.AbsentValueAt(2); empty.CanonicalText() != "" {
+		t.Fatalf("empty default = %+v", empty)
 	}
-	declared, _, ok := read.LookupDeclaredUse(read.UseAt(3).Name())
+	declared, _, ok := read.LookupDeclaredUse(read.NameAt(3))
 	if !ok {
 		t.Fatal("fixed use is not declared")
 	}

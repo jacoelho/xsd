@@ -652,8 +652,8 @@ Contracts `internal/validate` relies on:
   (`DeclaredAttributeUse.FixedValue`), read from the use's one constraint
   pointer, so a use cannot be fixed without a value. Publication packs those
   type facts into the padding of the use record, so an attribute occurrence
-  looks up no type and the schema retains nothing more. The rest of a use is
-  read by slot (`UseAt`). A
+  looks up no type and the schema retains nothing more. The name and the
+  absent value of a use are read by slot (`NameAt`, `AbsentValueAt`). A
   derived type holds a record for every use it inherits, so the record holds
   what an occurrence reads and a pointer to the value constraint, of which
   the schema keeps one read for all the uses that share it; a use's name is
