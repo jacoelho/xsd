@@ -31,7 +31,7 @@ func BenchmarkParseXSDDateTime(b *testing.B) {
 
 func BenchmarkParseXSDTime(b *testing.B) {
 	for b.Loop() {
-		if _, err := parseTimeValue("23:59:59.123456789123-14:00"); err != nil {
+		if _, _, err := parseTimeOnDay("23:59:59.123456789123-14:00"); err != nil {
 			b.Fatal(err)
 		}
 	}

@@ -54,7 +54,7 @@ func BenchmarkCanonicalMagnitude(b *testing.B) {
 					b.Fatal(err)
 				}
 			}
-			if got.isNegative() != test.negative || got.canonicalText() != test.canonical || test.integer != "" && got.integerCanonicalText() != test.integer {
+			if got.negative != test.negative || got.canonicalText() != test.canonical || test.integer != "" && got.integerCanonicalText() != test.integer {
 				b.Fatal("parsed projections")
 			}
 		})

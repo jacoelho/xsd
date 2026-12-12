@@ -93,7 +93,9 @@ func parseAtomic(out *parsedValue, t *typeDef, normalized string, resolver Resol
 	case primitiveDate, primitiveDateTime, primitiveTime, primitiveGYearMonth, primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth:
 		return parseTemporalAtomic(out, t.primitive, normalized, needs)
 	case primitiveHexBinary, primitiveBase64Binary:
-		return parseBinaryAtomic(&out.atom, t.primitive, normalized, needs)
+		v, err := parseBinaryValue(t.primitive, normalized, needs)
+		out.atom.lexical = v
+		return err
 	case primitiveQName, primitiveNotation:
 		return parseNameAtomic(&out.atom.expandedName, &out.atom.namespaceID, t.primitive, normalized, resolver)
 	default:
@@ -161,7 +163,7 @@ func parseTemporalAtomic(out *parsedValue, kind primitiveKind, normalized string
 		}
 		return nil
 	case primitiveTime:
-		v, err := parseTimeValue(normalized)
+		v, _, err := parseTimeOnDay(normalized)
 		out.atom.time = v
 		return err
 	case primitiveGYearMonth, primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth:
@@ -171,12 +173,6 @@ func parseTemporalAtomic(out *parsedValue, kind primitiveKind, normalized string
 	default:
 		return ErrMetadata
 	}
-}
-
-func parseBinaryAtomic(out *atomicValue, kind primitiveKind, normalized string, needs primitiveValueNeed) error {
-	v, err := parseBinaryValue(kind, normalized, needs)
-	out.lexical = v
-	return err
 }
 
 // parseNameAtomic resolves one expanded name before the NOTATION declaration

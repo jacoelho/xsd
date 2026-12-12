@@ -177,23 +177,16 @@ func (d decimalValue) fracDigits() int {
 	return d.fracTrimEnd - d.fracStart
 }
 
-// isNegative reports whether the decimal value is less than zero.
-func (d decimalValue) isNegative() bool {
-	return d.negative
-}
-
 // compareDecimalValues compares two xs:decimal value-space values.
 func compareDecimalValues(a, b decimalValue) int {
-	aNeg := a.isNegative()
-	bNeg := b.isNegative()
-	if aNeg != bNeg {
-		if aNeg {
+	if a.negative != b.negative {
+		if a.negative {
 			return -1
 		}
 		return 1
 	}
 	n := comparePositiveDecimalValues(a, b)
-	if aNeg {
+	if a.negative {
 		return -n
 	}
 	return n

@@ -137,12 +137,6 @@ func appendTemporalEnumerationKey(b []byte, v temporalValue) []byte {
 	return appendKeyDateTimePoint(b, v.instant)
 }
 
-// parseTimeValue parses s as an XML Schema xs:time value.
-func parseTimeValue(s string) (timeValue, error) {
-	t, _, err := parseTimeOnDay(s)
-	return t, err
-}
-
 // parseTimeOnDay parses s as xs:time and also returns how many days
 // normalization moved the time from its lexical day: the hour 24 and a
 // timezone offset can each carry it across midnight. The day is not

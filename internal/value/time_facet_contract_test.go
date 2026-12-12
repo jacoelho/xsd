@@ -132,11 +132,11 @@ func TestTemporalNormalizedFractionOrdering(t *testing.T) {
 		{"zero fraction", ".0000", "", value.OrderedFacetEqual},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			leftTime, err := value.ParseTimeValue("12:00:00" + test.left)
+			leftTime, _, err := value.ParseTimeOnDay("12:00:00" + test.left)
 			if err != nil {
 				t.Fatal(err)
 			}
-			rightTime, err := value.ParseTimeValue("12:00:00" + test.right)
+			rightTime, _, err := value.ParseTimeOnDay("12:00:00" + test.right)
 			if err != nil {
 				t.Fatal(err)
 			}

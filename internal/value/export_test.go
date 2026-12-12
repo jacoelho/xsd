@@ -31,7 +31,7 @@ var (
 	CompareTemporalValues = compareTemporalValues
 	CompareTimePartial    = compareTimePartial
 	ParseDateTimeValue    = parseDateTimeValue
-	ParseTimeValue        = parseTimeValue
+	ParseTimeOnDay        = parseTimeOnDay
 )
 
 // ListIdentityKey returns the identity key of a list whose items have the

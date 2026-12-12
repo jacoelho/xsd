@@ -138,7 +138,7 @@ func TestDecimalProjectionIndependence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !negative.isNegative() || compareDecimalValues(negative, equal) != 0 {
+	if !negative.negative || compareDecimalValues(negative, equal) != 0 {
 		t.Fatal("public projections changed the admitted negative value")
 	}
 	for _, lexical := range []string{"-0", "-.000", "-000."} {
@@ -147,12 +147,12 @@ func TestDecimalProjectionIndependence(t *testing.T) {
 			if parseErr != nil {
 				t.Fatal(parseErr)
 			}
-			if zero.canonicalText() != "0.0" || zero.isNegative() || compareDecimalValues(zero, decimalValue{}) != 0 {
+			if zero.canonicalText() != "0.0" || zero.negative || compareDecimalValues(zero, decimalValue{}) != 0 {
 				t.Fatal("signed zero differs from the zero value")
 			}
 			zero.canonical, zero.integerCanonical = "999.0", "999"
 			zero.totalDigits, zero.fractionDigits = 9, 9
-			if zero.isNegative() || compareDecimalValues(zero, decimalValue{}) != 0 {
+			if zero.negative || compareDecimalValues(zero, decimalValue{}) != 0 {
 				t.Fatal("public projections changed the admitted zero value")
 			}
 		})
