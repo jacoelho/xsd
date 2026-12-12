@@ -25,10 +25,10 @@ import (
 // Source identifies a schema document passed to compilation.
 type Source struct {
 	open    func() (io.ReadCloser, error)
+	digest  *[sha256.Size]byte
 	context ResolutionContext
 	name    string
 	data    []byte
-	digest  [sha256.Size]byte
 	kind    sourceKind
 }
 
@@ -64,7 +64,8 @@ func Bytes(name string, data []byte) Source {
 		data = []byte{}
 	}
 	data = bytes.Clone(data)
-	return Source{name: name, data: data, digest: sha256.Sum256(data), kind: sourceBytes}
+	digest := sha256.Sum256(data)
+	return Source{name: name, data: data, digest: &digest, kind: sourceBytes}
 }
 
 // Opener returns a schema source backed by an opener.
@@ -105,8 +106,8 @@ func (s Source) ResolutionContext() ResolutionContext {
 
 // ContentIdentity identifies the bytes of an in-memory source.
 type ContentIdentity struct {
-	first *byte
-	n     int
+	// The digest's address identifies one Bytes call without keeping the input alive.
+	digest *[sha256.Size]byte
 }
 
 // ContentIdentity returns the identity of the bytes of s, and false when s is
@@ -121,7 +122,7 @@ func (s Source) ContentIdentity() (ContentIdentity, bool) {
 	if len(s.data) == 0 {
 		return ContentIdentity{}, true
 	}
-	return ContentIdentity{first: &s.data[0], n: len(s.data)}, true
+	return ContentIdentity{digest: s.digest}, true
 }
 
 // ContentFixedByName reports whether the source's content is determined by its

@@ -381,7 +381,7 @@ func (l *schemaSetLoader) registerDocument(request schemaSourceRequest, key stri
 	if err := l.bindPendingReferences(key); err != nil {
 		return err
 	}
-	l.addSource(key, src)
+	l.recordChargedContent(key, src)
 	l.byKey[key] = loadedSchemaDocument{
 		doc:          doc,
 		content:      content,
@@ -398,19 +398,18 @@ func (l *schemaSetLoader) readLoaded(
 	queue *[]schemaReferenceRequest,
 ) error {
 	src := request.source
-	sameSource := l.hasPresentation(src)
 	compared, err := l.validateLoadedSourceBytes(request, key, loaded)
 	if err != nil {
 		return err
 	}
-	if compared && src.ContentFixedByName() {
-		loaded.fileRead = true
-		l.byKey[key] = loaded
+	if compared {
+		if src.ContentFixedByName() {
+			loaded.fileRead = true
+			l.byKey[key] = loaded
+		} else {
+			l.recordChargedContent(loaded.doc.key, src)
+		}
 	}
-	if sameSource {
-		return nil
-	}
-	l.addSource(key, src)
 	return l.enqueueReferences(src, loaded.doc, queue)
 }
 
@@ -424,23 +423,14 @@ type documentPresentation struct {
 // documentContent identifies the bytes of an in-memory source that was
 // charged and found equal to the content of the document of key.
 type documentContent struct {
-	key      string
 	identity source.ContentIdentity
+	key      string
 }
 
-// addSource records src as a source of the document of key. The loader
-// indexes the sources of each document so that recognising a source again
-// costs the same however many aliases the document has.
-func (l *schemaSetLoader) addSource(key string, src source.Source) {
-	l.presentations[documentPresentation{context: src.ResolutionContext(), name: src.Name()}] = struct{}{}
+func (l *schemaSetLoader) recordChargedContent(key string, src source.Source) {
 	if identity, ok := src.ContentIdentity(); ok {
 		l.sharedContents[documentContent{key: key, identity: identity}] = struct{}{}
 	}
-}
-
-func (l *schemaSetLoader) hasPresentation(src source.Source) bool {
-	_, ok := l.presentations[documentPresentation{context: src.ResolutionContext(), name: src.Name()}]
-	return ok
 }
 
 // validateLoadedSourceBytes checks that the source of request serves the
@@ -489,6 +479,11 @@ func sourceIdentityError(request schemaSourceRequest, key string) error {
 }
 
 func (l *schemaSetLoader) enqueueReferences(src source.Source, doc *schemaDocument, queue *[]schemaReferenceRequest) error {
+	presentation := documentPresentation{context: src.ResolutionContext(), name: src.Name()}
+	if _, seen := l.presentations[presentation]; seen {
+		return nil
+	}
+	l.presentations[presentation] = struct{}{}
 	refs := doc.references
 	referenceCount := len(refs)
 	if referenceCount > l.limits.MaxSchemaReferences-l.references {

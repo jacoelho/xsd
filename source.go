@@ -90,9 +90,9 @@ func Open(name string, open func() (io.ReadCloser, error)) SchemaSource {
 // keyed by its identity, but each context that reaches it resolves its
 // references through its own resolver. A document reached again through an
 // opener source is reopened and its bytes are charged against the compile
-// limits again; a File source is read once per compilation; an in-memory
-// source is charged again unless it is the SchemaSource value already loaded
-// for the document, or a copy of that value.
+// limits again. A File source is read once per compilation. Each distinct
+// [Bytes] result is charged once per compilation, including when another
+// result with the same name and data was loaded first. Copies share a charge.
 // Different content under the same identity is a schema reference error.
 func (s SchemaSource) WithResolver(r Resolver) SchemaSource {
 	s.src = s.src.WithResolver(adaptPublicResolver(r))
