@@ -51,9 +51,9 @@ func TestIdentityFieldMatchMarksRetentionBounds(t *testing.T) {
 	for _, extra := range []int{0, 1} {
 		evaluation := identityEvaluation{fieldMatchMarks: identityFieldMatchMarks{matched: make([]uint64, matchWords+extra)}}
 		evaluation.fieldMatchMarks.matched[0] = 1
-		retainedWords := evaluation.fieldMatchMarks.matched
 		evaluation.fieldMatchMarks.reset()
-		for _, word := range retainedWords {
+		matched := evaluation.fieldMatchMarks.matched
+		for _, word := range matched[:cap(matched)] {
 			if word != 0 {
 				t.Fatal("reset retained dirty bits after interrupted collection")
 			}

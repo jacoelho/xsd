@@ -141,7 +141,7 @@ func (e *identityEvaluation) recycleActivities() ([]identityConstraintActivity, 
 	}
 	for index := range e.activities {
 		activity := &e.activities[index]
-		activity.scopes = resetRetainedValues(activity.scopes, maxRetainedSliceCap)
+		activity.scopes = resetRetained(activity.scopes, maxRetainedSliceCap)
 		activity.lastSelection = noIdentitySelection
 		activity.referringScopes = 0
 	}

@@ -470,9 +470,5 @@ func (s *documentPathStore) reset() {
 		s.truncateNamespaces(0)
 		clear(s.namespaceScratch)
 	}
-	if cap(s.expanded) > maxRetainedSliceCap {
-		s.expanded = nil
-	} else {
-		s.expanded = s.expanded[:0]
-	}
+	s.expanded = resetRetained(s.expanded, maxRetainedSliceCap)
 }

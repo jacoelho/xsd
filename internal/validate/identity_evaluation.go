@@ -674,11 +674,11 @@ func (e *identityEvaluation) reset() {
 	activities, activityByConstraint := e.recycleActivities()
 	e.identityDocument = identityDocument{
 		identityState:        e.recycled(),
-		path:                 resetRetainedReferences(e.path),
+		path:                 resetRetained(e.path, maxRetainedSliceCap),
 		fieldMatchMarks:      e.fieldMatchMarks,
 		activities:           activities,
 		activityByConstraint: activityByConstraint,
-		selectorHits:         resetRetainedValues(e.selectorHits, maxRetainedSliceCap),
+		selectorHits:         resetRetained(e.selectorHits, maxRetainedSliceCap),
 	}
 	e.generation++
 }
@@ -688,7 +688,7 @@ func (e *identityEvaluation) discard() {
 	e.identityDocument = identityDocument{
 		activities:           activities,
 		activityByConstraint: activityByConstraint,
-		selectorHits:         resetRetainedValues(e.selectorHits, maxRetainedSliceCap),
+		selectorHits:         resetRetained(e.selectorHits, maxRetainedSliceCap),
 	}
 	e.generation++
 }

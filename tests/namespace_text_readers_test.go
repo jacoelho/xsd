@@ -35,11 +35,10 @@ var namespaceTextSeeds = []string{
 // namespaceTextCopies are the functions the analysis trusts to return only
 // what they are given (namespaceTextRules.copies), with what each returns.
 var namespaceTextCopies = map[string]string{
-	"internal/schema: nameArena.store":           "returns a copy of the name it is given",
-	"internal/schema: nameInterner.own":          "returns the copy nameArena.store makes of the name it is given",
-	"internal/validate: resetRetainedReferences": "returns the slice it is given, emptied, or nil",
-	"internal/validate: resetRetainedValues":     "returns the slice it is given, emptied, or nil",
-	"internal/xmlstream: resetRetainedSlice":     "returns the slice it is given, emptied, or nil",
+	"internal/schema: nameArena.store":       "returns a copy of the name it is given",
+	"internal/schema: nameInterner.own":      "returns the copy nameArena.store makes of the name it is given",
+	"internal/validate: resetRetained":       "returns the slice it is given, emptied, or nil",
+	"internal/xmlstream: resetRetainedSlice": "returns the slice it is given, emptied, or nil",
 }
 
 // namespaceTextMovers are the functions outside namespaceTextPackages that

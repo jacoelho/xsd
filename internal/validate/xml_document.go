@@ -153,7 +153,7 @@ func (d *xmlDocument[P]) truncatePathText(depth int) {
 func (d *xmlDocument[P]) reset() {
 	d.retainedPaths.reset()
 	*d = xmlDocument[P]{
-		elements:      resetRetainedReferences(d.elements),
+		elements:      resetRetained(d.elements, maxRetainedSliceCap),
 		retainedPaths: d.retainedPaths,
 		pathScratch:   d.pathScratch,
 	}

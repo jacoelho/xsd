@@ -230,32 +230,21 @@ func (s *session) reset() {
 	xmlDocument.reset()
 	s.doc = documentState{
 		xmlDocument: xmlDocument,
-		errors:      resetRetainedReferences(s.doc.errors),
-		text:        resetRetainedBytes(s.doc.text),
-		allBits:     resetRetainedValues(s.doc.allBits, maxRetainedSliceCap),
+		errors:      resetRetained(s.doc.errors, maxRetainedSliceCap),
+		text:        resetRetained(s.doc.text, maxRetainedBufferCap),
+		allBits:     resetRetained(s.doc.allBits, maxRetainedSliceCap),
 		identity:    identity,
 	}
 }
 
-func resetRetainedReferences[T any](s []T) []T {
-	if cap(s) > maxRetainedSliceCap {
+// resetRetained empties s for the next document, and drops storage larger
+// than maxCap. It clears the elements so that no reference outlives the
+// document that stored it.
+func resetRetained[T any](s []T, maxCap int) []T {
+	if cap(s) > maxCap {
 		return nil
 	}
 	clear(s)
-	return s[:0]
-}
-
-func resetRetainedValues[T any](s []T, maxRetainedCap int) []T {
-	if cap(s) > maxRetainedCap {
-		return nil
-	}
-	return s[:0]
-}
-
-func resetRetainedBytes(s []byte) []byte {
-	if cap(s) > maxRetainedBufferCap {
-		return nil
-	}
 	return s[:0]
 }
 

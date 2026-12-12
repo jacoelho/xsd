@@ -243,9 +243,9 @@ func (s *identityFieldMatchMarks) prepare(fields int) {
 }
 
 func (s *identityFieldMatchMarks) reset() {
-	// Reset also runs while unwinding a panic that interrupted collection.
-	clear(s.matched)
-	s.matched = resetRetainedValues(s.matched, (maxRetainedSliceCap+63)/64)
+	// prepare relies on clear marks, and reset also runs while unwinding a
+	// panic that interrupted collection.
+	s.matched = resetRetained(s.matched, (maxRetainedSliceCap+63)/64)
 }
 
 // appendFieldMatches joins entries, the field paths a node's name selects,
