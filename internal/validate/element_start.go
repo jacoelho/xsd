@@ -156,7 +156,6 @@ func (s *session) declareStart(start *schemaStart, element schema.ElementID) {
 		block:    declaration.Block,
 		abstract: declaration.Abstract,
 		nillable: declaration.Nillable,
-		fixed:    start.selected.Frame.TextContent.HasFixedElementValue(),
 	}
 	start.mode = elementAssessed
 	start.typeOrigin = selectedTypeDefault
@@ -263,7 +262,6 @@ type startDeclaration struct {
 	block    schema.DerivationMask
 	abstract bool
 	nillable bool
-	fixed    bool
 }
 
 type assessedNilValue struct {
@@ -294,7 +292,7 @@ func (start *schemaStart) issue(xsiNil assessedNilValue) elementStartIssue {
 	if xsiNil.specified && start.declared() && !start.declaration.nillable {
 		return notNillableIssue
 	}
-	if start.nilled(xsiNil) && start.declaration.fixed {
+	if start.nilled(xsiNil) && start.selected.Frame.TextContent.HasFixedElementValue() {
 		return nilledFixedIssue
 	}
 	return noElementStartIssue
