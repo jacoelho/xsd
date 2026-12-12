@@ -754,7 +754,7 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   resolver are the base's, and `Truncate`, `SealKeeping` and the compiler's
   reachability walk reach the members through the union that declares them
   (`typeDef.declaredMembers`). The compiler's derivation record names the
-  same member IDs (`ConstructorUses.Members`), so a restriction of a union
+  same member IDs (`TypeView.Members`), so a restriction of a union
   costs no work and no allocation that grows with the union, and
   `MaxSimpleUnionMemberEntries` counts the members of union definitions
   alone. A union that names such restrictions as member types reads the list
@@ -925,12 +925,12 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   projection for QName context, document identity, raw-text comparison
   eligibility (`UnconstrainedString`, `LexicalCanonical`), and whether
   `ValidateBytes` reads the type's values from borrowed bytes
-  (`BorrowedText`). They never read facet metadata. Builder-only `TypeView`s, `ConstructorUses` (a list's item or a union's members, borrowed) and `UnionHasFacets` give the
-  compiler component metadata. Value owns the structure of every simple type
+  (`BorrowedText`). They never read facet metadata. A builder-only `TypeView`
+  gives the compiler component metadata. Value owns the structure of every simple type
   (base, list item, union members, variety, primitive, builtin kind,
   whitespace); the compiler's declaration record (`simpleType`) holds none of
   it, so every compiler read of a completed type's structure goes through
-  them. Only the type being compiled is read from its construction input.
+  the view. Only the type being compiled is read from its construction input.
 - **Document identity.** The value program's ID/IDREF carriers are the only
   type-level ID-ness predicate
   ([I-016](docs/spec/INTERPRETATIONS.md#i-016--recursive-id-ness)). Schema
@@ -2929,11 +2929,10 @@ condition on a job or step and no path filter on a trigger.
   reads none of them, so the count refused schemas for a cost they do not
   have. A union of 20,000 members and 50 restrictions of it exceeded the
   default limit.
-- Holding a union's members in the compiler's derivation record as a
-  `ConstructorUses` view, which has no way to write them, was rejected in
+- Giving the compiler a union's members as a read-only view was rejected in
   favour of the member slice itself. The derivation walks index the members
   and hand them on as a slice, and the view would add a call for each member
-  read on that path. `ConstructorUses.Members` returns the slice without
+  read on that path. `TypeView.Members` holds the slice without
   spare capacity, so an append to it copies; that no reader writes an element
   is a convention the type does not enforce.
 - Keeping only the nearest bound of a side, of either kind, was rejected: a

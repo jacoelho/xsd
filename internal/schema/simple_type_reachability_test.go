@@ -142,12 +142,11 @@ func buildTypeView(t *testing.T, build *schemaBuild, id SimpleTypeID) value.Type
 
 func buildListItem(t *testing.T, build *schemaBuild, id SimpleTypeID) SimpleTypeID {
 	t.Helper()
-	uses, ok := build.valueBuilder.ConstructorUses(id)
-	item, valid := uses.At(0)
-	if !ok || !valid || buildTypeView(t, build, id).Variety != value.List {
+	view := buildTypeView(t, build, id)
+	if view.Variety != value.List {
 		t.Fatalf("simple type %d is not a completed list", id)
 	}
-	return item
+	return view.ListItem
 }
 
 func TestUnreachedSimpleTypesPublishNoValueDefinition(t *testing.T) {
@@ -273,12 +272,11 @@ func TestPublicationRejectsAReadNamingAnUnreachedSimpleType(t *testing.T) {
 		}},
 		{name: "union member of a reached type", message: "sealing the value program: type", holder: func(t *testing.T, build *schemaBuild) SimpleTypeID {
 			t.Helper()
-			uses, ok := build.valueBuilder.ConstructorUses(buildGlobalSimpleType(t, build, "U"))
-			member, valid := uses.At(1)
-			if !ok || !valid {
+			members := buildTypeView(t, build, buildGlobalSimpleType(t, build, "U")).Members
+			if len(members) < 2 {
 				t.Fatal("union U has no second member")
 			}
-			return member
+			return members[1]
 		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {

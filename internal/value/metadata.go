@@ -2,13 +2,22 @@ package value
 
 import "slices"
 
-// TypeView is completed construction metadata for schema callers. A list's
-// item and a union's members are read through ConstructorUses.
+// TypeView is completed construction metadata for schema callers. It remains
+// valid across further construction and sealing.
 type TypeView struct {
-	Base           TypeID
+	// Members holds the member types of a union and is nil for any other type.
+	// Every restriction of the union shares the slice, so callers must not
+	// write it.
+	Members []TypeID
+	Base    TypeID
+	// ListItem is the item type of a list, and NoType for any other type.
+	ListItem       TypeID
 	Variety        Variety
 	Whitespace     WhitespaceMode
 	HasEnumeration bool
+	// UnionHasFacets reports a union with effective constraints. Inherited
+	// facets count: member derivation cannot bypass a restriction.
+	UnionHasFacets bool
 }
 
 // InputRequirements is the immutable admission and evaluation metadata for a
@@ -89,7 +98,15 @@ func (b *Builder) TypeView(id TypeID) (TypeView, bool) {
 		Variety:        t.variety,
 		Whitespace:     t.whitespace,
 		Base:           t.base,
+		ListItem:       NoType,
 		HasEnumeration: t.facets.enumeration != nil,
+	}
+	switch t.variety { //nolint:exhaustive // Only lists and unions are built from other types.
+	case List:
+		view.ListItem = t.listItem
+	case Union:
+		view.Members = slices.Clip(t.union)
+		view.UnionHasFacets = t.facets.present != 0
 	}
 	return view, true
 }
@@ -105,16 +122,6 @@ func (b *Builder) NotationWithoutEnumeration(id TypeID) (bare, ok bool) {
 	return t.variety == Atomic && t.primitive == primitiveNotation && t.facets.enumeration == nil, true
 }
 
-// UnionHasFacets reports whether a completed union has effective constraints.
-// Inherited facets count: member derivation cannot bypass a restriction.
-func (b *Builder) UnionHasFacets(id TypeID) (constrained, ok bool) {
-	t, ok := b.completedTypeDef(id)
-	if !ok {
-		return false, false
-	}
-	return t.variety == Union && t.facets.present != 0, true
-}
-
 // ListItem returns the item type of list type id.
 func (p *Program) ListItem(id TypeID) (TypeID, bool) {
 	t, ok := p.typeDef(id)
@@ -122,61 +129,6 @@ func (p *Program) ListItem(id TypeID) (TypeID, bool) {
 		return NoType, false
 	}
 	return t.listItem, true
-}
-
-// ConstructorUses is an immutable view of immediate list-item or union-member
-// type uses. Atomic restriction bases are excluded. Its zero value is empty.
-// A returned view remains valid across further construction and sealing.
-type ConstructorUses struct {
-	members []TypeID
-	item    TypeID
-	list    bool
-}
-
-// Len returns the number of immediate constructor uses.
-func (u ConstructorUses) Len() int {
-	if u.list {
-		return 1
-	}
-	return len(u.members)
-}
-
-// Members returns the member types of a union view without copying them, and
-// nil for any other view. Every restriction of the union shares the slice, so
-// callers must not write it.
-func (u ConstructorUses) Members() []TypeID {
-	return slices.Clip(u.members)
-}
-
-// At returns the type at index, or false when index is outside the view.
-func (u ConstructorUses) At(index int) (TypeID, bool) {
-	if index < 0 || index >= u.Len() {
-		return NoType, false
-	}
-	if u.list {
-		return u.item, true
-	}
-	return u.members[index], true
-}
-
-// ConstructorUses borrows immutable dependencies from a completed definition.
-// Invalid, reserved or sealed builder queries return false rather than an empty
-// successful view. Committed definitions cannot be completed again.
-func (b *Builder) ConstructorUses(id TypeID) (ConstructorUses, bool) {
-	t, ok := b.completedTypeDef(id)
-	if !ok {
-		return ConstructorUses{}, false
-	}
-	switch t.variety { //nolint:exhaustive // default rejects varietyDiscarded.
-	case Atomic:
-		return ConstructorUses{}, true
-	case List:
-		return ConstructorUses{item: t.listItem, list: true}, true
-	case Union:
-		return ConstructorUses{members: t.union}, true
-	default:
-		return ConstructorUses{}, false
-	}
 }
 
 // completedTypeDef returns the definition of a builtin or committed type of

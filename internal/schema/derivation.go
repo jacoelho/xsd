@@ -25,20 +25,7 @@ func valueSimpleTypeDerivation(builder *value.Builder, id SimpleTypeID) (simpleT
 	if !ok {
 		return simpleTypeDerivation{}, errSimpleDerivationNoValueType
 	}
-	constrained, ok := builder.UnionHasFacets(id)
-	if !ok {
-		return simpleTypeDerivation{}, errSimpleDerivationNoValueType
-	}
-	derivation := simpleTypeDerivation{Base: view.Base, Variety: view.Variety, UnionHasFacets: constrained}
-	if view.Variety != value.Union {
-		return derivation, nil
-	}
-	uses, ok := builder.ConstructorUses(id)
-	if !ok {
-		return simpleTypeDerivation{}, errSimpleDerivationNoValueType
-	}
-	derivation.Union = uses.Members()
-	return derivation, nil
+	return simpleTypeDerivation{Union: view.Members, Base: view.Base, Variety: view.Variety, UnionHasFacets: view.UnionHasFacets}, nil
 }
 
 // complexTypeDerivation is the graph metadata needed to test complex-type derivation.

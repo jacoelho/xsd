@@ -221,7 +221,7 @@ func derivationUnionMembers(simpleType simpleDerivationOf, id SimpleTypeID) (mem
 // sharesUnionMembersOf reports whether a union without facets has the member
 // list of its base type base. A restriction of a union has the {member type
 // definitions} of the union it restricts, which the value program holds once
-// for both (value.ConstructorUses.Members); with no facet of its own, it
+// for both (value.TypeView.Members); with no facet of its own, it
 // restricts a union without facets.
 func sharesUnionMembersOf(base simpleTypeDerivation) bool {
 	return base.Variety == value.Union
