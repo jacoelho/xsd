@@ -1464,9 +1464,8 @@ instance validation, and formatting share one `Reader` contract:
   `BenchmarkSessionValidateChangedTypeQualifiedConstraint` rows, five of
   them resolved from noise, and a first session by 1.1 and 1.2% on two of
   the five `BenchmarkIdentityDispatchFirstUse` rows, neither resolved
-  from noise. Every entry of a reader's caches holds a symbol, zero for the
-  value cache and without symbols, so a cache that owns its 512 spellings
-  retains about 9 KiB more than one that held spellings alone.
+  from noise. A reader whose cache owns its 512 spellings retains about
+  8 KiB more with symbols attached.
 - A namespace binding is readable only while its element is open
   (`Reader.Lookup`), in time independent of the number of declarations in
   scope; the reader keeps no binding of a closed element. A consumer that
@@ -3248,7 +3247,7 @@ condition on a job or step and no path filter on a trigger.
   the inlining budget: with it, and with the ring scanned through a helper
   that returned a slot, the benchmark was 2.1% slower than with both
   written out in `session.start` and
-  `cache.internSymbol`.
+  `nameCache.internSymbol`.
 - The reader's 8-entry ring in front of its spelling map is promoted, after 1024
   ring misses, to a two-way set-associative table of 32 sets indexed by a hash
   of the name bytes, and the ring entries move into it. A ring that inserts on a

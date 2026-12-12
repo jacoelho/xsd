@@ -144,7 +144,7 @@ func (p *parser) readWindowName(first byte) (name xml.Name, ok bool, err error) 
 		// readName admits only a start byte as an ASCII first byte, and alone
 		// it is a valid unprefixed name; split is skipped because it does not
 		// inline.
-		local, symbol := p.names.internSymbol(b.buf[off-1 : off])
+		local, symbol := p.names.intern(b.buf[off-1 : off])
 		p.nameSymbol = symbol
 		return xml.Name{Local: local}, true, nil
 	}
@@ -227,12 +227,12 @@ var errInvalidQName = errors.New("invalid XML qualified name")
 
 func (p *parser) internQNameParts(prefix, local []byte) xml.Name {
 	if prefix == nil {
-		name, symbol := p.names.internSymbol(local)
+		name, symbol := p.names.intern(local)
 		p.nameSymbol = symbol
 		return xml.Name{Local: name}
 	}
-	space, _ := p.names.internSymbol(prefix)
-	name, symbol := p.names.internSymbol(local)
+	space, _ := p.names.intern(prefix)
+	name, symbol := p.names.intern(local)
 	p.nameSymbol = symbol
 	return xml.Name{Space: space, Local: name}
 }

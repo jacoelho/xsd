@@ -18,7 +18,7 @@ import (
 // use the current token owned by the Reader rather than caller-supplied token
 // copies.
 type Reader struct {
-	names           cache
+	names           nameCache
 	values          cache
 	token           Token
 	ns              stack
@@ -87,7 +87,7 @@ func (r *Reader) SetNameSymbols(symbols NameSymbols) {
 	if r.phase != readerDetached {
 		r.Detach()
 	}
-	r.names = cache{symbols: symbols}
+	r.names = nameCache{symbols: symbols}
 	r.ns.setSymbols(symbols)
 }
 
