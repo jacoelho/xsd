@@ -236,9 +236,7 @@ func (rt *Schema) nextPublishedAllContent(st *ContentState, model *compiledModel
 		if match.kind == ContentMatchNone {
 			continue
 		}
-		if match.accepted() {
-			acceptAllTerm(st, scratch, term, word, bit)
-		}
+		acceptAllTerm(st, scratch, term, word, bit)
 		return match
 	}
 	return noContentMatch()
