@@ -1395,9 +1395,12 @@ Compilation flow:
    (`Source.ContentIdentity`). An opener source is therefore reopened and
    charged on every reach, and so is an in-memory source that a resolver
    builds per call. Differing content is
-   an error. The loader indexes the names and in-memory contents of each
-   document, so recognising a source again does not grow with the number of
-   aliases the document has. Every explicit source is read before a reference is followed.
+   an error. The loader records each charged in-memory identity independently
+   of the name and resolution context that enqueue a document's references.
+   Two sources with one name and context can each incur a charge while
+   resolving descendants only once. Both lookups are indexed, so recognising
+   a source again does not grow with the number of aliases the document has.
+   Every explicit source is read before a reference is followed.
 
    Planning is the one decision point for src-include and src-import: each
    edge is checked once per target-context view against its effective target
@@ -1612,9 +1615,11 @@ Browser flow:
    input. The page ignores results whose input epoch is no longer current. The page owns editor/file
    generations so an older asynchronous file read cannot replace newer text,
    and applies UTF-8 byte and rendered-line bounds before syntax highlighting or
-   gutter construction. `web/js/xml-highlight.js` owns highlighting: one
-   forward scan in time linear in the text, so the byte bound also bounds the
-   time the page's thread spends in it.
+   gutter construction. `web/js/xml-highlight.js` scans forward in linear
+   time and stops at its span budget. The page displays plain text on overflow
+   and keeps line diagnostics within the line bound. It reuses rendered syntax
+   while an editor's admitted text and byte limit stay the same, updating
+   diagnostics independently.
 4. `cmd/xsdweb` owns the site: its catalog names the built files that are the
    page, `index.html`, the Go runtime support file, the WASM module and the
    five runtime modules of `web/js`. It serves exactly that catalog from the
@@ -1872,8 +1877,8 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `cmd/wasmxsd/api_test.go`, `cmd/wasmxsd/main_js_test.go`, `cmd/wasmxsd/build_test.go`, and the `cmd/xsdweb` tests | Go adapter response/build contracts, input bounds, the site catalog as served and as published, and server shutdown lifecycle |
 | `web/js/validation-worker.test.js` | Worker queue, cancellation, timeout, generation, and state ownership |
 | `web/js/xsd-runtime.test.js` | Go runtime readiness and single-fatal reporting on runtime exit or startup failure |
-| `web/js/xml-highlight.test.js` | Token markup of each XML construct, and highlighting in time linear in the text: four texts of 2 MiB whose openers, names or literals never end each finish within ten seconds, in a worker the test terminates, where a linear scan takes a fraction of a second and a scan that rereads text needs minutes. The ten seconds are the one work bound with a duration, against the `internal/timeratio` row: the worker of a scan that needs minutes has to be terminated, which takes a time, and a JavaScript test has no `timeratio`; the margin, a fraction of a second against minutes, is what keeps machine speed from reaching it. It sees only those shapes |
-| `web/js/browser/validator.spec.js` | Built WASM behavior, response branches, stale-input protection, main-thread bounds, highlighting of a document at the byte limit, and error marks placed from the editor's line height and padding |
+| `web/js/xml-highlight.test.js` | Token markup of each XML construct, the span bound across tags and within a tag, and highlighting in time linear in the text: four texts of 2 MiB whose openers, names or literals never end each finish within ten seconds, in a worker the test terminates, where a linear scan takes a fraction of a second and a scan that rereads text needs minutes. The ten seconds are the one work bound with a duration, against the `internal/timeratio` row: the worker of a scan that needs minutes has to be terminated, which takes a time, and a JavaScript test has no `timeratio`; the margin, a fraction of a second against minutes, is what keeps machine speed from reaching it. It sees only those shapes |
+| `web/js/browser/validator.spec.js` | Built WASM behavior, response branches, stale-input protection, main-thread bounds, highlighting of a document at the byte limit, plain text on dense markup, syntax reuse across edits of the other document, and error marks placed from the editor's line height and padding |
 
 The files own their exact test inventory. This contract records why each
 enforcement family exists; it does not cache function names.
@@ -2127,6 +2132,10 @@ condition on a job or step and no path filter on a trigger.
   share the bytes of a source of the document skip it. Rereading File sources
   per edge was rejected: it made `MaxSchemaTotalBytes` scale with edges times
   size.
+- Registering charged content only on the first visit to a name and resolver
+  context was rejected. A second source for that name was charged every time
+  the resolver returned it. Identifying each source by a pointer into its
+  bytes would keep every such copy alive until the graph closed.
 - Comparing every repeated in-memory source by its digest without charge was
   rejected. The digest is known only because `source.Bytes` copied and hashed
   the data when the source was built, and a resolver that builds its source
@@ -3653,6 +3662,9 @@ condition on a job or step and no path filter on a trigger.
   required check. Running only the Go tests for such a change was rejected
   too: it keeps a classification of changed files that every later guard has
   to fall on the right side of.
+- A byte and line bound alone for highlighting was rejected because a single
+  line under the byte limit can produce over a million spans. Checking the
+  count after rendering would still construct the markup on the page thread.
 - Main-thread WASM execution was rejected because synchronous validation blocks
   rendering and cannot be interrupted. Worker termination is the cancellation
   boundary.
