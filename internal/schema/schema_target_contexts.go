@@ -94,7 +94,7 @@ func numberSourceNamespaces(documents []schemaSetDocument) {
 	for i := range documents {
 		references := documents[i].doc.references
 		for j := range references {
-			references[j].namespaceNumber = targets.find(references[j].namespace)
+			references[j].namespaceNumber = targets.find(references[j].admitted.Namespace)
 		}
 	}
 }
@@ -247,7 +247,7 @@ func (b *schemaTargetContextInputBuilder) addDocument(index int, doc *schemaDocu
 }
 
 func (b *schemaTargetContextInputBuilder) addReference(ref schemaReference) {
-	if !ref.hasLocation {
+	if !ref.admitted.SchemaLocation.Present {
 		return
 	}
 	loaded := b.graph.byKey[ref.target]

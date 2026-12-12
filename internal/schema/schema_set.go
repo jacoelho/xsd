@@ -142,16 +142,12 @@ const (
 )
 
 type schemaReference struct {
-	node      *schemaNode
-	target    string
-	namespace string
-	localBase uriref.Reference
-	location  uriref.Reference
-	// namespaceNumber identifies namespace (numberSourceNamespaces).
+	node     *schemaNode
+	admitted *schemaReferenceSource
+	target   string
+	// namespaceNumber identifies admitted.Namespace (numberSourceNamespaces).
 	namespaceNumber sourceNamespace
 	kind            schemaReferenceKind
-	hasLocation     bool
-	hasLocalBase    bool
 }
 
 // bind sets the document identity r resolves to. It reports false, and leaves r
@@ -513,7 +509,7 @@ func (l *schemaSetLoader) enqueueReferences(src source.Source, doc *schemaDocume
 	composed := false
 	for i := range refs {
 		ref := &refs[i]
-		if !ref.hasLocation {
+		if !ref.admitted.SchemaLocation.Present {
 			continue
 		}
 		if !composed {
@@ -586,16 +582,16 @@ func (l *schemaSetLoader) resolveReference(request schemaReferenceRequest) (sour
 		return source.Source{}, false, request.locate(err)
 	}
 	base := request.base
-	if request.ref.hasLocalBase {
+	if request.ref.admitted.XMLBase.Present {
 		var err error
-		if base, err = l.applyXMLBase(request.referrer, request.ref.node, base, request.ref.localBase); err != nil {
+		if base, err = l.applyXMLBase(request.referrer, request.ref.node, base, request.ref.admitted.XMLBase.Reference); err != nil {
 			return source.Source{}, false, err
 		}
 	}
-	if err := l.chargeReferenceText(base, request.ref.location); err != nil {
+	if err := l.chargeReferenceText(base, request.ref.admitted.SchemaLocation.Reference); err != nil {
 		return source.Source{}, false, request.locate(err)
 	}
-	resolution, err := request.referrer.ResolveFrom(base, request.ref.location)
+	resolution, err := request.referrer.ResolveFrom(base, request.ref.admitted.SchemaLocation.Reference)
 	if err != nil {
 		return source.Source{}, false, schemaResolutionError(request, err)
 	}
@@ -619,7 +615,7 @@ func schemaResolutionError(request schemaReferenceRequest, err error) error {
 	if failure == nil {
 		return err
 	}
-	return request.locate(xsderrors.New(xsderrors.CodeSchemaRead, "resolve schema "+diagnostictext.Quote(request.ref.location.Raw()), failure))
+	return request.locate(xsderrors.New(xsderrors.CodeSchemaRead, "resolve schema "+diagnostictext.Quote(request.ref.admitted.SchemaLocation.Reference.Raw()), failure))
 }
 
 // bindUnopenedReference handles a resolver answer that names an identity but
@@ -688,11 +684,7 @@ func schemaReferenceOf(child *schemaNode) (schemaReference, bool, error) {
 	if kind == schemaReferenceInclude && !admitted.SchemaLocation.Present {
 		return schemaReference{}, false, withSchemaCompileLocation(child, xsderrors.InternalInvariant("include start tag admitted no schemaLocation", nil))
 	}
-	return schemaReference{
-		node: child, kind: kind, namespace: admitted.Namespace,
-		location: admitted.SchemaLocation.Reference, hasLocation: admitted.SchemaLocation.Present,
-		localBase: admitted.XMLBase.Reference, hasLocalBase: admitted.XMLBase.Present,
-	}, true, nil
+	return schemaReference{node: child, admitted: admitted, kind: kind}, true, nil
 }
 
 func schemaReferenceKindForLocal(local string) (schemaReferenceKind, bool) {
@@ -715,7 +707,7 @@ func schemaDocumentImports(refs []schemaReference) map[string]bool {
 		if imports == nil {
 			imports = make(map[string]bool)
 		}
-		imports[ref.namespace] = true
+		imports[ref.admitted.Namespace] = true
 	}
 	return imports
 }

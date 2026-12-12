@@ -753,7 +753,7 @@ func TestSourceNamespacesAreEqualExactlyForEqualNamesOnBothSidesOfTheLinearLimit
 		document := func(target string, imports ...string) {
 			doc := &schemaDocument{defaults: schemaDefaults{TargetNamespace: target}}
 			for _, namespace := range imports {
-				doc.references = append(doc.references, schemaReference{kind: schemaReferenceImport, namespace: namespace})
+				doc.references = append(doc.references, schemaReference{kind: schemaReferenceImport, admitted: &schemaReferenceSource{Namespace: namespace}})
 			}
 			documents = append(documents, schemaSetDocument{doc: doc})
 		}
@@ -784,8 +784,8 @@ func TestSourceNamespacesAreEqualExactlyForEqualNamesOnBothSidesOfTheLinearLimit
 					t.Fatalf("%d namespaces: documents %d and %d declare %q and %q and have %d and %d", distinct, i, j, a.doc.defaults.TargetNamespace, b.doc.defaults.TargetNamespace, a.declared, b.declared)
 				}
 				for _, reference := range b.doc.references {
-					if same := a.doc.defaults.TargetNamespace == reference.namespace; (a.declared == reference.namespaceNumber) != same {
-						t.Fatalf("%d namespaces: document %d declares %q (%d) and an import of document %d names %q (%d)", distinct, i, a.doc.defaults.TargetNamespace, a.declared, j, reference.namespace, reference.namespaceNumber)
+					if same := a.doc.defaults.TargetNamespace == reference.admitted.Namespace; (a.declared == reference.namespaceNumber) != same {
+						t.Fatalf("%d namespaces: document %d declares %q (%d) and an import of document %d names %q (%d)", distinct, i, a.doc.defaults.TargetNamespace, a.declared, j, reference.admitted.Namespace, reference.namespaceNumber)
 					}
 				}
 			}
