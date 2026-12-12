@@ -49,11 +49,12 @@ type ValidateOptions struct {
 	MaxInstanceTotalPatternWork uint64
 }
 
-// Engine validates against one immutable compiled schema and is safe for concurrent use.
-// Instance location hints cannot add components to that schema.
-// Only Compile and CompileWithOptions create a usable Engine: a zero or nil
-// Engine fails every call with [xsderrors.CodeValidationSession], after any
-// option error.
+// Engine validates against one immutable compiled schema and is safe for
+// concurrent use. Instance location hints cannot add components to that
+// schema. Only Compile and CompileWithOptions create a usable Engine: a zero
+// or nil Engine fails every call with
+// [github.com/jacoelho/xsd/xsderrors.CodeValidationSession], after any option
+// error.
 type Engine struct {
 	pool *validate.SessionPool
 }
@@ -62,26 +63,28 @@ type Engine struct {
 //
 // Copies of a Session refer to the same reusable state. Concurrent use of one
 // session, including through copies, fails with
-// [xsderrors.CodeValidationSession]. Use [Engine.Validate] or separately
-// constructed sessions for concurrent validation. Only [Engine.NewSession]
-// creates a usable Session: a zero or nil Session fails with
-// [xsderrors.CodeValidationSession].
+// [github.com/jacoelho/xsd/xsderrors.CodeValidationSession]. Use
+// [Engine.Validate] or separately constructed sessions for concurrent
+// validation. Only [Engine.NewSession] creates a usable Session: a zero or nil
+// Session fails with
+// [github.com/jacoelho/xsd/xsderrors.CodeValidationSession].
 type Session struct {
 	session *validate.Session
 }
 
-// Validate validates one XML instance document.
-// A nil r, and an error returned by r other than io.EOF itself (an error
-// wrapping io.EOF included), are reported as [xsderrors.CodeValidationRead],
-// with the cause preserved for errors.Is.
+// Validate validates one XML instance document. A nil r, and an error returned
+// by r other than io.EOF itself (an error wrapping io.EOF included), are
+// reported as [github.com/jacoelho/xsd/xsderrors.CodeValidationRead], with the
+// cause preserved for errors.Is.
 func (e *Engine) Validate(r io.Reader) error {
 	return e.ValidateWithOptions(r, ValidateOptions{})
 }
 
-// ValidateWithOptions validates one XML instance document with options.
-// A nil r, and an error returned by r other than io.EOF itself (an error
-// wrapping io.EOF included), are reported as [xsderrors.CodeValidationRead],
-// with the cause preserved for errors.Is.
+// ValidateWithOptions validates one XML instance document with options. A nil
+// r, and an error returned by r other than io.EOF itself (an error wrapping
+// io.EOF included), are reported as
+// [github.com/jacoelho/xsd/xsderrors.CodeValidationRead], with the cause
+// preserved for errors.Is.
 func (e *Engine) ValidateWithOptions(r io.Reader, opts ValidateOptions) error {
 	var pool *validate.SessionPool
 	if e != nil {
@@ -106,11 +109,11 @@ func (e *Engine) NewSession(opts ValidateOptions) (*Session, error) {
 }
 
 // Validate validates one XML instance document. It clears document-local state
-// before returning and may retain bounded scratch buffers and string caches for
-// reuse.
-// A nil r, and an error returned by r other than io.EOF itself (an error
-// wrapping io.EOF included), are reported as [xsderrors.CodeValidationRead],
-// with the cause preserved for errors.Is.
+// before returning and may retain bounded scratch buffers and string caches
+// for reuse. A nil r, and an error returned by r other than io.EOF itself (an
+// error wrapping io.EOF included), are reported as
+// [github.com/jacoelho/xsd/xsderrors.CodeValidationRead], with the cause
+// preserved for errors.Is.
 func (s *Session) Validate(r io.Reader) error {
 	if s == nil {
 		return (*validate.Session)(nil).Validate(r)

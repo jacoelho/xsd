@@ -11,12 +11,13 @@ import (
 // docs/spec/INTERPRETATIONS.md), so "dir/../s.xsd" and "s.xsd" name one
 // document. A document is compiled once however many sources and references
 // name it, and sources that serve different content under one name fail
-// compilation with [xsderrors.CodeSchemaReference]. An include or import
-// whose schemaLocation, resolved against the name of the document that holds
-// it, is the name of a source passed to Compile is satisfied by that source.
+// compilation with [github.com/jacoelho/xsd/xsderrors.CodeSchemaReference]. An
+// include or import whose schemaLocation, resolved against the name of the
+// document that holds it, is the name of a source passed to Compile is
+// satisfied by that source.
 //
 // The zero SchemaSource has no name. Compile rejects it, and any source whose
-// name is empty, with [xsderrors.CodeSchemaRead].
+// name is empty, with [github.com/jacoelho/xsd/xsderrors.CodeSchemaRead].
 type SchemaSource struct {
 	src source.Source
 }
@@ -31,13 +32,14 @@ type SchemaSource struct {
 // base is empty when an xml:base cannot be composed with it, for example a
 // relative xml:base in a document named by an opaque URI such as "urn:root".
 //
-// Returning [xsderrors.ErrSchemaNotFound], wrapped or joined only with other
-// misses, reports an unavailable location and permits normal fallback resolution.
-// Any other failure, including one joined with a miss, stops compilation:
-// Compile reports [xsderrors.CodeSchemaRead] at the include or import, with
-// the returned error as its cause, whatever that error is or wraps.
-// A successful result must have a non-empty source name; one without a name
-// is reported the same way.
+// Returning [github.com/jacoelho/xsd/xsderrors.ErrSchemaNotFound], wrapped or
+// joined only with other misses, reports an unavailable location and permits
+// normal fallback resolution. Any other failure, including one joined with a
+// miss, stops compilation: Compile reports
+// [github.com/jacoelho/xsd/xsderrors.CodeSchemaRead] at the include or import,
+// with the returned error as its cause, whatever that error is or wraps. A
+// successful result must have a non-empty source name; one without a name is
+// reported the same way.
 //
 // A resolver should build each source once and return that value for every
 // reference to the document. [Bytes] copies and hashes its data on every
