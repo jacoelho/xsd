@@ -19,6 +19,7 @@ func TestFacetStorageWeightsCoverStructSizes(t *testing.T) {
 		size   uintptr
 	}{
 		{"enumerationLiteral", enumerationLiteralBytes, unsafe.Sizeof(enumerationLiteral{})},
+		{"boundValue", boundValueBytes, unsafe.Sizeof(boundValue{})},
 		{"typeDef", typeStorageBase, unsafe.Sizeof(typeDef{})},
 	}
 	for _, test := range tests {
@@ -30,12 +31,9 @@ func TestFacetStorageWeightsCoverStructSizes(t *testing.T) {
 
 func TestBuilderChargesABoundItsDocumentedWeight(t *testing.T) {
 	t.Parallel()
-	if strconv.IntSize != 64 {
-		t.Skip("docs/RESOURCE_LIMITS.md states the bound record size for 64-bit platforms")
-	}
-	// docs/RESOURCE_LIMITS.md: a type slot is 512 bytes, and a bound is its
-	// 456-byte record plus twice its text.
-	const charge = uint64(512 + 456 + 2*len("7"))
+	// docs/RESOURCE_LIMITS.md: a type slot is 512 bytes, and a bound is 464
+	// bytes plus twice its text.
+	const charge = uint64(512 + 464 + 2*len("7"))
 	complete := func(maxStorage uint64) error {
 		b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxStorageBytes: maxStorage})
 		id, err := b.Reserve()

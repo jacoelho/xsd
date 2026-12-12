@@ -428,12 +428,11 @@ canonical text, charged once more, and any other key is an encoding of the
 value of about the size of its canonical text. The text and the key of a
 literal name the namespace of a QName or NOTATION by a number, so a schema
 holds each distinct namespace name of its enumeration literals once. That name
-is charged 64 bytes and its length, once. A bound is charged its
-compiled record, 456 bytes on 64-bit platforms, and twice its text. A pattern
-facet is charged what the type that declares it holds, 32 bytes for its group
-of alternatives and 8 bytes for each pattern on 64-bit platforms; the compiled
-pattern's own bytes are charged to `MaxSchemaPatternRetainedBytes`, once for
-each distinct pattern text. A
+is charged 64 bytes and its length, once. A bound is charged 464 bytes
+and twice its text. A pattern facet is charged what the type that declares it
+holds, 32 bytes for its group of alternatives and 8 bytes for each pattern on
+64-bit platforms; the compiled pattern's own bytes are charged to
+`MaxSchemaPatternRetainedBytes`, once for each distinct pattern text. A
 compiled schema keeps the key and the canonical text of an enumeration
 literal and an index entry when its type declares eight or more. While a list
 literal is admitted it allocates its canonical text, a canonical string for
