@@ -8,9 +8,22 @@ import (
 )
 
 func (p *Program) evalList(id TypeID, t *typeDef, normalized string, options evalOptions) (parsedValue, error) {
-	builder, err := p.newListValueBuilder(id, t, normalized, options)
+	key, err := startListKey(t, normalized, options)
 	if err != nil {
 		return parsedValue{}, err
+	}
+	// The record is about 800 bytes, so a constructor returning it would clear
+	// and copy that much for every list.
+	builder := listValueBuilder{
+		value:      parsedValue{typeID: id, isList: true, listKey: key},
+		needs:      options.needs,
+		enumerated: p.namespaces,
+		admitting:  options.admitting,
+	}
+	if item := p.recordedTypeDef(t.listItem); item.variety == Atomic {
+		builder.canonicalProjection = item.carriers
+	} else {
+		builder.collectItemIDs = t.carriers != 0
 	}
 	// Literal construction may skip the containing list's own facets, but an
 	// item is a value of its declared item type and must always satisfy that
@@ -60,43 +73,30 @@ type listValueBuilder struct {
 	collectItemIDs bool
 }
 
-// newListValueBuilder starts the list's enumeration key only when an
-// enumeration can accept the list: for every list of a literal being admitted
-// (keyEveryList), and otherwise for a list of at most K items, K being the
-// largest item count of a list literal of any applicable enumeration. A longer
-// list equals no literal and gets no key, so the key is the only storage a
-// list holds for an enumeration. Every item is still evaluated and charged.
-// A list of no items, whose normalized text is empty, has the key every such
-// list shares.
-func (p *Program) newListValueBuilder(id TypeID, t *typeDef, normalized string, options evalOptions) (listValueBuilder, error) {
-	itemLimit := max(options.listItemLimit, t.facets.enumItemLimit)
-	b := listValueBuilder{
-		value:      parsedValue{typeID: id, isList: true},
-		needs:      options.needs,
-		enumerated: p.namespaces,
-		admitting:  options.admitting,
-	}
-	if item := p.recordedTypeDef(t.listItem); item.variety == Atomic {
-		b.canonicalProjection = item.carriers
-	} else {
-		b.collectItemIDs = t.carriers != 0
-	}
+// startListKey returns the start of a list's enumeration key, or nil when no
+// enumeration can accept the list. One can for every list of a literal being
+// admitted (keyEveryList), and otherwise for a list of at most K items, K
+// being the largest item count of a list literal of any applicable
+// enumeration. A longer list equals no literal and gets no key, so the key is
+// the only storage a list holds for an enumeration. Every item is still
+// evaluated and charged. A list of no items, whose normalized text is empty,
+// has the key every such list shares.
+func startListKey(t *typeDef, normalized string, options evalOptions) ([]byte, error) {
 	if normalized == "" {
-		b.value.listKey = emptyListEnumerationKey[:]
-		return b, nil
+		return emptyListEnumerationKey[:], nil
 	}
+	itemLimit := max(options.listItemLimit, t.facets.enumItemLimit)
 	if !options.keyEveryList && itemLimit == 0 {
-		return b, nil
+		return nil, nil
 	}
 	count := uint64(lex.XMLFieldCount(normalized)) //nolint:gosec // A field count is non-negative.
 	if count > uint64(^uint32(0)) {
-		return listValueBuilder{}, ErrLimit
+		return nil, ErrLimit
 	}
 	if !options.keyEveryList && count > uint64(itemLimit) {
-		return b, nil
+		return nil, nil
 	}
-	b.value.listKey = append(make([]byte, 0, listKeyCapacity(len(normalized), count)), enumerationListKeyTag)
-	return b, nil
+	return append(make([]byte, 0, listKeyCapacity(len(normalized), count)), enumerationListKeyTag), nil
 }
 
 // listKeyCapacity returns the capacity a list key starts with, for a list of

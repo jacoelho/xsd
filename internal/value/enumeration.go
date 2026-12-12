@@ -220,7 +220,7 @@ func holdsKey[T byteText](g *enumerationGroup, key T) bool {
 // values share a key exactly when they are equal. It reads only fields every
 // validation fills, never the canonical projections that depend on requested
 // needs. An atomic value is encoded into buf, which is not nil. A list's key
-// is the one its builder encoded (newListValueBuilder). The key is nil for a
+// is the one its builder encoded (startListKey). The key is nil for a
 // value without one: a list no enumeration can accept, a QName or NOTATION in
 // a namespace no literal of namespaces has, or an unknown primitive. Every
 // other key is not nil.
