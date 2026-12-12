@@ -25,7 +25,7 @@ import (
 // Source identifies a schema document passed to compilation.
 type Source struct {
 	open    func() (io.ReadCloser, error)
-	context resolutionContext
+	context ResolutionContext
 	name    string
 	data    []byte
 	digest  [sha256.Size]byte
@@ -54,7 +54,7 @@ func File(file string) Source {
 			}
 			return reader, nil
 		},
-		context: resolutionContext{localFileFallback: true},
+		context: ResolutionContext{localFileFallback: true},
 	}
 }
 
@@ -94,12 +94,13 @@ func (s Source) Name() string {
 // sources with equal contexts have the same resolver owner and built-in
 // backend capabilities.
 type ResolutionContext struct {
-	context resolutionContext
+	resolver          *resolverOwner
+	localFileFallback bool
 }
 
 // ResolutionContext returns the context in which s resolves descendants.
 func (s Source) ResolutionContext() ResolutionContext {
-	return ResolutionContext{context: s.context}
+	return s.context
 }
 
 // ContentIdentity identifies the bytes of an in-memory source.
@@ -141,11 +142,6 @@ const (
 	sourceOpener
 	sourceFile
 )
-
-type resolutionContext struct {
-	resolver          *resolverOwner
-	localFileFallback bool
-}
 
 type resolverOwner struct {
 	resolve Resolver
