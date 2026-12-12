@@ -429,7 +429,7 @@ value of about the size of its canonical text. The text and the key of a
 literal name the namespace of a QName or NOTATION by a number, so a schema
 holds each distinct namespace name of its enumeration literals once. That name
 is charged 64 bytes and its length, once. A bound is charged its
-compiled record, 464 bytes on 64-bit platforms, and twice its text. A pattern
+compiled record, 456 bytes on 64-bit platforms, and twice its text. A pattern
 facet is charged what the type that declares it holds, 32 bytes for its group
 of alternatives and 8 bytes for each pattern on 64-bit platforms; the compiled
 pattern's own bytes are charged to `MaxSchemaPatternRetainedBytes`, once for

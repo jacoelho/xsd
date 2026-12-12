@@ -134,8 +134,8 @@ func TestAnAdmissionThatIsNeverCompletedChargesNoStorage(t *testing.T) {
 		t.Skip("docs/RESOURCE_LIMITS.md states the bound record size for 64-bit platforms")
 	}
 	// docs/RESOURCE_LIMITS.md: a type slot is 512 bytes, and a bound is its
-	// 464-byte record plus twice its text.
-	const oneBoundedType = uint64(512 + 464 + 2*len("7"))
+	// 456-byte record plus twice its text.
+	const oneBoundedType = uint64(512 + 456 + 2*len("7"))
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxStorageBytes: oneBoundedType})
 	decimal := value.BuiltinDecimal
 	for range 1_000 {
