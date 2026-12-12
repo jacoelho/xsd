@@ -326,34 +326,23 @@ schema owns facet admission, final constraints and schema-use policy.
 resolution, and the records compiled components retain: content-model
 particles and models, compiled content-model tables, attribute-use sets and
 wildcard namespaces. It also bounds how often the compiler reads a long
-namespace name: `nameInterner` charges each lookup of a namespace name,
-for the name of a declaration, a reference, an identity XPath name test, a
-wildcard namespace or a namespace a literal names, one step for each 4 KiB
-of the name, and `compiler.referenceQName` charges its import check the
-same. `MaxContentModelAnalysisSteps` bounds the content-model work of the
-whole compilation, and through the work spent on one model the
-heap its automaton construction uses. `MaxSchemaPatternAnalysisSteps` bounds
-the steps `internal/xsdregex` spends building character sets and tables for
-the distinct pattern texts of the whole compilation. [RESOURCE_LIMITS.md](docs/RESOURCE_LIMITS.md)
-gives the bound per step. The admission comment above `appendWildcard`,
-`appendModelParticles` and `contentModelCompiler` state what is charged when a
-record is retained. Spent work is never refunded, and the builtin components
+namespace name (`nameInterner`). `MaxContentModelAnalysisSteps` bounds the
+content-model work of the whole compilation, and through the work spent on one
+model the heap its automaton construction uses.
+`MaxSchemaPatternAnalysisSteps` bounds the steps `internal/xsdregex` spends on
+the distinct pattern texts of the whole compilation
+(`schemaPatterns`). [RESOURCE_LIMITS.md](docs/RESOURCE_LIMITS.md) gives the
+bound per step. Spent work is never refunded, and the builtin components
 spend none of the caller's `MaxSchemaDependencySteps`, so every
 dependency-limit failure has a schema document to locate it.
 
-A chain of component dependencies holds at most 1,024 components
-(`maxComponentDependencyDepth`), a fixed bound on the stack of compilation,
-restriction normalization and the walks along value dependencies.
-`componentScope` owns the count and its one diagnostic
-(`errComponentDependencyDepth`). A dependency that compiles inside a
-component's scope opens its own scope; one that compiled earlier extends the
-scope by the dependency depth recorded when it compiled. A chain therefore
-counts the same components whichever of them compiled first, and a schema is
-admitted or rejected whatever the names and the order of its declarations. An
-element declaration only reserves its complex type, so that reference is no
-dependency and recursive content is not a chain. The value builder gets the
-same bound as `BuilderOptions.MaxDepth`, and `schemaValueError` reports its
-`ErrDepthLimit` with the same diagnostic.
+A chain of component dependencies is bounded whatever the XML nesting depth, and
+a schema is admitted or rejected whatever the names and the order of its
+declarations. `componentScope` counts the chain against
+`maxComponentDependencyDepth`. An element declaration only reserves its complex
+type, so that reference is no dependency and recursive content is not a chain.
+The value builder gets the same bound as `BuilderOptions.MaxDepth`, and its
+`ErrDepthLimit` is reported with the same diagnostic.
 
 `RuntimeName` is constructed only by `Schema.ResolveName` (from an instance
 name) and `Schema.ResolveSymbols` (from the same name and the symbols the
@@ -543,16 +532,12 @@ anyURI attribute collapsed. `admitXMLAttribute` alone checks `xml:base`,
 `xml:lang` and `xml:space` on every XSD element
 ([I-060](docs/spec/INTERPRETATIONS.md#i-060--xml-namespace-attributes-on-schema-documents)). `##targetNamespace`
 stays symbolic in an admitted wildcard, because a chameleon document compiles
-once per target namespace it adopts. A compiled wildcard holds its namespace
-constraint in one of three forms (Structures §3.10.1): any, the negation of
-one namespace, or a sorted set in which the empty ID is the absent namespace.
-`##local`, `##targetNamespace` and a literal list that denote one set compile
-to the same record, so every set operation
-compare sets, never spellings
-(`TestSpellingsOfOneWildcardNamespaceSetBehaveAlike`). Each distinct pattern text is compiled once, at the
-first facet that names it in document load order, and charged against
-`MaxSchemaPatternAnalysisSteps` and `MaxSchemaPatternRetainedBytes` before it
-is kept, so a breach of either is reported at that facet's start tag. A selector or field path is parsed once, at its start
+once per target namespace it adopts. A compiled wildcard
+holds the set its spelling denotes, so every set operation compares sets, never
+spellings (`TestSpellingsOfOneWildcardNamespaceSetBehaveAlike`). Each distinct
+pattern text is compiled once, at the first facet that names it in document load
+order, so a breach of a pattern limit is reported at that facet's start tag.
+A selector or field path is parsed once, at its start
 tag: prefixes resolve against that tag's namespace scope, and an unprefixed
 name test has no namespace whatever the including target namespace. Path
 names are interned when the identity constraint compiles, so a
@@ -562,11 +547,9 @@ or field, after every syntax diagnostic. A `default`, `fixed` or enumeration
 compiles and the tag's namespace scope is gone; the tag copies the default
 namespace and the binding of each prefix those values spell
 (`valueNamespaces`), and compilation resolves the values from that copy.
-The copy holds, with each binding, the number the document's reader gives the
-namespace declaration (`valueBinding`, `Reader.NamespaceDeclaration`), so
-the parser tells declarations apart without reading a namespace name,
-whatever the number of tags and values under one and however often a nested
-declaration shadows it.
+Each binding keeps the number the document's reader gives the namespace
+declaration (`Reader.NamespaceDeclaration`), so declarations are told apart
+without reading a namespace name.
 
 `internal/schema`, `internal/value` and `internal/validate` export only
 identifiers consumed outside their package: for schema the published read
@@ -585,18 +568,14 @@ Contracts `internal/validate` relies on:
   `ElementStart` returns a declaration and fills a `TypeStart` with the start
   of its declared type; `TypeStart` fills the start of an effective type under
   a declaration, for `xsi:type`, or under none. Each is computed on the call
-  from the element, type, content-model and attribute-use rows into a record
-  the session owns, so nothing is retained per declaration and a declared or
-  `xsi:type` start copies no start record. `AnyTypeStart` is read once at
-  publication, so a start that falls back to `anyType` cannot fail.
+  into a record the session owns, so nothing is retained per declaration. A
+  start that falls back to `anyType` cannot fail.
 - `TypeStart.Frame` (`ElementFrameRead`): effective-type text policy, simple
   content and initial content state; the declaration, not the `xsi:type`, owns
   default/fixed. `ElementTextContent.ValueConstraint` is the one read of that
   constraint: it returns an `ElementValueConstraint` (value, fixed or
   default, and the declared type that validated it) exactly when the
-  declaration has one, because the frame points at the record
-  `elementReadTable` publishes, so no frame can claim a constraint the schema
-  does not hold. A complex-type start always carries a content model: a
+  declaration has one. A complex-type start always carries a content model: a
   published complex type without one starts no frame, and validation reports
   the failed start as an internal invariant. A simple-type start carries none.
 - `TypeStart.EmptyAttributesComplete` owns the rule that an element with no
@@ -609,55 +588,31 @@ Contracts `internal/validate` relies on:
   when a field path of the schema can select the attribute's name and a
   selected node awaits its fields at a base depth from which an attribute
   field path of the schema reaches the element; the session passes that last
-  fact as the argument, from `identityEvaluation.awaitsAttributeFields`,
-  which reads the base-depth window of attribute field dispatch. A field
-  path that names the attribute observes its value. A path that ends in `*`
-  or `p:*` observes two values of an element and no more, because a field
-  that selects a second node is in error whatever it selects after it
-  (cvc-identity-constraint clause 3): `attributeFieldObservers` counts the
-  uses that give every element of the type a value, written or absent, and
-  lists a use that only such tests select while fewer than two of the uses
-  before it are selected by every one of those tests. It reads the dispatch
-  index, which holds a `p:*` test under the ID of its namespace, and no
-  name, so a use costs the same whatever the length of its namespace name.
-  Publication lists a slot only for an observer, so an element start visits
-  neither a required use nor a value nothing reads.
-- `Schema.LookupTypeDerivation` answers the derivation check of an `xsi:type` from
-  the published index and takes no caller state, so a session holds none. A
-  complex or restriction step is an interval comparison. A union base is one
-  binary search over the members a derivation can pass through from it, which
-  publication orders by pre-order number and prunes to disjoint intervals
-  (`unionMemberLists`); no query reads a member list. The lists are a second
-  copy of the members, since the value program keeps them in the order a
-  value is tried against them; unions of one member set share one list, and
-  a restriction without facets has the list of the union it restricts. A
-  member that is itself a union without facets is reported as an internal invariant: the
-  compiler replaces it by its members (`appendFlattenedUnionMember`).
+  fact as the argument, from `identityEvaluation.awaitsAttributeFields`.
+  Publication lists a slot only for an observer (`attributeFieldObservers`),
+  so an element start visits neither a required use nor a value nothing reads.
+- `Schema.LookupTypeDerivation` answers the derivation check of an `xsi:type`
+  from the published index and takes no caller state, so a session holds none.
+  No query reads a member list: a restriction step is an interval comparison
+  and a union base one binary search (`unionMemberLists`).
 - `Schema.NextContent` is the whole child step: it selects the child's
   assessment and, when a particle accepts the child, advances the parent's
   `ContentState` and marks its `xs:all` term in the caller's `ContentScratch`
   in the same call. A child no particle accepts leaves both as they were,
   which `ExpectedContent` and the lax recovery of that child read.
 - `Schema.CompleteContent` decides an element end from the `ContentState`
-  alone, in work that does not depend on the content model: a DFA state is
-  its row and occurrence count, and an `xs:all` state counts the terms that
-  accepted a child and the required ones among them, which the step adds as
-  it marks a term. The term marks are read by the step, which refuses a term
-  twice, and by `ExpectedContent` on the failure path.
+  alone, in work that does not depend on the content model. Term marks are
+  read only by the step, which refuses a term twice, and by `ExpectedContent`
+  on the failure path.
 - `AttributeUseSetRead`: ordered required slots, the absent-value slots of
   the bullet above, and `HasIDUse`; XSI value constraints are omitted ([I-007](docs/spec/INTERPRETATIONS.md#i-007--xsi-attribute-uses-and-psvi-contributions)).
   `LookupDeclaredUse` answers a name with the slot of its use and a
   `DeclaredAttributeUse`: the type, whether it is unavailable, its
   `value.InputRequirements`, and the value it fixes, if any
-  (`DeclaredAttributeUse.FixedValue`), read from the use's one constraint
-  pointer, so a use cannot be fixed without a value. Publication packs those
-  type facts into the padding of the use record, so an attribute occurrence
-  looks up no type and the schema retains nothing more. The name and the
-  absent value of a use are read by slot (`NameAt`, `AbsentValueAt`). A
-  derived type holds a record for every use it inherits, so the record holds
-  what an occurrence reads and a pointer to the value constraint, of which
-  the schema keeps one read for all the uses that share it; a use's name is
-  formatted on failure from the diagnostic names (`DiagnosticName`).
+  (`DeclaredAttributeUse.FixedValue`), so an attribute occurrence looks up no
+  type. The name and the absent value of a use are read by slot (`NameAt`,
+  `AbsentValueAt`), and the name is formatted only on failure
+  (`DiagnosticName`).
 - Value constraints carry an owner-typed cache, application text and a
   namespace projection; under a changed `xsi:type`, validate revalidates the
   text locally.
@@ -701,18 +656,11 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   list member, which the compiler rejects first as a schema error.
   `SealKeeping` keeps every type's ID but drops the definition of each type
   the compiler did not reach, after checking that no kept type's base, list
-  item or union member is dropped. Evaluation and diagnostics read those
-  references, and evaluation the type it evaluates once a lookup admitted it,
-  with `recordedTypeDef`, which has no miss; a lookup of a caller's ID reports
-  its miss as `ErrMetadata` or a false `ok`. `Complete` looks up type IDs
-  in one step, `admitCoreDependencies`, which returns an `admittedSpec`: the
-  definitions of the base, the list item and the first union member of the
-  completed type, and what it takes from its constituents. The later steps
-  (`definition`, `compileFacets`, `readsBorrowedText`) take that value and
-  no type ID, so none has a miss to answer, and
-  `internal/value/type_lookup_miss_guard_test.go` rejects a type lookup on a
-  path from `Complete` outside admission. The base, item and member references
-  between committed types form no cycle, so `internal/schema` walks them without a cycle guard:
+  item or union member is dropped. A lookup of a caller's ID reports
+  its miss as `ErrMetadata` or a false `ok`. Within `Complete` only admission
+  looks up a type ID (`admitCoreDependencies`), which
+  `internal/value/type_lookup_miss_guard_test.go` enforces. The base, item and
+  member references   between committed types form no cycle, so `internal/schema` walks them without a cycle guard:
   `Complete` commits a type only after the types it names, and `Truncate`
   refuses to remove a type that a remaining type names. `Complete` also
   bounds the dependency depth of a type (`BuilderOptions.MaxDepth`,
@@ -740,58 +688,20 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   none.
   `Builder` charges every retained allocation of a completed type against
   `MaxStorageBytes` (`ErrStorageLimit`); `internal/schema` derives that budget
-  from `MaxSchemaTotalBytes` and `MaxSchemaInstantiatedNodes`. A type holds
-  the last pattern group a value must match, and each group names the group
-  before it (`patternGroup`). A restriction declares at most one group
-  (`FacetSpec.Patterns`) and retains only that one, every type derived from a
-  base shares the base's groups, and
-  the patterns of a restriction chain cost storage linear in its depth. A
-  value is matched against every group, a base's before those a restriction
-  adds, so the group that first fails or exhausts the pattern budget does not
-  depend on how the groups are stored. A restriction of a union shares the
-  union's member IDs, which no type writes once it is committed, and reads
-  its base in place of them: the identity it carries and its need of a QName
-  resolver are the base's, and `Truncate`, `SealKeeping` and the compiler's
-  reachability walk reach the members through the union that declares them
-  (`typeDef.declaredMembers`). The compiler's derivation record names the
-  same member IDs (`TypeView.Members`), so a restriction of a union
-  costs no work and no allocation that grows with the union, and
-  `MaxSimpleUnionMemberEntries` counts the members of union definitions
-  alone. A union that names such restrictions as member types reads the list
-  they share once (`appendFlattenedUnionMember`): for each member type that
-  is a union without facets it finds the union that declares the list
-  (`unionMemberListOwner`), one step of `MaxSchemaDependencySteps` for each
-  restriction between the two, and reads the list for the first member type
-  that leads to that union only. A type keeps
-  on each side of its
-  range the nearest declared bound of each kind, inclusive and exclusive
-  (`sideBounds`), each the record of the step that declared it, so the bounds
-  of a restriction chain cost storage linear in its depth. A value is ordered
-  against one bound a side, the nearest declared. `Builder.AdmitBound` admits
-  a bound literal as a value of its base, or as a restatement of the base's
-  exclusive bound of its facet, and the order is transitive, so a value within
-  the nearest bound is within every bound declared before it. That holds for
-  `xs:time` too, whose literals are admitted by value although its
-  same-side restriction clause orders them by un-wrapped time. The earlier
-  bound of the other kind is kept for restriction derivation, where a fixed
-  facet and a restated exclusive bound name a bound by its kind. A type
-  checks only the
-  enumeration of the nearest step that declares one, and its diagnostic lists
-  that step's literals: every literal of a step is a value of its base, so a
-  value equal to one satisfies each enumeration the base inherits. A sealed
-  program keeps of an enumeration literal its equality key and its canonical
-  text, not the
-  evaluation record: membership compares keys, by lookup in a group of eight
-  or more literals, and diagnostics list the text. A list value builds its
-  key as its items are accepted and keeps no record of them, and only while an
-  enumeration can accept it: a list of more items than every list literal of
-  the enumerations that apply builds none
-  ([RESOURCE_LIMITS.md](docs/RESOURCE_LIMITS.md), Validation). The charge for a literal is
-  96 bytes, its text and its key; the charge for a bound is its compiled
-  record and twice its text; the charge for a pattern facet is the references
-  the type holds, a group header and a pointer for each pattern, and never the
-  pattern's own bytes, which `internal/schema` charges to
-  `MaxSchemaPatternRetainedBytes`.
+  from `MaxSchemaTotalBytes` and `MaxSchemaInstantiatedNodes`. The pattern
+  groups and the bounds of a restriction chain cost storage linear in its depth
+  (`patternGroup`, `sideBounds`). A value is matched against every group, a
+  base's before those a restriction adds, and so the group that first fails or
+  exhausts the pattern budget does not depend on how groups are stored.
+  A restriction of a union shares the union's member IDs (`TypeView.Members`),
+  so it costs no work and no allocation that grows with the union, and
+  `MaxSimpleUnionMemberEntries` counts the members of union definitions alone.
+  A union that names such restrictions as member types reads the list they
+  share once (`appendFlattenedUnionMember`). A type checks only the enumeration
+  of the nearest step that declares one, and its diagnostic lists that step's
+  literals (`enumerationGroup`). Pattern bytes are charged by
+  `internal/schema` to `MaxSchemaPatternRetainedBytes`, never to the builder's
+  storage.
   One order and one equality relate two values of a primitive wherever they
   are related: an instance value against a bound, enumeration, fixed values
   and identity constraints, and a literal in restriction derivation. The order
@@ -838,11 +748,8 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   the work `Validate` charges. `ValidateBytes` decides a value from the borrowed bytes when
   its type's lexical space and every facet the type carries have a check on
   text (`prepareRawValuePlan`), and from a copy through the typed evaluator
-  otherwise. Each date, time and g* lexical space has one scanner over
-  `string` or `[]byte` (`scanDate`, `scanDateTime`, `scanTime`, and `scanGValue`
-  with one for each g* type) that returns its fields by value: the borrowed check
-  (`validateTemporalLexical`) discards them and the typed parser builds its
-  value from them, so the two paths admit one lexical space.
+  otherwise. Both paths admit one lexical space: each date, time and g* kind has
+  one scanner, which both read (`validateTemporalLexical`).
 - **Work bounds.** Instance validation supplies `MaxInstanceValueWork` for each
   value. Its default is `defaultMaxInstanceValueWork` in `internal/validate`,
   listed in `docs/RESOURCE_LIMITS.md`, and it does not depend on compilation
@@ -1100,24 +1007,13 @@ Cross-module contracts:
   join by selection matches a field path once for each pending selection of
   its constraint, within the bound the next bullet gives.
 - No node pays for every pending selection. Field dispatch
-  (`appendFieldMatches`) joins the field paths a node's name selects, the
-  candidates of a name test, with the pending selections inside the
-  base-depth window from the side that reads fewer candidates. It joins by
-  selection while reading the candidates of each selection's constraint
-  stays within `selectionProbeFactor` candidates for each path:
-  `joinsFieldsBySelection` prices that side as the selections times
-  `IdentityFieldDispatchReads.WidestConstraintRun`, the most candidates one
-  constraint has under the name test, which `internal/schema` publishes.
-  Otherwise it joins by path, through the chain that
-  `identityConstraintActivity` keeps of each constraint's pending
-  selections, which reaches the matching ones in the steps of the path plus
-  the matches. `internal/schema` publishes the candidates of one field in the
-  order of their steps, so each matches from base depths at or below those of
-  the one before, and `unwalkedFieldDepths` walks a selection that several
-  paths of a field match from once. A selector branch reads the open scopes
-  of its constraint the same way. Selections finish from the end of the list, so field slots are
-  released from the last selection. `docs/RESOURCE_LIMITS.md` publishes the
-  resulting cost of an element start, a value and an element end.
+  (`appendFieldMatches`) joins the field paths a node's name selects with the
+  pending selections from the side that reads fewer candidates, which it prices
+  by `IdentityFieldDispatchReads.WidestConstraintRun`. `internal/schema`
+  publishes that count, and the candidates of one field in the order of their
+  steps, so a selection several paths of a field match from is walked once
+  (`unwalkedFieldDepths`). `docs/RESOURCE_LIMITS.md` publishes the resulting
+  cost of an element start, a value and an element end.
 - `identityEvaluation.assessValue` owns taking an assessed attribute or element
   value into identity state, for every admission path; its doc comment owns the
   step order and which diagnostic a fixed-value violation leaves.
@@ -1203,15 +1099,10 @@ Cross-module contracts:
   `MaxIdentityEntries` bounds stored entries, pending selector matches, and
   pending field slots independently, as `ValidateOptions` documents. The
   stored entries are the facts held at one time: the IDs and IDREFs of the
-  document and the key, unique and keyref rows of its frames. Only a keyref
-  of a scope that is still open resolves against the keys of a closed one, so
-  `identityState.closeScope` hands the table of a constraint to the frame of
-  the parent element only while an open scope declares a keyref that refers
-  to it, a count `registerIdentityScope` keeps for each constraint, and
-  returns every other row, and the scope's keyref rows, to the entry count.
-  `identityState` alone writes that count, and `reserveEntry` is the one
-  admission against the limit: an ID or IDREF value reserves its entry when
-  it is staged, and a list that fails releases what it staged.
+  document and the key, unique and keyref rows of its frames. A closed scope
+  returns every row no keyref of an open scope can still read
+  (`identityState.closeScope`), and a list that fails releases the entries it
+  staged. `identityState.reserveEntry` is the one admission against the limit.
   No option charges the work of field evaluation, which is the selected
   elements times the fields of their constraints: `startSelection` reserves
   a slot for every field of the constraint, and each field takes its value
