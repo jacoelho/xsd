@@ -43,7 +43,7 @@ type enumerationLiteral struct {
 //     whitespace normalization, anyURI, or base64Binary (literals are compact,
 //     and prepareBase64EnumerationValue compacts a value before membership).
 //     The key is that text, so membership copies nothing and membership from
-//     borrowed bytes (containsBytes) needs no value.
+//     borrowed bytes (holdsKey) needs no value.
 //     Rejected: value-keying base64 groups, because the encoded copy spilled
 //     past enumerationKeyBuffer (construction +222-261% B/op at 512-byte
 //     payloads; text keys cost +5-10% B/op and up to +17% time on 8-byte
@@ -193,29 +193,16 @@ func (g *enumerationGroup) contains(value *parsedValue) bool {
 	var buf [enumerationKeyBuffer]byte
 	// A value without an encoding has a nil key, which no group holds: every
 	// encoding is non-empty.
-	return g.containsBytes(enumerationKey(buf[:0], value, g.namespaces))
+	return holdsKey(g, enumerationKey(buf[:0], value, g.namespaces))
 }
 
 func (g *enumerationGroup) containsTextValue(value *parsedValue) bool {
-	return !value.isList && value.atom.kind == g.textKind && g.containsText(value.atom.lexical.canonical)
+	return !value.isList && value.atom.kind == g.textKind && holdsKey(g, value.atom.lexical.canonical)
 }
 
-func (g *enumerationGroup) containsText(key string) bool {
-	if g.index != nil {
-		_, ok := g.index[key]
-		return ok
-	}
-	for i := range g.literals {
-		if g.literals[i].key == key {
-			return true
-		}
-	}
-	return false
-}
-
-// containsBytes is containsText for a key held as bytes; the conversions in
+// holdsKey reports whether key is that of a literal of g. The conversions in
 // place copy nothing.
-func (g *enumerationGroup) containsBytes(key []byte) bool {
+func holdsKey[T string | []byte](g *enumerationGroup, key T) bool {
 	if g.index != nil {
 		_, ok := g.index[string(key)]
 		return ok

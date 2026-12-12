@@ -178,7 +178,7 @@ func applyPatternAndEnumerationBytes(f *facetProgram, text []byte, scratch *Scra
 			return err
 		}
 	}
-	if f.enumeration != nil && !f.enumeration.containsBytes(text) {
+	if f.enumeration != nil && !holdsKey(f.enumeration, text) {
 		return errEnumerationFacet
 	}
 	return nil
