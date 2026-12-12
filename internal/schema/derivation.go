@@ -46,13 +46,9 @@ func newComplexTypeDerivationForComplexType(ct complexTypeMetadata) complexTypeD
 	}
 }
 
-// typeDerivationRead is the published type-derivation index that
+// typeDerivationIndex is the published type-derivation index that
 // validation-time derivation checks read. It retains only graph facts; value
 // programs remain the authority for simple-type semantics and facets.
-type typeDerivationRead struct {
-	index *typeDerivationIndex
-}
-
 type typeDerivationIndex struct {
 	unionMembers      unionMemberLists
 	simpleIn          []uint32
@@ -83,15 +79,15 @@ var (
 // the graph an index is built from.
 type simpleDerivationOf func(SimpleTypeID) (simpleTypeDerivation, error)
 
-// newTypeDerivationReadForTypes builds the derivation index, reading the
+// newTypeDerivationIndexForTypes builds the derivation index, reading the
 // structure of every simple type from the builder that completed it.
-func newTypeDerivationReadForTypes(
+func newTypeDerivationIndexForTypes(
 	anyType complexTypeID,
 	builder *value.Builder,
 	simpleTypes []simpleType,
 	complexTypes []complexTypeMetadata,
-) (typeDerivationRead, error) {
-	return newTypeDerivationRead(anyType, len(simpleTypes), func(id SimpleTypeID) (simpleTypeDerivation, error) {
+) (*typeDerivationIndex, error) {
+	return newTypeDerivationIndex(anyType, len(simpleTypes), func(id SimpleTypeID) (simpleTypeDerivation, error) {
 		if simpleTypes[id].Missing {
 			return simpleTypeDerivation{Base: NoSimpleType}, nil
 		}
@@ -99,20 +95,20 @@ func newTypeDerivationReadForTypes(
 	}, complexTypes)
 }
 
-func newTypeDerivationRead(
+func newTypeDerivationIndex(
 	anyType complexTypeID,
 	simpleCount int,
 	simpleType simpleDerivationOf,
 	complexTypes []complexTypeMetadata,
-) (typeDerivationRead, error) {
+) (*typeDerivationIndex, error) {
 	if !validID(anyType, len(complexTypes)) {
-		return typeDerivationRead{}, errDerivationAnyTypeInvalid
+		return nil, errDerivationAnyTypeInvalid
 	}
 	index := &typeDerivationIndex{anyType: anyType}
 	if err := buildTypeDerivationIndex(index, simpleCount, simpleType, complexTypes); err != nil {
-		return typeDerivationRead{}, err
+		return nil, err
 	}
-	return typeDerivationRead{index: index}, nil
+	return index, nil
 }
 
 func buildTypeDerivationIndex(
@@ -331,8 +327,8 @@ func (a *derivationForestAudit) complete(last, node int) {
 }
 
 // AnyTypeID returns the complex type ID of xs:anyType.
-func (r typeDerivationRead) AnyTypeID() complexTypeID {
-	return r.index.anyType
+func (index *typeDerivationIndex) AnyTypeID() complexTypeID {
+	return index.anyType
 }
 
 func deriveTypeMask(
@@ -462,11 +458,10 @@ func deriveSubstitution(
 // derivation reports how derived derives from base. It reads no list whose
 // length a schema sets: a complex or restriction step is an interval
 // comparison, and a union base one binary search over its members.
-func (r typeDerivationRead) derivation(derived, base TypeID) (DerivationMask, bool) {
+func (index *typeDerivationIndex) derivation(derived, base TypeID) (DerivationMask, bool) {
 	if derived == base {
 		return 0, true
 	}
-	index := r.index
 	var mask DerivationMask
 	var found bool
 	derivedComplex, derivedIsComplex := derived.complexID()
@@ -476,35 +471,33 @@ func (r typeDerivationRead) derivation(derived, base TypeID) (DerivationMask, bo
 	switch {
 	case base == complexRef(index.anyType):
 		if derivedIsComplex {
-			mask, found = r.complexAnyTypeDerivation(derivedComplex)
+			mask, found = index.complexAnyTypeDerivation(derivedComplex)
 		} else if derivedIsSimple {
 			mask, found = DerivationRestriction, true
 		}
 	case derivedIsComplex && baseIsComplex:
-		mask, found = r.complexDerivation(derivedComplex, baseComplex)
+		mask, found = index.complexDerivation(derivedComplex, baseComplex)
 	case derivedIsComplex && baseIsSimple:
-		mask, found = r.complexSimpleDerivation(derivedComplex, baseSimple)
+		mask, found = index.complexSimpleDerivation(derivedComplex, baseSimple)
 	case derivedIsSimple && baseIsSimple:
-		mask, found = r.simpleDerivation(derivedSimple, baseSimple)
+		mask, found = index.simpleDerivation(derivedSimple, baseSimple)
 	}
 	return mask, found
 }
 
-func (r typeDerivationRead) complexSimpleDerivation(derived complexTypeID, base SimpleTypeID) (DerivationMask, bool) {
-	index := r.index
+func (index *typeDerivationIndex) complexSimpleDerivation(derived complexTypeID, base SimpleTypeID) (DerivationMask, bool) {
 	anchor := index.complexSimpleBase[derived]
 	if anchor == NoSimpleType {
 		return 0, false
 	}
-	simpleMask, found := r.simpleDerivation(anchor, base)
+	simpleMask, found := index.simpleDerivation(anchor, base)
 	if !found {
 		return 0, false
 	}
 	return index.complexSimpleMask[derived] | simpleMask, true
 }
 
-func (r typeDerivationRead) simpleDerivation(derived, base SimpleTypeID) (DerivationMask, bool) {
-	index := r.index
+func (index *typeDerivationIndex) simpleDerivation(derived, base SimpleTypeID) (DerivationMask, bool) {
 	if derived == base {
 		return 0, true
 	}
@@ -524,8 +517,7 @@ func (r typeDerivationRead) simpleDerivation(derived, base SimpleTypeID) (Deriva
 	return 0, false
 }
 
-func (r typeDerivationRead) complexDerivation(derived, base complexTypeID) (DerivationMask, bool) {
-	index := r.index
+func (index *typeDerivationIndex) complexDerivation(derived, base complexTypeID) (DerivationMask, bool) {
 	if index.complexIn[base] > index.complexIn[derived] || index.complexIn[derived] >= index.complexOut[base] {
 		return 0, false
 	}
@@ -539,12 +531,11 @@ func (r typeDerivationRead) complexDerivation(derived, base complexTypeID) (Deri
 	return mask, true
 }
 
-func (r typeDerivationRead) complexAnyTypeDerivation(derived complexTypeID) (DerivationMask, bool) {
-	index := r.index
+func (index *typeDerivationIndex) complexAnyTypeDerivation(derived complexTypeID) (DerivationMask, bool) {
 	if derived == index.anyType {
 		return 0, true
 	}
-	if mask, ok := r.complexDerivation(derived, index.anyType); ok {
+	if mask, ok := index.complexDerivation(derived, index.anyType); ok {
 		return mask, true
 	}
 	if index.complexSimpleBase[derived] != NoSimpleType {

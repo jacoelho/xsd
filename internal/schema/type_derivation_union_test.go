@@ -157,7 +157,7 @@ func TestTypeDerivationFromUnionsOfSharedMembers(t *testing.T) {
 		}
 	}
 
-	lists := rt.program.TypeDerivations.index.unionMembers
+	lists := rt.program.TypeDerivations.unionMembers
 	distinct := map[string]int{}
 	for _, union := range unions {
 		distinct[union.set] = len(union.members)
@@ -166,7 +166,7 @@ func TestTypeDerivationFromUnionsOfSharedMembers(t *testing.T) {
 	for _, ordered := range distinct {
 		want += ordered
 	}
-	if got := len(lists) - 2*len(rt.program.TypeDerivations.index.simpleIn); got != want {
+	if got := len(lists) - 2*len(rt.program.TypeDerivations.simpleIn); got != want {
 		t.Errorf("the index holds %d ordered members, want %d: each distinct member set once", got, want)
 	}
 }

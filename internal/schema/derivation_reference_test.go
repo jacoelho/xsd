@@ -296,9 +296,9 @@ func TestTypeDerivationAgreesWithReferenceWalkOnGeneratedGraphs(t *testing.T) {
 	for range 2_000 {
 		g := generatedReferenceTypeGraph(rng)
 		rt := g.build(t)
-		read, err := newTypeDerivationReadForTypes(referenceAnyType, rt.valueBuilder, rt.SimpleTypes, rt.ComplexTypes)
+		read, err := newTypeDerivationIndexForTypes(referenceAnyType, rt.valueBuilder, rt.SimpleTypes, rt.ComplexTypes)
 		if err != nil {
-			t.Fatalf("seed %#x, graph %v: newTypeDerivationReadForTypes() error = %v", seed, g, err)
+			t.Fatalf("seed %#x, graph %v: newTypeDerivationIndexForTypes() error = %v", seed, g, err)
 		}
 		for _, refDerived := range g.types {
 			for _, refBase := range g.types {
@@ -338,7 +338,7 @@ func TestMissingSimpleTypeDerivesFromNothingButAnyType(t *testing.T) {
 	}
 	simple := make([]simpleType, int(id)+1)
 	simple[id] = sentinel.decl
-	read, err := newTypeDerivationReadForTypes(referenceAnyType, builder, simple, []complexTypeMetadata{{}})
+	read, err := newTypeDerivationIndexForTypes(referenceAnyType, builder, simple, []complexTypeMetadata{{}})
 	if err != nil {
 		t.Fatal(err)
 	}

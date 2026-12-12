@@ -145,7 +145,7 @@ func newSchemaProgram(build *schemaBuild, work contentModelWork) (schemaProgram,
 	if err != nil {
 		return schemaProgram{}, err
 	}
-	typeDerivations, err := newTypeDerivationReadForTypes(
+	typeDerivations, err := newTypeDerivationIndexForTypes(
 		build.AnyType,
 		build.valueBuilder,
 		build.SimpleTypes,

@@ -44,18 +44,18 @@ func simpleDerivationTable(types []simpleTypeDerivation) simpleDerivationOf {
 	}
 }
 
-func newTypeDerivationReadForTest(
+func newTypeDerivationIndexForTest(
 	t *testing.T,
 	simpleTypes []simpleTypeDerivation,
 	complexTypes []complexTypeMetadata,
-) typeDerivationRead {
+) *typeDerivationIndex {
 	t.Helper()
 	if len(complexTypes) == 0 {
 		complexTypes = []complexTypeMetadata{{Derivation: derivationKindNone}}
 	}
-	read, err := newTypeDerivationRead(0, len(simpleTypes), simpleDerivationTable(simpleTypes), complexTypes)
+	read, err := newTypeDerivationIndex(0, len(simpleTypes), simpleDerivationTable(simpleTypes), complexTypes)
 	if err != nil {
-		t.Fatalf("newTypeDerivationRead() error = %v", err)
+		t.Fatalf("newTypeDerivationIndex() error = %v", err)
 	}
 	return read
 }
@@ -108,19 +108,19 @@ func TestTypeDerivationRead(t *testing.T) {
 		Derivation: derivationKindNone,
 		Block:      DerivationRestriction,
 	}}
-	read := newTypeDerivationReadForTest(t, simpleTypes, complexTypes)
+	read := newTypeDerivationIndexForTest(t, simpleTypes, complexTypes)
 
 	if read.AnyTypeID() != 0 {
 		t.Fatalf("AnyTypeID() = %d, want 0", read.AnyTypeID())
 	}
-	if len(read.index.simpleIn) != 1 || len(read.index.complexIn) != 1 {
-		t.Fatalf("counts = %d, %d; want 1, 1", len(read.index.simpleIn), len(read.index.complexIn))
+	if len(read.simpleIn) != 1 || len(read.complexIn) != 1 {
+		t.Fatalf("counts = %d, %d; want 1, 1", len(read.simpleIn), len(read.complexIn))
 	}
-	if !validTypeID(simpleRef(0), len(read.index.simpleIn), len(read.index.complexIn)) ||
-		!validTypeID(complexRef(0), len(read.index.simpleIn), len(read.index.complexIn)) ||
-		validTypeID(simpleRef(1), len(read.index.simpleIn), len(read.index.complexIn)) ||
-		validTypeID(complexRef(1), len(read.index.simpleIn), len(read.index.complexIn)) ||
-		validTypeID(TypeID{}, len(read.index.simpleIn), len(read.index.complexIn)) {
+	if !validTypeID(simpleRef(0), len(read.simpleIn), len(read.complexIn)) ||
+		!validTypeID(complexRef(0), len(read.simpleIn), len(read.complexIn)) ||
+		validTypeID(simpleRef(1), len(read.simpleIn), len(read.complexIn)) ||
+		validTypeID(complexRef(1), len(read.simpleIn), len(read.complexIn)) ||
+		validTypeID(TypeID{}, len(read.simpleIn), len(read.complexIn)) {
 		t.Fatal("type ID validation did not match published graph bounds")
 	}
 	if mask, valid := read.derivation(simpleRef(0), simpleRef(0)); !valid || mask != 0 {
@@ -316,16 +316,16 @@ func TestTypeDerivationIndexReportsCorruptTypeTablesAsInternalInvariants(t *test
 		{"complex derivation kind out of range", func(tb *tables) { tb.complex[1].Derivation = derivationKind(200) }, errDerivationKindInvalid},
 	}
 	base := intact()
-	if _, err := newTypeDerivationRead(base.anyType, len(base.simple), simpleDerivationTable(base.simple), base.complex); err != nil {
-		t.Fatalf("intact tables: newTypeDerivationRead() error = %v", err)
+	if _, err := newTypeDerivationIndex(base.anyType, len(base.simple), simpleDerivationTable(base.simple), base.complex); err != nil {
+		t.Fatalf("intact tables: newTypeDerivationIndex() error = %v", err)
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			tb := intact()
 			tt.corrupt(&tb)
-			if _, err := newTypeDerivationRead(tb.anyType, len(tb.simple), simpleDerivationTable(tb.simple), tb.complex); !errors.Is(err, tt.want) {
-				t.Fatalf("newTypeDerivationRead() error = %v, want %v", err, tt.want)
+			if _, err := newTypeDerivationIndex(tb.anyType, len(tb.simple), simpleDerivationTable(tb.simple), tb.complex); !errors.Is(err, tt.want) {
+				t.Fatalf("newTypeDerivationIndex() error = %v, want %v", err, tt.want)
 			}
 		})
 	}
