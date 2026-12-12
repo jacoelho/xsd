@@ -11,39 +11,36 @@ func validateBuiltinDerived(kind builtinKind, normalized string) error {
 	switch kind {
 	case builtinIntegerLexical:
 		return validateIntegerLexical(normalized)
-	case builtinNameLexical:
-		return validateXMLNameLexical(normalized)
-	case builtinNCNameLexical:
-		return validateNCNameLexical(normalized)
 	case builtinEntity:
 		return validateEntityLexical(normalized)
-	case builtinNMTOKENLexical:
-		return validateNMTOKENLexical(normalized)
 	case builtinLanguageLexical:
 		return validateLanguageLexical(normalized)
+	case builtinNameLexical, builtinNCNameLexical, builtinNMTOKENLexical:
+		return validateNameLexical(kind, []byte(normalized))
 	case builtinNoLexical:
 		return nil
 	}
 	return ErrMetadata
 }
 
-func validateXMLNameLexical(normalized string) error {
-	if !lex.IsXMLName(normalized) {
-		return errInvalidName
-	}
-	return nil
-}
-
-func validateNCNameLexical(normalized string) error {
-	if !lex.IsNCName(normalized) {
-		return errInvalidNCName
-	}
-	return nil
-}
-
-func validateNMTOKENLexical(normalized string) error {
-	if !lex.IsNMTOKEN(normalized) {
-		return errInvalidNMTOKEN
+// validateNameLexical checks text against the Name, NCName or NMTOKEN rule
+// that kind names; any other kind is ErrMetadata.
+func validateNameLexical(kind builtinKind, text []byte) error {
+	switch kind { //nolint:exhaustive // validateBuiltinDerived handles the other kinds.
+	case builtinNameLexical:
+		if !lex.IsXMLName(text) {
+			return errInvalidName
+		}
+	case builtinNCNameLexical:
+		if !lex.IsNCName(text) {
+			return errInvalidNCName
+		}
+	case builtinNMTOKENLexical:
+		if !lex.IsNMTOKEN(text) {
+			return errInvalidNMTOKEN
+		}
+	default:
+		return ErrMetadata
 	}
 	return nil
 }

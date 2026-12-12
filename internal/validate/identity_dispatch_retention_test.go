@@ -216,7 +216,7 @@ func validateUnclosedIdentityDocument(t *testing.T, session *Session, document s
 	t.Helper()
 	// This helper drives the parser directly, bypassing the validate entry
 	// that resets the document account.
-	session.session.patternTotal.Reset(session.session.limits.InstanceTotalPatternWork)
+	session.session.patternTotal.Reset(session.session.limits.MaxInstanceTotalPatternWork)
 	if err := resetInstanceReader(&session.session.reader, strings.NewReader(document), &session.session.doc.xmlDocument, session.session.limits); err != nil {
 		t.Fatal(err)
 	}

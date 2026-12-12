@@ -77,13 +77,13 @@ func TestIdentityScopeDispatchIndexUnregistersNestedReuse(t *testing.T) {
 	evaluation.scopes = append(evaluation.scopes, identityScope{
 		depth:       2,
 		constraints: constraints,
-		refs: []identityTupleRef{{
-			key:   "conflict",
-			path:  explicitRetainedPath("/root/ref"),
-			line:  1,
-			col:   1,
-			refer: constraint,
-		}},
+	})
+	evaluation.scopes[1].refs.add(identityTupleRef{
+		key:   "conflict",
+		path:  explicitRetainedPath("/root/ref"),
+		line:  1,
+		col:   1,
+		refer: constraint,
 	})
 	for index := range 2 {
 		child := identityScope{depth: 3}
@@ -109,7 +109,7 @@ func TestIdentityScopeDispatchIndexUnregistersNestedReuse(t *testing.T) {
 	if _, err := evaluation.closeScopes(2, identityTestPaths, func(error) error { return stop }); !errors.Is(err, stop) {
 		t.Fatalf("close unresolved-ref scope = %v, want %v", err, stop)
 	}
-	refs := evaluation.scopes[1].refs
+	refs := evaluation.scopes[1].refs.tail
 	if len(refs) != 1 || refs[0].key != "conflict" || identityTestPaths.retainedPathString(refs[0].path) != "/root/ref" || refs[0].line != 1 || refs[0].col != 1 {
 		t.Fatalf("failed close changed pending reference: %+v", refs)
 	}
@@ -140,7 +140,8 @@ func TestIdentityScopeDispatchIndexUnregistersNestedReuse(t *testing.T) {
 	}
 	evaluation.mergeIdentityTables(&evaluation.scopes[0], &other)
 	parent := &evaluation.scopes[0]
-	parent.refs = []identityTupleRef{{refer: constraint, key: "conflict"}, {refer: constraint, key: "kept"}}
+	parent.refs.add(identityTupleRef{refer: constraint, key: "conflict"})
+	parent.refs.add(identityTupleRef{refer: constraint, key: "kept"})
 	if err := validateIdentityScopeRefs(emptySchemaForTest(), parent, identityTestPaths, failIdentityReport(t)); err != nil {
 		t.Fatalf("parent references after completed-child removal: %v", err)
 	}
@@ -239,9 +240,11 @@ func TestIdentityCompletedTablesExcludeConflictsAcrossMergeSizes(t *testing.T) {
 			publish(&fresh, keyID, "conflict", 40)
 			evaluation.mergeIdentityTables(&evaluation.scopes[0], &fresh)
 			parent := &evaluation.scopes[0]
-			parent.refs = []identityTupleRef{{refer: keyID, key: "conflict"}, {refer: keyID, key: "kept"}, {refer: keyID, key: "other"}}
+			for _, key := range []string{"conflict", "kept", "other"} {
+				parent.refs.add(identityTupleRef{refer: keyID, key: key})
+			}
 			for id := schema.IdentityConstraintID(2); id < 5; id++ {
-				parent.refs = append(parent.refs, identityTupleRef{refer: id, key: "local"})
+				parent.refs.add(identityTupleRef{refer: id, key: "local"})
 			}
 			if err := validateIdentityScopeRefs(emptySchemaForTest(), parent, identityTestPaths, failIdentityReport(t)); err != nil {
 				t.Fatalf("completed table references: %v", err)

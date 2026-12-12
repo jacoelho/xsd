@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-var matchEntryPoints = []string{"MatchString", "MatchBytes"}
+var matchEntryPoints = []string{"Match"}
 
 func TestMatchingNeverBuildsAnInternalError(t *testing.T) {
 	t.Parallel()
@@ -48,9 +48,7 @@ func TestInternalErrorGuardFindsAnInternalErrorReachedFromMatching(t *testing.T)
 	t.Parallel()
 	const source = `package xsdregex
 
-func (p *Pattern) MatchString() error { return p.walk() }
-
-func (p *Pattern) MatchBytes() error { return nil }
+func (p *Pattern) Match() error { return p.walk() }
 
 func (p *Pattern) walk() error {
 	check := step

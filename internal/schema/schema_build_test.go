@@ -141,7 +141,7 @@ func TestSchemaBuildBuiltinHandlesMatchRegisteredDeclarations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !validComplexTypeID(c.rt.AnyType, len(c.rt.ComplexTypes)) {
+	if !validID(c.rt.AnyType, len(c.rt.ComplexTypes)) {
 		t.Fatalf("xs:anyType ID = %d", c.rt.AnyType)
 	}
 	anyType := c.rt.ComplexTypes[c.rt.AnyType]
@@ -158,7 +158,7 @@ func TestSchemaBuildBuiltinHandlesMatchRegisteredDeclarations(t *testing.T) {
 		if !ok {
 			t.Fatalf("xs:%s has no value-program ID", local)
 		}
-		if !validSimpleTypeID(id, len(c.rt.SimpleTypes)) {
+		if !validID(id, len(c.rt.SimpleTypes)) {
 			t.Fatalf("xs:%s ID = %d", local, id)
 		}
 		declaration := c.rt.SimpleTypes[id]

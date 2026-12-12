@@ -20,8 +20,8 @@ func (c *compiler) index() error {
 
 func (c *compiler) indexSchemaDocument(ctx *schemaSetDocument) error {
 	doc := ctx.doc
-	for child := range doc.root.xsdChildren() {
-		name, global := schemaGlobalName(&child.semantic)
+	for _, child := range doc.root.children {
+		name, global := schemaGlobalName(child.semantic)
 		if !global {
 			continue
 		}

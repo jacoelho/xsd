@@ -79,15 +79,20 @@ func (c *compiler) compileLoaded() (*Schema, error) {
 }
 
 // locateSetWideLimit locates a schema.limit failure that no component scope
-// located. Substitution closure, the checks of the builtin anyType content
-// model and the publication audit work on the whole schema set, so
-// locateSetWide places their limit failures.
-// Other diagnostics are returned unchanged.
+// located at the first explicit root in plan order, which is by document name.
+// Substitution closure, the checks of the builtin anyType content model and
+// the publication audit work on the whole schema set, so no single document
+// owns their limit failures. Other diagnostics are returned unchanged.
 func (c *compiler) locateSetWideLimit(err error) error {
 	if !isSchemaLimit(err) {
 		return err
 	}
-	return locateSetWide(c.plan.documents, err)
+	for i := range c.plan.documents {
+		if document := &c.plan.documents[i]; document.explicitRoot {
+			return withSchemaCompileLocation(document.doc.root, err)
+		}
+	}
+	return err
 }
 
 // reserveIndexedComponentStorage avoids repeated growth while the indexed
@@ -108,10 +113,6 @@ func (c *compiler) reserveIndexedComponentStorage() error {
 type schemaComponent struct {
 	ctx  *schemaSetDocument
 	node *schemaNode
-}
-
-func (c schemaComponent) sourceNode() *schemaNode {
-	return c.node
 }
 
 type compilerIndexState struct {
@@ -161,14 +162,14 @@ type declaredIdentityName struct {
 type compilerCycleState struct {
 	compilingSimple  map[QName]bool
 	compilingAttrGrp map[QName]bool
-	compilingModel   map[schemaNodeKey]bool
 }
 
-// compilerModelState records the model groups compiled so far. modelDone
-// holds the compiled group of each model group node by source key,
-// modelSources the source node of each model by ID, and deferredModelChildren
-// the sequence and choice nodes of absent occurrence, which compile to no
-// model and whose children compile afterwards for their own rules. modelDefiners holds, for each model, the
+// compilerModelState records the model groups compiled or compiling.
+// modelDone holds the group of each model group node by source key, marked
+// compiling until its children are compiled, modelSources the source node of
+// each model by ID, and deferredModelChildren the sequence and choice nodes
+// of absent occurrence, which compile to no model and whose children compile
+// afterwards for their own rules. modelDefiners holds, for each model, the
 // complex type whose definition created it, or noComplexType for a model a
 // named group, a zero-count particle or a builtin created.
 type compilerModelState struct {
@@ -297,7 +298,6 @@ func newCompiler(limits compileLimits) (*compiler, error) {
 		groupComponents:          make(map[QName]schemaComponent),
 		attributeGroupComponents: make(map[QName]schemaComponent),
 		compilingSimple:          make(map[QName]bool),
-		compilingModel:           make(map[schemaNodeKey]bool),
 		modelDone:                make(map[schemaNodeKey]compiledModelGroup),
 		missingSimple:            NoSimpleType,
 		limits:                   limits,
@@ -342,12 +342,12 @@ func (c *compiler) compileGlobals() error {
 }
 
 func (c *compiler) compileGlobalTypes() error {
-	for _, q := range sortedBuildQNames(&c.rt, c.simpleComponents) {
+	for _, q := range sortedQNames(c.simpleComponents, &c.rt.Names) {
 		if _, err := c.compileSimpleByQName(q); err != nil {
 			return err
 		}
 	}
-	for _, q := range sortedBuildQNames(&c.rt, c.complexComponents) {
+	for _, q := range sortedQNames(c.complexComponents, &c.rt.Names) {
 		if _, err := c.compileComplexByQName(q); err != nil {
 			return err
 		}
@@ -355,7 +355,7 @@ func (c *compiler) compileGlobalTypes() error {
 	if len(c.builtinRedeclarations) == 0 {
 		return nil
 	}
-	for _, q := range sortedBuildQNames(&c.rt, c.builtinRedeclarations) {
+	for _, q := range sortedQNames(c.builtinRedeclarations, &c.rt.Names) {
 		if err := c.compileBuiltinRedeclaration(q, c.builtinRedeclarations[q]); err != nil {
 			return err
 		}
@@ -364,7 +364,7 @@ func (c *compiler) compileGlobalTypes() error {
 }
 
 func (c *compiler) compileBuiltinRedeclaration(q QName, raw schemaComponent) error {
-	n := raw.sourceNode()
+	n := raw.node
 	if n.local == vocab.XSDElemSimpleType {
 		_, err := c.compileAnonymousSimple(raw.ctx, n)
 		return err
@@ -377,17 +377,17 @@ func (c *compiler) compileBuiltinRedeclaration(q QName, raw schemaComponent) err
 }
 
 func (c *compiler) compileGlobalAttributeAndModelGroups() error {
-	for _, q := range sortedBuildQNames(&c.rt, c.attributeComponents) {
+	for _, q := range sortedQNames(c.attributeComponents, &c.rt.Names) {
 		if _, err := c.compileAttributeByQName(q); err != nil {
 			return err
 		}
 	}
-	for _, q := range sortedBuildQNames(&c.rt, c.attributeGroupComponents) {
+	for _, q := range sortedQNames(c.attributeGroupComponents, &c.rt.Names) {
 		if _, err := c.compileAttributeGroupByQName(q); err != nil {
 			return err
 		}
 	}
-	for _, q := range sortedBuildQNames(&c.rt, c.groupComponents) {
+	for _, q := range sortedQNames(c.groupComponents, &c.rt.Names) {
 		if err := c.compileGlobalModelGroup(c.groupComponents[q]); err != nil {
 			return err
 		}
@@ -396,7 +396,7 @@ func (c *compiler) compileGlobalAttributeAndModelGroups() error {
 }
 
 func (c *compiler) compileGlobalElements() error {
-	for _, q := range sortedBuildQNames(&c.rt, c.elementComponents) {
+	for _, q := range sortedQNames(c.elementComponents, &c.rt.Names) {
 		if _, err := c.compileElementByQName(q); err != nil {
 			return err
 		}
@@ -459,7 +459,7 @@ func (c *compiler) finalizeCompiledGlobals() error {
 }
 
 func (c *compiler) compileGlobalModelGroup(raw schemaComponent) error {
-	modelNode, err := topLevelGroupModel(raw.sourceNode())
+	modelNode, err := topLevelGroupModel(raw.node)
 	if err != nil {
 		return err
 	}

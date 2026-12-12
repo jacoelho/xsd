@@ -2,7 +2,6 @@ package value
 
 import (
 	"slices"
-	"unicode/utf8"
 
 	"github.com/jacoelho/xsd/internal/lex"
 	"github.com/jacoelho/xsd/internal/uriref"
@@ -178,7 +177,7 @@ func applyPatternAndEnumerationBytes(f *facetProgram, text []byte, scratch *Scra
 			return err
 		}
 	}
-	if f.enumeration != nil && !f.enumeration.containsBytes(text) {
+	if f.enumeration != nil && !holdsKey(f.enumeration, text) {
 		return errEnumerationFacet
 	}
 	return nil
@@ -188,15 +187,7 @@ func validateTextLengthBytes(f *facetProgram, lexical []byte) error {
 	if f.present&(FacetLength|FacetMinLength|FacetMaxLength) == 0 {
 		return nil
 	}
-	// The stream has admitted UTF-8, so each non-continuation byte starts
-	// exactly one character. Counting directly avoids a lexical copy.
-	count := 0
-	for _, b := range lexical {
-		if utf8.RuneStart(b) {
-			count++
-		}
-	}
-	length, err := checkedUint32(count, errStringLengthLimit)
+	length, err := checkedUint32(lex.RuneCount(lexical), errStringLengthLimit)
 	if err != nil {
 		return err
 	}
@@ -213,32 +204,10 @@ func validateNameOrAnyURIText(t *typeDef, text []byte) error {
 	if t.facets.raw == rawPlanAnyURI {
 		return validateAnyURIText(&t.facets, text)
 	}
-	if err := validateNameLexicalBytes(t.builtin, text); err != nil {
+	if err := validateNameLexical(t.builtin, text); err != nil {
 		return err
 	}
 	return validateTextLengthBytes(&t.facets, text)
-}
-
-// validateNameLexicalBytes checks text against the built-in rule of a string
-// type that rawLexicalKind gives rawPlanName, as validateBuiltinDerived does.
-func validateNameLexicalBytes(builtin builtinKind, text []byte) error {
-	switch builtin { //nolint:exhaustive // rawLexicalKind gives rawPlanName to these rules only.
-	case builtinNameLexical:
-		if !lex.IsXMLNameBytes(text) {
-			return errInvalidName
-		}
-	case builtinNCNameLexical:
-		if !lex.IsNCNameBytes(text) {
-			return errInvalidNCName
-		}
-	case builtinNMTOKENLexical:
-		if !lex.IsNMTOKENBytes(text) {
-			return errInvalidNMTOKEN
-		}
-	default:
-		return ErrMetadata
-	}
-	return nil
 }
 
 // validateAnyURIText checks text as parseAnyURIValue does and applies the
@@ -266,7 +235,8 @@ func validateAnyURIText(f *facetProgram, text []byte) error {
 func validatePrimitiveLexicalBytes(primitive primitiveKind, text []byte) error {
 	switch primitive {
 	case primitiveBoolean:
-		return validateBooleanLexical(text)
+		_, err := ParseBooleanValue(text)
+		return err
 	case primitiveFloat, primitiveDouble:
 		return validateFloatLexical(text)
 	case primitiveDuration:
@@ -406,7 +376,7 @@ func scanNMTokensListBytes(t *typeDef, lexical []byte, budget *evaluationBudget)
 		if err := budget.charge(lexicalLength(len(field))); err != nil {
 			return err
 		}
-		if !lex.IsNMTOKENBytes(field) {
+		if !lex.IsNMTOKEN(field) {
 			return errInvalidNMTOKEN
 		}
 		start = next
@@ -429,7 +399,7 @@ const (
 	rawPlanNone rawEvaluationKind = iota
 	rawPlanString
 	// rawPlanName scans a string type by its built-in name rule
-	// (validateNameLexicalBytes).
+	// (validateNameLexical).
 	rawPlanName
 	rawPlanAnyURI
 	rawPlanPrimitive

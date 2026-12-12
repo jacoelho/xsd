@@ -1,18 +1,14 @@
 package schema
 
 import (
-	"errors"
-
 	"github.com/jacoelho/xsd/internal/value"
-	"github.com/jacoelho/xsd/internal/vocab"
 )
 
 // simpleType is compiler-owned schema declaration metadata. It holds no
 // value structure: value.Builder owns the base, list item, union members,
 // variety, primitive, builtin kind and whitespace of every simple type, and
-// compiler reads of a completed type go through Builder.TypeView,
-// Builder.ConstructorUses and Builder.UnionHasFacets. Only the type being compiled is read from its
-// simpleTypeDraft.
+// the compiler reads a completed type only through the Builder. Only the
+// type being compiled is read from its simpleTypeDraft.
 type simpleType struct {
 	Name    QName
 	Final   DerivationMask
@@ -34,16 +30,16 @@ type simpleType struct {
 // A draft lives only between compiling a simple type and completing it; the
 // build stores the declaration alone.
 type simpleTypeDraft struct {
-	spec value.TypeSpec
-	decl simpleType
 	// restricted is the value structure of the base a restriction draft
 	// restricts; it is zero for a list or union definition.
 	restricted value.TypeView
+	spec       value.TypeSpec
+	decl       simpleType
 }
 
 // simpleTypeByID returns the declaration at id when it is within types.
 func simpleTypeByID(types []simpleType, id SimpleTypeID) (*simpleType, bool) {
-	if !validSimpleTypeID(id, len(types)) {
+	if !validID(id, len(types)) {
 		return nil, false
 	}
 	return &types[id], true
@@ -70,33 +66,15 @@ func missingValueTypeSpec() value.TypeSpec {
 	}
 }
 
-// validateSimpleTypeFinalAllows checks whether derivation is allowed by final.
-func validateSimpleTypeFinalAllows(final, derivation DerivationMask) error {
+func simpleTypeFinalAllows(final, derivation DerivationMask) (bool, error) {
 	if !validSimpleFinalMask(final) {
-		return newBuildDefect("simple type final mask is invalid")
+		return false, newBuildDefect("simple type final mask is invalid")
 	}
 	//nolint:exhaustive // only simple-type derivation kinds are valid here.
 	switch derivation {
 	case DerivationRestriction, derivationList, derivationUnion:
+		return final&derivation == 0, nil
 	default:
-		return newBuildDefect("simple type final derivation is invalid")
-	}
-	if final&derivation != 0 {
-		return errors.New("simple type final blocks " + simpleTypeFinalDerivationName(derivation))
-	}
-	return nil
-}
-
-func simpleTypeFinalDerivationName(derivation DerivationMask) string {
-	//nolint:exhaustive // callers validate the simple derivation kind first.
-	switch derivation {
-	case DerivationRestriction:
-		return vocab.XSDElemRestriction
-	case derivationList:
-		return vocab.XSDElemList
-	case derivationUnion:
-		return vocab.XSDElemUnion
-	default:
-		return "derivation"
+		return false, newBuildDefect("simple type final derivation is invalid")
 	}
 }

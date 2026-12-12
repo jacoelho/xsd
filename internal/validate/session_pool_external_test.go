@@ -109,3 +109,36 @@ func TestSessionPoolNewSessionAppliesIdentityLimits(t *testing.T) {
 		})
 	}
 }
+
+func TestSessionPoolReusesASessionStoppedWithASelectionPending(t *testing.T) {
+	pool := validate.NewSessionPool(compileSchema(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="root">
+    <xs:complexType><xs:sequence>
+      <xs:element name="row" maxOccurs="unbounded">
+        <xs:complexType><xs:attribute name="a" type="xs:string"/><xs:attribute name="id" type="xs:string"/></xs:complexType>
+      </xs:element>
+    </xs:sequence></xs:complexType>
+    <xs:key name="aKey"><xs:selector xpath="row"/><xs:field xpath="@a"/></xs:key>
+    <xs:key name="idKey"><xs:selector xpath="row"/><xs:field xpath="@id"/></xs:key>
+  </xs:element>
+</xs:schema>`))
+	const (
+		valid    = `<root><row a="1" id="x"/><row a="2" id="y"/></root>`
+		invalid  = `<root><row a="1" id="x"/><row id="x"/></root>`
+		missing  = `identity constraint "aKey", field 1: a key requires a value`
+		repeated = `duplicate value for identity constraint "idKey"`
+	)
+	err := pool.Validate(strings.NewReader(invalid), validate.Options{})
+	if !errorTreeContains(err, missing) || !errorTreeContains(err, repeated) {
+		t.Fatalf("Validate(invalid) error = %v, want both identity failures", err)
+	}
+	for round := range 3 {
+		err := pool.Validate(strings.NewReader(invalid), validate.Options{MaxErrors: 1})
+		if !errorTreeContains(err, missing) || errorTreeContains(err, repeated) {
+			t.Fatalf("round %d: Validate(invalid, MaxErrors: 1) error = %v, want only the missing key", round, err)
+		}
+		if err := pool.Validate(strings.NewReader(valid), validate.Options{MaxErrors: 1}); err != nil {
+			t.Fatalf("round %d: Validate(valid) after a stop error = %v", round, err)
+		}
+	}
+}

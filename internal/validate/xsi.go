@@ -96,21 +96,13 @@ func resolveXSIType(
 	return schema.TypeID{}, xsderrors.New(xsderrors.CodeValidationType, unknownXSITypeMessage(lexical, name), nil)
 }
 
-type xsiTypeOverrideInput struct {
-	declared    schema.TypeID
-	override    schema.TypeID
-	declaration startDeclaration
-	// declaredBlock is the declared type's {prohibited substitutions}; it is
-	// kept apart from the declaration's mask so a rejection names its owner.
-	declaredBlock schema.DerivationMask
-}
-
-func validateXSITypeOverride(rt *schema.Schema, input xsiTypeOverrideInput) error {
-	derivation, derived := rt.LookupTypeDerivation(input.override, input.declared)
+func validateXSITypeOverride(rt *schema.Schema, start *schemaStart, override schema.TypeID) error {
+	declared := start.selected.Type
+	derivation, derived := rt.LookupTypeDerivation(override, declared)
 	if !derived {
-		return xsiTypeDerivationError(rt, input.override, input.declared)
+		return xsiTypeDerivationError(rt, override, declared)
 	}
-	if !input.declaration.present || input.override == input.declared {
+	if !start.declared() || override == declared {
 		return nil
 	}
 	// cvc-elt 4.3 blocks the union of both masks; the declaration is named
@@ -122,11 +114,11 @@ func validateXSITypeOverride(rt *schema.Schema, input xsiTypeOverrideInput) erro
 		if derivation&method.mask == 0 {
 			continue
 		}
-		if input.declaration.block&method.mask != 0 {
-			return xsiTypeBlockedByDeclarationError(rt, input.override, method.name)
+		if start.declaration.block&method.mask != 0 {
+			return xsiTypeBlockedByDeclarationError(rt, override, method.name)
 		}
-		if input.declaredBlock&method.mask != 0 {
-			return xsiTypeBlockedByTypeError(rt, input.override, input.declared, method.name)
+		if start.selected.Info.Block&method.mask != 0 {
+			return xsiTypeBlockedByTypeError(rt, override, declared, method.name)
 		}
 	}
 	return nil

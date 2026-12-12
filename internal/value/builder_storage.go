@@ -82,8 +82,11 @@ func (e *storageEstimate) addPatterns(alternatives []*Pattern) bool {
 	return len(alternatives) == 0 || e.add(patternGroupBytes) && e.addCount(uint64(len(alternatives)), patternReferenceBytes)
 }
 
+// boundValueBytes is the fixed charge of one bound. It covers the parsed
+// record of any bounded primitive.
+const boundValueBytes = uint64(464)
+
 const (
-	boundValueBytes       = uint64(unsafe.Sizeof(boundValue{}))
 	patternGroupBytes     = uint64(unsafe.Sizeof(patternGroup{}))
 	patternReferenceBytes = uint64(unsafe.Sizeof((*Pattern)(nil)))
 )

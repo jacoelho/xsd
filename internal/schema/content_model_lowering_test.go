@@ -136,7 +136,7 @@ func cloneContentModels(models []contentModelNode) []contentModelNode {
 }
 
 func (s *contentModelLoweringFixture) addModel(model contentModelNode) (contentModelID, error) {
-	id, err := nextContentModelID(len(s.models))
+	id, err := nextID[contentModelID](len(s.models), "content model")
 	if err != nil {
 		return noContentModel, xsderrors.New(xsderrors.CodeSchemaLimit, "content model limit exceeded", nil)
 	}

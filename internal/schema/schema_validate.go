@@ -6,16 +6,10 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-// publicationAudit owns the record checks performed before a schema program
-// is sealed. It decides no schema rule: compilation decided each one, and the
-// audit checks only that the records the program is projected from are well
-// formed. It never escapes publication.
-type publicationAudit struct {
-	contentModelWork contentModelWork
-	build            *schemaBuild
-}
-
-func validateSchema(rt *publicationAudit) error {
+// validateSchema performs the record checks before a schema program is sealed.
+// It decides no schema rule: compilation decided each one, and the audit
+// checks only that the records the program is projected from are well formed.
+func validateSchema(rt *schemaBuild, work contentModelWork) error {
 	if err := validateNameTable(rt); err != nil {
 		return err
 	}
@@ -25,7 +19,7 @@ func validateSchema(rt *publicationAudit) error {
 	if err := validateBuiltinIDs(rt); err != nil {
 		return err
 	}
-	return validateRuntimeComponents(rt)
+	return validateRuntimeComponents(rt, work)
 }
 
 // validateSchemaBuildOwnership checks the compiler's reverse indexes before
@@ -158,14 +152,14 @@ func validateIdentityBuildOwnership(build *schemaBuild) error {
 	return nil
 }
 
-func validateNameTable(rt *publicationAudit) error {
-	if err := rt.build.Names.Validate(); err != nil {
+func validateNameTable(rt *schemaBuild) error {
+	if err := rt.Names.Validate(); err != nil {
 		return auditError("", err)
 	}
 	return nil
 }
 
-func validateRuntimeGlobals(rt *publicationAudit) error {
+func validateRuntimeGlobals(rt *schemaBuild) error {
 	if err := validateGlobalAttributes(rt); err != nil {
 		return err
 	}
@@ -181,34 +175,34 @@ func validateRuntimeGlobals(rt *publicationAudit) error {
 	return validateGlobalNotations(rt)
 }
 
-func validateGlobalAttributes(rt *publicationAudit) error {
-	for q, id := range rt.build.GlobalAttributes {
-		if !rt.build.Names.ValidQName(q) || !validAttributeID(id, len(rt.build.Attributes)) {
+func validateGlobalAttributes(rt *schemaBuild) error {
+	for q, id := range rt.GlobalAttributes {
+		if !rt.Names.ValidQName(q) || !validID(id, len(rt.Attributes)) {
 			return xsderrors.InternalInvariant("global attribute references invalid declaration", nil)
 		}
-		if rt.build.Attributes[id].Name != q {
+		if rt.Attributes[id].Name != q {
 			return xsderrors.InternalInvariant("global attribute name does not match declaration", nil)
 		}
 	}
 	return nil
 }
 
-func validateGlobalElements(rt *publicationAudit) error {
-	for q, id := range rt.build.GlobalElements {
-		if !rt.build.Names.ValidQName(q) || !validElementID(id, len(rt.build.Elements)) {
+func validateGlobalElements(rt *schemaBuild) error {
+	for q, id := range rt.GlobalElements {
+		if !rt.Names.ValidQName(q) || !validID(id, len(rt.Elements)) {
 			return xsderrors.InternalInvariant("global element references invalid declaration", nil)
 		}
-		if rt.build.Elements[id].Name != q {
+		if rt.Elements[id].Name != q {
 			return xsderrors.InternalInvariant("global element name does not match declaration", nil)
 		}
 	}
 	return nil
 }
 
-func validateGlobalTypes(rt *publicationAudit) error {
-	for q, typ := range rt.build.GlobalTypes {
-		name, ok := typeNameByID(rt.build.SimpleTypes, rt.build.ComplexTypes, typ)
-		if !rt.build.Names.ValidQName(q) || !ok {
+func validateGlobalTypes(rt *schemaBuild) error {
+	for q, typ := range rt.GlobalTypes {
+		name, ok := typeNameByID(rt.SimpleTypes, rt.ComplexTypes, typ)
+		if !rt.Names.ValidQName(q) || !ok {
 			return xsderrors.InternalInvariant("global type references invalid declaration", nil)
 		}
 		if name != q {
@@ -218,28 +212,28 @@ func validateGlobalTypes(rt *publicationAudit) error {
 	return nil
 }
 
-func validateGlobalIdentities(rt *publicationAudit) error {
-	for q, id := range rt.build.GlobalIdentities {
-		if !rt.build.Names.ValidQName(q) || !validIdentityConstraintID(id, len(rt.build.Identities)) {
+func validateGlobalIdentities(rt *schemaBuild) error {
+	for q, id := range rt.GlobalIdentities {
+		if !rt.Names.ValidQName(q) || !validID(id, len(rt.Identities)) {
 			return xsderrors.InternalInvariant("global identity references invalid declaration", nil)
 		}
-		if rt.build.Identities[id].Name != q {
+		if rt.Identities[id].Name != q {
 			return xsderrors.InternalInvariant("global identity name does not match declaration", nil)
 		}
 	}
 	return nil
 }
 
-func validateGlobalNotations(rt *publicationAudit) error {
-	for q := range rt.build.Notations {
-		if !rt.build.Names.ValidQName(q) {
+func validateGlobalNotations(rt *schemaBuild) error {
+	for q := range rt.Notations {
+		if !rt.Names.ValidQName(q) {
 			return xsderrors.InternalInvariant("notation references invalid name", nil)
 		}
 	}
 	return nil
 }
 
-func validateRuntimeComponents(rt *publicationAudit) error {
+func validateRuntimeComponents(rt *schemaBuild, work contentModelWork) error {
 	if err := validateRuntimeSimpleComponents(rt); err != nil {
 		return err
 	}
@@ -252,98 +246,98 @@ func validateRuntimeComponents(rt *publicationAudit) error {
 	if err := validateRuntimeAttributeUseSets(rt); err != nil {
 		return err
 	}
-	if err := validateRuntimeContentModelComponents(rt); err != nil {
+	if err := validateRuntimeContentModelComponents(rt, work); err != nil {
 		return err
 	}
 	return validateRuntimeComplexComponents(rt)
 }
 
-func validateRuntimeSimpleComponents(rt *publicationAudit) error {
+func validateRuntimeSimpleComponents(rt *schemaBuild) error {
 	if err := validateMissingSimpleType(rt); err != nil {
 		return err
 	}
 	// Instance validation reads availability from simpleTypeUnavailable alone,
 	// so every entry must belong to a simple type with a value definition.
-	if len(rt.build.simpleTypeUnavailable) != len(rt.build.SimpleTypes) {
+	if len(rt.simpleTypeUnavailable) != len(rt.SimpleTypes) {
 		return xsderrors.InternalInvariant("simple type availability does not match simple types", nil)
 	}
-	for i := range rt.build.SimpleTypes {
-		if err := validateSimpleType(rt, SimpleTypeID(i), rt.build.SimpleTypes[i]); err != nil {
+	for i := range rt.SimpleTypes {
+		if err := validateSimpleType(rt, SimpleTypeID(i), rt.SimpleTypes[i]); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func validateRuntimeElementAndAttributeRecords(rt *publicationAudit) error {
-	for i := range rt.build.Elements {
-		if err := validateElementDeclShape(rt, rt.build.Elements[i]); err != nil {
+func validateRuntimeElementAndAttributeRecords(rt *schemaBuild) error {
+	for i := range rt.Elements {
+		if err := validateElementDeclShape(rt, rt.Elements[i]); err != nil {
 			return err
 		}
 	}
-	for i := range rt.build.Attributes {
-		if err := validateAttributeDecl(rt, rt.build.Attributes[i]); err != nil {
+	for i := range rt.Attributes {
+		if err := validateAttributeDecl(rt, rt.Attributes[i]); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func validateRuntimeWildcards(rt *publicationAudit) error {
-	for i := range rt.build.Wildcards {
-		if err := validateWildcard(&rt.build.Names, rt.build.Wildcards[i]); err != nil {
+func validateRuntimeWildcards(rt *schemaBuild) error {
+	for i := range rt.Wildcards {
+		if err := validateWildcard(&rt.Names, rt.Wildcards[i]); err != nil {
 			return auditError("", err)
 		}
 	}
 	return nil
 }
 
-func validateRuntimeAttributeUseSets(rt *publicationAudit) error {
-	for i := range rt.build.AttributeUseSets {
-		if err := validateAttributeUseSetRuntime(rt, rt.build.AttributeUseSets[i]); err != nil {
+func validateRuntimeAttributeUseSets(rt *schemaBuild) error {
+	for i := range rt.AttributeUseSets {
+		if err := validateAttributeUseSetRuntime(rt, rt.AttributeUseSets[i]); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func validateRuntimeContentModelComponents(rt *publicationAudit) error {
+func validateRuntimeContentModelComponents(rt *schemaBuild, work contentModelWork) error {
 	refs := contentModelRefLimits{
-		ElementCount:  len(rt.build.Elements),
-		WildcardCount: len(rt.build.Wildcards),
+		ElementCount:  len(rt.Elements),
+		WildcardCount: len(rt.Wildcards),
 	}
-	return validateContentModelTable(rt.build.Models, refs, rt.contentModelWork)
+	return validateContentModelTable(rt.Models, refs, work)
 }
 
-func validateRuntimeComplexComponents(rt *publicationAudit) error {
+func validateRuntimeComplexComponents(rt *schemaBuild) error {
 	if err := validateRuntimeComplexTypeRecords(rt); err != nil {
 		return err
 	}
-	if err := validateIdentityConstraints(&rt.build.Names, rt.build.Identities); err != nil {
+	if err := validateIdentityConstraints(&rt.Names, rt.Identities); err != nil {
 		return auditError("", err)
 	}
 	return validateRuntimeElementValueConstraints(rt)
 }
 
-func validateRuntimeComplexTypeRecords(rt *publicationAudit) error {
-	for i := range rt.build.ComplexTypes {
-		if err := validateComplexTypeRecord(rt.build, complexTypeID(i), rt.build.ComplexTypes[i]); err != nil {
+func validateRuntimeComplexTypeRecords(rt *schemaBuild) error {
+	for i := range rt.ComplexTypes {
+		if err := validateComplexTypeRecord(rt, complexTypeID(i), rt.ComplexTypes[i]); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func validateRuntimeElementValueConstraints(rt *publicationAudit) error {
-	for i := range rt.build.Elements {
-		if err := validateElementDeclValueConstraints(rt, rt.build.Elements[i]); err != nil {
+func validateRuntimeElementValueConstraints(rt *schemaBuild) error {
+	for i := range rt.Elements {
+		if err := validateElementDeclValueConstraints(rt, rt.Elements[i]); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func validateMissingSimpleType(rt *publicationAudit) error {
+func validateMissingSimpleType(rt *schemaBuild) error {
 	missingID, err := missingSimpleTypeID(rt)
 	if err != nil || missingID == NoSimpleType {
 		return err
@@ -354,20 +348,20 @@ func validateMissingSimpleType(rt *publicationAudit) error {
 	return validateMissingSimpleTypeGlobals(rt, missingID)
 }
 
-func missingSimpleTypeID(rt *publicationAudit) (SimpleTypeID, error) {
-	missingName, hasMissingName := rt.build.Names.LookupQName(vocab.EmptyNamespaceURI, missingSimpleTypeLocalName)
+func missingSimpleTypeID(rt *schemaBuild) (SimpleTypeID, error) {
+	missingName, hasMissingName := rt.Names.LookupQName(vocab.EmptyNamespaceURI, missingSimpleTypeLocalName)
 	sentinel := missingSimpleType(missingName)
 	expected := sentinel.decl
 	expected.Scope = declarationScopeNonGlobal
 	missingID := NoSimpleType
-	for i := range rt.build.SimpleTypes {
-		st := rt.build.SimpleTypes[i]
+	for i := range rt.SimpleTypes {
+		st := rt.SimpleTypes[i]
 		if !st.Missing {
 			continue
 		}
 		id := SimpleTypeID(i) // #nosec G115 -- i indexes the simple-type table.
 		if missingID != NoSimpleType || !hasMissingName || st != expected ||
-			!completedAsIntrinsic(rt.build.valueBuilder, id, sentinel.spec) {
+			!completedAsIntrinsic(rt.valueBuilder, id, sentinel.spec) {
 			return NoSimpleType, xsderrors.InternalInvariant("missing simple type sentinel is invalid", nil)
 		}
 		missingID = id
@@ -384,17 +378,15 @@ func completedAsIntrinsic(builder *value.Builder, id SimpleTypeID, want value.Ty
 		return false
 	}
 	if want.ListItem != value.NoType {
-		uses, _ := builder.ConstructorUses(id)
-		item, isList := uses.At(0)
-		return view.Variety == value.List && isList && item == want.ListItem
+		return view.ListItem == want.ListItem
 	}
 	whitespace := want.Facets.Whitespace
 	return view.Base == want.Base && (!whitespace.Present || view.Whitespace == whitespace.Mode)
 }
 
-func validateMissingSimpleTypeReferences(rt *publicationAudit, missingID SimpleTypeID) error {
-	for i, st := range rt.build.SimpleTypes {
-		view, ok := rt.build.valueBuilder.TypeView(SimpleTypeID(i)) // #nosec G115 -- i indexes the simple-type table.
+func validateMissingSimpleTypeReferences(rt *schemaBuild, missingID SimpleTypeID) error {
+	for i, st := range rt.SimpleTypes {
+		view, ok := rt.valueBuilder.TypeView(SimpleTypeID(i)) // #nosec G115 -- i indexes the simple-type table.
 		if !ok {
 			return xsderrors.InternalInvariant("simple type has no value definition", nil)
 		}
@@ -405,8 +397,8 @@ func validateMissingSimpleTypeReferences(rt *publicationAudit, missingID SimpleT
 	return validateMissingSimpleTypeComplexReferences(rt, missingID)
 }
 
-func validateMissingSimpleTypeComplexReferences(rt *publicationAudit, missingID SimpleTypeID) error {
-	for _, ct := range rt.build.ComplexTypes {
+func validateMissingSimpleTypeComplexReferences(rt *schemaBuild, missingID SimpleTypeID) error {
+	for _, ct := range rt.ComplexTypes {
 		base, simpleBase := ct.Base.simpleID()
 		if ct.TextType == missingID || (simpleBase && base == missingID) {
 			return xsderrors.InternalInvariant("missing simple type sentinel has invalid complex type reference", nil)
@@ -415,8 +407,8 @@ func validateMissingSimpleTypeComplexReferences(rt *publicationAudit, missingID 
 	return nil
 }
 
-func validateMissingSimpleTypeGlobals(rt *publicationAudit, missingID SimpleTypeID) error {
-	for _, typ := range rt.build.GlobalTypes {
+func validateMissingSimpleTypeGlobals(rt *schemaBuild, missingID SimpleTypeID) error {
+	for _, typ := range rt.GlobalTypes {
 		if simple, ok := typ.simpleID(); ok && simple == missingID {
 			return xsderrors.InternalInvariant("missing simple type sentinel is globally registered", nil)
 		}
@@ -424,7 +416,7 @@ func validateMissingSimpleTypeGlobals(rt *publicationAudit, missingID SimpleType
 	return nil
 }
 
-func validateBuiltinIDs(rt *publicationAudit) error {
+func validateBuiltinIDs(rt *schemaBuild) error {
 	if err := validateBuiltinDeclarations(rt); err != nil {
 		return err
 	}
@@ -439,17 +431,17 @@ func validateBuiltinIDs(rt *publicationAudit) error {
 	return validateBuiltinAnyType(rt)
 }
 
-func validateBuiltinXSIAttributes(rt *publicationAudit) error {
+func validateBuiltinXSIAttributes(rt *schemaBuild) error {
 	for _, attribute := range builtinXSIAttributes {
-		q, ok := rt.build.Names.LookupQName(vocab.XSINamespaceURI, attribute.local)
+		q, ok := rt.Names.LookupQName(vocab.XSINamespaceURI, attribute.local)
 		if !ok {
 			return xsderrors.InternalInvariant("intrinsic XSI attribute name is missing", nil)
 		}
-		id, ok := rt.build.GlobalAttributes[q]
-		if !ok || !validAttributeID(id, len(rt.build.Attributes)) {
+		id, ok := rt.GlobalAttributes[q]
+		if !ok || !validID(id, len(rt.Attributes)) {
 			return xsderrors.InternalInvariant("intrinsic XSI attribute binding is missing", nil)
 		}
-		decl := rt.build.Attributes[id]
+		decl := rt.Attributes[id]
 		if decl.Name != q || decl.Type != attribute.typ || decl.ValueConstraint != nil {
 			return xsderrors.InternalInvariant("intrinsic XSI attribute declaration differs from its definition", nil)
 		}
@@ -457,89 +449,89 @@ func validateBuiltinXSIAttributes(rt *publicationAudit) error {
 	return validateBuiltinSchemaLocationType(rt)
 }
 
-func validateBuiltinSchemaLocationType(rt *publicationAudit) error {
-	if !validSimpleTypeID(builtinSchemaLocationTypeID, len(rt.build.SimpleTypes)) {
+func validateBuiltinSchemaLocationType(rt *schemaBuild) error {
+	if !validID(builtinSchemaLocationTypeID, len(rt.SimpleTypes)) {
 		return xsderrors.InternalInvariant("intrinsic schemaLocation type is missing", nil)
 	}
-	name, ok := rt.build.Names.LookupQName(vocab.XSINamespaceURI, builtinSchemaLocationTypeLocal)
-	if !ok || rt.build.SimpleTypes[builtinSchemaLocationTypeID] != (simpleType{Name: name, Scope: declarationScopeNonGlobal}) {
+	name, ok := rt.Names.LookupQName(vocab.XSINamespaceURI, builtinSchemaLocationTypeLocal)
+	if !ok || rt.SimpleTypes[builtinSchemaLocationTypeID] != (simpleType{Name: name, Scope: declarationScopeNonGlobal}) {
 		return xsderrors.InternalInvariant("intrinsic schemaLocation type differs from its definition", nil)
 	}
-	if !completedAsIntrinsic(rt.build.valueBuilder, builtinSchemaLocationTypeID, builtinSchemaLocationTypeSpec()) {
+	if !completedAsIntrinsic(rt.valueBuilder, builtinSchemaLocationTypeID, builtinSchemaLocationTypeSpec()) {
 		return xsderrors.InternalInvariant("intrinsic schemaLocation value metadata differs from its definition", nil)
 	}
 	return nil
 }
 
-func validateBuiltinSimpleBinding(rt *publicationAudit, id SimpleTypeID) error {
+func validateBuiltinSimpleBinding(rt *schemaBuild, id SimpleTypeID) error {
 	name, ok := value.BuiltinTypeName(id)
-	if !ok || !validSimpleTypeID(id, len(rt.build.SimpleTypes)) {
+	if !ok || !validID(id, len(rt.SimpleTypes)) {
 		return xsderrors.InternalInvariant("builtin simple type declaration is missing", nil)
 	}
-	q, ok := rt.build.Names.LookupQName(vocab.XSDNamespaceURI, name)
+	q, ok := rt.Names.LookupQName(vocab.XSDNamespaceURI, name)
 	if !ok {
 		return xsderrors.InternalInvariant("builtin simple type name is missing", nil)
 	}
-	simple := rt.build.SimpleTypes[id]
+	simple := rt.SimpleTypes[id]
 	if simple.Name != q || simple.Scope != declarationScopeGlobal {
 		return xsderrors.InternalInvariant("builtin simple type declaration does not match its value definition", nil)
 	}
-	if rt.build.GlobalTypes[q] != simpleRef(id) {
+	if rt.GlobalTypes[q] != simpleRef(id) {
 		return xsderrors.InternalInvariant("builtin simple type global binding does not match its value definition", nil)
 	}
 	return nil
 }
 
-func validateBuiltinDeclarations(rt *publicationAudit) error {
+func validateBuiltinDeclarations(rt *schemaBuild) error {
 	if err := validateBuiltinDeclarationCounts(builtinDeclarationCounts{
-		SimpleTypes:      len(rt.build.SimpleTypes),
-		Attributes:       len(rt.build.Attributes),
-		ComplexTypes:     len(rt.build.ComplexTypes),
-		Wildcards:        len(rt.build.Wildcards),
-		AttributeUseSets: len(rt.build.AttributeUseSets),
-		Models:           len(rt.build.Models),
+		SimpleTypes:      len(rt.SimpleTypes),
+		Attributes:       len(rt.Attributes),
+		ComplexTypes:     len(rt.ComplexTypes),
+		Wildcards:        len(rt.Wildcards),
+		AttributeUseSets: len(rt.AttributeUseSets),
+		Models:           len(rt.Models),
 	}); err != nil {
 		return auditError("", err)
 	}
 	return nil
 }
 
-func validateBuiltinAnyType(rt *publicationAudit) error {
-	anyType := rt.build.AnyType
-	if !validComplexTypeID(anyType, len(rt.build.ComplexTypes)) {
+func validateBuiltinAnyType(rt *schemaBuild) error {
+	anyType := rt.AnyType
+	if !validID(anyType, len(rt.ComplexTypes)) {
 		return xsderrors.InternalInvariant("builtin anyType references invalid declaration", nil)
 	}
-	q, ok := builtinAnyTypeQName(&rt.build.Names)
+	q, ok := builtinAnyTypeQName(&rt.Names)
 	if !ok {
 		return xsderrors.InternalInvariant("builtin anyType name is missing", nil)
 	}
-	typ, ok := rt.build.GlobalTypes[q]
+	typ, ok := rt.GlobalTypes[q]
 	id, isComplex := typ.complexID()
 	if !ok || !isComplex || id != anyType {
 		return xsderrors.InternalInvariant("builtin anyType handle does not match global type", nil)
 	}
-	ct := rt.build.ComplexTypes[anyType]
+	ct := rt.ComplexTypes[anyType]
 	if ct.Name != q ||
 		ct.Base != (TypeID{}) ||
 		ct.ContentKind != contentMixed ||
 		ct.TextType != NoSimpleType ||
-		!validContentModelID(ct.Content, len(rt.build.Models)) ||
-		!validAttributeUseSetID(ct.Attrs, len(rt.build.AttributeUseSets)) {
+		!validID(ct.Content, len(rt.Models)) ||
+		!validID(ct.Attrs, len(rt.AttributeUseSets)) {
 		return xsderrors.InternalInvariant("builtin anyType shape does not match handle", nil)
 	}
 	return validateBuiltinAnyTypeComponents(rt, ct)
 }
 
-func validateBuiltinAnyTypeComponents(rt *publicationAudit, ct complexTypeMetadata) error {
-	set := rt.build.AttributeUseSets[ct.Attrs]
+func validateBuiltinAnyTypeComponents(rt *schemaBuild, ct complexTypeMetadata) error {
+	set := rt.AttributeUseSets[ct.Attrs]
 	if len(set.Uses) != 0 || len(set.Index) != 0 {
 		return xsderrors.InternalInvariant("builtin anyType attribute set does not match handle", nil)
 	}
-	w, ok := wildcardByID(rt.build.Wildcards, set.Wildcard)
+	w, ok := wildcardByID(rt.Wildcards, set.Wildcard)
 	if !ok || !builtinAnyTypeWildcardShape(w) {
 		return xsderrors.InternalInvariant("builtin anyType attribute wildcard does not match handle", nil)
 	}
-	if !builtinAnyTypeContent(rt.build.Models[ct.Content], set.Wildcard) {
+	if !builtinAnyTypeContent(rt.Models[ct.Content], set.Wildcard) {
 		return xsderrors.InternalInvariant("builtin anyType content model does not match handle", nil)
 	}
 	return nil
@@ -551,18 +543,18 @@ func builtinAnyTypeContent(content contentModelNode, wildcard WildcardID) bool {
 		len(content.Particles) == 1 && content.Particles[0] == builtinAnyTypeContentParticle(wildcard)
 }
 
-func validateElementDeclShape(rt *publicationAudit, decl elementDecl) error {
-	if err := validateElementDeclRuntime(&rt.build.Names, decl, declRefLimits{
-		SimpleTypeCount:  len(rt.build.SimpleTypes),
-		ComplexTypeCount: len(rt.build.ComplexTypes),
-		ElementCount:     len(rt.build.Elements),
+func validateElementDeclShape(rt *schemaBuild, decl elementDecl) error {
+	if err := validateElementDeclRuntime(&rt.Names, decl, declRefLimits{
+		SimpleTypeCount:  len(rt.SimpleTypes),
+		ComplexTypeCount: len(rt.ComplexTypes),
+		ElementCount:     len(rt.Elements),
 	}); err != nil {
 		return auditError("", err)
 	}
 	return nil
 }
 
-func validateElementDeclValueConstraints(rt *publicationAudit, decl elementDecl) error {
+func validateElementDeclValueConstraints(rt *schemaBuild, decl elementDecl) error {
 	defaultType, err := auditElementValueConstraintType(rt, decl)
 	if err != nil {
 		return err
@@ -570,20 +562,20 @@ func validateElementDeclValueConstraints(rt *publicationAudit, decl elementDecl)
 	return validateValueConstraintRuntime(rt, decl.ValueConstraint, defaultType, valueConstraintOwnerElementDeclaration)
 }
 
-func validateAttributeDecl(rt *publicationAudit, decl attributeDecl) error {
-	if err := validateAttributeDeclRuntime(&rt.build.Names, decl, declRefLimits{
-		SimpleTypeCount: len(rt.build.SimpleTypes),
+func validateAttributeDecl(rt *schemaBuild, decl attributeDecl) error {
+	if err := validateAttributeDeclRuntime(&rt.Names, decl, declRefLimits{
+		SimpleTypeCount: len(rt.SimpleTypes),
 	}); err != nil {
 		return auditError("", err)
 	}
 	return validateValueConstraintRuntime(rt, decl.ValueConstraint, decl.Type, valueConstraintOwnerAttributeDeclaration)
 }
 
-func validateSimpleType(rt *publicationAudit, id SimpleTypeID, st simpleType) error {
+func validateSimpleType(rt *schemaBuild, id SimpleTypeID, st simpleType) error {
 	if !validSimpleFinalMask(st.Final) {
 		return xsderrors.InternalInvariant("simple type final mask contains invalid derivation", nil)
 	}
-	if _, ok := rt.build.valueBuilder.InputRequirements(id); !ok {
+	if _, ok := rt.valueBuilder.InputRequirements(id); !ok {
 		return xsderrors.InternalInvariant("simple type has no admitted value definition", nil)
 	}
 	return nil
@@ -601,11 +593,11 @@ func validateComplexTypeRecord(build *schemaBuild, id complexTypeID, ct complexT
 	return nil
 }
 
-func validateAttributeUseSetRuntime(rt *publicationAudit, set attributeUseSet) error {
-	if set.Wildcard != NoWildcard && !validWildcardID(set.Wildcard, len(rt.build.Wildcards)) {
+func validateAttributeUseSetRuntime(rt *schemaBuild, set attributeUseSet) error {
+	if set.Wildcard != NoWildcard && !validID(set.Wildcard, len(rt.Wildcards)) {
 		return xsderrors.InternalInvariant("attribute use set references invalid wildcard", nil)
 	}
-	if err := validateAttributeUseSetRecord(&rt.build.Names, len(rt.build.SimpleTypes), set); err != nil {
+	if err := validateAttributeUseSetRecord(&rt.Names, len(rt.SimpleTypes), set); err != nil {
 		return auditError("", err)
 	}
 	for _, use := range set.Uses {
@@ -616,11 +608,11 @@ func validateAttributeUseSetRuntime(rt *publicationAudit, set attributeUseSet) e
 	return nil
 }
 
-func auditElementValueConstraintType(rt *publicationAudit, decl elementDecl) (SimpleTypeID, error) {
+func auditElementValueConstraintType(rt *schemaBuild, decl elementDecl) (SimpleTypeID, error) {
 	if decl.ValueConstraint == nil {
 		return NoSimpleType, nil
 	}
-	id, _, err := elementValueConstraintOwner(rt.build, decl.Type)
+	id, _, err := elementValueConstraintOwner(rt, decl.Type)
 	if err != nil {
 		return NoSimpleType, auditError("", err)
 	}
@@ -633,11 +625,11 @@ func auditElementValueConstraintType(rt *publicationAudit, decl elementDecl) (Si
 // of a mixed-content constraint only, so auditing the uses that share a typed
 // constraint costs the same whatever its length, and it never re-evaluates
 // the lexical value, because compilation charged and proved that evaluation.
-func validateValueConstraintRuntime(rt *publicationAudit, vc *valueConstraint, expected SimpleTypeID, owner valueConstraintOwner) error {
+func validateValueConstraintRuntime(rt *schemaBuild, vc *valueConstraint, expected SimpleTypeID, owner valueConstraintOwner) error {
 	if vc == nil {
 		return nil
 	}
-	if err := validateValueConstraintShape(rt.build, vc, expected); err != nil {
+	if err := validateValueConstraintShape(rt, vc, expected); err != nil {
 		return auditError(owner.label()+" "+vc.kind().label(), err)
 	}
 	return nil

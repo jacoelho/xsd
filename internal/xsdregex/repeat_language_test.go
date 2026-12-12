@@ -82,15 +82,13 @@ func assertRepeatLanguage(t *testing.T, body string, inputs []string) {
 			if pattern.counted != nil {
 				runners["counted"]++
 			}
-			for name, match := range matchers() {
-				for _, input := range inputs {
-					matched, _, err := match(pattern, input, unlimitedWork, new(Scratch))
-					if err != nil {
-						t.Fatalf("%s %s %q on %q: %v", label, name, source, input, err)
-					}
-					if want := oracle.MatchString(input); matched != want {
-						t.Fatalf("%s %s %q (runner %s) on %q: matched = %v, want %v", label, name, source, modeName(pattern), input, matched, want)
-					}
+			for _, input := range inputs {
+				matched, _, err := match(pattern, input, unlimitedWork, new(Scratch))
+				if err != nil {
+					t.Fatalf("%s %q on %q: %v", label, source, input, err)
+				}
+				if want := oracle.MatchString(input); matched != want {
+					t.Fatalf("%s %q (runner %s) on %q: matched = %v, want %v", label, source, modeName(pattern), input, matched, want)
 				}
 			}
 		}
@@ -261,7 +259,7 @@ func TestCountedRepeatIsNotExpanded(t *testing.T) {
 	if got := pattern.RetainedBytes(); got > 1024 {
 		t.Fatalf("huge exact repeat retains %d bytes, want at most 1024", got)
 	}
-	if matched, _, err := pattern.MatchString("aaa", MatchOptions{MaxWork: 1 << 20}, new(Scratch)); err != nil || matched {
+	if matched, _, err := pattern.Match([]byte("aaa"), MatchOptions{MaxWork: 1 << 20}, new(Scratch)); err != nil || matched {
 		t.Fatalf("huge exact repeat matched three characters = %t, %v", matched, err)
 	}
 	if _, err := Compile(`a{18446744073709551616}`); !IsLimit(err) {

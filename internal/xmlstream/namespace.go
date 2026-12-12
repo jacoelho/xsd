@@ -83,11 +83,13 @@ type stack struct {
 	serial      uint64
 	activePeak  int
 	defaultHead uint32
-	// noNamespace is the symbol of no namespace. elementNamespace is the
-	// namespace symbol of the element resolveElement last resolved and
-	// outlives that element, so Reader reads it only while a start is
-	// admitted. Zero in either stands for a symbol the stack does not hold.
+	// noNamespace is the symbol of no namespace and xmlNamespace that of the
+	// xml prefix, which no binding holds. elementNamespace is the namespace
+	// symbol of the element resolveElement last resolved and outlives that
+	// element, so Reader reads it only while a start is admitted. Zero in any
+	// stands for a symbol the stack does not hold.
 	noNamespace      uint32
+	xmlNamespace     uint32
 	elementNamespace uint32
 	// elementBinding is the binding head resolvePrefix gave the prefix of
 	// that element, and is read under the same condition.
@@ -149,6 +151,7 @@ func (s *stack) reset() {
 func (s *stack) setSymbols(symbols NameSymbols) {
 	s.symbols = symbols
 	s.noNamespace = s.namespaceSymbol("")
+	s.xmlNamespace = s.namespaceSymbol(vocab.XMLNamespaceURI)
 }
 
 // namespaceSymbol returns the symbol of a namespace name, zero when no
@@ -359,7 +362,7 @@ func (s *stack) resolveAttribute(name xml.Name) (xml.Name, attributeNamespace, e
 	}
 	namespace := attributeNamespace{binding: binding.head, symbol: binding.symbol}
 	if binding.head == xmlBindingHead {
-		namespace = attributeNamespace{reserved: reservedXMLNamespace}
+		namespace = attributeNamespace{symbol: binding.symbol, reserved: reservedXMLNamespace}
 	}
 	return xml.Name{Space: uri, Local: name.Local}, namespace, nil
 }
@@ -370,7 +373,7 @@ func (s *stack) resolveAttribute(name xml.Name) (xml.Name, attributeNamespace, e
 // namespace no binding supplies, which reserved then names. symbol is the
 // symbol of the namespace: that of no namespace for an unprefixed name,
 // whatever default namespace is in scope, and zero for a namespace
-// declaration and for the xml prefix, which no binding supplies.
+// declaration.
 type attributeNamespace struct {
 	binding  uint32
 	symbol   uint32
@@ -552,7 +555,7 @@ func (s *stack) lookup(prefix string) (string, bool) {
 // resolvePrefix resolves a namespace prefix in the active stack.
 func (s *stack) resolvePrefix(prefix string) (uri string, binding namespaceBinding, ok bool) {
 	if prefix == vocab.XMLPrefix {
-		return vocab.XMLNamespaceURI, namespaceBinding{head: xmlBindingHead}, true
+		return vocab.XMLNamespaceURI, namespaceBinding{symbol: s.xmlNamespace, head: xmlBindingHead}, true
 	}
 	head := s.defaultHead
 	if prefix != "" {
@@ -571,8 +574,8 @@ func unboundPrefixError(prefix string) error {
 }
 
 // namespaceBinding tells how the stack holds the namespace a prefix resolves
-// to. symbol is the symbol of the namespace, zero when the stack holds none:
-// no symbols are attached, or the prefix is xml, which no binding supplies.
+// to. symbol is the symbol of the namespace, zero when no symbols are
+// attached.
 // head is the head of the binding that supplies the namespace, counted from
 // one; xmlBindingHead for the xml prefix; and zero for the empty prefix when
 // no default namespace declaration is in scope.

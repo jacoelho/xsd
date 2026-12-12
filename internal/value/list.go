@@ -8,9 +8,22 @@ import (
 )
 
 func (p *Program) evalList(id TypeID, t *typeDef, normalized string, options evalOptions) (parsedValue, error) {
-	builder, err := p.newListValueBuilder(id, t, normalized, options)
+	key, err := startListKey(t, normalized, options)
 	if err != nil {
 		return parsedValue{}, err
+	}
+	// The record is about 800 bytes, so a constructor returning it would clear
+	// and copy that much for every list.
+	builder := listValueBuilder{
+		value:      parsedValue{typeID: id, isList: true, listKey: key},
+		needs:      options.needs,
+		enumerated: p.namespaces,
+		admitting:  options.admitting,
+	}
+	if item := p.recordedTypeDef(t.listItem); item.variety == Atomic {
+		builder.canonicalProjection = item.carriers
+	} else {
+		builder.collectItemIDs = t.carriers != 0
 	}
 	// Literal construction may skip the containing list's own facets, but an
 	// item is a value of its declared item type and must always satisfy that
@@ -37,24 +50,21 @@ func (p *Program) evalList(id TypeID, t *typeDef, normalized string, options eva
 }
 
 // listValueBuilder accumulates one list value. enumerated is the program's
-// table of enumeration namespaces. keyNamespace is the namespace name of the
-// last QName or NOTATION item the key holds and keyID the ID its resolver
-// gave it, with its number in the table (keyNumber) unless no literal has it
-// (keyUnknown).
+// table of enumeration namespaces. keyID is the ID the resolver gave the
+// namespace of the last QName or NOTATION item of the key that is in one, and
+// keyNumber the number of that namespace in the table.
 type listValueBuilder struct {
-	canonical    strings.Builder
-	identity     ListIdentity
-	ids          strings.Builder
-	idrefs       strings.Builder
-	namespaces   listNamespaces
-	enumerated   *namespaceTable
-	keyNamespace string
-	value        parsedValue
-	keyNumber    uint32
-	keyID        uint32
-	needs        Needs
-	keyUnknown   bool
-	admitting    bool
+	canonical  strings.Builder
+	identity   ListIdentity
+	ids        strings.Builder
+	idrefs     strings.Builder
+	namespaces listNamespaces
+	enumerated *namespaceTable
+	value      parsedValue
+	keyNumber  uint32
+	keyID      uint32
+	needs      Needs
+	admitting  bool
 	// canonicalProjection is the carrier of an atomic item type: each item
 	// projects its canonical text, so the canonical list is the projection.
 	canonicalProjection identityCarriers
@@ -63,43 +73,30 @@ type listValueBuilder struct {
 	collectItemIDs bool
 }
 
-// newListValueBuilder starts the list's enumeration key only when an
-// enumeration can accept the list: for every list of a literal being admitted
-// (keyEveryList), and otherwise for a list of at most K items, K being the
-// largest item count of a list literal of any applicable enumeration. A longer
-// list equals no literal and gets no key, so the key is the only storage a
-// list holds for an enumeration. Every item is still evaluated and charged.
-// A list of no items, whose normalized text is empty, has the key every such
-// list shares.
-func (p *Program) newListValueBuilder(id TypeID, t *typeDef, normalized string, options evalOptions) (listValueBuilder, error) {
-	itemLimit := max(options.listItemLimit, t.facets.enumItemLimit)
-	b := listValueBuilder{
-		value:      parsedValue{typeID: id, isList: true},
-		needs:      options.needs,
-		enumerated: p.namespaces,
-		admitting:  options.admitting,
-	}
-	if item := p.recordedTypeDef(t.listItem); item.variety == Atomic {
-		b.canonicalProjection = item.carriers
-	} else {
-		b.collectItemIDs = t.carriers != 0
-	}
+// startListKey returns the start of a list's enumeration key, or nil when no
+// enumeration can accept the list. One can for every list of a literal being
+// admitted (keyEveryList), and otherwise for a list of at most K items, K
+// being the largest item count of a list literal of any applicable
+// enumeration. A longer list equals no literal and gets no key, so the key is
+// the only storage a list holds for an enumeration. Every item is still
+// evaluated and charged. A list of no items, whose normalized text is empty,
+// has the key every such list shares.
+func startListKey(t *typeDef, normalized string, options evalOptions) ([]byte, error) {
 	if normalized == "" {
-		b.value.listKey = emptyListEnumerationKey[:]
-		return b, nil
+		return emptyListEnumerationKey[:], nil
 	}
+	itemLimit := max(options.listItemLimit, t.facets.enumItemLimit)
 	if !options.keyEveryList && itemLimit == 0 {
-		return b, nil
+		return nil, nil
 	}
 	count := uint64(lex.XMLFieldCount(normalized)) //nolint:gosec // A field count is non-negative.
 	if count > uint64(^uint32(0)) {
-		return listValueBuilder{}, ErrLimit
+		return nil, ErrLimit
 	}
 	if !options.keyEveryList && count > uint64(itemLimit) {
-		return b, nil
+		return nil, nil
 	}
-	b.value.listKey = append(make([]byte, 0, listKeyCapacity(len(normalized), count)), enumerationListKeyTag)
-	return b, nil
+	return append(make([]byte, 0, listKeyCapacity(len(normalized), count)), enumerationListKeyTag), nil
 }
 
 // listKeyCapacity returns the capacity a list key starts with, for a list of
@@ -154,7 +151,7 @@ func (b *listValueBuilder) appendName(atom *atomicValue) {
 	counted := len(name.Local)
 	switch {
 	case name.Namespace == "":
-	case b.namespaces.isFirst(name.Namespace, atom.namespaceID):
+	case b.namespaces.isFirst(atom.namespaceID):
 		number = 1
 	default:
 		var nameBytes int
@@ -191,27 +188,22 @@ func (b *listValueBuilder) separateCanonical() {
 // appendNameKey appends the key of a QName or NOTATION item, or drops the
 // list's key when no enumeration literal has the item's namespace: the list
 // then equals no literal. An item in the namespace of the item before it
-// costs no lookup, which would read the namespace name.
+// repeats no lookup.
 func (b *listValueBuilder) appendNameKey(atom *atomicValue) {
 	kind, name := atom.kind, &atom.expandedName
-	if !b.keyNamespaceOf(name.Namespace, atom.namespaceID) {
-		number, known := b.enumerated.lookup(name.Namespace, atom.namespaceID)
-		b.keyNamespace, b.keyID, b.keyNumber, b.keyUnknown = name.Namespace, atom.namespaceID, number, !known
+	var number uint32
+	if name.Namespace != "" {
+		if atom.namespaceID != b.keyID {
+			looked, known := b.enumerated.lookup(name.Namespace, atom.namespaceID)
+			if !known {
+				b.value.listKey = nil
+				return
+			}
+			b.keyID, b.keyNumber = atom.namespaceID, looked
+		}
+		number = b.keyNumber
 	}
-	if b.keyUnknown {
-		b.value.listKey = nil
-		return
-	}
-	b.value.listKey = appendNameEnumerationKey(append(b.value.listKey, byte(kind)), b.keyNumber, name.Local)
-}
-
-// keyNamespaceOf reports whether namespace, which the resolver gave id, is
-// that of the item before: by ID when the resolver identifies both.
-func (b *listValueBuilder) keyNamespaceOf(namespace string, id uint32) bool {
-	if id != 0 && b.keyID != 0 {
-		return id == b.keyID
-	}
-	return namespace == b.keyNamespace
+	b.value.listKey = appendNameEnumerationKey(append(b.value.listKey, byte(kind)), number, name.Local)
 }
 
 func (b *listValueBuilder) appendCanonical(text string) {

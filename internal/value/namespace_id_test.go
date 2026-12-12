@@ -19,11 +19,11 @@ func identifyingResolver(namespaces map[string]string, ids map[string]uint32) Re
 	}
 }
 
-func TestANamespaceIDChangesNoValue(t *testing.T) {
+func TestNamesInOneNamespaceAreFoundByItsID(t *testing.T) {
 	t.Parallel()
 	namespaces := map[string]string{"": "", "a": "urn:a", "a2": "urn:a", "b": "urn:b", "y": "urn:y", "z": "urn:z"}
 	ids := map[string]uint32{"": 1, "urn:a": 5, "urn:b": 6, "urn:y": 90, "urn:z": 91}
-	byName, byID := identifyingResolver(namespaces, nil), identifyingResolver(namespaces, ids)
+	resolver := identifyingResolver(namespaces, ids)
 	builder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	reserve := func(spec TypeSpec) TypeID {
 		t.Helper()
@@ -41,7 +41,7 @@ func TestANamespaceIDChangesNoValue(t *testing.T) {
 		admitted := make([]EnumerationLiteral, len(lexicals))
 		for i, lexical := range lexicals {
 			var err error
-			if admitted[i], err = builder.AdmitEnumeration(base, lexical, byID); err != nil {
+			if admitted[i], err = builder.AdmitEnumeration(base, lexical, resolver); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -82,25 +82,18 @@ func TestANamespaceIDChangesNoValue(t *testing.T) {
 		{id: list, lexical: "z:p a:q y:r z:s a2:t u b:v", text: "{urn:z}p {urn:a}q {urn:y}r {urn:z}s {urn:a}t u {urn:b}v", valid: true},
 		{id: list, lexical: "u z:p", text: "u {urn:z}p", valid: true},
 	} {
-		named, namedErr := program.Validate(test.id, test.lexical, byName, NeedCanonical|NeedIdentity, limits, new(Scratch))
-		identified, identifiedErr := program.Validate(test.id, test.lexical, byID, NeedCanonical|NeedIdentity, limits, new(Scratch))
-		if (namedErr == nil) != test.valid || (identifiedErr == nil) != test.valid {
-			t.Errorf("Validate(%q): without IDs %v, with IDs %v, want valid %v", test.lexical, namedErr, identifiedErr, test.valid)
+		got, err := program.Validate(test.id, test.lexical, resolver, NeedCanonical|NeedIdentity, limits, new(Scratch))
+		if (err == nil) != test.valid {
+			t.Errorf("Validate(%q) = %v, want valid %v", test.lexical, err, test.valid)
 			continue
 		}
-		if !test.valid {
-			continue
-		}
-		if got := identified.DiagnosticText(); got != test.text || named.DiagnosticText() != test.text {
-			t.Errorf("Validate(%q) diagnostic text: without IDs %q, with IDs %q, want %q", test.lexical, named.DiagnosticText(), got, test.text)
-		}
-		if !identified.Equal(named) || identified.IdentityKey() != named.IdentityKey() || identified.IdentityTextBytes() != named.IdentityTextBytes() {
-			t.Errorf("Validate(%q) with IDs is not the value without them", test.lexical)
+		if test.valid && got.DiagnosticText() != test.text {
+			t.Errorf("Validate(%q) diagnostic text = %q, want %q", test.lexical, got.DiagnosticText(), test.text)
 		}
 	}
 }
 
-func TestAdmissionRequiresTheIDOfEveryNamespace(t *testing.T) {
+func TestAValueRequiresTheIDOfEveryNamespace(t *testing.T) {
 	t.Parallel()
 	namespaces := map[string]string{"": "", "a": "urn:a", "b": "urn:b"}
 	unidentified := identifyingResolver(namespaces, nil)
@@ -128,6 +121,9 @@ func TestAdmissionRequiresTheIDOfEveryNamespace(t *testing.T) {
 	} {
 		if _, err := builder.AdmitEnumeration(test.base, test.lexical, test.resolver); !errors.Is(err, test.want) || (test.want == nil && err != nil) {
 			t.Errorf("AdmitEnumeration(%q), %s: error = %v, want %v", test.lexical, test.name, err, test.want)
+		}
+		if _, err := builder.Validate(test.base, test.lexical, test.resolver, NeedCanonical); !errors.Is(err, test.want) || (test.want == nil && err != nil) {
+			t.Errorf("Validate(%q), %s: error = %v, want %v", test.lexical, test.name, err, test.want)
 		}
 	}
 }

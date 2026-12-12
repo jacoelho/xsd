@@ -31,9 +31,9 @@ func TestNodeAdmissionConstructorBoundaries(t *testing.T) {
 				if err != nil {
 					t.Fatalf("Compile(%q, MaxNodes=%d) error = %v, want nil", test.source, maxNodes, err)
 				}
-				matched, _, err := pattern.MatchString(test.input, unlimitedWork, new(Scratch))
+				matched, _, err := pattern.Match([]byte(test.input), unlimitedWork, new(Scratch))
 				if err != nil || !matched {
-					t.Fatalf("MatchString(%q) = %v, %v; want true, nil", test.input, matched, err)
+					t.Fatalf("Match(%q) = %v, %v; want true, nil", test.input, matched, err)
 				}
 			}
 			if test.oneNode {

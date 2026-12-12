@@ -38,7 +38,7 @@ func lexicalScannerCases() []lexicalScannerCase {
 		},
 		{
 			name: "time", alphabet: temporalAlphabet, scan: temporal(primitiveTime),
-			parse: func(s string) error { _, err := parseTimeValue(s); return err },
+			parse: func(s string) error { _, _, err := parseTimeOnDay(s); return err },
 			seeds: []string{"24:00:00", "24:00:00.000Z", "19:59:59.10+14:00", "00:00:00-05:00", "12:00:60"},
 		},
 		{

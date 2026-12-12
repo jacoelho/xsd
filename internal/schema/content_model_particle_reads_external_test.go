@@ -62,7 +62,7 @@ var particleListReaders = map[string]string{
 	"contentModelAnalysis.startParticles":      "charges each particle it returns",
 	"contentModelAnalysis.modelTermCountRange": "callees sequenceCountRange and choiceCountRange charge each particle through ParticleCountRange",
 
-	"contentModelCompiler.particlesNeedUPACheck":                 "callee particleSetNeedsUPACheck charges the set it reads",
+	"particlesNeedUPACheck":                                      "charges each particle after the first before it reads any",
 	"contentModelCompiler.checkPairwiseUPA":                      "charges each choice without branches it skips; particlesNeedUPACheck and checkParticleAgainstFollowingUPA charge each pair",
 	"contentModelCompiler.checkParticleAgainstFollowingUPA":      "charges each following particle it reads",
 	"dfaBuilder.sequenceNode":                                    "callee particleNode charges each particle",

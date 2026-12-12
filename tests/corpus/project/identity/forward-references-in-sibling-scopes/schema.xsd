@@ -1,0 +1,14 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="root">
+    <xs:complexType><xs:sequence>
+      <xs:element name="g" maxOccurs="unbounded">
+        <xs:complexType><xs:sequence>
+          <xs:element name="ref" type="xs:IDREF" maxOccurs="unbounded"/>
+          <xs:element name="id" type="xs:ID"/>
+        </xs:sequence></xs:complexType>
+        <xs:key name="k"><xs:selector xpath="id"/><xs:field xpath="."/></xs:key>
+        <xs:keyref name="kr" refer="k"><xs:selector xpath="ref"/><xs:field xpath="."/></xs:keyref>
+      </xs:element>
+    </xs:sequence></xs:complexType>
+  </xs:element>
+</xs:schema>

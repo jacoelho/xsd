@@ -97,13 +97,13 @@ func resetInstanceReader(reader *xmlstream.Reader, r io.Reader, document pathSou
 func readerLimitOption(limit xmlstream.Limit, limits validationLimits) (option string, configured int64, ok bool) {
 	switch limit {
 	case xmlstream.LimitInputBytes:
-		return optionMaxInstanceBytes, limits.InstanceBytes, true
+		return optionMaxInstanceBytes, limits.MaxInstanceBytes, true
 	case xmlstream.LimitTokenBytes:
-		return optionMaxInstanceTokenBytes, limits.InstanceTokenBytes, true
+		return optionMaxInstanceTokenBytes, limits.MaxInstanceTokenBytes, true
 	case xmlstream.LimitAttrs:
-		return optionMaxInstanceAttributes, int64(limits.InstanceAttributes), true
+		return optionMaxInstanceAttributes, int64(limits.MaxInstanceAttributes), true
 	case xmlstream.LimitDepth:
-		return optionMaxInstanceDepth, int64(limits.InstanceDepth), true
+		return optionMaxInstanceDepth, int64(limits.MaxInstanceDepth), true
 	}
 	return "", 0, false
 }

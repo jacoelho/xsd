@@ -31,7 +31,8 @@ func (rt *Schema) IdentityDispatch() IdentityDispatchRead {
 // reach. A detached type has no content model or attribute-use set, so a read
 // of either through it fails its table's bounds check.
 func (rt *Schema) publishedComplexType(typ TypeID) *complexTypeRead {
-	return &rt.program.ComplexTypes[typ.complexIndex()]
+	id, _ := typ.complexID()
+	return &rt.program.ComplexTypes[id]
 }
 
 // AttributeUses returns the attribute uses of typ. It reports false for a

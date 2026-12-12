@@ -69,6 +69,8 @@ type compiledModelEdge struct {
 	To       uint32
 }
 
+func (e compiledModelEdge) particle() contentParticle { return e.Particle }
+
 // compiledAllTerm stores one xs:all term in compiled form.
 type compiledAllTerm struct {
 	Particle contentParticle

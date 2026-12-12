@@ -22,7 +22,7 @@ func (c *compiler) validateComplexRestrictionModels() error {
 }
 
 func (c *compiler) validateComplexRestrictionModel(id complexTypeID) (err error) {
-	ct := c.rt.complexType(id)
+	ct := c.rt.ComplexTypes[id]
 	if ct.Derivation != derivationKindRestriction || ct.ContentKind.Simple() || baseIsUrType(&c.rt, ct) {
 		return nil
 	}
@@ -30,7 +30,7 @@ func (c *compiler) validateComplexRestrictionModel(id complexTypeID) (err error)
 	if !ok {
 		return xsderrors.InternalInvariant("restricted complex type has a simple base", nil)
 	}
-	n := c.complexDefinitions[id].source.sourceNode()
+	n := c.complexDefinitions[id].source.node
 	if n == nil {
 		return xsderrors.InternalInvariant("restricted complex type has no source", nil)
 	}
@@ -39,7 +39,7 @@ func (c *compiler) validateComplexRestrictionModel(id complexTypeID) (err error)
 		return err
 	}
 	defer scope.leave(&err)
-	base := c.rt.complexType(baseID)
+	base := c.rt.ComplexTypes[baseID]
 	return contentRestrictionCompileError(validateContentRestriction(
 		&c.rt,
 		base.Content,
@@ -89,12 +89,7 @@ type contentRestrictionValidator struct {
 	rt        *schemaBuild
 	analysis  *contentModelAnalysis
 	wildcards map[contentModelID]bool
-	work      *contentModelWorkState
-}
-
-type contentModelWorkState struct {
-	spend contentModelWork
-	err   error
+	spend     contentModelWork
 }
 
 // validateContentRestriction validates content-model restriction while
@@ -117,9 +112,7 @@ func validateContentRestriction(
 	work contentModelWork,
 	analysis *contentModelAnalysis,
 ) error {
-	validator := newContentRestrictionValidator(rt, work, analysis)
-	err := validator.validateContentRestriction(baseID, derivedID)
-	return validator.finish(err)
+	return newContentRestrictionValidator(rt, work, analysis).validateContentRestriction(baseID, derivedID)
 }
 
 func newContentRestrictionValidator(
@@ -131,26 +124,12 @@ func newContentRestrictionValidator(
 		rt:        rt,
 		analysis:  analysis,
 		wildcards: make(map[contentModelID]bool),
-		work:      &contentModelWorkState{spend: work},
+		spend:     work,
 	}
 }
 
 func (v contentRestrictionValidator) charge() error {
 	return v.spend(1)
-}
-
-func (v contentRestrictionValidator) spend(steps int) error {
-	if v.work.err == nil {
-		v.work.err = v.work.spend(steps)
-	}
-	return v.work.err
-}
-
-func (v contentRestrictionValidator) finish(err error) error {
-	if v.work.err != nil {
-		return v.work.err
-	}
-	return err
 }
 
 func (v contentRestrictionValidator) validateContentRestriction(baseID, derivedID contentModelID) error {

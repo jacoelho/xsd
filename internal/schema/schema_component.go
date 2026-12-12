@@ -75,14 +75,14 @@ func addSchemaComponent[T any](names *nameTable, components map[QName]T, name QN
 // cycle is a property of a definition (ct-props-correct.3,
 // st-props-correct.2), so it is located there and never at a reference.
 func schemaComponentCycleError(definition schemaComponent, component string) error {
-	return withSchemaCompileLocation(definition.sourceNode(), xsderrors.New(xsderrors.CodeSchemaReference, "cyclic "+component, nil))
+	return withSchemaCompileLocation(definition.node, xsderrors.New(xsderrors.CodeSchemaReference, "cyclic "+component, nil))
 }
 
 // schemaComponentRecursionError reports a recursive reference to one named
 // schema component, located at definition, the group the cycle re-entered
 // (mg-props-correct.2, ag-props-correct.3).
 func schemaComponentRecursionError(definition schemaComponent, kind schemaComponentKind, label string) error {
-	return withSchemaCompileLocation(definition.sourceNode(), xsderrors.New(xsderrors.CodeSchemaReference, "recursive "+kind.missingLabel()+" "+label, nil))
+	return withSchemaCompileLocation(definition.node, xsderrors.New(xsderrors.CodeSchemaReference, "recursive "+kind.missingLabel()+" "+label, nil))
 }
 
 // schemaComponentMissingError reports an unknown named schema component.

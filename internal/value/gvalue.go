@@ -12,7 +12,6 @@ type gValue struct {
 	tz      xsdTimezone
 	month   int
 	day     int
-	kind    primitiveKind
 }
 
 // parseGValue parses s as one of the XML Schema g* primitive values.
@@ -25,12 +24,13 @@ func parseGValue(kind primitiveKind, s string) (gValue, error) {
 	if kind == primitiveGYearMonth || kind == primitiveGYear {
 		year = date.year.in(s)
 	}
-	return newGValue(kind, year, date.month, date.day, tz), nil
+	return newGValue(year, date.month, date.day, tz), nil
 }
 
-// canonicalText returns the XML Schema canonical lexical form for v.
-func (v gValue) canonicalText() string {
-	switch v.kind {
+// canonicalText returns the XML Schema canonical lexical form for v, a value
+// of the g* primitive kind.
+func (v gValue) canonicalText(kind primitiveKind) string {
+	switch kind {
 	case primitiveGYearMonth:
 		return fmt.Sprintf("%s-%02d%s", formatYear(v.year), v.month, formatTimezoneSuffix(v.tz))
 	case primitiveGYear:
@@ -71,12 +71,12 @@ func (v gValue) temporal() temporalValue {
 	return temporalValue{instant: v.instant, hasTZ: v.tz.present}
 }
 
-func newGValue(kind primitiveKind, year xsdYear, month, day int, tz xsdTimezone) gValue {
+func newGValue(year xsdYear, month, day int, tz xsdTimezone) gValue {
 	instant := xsdDateTimePoint{year: year, month: month, day: day}
 	if tz.present {
 		instant = addMinutes(instant, -tz.minutes)
 	}
-	return gValue{instant: instant, tz: tz, year: year, kind: kind, month: month, day: day}
+	return gValue{instant: instant, tz: tz, year: year, month: month, day: day}
 }
 
 func formatTimezoneSuffix(tz xsdTimezone) string {

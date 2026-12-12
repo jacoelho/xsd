@@ -39,7 +39,7 @@ func TestXSIAttributeIdentityKey(t *testing.T) {
 		if lexical != "p:T" {
 			return value.ExpandedName{}, false
 		}
-		return value.ExpandedName{Namespace: "urn:test", Local: "T"}, true
+		return value.ExpandedName{Namespace: "urn:test", Local: "T", NamespaceID: 1}, true
 	}
 	identity, err = xsiEvaluationForTest(ctx, rt, xml.Name{Space: vocab.XSINamespaceURI, Local: vocab.XSIAttrType}, resolveType, testEval()).identityKey(" p:T ")
 	if err != nil {
@@ -161,7 +161,7 @@ func xsiEvaluationForTest(ctx startContext, rt *schema.Schema, name xml.Name, re
 }
 
 func testLimits() validationLimits {
-	return validationLimits{InstanceValueWork: defaultMaxInstanceValueWork, InstancePatternWork: defaultMaxInstancePatternWork}
+	return validationLimits{MaxInstanceValueWork: defaultMaxInstanceValueWork, MaxInstancePatternWork: defaultMaxInstancePatternWork}
 }
 
 func testEval() value.EvaluationLimits {

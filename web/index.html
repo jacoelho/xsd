@@ -516,6 +516,7 @@
     import { highlightXML } from "./js/xml-highlight.js";
 
     const maxRenderedLines = 10_000;
+    const renderedSyntax = new WeakMap();
     const decoder = new TextDecoder("utf-8", { fatal: true });
     let limits = null;
     let validationEpoch = 0;
@@ -804,10 +805,21 @@
     }
 
     function renderEditor(editor, gutter, highlights, syntax, errors, maxBytes) {
-      if (editor.value && (!maxBytes || exceedsUTF8Bytes(editor.value, maxBytes) ||
-          exceedsLineCount(editor.value, maxRenderedLines))) {
-        editor.classList.add("plain-text");
-        syntax.replaceChildren();
+      const text = editor.value;
+      let rendered = renderedSyntax.get(editor);
+      if (rendered?.text !== text || rendered.maxBytes !== maxBytes) {
+        const admitted = !text || (maxBytes && !exceedsUTF8Bytes(text, maxBytes));
+        const lineCount = admitted ? renderedLineCount(text) : 0;
+        const markup = lineCount ? highlightXML(text) : null;
+        editor.classList.toggle("plain-text", markup === null);
+        syntax.innerHTML = markup ?? "";
+        rendered = { text: admitted ? text : null, maxBytes, lineCount };
+        renderedSyntax.set(editor, rendered);
+      } else if (errors.length === 0 && highlights.childElementCount === 0) {
+        syncScroll(editor, gutter, highlights, syntax);
+        return;
+      }
+      if (!rendered.lineCount) {
         highlights.replaceChildren();
         const line = document.createElement("div");
         line.className = "gutter-line";
@@ -817,8 +829,6 @@
         syncScroll(editor, gutter, highlights, syntax);
         return;
       }
-      editor.classList.remove("plain-text");
-      syntax.innerHTML = highlightXML(editor.value);
       const byLine = new Map();
       for (const err of errors || []) {
         if (!err.line) continue;
@@ -827,9 +837,8 @@
         byLine.set(err.line, list);
       }
 
-      const lineCount = Math.max(1, editor.value.split("\n").length);
       const gutterFrag = document.createDocumentFragment();
-      for (let i = 1; i <= lineCount; i++) {
+      for (let i = 1; i <= rendered.lineCount; i++) {
         const line = document.createElement("div");
         line.className = byLine.has(i) ? "gutter-line error" : "gutter-line";
         line.textContent = i;
@@ -971,12 +980,12 @@
       return "";
     }
 
-    function exceedsLineCount(text, limit) {
+    function renderedLineCount(text) {
       let lines = 1;
       for (let index = 0; index < text.length; index++) {
-        if (text.charCodeAt(index) === 10 && ++lines > limit) return true;
+        if (text.charCodeAt(index) === 10 && ++lines > maxRenderedLines) return 0;
       }
-      return false;
+      return lines;
     }
 
     function errorSummary(err) {

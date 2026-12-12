@@ -71,78 +71,36 @@ func TestValidUint32Index(t *testing.T) {
 	}
 }
 
-func TestTypedIDValidators(t *testing.T) {
+func TestValidID(t *testing.T) {
 	t.Parallel()
 
-	tests := []struct {
-		valid  func(uint32, int) bool
-		absent func(int) bool
-		name   string
-	}{
-		{
-			name:   "simple type",
-			valid:  func(id uint32, n int) bool { return validSimpleTypeID(SimpleTypeID(id), n) },
-			absent: func(n int) bool { return validSimpleTypeID(NoSimpleType, n) },
-		},
-		{
-			name:   "complex type",
-			valid:  func(id uint32, n int) bool { return validComplexTypeID(complexTypeID(id), n) },
-			absent: func(n int) bool { return validComplexTypeID(noComplexType, n) },
-		},
-		{
-			name:   "element",
-			valid:  func(id uint32, n int) bool { return validElementID(ElementID(id), n) },
-			absent: func(n int) bool { return validElementID(NoElement, n) },
-		},
-		{
-			name:   "attribute",
-			valid:  func(id uint32, n int) bool { return validAttributeID(AttributeID(id), n) },
-			absent: func(n int) bool { return validAttributeID(noAttribute, n) },
-		},
-		{
-			name:   "content model",
-			valid:  func(id uint32, n int) bool { return validContentModelID(contentModelID(id), n) },
-			absent: func(n int) bool { return validContentModelID(noContentModel, n) },
-		},
-		{
-			name:   "attribute use set",
-			valid:  func(id uint32, n int) bool { return validAttributeUseSetID(attributeUseSetID(id), n) },
-			absent: func(n int) bool { return validAttributeUseSetID(noAttributeUseSet, n) },
-		},
-		{
-			name:   "wildcard",
-			valid:  func(id uint32, n int) bool { return validWildcardID(WildcardID(id), n) },
-			absent: func(n int) bool { return validWildcardID(NoWildcard, n) },
-		},
-		{
-			name:   "identity constraint",
-			valid:  func(id uint32, n int) bool { return validIdentityConstraintID(IdentityConstraintID(id), n) },
-			absent: func(n int) bool { return validIdentityConstraintID(noIdentityConstraint, n) },
-		},
+	if !validID(ElementID(2), 3) {
+		t.Fatal("2 should be a valid ID into length 3")
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			if !tt.valid(2, 3) {
-				t.Fatal("2 should be a valid ID into length 3")
-			}
-			if tt.valid(3, 3) {
-				t.Fatal("3 should not be a valid ID into length 3")
-			}
-			if tt.valid(0, -1) {
-				t.Fatal("negative length should reject all IDs")
-			}
-			if tt.absent(3) {
-				t.Fatal("absent sentinel should not be a valid ID")
-			}
-			if strconv.IntSize > 32 {
-				maxID := uint64(invalidID)
-				if tt.absent(int(maxID + 1)) {
-					t.Fatal("absent sentinel should not be valid for an oversized table")
-				}
-			}
-		})
+	if validID(ElementID(3), 3) {
+		t.Fatal("3 should not be a valid ID into length 3")
+	}
+	if validID(ElementID(0), -1) {
+		t.Fatal("negative length should reject all IDs")
+	}
+	largest := 3
+	if strconv.IntSize > 32 {
+		maxID := uint64(invalidID)
+		largest = int(maxID + 1)
+	}
+	for name, absent := range map[string]bool{
+		"simple type":         validID(NoSimpleType, largest),
+		"complex type":        validID(noComplexType, largest),
+		"element":             validID(NoElement, largest),
+		"attribute":           validID(noAttribute, largest),
+		"content model":       validID(noContentModel, largest),
+		"attribute use set":   validID(noAttributeUseSet, largest),
+		"wildcard":            validID(NoWildcard, largest),
+		"identity constraint": validID(noIdentityConstraint, largest),
+	} {
+		if absent {
+			t.Errorf("the absent %s sentinel indexes a table of %d rows", name, largest)
+		}
 	}
 }
 

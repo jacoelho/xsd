@@ -33,20 +33,22 @@ func TestElementReadTableOwnsCanonicalFacts(t *testing.T) {
 	}
 	start := table.start(0)
 	if start.typ != decls[0].Type || start.Block != decls[0].Block ||
-		!start.Abstract || !start.Nillable || !start.HasFixedValue() || start.constraint == nil {
+		!start.Abstract || !start.Nillable {
 		t.Fatalf("start(0) = %+v", start)
 	}
-	constraint := start.constraint
-	defaulted := table.start(1)
-	if defaulted.HasFixedValue() || defaulted.constraint == nil {
-		t.Fatalf("start(1) = %+v", defaulted)
+	constraint := table.valueConstraint(0)
+	if constraint == nil {
+		t.Fatal("valueConstraint(0) = nil, want the fixed constraint")
+	}
+	if defaulted := table.valueConstraint(1); defaulted == nil || defaulted.Fixed() {
+		t.Fatalf("valueConstraint(1) = %+v, want the default constraint", defaulted)
 	}
 	ids := table.identityConstraints(0)
 	if ids.Len() != 2 {
 		t.Fatalf("identityConstraints(0).Len() = %d", ids.Len())
 	}
 	if constraint.OwnerType() != decls[0].Type || !constraint.Fixed() || constraint.Value().CanonicalText() != "1" {
-		t.Fatalf("start(0).constraint = %+v", *constraint)
+		t.Fatalf("valueConstraint(0) = %+v", *constraint)
 	}
 
 	decls[0].Name = QName{}

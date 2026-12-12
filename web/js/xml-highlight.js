@@ -4,11 +4,29 @@ const delimitedConstructs = [
   { opener: "<?", terminator: "?>", tokenClass: "tok-punc" },
 ];
 
+const maxHighlightSpans = 20_000;
+const spanLimit = Symbol("highlight span limit");
+
 // highlightXML returns HTML that shows text with its comments, CDATA sections,
 // processing instructions and tags in spans of the token classes the page
-// styles. An opener without its terminator is character data. The time is
-// linear in the length of text.
+// styles. An opener without its terminator is character data. The scan is
+// linear and returns null when the page should display plain text instead.
 export function highlightXML(text) {
+  let remaining = maxHighlightSpans;
+  function span(tokenClass, value) {
+    if (remaining === 0) throw spanLimit;
+    remaining--;
+    return `<span class="${tokenClass}">${escapeHTML(value)}</span>`;
+  }
+  try {
+    return highlightMarkup(text, span);
+  } catch (err) {
+    if (err === spanLimit) return null;
+    throw err;
+  }
+}
+
+function highlightMarkup(text, span) {
   const nextOpener = forwardSearch(text, "<");
   const nextTagEnd = forwardSearch(text, ">");
   const nextTerminator = delimitedConstructs.map(({ terminator }) => forwardSearch(text, terminator));
@@ -31,7 +49,7 @@ export function highlightXML(text) {
       const nested = nextOpener(open + 1);
       if (tagEnd > open + 1 && (nested === -1 || nested > tagEnd)) {
         end = tagEnd + 1;
-        markup = highlightTag(text.slice(open + 1, tagEnd));
+        markup = highlightTag(text.slice(open + 1, tagEnd), span);
       }
     }
     if (end === -1) {
@@ -57,7 +75,7 @@ function forwardSearch(text, needle) {
   };
 }
 
-function highlightTag(body) {
+function highlightTag(body, span) {
   const nameStart = body.startsWith("/") ? 1 : 0;
   let nameEnd = nameStart;
   while (nameEnd < body.length && !endsTagName(body[nameEnd])) nameEnd++;
@@ -68,11 +86,11 @@ function highlightTag(body) {
   if (closeStart > nameEnd && body[closeStart - 1] === "/") closeStart--;
   return span("tok-punc", "<" + body.slice(0, nameStart)) +
     span("tok-tag", body.slice(nameStart, nameEnd)) +
-    highlightAttributes(body.slice(nameEnd, closeStart)) +
+    highlightAttributes(body.slice(nameEnd, closeStart), span) +
     span("tok-punc", body.slice(closeStart) + ">");
 }
 
-function highlightAttributes(text) {
+function highlightAttributes(text, span) {
   let out = "";
   let pending = 0;
   let at = 0;
@@ -91,17 +109,23 @@ function highlightAttributes(text) {
       at = nameEnd;
       continue;
     }
-    out += highlightPunctuation(text.slice(pending, at)) +
+    out += highlightPunctuation(text.slice(pending, at), span) +
       span("tok-attr", text.slice(at, nameEnd)) +
       span("tok-punc", text.slice(nameEnd, quote)) +
       span("tok-string", text.slice(quote, valueEnd + 1));
     pending = at = valueEnd + 1;
   }
-  return out + highlightPunctuation(text.slice(pending));
+  return out + highlightPunctuation(text.slice(pending), span);
 }
 
-function highlightPunctuation(text) {
-  return escapeHTML(text).replace(/[/?=]/g, (mark) => span("tok-punc", mark));
+function highlightPunctuation(text, span) {
+  let out = "";
+  let pending = 0;
+  for (const match of text.matchAll(/[/?=]/g)) {
+    out += escapeHTML(text.slice(pending, match.index)) + span("tok-punc", match[0]);
+    pending = match.index + 1;
+  }
+  return out + escapeHTML(text.slice(pending));
 }
 
 function skipSpace(text, at) {
@@ -123,10 +147,6 @@ function startsAttributeName(ch) {
 
 function continuesAttributeName(ch) {
   return startsAttributeName(ch) || ch >= "0" && ch <= "9" || ch === "." || ch === "-";
-}
-
-function span(tokenClass, text) {
-  return `<span class="${tokenClass}">${escapeHTML(text)}</span>`;
 }
 
 function escapeHTML(text) {

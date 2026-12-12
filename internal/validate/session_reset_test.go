@@ -449,18 +449,18 @@ func assertSessionDocumentStateReset(t *testing.T, s *session) {
 		}
 	}
 	identity := &s.doc.identity
-	if len(identity.ids) != 0 || len(identity.idrefs) != 0 || len(identity.scopes) != 0 ||
+	if len(identity.ids) != 0 || identity.idrefs.count() != 0 || len(identity.scopes) != 0 ||
 		len(identity.selections) != 0 || len(identity.fieldValues) != 0 || len(identity.matches) != 0 ||
 		identity.entries != 0 || identity.nextNodeID != 0 {
 		t.Fatalf("identity state remains after reset: %+v", *identity)
 	}
-	for i, ref := range identity.idrefs[:cap(identity.idrefs)] {
+	for i, ref := range identity.idrefs.tail[:cap(identity.idrefs.tail)] {
 		if ref != (identityRef{}) {
 			t.Fatalf("identity reference tail %d retains references: %+v", i, ref)
 		}
 	}
 	for i, scope := range identity.scopes[:cap(identity.scopes)] {
-		if scope.tables != nil || scope.constraints.Len() != 0 || scope.refs != nil || scope.depth != 0 || scope.invalid {
+		if scope.tables != nil || scope.constraints.Len() != 0 || scope.refs.tail != nil || scope.refs.full != nil || scope.depth != 0 || scope.invalid {
 			t.Fatalf("identity scope tail %d retains references: %+v", i, scope)
 		}
 	}

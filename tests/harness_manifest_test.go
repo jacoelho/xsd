@@ -27,7 +27,7 @@ func TestValidateManifestCorpus(t *testing.T) {
 		name := "corpus/schema.xsd"
 		writeTestFile(t, filepath.Join(dir, name), `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`)
 		m := corpus.Inventory{Cases: []corpus.Case{{
-			Schema: &corpus.Schema{Documents: []corpus.Document{{File: name}, {File: name}}},
+			Schema: &corpus.Schema{Documents: []corpus.File{{File: name}, {File: name}}},
 		}}}
 		if err := validateManifestCorpus(dir, m); err != nil {
 			t.Fatalf("validateManifestCorpus() error = %v", err)
@@ -54,7 +54,7 @@ func TestValidateManifestCorpus(t *testing.T) {
 			var m corpus.Inventory
 			if tt.reference != "" {
 				m.Cases = []corpus.Case{{
-					Schema: &corpus.Schema{Documents: []corpus.Document{{File: tt.reference}}},
+					Schema: &corpus.Schema{Documents: []corpus.File{{File: tt.reference}}},
 				}}
 			}
 			err := validateManifestCorpus(dir, m)
@@ -73,7 +73,7 @@ func TestSchemaSourcesDoNotPromoteDependencyFiles(t *testing.T) {
 	writeTestFile(t, dependency, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element/></xs:schema>`)
 
 	tc := corpus.Case{
-		Schema: &corpus.Schema{Documents: []corpus.Document{{File: "principal.xsd"}}},
+		Schema: &corpus.Schema{Documents: []corpus.File{{File: "principal.xsd"}}},
 		Files:  []corpus.File{{File: "dependency.xsd", Role: "dependency"}},
 	}
 	sources := schemaSources(dir, tc)
@@ -89,7 +89,7 @@ func TestSchemaSourcesDoNotPromoteDependencyFiles(t *testing.T) {
 }
 
 func TestSchemaSourcesPreserveManifestRootOrder(t *testing.T) {
-	tc := corpus.Case{Schema: &corpus.Schema{Documents: []corpus.Document{
+	tc := corpus.Case{Schema: &corpus.Schema{Documents: []corpus.File{
 		{File: "z-first.xsd"},
 		{File: "a-second.xsd"},
 	}}}

@@ -101,10 +101,8 @@ func (p *IdentityPathProgramRead) BaseDepths(namePath []RuntimeName, currentDept
 // IdentityConstraintProgramRead is the immutable dispatch program for one
 // identity constraint.
 type IdentityConstraintProgramRead struct {
-	selectors []IdentityPathProgramRead
-	refer     IdentityConstraintID
-	kind      IdentityKind
-	// selectsSelf is derived from selectors at construction.
+	refer       IdentityConstraintID
+	kind        IdentityKind
 	selectsSelf bool
 	fieldCount  int
 }
@@ -397,10 +395,10 @@ func newIdentityDispatchRead(identities []identityConstraintSpec) IdentityDispat
 			continue
 		}
 		constraint := IdentityConstraintID(i)
-		programs = append(programs, newIdentityConstraintProgramRead(identity))
+		programs = append(programs, IdentityConstraintProgramRead{refer: identity.Refer, kind: identity.Kind, fieldCount: len(identity.Fields)})
 		program := &programs[len(programs)-1]
 		dispatch.programs[i] = program
-		addIdentitySelectorDispatchBranches(&dispatch, constraint, program.selectors)
+		program.selectsSelf = addIdentitySelectorDispatchBranches(&dispatch, constraint, identity.Selector)
 		addIdentityFieldDispatchBranches(&dispatch, constraint, identity.Fields)
 	}
 	sealIdentityFieldCandidates(dispatch.elementSelf)
@@ -451,10 +449,13 @@ func sealIdentityFieldCandidates(candidates []IdentityFieldDispatchRead) {
 // addIdentitySelectorDispatchBranches indexes selector branches by their
 // terminal step. A self branch matches only at its scope element, so it is
 // not indexed: validation reads it from the constraint program of a scope
-// opened at the current element.
-func addIdentitySelectorDispatchBranches(d *IdentityDispatchRead, constraint IdentityConstraintID, paths []IdentityPathProgramRead) {
-	for _, path := range paths {
+// opened at the current element. It reports whether a branch is one.
+func addIdentitySelectorDispatchBranches(d *IdentityDispatchRead, constraint IdentityConstraintID, paths []identityPath) bool {
+	selectsSelf := false
+	for _, selector := range paths {
+		path := identitySelectorPathProgramRead(selector)
 		if path.selectsSelf() {
+			selectsSelf = true
 			continue
 		}
 		branch := IdentitySelectorDispatchRead{path: path, constraint: constraint}
@@ -464,6 +465,7 @@ func addIdentitySelectorDispatchBranches(d *IdentityDispatchRead, constraint Ide
 			d.selectors.any = append(d.selectors.any, branch)
 		}
 	}
+	return selectsSelf
 }
 
 // addIdentityFieldDispatchBranches indexes the field paths of constraint in
@@ -485,23 +487,4 @@ func addIdentityFieldDispatchBranches(d *IdentityDispatchRead, constraint Identi
 			}
 		}
 	}
-}
-
-func newIdentityConstraintProgramRead(identity identityConstraintSpec) IdentityConstraintProgramRead {
-	program := IdentityConstraintProgramRead{
-		selectors:  newIdentitySelectorPathProgramReads(identity.Selector),
-		refer:      identity.Refer,
-		kind:       identity.Kind,
-		fieldCount: len(identity.Fields),
-	}
-	program.selectsSelf = slices.ContainsFunc(program.selectors, IdentityPathProgramRead.selectsSelf)
-	return program
-}
-
-func newIdentitySelectorPathProgramReads(paths []identityPath) []IdentityPathProgramRead {
-	programs := make([]IdentityPathProgramRead, len(paths))
-	for index, path := range paths {
-		programs[index] = identitySelectorPathProgramRead(path)
-	}
-	return programs
 }

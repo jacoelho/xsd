@@ -45,7 +45,7 @@ func TestResolveSymbolsReturnsWhatResolveNameReturns(t *testing.T) {
 			if namespace == 0 || local == 0 {
 				t.Fatalf("symbols = (%d, %d), want neither zero", namespace, local)
 			}
-			for _, pair := range [][2]uint32{{namespace, local}, {0, local}, {namespace, 0}, {0, 0}} {
+			for _, pair := range [][2]uint32{{namespace, local}, {namespace, 0}} {
 				if got := rt.ResolveSymbols(pair[0], pair[1], test.namespace, test.local); got != want {
 					t.Errorf("ResolveSymbols(%d, %d, %q, %q) = %+v, want %+v", pair[0], pair[1], test.namespace, test.local, got, want)
 				}
@@ -59,8 +59,8 @@ func TestNamesWithTheLargestAllocatedIDsResolveBySymbol(t *testing.T) {
 		t.Skip("the largest name IDs need a 64-bit int")
 	}
 	rt := &Schema{program: schemaProgram{Names: nameReadView{
-		nsIndex:    map[string]namespaceID{"urn:last": largestNameID(t, nextNamespaceID)},
-		localIndex: map[string]localNameID{"last": largestNameID(t, nextLocalNameID)},
+		nsIndex:    map[string]namespaceID{"urn:last": largestNameID[namespaceID](t)},
+		localIndex: map[string]localNameID{"last": largestNameID[localNameID](t)},
 	}}}
 	want := rt.ResolveName("urn:last", "last")
 	if _, known := want.LookupQName(); !known {
@@ -73,10 +73,10 @@ func TestNamesWithTheLargestAllocatedIDsResolveBySymbol(t *testing.T) {
 	}
 }
 
-func largestNameID[ID ~uint32](t *testing.T, next func(int) (ID, error)) ID {
+func largestNameID[ID ~uint32](t *testing.T) ID {
 	t.Helper()
 	for n := uint64(invalidID); n > uint64(invalidID)-8; n-- {
-		if id, err := next(int(n)); err == nil {
+		if id, err := nextNameID[ID](int(n), errNamespaceLimit); err == nil {
 			return id
 		}
 	}

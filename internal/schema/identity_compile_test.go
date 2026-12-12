@@ -308,17 +308,15 @@ func TestAChameleonIdentityConstraintPublishesTheSamePathsInEveryNamespaceItComp
 		t.Fatalf("compiled paths after publication = %+v and %+v, want %+v and %+v", selector, field, wantSelector, wantFields)
 	}
 	for i, target := range []string{"urn:a", "urn:b"} {
-		program := published.IdentityDispatch().Program(ids[i])
-		if len(program.selectors) != len(wantSelector) {
-			t.Fatalf("{%s}k publishes %d selector paths, want %d", target, len(program.selectors), len(wantSelector))
-		}
+		dispatch := published.IdentityDispatch()
 		for j, want := range wantSelector {
-			path := program.selectors[j]
-			if len(path.steps) != 1 || path.steps[0] != want.Steps[0] {
-				t.Fatalf("{%s}k published selector path %d = %+v, want step %+v", target, j, path, want.Steps[0])
+			branches := slices.DeleteFunc(slices.Collect(dispatch.SelectorExact(want.Steps[0].Name).All()), func(branch IdentitySelectorDispatchRead) bool {
+				return branch.Constraint() != ids[i]
+			})
+			if len(branches) != 1 || !slices.Equal(branches[0].path.steps, want.Steps) {
+				t.Fatalf("{%s}k published selector path %d = %+v, want step %+v", target, j, branches, want.Steps[0])
 			}
 		}
-		dispatch := published.IdentityDispatch()
 		if dispatch.AttributeExact(idName).ForConstraint(ids[i]).Len() != 1 || dispatch.AttributeExact(pIDName).ForConstraint(ids[i]).Len() != 1 {
 			t.Fatalf("{%s}k does not publish one field path for each of @id and p:code/@p:id", target)
 		}

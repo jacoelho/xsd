@@ -146,8 +146,8 @@ func TestDocumentDefaultsRequireTypedSource(t *testing.T) {
 		root *schemaNode
 	}{
 		{name: "missing source", root: &schemaNode{}},
-		{name: "wrong source", root: &schemaNode{semantic: schemaSemanticSource{kind: &schemaElementSource{}}}},
-		{name: "nil document source", root: &schemaNode{semantic: schemaSemanticSource{kind: (*schemaDocumentSource)(nil)}}},
+		{name: "wrong source", root: &schemaNode{semantic: &schemaElementSource{}}},
+		{name: "nil document source", root: &schemaNode{semantic: (*schemaDocumentSource)(nil)}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

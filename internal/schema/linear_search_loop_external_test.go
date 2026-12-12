@@ -10,7 +10,7 @@ import (
 // call a linear search of package slices, each with the bound that keeps the
 // loop from growing with the schema.
 var linearSearchesInLoops = map[string]string{
-	"contentModelCompiler.particleSetNeedsUPACheck": "the slice searched holds at most upaNameScanLimit names; a wider set records them in particleNameSet",
+	"particlesNeedUPACheck": "the slice searched holds at most upaNameScanLimit names; a wider set records them in particleNameSet",
 }
 
 // TestLinearSearchesInLoopsAreBounded rejects a call of slices.Contains,

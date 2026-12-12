@@ -217,7 +217,7 @@ printf 'oracle\tversion\tverdict\tmessage\nxerces\tX\t%s\t\ndotnet\tD\t%s\t\nlib
 			cases := []*corpus.Case{{
 				ID:             "project/a",
 				ExpectedSource: corpus.SourceProject,
-				Schema:         &corpus.Schema{Expected: corpus.ExpectedValid, Documents: []corpus.Document{{File: "corpus/a.xsd"}}},
+				Schema:         &corpus.Schema{Expected: corpus.ExpectedValid, Documents: []corpus.File{{File: "corpus/a.xsd"}}},
 				Instances: []corpus.Instance{
 					{TestName: "first", File: "corpus/first.xml", Expected: corpus.ExpectedValid},
 					{TestName: "second", File: "corpus/second.xml", Expected: corpus.ExpectedValid},

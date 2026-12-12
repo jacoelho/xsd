@@ -31,7 +31,7 @@ var (
 	CompareTemporalValues = compareTemporalValues
 	CompareTimePartial    = compareTimePartial
 	ParseDateTimeValue    = parseDateTimeValue
-	ParseTimeValue        = parseTimeValue
+	ParseTimeOnDay        = parseTimeOnDay
 )
 
 // ListIdentityKey returns the identity key of a list whose items have the
@@ -66,7 +66,3 @@ func NamespaceIDForTest(namespace string) uint32 {
 	}
 	return id
 }
-
-// DateTimeTemporal returns the ordered value of v, which ParseDateTimeValue
-// returned.
-func DateTimeTemporal(v dateTimeValue) temporalValue { return v.temporal() }

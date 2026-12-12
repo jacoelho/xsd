@@ -1,6 +1,10 @@
 package schema
 
-import "github.com/jacoelho/xsd/xsderrors"
+import (
+	"cmp"
+
+	"github.com/jacoelho/xsd/xsderrors"
+)
 
 const (
 	defaultMaxSchemaDepth             = 256
@@ -86,131 +90,48 @@ type Options struct {
 	MaxSchemaPatternAnalysisSteps int
 }
 
-// compileLimits is the normalized internal form of Options.
-type compileLimits struct {
-	MaxSchemaDepth                int
-	MaxSchemaAttributes           int
-	MaxSchemaTokenBytes           int64
-	MaxSchemaSourceBytes          int64
-	MaxSchemaSources              int
-	MaxSchemaTotalBytes           int64
-	MaxSchemaReferences           int
-	MaxSchemaDependencySteps      int
-	MaxSchemaTargetContexts       int
-	MaxSchemaInstantiatedNodes    int
-	MaxSchemaNames                int
-	MaxContentModelStates         int
-	MaxContentModelAnalysisSteps  int
-	MaxSubstitutionClosureEntries int
-	MaxSimpleUnionMemberEntries   int
-	MaxFiniteOccurs               uint64
-	MaxSchemaPatternWork          uint64
-	MaxSchemaTotalPatternWork     uint64
-	MaxSchemaPatternRetainedBytes int64
-	MaxSchemaPatternAnalysisSteps int
-}
+// compileLimits is Options with every limit validated and its default filled
+// in.
+type compileLimits Options
 
-// normalizeOptions validates options and fills default limits.
+// normalizeOptions validates options and fills default limits. MaxSchemaNames
+// and MaxFiniteOccurs have no default and stay zero.
 func normalizeOptions(opts Options) (compileLimits, error) {
-	var limits compileLimits
-	if err := normalizeSchemaSourceLimits(opts, &limits); err != nil {
+	limits := compileLimits(opts)
+	if err := cmp.Or(
+		fillLimit(optionMaxSchemaDepth, &limits.MaxSchemaDepth, defaultMaxSchemaDepth),
+		fillLimit(optionMaxSchemaAttributes, &limits.MaxSchemaAttributes, defaultMaxSchemaAttributes),
+		fillLimit(optionMaxSchemaTokenBytes, &limits.MaxSchemaTokenBytes, defaultMaxSchemaTokenBytes),
+		fillLimit(optionMaxSchemaSourceBytes, &limits.MaxSchemaSourceBytes, defaultMaxSchemaSourceBytes),
+		fillLimit(optionMaxSchemaSources, &limits.MaxSchemaSources, defaultMaxSchemaSources),
+		fillLimit(optionMaxSchemaTotalBytes, &limits.MaxSchemaTotalBytes, defaultMaxSchemaTotalBytes),
+		fillLimit(optionMaxSchemaReferences, &limits.MaxSchemaReferences, defaultMaxSchemaReferences),
+		fillLimit(optionMaxSchemaDependencySteps, &limits.MaxSchemaDependencySteps, defaultMaxSchemaDependencySteps),
+		fillLimit(optionMaxSchemaTargetContexts, &limits.MaxSchemaTargetContexts, defaultMaxSchemaTargetContexts),
+		fillLimit(optionMaxSchemaInstantiatedNodes, &limits.MaxSchemaInstantiatedNodes, defaultMaxSchemaInstantiatedNodes),
+		fillLimit(optionMaxSchemaNames, &limits.MaxSchemaNames, 0),
+		fillLimit(optionMaxContentModelStates, &limits.MaxContentModelStates, defaultMaxContentModelStates),
+		fillLimit(optionMaxContentModelAnalysisSteps, &limits.MaxContentModelAnalysisSteps, defaultMaxContentModelAnalysisSteps),
+		fillLimit(optionMaxSubstitutionClosureEntries, &limits.MaxSubstitutionClosureEntries, defaultMaxSubstitutionClosureEntries),
+		fillLimit(optionMaxSimpleUnionMemberEntries, &limits.MaxSimpleUnionMemberEntries, defaultMaxSimpleUnionMemberEntries),
+		fillLimit(optionMaxSchemaPatternRetainedBytes, &limits.MaxSchemaPatternRetainedBytes, defaultMaxSchemaPatternRetainedBytes),
+		fillLimit(optionMaxSchemaPatternAnalysisSteps, &limits.MaxSchemaPatternAnalysisSteps, defaultMaxSchemaPatternAnalysisSteps),
+	); err != nil {
 		return compileLimits{}, err
 	}
-	if err := normalizeSchemaGraphLimits(opts, &limits); err != nil {
-		return compileLimits{}, err
-	}
-	if err := normalizeCompilationLimits(opts, &limits); err != nil {
-		return compileLimits{}, err
-	}
-	limits.MaxFiniteOccurs = opts.MaxFiniteOccurs
-	var err error
-	if limits.MaxSchemaPatternRetainedBytes, err = limitOrDefault(optionMaxSchemaPatternRetainedBytes, opts.MaxSchemaPatternRetainedBytes, defaultMaxSchemaPatternRetainedBytes); err != nil {
-		return compileLimits{}, err
-	}
-	if limits.MaxSchemaPatternAnalysisSteps, err = limitOrDefault(optionMaxSchemaPatternAnalysisSteps, opts.MaxSchemaPatternAnalysisSteps, defaultMaxSchemaPatternAnalysisSteps); err != nil {
-		return compileLimits{}, err
-	}
+	limits.MaxSchemaPatternWork = cmp.Or(limits.MaxSchemaPatternWork, defaultMaxSchemaPatternWork)
+	limits.MaxSchemaTotalPatternWork = cmp.Or(limits.MaxSchemaTotalPatternWork, defaultMaxSchemaTotalPatternWork)
 	return limits, nil
 }
 
-func normalizeSchemaSourceLimits(opts Options, limits *compileLimits) error {
-	var err error
-	if limits.MaxSchemaDepth, err = limitOrDefault(optionMaxSchemaDepth, opts.MaxSchemaDepth, defaultMaxSchemaDepth); err != nil {
-		return err
+func fillLimit[T int | int64](name string, limit *T, def T) error {
+	if *limit < 0 {
+		return negativeOptionError(name)
 	}
-	if limits.MaxSchemaAttributes, err = limitOrDefault(optionMaxSchemaAttributes, opts.MaxSchemaAttributes, defaultMaxSchemaAttributes); err != nil {
-		return err
-	}
-	if limits.MaxSchemaTokenBytes, err = limitOrDefault(optionMaxSchemaTokenBytes, opts.MaxSchemaTokenBytes, defaultMaxSchemaTokenBytes); err != nil {
-		return err
-	}
-	if limits.MaxSchemaSourceBytes, err = limitOrDefault(optionMaxSchemaSourceBytes, opts.MaxSchemaSourceBytes, defaultMaxSchemaSourceBytes); err != nil {
-		return err
-	}
-	if limits.MaxSchemaSources, err = limitOrDefault(optionMaxSchemaSources, opts.MaxSchemaSources, defaultMaxSchemaSources); err != nil {
-		return err
-	}
-	if limits.MaxSchemaTotalBytes, err = limitOrDefault(optionMaxSchemaTotalBytes, opts.MaxSchemaTotalBytes, defaultMaxSchemaTotalBytes); err != nil {
-		return err
+	if *limit == 0 {
+		*limit = def
 	}
 	return nil
-}
-
-func normalizeSchemaGraphLimits(opts Options, limits *compileLimits) error {
-	var err error
-	if limits.MaxSchemaReferences, err = limitOrDefault(optionMaxSchemaReferences, opts.MaxSchemaReferences, defaultMaxSchemaReferences); err != nil {
-		return err
-	}
-	if limits.MaxSchemaDependencySteps, err = limitOrDefault(optionMaxSchemaDependencySteps, opts.MaxSchemaDependencySteps, defaultMaxSchemaDependencySteps); err != nil {
-		return err
-	}
-	if limits.MaxSchemaTargetContexts, err = limitOrDefault(optionMaxSchemaTargetContexts, opts.MaxSchemaTargetContexts, defaultMaxSchemaTargetContexts); err != nil {
-		return err
-	}
-	if limits.MaxSchemaInstantiatedNodes, err = limitOrDefault(optionMaxSchemaInstantiatedNodes, opts.MaxSchemaInstantiatedNodes, defaultMaxSchemaInstantiatedNodes); err != nil {
-		return err
-	}
-	if opts.MaxSchemaNames < 0 {
-		return negativeOptionError(optionMaxSchemaNames)
-	}
-	limits.MaxSchemaNames = opts.MaxSchemaNames
-	return nil
-}
-
-func normalizeCompilationLimits(opts Options, limits *compileLimits) error {
-	var err error
-	if limits.MaxContentModelStates, err = limitOrDefault(optionMaxContentModelStates, opts.MaxContentModelStates, defaultMaxContentModelStates); err != nil {
-		return err
-	}
-	if limits.MaxContentModelAnalysisSteps, err = limitOrDefault(optionMaxContentModelAnalysisSteps, opts.MaxContentModelAnalysisSteps, defaultMaxContentModelAnalysisSteps); err != nil {
-		return err
-	}
-	if limits.MaxSubstitutionClosureEntries, err = limitOrDefault(optionMaxSubstitutionClosureEntries, opts.MaxSubstitutionClosureEntries, defaultMaxSubstitutionClosureEntries); err != nil {
-		return err
-	}
-	if limits.MaxSimpleUnionMemberEntries, err = limitOrDefault(optionMaxSimpleUnionMemberEntries, opts.MaxSimpleUnionMemberEntries, defaultMaxSimpleUnionMemberEntries); err != nil {
-		return err
-	}
-	limits.MaxSchemaPatternWork = uintLimitOrDefault(opts.MaxSchemaPatternWork, defaultMaxSchemaPatternWork)
-	limits.MaxSchemaTotalPatternWork = uintLimitOrDefault(opts.MaxSchemaTotalPatternWork, defaultMaxSchemaTotalPatternWork)
-	return nil
-}
-
-func limitOrDefault[T int | int64](name string, value, def T) (T, error) {
-	if value < 0 {
-		return 0, negativeOptionError(name)
-	}
-	if value == 0 {
-		return def, nil
-	}
-	return value, nil
-}
-
-func uintLimitOrDefault(value, def uint64) uint64 {
-	if value == 0 {
-		return def
-	}
-	return value
 }
 
 func negativeOptionError(option string) error {

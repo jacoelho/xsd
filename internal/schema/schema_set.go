@@ -26,17 +26,6 @@ type loadedSchemaGraph struct {
 	limits         compileLimits
 }
 
-// locateSetWide locates a failure that belongs to no single document at the
-// first explicit root in plan order, which is by document name.
-func locateSetWide(documents []schemaSetDocument, err error) error {
-	for i := range documents {
-		if documents[i].explicitRoot {
-			return withSchemaCompileLocation(documents[i].doc.root, err)
-		}
-	}
-	return err
-}
-
 type schemaSetDocument struct {
 	doc               *schemaDocument
 	imports           map[string]bool
@@ -47,27 +36,30 @@ type schemaSetDocument struct {
 	view int
 	// declared and target number the targetNamespace of doc and
 	// effectiveTargetNS.
-	declared      sourceNamespace
-	target        sourceNamespace
-	adoptedTarget bool
-	explicitRoot  bool
+	declared     sourceNamespace
+	target       sourceNamespace
+	explicitRoot bool
 }
 
 // schemaSetLoader closes the source graph. byKey holds one parsed document and
-// content identity per canonical source key; each further resolver context
-// that reaches the key is kept as an alias in its sources so descendant
-// references resolve in that context too. byKey is the only source-count
-// ledger: a document counts once, when it is parsed and registered. A source
-// that presents a loaded identity again is acquired, charged and compared
-// like a first load unless presentsChargedContent proves it is the content
-// already charged. Only the content identity is compared with the loaded
-// document.
+// content identity per canonical source key; each name under which a resolver
+// context presents the key is recorded in presentations and has the
+// references of the document enqueued, so descendant references resolve in
+// that context against that name.
+// sharedContents records the in-memory contents already compared with a
+// document. byKey is the only source-count ledger: a document counts once,
+// when it is parsed and registered. A source that presents a loaded identity
+// again is acquired, charged and compared like a first load unless
+// presentsChargedContent proves it is the content already charged. Only the
+// content identity is compared with the loaded document.
 // pendingReferences holds edges whose resolver returned an
 // identity without a source; they bind when a document with that key loads.
 // referenceText is what remains of the reference text budget of
 // docs/RESOURCE_LIMITS.md; chargeReferenceText is its only writer.
 type schemaSetLoader struct {
 	byKey             map[string]loadedSchemaDocument
+	presentations     map[documentPresentation]struct{}
+	sharedContents    map[documentContent]struct{}
 	pendingReferences map[string][]*schemaReference
 	dependencyWork    *workBudget
 	patterns          *schemaPatterns
@@ -82,7 +74,6 @@ type schemaSetLoader struct {
 
 type loadedSchemaDocument struct {
 	doc          *schemaDocument
-	sources      []source.Source
 	content      schemaContent
 	index        int
 	explicitRoot bool
@@ -142,16 +133,22 @@ const (
 )
 
 type schemaReference struct {
-	node      *schemaNode
-	target    string
-	namespace string
-	localBase uriref.Reference
-	location  uriref.Reference
-	// namespaceNumber identifies namespace (numberSourceNamespaces).
+	node     *schemaNode
+	admitted *schemaReferenceSource
+	target   string
+	// namespaceNumber identifies admitted.Namespace (numberSourceNamespaces).
 	namespaceNumber sourceNamespace
 	kind            schemaReferenceKind
-	hasLocation     bool
-	hasLocalBase    bool
+}
+
+// bind sets the document identity r resolves to. It reports false, and leaves r
+// as it was, when r is bound to another one.
+func (r *schemaReference) bind(target string) bool {
+	if r.target != "" && r.target != target {
+		return false
+	}
+	r.target = target
+	return true
 }
 
 type resolvedSchemaReference struct {
@@ -173,7 +170,9 @@ func loadSchemaGraphOwned(
 	l := schemaSetLoader{
 		limits:         limits,
 		referenceText:  referenceTextBound(limits),
-		byKey:          make(map[string]loadedSchemaDocument),
+		byKey:          make(map[string]loadedSchemaDocument, len(sources)),
+		presentations:  make(map[documentPresentation]struct{}, len(sources)),
+		sharedContents: make(map[documentContent]struct{}, len(sources)),
 		dependencyWork: dependencyWork,
 		patterns:       patterns,
 	}
@@ -382,9 +381,9 @@ func (l *schemaSetLoader) registerDocument(request schemaSourceRequest, key stri
 	if err := l.bindPendingReferences(key); err != nil {
 		return err
 	}
+	l.recordChargedContent(key, src)
 	l.byKey[key] = loadedSchemaDocument{
 		doc:          doc,
-		sources:      []source.Source{src},
 		content:      content,
 		explicitRoot: request.explicit(),
 		fileRead:     src.ContentFixedByName(),
@@ -399,30 +398,39 @@ func (l *schemaSetLoader) readLoaded(
 	queue *[]schemaReferenceRequest,
 ) error {
 	src := request.source
-	sameSource := loadedSchemaContainsSource(loaded, src)
 	compared, err := l.validateLoadedSourceBytes(request, key, loaded)
 	if err != nil {
 		return err
 	}
-	if compared && src.ContentFixedByName() {
-		loaded.fileRead = true
-		l.byKey[key] = loaded
+	if compared {
+		if src.ContentFixedByName() {
+			loaded.fileRead = true
+			l.byKey[key] = loaded
+		} else {
+			l.recordChargedContent(loaded.doc.key, src)
+		}
 	}
-	if sameSource {
-		return nil
-	}
-	loaded.sources = append(loaded.sources, src)
-	l.byKey[key] = loaded
 	return l.enqueueReferences(src, loaded.doc, queue)
 }
 
-func loadedSchemaContainsSource(loaded loadedSchemaDocument, src source.Source) bool {
-	for _, existing := range loaded.sources {
-		if existing.SameResolutionContext(src) && existing.Name() == src.Name() {
-			return true
-		}
+// documentPresentation is one name under which, in one resolution context,
+// a document was presented. The name determines the document's key.
+type documentPresentation struct {
+	context source.ResolutionContext
+	name    string
+}
+
+// documentContent identifies the bytes of an in-memory source that was
+// charged and found equal to the content of the document of key.
+type documentContent struct {
+	identity source.ContentIdentity
+	key      string
+}
+
+func (l *schemaSetLoader) recordChargedContent(key string, src source.Source) {
+	if identity, ok := src.ContentIdentity(); ok {
+		l.sharedContents[documentContent{key: key, identity: identity}] = struct{}{}
 	}
-	return false
 }
 
 // validateLoadedSourceBytes checks that the source of request serves the
@@ -430,7 +438,7 @@ func loadedSchemaContainsSource(loaded loadedSchemaDocument, src source.Source) 
 // the content already charged is acquired, and so charged, again. compared is
 // true only when the source was acquired and found equal to loaded.content.
 func (l *schemaSetLoader) validateLoadedSourceBytes(request schemaSourceRequest, key string, loaded loadedSchemaDocument) (compared bool, err error) {
-	if presentsChargedContent(loaded, request.source) {
+	if l.presentsChargedContent(key, loaded, request.source) {
 		return false, nil
 	}
 	// A missing optional representation can use the already compiled document.
@@ -454,16 +462,16 @@ func (l *schemaSetLoader) validateLoadedSourceBytes(request schemaSourceRequest,
 // on-disk change, which the first read is not protected against either. An
 // in-memory source is proven by sharing its bytes with a source of the
 // document, each of which was charged and found equal when it joined.
-func presentsChargedContent(loaded loadedSchemaDocument, src source.Source) bool {
+func (l *schemaSetLoader) presentsChargedContent(key string, loaded loadedSchemaDocument, src source.Source) bool {
 	if src.ContentFixedByName() {
 		return loaded.fileRead
 	}
-	for _, registered := range loaded.sources {
-		if registered.SharesContent(src) {
-			return true
-		}
+	identity, ok := src.ContentIdentity()
+	if !ok {
+		return false
 	}
-	return false
+	_, shared := l.sharedContents[documentContent{key: key, identity: identity}]
+	return shared
 }
 
 func sourceIdentityError(request schemaSourceRequest, key string) error {
@@ -471,6 +479,11 @@ func sourceIdentityError(request schemaSourceRequest, key string) error {
 }
 
 func (l *schemaSetLoader) enqueueReferences(src source.Source, doc *schemaDocument, queue *[]schemaReferenceRequest) error {
+	presentation := documentPresentation{context: src.ResolutionContext(), name: src.Name()}
+	if _, seen := l.presentations[presentation]; seen {
+		return nil
+	}
+	l.presentations[presentation] = struct{}{}
 	refs := doc.references
 	referenceCount := len(refs)
 	if referenceCount > l.limits.MaxSchemaReferences-l.references {
@@ -481,7 +494,7 @@ func (l *schemaSetLoader) enqueueReferences(src source.Source, doc *schemaDocume
 	composed := false
 	for i := range refs {
 		ref := &refs[i]
-		if !ref.hasLocation {
+		if !ref.admitted.SchemaLocation.Present {
 			continue
 		}
 		if !composed {
@@ -554,16 +567,16 @@ func (l *schemaSetLoader) resolveReference(request schemaReferenceRequest) (sour
 		return source.Source{}, false, request.locate(err)
 	}
 	base := request.base
-	if request.ref.hasLocalBase {
+	if request.ref.admitted.XMLBase.Present {
 		var err error
-		if base, err = l.applyXMLBase(request.referrer, request.ref.node, base, request.ref.localBase); err != nil {
+		if base, err = l.applyXMLBase(request.referrer, request.ref.node, base, request.ref.admitted.XMLBase.Reference); err != nil {
 			return source.Source{}, false, err
 		}
 	}
-	if err := l.chargeReferenceText(base, request.ref.location); err != nil {
+	if err := l.chargeReferenceText(base, request.ref.admitted.SchemaLocation.Reference); err != nil {
 		return source.Source{}, false, request.locate(err)
 	}
-	resolution, err := request.referrer.ResolveFrom(base, request.ref.location)
+	resolution, err := request.referrer.ResolveFrom(base, request.ref.admitted.SchemaLocation.Reference)
 	if err != nil {
 		return source.Source{}, false, schemaResolutionError(request, err)
 	}
@@ -572,10 +585,9 @@ func (l *schemaSetLoader) resolveReference(request schemaReferenceRequest) (sour
 	if !found {
 		return source.Source{}, false, l.bindUnopenedReference(request, target)
 	}
-	if request.ref.target != "" && request.ref.target != target {
+	if !request.ref.bind(target) {
 		return source.Source{}, false, request.locate(schemaReferenceIdentityConflict())
 	}
-	request.ref.target = target
 	return next, true, nil
 }
 
@@ -588,7 +600,7 @@ func schemaResolutionError(request schemaReferenceRequest, err error) error {
 	if failure == nil {
 		return err
 	}
-	return request.locate(xsderrors.New(xsderrors.CodeSchemaRead, "resolve schema "+diagnostictext.Quote(request.ref.location.Raw()), failure))
+	return request.locate(xsderrors.New(xsderrors.CodeSchemaRead, "resolve schema "+diagnostictext.Quote(request.ref.admitted.SchemaLocation.Reference.Raw()), failure))
 }
 
 // bindUnopenedReference handles a resolver answer that names an identity but
@@ -600,10 +612,9 @@ func (l *schemaSetLoader) bindUnopenedReference(request schemaReferenceRequest, 
 		return nil
 	}
 	if _, ok := l.byKey[target]; ok {
-		if request.ref.target != "" {
+		if !request.ref.bind(target) {
 			return request.locate(schemaReferenceIdentityConflict())
 		}
-		request.ref.target = target
 		return nil
 	}
 	l.deferReferenceBinding(target, request.ref)
@@ -624,12 +635,9 @@ func (l *schemaSetLoader) deferReferenceBinding(target string, ref *schemaRefere
 func (l *schemaSetLoader) bindPendingReferences(target string) error {
 	pending := l.pendingReferences[target]
 	for _, ref := range pending {
-		if ref.target != "" && ref.target != target {
+		if !ref.bind(target) {
 			return withSchemaCompileLocation(ref.node, schemaReferenceIdentityConflict())
 		}
-	}
-	for _, ref := range pending {
-		ref.target = target
 	}
 	delete(l.pendingReferences, target)
 	return nil
@@ -637,7 +645,7 @@ func (l *schemaSetLoader) bindPendingReferences(target string) error {
 
 func schemaDocumentReferences(doc *schemaDocument) ([]schemaReference, error) {
 	var refs []schemaReference
-	for child := range doc.root.xsdChildren() {
+	for _, child := range doc.root.children {
 		ref, present, err := schemaReferenceOf(child)
 		if err != nil {
 			return nil, err
@@ -661,11 +669,7 @@ func schemaReferenceOf(child *schemaNode) (schemaReference, bool, error) {
 	if kind == schemaReferenceInclude && !admitted.SchemaLocation.Present {
 		return schemaReference{}, false, withSchemaCompileLocation(child, xsderrors.InternalInvariant("include start tag admitted no schemaLocation", nil))
 	}
-	return schemaReference{
-		node: child, kind: kind, namespace: admitted.Namespace,
-		location: admitted.SchemaLocation.Reference, hasLocation: admitted.SchemaLocation.Present,
-		localBase: admitted.XMLBase.Reference, hasLocalBase: admitted.XMLBase.Present,
-	}, true, nil
+	return schemaReference{node: child, admitted: admitted, kind: kind}, true, nil
 }
 
 func schemaReferenceKindForLocal(local string) (schemaReferenceKind, bool) {
@@ -688,7 +692,7 @@ func schemaDocumentImports(refs []schemaReference) map[string]bool {
 		if imports == nil {
 			imports = make(map[string]bool)
 		}
-		imports[ref.namespace] = true
+		imports[ref.admitted.Namespace] = true
 	}
 	return imports
 }
@@ -773,7 +777,7 @@ func validateReferenceTarget(effectiveTarget sourceNamespace, ref *schemaReferen
 
 func effectiveReferenceNamespace(ctx *schemaSetDocument, name xml.Name) string {
 	namespace := name.Space
-	if namespace == "" && ctx.adoptedTarget {
+	if namespace == "" && ctx.declared == 0 {
 		namespace = ctx.effectiveTargetNS
 	}
 	return namespace

@@ -26,7 +26,7 @@ func TestOmittedCompositorAdmissionConsumesDependencyBudget(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			_, _, err := c.compileModel(component.ctx, component.sourceNode(), modelRoot, noComplexType)
+			_, _, err := c.compileModel(component.ctx, component.node, modelRoot, noComplexType)
 			if exhausted {
 				expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 				var diagnostic *xsderrors.Error
@@ -52,11 +52,11 @@ func TestOmittedCompositorAdmissionReusesAbsentModel(t *testing.T) {
 	t.Parallel()
 
 	c, component := omittedCompositorCompiler(t, "")
-	if _, _, err := c.compileModel(component.ctx, component.sourceNode(), modelRoot, noComplexType); err != nil {
+	if _, _, err := c.compileModel(component.ctx, component.node, modelRoot, noComplexType); err != nil {
 		t.Fatal(err)
 	}
 	c.dependencyWork = newWorkBudget(dependencyWorkBudget, 0)
-	id, _, err := c.compileModel(component.ctx, component.sourceNode(), modelRoot, noComplexType)
+	id, _, err := c.compileModel(component.ctx, component.node, modelRoot, noComplexType)
 	if err != nil || id != noContentModel {
 		t.Fatalf("reusing admitted absence with exhausted budget = %v, %v", id, err)
 	}
@@ -68,7 +68,7 @@ func TestOmittedCompositorFailedAdmissionLeavesNoWork(t *testing.T) {
 	c, component := omittedCompositorCompiler(t, `<xs:element name="child"><xs:simpleType><xs:restriction base="xs:int"><xs:maxLength value="1"/></xs:restriction></xs:simpleType></xs:element>`)
 	available := c.dependencyWork
 	c.dependencyWork = newWorkBudget(dependencyWorkBudget, 0)
-	id, _, err := c.compileModel(component.ctx, component.sourceNode(), modelRoot, noComplexType)
+	id, _, err := c.compileModel(component.ctx, component.node, modelRoot, noComplexType)
 	expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 	if id != noContentModel {
 		t.Fatalf("failed admission returned model %d", id)
@@ -78,7 +78,7 @@ func TestOmittedCompositorFailedAdmissionLeavesNoWork(t *testing.T) {
 	if err = c.completeComponentDefinitions(); err != nil {
 		t.Fatalf("failed admission left descendant work: %v", err)
 	}
-	id, _, err = c.compileModel(component.ctx, component.sourceNode(), modelRoot, noComplexType)
+	id, _, err = c.compileModel(component.ctx, component.node, modelRoot, noComplexType)
 	if err != nil || id != noContentModel {
 		t.Fatalf("retrying admission with available budget = %v, %v", id, err)
 	}
@@ -110,10 +110,10 @@ func TestCompositorCompiledForAnotherUseIsAnInvariantViolation(t *testing.T) {
 	t.Parallel()
 
 	c, component := omittedCompositorCompiler(t, "")
-	if _, _, err := c.compileCompositor(component.ctx, component.sourceNode(), modelRoot, noComplexType); err != nil {
+	if _, _, err := c.compileCompositor(component.ctx, component.node, modelRoot, noComplexType); err != nil {
 		t.Fatal(err)
 	}
-	id, _, err := c.compileCompositor(component.ctx, component.sourceNode(), modelTerm, noComplexType)
+	id, _, err := c.compileCompositor(component.ctx, component.node, modelTerm, noComplexType)
 	expectDiagnostic(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 	if id != noContentModel {
 		t.Fatalf("use mismatch returned model %d", id)
@@ -145,6 +145,6 @@ func omittedCompositorCompiler(t *testing.T, descendants string) (*compiler, sch
 		t.Fatal(err)
 	}
 	component := c.complexComponents[q]
-	component.node = component.sourceNode().firstXS(vocab.XSDElemSequence)
+	component.node = component.node.firstXS(vocab.XSDElemSequence)
 	return c, component
 }

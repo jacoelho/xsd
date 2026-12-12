@@ -171,7 +171,7 @@ func parseSchemaNonNegativeInteger(lexical string) (uint64, error) {
 	if start == len(lexical) {
 		return 0, strconv.ErrSyntax
 	}
-	digitStart := skipSchemaLeadingZeros(lexical, start, len(lexical))
+	digitStart := skipSchemaLeadingZeros(lexical, start)
 	if negative && digitStart != len(lexical) {
 		return 0, strconv.ErrSyntax
 	}
@@ -208,8 +208,8 @@ func parseNonNegativeIntegerDigits(lexical string, start int) (uint64, error) {
 	return n, nil
 }
 
-func skipSchemaLeadingZeros(s string, start, end int) int {
-	for start < end && s[start] == '0' {
+func skipSchemaLeadingZeros(s string, start int) int {
+	for start < len(s) && s[start] == '0' {
 		start++
 	}
 	return start

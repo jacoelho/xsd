@@ -43,7 +43,7 @@ func (c *compiler) compileComplexByQName(q QName) (complexTypeID, error) {
 
 func (c *compiler) reserveNamedComplexType(q QName) (complexTypeID, error) {
 	raw, exists := c.complexComponents[q]
-	if err := c.spendComponentDependency(raw.sourceNode()); err != nil {
+	if err := c.spendComponentDependency(raw.node); err != nil {
 		return noComplexType, err
 	}
 	if id, ok := c.rt.GlobalTypes[q].complexID(); ok {
@@ -157,7 +157,7 @@ func (c *compiler) completeComplexDefinition(id complexTypeID) (err error) {
 	default:
 		return xsderrors.InternalInvariant("unknown complex type completion state", nil)
 	}
-	n := definition.source.sourceNode()
+	n := definition.source.node
 	if n == nil {
 		return xsderrors.InternalInvariant("complex type definition has no source", nil)
 	}
@@ -225,7 +225,7 @@ func explicitContentEmpty(modelNode *schemaNode) (bool, error) {
 	if !ok {
 		return false, withSchemaCompileLocation(modelNode, xsderrors.InternalInvariant("model node has no typed model kind", nil))
 	}
-	for child := range modelNode.xsdChildren() {
+	for _, child := range modelNode.children {
 		if child.local != vocab.XSDElemAnnotation {
 			return false, nil
 		}
@@ -370,7 +370,7 @@ func (c *compiler) complexContentBase(ctx *schemaSetDocument, child *schemaNode)
 	if err != nil {
 		return noComplexType, complexTypeMetadata{}, withSchemaCompileLocation(child, err)
 	}
-	return baseID, c.rt.complexType(baseID), nil
+	return baseID, c.rt.ComplexTypes[baseID], nil
 }
 
 func (c *compiler) contentDerivationBaseQName(ctx *schemaSetDocument, child *schemaNode) (QName, error) {
@@ -378,12 +378,11 @@ func (c *compiler) contentDerivationBaseQName(ctx *schemaSetDocument, child *sch
 	if err != nil {
 		return QName{}, err
 	}
-	baseSource := derivation.Base
-	return c.referenceQName(ctx, child, baseSource.Name)
+	return c.referenceQName(ctx, child, derivation.Base.Name)
 }
 
 func (c *compiler) compileComplexContentExtension(ctx *schemaSetDocument, owner complexTypeOwner, child *schemaNode, ct complexTypeMetadata, baseID complexTypeID, mixedKind complexContentVariety) (complexTypeMetadata, error) {
-	base := c.rt.complexType(baseID)
+	base := c.rt.ComplexTypes[baseID]
 	if err := checkComplexTypeFinalAllows(base.Final, derivationKindExtension); err != nil {
 		return complexTypeMetadata{}, withSchemaCompileLocation(child, err)
 	}
@@ -530,18 +529,18 @@ func (c *compiler) compileSimpleContent(ctx *schemaSetDocument, owner complexTyp
 	if err != nil {
 		return complexTypeMetadata{}, err
 	}
-	derivation, err := c.compileSimpleContentDerivation(ctx, source, textType)
+	textType, err = c.compileSimpleContentTextType(ctx, source, textType)
 	if err != nil {
 		return complexTypeMetadata{}, err
 	}
-	return c.finishSimpleContent(ctx, owner, source, ct, derivation)
+	return c.finishSimpleContent(ctx, owner, source, ct, textType)
 }
 
-func (c *compiler) finishSimpleContent(ctx *schemaSetDocument, owner complexTypeOwner, source simpleContentSource, ct complexTypeMetadata, derivation simpleContentDerivation) (complexTypeMetadata, error) {
-	if err := c.admitNotationTypeUse(source.child, derivation.textType); err != nil {
+func (c *compiler) finishSimpleContent(ctx *schemaSetDocument, owner complexTypeOwner, source simpleContentSource, ct complexTypeMetadata, textType SimpleTypeID) (complexTypeMetadata, error) {
+	if err := c.admitNotationTypeUse(source.child, textType); err != nil {
 		return complexTypeMetadata{}, err
 	}
-	attrs, err := c.compileAttributeUses(ctx, source.child, ct.Attrs, derivation.kind)
+	attrs, err := c.compileAttributeUses(ctx, source.child, ct.Attrs, source.kind)
 	if err != nil {
 		return complexTypeMetadata{}, err
 	}
@@ -550,9 +549,9 @@ func (c *compiler) finishSimpleContent(ctx *schemaSetDocument, owner complexType
 	if err != nil {
 		return complexTypeMetadata{}, err
 	}
-	ct.TextType = derivation.textType
+	ct.TextType = textType
 	ct.ContentKind = contentSimple
-	ct.Derivation = derivation.kind
+	ct.Derivation = source.kind
 	if err := validateComplexRestrictionAttributeWildcard(&c.rt, ct); err != nil {
 		return complexTypeMetadata{}, withSchemaCompileLocation(source.child, invalidAttributeError(err))
 	}
@@ -565,34 +564,23 @@ type simpleContentSource struct {
 	kind  derivationKind
 }
 
-type simpleContentDerivation struct {
-	textType SimpleTypeID
-	kind     derivationKind
-}
-
 func (c *compiler) resolveSimpleContentSource(ctx *schemaSetDocument, n *schemaNode) (simpleContentSource, error) {
 	syntax, err := contentDerivationOf(n)
 	if err != nil {
 		return simpleContentSource{}, err
 	}
-	derivation, err := requiredSemanticSource[*schemaBaseDerivationSource](syntax.node)
-	if err != nil {
-		return simpleContentSource{}, err
-	}
-	baseSource := derivation.Base
-	base, err := c.referenceQName(ctx, syntax.node, baseSource.Name)
+	base, err := c.contentDerivationBaseQName(ctx, syntax.node)
 	if err != nil {
 		return simpleContentSource{}, err
 	}
 	return simpleContentSource{child: syntax.node, base: base, kind: syntax.kind}, nil
 }
 
-func (c *compiler) compileSimpleContentDerivation(ctx *schemaSetDocument, source simpleContentSource, textType SimpleTypeID) (simpleContentDerivation, error) {
+func (c *compiler) compileSimpleContentTextType(ctx *schemaSetDocument, source simpleContentSource, textType SimpleTypeID) (SimpleTypeID, error) {
 	if source.kind != derivationKindRestriction {
-		return simpleContentDerivation{textType: textType, kind: source.kind}, nil
+		return textType, nil
 	}
-	restricted, err := c.compileSimpleContentRestrictionType(ctx, source.child, textType)
-	return simpleContentDerivation{textType: restricted, kind: source.kind}, err
+	return c.compileSimpleContentRestrictionType(ctx, source.child, textType)
 }
 
 func (c *compiler) compileSimpleContentSimpleBase(child *schemaNode, kind derivationKind, baseQName QName, ct complexTypeMetadata) (complexTypeMetadata, SimpleTypeID, error) {
@@ -615,7 +603,7 @@ func (c *compiler) compileSimpleContentComplexBase(child *schemaNode, kind deriv
 	if err != nil {
 		return complexTypeMetadata{}, NoSimpleType, withSchemaCompileLocation(child, err)
 	}
-	base := c.rt.complexType(baseComplex)
+	base := c.rt.ComplexTypes[baseComplex]
 	if err := checkSimpleContentDerivationBase(c.contentAnalysis, base, kind); err != nil {
 		return complexTypeMetadata{}, NoSimpleType, withSchemaCompileLocation(child, err)
 	}
@@ -670,7 +658,7 @@ func (c *compiler) compileSimpleContentFacetRestriction(parent *schemaNode, base
 }
 
 func firstModelChild(n *schemaNode) *schemaNode {
-	for child := range n.xsdChildren() {
+	for _, child := range n.children {
 		switch child.local {
 		case vocab.XSDElemSequence, vocab.XSDElemChoice, vocab.XSDElemAll, vocab.XSDElemGroup:
 			return child
@@ -680,7 +668,7 @@ func firstModelChild(n *schemaNode) *schemaNode {
 }
 
 func firstFacetChild(n *schemaNode) *schemaNode {
-	for child := range n.xsdChildren() {
+	for _, child := range n.children {
 		if isFacetLocal(child.local) {
 			return child
 		}

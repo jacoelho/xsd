@@ -21,7 +21,7 @@ func initializeSessionForTest(s *session, rt *schema.Schema, opts Options) error
 	initializeSession(s, rt, limits)
 	// Tests drive start/end handlers directly, bypassing the validate entry
 	// that normally resets the document account.
-	s.patternTotal.Reset(limits.InstanceTotalPatternWork)
+	s.patternTotal.Reset(limits.MaxInstanceTotalPatternWork)
 	return nil
 }
 

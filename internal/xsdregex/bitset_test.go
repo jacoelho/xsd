@@ -19,22 +19,13 @@ func TestBitsetMatchExactLimits(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			var scratch Scratch
-			for _, bytes := range []bool{false, true} {
-				var matched bool
-				var err error
-				if bytes {
-					matched, _, err = pattern.MatchBytes([]byte("aab"), tc.options, &scratch)
-				} else {
-					matched, _, err = pattern.MatchString("aab", tc.options, &scratch)
+			matched, _, err := pattern.Match([]byte("aab"), tc.options, new(Scratch))
+			if tc.limited {
+				if !IsLimit(err) {
+					t.Fatalf("error = %v, want limit", err)
 				}
-				if tc.limited {
-					if !IsLimit(err) {
-						t.Fatalf("bytes=%v: error = %v, want limit", bytes, err)
-					}
-				} else if err != nil || !matched {
-					t.Fatalf("bytes=%v: match = %v, %v", bytes, matched, err)
-				}
+			} else if err != nil || !matched {
+				t.Fatalf("match = %v, %v", matched, err)
 			}
 		})
 	}

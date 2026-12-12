@@ -141,6 +141,7 @@ func TestReaderSymbolsNameTheNamespaceInScopeAndTheLocalName(t *testing.T) {
 		{name: "prefix rebound in a child and restored after it", document: `<p:r xmlns:p="urn:a"><p:a xmlns:p="urn:b"><p:b/></p:a><p:c/></p:r>`},
 		{name: "default namespace replaced and removed", document: `<r xmlns="urn:a"><a xmlns="urn:b"><b xmlns=""><c/></b><d/></a><e/></r>`},
 		{name: "one spelling as prefix, element and attribute", document: `<a:a xmlns:a="urn:a" a="1"><a xmlns="urn:b" a="2"/><b:a xmlns:b="urn:b" b:a="3"/></a:a>`},
+		{name: "xml prefix", document: `<r><xml:a/></r>`},
 		{name: "two prefixes for one namespace", document: `<p:r xmlns:p="urn:a" xmlns:q="urn:a"><q:r/><p:r/></p:r>`},
 	}
 	for _, test := range tests {
@@ -177,7 +178,7 @@ func TestReaderAttributeSymbols(t *testing.T) {
 		{Local: "r"}:                     {none, symbols.LocalSymbol("r")},
 		{Local: "c"}:                     {none, symbols.LocalSymbol("c")},
 		{Space: "urn:b", Local: "a"}:     {symbols.NamespaceSymbol("urn:b"), symbols.LocalSymbol("a")},
-		{Space: xmlNS, Local: "lang"}:    {0, symbols.LocalSymbol("lang")},
+		{Space: xmlNS, Local: "lang"}:    {symbols.NamespaceSymbol(xmlNS), symbols.LocalSymbol("lang")},
 		{Space: xmlnsNS, Local: "xmlns"}: {0, symbols.LocalSymbol("xmlns")},
 		{Space: xmlnsNS, Local: "p"}:     {0, symbols.LocalSymbol("p")},
 	}
@@ -196,7 +197,7 @@ func TestReaderAttributeSymbols(t *testing.T) {
 	}
 }
 
-func TestReaderHoldsNoNamespaceSymbolForTheXMLPrefixADocumentDeclares(t *testing.T) {
+func TestReaderHoldsOneNamespaceSymbolForTheXMLPrefixADocumentDeclares(t *testing.T) {
 	symbols := newSpellingSymbols(1)
 	var reader Reader
 	reader.SetNameSymbols(symbols)
@@ -208,7 +209,7 @@ func TestReaderHoldsNoNamespaceSymbolForTheXMLPrefixADocumentDeclares(t *testing
 			t.Errorf("attribute {%s}%s was not read", name.Space, name.Local)
 			continue
 		}
-		if want := [2]uint32{0, symbols.LocalSymbol(local)}; [2]uint32{read.namespace, read.local} != want {
+		if want := [2]uint32{symbols.NamespaceSymbol(vocab.XMLNamespaceURI), symbols.LocalSymbol(local)}; [2]uint32{read.namespace, read.local} != want {
 			t.Errorf("%s: symbols = %v, want %v", read, [2]uint32{read.namespace, read.local}, want)
 		}
 	}
@@ -219,14 +220,11 @@ func TestReaderHoldsNoSymbolForNamesItDoesNotCacheOrBind(t *testing.T) {
 	var reader Reader
 	reader.SetNameSymbols(symbols)
 	long := strings.Repeat("n", maxByteStringCacheLen+1)
-	read := readSymbols(t, &reader, `<p:r xmlns:p="urn:a" a="1" `+long+`="2" b="3"><p:`+long+`/><xml:a/><c `+long+`="4"/></p:r>`)
+	read := readSymbols(t, &reader, `<p:r xmlns:p="urn:a" a="1" `+long+`="2" b="3"><p:`+long+`/><c `+long+`="4"/></p:r>`)
 
 	elements := elementsOf(read)
 	if got, want := [2]uint32{elements[1].namespace, elements[1].local}, [2]uint32{symbols.NamespaceSymbol("urn:a"), 0}; got != want {
 		t.Errorf("%s, longer than the cache keeps: symbols = %v, want %v", elements[1], got, want)
-	}
-	if got, want := [2]uint32{elements[2].namespace, elements[2].local}, [2]uint32{0, symbols.LocalSymbol("a")}; got != want {
-		t.Errorf("%s, in the xml namespace: symbols = %v, want %v", elements[2], got, want)
 	}
 
 	none := symbols.NamespaceSymbol("")

@@ -167,8 +167,8 @@ func TestIdentityStateLimitFailuresDoNotAppendOrInsert(t *testing.T) {
 	}
 	err := evaluation.recordIdentityFields(identityTestContext("/ref", 4, 5), 0, "", "b")
 	expectXSDCode(t, err, xsderrors.CodeValidationLimit)
-	if len(evaluation.idrefs) != 0 {
-		t.Fatalf("idrefs = %d, want 0 after failed reserve", len(evaluation.idrefs))
+	if evaluation.idrefs.count() != 0 {
+		t.Fatalf("idrefs = %d, want 0 after failed reserve", evaluation.idrefs.count())
 	}
 	if evaluation.entries != 1 {
 		t.Fatalf("entries = %d, want 1", evaluation.entries)
@@ -180,8 +180,8 @@ func TestIdentityStateLimitFailuresDoNotAppendOrInsert(t *testing.T) {
 	tooLong := identityEvaluation{limits: identityLimits{entries: defaultMaxIdentityEntries, tupleBytes: 3}}
 	err = tooLong.recordIdentityFields(identityTestContext("/ref", 2, 3), 0, "", "a abcd")
 	expectXSDCode(t, err, xsderrors.CodeValidationLimit)
-	if len(tooLong.idrefs) != 0 || tooLong.entries != 0 {
-		t.Fatalf("tuple limit mutated state: idrefs=%d entries=%d", len(tooLong.idrefs), tooLong.entries)
+	if tooLong.idrefs.count() != 0 || tooLong.entries != 0 {
+		t.Fatalf("tuple limit mutated state: idrefs=%d entries=%d", tooLong.idrefs.count(), tooLong.entries)
 	}
 	if len(tooLong.fieldStaging.ids) != 0 || len(tooLong.fieldStaging.values) != 0 {
 		t.Fatalf("tuple limit retained staging: %+v", tooLong.fieldStaging)

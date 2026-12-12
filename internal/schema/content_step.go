@@ -84,16 +84,6 @@ func (m contentMatch) accepted() bool {
 	return m.kind > ContentMatchNone
 }
 
-// ContentCompletionStatus reports whether a content-model state may end.
-type ContentCompletionStatus uint8
-
-const (
-	// ContentCompletionIncomplete reports a state that may not end.
-	ContentCompletionIncomplete ContentCompletionStatus = iota
-	// ContentCompletionComplete reports a state that may end.
-	ContentCompletionComplete
-)
-
 type compiledModelRead struct {
 	allNames map[QName]uint32
 	Rows     []compiledModelRowRead
@@ -218,11 +208,11 @@ func (rt *Schema) NextContent(st *ContentState, in ContentInput, scratch *Conten
 // CompleteContent reports whether a content state of the published schema may
 // end. Its work does not depend on the content model. st is a state as for
 // NextContent.
-func (rt *Schema) CompleteContent(st ContentState) ContentCompletionStatus {
+func (rt *Schema) CompleteContent(st ContentState) bool {
 	model := &rt.program.CompiledModels[st.model]
 	switch model.Kind {
 	case compiledModelEmpty, compiledModelAny:
-		return ContentCompletionComplete
+		return true
 	case compiledModelAll:
 		return completePublishedAllContent(st, model)
 	case compiledModelDFA:
@@ -246,9 +236,7 @@ func (rt *Schema) nextPublishedAllContent(st *ContentState, model *compiledModel
 		if match.kind == ContentMatchNone {
 			continue
 		}
-		if match.accepted() {
-			acceptAllTerm(st, scratch, term, word, bit)
-		}
+		acceptAllTerm(st, scratch, term, word, bit)
 		return match
 	}
 	return noContentMatch()
@@ -284,15 +272,11 @@ func (rt *Schema) nextIndexedAllContent(st *ContentState, model *compiledModelRe
 	return match
 }
 
-func completePublishedAllContent(st ContentState, model *compiledModelRead) ContentCompletionStatus {
-	complete := model.Empty
-	if st.state != 0 {
-		complete = st.count == model.AllRequired
+func completePublishedAllContent(st ContentState, model *compiledModelRead) bool {
+	if st.state == 0 {
+		return model.Empty
 	}
-	if complete {
-		return ContentCompletionComplete
-	}
-	return ContentCompletionIncomplete
+	return st.count == model.AllRequired
 }
 
 func (rt *Schema) nextPublishedDFAContent(st ContentState, model *compiledModelRead, in ContentInput) (ContentState, contentMatch) {
@@ -325,12 +309,9 @@ func (row *compiledModelRowRead) denseCandidate(name RuntimeName) []compiledMode
 	return row.Edges[pos : pos+1 : len(row.Edges)]
 }
 
-func completePublishedDFAContent(st ContentState, model *compiledModelRead) ContentCompletionStatus {
+func completePublishedDFAContent(st ContentState, model *compiledModelRead) bool {
 	row := &model.Rows[st.state]
-	if row.Accept && (!row.Counted || st.count >= row.Min) {
-		return ContentCompletionComplete
-	}
-	return ContentCompletionIncomplete
+	return row.Accept && (!row.Counted || st.count >= row.Min)
 }
 
 func (rt *Schema) nextPublishedIndexedDFAContent(st ContentState, model *compiledModelRead, row *compiledModelRowRead, in ContentInput) (ContentState, contentMatch) {

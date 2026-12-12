@@ -77,7 +77,7 @@ func (c *compiler) compileElementParticleDeclaration(ctx *schemaSetDocument, n *
 
 func (c *compiler) compileElementByQName(q QName) (result ElementID, err error) {
 	raw, exists := c.elementComponents[q]
-	if err = c.spendComponentDependency(raw.sourceNode()); err != nil {
+	if err = c.spendComponentDependency(raw.node); err != nil {
 		return NoElement, err
 	}
 	if id, ok := c.rt.GlobalElements[q]; ok {
@@ -89,7 +89,7 @@ func (c *compiler) compileElementByQName(q QName) (result ElementID, err error) 
 	if !exists {
 		return NoElement, schemaComponentMissingError(schemaComponentElement, c.rt.Names.Format(q))
 	}
-	scope, err := c.enterComponent(raw.sourceNode())
+	scope, err := c.enterComponent(raw.node)
 	if err != nil {
 		return NoElement, err
 	}
@@ -98,13 +98,13 @@ func (c *compiler) compileElementByQName(q QName) (result ElementID, err error) 
 	if err != nil {
 		return NoElement, err
 	}
-	decl, pending, err := c.compileElementDecl(raw.ctx, raw.sourceNode(), id, q)
+	decl, pending, err := c.compileElementDecl(raw.ctx, raw.node, id, q)
 	if err != nil {
 		return NoElement, err
 	}
 	c.completeElement(id, decl)
 	c.rt.Elements[id].dependencyDepth = scope.dependencyDepth()
-	c.addPendingElementConstraint(id, raw.sourceNode(), pending)
+	c.addPendingElementConstraint(id, raw.node, pending)
 	return id, nil
 }
 
@@ -146,7 +146,7 @@ func localElementName(ctx *schemaSetDocument, n *schemaNode) (ExpandedName, erro
 	if err != nil {
 		return ExpandedName{}, err
 	}
-	name := ExpandedName{Local: source.Global.Name.Value}
+	name := ExpandedName{Local: source.Name.Value}
 	if source.Form.or(ctx.doc.defaults.ElementQualified) {
 		name.Namespace = ctx.effectiveTargetNS
 	}

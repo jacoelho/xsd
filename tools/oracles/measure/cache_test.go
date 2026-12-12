@@ -13,7 +13,7 @@ func TestCacheKeyChangesWithTheBytesOfEveryRunFile(t *testing.T) {
 	t.Chdir(t.TempDir())
 	files := map[string]string{"a.xsd": "<a/>", "b.xsd": "<b/>", "i.xml": "<i/>"}
 	writeTestTree(t, files)
-	c := &corpus.Case{ID: "project/a", Schema: &corpus.Schema{Documents: []corpus.Document{{File: "a.xsd"}, {File: "b.xsd"}}}}
+	c := &corpus.Case{ID: "project/a", Schema: &corpus.Schema{Documents: []corpus.File{{File: "a.xsd"}, {File: "b.xsd"}}}}
 	in, err := phaseInputs(c, "i.xml")
 	if err != nil {
 		t.Fatal(err)
@@ -36,7 +36,7 @@ func TestCacheKeyChangesWithTheBytesOfEveryRunFile(t *testing.T) {
 }
 
 func TestCacheKeyIsTheSameForIdenticalCheckoutsAtDifferentPaths(t *testing.T) {
-	c := &corpus.Case{ID: "project/a", Schema: &corpus.Schema{Documents: []corpus.Document{{File: "a/a.xsd"}}}}
+	c := &corpus.Case{ID: "project/a", Schema: &corpus.Schema{Documents: []corpus.File{{File: "a/a.xsd"}}}}
 	keyAt := func(dir string) string {
 		t.Helper()
 		t.Chdir(dir)
@@ -84,7 +84,7 @@ func TestCacheKeyCoversUndeclaredFilesUnderMountRoot(t *testing.T) {
 	schemaCase := func(files ...string) *corpus.Case {
 		c := &corpus.Case{ID: "x", Schema: &corpus.Schema{}}
 		for _, f := range files {
-			c.Schema.Documents = append(c.Schema.Documents, corpus.Document{File: f})
+			c.Schema.Documents = append(c.Schema.Documents, corpus.File{File: f})
 		}
 		return c
 	}

@@ -4,6 +4,37 @@ import (
 	"testing"
 )
 
+func TestOpenScopeResetDropsLargeReferenceLists(t *testing.T) {
+	t.Parallel()
+	state := identityState{scopes: []identityScope{{depth: 1}}}
+	for range 10_000 {
+		state.idrefs.add(identityRef{value: "document"})
+		state.scopes[0].refs.add(identityTupleRef{key: "scope"})
+	}
+	state = state.recycled()
+	if state.idrefs.full != nil || len(state.idrefs.tail) != 0 || cap(state.idrefs.tail) > maxRetainedSliceCap {
+		t.Fatal("reset retained document references beyond the idle bound")
+	}
+	if len(state.scopes) != 0 || len(state.idleRefs) != 0 || cap(state.idleRefs) > maxRetainedSliceCap {
+		t.Fatal("reset retained scope references beyond the idle bound")
+	}
+	for _, scope := range state.scopes[:cap(state.scopes)] {
+		if scope.refs.full != nil || scope.refs.tail != nil {
+			t.Fatal("reset left reference storage on a scope")
+		}
+	}
+	for _, ref := range state.idrefs.tail[:cap(state.idrefs.tail)] {
+		if ref != (identityRef{}) {
+			t.Fatal("reset retained an IDREF value")
+		}
+	}
+	for _, ref := range state.idleRefs[:cap(state.idleRefs)] {
+		if ref != (identityTupleRef{}) {
+			t.Fatal("reset retained a keyref value")
+		}
+	}
+}
+
 func TestIdentityTupleRefIdleStorageBoundsAndTransfer(t *testing.T) {
 	t.Parallel()
 	for _, capacity := range []int{4096, 4097} {
@@ -30,7 +61,7 @@ func TestIdentityTupleRefIdleStorageBoundsAndTransfer(t *testing.T) {
 		if err := state.appendIdentityKeyRef(ctx, &scope, identityTupleRef{refer: 7, key: "new"}, identitySelection{depth: 1}, testIdentityLimits); err != nil {
 			t.Fatal(err)
 		}
-		if state.idleRefs != nil || len(scope.refs) != 1 || &scope.refs[0] != &refs[0] {
+		if state.idleRefs != nil || scope.refs.count() != 1 || &scope.refs.tail[0] != &refs[0] {
 			t.Fatal("borrow did not transfer the one idle backing to the active scope")
 		}
 		state.scopes = []identityScope{scope}
@@ -62,7 +93,7 @@ func TestIdentityTupleRefIdleStoragePrefersLargerAndPreservesAdmission(t *testin
 	if err := state.appendIdentityKeyRef(identityTestContext("/rejected", 1, 1), &scope, identityTupleRef{refer: 1, key: "rejected"}, identitySelection{}, identityLimits{entries: 1, tupleBytes: defaultMaxIdentityTupleBytes}); err == nil {
 		t.Fatal("identity admission exceeded configured limit")
 	}
-	if scope.refs != nil || cap(state.idleRefs) != 8 {
+	if scope.refs.tail != nil || cap(state.idleRefs) != 8 {
 		t.Fatal("failed admission borrowed idle storage")
 	}
 }

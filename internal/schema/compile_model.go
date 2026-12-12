@@ -27,12 +27,14 @@ const (
 type compiledModelGroup struct {
 	id  contentModelID
 	use modelUse
+	// compiling marks a group whose children are still compiling.
+	compiling bool
 }
 
 // compileModel compiles n, the model group child of a complex type definition,
 // for use and returns its model and the occurrence of its particle.
 func (c *compiler) compileModel(ctx *schemaSetDocument, n *schemaNode, use modelUse, owner complexTypeID) (contentModelID, occurrence, error) {
-	source, isGroup := semanticSource[*schemaGroupSource](&n.semantic)
+	source, isGroup := semanticSource[*schemaGroupSource](n.semantic)
 	if !isGroup || !source.Ref.Lexical.Present {
 		return c.compileCompositor(ctx, n, use, owner)
 	}
@@ -89,15 +91,14 @@ func (c *compiler) compileModelComponent(ctx *schemaSetDocument, n *schemaNode, 
 	if err != nil {
 		return noContentModel, err
 	}
-	c.modelDone[nodeKey(ctx, n)] = compiledModelGroup{id: id, use: use}
-	c.compilingModel[nodeKey(ctx, n)] = true
-	defer delete(c.compilingModel, nodeKey(ctx, n))
+	c.modelDone[nodeKey(ctx, n)] = compiledModelGroup{id: id, use: use, compiling: true}
 	m, err := c.compileModelValue(ctx, n, record, owner)
 	if err != nil {
 		return noContentModel, err
 	}
 	c.completeModel(id, m)
 	c.rt.Models[id].dependencyDepth = scope.dependencyDepth()
+	c.modelDone[nodeKey(ctx, n)] = compiledModelGroup{id: id, use: use}
 	return id, nil
 }
 
@@ -109,7 +110,7 @@ func (c *compiler) existingModel(ctx *schemaSetDocument, n *schemaNode, use mode
 	if done.use != use {
 		return noContentModel, true, withSchemaCompileLocation(n, xsderrors.InternalInvariant("model group compiled for another use", nil))
 	}
-	if !c.compilingModel[nodeKey(ctx, n)] {
+	if !done.compiling {
 		if done.id == noContentModel {
 			return noContentModel, true, nil
 		}
@@ -157,7 +158,7 @@ func (c *compiler) compileModelGroupRef(ctx *schemaSetDocument, n *schemaNode, r
 	if err = admitModelGroupRef(n, source.kind, place); err != nil {
 		return noContentModel, occurrence{}, err
 	}
-	if c.compilingModel[nodeKey(source.raw.ctx, source.modelNode)] {
+	if c.modelDone[nodeKey(source.raw.ctx, source.modelNode)].compiling {
 		return noContentModel, occurrence{}, schemaComponentRecursionError(source.raw, schemaComponentModelGroup, c.rt.Names.Format(source.q))
 	}
 	if dependencyErr := c.spendComponentDependency(n); dependencyErr != nil {
@@ -217,7 +218,7 @@ func (c *compiler) resolveModelGroupRef(ctx *schemaSetDocument, n *schemaNode, r
 	if !ok {
 		return modelGroupRefSource{}, withSchemaCompileLocation(n, schemaComponentMissingError(schemaComponentModelGroup, c.rt.Names.Format(q)))
 	}
-	modelNode, err := topLevelGroupModel(raw.sourceNode())
+	modelNode, err := topLevelGroupModel(raw.node)
 	if err != nil {
 		return modelGroupRefSource{}, err
 	}
@@ -254,7 +255,7 @@ func modelKindForNode(n *schemaNode) (modelKind, error) {
 }
 
 func (c *compiler) compileModelChildren(ctx *schemaSetDocument, n *schemaNode, m *contentModelNode, owner complexTypeID) error {
-	for child := range n.xsdChildren() {
+	for _, child := range n.children {
 		if child.local == vocab.XSDElemAnnotation {
 			continue
 		}
@@ -292,7 +293,7 @@ func (c *compiler) appendModelChild(ctx *schemaSetDocument, m *contentModelNode,
 // occurrence, and the particle's occurrence, so a group is one record however
 // its references repeat it. A compositor child's models belong to owner.
 func (c *compiler) compileNestedModelChild(ctx *schemaSetDocument, child *schemaNode, owner complexTypeID) (contentModelID, occurrence, error) {
-	if source, isGroup := semanticSource[*schemaGroupSource](&child.semantic); isGroup && source.Ref.Lexical.Present {
+	if source, isGroup := semanticSource[*schemaGroupSource](child.semantic); isGroup && source.Ref.Lexical.Present {
 		return c.compileModelGroupRef(ctx, child, source.Ref.Name, modelGroupRefInModelGroup)
 	}
 	return c.compileCompositor(ctx, child, modelTerm, owner)
@@ -312,7 +313,7 @@ func (c *compiler) appendNestedModelChild(ctx *schemaSetDocument, m *contentMode
 // constraint and no recursion edge is invented, and the models it creates
 // belong to no complex type.
 func (c *compiler) compileDeferredModelChildren(source schemaComponent) error {
-	for child := range source.sourceNode().xsdChildren() {
+	for _, child := range source.node.children {
 		var err error
 		switch child.local {
 		case vocab.XSDElemAnnotation:
@@ -357,11 +358,11 @@ func modelGroupRefReferencesNothing(n *schemaNode) (bool, error) {
 // particleOccurrence returns the occurrence the start tag of the particle n
 // admitted.
 func particleOccurrence(n *schemaNode) (occurrence, error) {
-	source := n.semantic.particle()
-	if source == nil {
+	occurs, ok := particleOccurs(n.semantic)
+	if !ok {
 		return occurrence{}, withSchemaCompileLocation(n, xsderrors.InternalInvariant("particle node has no typed particle source", nil))
 	}
-	return source.Occurs, nil
+	return occurs, nil
 }
 
 // enterContentModel opens the scope of the component that owns model id. The
@@ -584,7 +585,7 @@ func (r *modelReach) ids() []reachedModel {
 // reach records id, reported against its definer or, for a model no type
 // definition created, against reachedFrom.
 func (r *modelReach) reach(id contentModelID, reachedFrom complexTypeID) error {
-	if !validContentModelID(id, len(r.reached)) {
+	if !validID(id, len(r.reached)) {
 		return xsderrors.InternalInvariant("content model reachability references missing content model", nil)
 	}
 	if !r.reached[id] {

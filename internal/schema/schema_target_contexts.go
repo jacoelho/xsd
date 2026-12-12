@@ -94,7 +94,7 @@ func numberSourceNamespaces(documents []schemaSetDocument) {
 	for i := range documents {
 		references := documents[i].doc.references
 		for j := range references {
-			references[j].namespaceNumber = targets.find(references[j].namespace)
+			references[j].namespaceNumber = targets.find(references[j].admitted.Namespace)
 		}
 	}
 }
@@ -112,11 +112,11 @@ type schemaTargetDocumentState struct {
 }
 
 type schemaTargetContexts struct {
+	sources       []schemaSetDocument
 	documents     []schemaTargetDocumentState
 	additional    []schemaTargetContext
 	additionalSet map[schemaTargetContext]struct{}
 	queue         []schemaTargetContext
-	nodeCounts    []int
 	next          int
 	limit         int
 	nodes         int
@@ -124,16 +124,12 @@ type schemaTargetContexts struct {
 }
 
 func newSchemaTargetContexts(documents []schemaSetDocument, limit, nodeLimit int) schemaTargetContexts {
-	nodeCounts := make([]int, len(documents))
-	for i := range documents {
-		nodeCounts[i] = documents[i].doc.nodes
-	}
 	return schemaTargetContexts{
-		documents:  make([]schemaTargetDocumentState, len(documents)),
-		queue:      make([]schemaTargetContext, 0, len(documents)),
-		limit:      limit,
-		nodeCounts: nodeCounts,
-		nodeLimit:  nodeLimit,
+		sources:   documents,
+		documents: make([]schemaTargetDocumentState, len(documents)),
+		queue:     make([]schemaTargetContext, 0, len(documents)),
+		limit:     limit,
+		nodeLimit: nodeLimit,
 	}
 }
 
@@ -141,7 +137,7 @@ func (c *schemaTargetContexts) checkAddLimits(sourceIndex int) error {
 	if len(c.queue) >= c.limit {
 		return xsderrors.New(xsderrors.CodeSchemaLimit, "schema target contexts exceed "+optionMaxSchemaTargetContexts, nil)
 	}
-	nodes := c.nodeCounts[sourceIndex]
+	nodes := c.sources[sourceIndex].doc.nodes
 	if nodes > c.nodeLimit-c.nodes {
 		return xsderrors.New(xsderrors.CodeSchemaLimit, "schema context nodes exceed "+optionMaxSchemaInstantiatedNodes, nil)
 	}
@@ -171,7 +167,7 @@ func (c *schemaTargetContexts) add(sourceIndex int, target sourceNamespace) erro
 		}
 	}
 	c.queue = append(c.queue, context)
-	c.nodes += c.nodeCounts[sourceIndex]
+	c.nodes += c.sources[sourceIndex].doc.nodes
 	return nil
 }
 
@@ -247,7 +243,7 @@ func (b *schemaTargetContextInputBuilder) addDocument(index int, doc *schemaDocu
 }
 
 func (b *schemaTargetContextInputBuilder) addReference(ref schemaReference) {
-	if !ref.hasLocation {
+	if !ref.admitted.SchemaLocation.Present {
 		return
 	}
 	loaded := b.graph.byKey[ref.target]
@@ -309,20 +305,18 @@ func (g *loadedSchemaGraph) applyTargetContexts(contexts schemaTargetContexts) e
 		}
 		document.target = state.primary
 		document.effectiveTargetNS = sourceNamespaceName(g.documents, state.primary)
-		document.adoptedTarget = document.declared == 0 && state.primary != 0
 	}
 	for _, context := range contexts.additional {
 		document := &g.documents[context.source]
 		// A chameleon target is a view over the immutable source document. The
-		// effective target and adopted flag belong to the view, so the source
-		// tree and its namespace contexts are shared without cloning nodes.
+		// effective target belongs to the view, so the source tree and its
+		// namespace contexts are shared without cloning nodes.
 		views = append(views, schemaSetDocument{
 			doc:               document.doc,
 			imports:           document.imports,
 			declared:          document.declared,
 			target:            context.target,
 			effectiveTargetNS: sourceNamespaceName(g.documents, context.target),
-			adoptedTarget:     document.declared == 0 && context.target != 0,
 		})
 	}
 	g.documents = append(g.documents, views...)

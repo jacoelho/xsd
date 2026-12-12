@@ -19,25 +19,13 @@ func BenchmarkBitsetMatch(b *testing.B) {
 				if pattern.mode != modeBitset {
 					b.Fatal("benchmark requires the general bitset NFA")
 				}
-				input := strings.Repeat(shape.unit, length/len(shape.unit)) + shape.suffix
-				raw := []byte(input)
-				b.Run("string", func(b *testing.B) {
+				input := []byte(strings.Repeat(shape.unit, length/len(shape.unit)) + shape.suffix)
+				b.Run("bytes", func(b *testing.B) {
 					var scratch Scratch
 					b.ReportAllocs()
 					b.SetBytes(int64(len(input)))
 					for b.Loop() {
-						matched, _, err := pattern.MatchString(input, unlimitedWork, &scratch)
-						if err != nil || !matched {
-							b.Fatalf("match = %v, %v", matched, err)
-						}
-					}
-				})
-				b.Run("bytes", func(b *testing.B) {
-					var scratch Scratch
-					b.ReportAllocs()
-					b.SetBytes(int64(len(raw)))
-					for b.Loop() {
-						matched, _, err := pattern.MatchBytes(raw, unlimitedWork, &scratch)
+						matched, _, err := pattern.Match(input, unlimitedWork, &scratch)
 						if err != nil || !matched {
 							b.Fatalf("match = %v, %v", matched, err)
 						}
@@ -53,25 +41,13 @@ func BenchmarkBitsetMatchUnicode(b *testing.B) {
 	if pattern.mode != modeBitset {
 		b.Fatal("benchmark requires the general bitset NFA")
 	}
-	input := strings.Repeat("éa", 512) + "b"
-	raw := []byte(input)
-	b.Run("string", func(b *testing.B) {
+	input := []byte(strings.Repeat("éa", 512) + "b")
+	b.Run("bytes", func(b *testing.B) {
 		var scratch Scratch
 		b.ReportAllocs()
 		b.SetBytes(int64(len(input)))
 		for b.Loop() {
-			matched, _, err := pattern.MatchString(input, unlimitedWork, &scratch)
-			if err != nil || !matched {
-				b.Fatalf("match = %v, %v", matched, err)
-			}
-		}
-	})
-	b.Run("bytes", func(b *testing.B) {
-		var scratch Scratch
-		b.ReportAllocs()
-		b.SetBytes(int64(len(raw)))
-		for b.Loop() {
-			matched, _, err := pattern.MatchBytes(raw, unlimitedWork, &scratch)
+			matched, _, err := pattern.Match(input, unlimitedWork, &scratch)
 			if err != nil || !matched {
 				b.Fatalf("match = %v, %v", matched, err)
 			}

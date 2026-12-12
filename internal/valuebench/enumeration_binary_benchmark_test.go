@@ -27,7 +27,7 @@ func BenchmarkAuditStringEnumerationValidation(b *testing.B) {
 					b.ReportAllocs()
 					b.SetBytes(int64(len(input)))
 					for b.Loop() {
-						_, err := program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, benchScratch)
+						_, err := program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, benchScratch)
 						if (err != nil) != wantFacet || (wantFacet && !rejectedBy(err, enumerationRejection)) {
 							b.Fatalf("ValidateBytes(%q) error = %v, want facet=%t", input, err, wantFacet)
 						}
@@ -59,9 +59,9 @@ func BenchmarkAuditBase64EnumerationValidation(b *testing.B) {
 							for b.Loop() {
 								var err error
 								if api == "bytes" {
-									_, err = program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, benchScratch)
+									_, err = program.ValidateBytes(id, raw, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, benchScratch)
 								} else {
-									_, err = program.Validate(id, input, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, benchScratch)
+									_, err = program.Validate(id, input, value.Resolver{}, 0, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, benchScratch)
 								}
 								if (err != nil) != wantFacet || (wantFacet && !rejectedBy(err, enumerationRejection)) {
 									b.Fatalf("validation(%q) error = %v, want facet=%t", input, err, wantFacet)
@@ -109,9 +109,9 @@ func BenchmarkAuditBase64NonEnumeration(b *testing.B) {
 						for b.Loop() {
 							var err error
 							if api == "bytes" {
-								_, err = program.ValidateBytes(id, raw, value.Resolver{}, needs.value, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, benchScratch)
+								_, err = program.ValidateBytes(id, raw, value.Resolver{}, needs.value, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, benchScratch)
 							} else {
-								_, err = program.Validate(id, input, value.Resolver{}, needs.value, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: testPatternTotal()}, benchScratch)
+								_, err = program.Validate(id, input, value.Resolver{}, needs.value, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, benchScratch)
 							}
 							if err != nil {
 								b.Fatal(err)

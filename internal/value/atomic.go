@@ -18,11 +18,11 @@ import "github.com/jacoelho/xsd/internal/lex"
 // list's QName and NOTATION items (listNamespaces). The list builder owns
 // both.
 //
-// The blank word is padding. evalAtomic clears a parsedValue for every atom,
-// each item of a list included, and on arm64 the clear of a size that is a
-// multiple of 16 bytes measured 6 to 9% slower for each list item than one 8
-// bytes over a multiple (BenchmarkProgramListRetention, at 568 to 616
-// bytes), so the size is held 8 bytes over one.
+// The size is held 8 bytes over a multiple of 16. evalAtomic clears a
+// parsedValue for every atom, each item of a list included, and on arm64 the
+// clear of a size that is a multiple of 16 bytes measured 6 to 9% slower for
+// each list item than one 8 bytes over a multiple
+// (BenchmarkProgramListRetention, at 568 to 616 bytes).
 type parsedValue struct {
 	canonical          string
 	identity           string
@@ -31,7 +31,6 @@ type parsedValue struct {
 	listKey            []byte
 	namespaces         *valueNamespace
 	atom               atomicValue
-	_                  uint64
 	canonicalTextBytes int
 	typeID             TypeID
 	count              uint32
@@ -93,7 +92,9 @@ func parseAtomic(out *parsedValue, t *typeDef, normalized string, resolver Resol
 	case primitiveDate, primitiveDateTime, primitiveTime, primitiveGYearMonth, primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth:
 		return parseTemporalAtomic(out, t.primitive, normalized, needs)
 	case primitiveHexBinary, primitiveBase64Binary:
-		return parseBinaryAtomic(&out.atom, t.primitive, normalized, needs)
+		v, err := parseBinaryValue(t.primitive, normalized, needs)
+		out.atom.lexical = v
+		return err
 	case primitiveQName, primitiveNotation:
 		return parseNameAtomic(&out.atom.expandedName, &out.atom.namespaceID, t.primitive, normalized, resolver)
 	default:
@@ -145,9 +146,9 @@ func parseTemporalAtomic(out *parsedValue, kind primitiveKind, normalized string
 		if err != nil {
 			return err
 		}
-		out.atom.temporal = v.temporal()
+		out.atom.temporal = v
 		if needs.has(primitiveNeedCanonical) {
-			out.canonical = v.canonicalText()
+			out.canonical = dateCanonicalText(v)
 		}
 		return nil
 	case primitiveDateTime:
@@ -155,13 +156,13 @@ func parseTemporalAtomic(out *parsedValue, kind primitiveKind, normalized string
 		if err != nil {
 			return err
 		}
-		out.atom.temporal = v.temporal()
+		out.atom.temporal = v
 		if needs.has(primitiveNeedCanonical) {
-			out.canonical = v.canonicalText()
+			out.canonical = dateTimeCanonicalText(v)
 		}
 		return nil
 	case primitiveTime:
-		v, err := parseTimeValue(normalized)
+		v, _, err := parseTimeOnDay(normalized)
 		out.atom.time = v
 		return err
 	case primitiveGYearMonth, primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth:
@@ -171,12 +172,6 @@ func parseTemporalAtomic(out *parsedValue, kind primitiveKind, normalized string
 	default:
 		return ErrMetadata
 	}
-}
-
-func parseBinaryAtomic(out *atomicValue, kind primitiveKind, normalized string, needs primitiveValueNeed) error {
-	v, err := parseBinaryValue(kind, normalized, needs)
-	out.lexical = v
-	return err
 }
 
 // parseNameAtomic resolves one expanded name before the NOTATION declaration
@@ -191,6 +186,9 @@ func parseNameAtomic(out *atomName, namespaceID *uint32, kind primitiveKind, nor
 	name, err := resolveAtomicName(normalized, resolver)
 	if err != nil {
 		return err
+	}
+	if name.Namespace != "" && name.NamespaceID == 0 {
+		return ErrMetadata
 	}
 	if notation && (resolver.Notation == nil || !resolver.Notation(name)) {
 		return errUndeclaredNotation
@@ -245,7 +243,7 @@ func atomicCanonical(builtin builtinKind, atom *atomicValue, source string) stri
 	case primitiveTime:
 		return atom.time.canonicalText()
 	case primitiveGYearMonth, primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth:
-		return atom.g.canonicalText()
+		return atom.g.canonicalText(atom.kind)
 	case primitiveQName, primitiveNotation:
 		return atom.expandedName.Local
 	case primitiveDate, primitiveDateTime, primitiveFloat, primitiveDouble:

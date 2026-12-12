@@ -384,7 +384,7 @@ func requiredAttributeError(rt *schema.Schema, ctx startContext, set *schema.Att
 	if seen.has(int(slot)) {
 		return nil
 	}
-	name, err := rt.DiagnosticName(set.UseAt(slot).Name())
+	name, err := rt.DiagnosticName(set.NameAt(slot))
 	if err != nil {
 		return err
 	}
@@ -408,16 +408,11 @@ func (s *session) validateDefaultAttribute(ctx startContext, set *schema.Attribu
 	if seen.has(int(slot)) {
 		return nil
 	}
-	use, vc := set.AbsentValueAt(slot)
-	return s.applyDefaultAttributeValue(ctx, use, vc.Value())
-}
-
-func (s *session) applyDefaultAttributeValue(ctx startContext, use schema.AttributeUseRead, v value.Value) error {
-	target, err := s.doc.identity.prepareDeclaredAttributeValue(use.Name(), s.doc.depth())
+	target, err := s.doc.identity.prepareDeclaredAttributeValue(set.NameAt(slot), s.doc.depth())
 	if err != nil {
 		return err
 	}
-	return s.doc.identity.assessValue(ctx, target, v, nil)
+	return s.doc.identity.assessValue(ctx, target, set.AbsentValueAt(slot), nil)
 }
 
 func (s *session) captureXSIAttributeIdentity(evaluation *xsiEvaluation, lexical string) error {

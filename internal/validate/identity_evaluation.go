@@ -431,7 +431,7 @@ func (e *identityEvaluation) commitIdentityFields(ctx startContext, pendingIDs, 
 		e.ids[canonical] = path
 	}
 	for _, canonical := range pendingRefs {
-		e.idrefs = append(e.idrefs, identityRef{
+		e.idrefs.add(identityRef{
 			value: canonical,
 			path:  path,
 			line:  ctx.line,
@@ -586,17 +586,12 @@ func (e *identityEvaluation) finishSelections(
 	dst := e.selections[:start]
 	for i := start; i < len(e.selections); i++ {
 		sel := e.selections[i]
-		result, err := e.finishSelectionCandidate(ctx, sel, depth, ownership, report)
-		if result.keep {
-			dst = append(dst, sel)
-		}
+		keep, err := e.finishSelectionCandidate(ctx, sel, depth, ownership, report)
 		if err != nil {
-			remainder := i
-			if result.consumed {
-				remainder++
-			}
-			e.keepSelections(orig, append(dst, orig[remainder:]...), start)
 			return err
+		}
+		if keep {
+			dst = append(dst, sel)
 		}
 	}
 	e.keepSelections(orig, dst, start)
@@ -624,32 +619,25 @@ func (e *identityEvaluation) keepSelections(orig, kept []identitySelection, unli
 	e.truncateFieldValues()
 }
 
-type identitySelectionFinishResult struct {
-	keep     bool
-	consumed bool
-}
-
-func (e *identityEvaluation) finishSelectionCandidate(ctx startContext, sel identitySelection, depth int, ownership identitySelectionOwnership, report func(error) error) (identitySelectionFinishResult, error) {
+func (e *identityEvaluation) finishSelectionCandidate(ctx startContext, sel identitySelection, depth int, ownership identitySelectionOwnership, report func(error) error) (keep bool, err error) {
 	if sel.depth != depth {
-		return identitySelectionFinishResult{}, xsderrors.InternalInvariant("pending identity selection is deeper than the ending element", nil)
+		return false, xsderrors.InternalInvariant("pending identity selection is deeper than the ending element", nil)
 	}
 	ownedHere, err := e.selectionOwnedAtDepth(sel, depth)
 	if err != nil {
-		return identitySelectionFinishResult{}, err
+		return false, err
 	}
 	if ownedHere != (ownership == identitySelectionsOwnedByCurrentScope) {
-		return identitySelectionFinishResult{keep: true, consumed: true}, nil
+		return true, nil
 	}
 	program := e.dispatch.Program(sel.constraint)
 	if err := e.finishSelectionWithConstraint(ctx, e.rt, program.Kind(), program.Refer(), sel, e.limits); err != nil {
-		return identitySelectionFinishResult{consumed: true}, e.finishSelectionError(sel, err, report)
+		return false, e.finishSelectionError(sel, err, report)
 	}
-	clear(e.selectionFields(sel))
-	return identitySelectionFinishResult{consumed: true}, nil
+	return false, nil
 }
 
 func (e *identityEvaluation) finishSelectionError(sel identitySelection, err error, report func(error) error) error {
-	clear(e.selectionFields(sel))
 	if xsderrors.IsConclusiveValidation(err) {
 		if invalidateErr := e.invalidateSelectionScope(sel); invalidateErr != nil {
 			return invalidateErr
@@ -676,11 +664,11 @@ func (e *identityEvaluation) reset() {
 	activities, activityByConstraint := e.recycleActivities()
 	e.identityDocument = identityDocument{
 		identityState:        e.recycled(),
-		path:                 resetRetainedReferences(e.path),
+		path:                 resetRetained(e.path, maxRetainedSliceCap),
 		fieldMatchMarks:      e.fieldMatchMarks,
 		activities:           activities,
 		activityByConstraint: activityByConstraint,
-		selectorHits:         resetRetainedValues(e.selectorHits, maxRetainedSliceCap),
+		selectorHits:         resetRetained(e.selectorHits, maxRetainedSliceCap),
 	}
 	e.generation++
 }
@@ -690,7 +678,7 @@ func (e *identityEvaluation) discard() {
 	e.identityDocument = identityDocument{
 		activities:           activities,
 		activityByConstraint: activityByConstraint,
-		selectorHits:         resetRetainedValues(e.selectorHits, maxRetainedSliceCap),
+		selectorHits:         resetRetained(e.selectorHits, maxRetainedSliceCap),
 	}
 	e.generation++
 }

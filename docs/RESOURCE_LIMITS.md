@@ -29,7 +29,7 @@ func compileWithLimits(schema []byte) (*xsd.Engine, error) {
 | `MaxSchemaTokenBytes` | `4 MiB` | Max bytes the schema XML reader holds for one token (names, attribute values, text payload, construction scratch), measured lexically. The reader holds no comment text and, of a processing instruction, only its target name, so their length counts against `MaxSchemaSourceBytes` and not against this limit. It also bounds the attribute records of one start tag, at 176 bytes each: an element with more than 16 attributes and more than `MaxSchemaTokenBytes`/176 exceeds this limit, so a value below 45,056 bytes admits fewer attributes than the default `MaxSchemaAttributes`. It also scales literal evaluation work. |
 | `MaxSchemaSourceBytes` | `64 MiB` | Max bytes read from each schema source. |
 | `MaxSchemaSources` | `1024` | Max explicit source descriptors, and, separately, max distinct schema documents loaded (explicit and resolver-loaded together). An unavailable include/import target loads nothing and is not counted; the document that exceeds the count is opened and closed without being read. |
-| `MaxSchemaTotalBytes` | `256 MiB` | Max aggregate bytes of schema sources presented to compilation. Each document is charged when first loaded. A source that presents a loaded document again is charged again unless it is proven to be the content already charged: a file source is read once, and an in-memory source is not charged again when it is the `SchemaSource` value already loaded for the document, or a copy of that value. An opener source is reopened and charged on every reach, and so is an in-memory source built by a separate `xsd.Bytes` call, which a resolver that builds its result per call makes once per reference. |
+| `MaxSchemaTotalBytes` | `256 MiB` | Max aggregate bytes of schema sources presented to compilation. Each document is charged when first loaded. A file source is read once. Each distinct `xsd.Bytes` result is charged once regardless of presentation order or resolver context. Copies of one result share its charge, but each separate `xsd.Bytes` call is charged, so a resolver that calls it for every reference pays for every call. An opener source is reopened and charged on every reach. |
 | `MaxSchemaReferences` | `16_384` | Max include/import references processed across the schema set. It also scales the reference text budget described below. |
 | `MaxSchemaDependencySteps` | `1_000_000` | Max aggregate schema-graph expansion, target-context propagation, and component-dependency resolution work. Each particle appended to a content model, each attribute use and wildcard namespace admitted to a compiled set, each model record, each row, edge, `xs:all` term and name-index entry of a compiled content-model table, and each namespace that an attribute-wildcard intersection, union or restriction check looks up or merges costs one step; a compiled content model's record costs two. Comparing the fixed values of two attribute uses, where a restriction restates a use of its base or a use references a fixed declaration, costs one step for each 4 KiB of the shorter value's identity text, the measure of `MaxIdentityTupleBytes`, so a value under 4 KiB costs nothing; a use that restates the declaration its base references compares that value with itself and costs nothing whatever its length. Each time the compiler looks a namespace name up, to intern the name of a declaration, of a reference, of an identity XPath name test, of a wildcard namespace or of a namespace that a default, fixed or enumeration value names, or to check that the namespace of a reference is imported, costs one step for each 4 KiB of the namespace name, so a name under 4 KiB costs nothing: 20,000 references into a namespace with a 1 MiB name exceed the default. The walk that detaches the components no instance element reaches costs nothing: it reads each content model, attribute-use set and simple type at most once, and compilation already charged their particles under `MaxContentModelAnalysisSteps`, their uses under this limit and their base, list item and union members, so a group or attribute group that many types share is read once. The compiled tables are bounded per step below. A derived type's content model holds its base particle as one particle rather than a copy of the base particles. A derived type that declares no attribute, attribute group or attribute wildcard takes its base's attribute-use set and is charged nothing for it; a restriction of a base type with an attribute wildcard is the exception, because it does not inherit the wildcard. Any other derived type holds its own copy of the set and is charged for every use it inherits: a base type with 300 attributes extended by 4,000 types that each declare one attribute needs about 1.2 million steps and exceeds the default, and 4,000 extensions that declare none compile. An inherited use shares the value constraint of the use it copies, and nothing reads the text of a default or fixed value again for the copy, so the step is the whole cost of an inherited use whatever the length of its value or of its namespace name. An extension whose effective content is not empty (Structures §3.4.2) compiles its own content model under `MaxContentModelAnalysisSteps`, so a base type with 300 optional elements extended by 2,000 types that each add one element exceeds that limit instead, as do 2,000 that each add an empty `xs:choice`. An extension whose effective content is empty, such as one with no model group or an empty `xs:sequence` and not effectively mixed, reuses its base's content model, and 2,000 of them compile at the defaults. A union whose member type is a restriction of a union, with no facet on the way, takes the members of that union and costs one step for each restriction between the two. |
 | `MaxSchemaTargetContexts` | `4_096` | Max distinct source/effective-target-namespace contexts, including primary and chameleon-derived contexts. |
@@ -428,12 +428,11 @@ canonical text, charged once more, and any other key is an encoding of the
 value of about the size of its canonical text. The text and the key of a
 literal name the namespace of a QName or NOTATION by a number, so a schema
 holds each distinct namespace name of its enumeration literals once. That name
-is charged 64 bytes and its length, once. A bound is charged its
-compiled record, 464 bytes on 64-bit platforms, and twice its text. A pattern
-facet is charged what the type that declares it holds, 32 bytes for its group
-of alternatives and 8 bytes for each pattern on 64-bit platforms; the compiled
-pattern's own bytes are charged to `MaxSchemaPatternRetainedBytes`, once for
-each distinct pattern text. A
+is charged 64 bytes and its length, once. A bound is charged 464 bytes
+and twice its text. A pattern facet is charged what the type that declares it
+holds, 32 bytes for its group of alternatives and 8 bytes for each pattern on
+64-bit platforms; the compiled pattern's own bytes are charged to
+`MaxSchemaPatternRetainedBytes`, once for each distinct pattern text. A
 compiled schema keeps the key and the canonical text of an enumeration
 literal and an index entry when its type declares eight or more. While a list
 literal is admitted it allocates its canonical text, a canonical string for
@@ -845,10 +844,13 @@ later documents do not allocate it again. The fixed state bound caps it at
 about 11 MB for one session, whatever the number of patterns: the storage is
 shared and sized by the largest pattern matched. Measured,
 `(a|b)*a(a|b){33000}` (99,007 states) keeps 1.5 MB and `(a|b){1,20000}`
-(80,000 states) 0.3 MB. Table and literal patterns need none. A run-length
-pattern needs storage sized by the value, 6 bytes per character and none for a
-value of up to 128 bytes; a session releases it at the end of a document when
-it was sized for more than 4,096 characters. Schema compilation keeps the same
+(80,000 states) 0.3 MB. Table and literal patterns and a run-length pattern
+with one atom need no scratch. A run-length pattern with several atoms uses
+stack storage for up to 128 input bytes. For larger inputs it keeps a rune
+buffer (4 bytes per character) and, for variable counts, two rows (2 bytes
+per character plus 2 bytes). Growing the buffers can allocate extra capacity.
+A session releases each buffer above its 4,096-character capacity limit when
+the document ends. Schema compilation keeps the same
 storage for the literals it evaluates and releases it when compilation ends.
 
 Exhaustion reports `validation.limit` naming `MaxInstancePatternWork` (or

@@ -128,7 +128,7 @@ func TestInvalidSchemaInstancesAreAccountedAsBlocked(t *testing.T) {
 		ExpectedSource: corpus.SourceProject,
 		Schema: &corpus.Schema{
 			Expected:  corpus.ExpectedInvalid,
-			Documents: []corpus.Document{{File: "schema.xsd"}},
+			Documents: []corpus.File{{File: "schema.xsd"}},
 		},
 		Instances: []corpus.Instance{
 			{TestName: "first", Expected: corpus.ExpectedValid},
@@ -216,7 +216,7 @@ func runCase(t *testing.T, dir string, unsupported unsupportedAllowlist, tc corp
 
 func validateInstance(t *testing.T, dir string, engine *xsd.Engine, unsupported unsupportedAllowlist, tc corpus.Case, inst corpus.Instance) {
 	t.Helper()
-	f, err := os.Open(harnessFile(dir, inst.File))
+	f, err := os.Open(filepath.Join(dir, inst.File)) //nolint:gosec // The corpus manifest names instance files below the fixture root.
 	if err != nil {
 		t.Fatalf("Open() error = %v", err)
 	}
@@ -493,7 +493,7 @@ func schemaSources(dir string, tc corpus.Case) []xsd.SchemaSource {
 	files := schemaDocumentFiles(tc)
 	sources := make([]xsd.SchemaSource, 0, len(files))
 	for _, file := range files {
-		sources = append(sources, xsd.File(harnessFile(dir, file)))
+		sources = append(sources, xsd.File(filepath.Join(dir, file)))
 	}
 	return sources
 }
@@ -507,8 +507,4 @@ func schemaDocumentFiles(tc corpus.Case) []string {
 		files[i] = doc.File
 	}
 	return files
-}
-
-func harnessFile(dir, name string) string {
-	return filepath.Join(dir, name)
 }

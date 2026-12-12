@@ -28,18 +28,18 @@ func TestNormalizeOptionsCopiesLimits(t *testing.T) {
 		t.Fatalf("normalizeOptions() error = %v", err)
 	}
 	want := validationLimits{
-		Errors:                   1,
-		IdentityScopes:           2,
-		IdentityEntries:          3,
-		IdentityTupleBytes:       4,
-		InstanceDepth:            7,
-		InstanceAttributes:       8,
-		InstanceTextBytes:        9,
-		InstanceTokenBytes:       10,
-		InstanceBytes:            11,
-		InstanceValueWork:        12,
-		InstancePatternWork:      13,
-		InstanceTotalPatternWork: 14,
+		MaxErrors:                   1,
+		MaxIdentityScopes:           2,
+		MaxIdentityEntries:          3,
+		MaxIdentityTupleBytes:       4,
+		MaxInstanceDepth:            7,
+		MaxInstanceAttributes:       8,
+		MaxInstanceTextBytes:        9,
+		MaxInstanceTokenBytes:       10,
+		MaxInstanceBytes:            11,
+		MaxInstanceValueWork:        12,
+		MaxInstancePatternWork:      13,
+		MaxInstanceTotalPatternWork: 14,
 	}
 	if limits != want {
 		t.Fatalf("limits = %+v, want %+v", limits, want)
@@ -52,8 +52,8 @@ func TestNormalizeOptionsCapsIdentityEntriesAt32BitIndexes(t *testing.T) {
 		if err != nil {
 			t.Fatalf("normalizeOptions(MaxIdentityEntries: %d) error = %v", entries, err)
 		}
-		if want := min(entries, math.MaxInt32); limits.IdentityEntries != want {
-			t.Fatalf("normalizeOptions(MaxIdentityEntries: %d).IdentityEntries = %d, want %d", entries, limits.IdentityEntries, want)
+		if want := min(entries, math.MaxInt32); limits.MaxIdentityEntries != want {
+			t.Fatalf("normalizeOptions(MaxIdentityEntries: %d).MaxIdentityEntries = %d, want %d", entries, limits.MaxIdentityEntries, want)
 		}
 	}
 }
@@ -64,8 +64,8 @@ func TestNormalizeOptionsAcceptsUnsignedValueWorkAboveMaxInt64(t *testing.T) {
 	if err != nil {
 		t.Fatalf("normalizeOptions() error = %v", err)
 	}
-	if limits.InstanceValueWork != configured {
-		t.Fatalf("InstanceValueWork = %d, want %d", limits.InstanceValueWork, configured)
+	if limits.MaxInstanceValueWork != configured {
+		t.Fatalf("MaxInstanceValueWork = %d, want %d", limits.MaxInstanceValueWork, configured)
 	}
 }
 

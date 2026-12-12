@@ -953,10 +953,10 @@ func TestPublishedAttributeSlotsFollowCanonicalUses(t *testing.T) {
 	uses[3].ValueConstraint.Lexical = "poison"
 	uses[3].ValueConstraint = nil
 	checkSlots(t)
-	if _, constraint := read.AbsentValueAt(2); constraint.ApplicationText() != "" {
-		t.Fatalf("empty default = %+v", constraint)
+	if empty := read.AbsentValueAt(2); empty.CanonicalText() != "" {
+		t.Fatalf("empty default = %+v", empty)
 	}
-	declared, _, ok := read.LookupDeclaredUse(read.UseAt(3).Name())
+	declared, _, ok := read.LookupDeclaredUse(read.NameAt(3))
 	if !ok {
 		t.Fatal("fixed use is not declared")
 	}
@@ -1461,8 +1461,8 @@ func TestPublishedElementValueConstraints(t *testing.T) {
 				var typeStart, wantTypeStart schema.TypeStart
 				published.TypeStart(test.owner, id, &wantTypeStart)
 				start := published.ElementStart(id, &typeStart)
-				if start.Block != test.block || start.Abstract != test.abstract || start.Nillable != test.nillable || start.HasFixedValue() != test.fixed {
-					t.Fatalf("ElementStart(%d) = %+v; want block %v, abstract %v, nillable %v, fixed %v", id, start, test.block, test.abstract, test.nillable, test.fixed)
+				if start.Block != test.block || start.Abstract != test.abstract || start.Nillable != test.nillable {
+					t.Fatalf("ElementStart(%d) = %+v; want block %v, abstract %v, nillable %v", id, start, test.block, test.abstract, test.nillable)
 				}
 				constraint, constrained := typeStart.Frame.TextContent.ValueConstraint()
 				if constrained != (test.fixed || test.def) || constraint.Fixed() != test.fixed {

@@ -31950,6 +31950,82 @@
           "role": "instance"
         }
       ]
+    },
+    {
+      "id": "project/identity/forward-references-in-sibling-scopes",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/identity/forward-references-in-sibling-scopes/schema.xsd",
+        "description": "A forward IDREF can reach any ID in the document. The same value used as a keyref must resolve within its own group, including when a sibling holds the ID.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-id"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/identity/forward-references-in-sibling-scopes/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+          "clause": "cvc-identity-constraint clause 4.3 and cvc-id clause 1 in XML Schema Part 1"
+        }
+      },
+      "instances": [
+        {
+          "testName": "local",
+          "file": "corpus/project/identity/forward-references-in-sibling-scopes/local.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.3 and cvc-id clause 1 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "later-sibling",
+          "file": "corpus/project/identity/forward-references-in-sibling-scopes/later-sibling.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.3 and cvc-id clause 1 in XML Schema Part 1"
+          }
+        },
+        {
+          "testName": "earlier-sibling",
+          "file": "corpus/project/identity/forward-references-in-sibling-scopes/earlier-sibling.xml",
+          "expected": "invalid",
+          "errorCode": "validation.identity",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-identity-constraint",
+            "clause": "cvc-identity-constraint clause 4.3 and cvc-id clause 1 in XML Schema Part 1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/identity/forward-references-in-sibling-scopes/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/identity/forward-references-in-sibling-scopes/local.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/forward-references-in-sibling-scopes/later-sibling.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/identity/forward-references-in-sibling-scopes/earlier-sibling.xml",
+          "role": "instance"
+        }
+      ]
     }
   ]
 }

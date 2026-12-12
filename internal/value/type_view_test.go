@@ -1,30 +1,20 @@
 package value_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/value"
 )
 
-func TestConstructorUsesAvailabilityAndLifetime(t *testing.T) {
+func TestTypeViewListItemAndMembersAvailabilityAndLifetime(t *testing.T) {
 	t.Parallel()
-	assertUses := func(view value.ConstructorUses, want ...value.TypeID) {
+	assertUses := func(view value.TypeView, item value.TypeID, members ...value.TypeID) {
 		t.Helper()
-		if view.Len() != len(want) {
-			t.Fatalf("Len() = %d; want %d", view.Len(), len(want))
-		}
-		for i, id := range want {
-			if got, ok := view.At(i); !ok || got != id {
-				t.Fatalf("At(%d) = %d, %t; want %d, true", i, got, ok, id)
-			}
-		}
-		for _, i := range []int{-1, len(want)} {
-			if _, ok := view.At(i); ok {
-				t.Fatalf("At(%d) accepted an out-of-bounds index", i)
-			}
+		if view.ListItem != item || !slices.Equal(view.Members, members) {
+			t.Fatalf("list item, members = %d, %v; want %d, %v", view.ListItem, view.Members, item, members)
 		}
 	}
-	assertUses(value.ConstructorUses{})
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	anySimple := value.AnySimpleTypeID
 	boolean := value.BuiltinBoolean
@@ -32,28 +22,17 @@ func TestConstructorUsesAvailabilityAndLifetime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, test := range []struct {
-		builder *value.Builder
-		id      value.TypeID
-	}{
-		{new(value.Builder), anySimple},
-		{builder, value.NoType}, {builder, reserved}, {builder, reserved + 1},
-	} {
-		if view, ok := test.builder.ConstructorUses(test.id); ok || view.Len() != 0 {
-			t.Fatalf("unavailable ConstructorUses(%d) = %#v, %t", test.id, view, ok)
-		}
-	}
-	atomic, ok := builder.ConstructorUses(anySimple)
+	atomic, ok := builder.TypeView(anySimple)
 	if !ok {
 		t.Fatal("built-in atomic definition unavailable")
 	}
-	assertUses(atomic)
-	if err := value.CompleteText(builder, reserved, value.TypeText{
+	assertUses(atomic, value.NoType)
+	if err = value.CompleteText(builder, reserved, value.TypeText{
 		Base: value.NoType, ListItem: anySimple,
 	}); err != nil {
 		t.Fatal(err)
 	}
-	list, ok := builder.ConstructorUses(reserved)
+	list, ok := builder.TypeView(reserved)
 	if !ok {
 		t.Fatal("completed list unavailable")
 	}
@@ -62,12 +41,12 @@ func TestConstructorUsesAvailabilityAndLifetime(t *testing.T) {
 	unionID := completeConstructorType(t, builder, value.TypeText{
 		Base: value.NoType, ListItem: value.NoType, Union: members,
 	})
-	union, ok := builder.ConstructorUses(unionID)
+	union, ok := builder.TypeView(unionID)
 	if !ok {
 		t.Fatal("completed union unavailable")
 	}
 	members[0] = anySimple
-	assertUses(union, boolean, anySimple, boolean)
+	assertUses(union, value.NoType, boolean, anySimple, boolean)
 	for range 256 {
 		completeConstructorType(t, builder, atomicFacetType(value.BuiltinString, value.FacetText{}))
 	}
@@ -75,10 +54,10 @@ func TestConstructorUsesAvailabilityAndLifetime(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertUses(list, anySimple)
-	assertUses(union, boolean, anySimple, boolean)
+	assertUses(union, value.NoType, boolean, anySimple, boolean)
 	for _, id := range []value.TypeID{anySimple, reserved, unionID} {
-		if _, ok := builder.ConstructorUses(id); ok {
-			t.Fatalf("sealed builder exposed ConstructorUses(%d)", id)
+		if _, ok := builder.TypeView(id); ok {
+			t.Fatalf("sealed builder exposed TypeView(%d)", id)
 		}
 	}
 }

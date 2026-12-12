@@ -49,7 +49,7 @@ func TestBytesCopiesInput(t *testing.T) {
 	}
 }
 
-func TestSharesContentHoldsOnlyForCopiesOfOneInMemorySource(t *testing.T) {
+func TestContentIdentityIsSharedOnlyByCopiesOfOneInMemorySource(t *testing.T) {
 	t.Parallel()
 
 	data := []byte("<schema/>")
@@ -68,11 +68,10 @@ func TestSharesContentHoldsOnlyForCopiesOfOneInMemorySource(t *testing.T) {
 		{"a file", File("schema.xsd"), false},
 		{"the zero source", Source{}, false},
 	} {
-		if got := built.SharesContent(test.other); got != test.want {
-			t.Errorf("%s: SharesContent = %v, want %v", test.name, got, test.want)
-		}
-		if got := test.other.SharesContent(built); got != test.want {
-			t.Errorf("%s, reversed: SharesContent = %v, want %v", test.name, got, test.want)
+		builtID, builtOK := built.ContentIdentity()
+		otherID, otherOK := test.other.ContentIdentity()
+		if got := builtOK && otherOK && builtID == otherID; got != test.want {
+			t.Errorf("%s: equal content identities = %v, want %v", test.name, got, test.want)
 		}
 	}
 }
@@ -81,7 +80,7 @@ func TestFileNilResolverPreservesBuiltInResolutionContext(t *testing.T) {
 	t.Parallel()
 
 	file := File("schema.xsd")
-	if got := file.WithResolver(nil); !file.SameResolutionContext(got) {
+	if got := file.WithResolver(nil); file.ResolutionContext() != got.ResolutionContext() {
 		t.Fatal("File.WithResolver(nil) split the built-in file resolution context")
 	}
 }
@@ -109,7 +108,7 @@ func TestFileSourceIsNamedByItsKey(t *testing.T) {
 	}
 }
 
-func TestSameResolutionContextRequiresSameResolverAndBackends(t *testing.T) {
+func TestResolutionContextRequiresSameResolverAndBackends(t *testing.T) {
 	t.Parallel()
 	resolver := Resolver(func(_, location string) (Source, error) {
 		return Bytes(location, nil), nil
@@ -138,8 +137,8 @@ func TestSameResolutionContextRequiresSameResolverAndBackends(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			if got := tt.left.SameResolutionContext(tt.right); got != tt.want {
-				t.Fatalf("SameResolutionContext() = %v, want %v", got, tt.want)
+			if got := tt.left.ResolutionContext() == tt.right.ResolutionContext(); got != tt.want {
+				t.Fatalf("equal resolution contexts = %v, want %v", got, tt.want)
 			}
 		})
 	}

@@ -283,8 +283,8 @@ func TestBuilderUnionHasFacetsRequiresCompletionAndIncludesInheritance(t *testin
 			if err != nil {
 				t.Fatal(err)
 			}
-			if constrained, available := builder.UnionHasFacets(id); available || constrained {
-				t.Fatalf("reserved union facets = %v, %v, want false, false", constrained, available)
+			if view, available := builder.TypeView(id); available || view.UnionHasFacets {
+				t.Fatalf("reserved union facets = %v, %v, want false, false", view.UnionHasFacets, available)
 			}
 			spec := TypeText{Base: base, ListItem: NoType, Facets: test.facets}
 			if base == NoType {
@@ -293,8 +293,8 @@ func TestBuilderUnionHasFacetsRequiresCompletionAndIncludesInheritance(t *testin
 			if err := CompleteText(builder, id, spec); err != nil {
 				t.Fatal(err)
 			}
-			if constrained, available := builder.UnionHasFacets(id); !available || constrained != test.want {
-				t.Fatalf("completed union facets = %v, %v, want %v, true", constrained, available, test.want)
+			if view, available := builder.TypeView(id); !available || view.UnionHasFacets != test.want {
+				t.Fatalf("completed union facets = %v, %v, want %v, true", view.UnionHasFacets, available, test.want)
 			}
 			base = id
 		})

@@ -48,9 +48,9 @@ func initializeSession(s *session, rt *schema.Schema, limits validationLimits) {
 func (s *session) setLimits(limits validationLimits) {
 	s.limits = limits
 	s.doc.identity.limits = identityLimits{
-		entries:    limits.IdentityEntries,
-		tupleBytes: limits.IdentityTupleBytes,
-		scopes:     limits.IdentityScopes,
+		entries:    limits.MaxIdentityEntries,
+		tupleBytes: limits.MaxIdentityTupleBytes,
+		scopes:     limits.MaxIdentityScopes,
 	}
 }
 
@@ -138,7 +138,7 @@ func (s *session) validate(r io.Reader) error {
 	defer s.reader.Detach()
 	// Every entry starts a fresh document account, including after a document
 	// that failed mid-stream.
-	s.patternTotal.Reset(s.limits.InstanceTotalPatternWork)
+	s.patternTotal.Reset(s.limits.MaxInstanceTotalPatternWork)
 	if err := resetInstanceReader(&s.reader, r, &s.doc.xmlDocument, s.limits); err != nil {
 		return err
 	}
@@ -230,32 +230,21 @@ func (s *session) reset() {
 	xmlDocument.reset()
 	s.doc = documentState{
 		xmlDocument: xmlDocument,
-		errors:      resetRetainedReferences(s.doc.errors),
-		text:        resetRetainedBytes(s.doc.text),
-		allBits:     resetRetainedValues(s.doc.allBits, maxRetainedSliceCap),
+		errors:      resetRetained(s.doc.errors, maxRetainedSliceCap),
+		text:        resetRetained(s.doc.text, maxRetainedBufferCap),
+		allBits:     resetRetained(s.doc.allBits, maxRetainedSliceCap),
 		identity:    identity,
 	}
 }
 
-func resetRetainedReferences[T any](s []T) []T {
-	if cap(s) > maxRetainedSliceCap {
+// resetRetained empties s for the next document, and drops storage larger
+// than maxCap. It clears the elements so that no reference outlives the
+// document that stored it.
+func resetRetained[T any](s []T, maxCap int) []T {
+	if cap(s) > maxCap {
 		return nil
 	}
 	clear(s)
-	return s[:0]
-}
-
-func resetRetainedValues[T any](s []T, maxRetainedCap int) []T {
-	if cap(s) > maxRetainedCap {
-		return nil
-	}
-	return s[:0]
-}
-
-func resetRetainedBytes(s []byte) []byte {
-	if cap(s) > maxRetainedBufferCap {
-		return nil
-	}
 	return s[:0]
 }
 
@@ -276,11 +265,11 @@ func (s *session) recover(err error) error {
 	if !xsderrors.IsConclusiveValidation(err) {
 		return err
 	}
-	if len(s.doc.errors) >= s.limits.Errors {
+	if len(s.doc.errors) >= s.limits.MaxErrors {
 		return xsderrors.InternalInvariant("diagnostic recorded after the error limit stopped semantic assessment", err)
 	}
 	s.doc.errors = append(s.doc.errors, err)
-	if len(s.doc.errors) >= s.limits.Errors {
+	if len(s.doc.errors) >= s.limits.MaxErrors {
 		s.doc.syntaxOnly = true
 		return errSemanticStop
 	}

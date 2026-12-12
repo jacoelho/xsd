@@ -298,11 +298,8 @@ func TestIdentityReadAccessors(t *testing.T) {
 	dispatch := newIdentityDispatchRead(identities)
 	read := dispatch.Program(0)
 
-	if len(read.selectors) != 2 {
-		t.Fatalf("selector count = %d, want %d", len(read.selectors), 2)
-	}
-	if !read.selectors[1].selectsSelf() {
-		t.Fatal("zero-step selector does not report Self()")
+	if !read.SelectsSelf() {
+		t.Fatal("constraint with a zero-step selector does not report SelectsSelf()")
 	}
 	if identitySelectorPathProgramRead(identityPath{Descendant: true}).selectsSelf() {
 		t.Fatal("descendant zero-step selector reports Self()")

@@ -23,7 +23,7 @@ type identityLimits struct {
 // key/unique/keyref data.
 type identityState struct {
 	ids          map[string]retainedPath
-	idrefs       []identityRef
+	idrefs       identityReferences[identityRef]
 	idleRefs     []identityTupleRef
 	idleTable    map[string]identityTableEntry
 	fieldStaging identityFieldStaging
@@ -49,7 +49,7 @@ func (s *identityFieldStaging) reset() {
 	} else {
 		clear(s.ids)
 	}
-	s.values = resetRetainedReferences(s.values)
+	s.values = resetRetained(s.values, maxRetainedSliceCap)
 }
 
 type identityRef struct {
@@ -62,7 +62,7 @@ type identityRef struct {
 type identityScope struct {
 	tables      map[schema.IdentityConstraintID]map[string]identityTableEntry
 	constraints schema.IdentityConstraintIDs
-	refs        []identityTupleRef
+	refs        identityReferences[identityTupleRef]
 	depth       int
 	// Implicit table frames inherit this prefix count without consuming a
 	// declared-scope allowance. Truncation restores it on pop.
@@ -176,7 +176,7 @@ type identityFieldMatch struct {
 // literal keep bounded capacity; every other field is zero.
 func (s *identityState) recycled() identityState {
 	for _, scope := range s.scopes {
-		s.retainScopeRefs(scope.refs)
+		s.retainScopeRefs(scope.refs.tail)
 		if scope.holdsOneUnmergedTable() {
 			for _, table := range scope.tables {
 				s.retainTable(table)
@@ -192,14 +192,14 @@ func (s *identityState) recycled() identityState {
 	}
 	return identityState{
 		ids:          ids,
-		idrefs:       resetRetainedReferences(s.idrefs),
+		idrefs:       identityReferences[identityRef]{tail: resetRetained(s.idrefs.tail, maxRetainedSliceCap)},
 		idleRefs:     s.idleRefs,
 		idleTable:    s.idleTable,
 		fieldStaging: s.fieldStaging,
-		scopes:       resetRetainedReferences(s.scopes),
-		selections:   resetRetainedReferences(s.selections),
-		fieldValues:  resetRetainedReferences(s.fieldValues),
-		matches:      resetRetainedValues(s.matches, maxRetainedSliceCap),
+		scopes:       resetRetained(s.scopes, maxRetainedSliceCap),
+		selections:   resetRetained(s.selections, maxRetainedSliceCap),
+		fieldValues:  resetRetained(s.fieldValues, maxRetainedSliceCap),
+		matches:      resetRetained(s.matches, maxRetainedSliceCap),
 	}
 }
 
@@ -219,10 +219,10 @@ func (s *identityState) releaseEntries(count int) {
 
 // checkIDRefs reports unresolved IDREFs through report.
 func (s *identityState) checkIDRefs(paths pathSource, report func(error) error) error {
-	if len(s.idrefs) == 0 {
+	if s.idrefs.count() == 0 {
 		return nil
 	}
-	for _, ref := range s.idrefs {
+	for ref := range s.idrefs.all {
 		if _, ok := s.ids[ref.value]; ok {
 			continue
 		}
@@ -630,14 +630,14 @@ func (s *identityState) appendIdentityKeyRef(ctx startContext, scope *identitySc
 	if err := s.reserveEntry(ctx, limits); err != nil {
 		return err
 	}
-	if scope.refs == nil {
-		scope.refs = s.idleRefs
+	if scope.refs.tail == nil {
+		scope.refs.tail = s.idleRefs
 		s.idleRefs = nil
 	}
 	ref.path = sel.retainedPath(ctx)
 	ref.line = sel.line
 	ref.col = sel.col
-	scope.refs = append(scope.refs, ref)
+	scope.refs.add(ref)
 	return nil
 }
 
@@ -736,7 +736,7 @@ func uvarintLen(n int) int {
 }
 
 func validateIdentityScopeRefs(rt *schema.Schema, scope *identityScope, paths pathSource, report func(error) error) error {
-	for _, ref := range scope.refs {
+	for ref := range scope.refs.all {
 		if !ref.unmatched {
 			if entry, ok := scope.tables[ref.refer][ref.key]; ok && !entry.conflict {
 				continue
@@ -798,8 +798,8 @@ func (s *identityState) closeScope(read func(schema.IdentityConstraintID) bool) 
 	closed := s.scopes[index]
 	s.scopes[index] = identityScope{}
 	s.scopes = s.scopes[:index]
-	s.entries -= len(closed.refs)
-	s.retainScopeRefs(closed.refs)
+	s.entries -= closed.refs.count()
+	s.retainScopeRefs(closed.refs.tail)
 	reusable := closed.holdsOneUnmergedTable()
 	for id, table := range closed.tables {
 		if read(id) {

@@ -87,6 +87,8 @@ type dfaSourceEdge struct {
 	To       uint32
 }
 
+func (e dfaSourceEdge) particle() contentParticle { return e.Particle }
+
 // dfaSourceEdgeSteps is the most a row edge is charged for a target state
 // that already exists. The edge holds 88 bytes on a 64-bit platform, 2.75
 // bytes for each step of this charge; docs/RESOURCE_LIMITS.md gives the heap
@@ -147,7 +149,7 @@ func (b *dfaBuilder) appendRootEndFollows(last []dfaEntry) error {
 	if len(last) == 0 {
 		return nil
 	}
-	end, err := b.follow.rootEndSet()
+	end, err := b.follow.addSet([]int{dfaEndPos})
 	if err != nil {
 		return err
 	}
@@ -749,7 +751,7 @@ func (b *dfaBuilder) normalizeFollows() error {
 
 func (b *dfaBuilder) checkUPA() error {
 	for _, row := range b.rows {
-		needsCheck, err := b.c.sourceRowNeedsUPACheck(row)
+		needsCheck, err := particlesNeedUPACheck(b.c, row.Edges, dfaSourceEdge.particle)
 		if err != nil {
 			return err
 		}
@@ -764,7 +766,7 @@ func (b *dfaBuilder) checkUPA() error {
 }
 
 func (b *dfaBuilder) checkSourceRowUPA(row dfaSourceRow) error {
-	edges, err := withoutEmptyChoices(b.c, row.Edges, func(edge dfaSourceEdge) contentParticle { return edge.Particle })
+	edges, err := withoutEmptyChoices(b.c, row.Edges, dfaSourceEdge.particle)
 	if err != nil {
 		return err
 	}

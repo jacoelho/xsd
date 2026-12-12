@@ -42,6 +42,11 @@ func TestResourceLimitsDocStatesTheDefaultOfEveryOption(t *testing.T) {
 			t.Errorf("%s: doc default %d, code default %d", option.Name, want, got)
 		}
 	}
+	for name := range documented {
+		if _, ok := reflect.TypeFor[Options]().FieldByName(name); !ok {
+			t.Errorf("%s is documented under Compilation but is not an option", name)
+		}
+	}
 	for _, name := range []string{"MaxSchemaNames", "MaxFiniteOccurs"} {
 		if documented[name] != 0 {
 			t.Errorf("%s: doc default %d, want 0, which has a special meaning", name, documented[name])

@@ -79,13 +79,9 @@ func appendListIdentityTag(b *strings.Builder) {
 func primitiveIdentityKey(kind primitiveKind, canonical string) string {
 	var b strings.Builder
 	b.Grow(2 + len(canonical))
-	appendPrimitiveIdentity(&b, kind, canonical)
-	return b.String()
-}
-
-func appendPrimitiveIdentity(b *strings.Builder, kind primitiveKind, canonical string) {
-	appendPrimitiveIdentityTag(b, kind)
+	appendPrimitiveIdentityTag(&b, kind)
 	b.WriteString(canonical)
+	return b.String()
 }
 
 func appendPrimitiveIdentityTag(b *strings.Builder, kind primitiveKind) {

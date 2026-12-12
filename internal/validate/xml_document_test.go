@@ -84,7 +84,7 @@ func (d *emptyXMLDocument) PrepareStart(start testXMLStartTag, _ *struct{}, maxD
 	if err != nil {
 		return preparedXMLStart{}, err
 	}
-	prepared, err := d.prepareStart(&d.reader, validationLimits{InstanceDepth: maxDepth})
+	prepared, err := d.prepareStart(&d.reader, validationLimits{MaxInstanceDepth: maxDepth})
 	if err == nil {
 		d.pendingLexical = start.name
 	}

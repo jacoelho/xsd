@@ -303,6 +303,43 @@ func TestInMemorySourcePresentedAgainIsChargedUnlessItIsTheSameValue(t *testing.
 	}
 }
 
+func TestChargedContentsAreIndependentOfResolutionOrder(t *testing.T) {
+	t.Parallel()
+	leaf := []byte(`<xs:schema ` + sourceLedgerNS + `/>`)
+	child := []byte(`<xs:schema ` + sourceLedgerNS + `><xs:include schemaLocation="leaf.xsd"/></xs:schema>`)
+	root := []byte(`<xs:schema ` + sourceLedgerNS + `>` + strings.Repeat(`<xs:include schemaLocation="child.xsd"/>`, 3) + `</xs:schema>`)
+	contents := map[byte]source.Source{'A': source.Bytes("child.xsd", child), 'B': source.Bytes("child.xsd", child)}
+	total := int64(len(root) + 2*len(child) + len(leaf))
+	for _, order := range []string{"ABB", "BAB", "BBA"} {
+		for _, limit := range []int64{total, total - 1} {
+			children, leaves := 0, 0
+			resolve := func(_, location string) (source.Source, error) {
+				switch location {
+				case "child.xsd":
+					children++
+					return contents[order[children-1]], nil
+				case "leaf.xsd":
+					leaves++
+					return source.Bytes(location, leaf), nil
+				}
+				return source.Source{}, xsderrors.ErrSchemaNotFound
+			}
+			_, err := schema.Compile(schema.Options{MaxSchemaTotalBytes: limit},
+				[]source.Source{source.Bytes("root.xsd", root).WithResolver(resolve)})
+			if limit == total {
+				if err != nil {
+					t.Fatalf("%s at exact limit: %v", order, err)
+				}
+			} else {
+				expectSourceCode(t, err, xsderrors.CodeSchemaLimit)
+			}
+			if children != 3 || leaves != 1 {
+				t.Errorf("%s at %d bytes: %d child and %d leaf resolutions, want 3 and 1", order, limit, children, leaves)
+			}
+		}
+	}
+}
+
 func TestInMemorySourcePassedTwiceIsChargedOnce(t *testing.T) {
 	t.Parallel()
 	data := []byte(`<xs:schema ` + sourceLedgerNS + `/>`)

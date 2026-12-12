@@ -222,7 +222,7 @@ func validateComplexRestrictionAttributeWildcard(rt *schemaBuild, ct complexType
 		return err
 	}
 	base := rt.AttributeUseSets[rt.ComplexTypes[baseID].Attrs]
-	if !validWildcardID(base.Wildcard, len(rt.Wildcards)) || !validWildcardID(derivedID, len(rt.Wildcards)) {
+	if !validID(base.Wildcard, len(rt.Wildcards)) || !validID(derivedID, len(rt.Wildcards)) {
 		return newBuildDefect("attribute wildcard restriction references invalid wildcard")
 	}
 	if rt.Wildcards[derivedID].Process.weakerThan(rt.Wildcards[base.Wildcard].Process) {

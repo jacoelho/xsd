@@ -268,7 +268,7 @@ func absentValueSlotNames(t *testing.T, rt *Schema, set *AttributeUseSetRead, sl
 	t.Helper()
 	var names []string
 	for slot := range slots.All() {
-		name, err := rt.DiagnosticName(set.UseAt(slot).Name())
+		name, err := rt.DiagnosticName(set.NameAt(slot))
 		if err != nil {
 			t.Fatalf("attribute name of slot %d: %v", slot, err)
 		}

@@ -33,7 +33,7 @@ type attributeUse struct {
 // without exposing raw slot slices to the validator.
 type AttributeUseSetRead struct {
 	index map[QName]uint32
-	uses  []AttributeUseRead
+	uses  []attributeUseRead
 	// slots holds the slot lists of the set in one array: requiredLen
 	// required slots, then absentLen absent-value slots, then those of the
 	// absent-value slots whose values carry document identity. The last list
@@ -96,7 +96,7 @@ func (p publishedValueConstraints) read(vc *valueConstraint) *ValueConstraintRea
 	if read, ok := p[vc]; ok {
 		return read
 	}
-	read, _ := newValueConstraintReadFromConstraint(vc)
+	read, _ := newValueConstraintRead(vc)
 	p[vc] = &read
 	return &read
 }
@@ -124,12 +124,12 @@ func newAttributeUseSetReads(names *nameTable, sets []attributeUseSet, values *v
 // error, never a cue to scan raw type specifications or ancestry. The read
 // takes the index of set without copying it.
 func newAttributeUseSetRead(names *nameTable, set *attributeUseSet, values *value.Builder, unavailable []bool, constraints publishedValueConstraints, fields *attributeFieldObservers) (AttributeUseSetRead, error) {
-	uses := make([]AttributeUseRead, len(set.Uses))
+	uses := make([]attributeUseRead, len(set.Uses))
 	var hasIDUse bool
 	for j := range set.Uses {
 		uses[j] = newAttributeUseRead(names, set.Uses[j], constraints)
 		input, ok := values.InputRequirements(set.Uses[j].Type)
-		if !ok || !validSimpleTypeID(set.Uses[j].Type, len(unavailable)) {
+		if !ok || !validID(set.Uses[j].Type, len(unavailable)) {
 			return AttributeUseSetRead{}, xsderrors.InternalInvariant("attribute use input metadata is invalid", nil)
 		}
 		uses[j].facts = newAttributeTypeFacts(input, unavailable[set.Uses[j].Type])
@@ -166,7 +166,7 @@ const (
 )
 
 // slotKind returns the slot list of u, the next use of the set fields reads.
-func (u AttributeUseRead) slotKind(fields *attributeFieldObservers) attributeUseSlotKind {
+func (u attributeUseRead) slotKind(fields *attributeFieldObservers) attributeUseSlotKind {
 	switch {
 	case u.required:
 		return attributeSlotRequired
@@ -202,7 +202,7 @@ func (c *attributeUseSlotCounts) add(kind attributeUseSlotKind) {
 // newAttributeUseSlots returns the slot lists of uses in the layout of
 // AttributeUseSetRead.slots, in one allocation of their exact length, and the
 // length of each list.
-func newAttributeUseSlots(uses []AttributeUseRead, fields *attributeFieldObservers) ([]uint32, attributeUseSlotCounts) {
+func newAttributeUseSlots(uses []attributeUseRead, fields *attributeFieldObservers) ([]uint32, attributeUseSlotCounts) {
 	var counts attributeUseSlotCounts
 	fields.startSet()
 	for j := range uses {
@@ -246,18 +246,17 @@ func (s *AttributeUseSetRead) UseCount() int {
 	return len(s.uses)
 }
 
-// UseAt returns the declared use stored at slot, a slot RequiredSlots or
-// AbsentValueSlots lists.
-func (s *AttributeUseSetRead) UseAt(slot uint32) AttributeUseRead {
-	return s.uses[slot]
+// NameAt returns the name of the declared use stored at slot, a slot
+// RequiredSlots or AbsentValueSlots lists.
+func (s *AttributeUseSetRead) NameAt(slot uint32) QName {
+	return s.uses[slot].name
 }
 
-// AbsentValueAt returns the declared use stored at slot, a slot
-// AbsentValueSlots lists, and the default or fixed value applied when the
-// attribute is absent.
-func (s *AttributeUseSetRead) AbsentValueAt(slot uint32) (AttributeUseRead, ValueConstraintRead) {
-	use := s.uses[slot]
-	return use, *use.constraint
+// AbsentValueAt returns the default or fixed value applied when the attribute
+// of the declared use stored at slot, a slot AbsentValueSlots lists, is
+// absent.
+func (s *AttributeUseSetRead) AbsentValueAt(slot uint32) value.Value {
+	return s.uses[slot].constraint.Value()
 }
 
 // LookupDeclaredUse returns the declared use matching name and its slot, if
@@ -325,13 +324,12 @@ func (s *AttributeUseSetRead) AbsentValueSlots(fieldsPending bool) AttributeUseS
 	return AttributeUseSlots{values: s.slots[absentEnd:]}
 }
 
-// AttributeUseRead exposes validation-facing facts for one declared attribute
-// use without exposing compiler-owned storage. A derived type holds a record
-// for every use it inherits, one MaxSchemaDependencySteps step each, so the
-// record holds what an attribute occurrence reads and a pointer to the rest:
-// constraint is nil when the use has no value constraint, and fixed tells a
-// fixed constraint from a default.
-type AttributeUseRead struct {
+// attributeUseRead is the published record of one declared attribute use. A
+// derived type holds a record for every use it inherits, one
+// MaxSchemaDependencySteps step each, so the record holds what an attribute
+// occurrence reads and a pointer to the rest: constraint is nil when the use
+// has no value constraint, and fixed tells a fixed constraint from a default.
+type attributeUseRead struct {
 	constraint *ValueConstraintRead
 	name       QName
 	typ        SimpleTypeID
@@ -343,7 +341,7 @@ type AttributeUseRead struct {
 // attributeTypeFacts packs what validation reads from the type of an
 // attribute use for every occurrence of the attribute: whether the type is
 // unavailable, and its value.InputRequirements. It fits the padding of
-// AttributeUseRead, so publishing it retains nothing.
+// attributeUseRead, so publishing it retains nothing.
 type attributeTypeFacts uint8
 
 const (
@@ -428,7 +426,7 @@ func (u DeclaredAttributeUse) FixedValue() (ValueConstraintRead, bool) {
 
 // newAttributeUseRead returns an immutable validation read projection for one
 // attribute use, whose value constraint it reads from constraints.
-func newAttributeUseRead(names *nameTable, use attributeUse, constraints publishedValueConstraints) AttributeUseRead {
+func newAttributeUseRead(names *nameTable, use attributeUse, constraints publishedValueConstraints) attributeUseRead {
 	// Adopted WG correction 4363 (I-007 in docs/spec/INTERPRETATIONS.md)
 	// makes XSI constraints inapplicable during
 	// validation. Keep them on construction records for schema correctness and
@@ -436,7 +434,7 @@ func newAttributeUseRead(names *nameTable, use attributeUse, constraints publish
 	if names.Namespace(use.Name.namespace) == vocab.XSINamespaceURI {
 		use.ValueConstraint = nil
 	}
-	read := AttributeUseRead{
+	read := attributeUseRead{
 		name:     use.Name,
 		typ:      use.Type,
 		required: use.Required,
@@ -446,11 +444,6 @@ func newAttributeUseRead(names *nameTable, use attributeUse, constraints publish
 		read.fixed = use.ValueConstraint.Fixed
 	}
 	return read
-}
-
-// Name returns the runtime QName for the use.
-func (u AttributeUseRead) Name() QName {
-	return u.name
 }
 
 // AttributeDeclRead exposes validation-facing facts for one global attribute
@@ -464,7 +457,7 @@ type AttributeDeclRead struct {
 // newAttributeDeclRead returns an immutable validation read projection for one
 // global attribute declaration.
 func newAttributeDeclRead(decl attributeDecl) AttributeDeclRead {
-	fixed, hasFixed := newValueConstraintReadFromConstraint(decl.ValueConstraint.fixedConstraint())
+	fixed, hasFixed := newValueConstraintRead(decl.ValueConstraint.fixedConstraint())
 	return AttributeDeclRead{
 		typ:      decl.Type,
 		fixed:    fixed,
@@ -535,7 +528,7 @@ func validateAttributeUseRuntime(
 	i int,
 	use attributeUse,
 ) error {
-	if !names.ValidQName(use.Name) || !validSimpleTypeID(use.Type, simpleTypeCount) {
+	if !names.ValidQName(use.Name) || !validID(use.Type, simpleTypeCount) {
 		return newBuildDefect("attribute use references invalid name or type")
 	}
 	slot, ok := newUint32Index(i)

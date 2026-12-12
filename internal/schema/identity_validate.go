@@ -23,7 +23,7 @@ func validateIdentityConstraintOwnership(elements []elementDecl, identities []id
 	}
 	for id := range identities {
 		declarer := identities[id].Declarer
-		if declarer != NoElement && (!validElementID(declarer, len(elements)) || !attached[id]) {
+		if declarer != NoElement && (!validID(declarer, len(elements)) || !attached[id]) {
 			return newBuildDefect("identity constraint is not attached to its declaring element declaration")
 		}
 	}
@@ -32,7 +32,7 @@ func validateIdentityConstraintOwnership(elements []elementDecl, identities []id
 
 func markDeclaredIdentityConstraints(attached []bool, identities []identityConstraintSpec, ids []IdentityConstraintID, element ElementID) error {
 	for _, id := range ids {
-		if !validIdentityConstraintID(id, len(attached)) {
+		if !validID(id, len(attached)) {
 			return newBuildDefect("element declaration references invalid identity constraint")
 		}
 		if attached[id] {
@@ -73,7 +73,7 @@ func validateIdentityConstraintKind(identities []identityConstraintSpec, ic iden
 		}
 		return nil
 	case IdentityKeyRef:
-		if !validIdentityConstraintID(ic.Refer, len(identities)) {
+		if !validID(ic.Refer, len(identities)) {
 			return newBuildDefect("keyref references missing identity constraint")
 		}
 		return nil

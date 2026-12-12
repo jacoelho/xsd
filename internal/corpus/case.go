@@ -89,7 +89,7 @@ type Schema struct {
 	TestName    string                  `json:"testName"`
 	Status      string                  `json:"status"`
 	Version     string                  `json:"version"`
-	Documents   []Document              `json:"documents"`
+	Documents   []File                  `json:"documents"`
 }
 
 // Instance is one instance phase of a case. Status, Version and
@@ -121,14 +121,8 @@ type Phase struct {
 	errorCode   string
 }
 
-// Document is a schema compilation root. Role is upstream metadata that no
-// consumer interprets.
-type Document struct {
-	File string `json:"file"`
-	Role string `json:"role"`
-}
-
-// File is a corpus file a case references.
+// File is a corpus file a case references: a schema compilation root or a
+// supporting file. Role is upstream metadata that no consumer interprets.
 type File struct {
 	File string `json:"file"`
 	Role string `json:"role"`
@@ -271,7 +265,7 @@ func validateInstances(c *Case) error {
 	return nil
 }
 
-func validateDocuments(id string, docs []Document) error {
+func validateDocuments(id string, docs []File) error {
 	if len(docs) == 0 {
 		return fmt.Errorf("case %q has a schema phase without documents", id)
 	}

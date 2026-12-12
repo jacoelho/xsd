@@ -28,7 +28,7 @@ type xmlDocumentElement[P any] struct {
 	payload P
 	name    xml.Name
 	handle  xmlstream.Handle
-	pathRef documentPathRef
+	pathRef retainedPath
 	// childPathNode is the latest single-segment child node under this
 	// element; an equal sibling reuses it, so repeated siblings add no nodes.
 	childPathNode int
@@ -153,7 +153,7 @@ func (d *xmlDocument[P]) truncatePathText(depth int) {
 func (d *xmlDocument[P]) reset() {
 	d.retainedPaths.reset()
 	*d = xmlDocument[P]{
-		elements:      resetRetainedReferences(d.elements),
+		elements:      resetRetained(d.elements, maxRetainedSliceCap),
 		retainedPaths: d.retainedPaths,
 		pathScratch:   d.pathScratch,
 	}

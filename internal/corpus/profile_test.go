@@ -63,7 +63,7 @@ func TestLoadObservationsRejectsInvalidProfile(t *testing.T) {
 		{name: "no date", profile: `{"providers":{` + versions + `},"image":"sha256:0"}`, want: "needs a date and an image"},
 		{name: "no image", profile: `{"providers":{` + versions + `},"date":"2026-11-19","image":""}`, want: "needs a date and an image"},
 		{name: "unknown provider", profile: `{"providers":{` + versions + `,"saxon":"Saxon 12"},"date":"2026-11-19","image":"sha256:0"}`, want: "lists an unknown provider"},
-		{name: "misspelt key", profile: `{"providers":{` + versions + `},"date":"2026-11-19","imag":"sha256:0"}`, want: `unknown field "imag"`},
+		{name: "misspelt key", profile: `{"providers":{` + versions + `},"date":"2026-11-19","imag":"sha256:0"}`, want: `unknown object member name "imag"`},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			fsys := observationFS("")

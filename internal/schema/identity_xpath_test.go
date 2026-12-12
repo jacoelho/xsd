@@ -283,8 +283,8 @@ func TestParseIdentityXPathErrors(t *testing.T) {
 // that declares the prefixes it holds, and interns their names into its own
 // name table.
 type identityXPathFixture struct {
-	resolver tagIdentityPrefixResolver
-	names    nameTable
+	tag   *schemaSyntaxNode
+	names nameTable
 }
 
 func newIdentityXPathFixture(t *testing.T, prefixes map[string]string) *identityXPathFixture {
@@ -309,11 +309,11 @@ func newIdentityXPathFixture(t *testing.T, prefixes map[string]string) *identity
 	if _, _, err := reader.Start(); err != nil {
 		t.Fatal(err)
 	}
-	return &identityXPathFixture{resolver: tagIdentityPrefixResolver{node: &schemaSyntaxNode{doc: &schemaDocument{}, scope: reader}}, names: names}
+	return &identityXPathFixture{tag: &schemaSyntaxNode{doc: &schemaDocument{}, scope: reader}, names: names}
 }
 
 func (f *identityXPathFixture) selector(xpath string) ([]identityPath, error) {
-	syntax, err := parseIdentityXPath(xpath, f.resolver, identitySelectorXPath)
+	syntax, err := parseIdentityXPath(xpath, f.tag, identitySelectorXPath)
 	if err != nil {
 		return nil, err
 	}
@@ -321,7 +321,7 @@ func (f *identityXPathFixture) selector(xpath string) ([]identityPath, error) {
 }
 
 func (f *identityXPathFixture) field(xpath string) ([]identityFieldPath, error) {
-	syntax, err := parseIdentityXPath(xpath, f.resolver, identityFieldXPath)
+	syntax, err := parseIdentityXPath(xpath, f.tag, identityFieldXPath)
 	if err != nil {
 		return nil, err
 	}
@@ -367,9 +367,9 @@ func TestSelectorAndFieldBindTheirNamesAtTheStartTagAndEachCompilerInternsThemIn
 		t.Fatalf("parseSchemaDocument() error = %v", err)
 	}
 	key := doc.root.children[0].children[0]
-	selector := testSemanticSource[*schemaIdentityXPathSource](t, &key.children[0].semantic)
-	code := testSemanticSource[*schemaIdentityXPathSource](t, &key.children[1].semantic)
-	wildcard := testSemanticSource[*schemaIdentityXPathSource](t, &key.children[2].semantic)
+	selector := testSemanticSource[*schemaIdentityXPathSource](t, key.children[0].semantic)
+	code := testSemanticSource[*schemaIdentityXPathSource](t, key.children[1].semantic)
+	wildcard := testSemanticSource[*schemaIdentityXPathSource](t, key.children[2].semantic)
 
 	for _, unrelated := range [][]string{nil, {"cell", "code", "row", "id", "urn:outer"}} {
 		names, err := newRuntimeNameTable()
@@ -463,7 +463,7 @@ func allocatedBytes(f func()) uint64 {
 }
 
 func TestMalformedIdentityPathIsRejectedWithoutAllocatingPerSeparator(t *testing.T) {
-	resolver := newIdentityXPathFixture(t, nil).resolver
+	resolver := newIdentityXPathFixture(t, nil).tag
 	const separators = 100_000
 	// The smallest heap allocation is 8 bytes, so one allocation per separator
 	// exceeds this bound eightfold. TotalAlloc is process-wide; the slack

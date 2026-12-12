@@ -19,30 +19,30 @@ func TestNameIDAllocatorsReserveAbsentSentinel(t *testing.T) {
 	if names.ValidQName(noQName()) {
 		t.Fatal("NameTable.ValidQName() accepted NoQName()")
 	}
-	if _, err := nextNamespaceID(-1); !errors.Is(err, errNamespaceLimit) {
-		t.Fatalf("nextNamespaceID(-1) error = %v, want ErrNamespaceLimit", err)
+	if _, err := nextNameID[namespaceID](-1, errNamespaceLimit); !errors.Is(err, errNamespaceLimit) {
+		t.Fatalf("next namespace ID(-1) error = %v, want ErrNamespaceLimit", err)
 	}
-	if _, err := nextLocalNameID(-1); !errors.Is(err, errLocalNameLimit) {
-		t.Fatalf("nextLocalNameID(-1) error = %v, want ErrLocalNameLimit", err)
+	if _, err := nextNameID[localNameID](-1, errLocalNameLimit); !errors.Is(err, errLocalNameLimit) {
+		t.Fatalf("next local-name ID(-1) error = %v, want ErrLocalNameLimit", err)
 	}
 	if strconv.IntSize <= 32 {
 		return
 	}
 	for _, refused := range []uint32{nameIDLimit, invalidID} {
-		if _, err := nextNamespaceID(int(refused)); !errors.Is(err, errNamespaceLimit) {
-			t.Fatalf("nextNamespaceID(%d) error = %v, want errNamespaceLimit", refused, err)
+		if _, err := nextNameID[namespaceID](int(refused), errNamespaceLimit); !errors.Is(err, errNamespaceLimit) {
+			t.Fatalf("next namespace ID(%d) error = %v, want errNamespaceLimit", refused, err)
 		}
-		if _, err := nextLocalNameID(int(refused)); !errors.Is(err, errLocalNameLimit) {
-			t.Fatalf("nextLocalNameID(%d) error = %v, want errLocalNameLimit", refused, err)
+		if _, err := nextNameID[localNameID](int(refused), errLocalNameLimit); !errors.Is(err, errLocalNameLimit) {
+			t.Fatalf("next local-name ID(%d) error = %v, want errLocalNameLimit", refused, err)
 		}
 	}
 	limit := nameIDLimit
 	last := int(limit) - 1
-	if id, err := nextNamespaceID(last); err != nil || int(id) != last {
-		t.Fatalf("nextNamespaceID(%d) = %d, %v", last, id, err)
+	if id, err := nextNameID[namespaceID](last, errNamespaceLimit); err != nil || int(id) != last {
+		t.Fatalf("next namespace ID(%d) = %d, %v", last, id, err)
 	}
-	if id, err := nextLocalNameID(last); err != nil || int(id) != last {
-		t.Fatalf("nextLocalNameID(%d) = %d, %v", last, id, err)
+	if id, err := nextNameID[localNameID](last, errLocalNameLimit); err != nil || int(id) != last {
+		t.Fatalf("next local-name ID(%d) = %d, %v", last, id, err)
 	}
 }
 

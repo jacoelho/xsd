@@ -35,11 +35,10 @@ var namespaceTextSeeds = []string{
 // namespaceTextCopies are the functions the analysis trusts to return only
 // what they are given (namespaceTextRules.copies), with what each returns.
 var namespaceTextCopies = map[string]string{
-	"internal/schema: nameArena.store":           "returns a copy of the name it is given",
-	"internal/schema: nameInterner.own":          "returns the copy nameArena.store makes of the name it is given",
-	"internal/validate: resetRetainedReferences": "returns the slice it is given, emptied, or nil",
-	"internal/validate: resetRetainedValues":     "returns the slice it is given, emptied, or nil",
-	"internal/xmlstream: resetRetainedSlice":     "returns the slice it is given, emptied, or nil",
+	"internal/schema: nameArena.store":       "returns a copy of the name it is given",
+	"internal/schema: nameInterner.own":      "returns the copy nameArena.store makes of the name it is given",
+	"internal/validate: resetRetained":       "returns the slice it is given, emptied, or nil",
+	"internal/xmlstream: resetRetainedSlice": "returns the slice it is given, emptied, or nil",
 }
 
 // namespaceTextMovers are the functions outside namespaceTextPackages that
@@ -114,7 +113,6 @@ const (
 	textDiagnostic  = "the text of one diagnostic, of which a session reports at most MaxErrors"
 	textPrefix      = "a prefix, which the tag that is read spells: xml.Name.Space holds a prefix before a name is resolved and a namespace name after, and the analysis cannot tell them apart"
 	textPublication = "each interned namespace name once when the name table is validated for publication"
-	textSymbols     = "Schema.ResolveSymbols looks up by text only the part of a name the reader holds no symbol for, which is the namespace only of the xml prefix, a constant"
 	textXSIName     = "looks up an XSI attribute by the XSI namespace name, a constant"
 	textValueName   = "hands value the namespace name of a QName or NOTATION beside the ID of the namespace; value tells namespaces apart by the ID and reads the name only to write a diagnostic or an identity key"
 	textCharged     = "one step of MaxSchemaDependencySteps for each 4 KiB of the name, before the lookup"
@@ -127,16 +125,9 @@ const (
 // does work in the product of the items and the length, which no limit
 // charges unless the declaration says how.
 var namespaceTextReaders = map[string]namespaceTextReader{
-	"internal/schema: RuntimeName.Quoted":     {reads: map[string]int{"hands text to internal/diagnostictext.ExpandedName": 1}, callerPays: true},
-	"internal/schema: Schema.LookupValueName": {reads: map[string]int{"hashes text": 1}, callerPays: true},
-	"internal/schema: Schema.NamespaceSymbol": {reads: map[string]int{"calls internal/schema: nameReadView.namespaceID": 1}, callerPays: true},
-	"internal/schema: Schema.NotationDeclared": {
-		reads:   map[string]int{"calls internal/schema: Schema.LookupValueName": 1},
-		callers: []string{"internal/validate: session.simpleValueQNameResolver"},
-		paid:    "one lookup for each NOTATION value a session validates; Schema.LookupValueName finds the namespace by the ID the resolver returned and hashes its name only for a value whose resolver gave none",
-	},
+	"internal/schema: RuntimeName.Quoted":         {reads: map[string]int{"hands text to internal/diagnostictext.ExpandedName": 1}, callerPays: true},
+	"internal/schema: Schema.NamespaceSymbol":     {reads: map[string]int{"calls internal/schema: nameReadView.namespaceID": 1}, callerPays: true},
 	"internal/schema: Schema.ResolveName":         {reads: map[string]int{"calls internal/schema: Schema.NamespaceSymbol": 1}, callerPays: true},
-	"internal/schema: Schema.ResolveSymbols":      {reads: map[string]int{"calls internal/schema: Schema.NamespaceSymbol": 1}, callerPays: true},
 	"internal/schema: Schema.WildcardDescription": {reads: map[string]int{"calls internal/schema: describeWildcard": 1}, callerPays: true},
 	"internal/schema: addNotation":                {},
 	"internal/schema: addSchemaComponent":         {},
@@ -174,7 +165,7 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 	"internal/schema: compiler.unresolvedTypeReference": {},
 	"internal/schema: compiler.typedValueConstraint": {
 		reads:   map[string]int{"calls internal/schema: nameTable.Format": 1, "concatenates text": 1},
-		callers: []string{"internal/schema: compiler.compileAttributeDecl", "internal/schema: compiler.validateAttributeUseOverrides", "internal/schema: compiler.validateElementValueConstraints"},
+		callers: []string{"internal/schema: compiler.applyAttributeUseConstraint", "internal/schema: compiler.compileAttributeDecl", "internal/schema: compiler.validateElementValueConstraints"},
 		paid:    "the name of the declaration in the one value constraint diagnostic of a compilation, written after the value failed",
 	},
 	"internal/schema: complexTypeLabel.label": {reads: map[string]int{"calls internal/schema: nameTable.Format": 2, "concatenates text": 3, "hands text to internal/diagnostictext.ExpandedName": 1}, callerPays: true},
@@ -257,7 +248,7 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 	"internal/schema: schemaTypeNameConflictError": {},
 	"internal/schema: sortedQNames": {
 		reads:   map[string]int{"calls internal/schema: compareQNameText": 1},
-		callers: []string{"internal/schema: sortedBuildQNames"},
+		callers: []string{"internal/schema: compiler.compileGlobalAttributeAndModelGroups", "internal/schema: compiler.compileGlobalElements", "internal/schema: compiler.compileGlobalTypes", "internal/schema: newSubstitutionCompilation"},
 		paid:    "sorts the global components of one kind once for a compilation, a logarithm of their number in comparisons for each; nameInterner charged each of them for its namespace name when it was declared, so MaxSchemaDependencySteps bounds how many can have a long one",
 	},
 	"internal/schema: substitutionCompilation.cycleError": {},
@@ -299,11 +290,6 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 		callers: []string{"internal/validate: session.resolveLexicalQName"},
 		paid:    textValueName,
 	},
-	"internal/validate: resolveXSIType": {
-		reads:   map[string]int{"calls internal/schema: Schema.LookupValueName": 1},
-		callers: []string{"internal/validate: session.assessXSIType", "internal/validate: session.selectRootXSIType"},
-		paid:    "one lookup for each xsi:type attribute; Schema.LookupValueName finds the namespace by the ID the resolver returned and hashes its name only for a value whose resolver gave none",
-	},
 	"internal/validate: session.acceptChild": {
 		reads:   map[string]int{"calls internal/validate: strictMissingChildIssue": 1},
 		callers: []string{"internal/validate: session.startType"},
@@ -330,31 +316,11 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 		callers: []string{"internal/validate: session.assessElementStart"},
 		paid:    textDiagnostic,
 	},
-	"internal/validate: session.locatePendingStart": {
-		reads:   map[string]int{"calls internal/schema: Schema.ResolveSymbols": 1},
-		callers: []string{"internal/validate: session.failPendingStart", "internal/validate: session.recoverElementStartAssessment"},
-		paid:    textSymbols,
-	},
-	"internal/validate: session.markIntrinsicAttributePresent": {
-		reads:   map[string]int{"calls internal/schema: Schema.ResolveSymbols": 1},
-		callers: []string{"internal/validate: session.validateAttribute"},
-		paid:    textSymbols,
-	},
 	"internal/validate: session.rootStartType": {},
-	"internal/validate: session.start": {
-		reads:   map[string]int{"calls internal/schema: Schema.ResolveSymbols": 1},
-		callers: []string{"internal/validate: session.validateToken"},
-		paid:    textSymbols,
-	},
 	"internal/validate: session.unexpectedContentIssue": {
 		reads:   map[string]int{"calls internal/schema: RuntimeName.Quoted": 1, "calls internal/validate: contentExpectationMessage": 1, "calls internal/validate: unexpectedChildIssue": 1, "concatenates text": 1},
 		callers: []string{"internal/validate: session.acceptChild"},
 		paid:    textDiagnostic,
-	},
-	"internal/validate: session.validateAttribute": {
-		reads:   map[string]int{"calls internal/schema: Schema.ResolveSymbols": 1},
-		callers: []string{"internal/validate: session.validateAttributeSet"},
-		paid:    textSymbols,
 	},
 	"internal/validate: session.validateAttributeTypeAvailable": {},
 	"internal/validate: session.validateDeclaredAttribute": {
@@ -363,9 +329,9 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 		paid:    textDiagnostic,
 	},
 	"internal/validate: session.validateSimpleTypeAttributes": {
-		reads:   map[string]int{"calls internal/schema: Schema.ResolveSymbols": 1, "calls internal/validate: simpleTypeAttributeMessage": 1},
+		reads:   map[string]int{"calls internal/validate: simpleTypeAttributeMessage": 1},
 		callers: []string{"internal/validate: session.validateAttributes"},
-		paid:    textSymbols + "; " + textDiagnostic,
+		paid:    textDiagnostic,
 	},
 	"internal/validate: session.validateWildcardAttribute": {},
 	"internal/validate: simpleTypeAttributeMessage":        {reads: map[string]int{"calls internal/schema: RuntimeName.Quoted": 1, "concatenates text": 1}, callerPays: true},

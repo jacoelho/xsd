@@ -79,6 +79,18 @@ for (const { name, text, want } of markupCases) {
   });
 }
 
+test("the 20,000 span limit covers a whole document and resets for each edit", () => {
+  const text = "<a/>".repeat(6_666) + "<!----><?a?>";
+  assert.equal(highlightXML(text + "<!---->"), null);
+  assert.equal(highlightXML(text), (punc("&lt;") + tag("a") + punc("/&gt;")).repeat(6_666) +
+    span("tok-comment", "&lt;!----&gt;") + punc("&lt;?a?&gt;"));
+});
+
+test("one tag can exhaust the span limit on attributes or bare punctuation", () => {
+  assert.equal(highlightXML('<a' + ' b="c"'.repeat(7_000) + '>'), null);
+  assert.equal(highlightXML("<a " + "=".repeat(20_000) + ">"), null);
+});
+
 const admittedBytes = 2 * 1024 * 1024;
 const linearBudgetMs = 10_000;
 

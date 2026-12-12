@@ -100499,6 +100499,123 @@
           "role": "instance"
         }
       ]
+    },
+    {
+      "id": "project/datatypes/regex/bounded-unicode-run",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "value",
+        "sourceFile": "tests/corpus/project/datatypes/regex/bounded-unicode-run/schema.xsd",
+        "description": "The repetition bounds count characters. A single multibyte character falls short, and every character through the last must belong to the class.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-quantifier",
+          "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-piece"
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/datatypes/regex/bounded-unicode-run/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-quantifier",
+          "clause": "piece and quantifier meanings in XML Schema Part 2"
+        }
+      },
+      "instances": [
+        {
+          "testName": "empty",
+          "file": "corpus/project/datatypes/regex/bounded-unicode-run/empty.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-quantifier",
+            "clause": "piece and quantifier meanings in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "one-character",
+          "file": "corpus/project/datatypes/regex/bounded-unicode-run/one-character.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-quantifier",
+            "clause": "piece and quantifier meanings in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "minimum",
+          "file": "corpus/project/datatypes/regex/bounded-unicode-run/minimum.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-quantifier",
+            "clause": "piece and quantifier meanings in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "maximum",
+          "file": "corpus/project/datatypes/regex/bounded-unicode-run/maximum.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-quantifier",
+            "clause": "piece and quantifier meanings in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "over-maximum",
+          "file": "corpus/project/datatypes/regex/bounded-unicode-run/over-maximum.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-quantifier",
+            "clause": "piece and quantifier meanings in XML Schema Part 2"
+          }
+        },
+        {
+          "testName": "outside-class",
+          "file": "corpus/project/datatypes/regex/bounded-unicode-run/outside-class.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-2-20041028/datatypes.html#dt-quantifier",
+            "clause": "piece and quantifier meanings in XML Schema Part 2"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/datatypes/regex/bounded-unicode-run/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/bounded-unicode-run/empty.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/bounded-unicode-run/one-character.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/bounded-unicode-run/minimum.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/bounded-unicode-run/maximum.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/bounded-unicode-run/over-maximum.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/datatypes/regex/bounded-unicode-run/outside-class.xml",
+          "role": "instance"
+        }
+      ]
     }
   ]
 }

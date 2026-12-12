@@ -42,15 +42,13 @@ func (rt *Schema) ResolveName(ns, local string) RuntimeName {
 	return runtimeNameOf(rt.NamespaceSymbol(ns), rt.LocalSymbol(local), ns, local)
 }
 
-// ResolveSymbols returns what ResolveName returns for ns and local, without
-// looking up the part whose symbol namespace or local is. A zero symbol
-// stands for one the caller does not have, and only that part is looked up:
-// a namespace symbol is kept whether or not the local name has one, so the
-// namespace name is not read.
+// ResolveSymbols returns what ResolveName returns for ns and name from the
+// symbols that a reader this schema is attached to holds for them. The reader
+// holds namespace, the symbol of ns, for every element and for every
+// attribute that is no namespace declaration, so it is not zero and the
+// namespace name is not read. A zero local stands for a symbol the reader
+// does not hold, and name is then looked up.
 func (rt *Schema) ResolveSymbols(namespace, local uint32, ns, name string) RuntimeName {
-	if namespace == 0 {
-		namespace = rt.NamespaceSymbol(ns)
-	}
 	if local == 0 {
 		local = rt.LocalSymbol(name)
 	}
@@ -113,7 +111,7 @@ func NamespaceInterned(symbol uint32) bool { return symbol != unknownNameSymbol 
 // ID of a namespace the table interns is its symbol, which no ID returned
 // here equals.
 func (rt *Schema) ScopedNamespaceID(scoped uint32) uint32 {
-	//nolint:gosec // nextNamespaceID keeps the count below nameIDLimit.
+	//nolint:gosec // nextNameID keeps the count below nameIDLimit.
 	interned := uint32(len(rt.program.Names.namespaces))
 	if scoped == 0 || scoped > math.MaxUint32-interned {
 		return 0
@@ -122,8 +120,8 @@ func (rt *Schema) ScopedNamespaceID(scoped uint32) uint32 {
 }
 
 // LookupValueName returns the runtime QName of a name a QName resolver
-// returned. A namespace the resolver identified (NamespaceSymbol,
-// ScopedNamespaceID) is found by its ID, and its name is not read.
+// returned. Its namespace is found by the ID the resolver gave it
+// (NamespaceSymbol, ScopedNamespaceID), and the namespace name is not read.
 func (rt *Schema) LookupValueName(name value.ExpandedName) (QName, bool) {
 	names := &rt.program.Names
 	local, ok := names.localIndex[name.Local]
@@ -133,10 +131,7 @@ func (rt *Schema) LookupValueName(name value.ExpandedName) (QName, bool) {
 	switch id := name.NamespaceID; {
 	case name.Namespace == "":
 		return QName{namespace: emptyNamespaceID, local: local}, true
-	case id == 0:
-		namespace, interned := names.nsIndex[name.Namespace]
-		return QName{namespace: namespace, local: local}, interned
-	case uint64(id) > uint64(len(names.namespaces)):
+	case id == 0 || uint64(id) > uint64(len(names.namespaces)):
 		return QName{}, false
 	default:
 		return QName{namespace: namespaceOfSymbol(id), local: local}, true

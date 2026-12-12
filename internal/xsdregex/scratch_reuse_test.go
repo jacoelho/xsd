@@ -17,7 +17,7 @@ type scratchCase struct {
 var scratchCases = []scratchCase{
 	{name: "general", source: `(a|b)*a(a|b){70}`, input: strings.Repeat("ab", 150), runner: "general"},
 	{name: "counted", source: `(a|ab){1,60}x`, input: strings.Repeat("a", 30) + "x", runner: "general", counted: true},
-	{name: "run-length", source: `[a-c]{1,9000}`, input: strings.Repeat("abc", 100), runner: "run-length"},
+	{name: "run-length", source: `a[a-c]{1,9000}`, input: strings.Repeat("abc", 100), runner: "run-length"},
 }
 
 func (c scratchCase) compile(tb testing.TB) *Pattern {
@@ -29,29 +29,21 @@ func (c scratchCase) compile(tb testing.TB) *Pattern {
 	return pattern
 }
 
-func (c scratchCase) entryPoints(pattern *Pattern, scratch *Scratch) map[string]func() error {
-	raw := []byte(c.input)
-	return map[string]func() error{
-		"string": func() error {
-			_, _, err := pattern.MatchString(c.input, unlimitedWork, scratch)
-			return err
-		},
-		"bytes": func() error {
-			_, _, err := pattern.MatchBytes(raw, unlimitedWork, scratch)
-			return err
-		},
+func (c scratchCase) matcher(pattern *Pattern, scratch *Scratch) func() error {
+	return func() error {
+		_, _, err := pattern.Match([]byte(c.input), unlimitedWork, scratch)
+		return err
 	}
 }
 
 func TestReusedScratchMatchesWithoutAllocating(t *testing.T) {
 	for _, c := range scratchCases {
 		var scratch Scratch
-		for entry, match := range c.entryPoints(c.compile(t), &scratch) {
-			var err error
-			allocations := testing.AllocsPerRun(20, func() { err = match() })
-			if err != nil || allocations != 0 {
-				t.Errorf("%s %s: %v allocations per match, %v; want 0", c.name, entry, allocations, err)
-			}
+		match := c.matcher(c.compile(t), &scratch)
+		var err error
+		allocations := testing.AllocsPerRun(20, func() { err = match() })
+		if err != nil || allocations != 0 {
+			t.Errorf("%s: %v allocations per match, %v; want 0", c.name, allocations, err)
 		}
 	}
 }
@@ -65,19 +57,18 @@ func TestScratchResetKeepsPatternSizedStorage(t *testing.T) {
 			continue
 		}
 		var scratch Scratch
-		for entry, match := range c.entryPoints(c.compile(t), &scratch) {
-			if err := match(); err != nil {
-				t.Fatal(err)
-			}
-			for _, bound := range []int{4096, 0} {
-				var err error
-				allocations := testing.AllocsPerRun(20, func() {
-					scratch.Reset(bound)
-					err = match()
-				})
-				if err != nil || allocations != 0 {
-					t.Errorf("%s %s: %v allocations after Reset(%d), %v; want 0", c.name, entry, allocations, bound, err)
-				}
+		match := c.matcher(c.compile(t), &scratch)
+		if err := match(); err != nil {
+			t.Fatal(err)
+		}
+		for _, bound := range []int{4096, 0} {
+			var err error
+			allocations := testing.AllocsPerRun(20, func() {
+				scratch.Reset(bound)
+				err = match()
+			})
+			if err != nil || allocations != 0 {
+				t.Errorf("%s: %v allocations after Reset(%d), %v; want 0", c.name, allocations, bound, err)
 			}
 		}
 	}
@@ -89,32 +80,31 @@ func TestScratchResetReleasesInputSizedStorageAboveItsBound(t *testing.T) {
 			continue
 		}
 		var scratch Scratch
-		for entry, match := range c.entryPoints(c.compile(t), &scratch) {
-			var err error
-			unused := testing.AllocsPerRun(20, func() {
-				scratch = Scratch{}
+		match := c.matcher(c.compile(t), &scratch)
+		var err error
+		unused := testing.AllocsPerRun(20, func() {
+			scratch = Scratch{}
+			err = match()
+		})
+		if err != nil || unused == 0 {
+			t.Fatalf("%s: precondition: %v allocations on an unused Scratch, %v; want some", c.name, unused, err)
+		}
+		for _, bound := range []int{1 << 20, math.MaxInt} {
+			kept := testing.AllocsPerRun(20, func() {
+				scratch.Reset(bound)
 				err = match()
 			})
-			if err != nil || unused == 0 {
-				t.Fatalf("%s %s: precondition: %v allocations on an unused Scratch, %v; want some", c.name, entry, unused, err)
+			if err != nil || kept != 0 {
+				t.Errorf("%s: %v allocations after Reset(%d), above the storage in use, %v; want 0", c.name, kept, bound, err)
 			}
-			for _, bound := range []int{1 << 20, math.MaxInt} {
-				kept := testing.AllocsPerRun(20, func() {
-					scratch.Reset(bound)
-					err = match()
-				})
-				if err != nil || kept != 0 {
-					t.Errorf("%s %s: %v allocations after Reset(%d), above the storage in use, %v; want 0", c.name, entry, kept, bound, err)
-				}
-			}
-			for _, bound := range []int{0, -1} {
-				released := testing.AllocsPerRun(20, func() {
-					scratch.Reset(bound)
-					err = match()
-				})
-				if err != nil || released != unused {
-					t.Errorf("%s %s: %v allocations after Reset(%d), %v; want the %v of an unused Scratch", c.name, entry, released, bound, err, unused)
-				}
+		}
+		for _, bound := range []int{0, -1} {
+			released := testing.AllocsPerRun(20, func() {
+				scratch.Reset(bound)
+				err = match()
+			})
+			if err != nil || released != unused {
+				t.Errorf("%s: %v allocations after Reset(%d), %v; want the %v of an unused Scratch", c.name, released, bound, err, unused)
 			}
 		}
 	}
@@ -124,20 +114,18 @@ func TestMatchAfterExhaustedWorkEqualsMatchWithFreshScratch(t *testing.T) {
 	t.Parallel()
 	for _, c := range scratchCases {
 		pattern := c.compile(t)
-		for entry, match := range matchers() {
-			wantMatched, wantWork, err := match(pattern, c.input, unlimitedWork, new(Scratch))
-			if err != nil {
-				t.Fatal(err)
+		wantMatched, wantWork, err := match(pattern, c.input, unlimitedWork, new(Scratch))
+		if err != nil {
+			t.Fatal(err)
+		}
+		scratch := new(Scratch)
+		for limit := uint64(1); limit < wantWork; limit += wantWork/97 + 1 {
+			if _, _, err := match(pattern, c.input, MatchOptions{MaxWork: limit}, scratch); !IsLimit(err) {
+				t.Fatalf("%s: precondition: MaxWork %d of %d = %v, want a limit error", c.name, limit, wantWork, err)
 			}
-			scratch := new(Scratch)
-			for limit := uint64(1); limit < wantWork; limit += wantWork/97 + 1 {
-				if _, _, err := match(pattern, c.input, MatchOptions{MaxWork: limit}, scratch); !IsLimit(err) {
-					t.Fatalf("%s %s: precondition: MaxWork %d of %d = %v, want a limit error", c.name, entry, limit, wantWork, err)
-				}
-				matched, work, err := match(pattern, c.input, unlimitedWork, scratch)
-				if err != nil || matched != wantMatched || work != wantWork {
-					t.Fatalf("%s %s: after a match stopped at work %d = %v, %d, %v; want %v, %d", c.name, entry, limit, matched, work, err, wantMatched, wantWork)
-				}
+			matched, work, err := match(pattern, c.input, unlimitedWork, scratch)
+			if err != nil || matched != wantMatched || work != wantWork {
+				t.Fatalf("%s: after a match stopped at work %d = %v, %d, %v; want %v, %d", c.name, limit, matched, work, err, wantMatched, wantWork)
 			}
 		}
 	}
@@ -160,7 +148,7 @@ func TestCountedMatchAfterScratchResetIgnoresEarlierMatches(t *testing.T) {
 		if i != 0 {
 			scratch.Reset(4096)
 		}
-		matched, _, err := p.MatchString(input, unlimitedWork, &scratch)
+		matched, _, err := p.Match([]byte(input), unlimitedWork, &scratch)
 		if err != nil || !matched {
 			t.Fatalf("input %d match = %t, %v; want true, nil", i+1, matched, err)
 		}
@@ -169,32 +157,43 @@ func TestCountedMatchAfterScratchResetIgnoresEarlierMatches(t *testing.T) {
 
 func TestFixedRunLengthMatchBuildsNoRows(t *testing.T) {
 	input := strings.Repeat("abc", 100)
-	fixed := scratchCase{name: "fixed", source: `[a-c]{300}`, input: input, runner: "run-length"}
-	variable := scratchCase{name: "variable", source: `[a-c]{1,300}`, input: input, runner: "run-length"}
+	fixed := scratchCase{name: "fixed", source: `a[a-c]{299}`, input: input, runner: "run-length"}
+	variable := scratchCase{name: "variable", source: `a[a-c]{1,299}`, input: input, runner: "run-length"}
 	fixedPattern, variablePattern := fixed.compile(t), variable.compile(t)
 	if !fixedPattern.runLength.fixed || variablePattern.runLength.fixed {
 		t.Fatal("precondition: one fixed and one variable run-length pattern")
 	}
-	unusedScratchAllocations := func(c scratchCase, pattern *Pattern) map[string]float64 {
+	unusedScratchAllocations := func(c scratchCase, pattern *Pattern) float64 {
 		var scratch Scratch
-		allocations := make(map[string]float64)
-		for entry, match := range c.entryPoints(pattern, &scratch) {
-			var err error
-			allocations[entry] = testing.AllocsPerRun(20, func() {
-				scratch = Scratch{}
-				err = match()
-			})
-			if err != nil {
-				t.Fatalf("%s %s: %v", c.name, entry, err)
-			}
+		match := c.matcher(pattern, &scratch)
+		var err error
+		allocations := testing.AllocsPerRun(20, func() {
+			scratch = Scratch{}
+			err = match()
+		})
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
 		}
 		return allocations
 	}
 	fixedAllocations := unusedScratchAllocations(fixed, fixedPattern)
 	variableAllocations := unusedScratchAllocations(variable, variablePattern)
-	for entry, want := range variableAllocations {
-		if got := fixedAllocations[entry]; got != want-1 {
-			t.Errorf("%s: fixed pattern %v allocations on an unused Scratch, want %v: the %v of the variable pattern less its rows", entry, got, want-1, want)
+	if fixedAllocations != variableAllocations-1 {
+		t.Errorf("fixed pattern %v allocations on an unused Scratch, want %v: the %v of the variable pattern less its rows", fixedAllocations, variableAllocations-1, variableAllocations)
+	}
+}
+
+func TestSingleRunNeedsNoScratch(t *testing.T) {
+	input := []byte(strings.Repeat("aé", 2500))
+	for _, pattern := range []string{`[aé]{2,5000}`, `[aé]{5000}`, `[aé]{5000,}`} {
+		p := mustCompile(t, pattern)
+		var matched bool
+		var err error
+		allocations := testing.AllocsPerRun(20, func() {
+			matched, _, err = p.Match(input, unlimitedWork, new(Scratch))
+		})
+		if !matched || err != nil || allocations != 0 {
+			t.Errorf("%s: match = %t, %v with %v allocations, want a match without allocation", pattern, matched, err, allocations)
 		}
 	}
 }

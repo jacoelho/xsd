@@ -28,8 +28,7 @@ func sealSchemaProgram(build *schemaBuild, work contentModelWork) (*Schema, erro
 	if err := validateSchemaBuildOwnership(build); err != nil {
 		return nil, err
 	}
-	audit := publicationAudit{build: build, contentModelWork: work}
-	if err := validateSchema(&audit); err != nil {
+	if err := validateSchema(build, work); err != nil {
 		return nil, err
 	}
 	program, err := newSchemaProgram(build, work)
@@ -96,7 +95,7 @@ func validateCompiledContent(build *schemaBuild) error {
 		return xsderrors.InternalInvariant("schema compiled content-model table does not match its sources", nil)
 	}
 	for i, id := range content.Sources {
-		if !validContentModelID(id, len(build.Models)) || (i > 0 && content.Sources[i-1] >= id) {
+		if !validID(id, len(build.Models)) || (i > 0 && content.Sources[i-1] >= id) {
 			return xsderrors.InternalInvariant("schema compiled content-model sources are not ascending source models", nil)
 		}
 	}
@@ -145,7 +144,7 @@ func newSchemaProgram(build *schemaBuild, work contentModelWork) (schemaProgram,
 	if err != nil {
 		return schemaProgram{}, err
 	}
-	typeDerivations, err := newTypeDerivationReadForTypes(
+	typeDerivations, err := newTypeDerivationIndexForTypes(
 		build.AnyType,
 		build.valueBuilder,
 		build.SimpleTypes,

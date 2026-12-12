@@ -117,7 +117,7 @@ func TestWithResolverContextPerCall(t *testing.T) {
 		"child.xsd": `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:include schemaLocation="leaf.xsd"/><xs:element name="child"/></xs:schema>`,
 		"leaf.xsd":  `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="leaf"/></xs:schema>`,
 	}
-	countingResolver := func(calls map[string]int) xsd.ResolverFunc {
+	countingResolver := func(calls map[string]int) xsd.Resolver {
 		var mu sync.Mutex
 		return func(_, location string) (xsd.SchemaSource, error) {
 			mu.Lock()
@@ -134,19 +134,19 @@ func TestWithResolverContextPerCall(t *testing.T) {
 
 	tests := []struct {
 		name    string
-		sources func(xsd.ResolverFunc) []xsd.SchemaSource
+		sources func(xsd.Resolver) []xsd.SchemaSource
 		want    map[string]int
 	}{
 		{
 			name: "two calls with one resolver",
-			sources: func(r xsd.ResolverFunc) []xsd.SchemaSource {
+			sources: func(r xsd.Resolver) []xsd.SchemaSource {
 				return []xsd.SchemaSource{root("a.xsd").WithResolver(r), root("b.xsd").WithResolver(r)}
 			},
 			want: map[string]int{"child.xsd": 2, "leaf.xsd": 2},
 		},
 		{
 			name: "one result reused",
-			sources: func(r xsd.ResolverFunc) []xsd.SchemaSource {
+			sources: func(r xsd.Resolver) []xsd.SchemaSource {
 				shared := root("a.xsd").WithResolver(r)
 				return []xsd.SchemaSource{shared, shared}
 			},
@@ -177,7 +177,7 @@ func TestResolverBoundaryProtocol(t *testing.T) {
 	t.Parallel()
 
 	const rootSchema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:include schemaLocation="child.xsd"/></xs:schema>`
-	rootWith := func(resolver xsd.ResolverFunc) xsd.SchemaSource {
+	rootWith := func(resolver xsd.Resolver) xsd.SchemaSource {
 		return xsd.Bytes("root.xsd", []byte(rootSchema)).WithResolver(resolver)
 	}
 
@@ -210,9 +210,9 @@ func TestResolverBoundaryProtocol(t *testing.T) {
 			writeTestFile(t, rootPath, rootSchema)
 			writeTestFile(t, filepath.Join(dir, "child.xsd"),
 				`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="child" type="xs:int"/></xs:schema>`)
-			engine, err := xsd.Compile(xsd.File(rootPath).WithResolver(xsd.ResolverFunc(func(_, _ string) (xsd.SchemaSource, error) {
+			engine, err := xsd.Compile(xsd.File(rootPath).WithResolver(func(_, _ string) (xsd.SchemaSource, error) {
 				return xsd.SchemaSource{}, test.miss
-			})))
+			}))
 			if err != nil {
 				t.Fatalf("Compile() error = %v", err)
 			}
@@ -241,9 +241,9 @@ func TestResolverBoundaryProtocol(t *testing.T) {
 		writeTestFile(t, filepath.Join(dir, "child.xsd"),
 			`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="child"/></xs:schema>`)
 		fatal := errors.New("resolver failed")
-		_, err := xsd.Compile(xsd.File(rootPath).WithResolver(xsd.ResolverFunc(func(_, _ string) (xsd.SchemaSource, error) {
+		_, err := xsd.Compile(xsd.File(rootPath).WithResolver(func(_, _ string) (xsd.SchemaSource, error) {
 			return xsd.SchemaSource{}, errors.Join(xsderrors.ErrSchemaNotFound, fatal)
-		})))
+		}))
 		if !errors.Is(err, fatal) {
 			t.Fatalf("Compile() error = %v, want joined resolver cause", err)
 		}
@@ -262,7 +262,7 @@ func TestResolverBoundaryProtocol(t *testing.T) {
 	t.Run("resolver owns descendants", func(t *testing.T) {
 		t.Parallel()
 		calls := make(map[string]int)
-		resolver := xsd.ResolverFunc(func(_, location string) (xsd.SchemaSource, error) {
+		resolver := func(_, location string) (xsd.SchemaSource, error) {
 			calls[location]++
 			switch location {
 			case "child.xsd":
@@ -272,7 +272,7 @@ func TestResolverBoundaryProtocol(t *testing.T) {
 			default:
 				return xsd.SchemaSource{}, xsderrors.ErrSchemaNotFound
 			}
-		})
+		}
 		engine, err := xsd.Compile(rootWith(resolver))
 		if err != nil {
 			t.Fatalf("Compile() error = %v", err)
@@ -290,10 +290,10 @@ func TestResolverReceivesInheritedXMLBase(t *testing.T) {
 	t.Parallel()
 
 	var gotBase, gotLocation string
-	resolver := xsd.ResolverFunc(func(base, location string) (xsd.SchemaSource, error) {
+	resolver := func(base, location string) (xsd.SchemaSource, error) {
 		gotBase, gotLocation = base, location
 		return xsd.Bytes("ignored.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="child"/></xs:schema>`)), nil
-	})
+	}
 	root := xsd.Bytes("schemas/root.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xml:base="sub/"><xs:include xml:base="nested/" schemaLocation="child.xsd"/></xs:schema>`)).WithResolver(resolver)
 	engine, err := xsd.Compile(root)
 	if err != nil {
@@ -339,16 +339,6 @@ func TestBytesSourceCopiesInput(t *testing.T) {
 	}
 }
 
-func TestNilResolverFuncReturnsSchemaMiss(t *testing.T) {
-	t.Parallel()
-
-	var resolver xsd.ResolverFunc
-	_, err := resolver.ResolveSchema("root.xsd", "child.xsd")
-	if !errors.Is(err, xsderrors.ErrSchemaNotFound) {
-		t.Fatalf("ResolveSchema() error = %v, want schema miss", err)
-	}
-}
-
 func TestNilResolversDoNotSplitPublicSourceGraph(t *testing.T) {
 	t.Parallel()
 
@@ -359,8 +349,7 @@ func TestNilResolversDoNotSplitPublicSourceGraph(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var nilResolver xsd.ResolverFunc
-	var nilResolverPointer *xsd.ResolverFunc
+	var nilResolver xsd.Resolver
 	memory := xsd.Bytes("memory-root.xsd", []byte(schema))
 	tests := []struct {
 		name    string
@@ -371,12 +360,8 @@ func TestNilResolversDoNotSplitPublicSourceGraph(t *testing.T) {
 			sources: []xsd.SchemaSource{xsd.File(rootPath), xsd.File(rootPath).WithResolver(nil)},
 		},
 		{
-			name:    "typed nil resolver function",
+			name:    "nil resolver",
 			sources: []xsd.SchemaSource{memory, memory.WithResolver(nilResolver)},
-		},
-		{
-			name:    "typed nil resolver function pointer",
-			sources: []xsd.SchemaSource{memory, memory.WithResolver(nilResolverPointer)},
 		},
 	}
 

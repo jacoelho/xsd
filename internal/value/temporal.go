@@ -20,18 +20,6 @@ type xsdYear struct {
 	neg    bool
 }
 
-// dateValue is the value-space projection for xs:date values.
-type dateValue struct {
-	point xsdDateTimePoint
-	hasTZ bool
-}
-
-// dateTimeValue is the value-space projection for xs:dateTime values.
-type dateTimeValue struct {
-	instant xsdDateTimePoint
-	hasTZ   bool
-}
-
 // temporalValue is the ordered value projection of xs:date, xs:dateTime and
 // the g* types, and of xs:time when compareTimePartial orders two times of
 // unequal timezone presence.
@@ -53,10 +41,10 @@ type timeValue struct {
 }
 
 // parseDateValue parses s as an XML Schema xs:date value.
-func parseDateValue(s string) (dateValue, error) {
+func parseDateValue(s string) (temporalValue, error) {
 	date, tz, err := scanDate(s)
 	if err != nil {
-		return dateValue{}, err
+		return temporalValue{}, err
 	}
 	point := xsdDateTimePoint{
 		year:  date.year.in(s),
@@ -66,30 +54,26 @@ func parseDateValue(s string) (dateValue, error) {
 	if tz.present {
 		point = addMinutes(point, -tz.minutes)
 	}
-	return dateValue{point: point, hasTZ: tz.present}, nil
+	return temporalValue{instant: point, hasTZ: tz.present}, nil
 }
 
-// temporal returns the ordered facet value for v.
-func (v dateValue) temporal() temporalValue {
-	return temporalValue{instant: v.point, hasTZ: v.hasTZ}
-}
-
-// canonicalText returns the XML Schema canonical lexical form for v.
-func (v dateValue) canonicalText() string {
+// dateCanonicalText returns the XML Schema canonical lexical form of the
+// xs:date value v.
+func dateCanonicalText(v temporalValue) string {
 	if !v.hasTZ {
-		return fmt.Sprintf("%s-%02d-%02d", formatYear(v.point.year), v.point.month, v.point.day)
+		return fmt.Sprintf("%s-%02d-%02d", formatYear(v.instant.year), v.instant.month, v.instant.day)
 	}
-	midpoint := addMinutes(v.point, 12*60)
+	midpoint := addMinutes(v.instant, 12*60)
 	canonicalDate := xsdDateTimePoint{year: midpoint.year, month: midpoint.month, day: midpoint.day}
-	offset := minutesBetween(v.point, canonicalDate)
+	offset := minutesBetween(v.instant, canonicalDate)
 	return fmt.Sprintf("%s-%02d-%02d%s", formatYear(canonicalDate.year), canonicalDate.month, canonicalDate.day, formatTimezone(offset))
 }
 
 // parseDateTimeValue parses s as an XML Schema xs:dateTime value.
-func parseDateTimeValue(s string) (dateTimeValue, error) {
+func parseDateTimeValue(s string) (temporalValue, error) {
 	date, tm, err := scanDateTime(s)
 	if err != nil {
-		return dateTimeValue{}, err
+		return temporalValue{}, err
 	}
 	dayOffset, second := divModDay(tm.rawSecond())
 	point := xsdDateTimePoint{
@@ -100,16 +84,12 @@ func parseDateTimeValue(s string) (dateTimeValue, error) {
 		frac:   tm.fraction(s),
 	}
 	point = addDays(point, dayOffset)
-	return dateTimeValue{instant: point, hasTZ: tm.tz.present}, nil
+	return temporalValue{instant: point, hasTZ: tm.tz.present}, nil
 }
 
-// temporal returns the ordered facet value for v.
-func (v dateTimeValue) temporal() temporalValue {
-	return temporalValue(v)
-}
-
-// canonicalText returns the XML Schema canonical lexical form for v.
-func (v dateTimeValue) canonicalText() string {
+// dateTimeCanonicalText returns the XML Schema canonical lexical form of the
+// xs:dateTime value v.
+func dateTimeCanonicalText(v temporalValue) string {
 	out := formatXSDDateTimePoint(v.instant)
 	if v.hasTZ {
 		out += "Z"
@@ -155,12 +135,6 @@ func equalTemporalValues(a, b temporalValue) bool {
 func appendTemporalEnumerationKey(b []byte, v temporalValue) []byte {
 	b = appendKeyBool(b, v.hasTZ)
 	return appendKeyDateTimePoint(b, v.instant)
-}
-
-// parseTimeValue parses s as an XML Schema xs:time value.
-func parseTimeValue(s string) (timeValue, error) {
-	t, _, err := parseTimeOnDay(s)
-	return t, err
 }
 
 // parseTimeOnDay parses s as xs:time and also returns how many days

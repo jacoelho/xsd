@@ -37,13 +37,15 @@ func BenchmarkRecordIdentityValueIDREFS(b *testing.B) {
 				b.Fatal(recordErr)
 			}
 			identity := &recorder.session.doc.identity
-			if identity.entries != refs || len(identity.idrefs) != refs {
-				b.Fatalf("recorded entries/refs = %d/%d, want %d/%d", identity.entries, len(identity.idrefs), refs, refs)
+			if identity.entries != refs || identity.idrefs.count() != refs {
+				b.Fatalf("recorded entries/refs = %d/%d, want %d/%d", identity.entries, identity.idrefs.count(), refs, refs)
 			}
-			for i, ref := range identity.idrefs {
+			i := 0
+			for ref := range identity.idrefs.all {
 				if ref.value != "id"+strconv.Itoa(i) || recorder.session.doc.retainedPathString(ref.path) != "/root/refs" || ref.line != 1 || ref.col != 1 {
 					b.Fatalf("reference %d = %q at %s:%d:%d", i, ref.value, recorder.session.doc.retainedPathString(ref.path), ref.line, ref.col)
 				}
+				i++
 			}
 			recorder.resetIdentity()
 			b.ReportAllocs()
