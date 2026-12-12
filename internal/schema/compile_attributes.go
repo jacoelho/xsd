@@ -207,11 +207,11 @@ func (b *attributeUseCompilation) add(child *schemaNode) error {
 }
 
 func (b *attributeUseCompilation) addAttribute(child *schemaNode) error {
-	overrides, err := readAttributeUseOverrides(child)
+	source, err := requiredSemanticSource[*schemaAttributeSource](child)
 	if err != nil {
 		return err
 	}
-	if overrides.mode == attributeUseProhibited {
+	if source.Use == attributeUseProhibited {
 		name, admissionErr := b.compiler.admitAttributeProhibition(b.ctx, child)
 		if admissionErr != nil {
 			return admissionErr
@@ -219,7 +219,7 @@ func (b *attributeUseCompilation) addAttribute(child *schemaNode) error {
 		b.addProhibition(name)
 		return nil
 	}
-	use, err := b.compiler.compileAttributeUse(b.ctx, child, overrides)
+	use, err := b.compiler.compileAttributeUse(b.ctx, child, source)
 	if err != nil {
 		return err
 	}
@@ -390,17 +390,17 @@ type attributeUseBase struct {
 
 // Source admission consumes prohibitions before this boundary; a returned use
 // owns validated constraints and a component identity.
-func (c *compiler) compileAttributeUse(ctx *schemaSetDocument, n *schemaNode, overrides attributeUseOverrides) (attributeUse, error) {
-	base, err := c.compileAttributeUseBase(ctx, n)
+func (c *compiler) compileAttributeUse(ctx *schemaSetDocument, n *schemaNode, source *schemaAttributeSource) (attributeUse, error) {
+	base, err := c.compileAttributeUseBase(ctx, n, source)
 	if err != nil {
 		return attributeUse{}, err
 	}
 	use := base.use
-	if overrides.defaultAttr.Present && base.refFixed != nil {
+	if source.Default.Present && base.refFixed != nil {
 		return attributeUse{}, withSchemaCompileLocation(n, xsderrors.New(xsderrors.CodeSchemaInvalidAttribute, "attribute use default conflicts with fixed attribute declaration", nil))
 	}
-	use.Required = overrides.mode == attributeUseRequired
-	if err = c.validateAttributeUseOverrides(n, &use, base, overrides); err != nil {
+	use.Required = source.Use == attributeUseRequired
+	if err = c.applyAttributeUseConstraint(n, &use, base, source); err != nil {
 		return attributeUse{}, err
 	}
 	if err = validateAttributeUseFixedValueAtNode(n, use.ValueConstraint.fixedConstraint(), base.refFixed, c.dependencyWork.spend); err != nil {
@@ -421,25 +421,11 @@ func (c *compiler) allocateAttributeUseID() (uint32, error) {
 	return c.attributeUseCount, nil
 }
 
-type attributeUseOverrides struct {
-	defaultAttr lexicalAttribute
-	fixedAttr   lexicalAttribute
-	mode        attributeUseMode
-}
-
-func readAttributeUseOverrides(n *schemaNode) (attributeUseOverrides, error) {
-	source, err := requiredSemanticSource[*schemaAttributeSource](n)
-	if err != nil {
-		return attributeUseOverrides{}, err
-	}
-	return attributeUseOverrides{defaultAttr: source.Default, fixedAttr: source.Fixed, mode: source.Use}, nil
-}
-
-func (c *compiler) validateAttributeUseOverrides(n *schemaNode, use *attributeUse, base attributeUseBase, overrides attributeUseOverrides) error {
+func (c *compiler) applyAttributeUseConstraint(n *schemaNode, use *attributeUse, base attributeUseBase, source *schemaAttributeSource) error {
 	if !base.ref {
 		return nil
 	}
-	local, err := sourceValueConstraint(n, overrides.defaultAttr, overrides.fixedAttr)
+	local, err := sourceValueConstraint(n, source.Default, source.Fixed)
 	if err != nil || local == nil {
 		return err
 	}
@@ -453,11 +439,7 @@ func (c *compiler) validateAttributeUseOverrides(n *schemaNode, use *attributeUs
 	return nil
 }
 
-func (c *compiler) compileAttributeUseBase(ctx *schemaSetDocument, n *schemaNode) (attributeUseBase, error) {
-	source, err := requiredSemanticSource[*schemaAttributeSource](n)
-	if err != nil {
-		return attributeUseBase{}, err
-	}
+func (c *compiler) compileAttributeUseBase(ctx *schemaSetDocument, n *schemaNode, source *schemaAttributeSource) (attributeUseBase, error) {
 	if source.Ref.Lexical.Present {
 		return c.compileAttributeRefUse(ctx, n, source.Ref.Name)
 	}
