@@ -309,20 +309,18 @@ func (g *loadedSchemaGraph) applyTargetContexts(contexts schemaTargetContexts) e
 		}
 		document.target = state.primary
 		document.effectiveTargetNS = sourceNamespaceName(g.documents, state.primary)
-		document.adoptedTarget = document.declared == 0 && state.primary != 0
 	}
 	for _, context := range contexts.additional {
 		document := &g.documents[context.source]
 		// A chameleon target is a view over the immutable source document. The
-		// effective target and adopted flag belong to the view, so the source
-		// tree and its namespace contexts are shared without cloning nodes.
+		// effective target belongs to the view, so the source tree and its
+		// namespace contexts are shared without cloning nodes.
 		views = append(views, schemaSetDocument{
 			doc:               document.doc,
 			imports:           document.imports,
 			declared:          document.declared,
 			target:            context.target,
 			effectiveTargetNS: sourceNamespaceName(g.documents, context.target),
-			adoptedTarget:     document.declared == 0 && context.target != 0,
 		})
 	}
 	g.documents = append(g.documents, views...)

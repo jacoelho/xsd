@@ -47,10 +47,9 @@ type schemaSetDocument struct {
 	view int
 	// declared and target number the targetNamespace of doc and
 	// effectiveTargetNS.
-	declared      sourceNamespace
-	target        sourceNamespace
-	adoptedTarget bool
-	explicitRoot  bool
+	declared     sourceNamespace
+	target       sourceNamespace
+	explicitRoot bool
 }
 
 // schemaSetLoader closes the source graph. byKey holds one parsed document and
@@ -801,7 +800,7 @@ func validateReferenceTarget(effectiveTarget sourceNamespace, ref *schemaReferen
 
 func effectiveReferenceNamespace(ctx *schemaSetDocument, name xml.Name) string {
 	namespace := name.Space
-	if namespace == "" && ctx.adoptedTarget {
+	if namespace == "" && ctx.declared == 0 {
 		namespace = ctx.effectiveTargetNS
 	}
 	return namespace
