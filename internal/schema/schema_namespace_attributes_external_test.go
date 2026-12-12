@@ -32,7 +32,7 @@ func TestNamespaceAttributeSourceResolution(t *testing.T) {
 			root := source.Bytes("schema.xsd", []byte(principal)).WithResolver(source.Resolver(func(base, reference string) (source.Source, error) {
 				calls++
 				if base != "schema.xsd" || reference != location {
-					t.Fatalf("ResolveSchema(%q, %q), want schema.xsd and %s", base, reference, location)
+					t.Fatalf("resolver arguments = (%q, %q), want schema.xsd and %s", base, reference, location)
 				}
 				return dependency, nil
 			}))

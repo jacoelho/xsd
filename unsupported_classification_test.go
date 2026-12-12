@@ -62,9 +62,9 @@ func TestReadFailureCarryingAnUnsupportedDiagnosticIsNotUnsupported(t *testing.T
 			name: "schema resolver",
 			run: func() error {
 				const importing = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:include schemaLocation="other.xsd"/></xs:schema>`
-				resolver := xsd.Resolver(func(string, string) (xsd.SchemaSource, error) {
+				resolver := func(string, string) (xsd.SchemaSource, error) {
 					return xsd.SchemaSource{}, upstream
-				})
+				}
 				_, compileErr := xsd.Compile(xsd.Bytes("schema.xsd", []byte(importing)).WithResolver(resolver))
 				return compileErr
 			},

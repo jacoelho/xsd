@@ -13,16 +13,6 @@ import (
 
 const publicAPISchema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="root" type="xs:int"/></xs:schema>`
 
-type readmeResolver map[string]xsd.SchemaSource
-
-func (r readmeResolver) ResolveSchema(_ string, location string) (xsd.SchemaSource, error) {
-	source, ok := r[location]
-	if !ok {
-		return xsd.SchemaSource{}, xsderrors.ErrSchemaNotFound
-	}
-	return source, nil
-}
-
 func ExampleCompile() {
 	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", []byte(publicAPISchema)))
 	if err != nil {
@@ -89,11 +79,18 @@ func ExampleSchemaSource_WithResolver() {
   <xs:include schemaLocation="types.xsd"/>
   <xs:element name="root" type="Root"/>
 </xs:schema>`)
-	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", schema).WithResolver(readmeResolver{
+	sources := map[string]xsd.SchemaSource{
 		"types.xsd": xsd.Bytes("types.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:complexType name="Root"><xs:sequence/></xs:complexType>
 </xs:schema>`)),
-	}.ResolveSchema))
+	}
+	engine, err := xsd.Compile(xsd.Bytes("schema.xsd", schema).WithResolver(func(_, location string) (xsd.SchemaSource, error) {
+		source, ok := sources[location]
+		if !ok {
+			return xsd.SchemaSource{}, xsderrors.ErrSchemaNotFound
+		}
+		return source, nil
+	}))
 
 	if err != nil {
 		fmt.Println(err)

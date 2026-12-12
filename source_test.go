@@ -210,9 +210,9 @@ func TestResolverBoundaryProtocol(t *testing.T) {
 			writeTestFile(t, rootPath, rootSchema)
 			writeTestFile(t, filepath.Join(dir, "child.xsd"),
 				`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="child" type="xs:int"/></xs:schema>`)
-			engine, err := xsd.Compile(xsd.File(rootPath).WithResolver(xsd.Resolver(func(_, _ string) (xsd.SchemaSource, error) {
+			engine, err := xsd.Compile(xsd.File(rootPath).WithResolver(func(_, _ string) (xsd.SchemaSource, error) {
 				return xsd.SchemaSource{}, test.miss
-			})))
+			}))
 			if err != nil {
 				t.Fatalf("Compile() error = %v", err)
 			}
@@ -241,9 +241,9 @@ func TestResolverBoundaryProtocol(t *testing.T) {
 		writeTestFile(t, filepath.Join(dir, "child.xsd"),
 			`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="child"/></xs:schema>`)
 		fatal := errors.New("resolver failed")
-		_, err := xsd.Compile(xsd.File(rootPath).WithResolver(xsd.Resolver(func(_, _ string) (xsd.SchemaSource, error) {
+		_, err := xsd.Compile(xsd.File(rootPath).WithResolver(func(_, _ string) (xsd.SchemaSource, error) {
 			return xsd.SchemaSource{}, errors.Join(xsderrors.ErrSchemaNotFound, fatal)
-		})))
+		}))
 		if !errors.Is(err, fatal) {
 			t.Fatalf("Compile() error = %v, want joined resolver cause", err)
 		}
@@ -262,7 +262,7 @@ func TestResolverBoundaryProtocol(t *testing.T) {
 	t.Run("resolver owns descendants", func(t *testing.T) {
 		t.Parallel()
 		calls := make(map[string]int)
-		resolver := xsd.Resolver(func(_, location string) (xsd.SchemaSource, error) {
+		resolver := func(_, location string) (xsd.SchemaSource, error) {
 			calls[location]++
 			switch location {
 			case "child.xsd":
@@ -272,7 +272,7 @@ func TestResolverBoundaryProtocol(t *testing.T) {
 			default:
 				return xsd.SchemaSource{}, xsderrors.ErrSchemaNotFound
 			}
-		})
+		}
 		engine, err := xsd.Compile(rootWith(resolver))
 		if err != nil {
 			t.Fatalf("Compile() error = %v", err)
@@ -290,10 +290,10 @@ func TestResolverReceivesInheritedXMLBase(t *testing.T) {
 	t.Parallel()
 
 	var gotBase, gotLocation string
-	resolver := xsd.Resolver(func(base, location string) (xsd.SchemaSource, error) {
+	resolver := func(base, location string) (xsd.SchemaSource, error) {
 		gotBase, gotLocation = base, location
 		return xsd.Bytes("ignored.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="child"/></xs:schema>`)), nil
-	})
+	}
 	root := xsd.Bytes("schemas/root.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xml:base="sub/"><xs:include xml:base="nested/" schemaLocation="child.xsd"/></xs:schema>`)).WithResolver(resolver)
 	engine, err := xsd.Compile(root)
 	if err != nil {

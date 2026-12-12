@@ -204,13 +204,13 @@ func compileIncludes() (*xsd.Engine, error) {
   <xs:complexType name="Root"><xs:sequence/></xs:complexType>
 </xs:schema>`)),
 	}
-	resolver := xsd.Resolver(func(base, location string) (xsd.SchemaSource, error) {
+	resolver := func(base, location string) (xsd.SchemaSource, error) {
 		source, ok := sources[location]
 		if !ok {
 			return xsd.SchemaSource{}, xsderrors.ErrSchemaNotFound
 		}
 		return source, nil
-	})
+	}
 	return xsd.Compile(xsd.Bytes("schema.xsd", schema).WithResolver(resolver))
 }
 ```
