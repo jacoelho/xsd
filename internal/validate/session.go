@@ -48,9 +48,9 @@ func initializeSession(s *session, rt *schema.Schema, limits validationLimits) {
 func (s *session) setLimits(limits validationLimits) {
 	s.limits = limits
 	s.doc.identity.limits = identityLimits{
-		entries:    limits.IdentityEntries,
-		tupleBytes: limits.IdentityTupleBytes,
-		scopes:     limits.IdentityScopes,
+		entries:    limits.MaxIdentityEntries,
+		tupleBytes: limits.MaxIdentityTupleBytes,
+		scopes:     limits.MaxIdentityScopes,
 	}
 }
 
@@ -138,7 +138,7 @@ func (s *session) validate(r io.Reader) error {
 	defer s.reader.Detach()
 	// Every entry starts a fresh document account, including after a document
 	// that failed mid-stream.
-	s.patternTotal.Reset(s.limits.InstanceTotalPatternWork)
+	s.patternTotal.Reset(s.limits.MaxInstanceTotalPatternWork)
 	if err := resetInstanceReader(&s.reader, r, &s.doc.xmlDocument, s.limits); err != nil {
 		return err
 	}
@@ -276,11 +276,11 @@ func (s *session) recover(err error) error {
 	if !xsderrors.IsConclusiveValidation(err) {
 		return err
 	}
-	if len(s.doc.errors) >= s.limits.Errors {
+	if len(s.doc.errors) >= s.limits.MaxErrors {
 		return xsderrors.InternalInvariant("diagnostic recorded after the error limit stopped semantic assessment", err)
 	}
 	s.doc.errors = append(s.doc.errors, err)
-	if len(s.doc.errors) >= s.limits.Errors {
+	if len(s.doc.errors) >= s.limits.MaxErrors {
 		s.doc.syntaxOnly = true
 		return errSemanticStop
 	}

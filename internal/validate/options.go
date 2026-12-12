@@ -70,37 +70,26 @@ type Options struct {
 	MaxInstanceTotalPatternWork uint64
 }
 
-// validationLimits is the normalized internal form of Options.
-type validationLimits struct {
-	Errors                   int
-	IdentityScopes           int
-	IdentityEntries          int
-	IdentityTupleBytes       int64
-	InstanceDepth            int
-	InstanceAttributes       int
-	InstanceTextBytes        int64
-	InstanceTokenBytes       int64
-	InstanceBytes            int64
-	InstanceValueWork        uint64
-	InstancePatternWork      uint64
-	InstanceTotalPatternWork uint64
-}
+// validationLimits is Options with every default filled in. Only
+// normalizeOptions makes one; the two types stay distinct so options a caller
+// wrote cannot pass for limits.
+type validationLimits Options
 
 // evaluation projects the work limits onto the value program. total is the
 // calling session's document account; it is passed by pointer at each call so
 // every evaluation draws on the live account.
 func (l validationLimits) evaluation(total *value.PatternAccount) value.EvaluationLimits {
-	return value.EvaluationLimits{Work: l.InstanceValueWork, PatternWork: l.InstancePatternWork, PatternTotal: total}
+	return value.EvaluationLimits{Work: l.MaxInstanceValueWork, PatternWork: l.MaxInstancePatternWork, PatternTotal: total}
 }
 
 // readerConfig projects the instance syntax limits onto the stream reader.
 func (l validationLimits) readerConfig() xmlstream.Config {
 	return xmlstream.Config{
 		Limits: xmlstream.Limits{
-			MaxInputBytes: l.InstanceBytes,
-			MaxTokenBytes: l.InstanceTokenBytes,
-			MaxAttrs:      l.InstanceAttributes,
-			MaxDepth:      l.InstanceDepth,
+			MaxInputBytes: l.MaxInstanceBytes,
+			MaxTokenBytes: l.MaxInstanceTokenBytes,
+			MaxAttrs:      l.MaxInstanceAttributes,
+			MaxDepth:      l.MaxInstanceDepth,
 		},
 	}
 }
@@ -112,18 +101,18 @@ func (l validationLimits) readerConfig() xmlstream.Config {
 func normalizeOptions(opts Options) (validationLimits, error) {
 	var negative error
 	limits := validationLimits{
-		Errors:                   signedLimit(&negative, optionMaxErrors, opts.MaxErrors, defaultMaxErrors),
-		IdentityScopes:           signedLimit(&negative, optionMaxIdentityScopes, opts.MaxIdentityScopes, defaultMaxIdentityScopes),
-		IdentityEntries:          min(signedLimit(&negative, optionMaxIdentityEntries, opts.MaxIdentityEntries, defaultMaxIdentityEntries), maxIdentityEntries),
-		IdentityTupleBytes:       signedLimit(&negative, optionMaxIdentityTupleBytes, opts.MaxIdentityTupleBytes, defaultMaxIdentityTupleBytes),
-		InstanceDepth:            signedLimit(&negative, optionMaxInstanceDepth, opts.MaxInstanceDepth, defaultMaxInstanceDepth),
-		InstanceAttributes:       signedLimit(&negative, optionMaxInstanceAttributes, opts.MaxInstanceAttributes, defaultMaxInstanceAttributes),
-		InstanceTextBytes:        signedLimit(&negative, optionMaxInstanceTextBytes, opts.MaxInstanceTextBytes, defaultMaxInstanceTextBytes),
-		InstanceTokenBytes:       signedLimit(&negative, optionMaxInstanceTokenBytes, opts.MaxInstanceTokenBytes, defaultMaxInstanceTokenBytes),
-		InstanceBytes:            signedLimit(&negative, optionMaxInstanceBytes, opts.MaxInstanceBytes, defaultMaxInstanceBytes),
-		InstanceValueWork:        unsignedLimit(opts.MaxInstanceValueWork, defaultMaxInstanceValueWork),
-		InstancePatternWork:      unsignedLimit(opts.MaxInstancePatternWork, defaultMaxInstancePatternWork),
-		InstanceTotalPatternWork: unsignedLimit(opts.MaxInstanceTotalPatternWork, defaultMaxInstanceTotalPatternWork),
+		MaxErrors:                   signedLimit(&negative, optionMaxErrors, opts.MaxErrors, defaultMaxErrors),
+		MaxIdentityScopes:           signedLimit(&negative, optionMaxIdentityScopes, opts.MaxIdentityScopes, defaultMaxIdentityScopes),
+		MaxIdentityEntries:          min(signedLimit(&negative, optionMaxIdentityEntries, opts.MaxIdentityEntries, defaultMaxIdentityEntries), maxIdentityEntries),
+		MaxIdentityTupleBytes:       signedLimit(&negative, optionMaxIdentityTupleBytes, opts.MaxIdentityTupleBytes, defaultMaxIdentityTupleBytes),
+		MaxInstanceDepth:            signedLimit(&negative, optionMaxInstanceDepth, opts.MaxInstanceDepth, defaultMaxInstanceDepth),
+		MaxInstanceAttributes:       signedLimit(&negative, optionMaxInstanceAttributes, opts.MaxInstanceAttributes, defaultMaxInstanceAttributes),
+		MaxInstanceTextBytes:        signedLimit(&negative, optionMaxInstanceTextBytes, opts.MaxInstanceTextBytes, defaultMaxInstanceTextBytes),
+		MaxInstanceTokenBytes:       signedLimit(&negative, optionMaxInstanceTokenBytes, opts.MaxInstanceTokenBytes, defaultMaxInstanceTokenBytes),
+		MaxInstanceBytes:            signedLimit(&negative, optionMaxInstanceBytes, opts.MaxInstanceBytes, defaultMaxInstanceBytes),
+		MaxInstanceValueWork:        unsignedLimit(opts.MaxInstanceValueWork, defaultMaxInstanceValueWork),
+		MaxInstancePatternWork:      unsignedLimit(opts.MaxInstancePatternWork, defaultMaxInstancePatternWork),
+		MaxInstanceTotalPatternWork: unsignedLimit(opts.MaxInstanceTotalPatternWork, defaultMaxInstanceTotalPatternWork),
 	}
 	if negative != nil {
 		return validationLimits{}, negative

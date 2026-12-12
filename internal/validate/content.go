@@ -107,8 +107,8 @@ func (s *session) chars(tok *xmlstream.Token) error {
 			return err
 		}
 	}
-	if int64(len(s.doc.text)) > s.limits.InstanceTextBytes-int64(len(tok.Data)) {
-		return validation(s.doc.context(tok.Line, tok.Column), xsderrors.CodeValidationLimit, limitMessage("instance text byte", optionMaxInstanceTextBytes, int64(len(s.doc.text))+int64(len(tok.Data)), s.limits.InstanceTextBytes))
+	if int64(len(s.doc.text)) > s.limits.MaxInstanceTextBytes-int64(len(tok.Data)) {
+		return validation(s.doc.context(tok.Line, tok.Column), xsderrors.CodeValidationLimit, limitMessage("instance text byte", optionMaxInstanceTextBytes, int64(len(s.doc.text))+int64(len(tok.Data)), s.limits.MaxInstanceTextBytes))
 	}
 	s.doc.text = append(s.doc.text, tok.Data...)
 	return nil

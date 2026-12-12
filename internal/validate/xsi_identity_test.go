@@ -161,7 +161,7 @@ func xsiEvaluationForTest(ctx startContext, rt *schema.Schema, name xml.Name, re
 }
 
 func testLimits() validationLimits {
-	return validationLimits{InstanceValueWork: defaultMaxInstanceValueWork, InstancePatternWork: defaultMaxInstancePatternWork}
+	return validationLimits{MaxInstanceValueWork: defaultMaxInstanceValueWork, MaxInstancePatternWork: defaultMaxInstancePatternWork}
 }
 
 func testEval() value.EvaluationLimits {
