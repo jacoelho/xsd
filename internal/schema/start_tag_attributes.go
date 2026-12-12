@@ -96,7 +96,7 @@ func admitSchemaAttributeValue(n *schemaSyntaxNode, attr schemaAttribute, admitt
 	if err := withSchemaCompileLocation(n, admitParsedAttributeValue(n.Name.Local, attr, admitted)); err != nil {
 		return err
 	}
-	if schemaNodeHasQNameAttr(n, attr.Name.Local) {
+	if isQNameAttribute(attr.Name.Local) {
 		return admitSchemaQNameAttribute(n, attr, admitted.values)
 	}
 	return admitSchemaAnyURIAttribute(n, attr, admitted.values)

@@ -526,31 +526,14 @@ func newSchemaModelSource(kind modelKind, occurs occurrence) *schemaModelSource 
 	}
 }
 
-func schemaNodeHasQNameAttr(n *schemaSyntaxNode, local string) bool {
-	if n.Name.Space != vocab.XSDNamespaceURI {
+// isQNameAttribute reports whether the unqualified attribute named local holds
+// a QName or a list of them on every XSD element that may have it.
+func isQNameAttribute(local string) bool {
+	switch local {
+	case vocab.XSDAttrBase, vocab.XSDAttrItemType, vocab.XSDAttrRef, vocab.XSDAttrRefer,
+		vocab.XSDAttrSubstitutionGroup, vocab.XSDAttrType, vocab.XSDAttrMemberTypes:
+		return true
+	default:
 		return false
 	}
-	switch local {
-	case vocab.XSDAttrBase:
-		switch n.Name.Local {
-		case vocab.XSDElemRestriction, vocab.XSDElemExtension:
-			return true
-		}
-	case vocab.XSDAttrItemType:
-		return n.Name.Local == vocab.XSDElemList
-	case vocab.XSDAttrRef:
-		switch n.Name.Local {
-		case vocab.XSDElemElement, vocab.XSDElemAttribute, vocab.XSDElemGroup, vocab.XSDElemAttributeGroup:
-			return true
-		}
-	case vocab.XSDAttrRefer:
-		return n.Name.Local == vocab.XSDElemKeyref
-	case vocab.XSDAttrSubstitutionGroup:
-		return n.Name.Local == vocab.XSDElemElement
-	case vocab.XSDAttrType:
-		return n.Name.Local == vocab.XSDElemElement || n.Name.Local == vocab.XSDElemAttribute
-	case vocab.XSDAttrMemberTypes:
-		return n.Name.Local == vocab.XSDElemUnion
-	}
-	return false
 }
