@@ -156,7 +156,7 @@ func (s *session) declareStart(start *schemaStart, element schema.ElementID) {
 		block:    declaration.Block,
 		abstract: declaration.Abstract,
 		nillable: declaration.Nillable,
-		fixed:    declaration.HasFixedValue(),
+		fixed:    start.selected.Frame.TextContent.HasFixedElementValue(),
 	}
 	start.mode = elementAssessed
 	start.typeOrigin = selectedTypeDefault

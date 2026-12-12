@@ -104,11 +104,10 @@ func (t *elementReadTable) name(id ElementID) QName {
 func (t *elementReadTable) start(id ElementID) ElementStartInfo {
 	meta := t.meta[id]
 	return ElementStartInfo{
-		typ:        meta.typ,
-		constraint: t.valueConstraint(id),
-		Block:      meta.block,
-		Abstract:   meta.flags&elementReadAbstract != 0,
-		Nillable:   meta.flags&elementReadNillable != 0,
+		typ:      meta.typ,
+		Block:    meta.block,
+		Abstract: meta.flags&elementReadAbstract != 0,
+		Nillable: meta.flags&elementReadNillable != 0,
 	}
 }
 

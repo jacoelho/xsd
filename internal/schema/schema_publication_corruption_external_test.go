@@ -1461,8 +1461,8 @@ func TestPublishedElementValueConstraints(t *testing.T) {
 				var typeStart, wantTypeStart schema.TypeStart
 				published.TypeStart(test.owner, id, &wantTypeStart)
 				start := published.ElementStart(id, &typeStart)
-				if start.Block != test.block || start.Abstract != test.abstract || start.Nillable != test.nillable || start.HasFixedValue() != test.fixed {
-					t.Fatalf("ElementStart(%d) = %+v; want block %v, abstract %v, nillable %v, fixed %v", id, start, test.block, test.abstract, test.nillable, test.fixed)
+				if start.Block != test.block || start.Abstract != test.abstract || start.Nillable != test.nillable {
+					t.Fatalf("ElementStart(%d) = %+v; want block %v, abstract %v, nillable %v", id, start, test.block, test.abstract, test.nillable)
 				}
 				constraint, constrained := typeStart.Frame.TextContent.ValueConstraint()
 				if constrained != (test.fixed || test.def) || constraint.Fixed() != test.fixed {

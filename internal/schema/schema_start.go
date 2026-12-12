@@ -23,7 +23,7 @@ func (rt *Schema) LookupGlobalElement(name RuntimeName) (ElementID, bool) {
 // published declaration id at its declared type and returns the declaration.
 func (rt *Schema) ElementStart(id ElementID, start *TypeStart) ElementStartInfo {
 	declaration := rt.program.Elements.start(id)
-	rt.startOfType(declaration.typ, declaration.constraint, start)
+	rt.TypeStart(declaration.typ, id, start)
 	return declaration
 }
 
@@ -33,10 +33,7 @@ func (rt *Schema) ElementStart(id ElementID, start *TypeStart) ElementStartInfo 
 // governs. typ and elem are published: a declaration's type, a global type,
 // or xs:anyType.
 func (rt *Schema) TypeStart(typ TypeID, elem ElementID, start *TypeStart) {
-	rt.startOfType(typ, rt.program.Elements.valueConstraint(elem), start)
-}
-
-func (rt *Schema) startOfType(typ TypeID, constraint *ElementValueConstraint, start *TypeStart) {
+	constraint := rt.program.Elements.valueConstraint(elem)
 	if id, ok := typ.simpleID(); ok {
 		rt.simpleTypeStart(typ, id, constraint, start)
 		return
@@ -87,16 +84,10 @@ func (rt *Schema) LookupTypeDerivation(derived, base TypeID) (DerivationMask, bo
 // ElementStartInfo is the runtime-published data needed to start validating an
 // element declaration.
 type ElementStartInfo struct {
-	constraint *ElementValueConstraint
-	typ        TypeID
-	Block      DerivationMask
-	Abstract   bool
-	Nillable   bool
-}
-
-// HasFixedValue reports whether the declaration fixes the element's value.
-func (d ElementStartInfo) HasFixedValue() bool {
-	return d.constraint != nil && d.constraint.fixed
+	typ      TypeID
+	Block    DerivationMask
+	Abstract bool
+	Nillable bool
 }
 
 // TypeInfo is the runtime-published data needed to start validating a runtime
