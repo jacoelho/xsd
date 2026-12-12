@@ -91,44 +91,45 @@ func TestSimpleTypeByID(t *testing.T) {
 	}
 }
 
-func TestValidateSimpleTypeFinalAllows(t *testing.T) {
+func TestSimpleTypeFinalAllows(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
 		name       string
 		wantErr    string
+		want       bool
 		final      DerivationMask
 		derivation DerivationMask
 	}{
 		{
 			name:       "restriction allowed",
 			derivation: DerivationRestriction,
+			want:       true,
 		},
 		{
 			name:       "list allowed",
 			derivation: derivationList,
+			want:       true,
 		},
 		{
 			name:       "union allowed",
 			derivation: derivationUnion,
+			want:       true,
 		},
 		{
 			name:       "restriction blocked",
 			final:      DerivationRestriction,
 			derivation: DerivationRestriction,
-			wantErr:    "simple type final blocks restriction",
 		},
 		{
 			name:       "list blocked",
 			final:      derivationList | derivationUnion,
 			derivation: derivationList,
-			wantErr:    "simple type final blocks list",
 		},
 		{
 			name:       "union blocked",
 			final:      derivationUnion,
 			derivation: derivationUnion,
-			wantErr:    "simple type final blocks union",
 		},
 		{
 			name:       "invalid final mask",
@@ -146,15 +147,15 @@ func TestValidateSimpleTypeFinalAllows(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			err := validateSimpleTypeFinalAllows(tt.final, tt.derivation)
+			got, err := simpleTypeFinalAllows(tt.final, tt.derivation)
 			if tt.wantErr == "" {
-				if err != nil {
-					t.Fatalf("ValidateSimpleTypeFinalAllows() error = %v", err)
+				if err != nil || got != tt.want {
+					t.Fatalf("simpleTypeFinalAllows() = %v, %v; want %v", got, err, tt.want)
 				}
 				return
 			}
-			if err == nil || err.Error() != tt.wantErr {
-				t.Fatalf("ValidateSimpleTypeFinalAllows() error = %v, want %q", err, tt.wantErr)
+			if got || err == nil || err.Error() != tt.wantErr {
+				t.Fatalf("simpleTypeFinalAllows() = %v, %v; want error %q", got, err, tt.wantErr)
 			}
 		})
 	}

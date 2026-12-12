@@ -470,15 +470,18 @@ func checkSimpleRestrictionBase(baseID SimpleTypeID) error {
 // derivation: restriction of a base, use as a list item, or use as a union
 // member.
 func checkSimpleTypeFinalAllows(final, derivation DerivationMask) error {
-	err := validateSimpleTypeFinalAllows(final, derivation)
-	if err == nil || isBuildDefect(err) {
+	allowed, err := simpleTypeFinalAllows(final, derivation)
+	if err != nil {
 		return compileRuleError(xsderrors.CodeSchemaReference, "", err)
+	}
+	if allowed {
+		return nil
 	}
 	return xsderrors.New(xsderrors.CodeSchemaReference, simpleTypeFinalMessage(derivation), nil)
 }
 
 // simpleTypeFinalMessage returns the message of a final that blocks
-// derivation, one of the single derivation bits validateSimpleTypeFinalAllows
+// derivation, one of the single derivation bits simpleTypeFinalAllows
 // admits.
 func simpleTypeFinalMessage(derivation DerivationMask) string {
 	//exhaustive:ignore

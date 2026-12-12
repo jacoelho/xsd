@@ -1,10 +1,7 @@
 package schema
 
 import (
-	"errors"
-
 	"github.com/jacoelho/xsd/internal/value"
-	"github.com/jacoelho/xsd/internal/vocab"
 )
 
 // simpleType is compiler-owned schema declaration metadata. It holds no
@@ -69,33 +66,16 @@ func missingValueTypeSpec() value.TypeSpec {
 	}
 }
 
-// validateSimpleTypeFinalAllows checks whether derivation is allowed by final.
-func validateSimpleTypeFinalAllows(final, derivation DerivationMask) error {
+// simpleTypeFinalAllows reports whether final permits derivation.
+func simpleTypeFinalAllows(final, derivation DerivationMask) (bool, error) {
 	if !validSimpleFinalMask(final) {
-		return newBuildDefect("simple type final mask is invalid")
+		return false, newBuildDefect("simple type final mask is invalid")
 	}
 	//nolint:exhaustive // only simple-type derivation kinds are valid here.
 	switch derivation {
 	case DerivationRestriction, derivationList, derivationUnion:
+		return final&derivation == 0, nil
 	default:
-		return newBuildDefect("simple type final derivation is invalid")
-	}
-	if final&derivation != 0 {
-		return errors.New("simple type final blocks " + simpleTypeFinalDerivationName(derivation))
-	}
-	return nil
-}
-
-func simpleTypeFinalDerivationName(derivation DerivationMask) string {
-	//nolint:exhaustive // callers validate the simple derivation kind first.
-	switch derivation {
-	case DerivationRestriction:
-		return vocab.XSDElemRestriction
-	case derivationList:
-		return vocab.XSDElemList
-	case derivationUnion:
-		return vocab.XSDElemUnion
-	default:
-		return "derivation"
+		return false, newBuildDefect("simple type final derivation is invalid")
 	}
 }
