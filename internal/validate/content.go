@@ -146,7 +146,7 @@ func (s *session) completeFrame(f *frame, line, col int) error {
 	if !f.typ.IsComplex() {
 		return nil
 	}
-	if s.rt.CompleteContent(f.content) == schema.ContentCompletionComplete {
+	if s.rt.CompleteContent(f.content) {
 		return nil
 	}
 	return s.incompleteContentError(s.doc.context(line, col), f)

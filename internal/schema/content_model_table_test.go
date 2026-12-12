@@ -13,12 +13,12 @@ func TestCompleteContentModelKinds(t *testing.T) {
 	for _, tt := range []struct {
 		name  string
 		model compiledModel
-		want  ContentCompletionStatus
+		want  bool
 	}{
-		{name: "empty", model: compiledModel{Kind: compiledModelEmpty}, want: ContentCompletionComplete},
-		{name: "any", model: compiledModel{Kind: compiledModelAny}, want: ContentCompletionComplete},
-		{name: "all", model: compiledModel{Kind: compiledModelAll, Empty: true}, want: ContentCompletionComplete},
-		{name: "DFA", model: compiledModel{Kind: compiledModelDFA, Rows: []compiledModelRow{{Accept: true}}}, want: ContentCompletionComplete},
+		{name: "empty", model: compiledModel{Kind: compiledModelEmpty}, want: true},
+		{name: "any", model: compiledModel{Kind: compiledModelAny}, want: true},
+		{name: "all", model: compiledModel{Kind: compiledModelAll, Empty: true}, want: true},
+		{name: "DFA", model: compiledModel{Kind: compiledModelDFA, Rows: []compiledModelRow{{Accept: true}}}, want: true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()

@@ -200,15 +200,15 @@ func TestNextContentAllAcceptsEachTermOnce(t *testing.T) {
 	scratch := NewContentScratch(bits, 0, 1)
 	st := ContentState{model: model, present: true}
 	input := ContentInput{Name: RuntimeName{known: true, name: name, local: "e"}}
-	if status := rt.CompleteContent(st); status != ContentCompletionIncomplete {
-		t.Fatalf("CompleteContent(all) before its required term = %v, want incomplete", status)
+	if complete := rt.CompleteContent(st); complete {
+		t.Fatalf("CompleteContent(all) before its required term = %v, want incomplete", complete)
 	}
 	kind, element := rt.NextContent(&st, input, &scratch)
 	if kind != ContentMatchDeclared || element != elem {
 		t.Fatalf("NextContent(all) = %v/%v, want declared element", kind, element)
 	}
-	if status := rt.CompleteContent(st); status != ContentCompletionComplete {
-		t.Fatalf("CompleteContent(all) = %v, want complete", status)
+	if complete := rt.CompleteContent(st); !complete {
+		t.Fatalf("CompleteContent(all) = %v, want complete", complete)
 	}
 	wantState, wantBits := st, slices.Clone(bits)
 	kind, element = rt.NextContent(&st, input, &scratch)
@@ -228,17 +228,17 @@ func TestCompleteContentAllNeedsEveryRequiredTermUnlessEmptiableAndEmpty(t *test
 		name      string
 		children  []ElementID
 		emptiable bool
-		want      ContentCompletionStatus
+		want      bool
 	}{
-		{name: "no child of an emptiable group", emptiable: true, want: ContentCompletionComplete},
-		{name: "no child of a required group", want: ContentCompletionIncomplete},
-		{name: "an optional term alone in an emptiable group", children: []ElementID{optional}, emptiable: true, want: ContentCompletionIncomplete},
-		{name: "one of two required terms", children: []ElementID{firstRequired}, emptiable: true, want: ContentCompletionIncomplete},
-		{name: "one required term offered twice", children: []ElementID{firstRequired, firstRequired}, want: ContentCompletionIncomplete},
-		{name: "one required term and an optional one", children: []ElementID{optional, secondRequired}, want: ContentCompletionIncomplete},
-		{name: "every required term", children: []ElementID{secondRequired, firstRequired}, want: ContentCompletionComplete},
-		{name: "every required term of an emptiable group", children: []ElementID{firstRequired, secondRequired}, emptiable: true, want: ContentCompletionComplete},
-		{name: "every required term and an optional one", children: []ElementID{optional, firstRequired, secondRequired}, want: ContentCompletionComplete},
+		{name: "no child of an emptiable group", emptiable: true, want: true},
+		{name: "no child of a required group"},
+		{name: "an optional term alone in an emptiable group", children: []ElementID{optional}, emptiable: true},
+		{name: "one of two required terms", children: []ElementID{firstRequired}, emptiable: true},
+		{name: "one required term offered twice", children: []ElementID{firstRequired, firstRequired}},
+		{name: "one required term and an optional one", children: []ElementID{optional, secondRequired}},
+		{name: "every required term", children: []ElementID{secondRequired, firstRequired}, want: true},
+		{name: "every required term of an emptiable group", children: []ElementID{firstRequired, secondRequired}, emptiable: true, want: true},
+		{name: "every required term and an optional one", children: []ElementID{optional, firstRequired, secondRequired}, want: true},
 	}
 	for _, width := range []uint32{3, compiledDFARowIndexMinEdges} {
 		for _, tt := range tests {
@@ -482,8 +482,8 @@ func TestNextContentCountSaturatesAtUint32Max(t *testing.T) {
 	if st.count != math.MaxUint32 {
 		t.Fatalf("Count = %d, want saturation at %d", st.count, uint32(math.MaxUint32))
 	}
-	if status := rt.CompleteContent(st); status != ContentCompletionComplete {
-		t.Fatalf("CompleteContent() after saturated count = %v, want complete", status)
+	if complete := rt.CompleteContent(st); !complete {
+		t.Fatalf("CompleteContent() after saturated count = %v, want complete", complete)
 	}
 }
 

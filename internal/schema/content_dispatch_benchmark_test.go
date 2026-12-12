@@ -45,7 +45,7 @@ func BenchmarkContentDispatch(b *testing.B) {
 				if next.state != 1 || next.model != initial.model {
 					b.Fatalf("state = %+v, want destination1", next)
 				}
-				if got := rt.CompleteContent(next); got != ContentCompletionComplete {
+				if got := rt.CompleteContent(next); !got {
 					b.Fatalf("completion = %v, want complete", got)
 				}
 			}
@@ -268,7 +268,7 @@ func checkContentDispatchBenchmark(b *testing.B, setup contentDispatchBenchmarkS
 	if next.model != setup.initial.model || next.state != 1 || next.count != 0 {
 		b.Fatalf("state = %+v, want model0/state1/count0", next)
 	}
-	if setup.rt.CompleteContent(next) != ContentCompletionComplete {
+	if !setup.rt.CompleteContent(next) {
 		b.Fatal("destination is incomplete")
 	}
 }
