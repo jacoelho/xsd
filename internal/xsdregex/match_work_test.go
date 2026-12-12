@@ -32,6 +32,29 @@ func TestZeroMaxWorkAdmitsNothing(t *testing.T) {
 	}
 }
 
+func TestSingleRunChargesEveryCharacterEvenOnMismatch(t *testing.T) {
+	t.Parallel()
+	p := mustCompile(t, `[aé]{0,5000}`)
+	for _, test := range []struct {
+		text  string
+		match bool
+		work  uint64
+	}{
+		{"", true, 5},
+		{"aé", true, 16},
+		{"!é", false, 16},
+		{strings.Repeat("a", 5001), false, 25010},
+	} {
+		got, work, err := match(p, test.text, MatchOptions{MaxWork: test.work}, new(Scratch))
+		if err != nil || got != test.match || work != test.work {
+			t.Errorf("%.10q: got %t, %d, %v, want %t, %d, nil", test.text, got, work, err, test.match, test.work)
+		}
+		if _, _, err := match(p, test.text, MatchOptions{MaxWork: test.work - 1}, new(Scratch)); !IsLimit(err) {
+			t.Errorf("%.10q: one unit short: %v, want a limit", test.text, err)
+		}
+	}
+}
+
 func TestMatchWorkIsExactBudget(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct{ source, input string }{

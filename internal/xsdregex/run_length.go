@@ -4,6 +4,8 @@ import (
 	"math"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/jacoelho/xsd/internal/lex"
 )
 
 // runLengthAtoms returns the atoms of a pattern that is a concatenation of
@@ -155,10 +157,46 @@ func isASCII(r rune) bool {
 // match runs with budget already charged for the input bytes; it charges
 // the per-row work of the dynamic program on top of it.
 func (p *runLengthPattern) match(input []byte, budget *matchBudget, scratch *Scratch) (bool, error) {
+	if len(p.atoms) == 1 {
+		return p.matchSingleRun(input, budget)
+	}
 	if len(input) <= runLengthStackRunes {
 		return p.matchShortInput(input, budget)
 	}
 	return p.matchDecodedRunes(scratch.runLength.decode(input), budget, &scratch.runLength)
+}
+
+// A single run must cover the whole input. Count and charge it before
+// testing membership so even an early mismatch pays for every character.
+func (p *runLengthPattern) matchSingleRun(input []byte, budget *matchBudget) (bool, error) {
+	count := uint64(lex.RuneCount(input)) //nolint:gosec // The count is non-negative.
+	if err := budget.chargeAtom(count + 1); err != nil {
+		return false, err
+	}
+	atom := &p.atoms[0]
+	if count < atom.min || (!atom.unbounded && count > atom.max) {
+		return false, nil
+	}
+	return p.singleRunContainsAll(input), nil
+}
+
+func (p *runLengthPattern) singleRunContainsAll(input []byte) bool {
+	set := p.atoms[0].set
+	for len(input) > 0 {
+		if input[0] < utf8.RuneSelf && p.ascii != nil {
+			if !p.ascii[0].has(rune(input[0])) {
+				return false
+			}
+			input = input[1:]
+			continue
+		}
+		r, size := utf8.DecodeRune(input)
+		if !set.contains(r) {
+			return false
+		}
+		input = input[size:]
+	}
+	return true
 }
 
 const (
@@ -254,9 +292,8 @@ func prepareRunLengthStates(runeCount int, states []bool) []bool {
 // matchFixed charges every atom as the run scan does, even when an
 // exact-count mismatch could finish without visiting every atom.
 func (p *runLengthPattern) matchFixed(runes []rune, budget *matchBudget) (bool, error) {
-	state := runLengthMatchState{budget: budget}
 	for range p.atoms {
-		if err := state.chargeAtom(len(runes) + 1); err != nil {
+		if err := budget.chargeAtom(uint64(len(runes)) + 1); err != nil {
 			return false, err
 		}
 	}
@@ -270,7 +307,7 @@ func (p *runLengthPattern) matchRuns(runes []rune, budget *matchBudget, states [
 	prev[0] = true
 	state := runLengthMatchState{prev: prev, next: next, budget: budget}
 	for index := range p.atoms {
-		if err := state.advance(p, index, runes, rowSize); err != nil {
+		if err := state.advance(p, index, runes); err != nil {
 			return false, err
 		}
 	}
@@ -347,10 +384,10 @@ type runLengthMatchState struct {
 	next   []bool
 }
 
-func (s *runLengthMatchState) advance(p *runLengthPattern, index int, runes []rune, rowSize int) error {
+func (s *runLengthMatchState) advance(p *runLengthPattern, index int, runes []rune) error {
 	// The run scan and sliding-window updates each visit at most one input
 	// offset per direction. Charge that bound before doing the work.
-	if err := s.chargeAtom(rowSize); err != nil {
+	if err := s.budget.chargeAtom(uint64(len(s.prev))); err != nil {
 		return err
 	}
 	clear(s.next)
@@ -365,11 +402,11 @@ func (s *runLengthMatchState) advance(p *runLengthPattern, index int, runes []ru
 	return nil
 }
 
-func (s *runLengthMatchState) chargeAtom(rowSize int) error {
-	if uint64(rowSize) > (math.MaxUint64-1)/4 { //nolint:gosec // rowSize is a non-negative slice-derived bound
+func (b *matchBudget) chargeAtom(rowSize uint64) error {
+	if rowSize > (math.MaxUint64-1)/4 {
 		return errMatchWorkLimit()
 	}
-	return s.budget.step(uint64(rowSize)*4 + 1) //nolint:gosec // rowSize is a non-negative slice-derived bound
+	return b.step(rowSize*4 + 1)
 }
 
 func runLengthRepeatBounds(atom runLengthAtom, runeCount int) (minCount, maxCount int, ok bool) {

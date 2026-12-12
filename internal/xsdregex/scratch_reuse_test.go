@@ -17,7 +17,7 @@ type scratchCase struct {
 var scratchCases = []scratchCase{
 	{name: "general", source: `(a|b)*a(a|b){70}`, input: strings.Repeat("ab", 150), runner: "general"},
 	{name: "counted", source: `(a|ab){1,60}x`, input: strings.Repeat("a", 30) + "x", runner: "general", counted: true},
-	{name: "run-length", source: `[a-c]{1,9000}`, input: strings.Repeat("abc", 100), runner: "run-length"},
+	{name: "run-length", source: `a[a-c]{1,9000}`, input: strings.Repeat("abc", 100), runner: "run-length"},
 }
 
 func (c scratchCase) compile(tb testing.TB) *Pattern {
@@ -157,8 +157,8 @@ func TestCountedMatchAfterScratchResetIgnoresEarlierMatches(t *testing.T) {
 
 func TestFixedRunLengthMatchBuildsNoRows(t *testing.T) {
 	input := strings.Repeat("abc", 100)
-	fixed := scratchCase{name: "fixed", source: `[a-c]{300}`, input: input, runner: "run-length"}
-	variable := scratchCase{name: "variable", source: `[a-c]{1,300}`, input: input, runner: "run-length"}
+	fixed := scratchCase{name: "fixed", source: `a[a-c]{299}`, input: input, runner: "run-length"}
+	variable := scratchCase{name: "variable", source: `a[a-c]{1,299}`, input: input, runner: "run-length"}
 	fixedPattern, variablePattern := fixed.compile(t), variable.compile(t)
 	if !fixedPattern.runLength.fixed || variablePattern.runLength.fixed {
 		t.Fatal("precondition: one fixed and one variable run-length pattern")
@@ -180,5 +180,20 @@ func TestFixedRunLengthMatchBuildsNoRows(t *testing.T) {
 	variableAllocations := unusedScratchAllocations(variable, variablePattern)
 	if fixedAllocations != variableAllocations-1 {
 		t.Errorf("fixed pattern %v allocations on an unused Scratch, want %v: the %v of the variable pattern less its rows", fixedAllocations, variableAllocations-1, variableAllocations)
+	}
+}
+
+func TestSingleRunNeedsNoScratch(t *testing.T) {
+	input := []byte(strings.Repeat("aé", 2500))
+	for _, pattern := range []string{`[aé]{2,5000}`, `[aé]{5000}`, `[aé]{5000,}`} {
+		p := mustCompile(t, pattern)
+		var matched bool
+		var err error
+		allocations := testing.AllocsPerRun(20, func() {
+			matched, _, err = p.Match(input, unlimitedWork, new(Scratch))
+		})
+		if !matched || err != nil || allocations != 0 {
+			t.Errorf("%s: match = %t, %v with %v allocations, want a match without allocation", pattern, matched, err, allocations)
+		}
 	}
 }

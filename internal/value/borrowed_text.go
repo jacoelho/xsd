@@ -2,7 +2,6 @@ package value
 
 import (
 	"slices"
-	"unicode/utf8"
 
 	"github.com/jacoelho/xsd/internal/lex"
 	"github.com/jacoelho/xsd/internal/uriref"
@@ -188,15 +187,7 @@ func validateTextLengthBytes(f *facetProgram, lexical []byte) error {
 	if f.present&(FacetLength|FacetMinLength|FacetMaxLength) == 0 {
 		return nil
 	}
-	// The stream has admitted UTF-8, so each non-continuation byte starts
-	// exactly one character. Counting directly avoids a lexical copy.
-	count := 0
-	for _, b := range lexical {
-		if utf8.RuneStart(b) {
-			count++
-		}
-	}
-	length, err := checkedUint32(count, errStringLengthLimit)
+	length, err := checkedUint32(lex.RuneCount(lexical), errStringLengthLimit)
 	if err != nil {
 		return err
 	}
