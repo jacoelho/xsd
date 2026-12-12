@@ -40,7 +40,7 @@ func (c *compiler) compileSimpleByQName(q QName) (result SimpleTypeID, err error
 	if err != nil {
 		return NoSimpleType, err
 	}
-	if err := c.completeGlobalSimpleType(raw, q, id, &st); err != nil {
+	if err := c.completeDeclaredSimpleType(raw.ctx, raw.sourceNode(), id, st); err != nil {
 		return NoSimpleType, err
 	}
 	c.rt.SimpleTypes[id].dependencyDepth = scope.dependencyDepth()
@@ -54,17 +54,15 @@ func (c *compiler) rejectSimpleTypeCycle(q QName) error {
 	return schemaComponentCycleError(c.simpleComponents[q], schemaComponentSimpleTypeLabel+" "+c.rt.Names.Format(q))
 }
 
-func (c *compiler) completeGlobalSimpleType(raw schemaComponent, q QName, id SimpleTypeID, st *simpleTypeDraft) error {
-	st.decl.Name = q
-	final, err := simpleFinalMaskWithDefaultChecked(raw.sourceNode(), raw.ctx.doc.defaults.FinalDefault)
+// completeDeclaredSimpleType completes st, the simple type n declares, with the
+// final n or the defaults of its document give it.
+func (c *compiler) completeDeclaredSimpleType(ctx *schemaSetDocument, n *schemaNode, id SimpleTypeID, st simpleTypeDraft) error {
+	final, err := simpleFinalMaskWithDefaultChecked(n, ctx.doc.defaults.FinalDefault)
 	if err != nil {
 		return err
 	}
 	st.decl.Final = final
-	if err := c.completeSimpleType(id, *st); err != nil {
-		return withSchemaCompileLocation(raw.sourceNode(), err)
-	}
-	return nil
+	return withSchemaCompileLocation(n, c.completeSimpleType(id, st))
 }
 
 func (c *compiler) compileAnonymousSimple(ctx *schemaSetDocument, n *schemaNode) (result SimpleTypeID, err error) {
@@ -84,13 +82,8 @@ func (c *compiler) compileAnonymousSimple(ctx *schemaSetDocument, n *schemaNode)
 	if err != nil {
 		return NoSimpleType, err
 	}
-	final, err := simpleFinalMaskWithDefaultChecked(n, ctx.doc.defaults.FinalDefault)
-	if err != nil {
+	if err := c.completeDeclaredSimpleType(ctx, n, id, st); err != nil {
 		return NoSimpleType, err
-	}
-	st.decl.Final = final
-	if err := c.completeSimpleType(id, st); err != nil {
-		return NoSimpleType, withSchemaCompileLocation(n, err)
 	}
 	return id, nil
 }
