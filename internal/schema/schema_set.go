@@ -174,9 +174,9 @@ func loadSchemaGraphOwned(
 	l := schemaSetLoader{
 		limits:         limits,
 		referenceText:  referenceTextBound(limits),
-		byKey:          make(map[string]loadedSchemaDocument),
-		presentations:  make(map[documentPresentation]struct{}),
-		sharedContents: make(map[documentContent]struct{}),
+		byKey:          make(map[string]loadedSchemaDocument, len(sources)),
+		presentations:  make(map[documentPresentation]struct{}, len(sources)),
+		sharedContents: make(map[documentContent]struct{}, len(sources)),
 		dependencyWork: dependencyWork,
 		patterns:       patterns,
 	}
@@ -402,7 +402,7 @@ func (l *schemaSetLoader) readLoaded(
 	queue *[]schemaReferenceRequest,
 ) error {
 	src := request.source
-	sameSource := l.hasPresentation(key, src)
+	sameSource := l.hasPresentation(src)
 	compared, err := l.validateLoadedSourceBytes(request, key, loaded)
 	if err != nil {
 		return err
@@ -419,9 +419,8 @@ func (l *schemaSetLoader) readLoaded(
 }
 
 // documentPresentation is one name under which, in one resolution context,
-// the document of key was presented.
+// a document was presented. The name determines the document's key.
 type documentPresentation struct {
-	key     string
 	context source.ResolutionContext
 	name    string
 }
@@ -438,14 +437,14 @@ type documentContent struct {
 // indexes the sources of each document so that recognising a source again
 // costs the same however many aliases the document has.
 func (l *schemaSetLoader) addSource(key string, src source.Source) {
-	l.presentations[documentPresentation{key: key, context: src.ResolutionContext(), name: src.Name()}] = struct{}{}
+	l.presentations[documentPresentation{context: src.ResolutionContext(), name: src.Name()}] = struct{}{}
 	if identity, ok := src.ContentIdentity(); ok {
 		l.sharedContents[documentContent{key: key, identity: identity}] = struct{}{}
 	}
 }
 
-func (l *schemaSetLoader) hasPresentation(key string, src source.Source) bool {
-	_, ok := l.presentations[documentPresentation{key: key, context: src.ResolutionContext(), name: src.Name()}]
+func (l *schemaSetLoader) hasPresentation(src source.Source) bool {
+	_, ok := l.presentations[documentPresentation{context: src.ResolutionContext(), name: src.Name()}]
 	return ok
 }
 
