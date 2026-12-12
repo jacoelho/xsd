@@ -153,7 +153,6 @@ func (s *session) declareStart(start *schemaStart, element schema.ElementID) {
 	declaration := s.rt.ElementStart(element, &start.selected)
 	start.element = element
 	start.declaration = startDeclaration{
-		present:  true,
 		block:    declaration.Block,
 		abstract: declaration.Abstract,
 		nillable: declaration.Nillable,
@@ -194,8 +193,7 @@ func (s *session) assessElementStart(
 		}
 		return false, s.recoverElementStartAssessment(start, elementStartIssueError(s.rt, start, abstractTypeIssue))
 	}
-	state := elementEffectiveState{declaration: start.declaration, typeID: selected.Type, typeInfo: selected.Info}
-	return s.assessXSIElementStart(start, attrs, flags, state)
+	return s.assessXSIElementStart(start, attrs, flags)
 }
 
 // assessXSIElementStart assesses xsi:nil, then xsi:type. Each keeps its
@@ -205,16 +203,16 @@ func (s *session) assessXSIElementStart(
 	start *schemaStart,
 	attrs []xmlstream.Attr,
 	flags xsiStartAttributeFlags,
-	state elementEffectiveState,
 ) (bool, error) {
 	nilValue, typeValue, err := s.xsiStartValues(attrs)
 	if err != nil {
 		return false, err
 	}
+	var xsiNil assessedNilValue
 	if flags.xsiNil {
 		var nilValid bool
-		state.nil.value, nilValid = parseXSINil(nilValue)
-		state.nil.specified = true
+		xsiNil.value, nilValid = parseXSINil(nilValue)
+		xsiNil.specified = true
 		if !nilValid {
 			err := xsderrors.New(xsderrors.CodeValidationNil, invalidNilMessage(nilValue), nil)
 			if err = s.recoverElementStartAssessment(start, err); err != nil {
@@ -223,18 +221,11 @@ func (s *session) assessXSIElementStart(
 		}
 	}
 	if flags.xsiType {
-		info, complete, err := s.assessXSIType(start, xsiTypeAssessment{
-			declaration: state.declaration,
-			lexical:     typeValue,
-			typeInfo:    state.typeInfo,
-		})
-		if complete {
-			return state.nilled(), err
+		if err := s.assessXSIType(start, typeValue); err != nil {
+			return start.nilled(xsiNil), err
 		}
-		state.typeID = start.selected.Type
-		state.typeInfo = info
 	}
-	return s.completeElementStartAssessment(start, state)
+	return s.completeElementStartAssessment(start, xsiNil)
 }
 
 // xsiStartValues materializes the xsi:nil and xsi:type lexical values.
@@ -258,17 +249,18 @@ func (s *session) xsiStartValues(attrs []xmlstream.Attr) (nilValue, typeValue st
 	return nilValue, typeValue, nil
 }
 
-func (s *session) completeElementStartAssessment(start *schemaStart, state elementEffectiveState) (bool, error) {
-	startIssue := state.issue()
+func (s *session) completeElementStartAssessment(start *schemaStart, xsiNil assessedNilValue) (bool, error) {
+	startIssue := start.issue(xsiNil)
 	if startIssue == noElementStartIssue {
-		return state.nilled(), nil
+		return start.nilled(xsiNil), nil
 	}
-	return state.nilled(), s.recoverElementStartAssessment(start, elementStartIssueError(s.rt, start, startIssue))
+	return start.nilled(xsiNil), s.recoverElementStartAssessment(start, elementStartIssueError(s.rt, start, startIssue))
 }
 
+// startDeclaration is what a start keeps of its governing declaration; it is
+// zero when the start has none.
 type startDeclaration struct {
 	block    schema.DerivationMask
-	present  bool
 	abstract bool
 	nillable bool
 	fixed    bool
@@ -277,13 +269,6 @@ type startDeclaration struct {
 type assessedNilValue struct {
 	value     bool
 	specified bool
-}
-
-type elementEffectiveState struct {
-	declaration startDeclaration
-	nil         assessedNilValue
-	typeID      schema.TypeID
-	typeInfo    schema.TypeInfo
 }
 
 // elementStartIssue is what makes an element start's effective type or
@@ -297,14 +282,19 @@ const (
 	nilledFixedIssue
 )
 
-func (state elementEffectiveState) issue() elementStartIssue {
-	if abstractComplexType(state.typeID, state.typeInfo) {
+// declared reports whether an element declaration governs the start.
+func (start *schemaStart) declared() bool {
+	return start.element != schema.NoElement
+}
+
+func (start *schemaStart) issue(xsiNil assessedNilValue) elementStartIssue {
+	if abstractComplexType(start.selected.Type, start.selected.Info) {
 		return abstractTypeIssue
 	}
-	if state.nil.specified && state.declaration.present && !state.declaration.nillable {
+	if xsiNil.specified && start.declared() && !start.declaration.nillable {
 		return notNillableIssue
 	}
-	if state.nilled() && state.declaration.fixed {
+	if start.nilled(xsiNil) && start.declaration.fixed {
 		return nilledFixedIssue
 	}
 	return noElementStartIssue
@@ -314,8 +304,8 @@ func (state elementEffectiveState) issue() elementStartIssue {
 // declaration can nil an element (cvc-elt 3.2); without one, xsi:nil is
 // checked as an xs:boolean and the element is assessed by its type alone.
 // See I-018 in docs/spec/INTERPRETATIONS.md.
-func (state elementEffectiveState) nilled() bool {
-	return state.nil.value && state.declaration.present
+func (start *schemaStart) nilled(xsiNil assessedNilValue) bool {
+	return xsiNil.value && start.declared()
 }
 
 func abstractComplexType(typeID schema.TypeID, info schema.TypeInfo) bool {
@@ -324,7 +314,7 @@ func abstractComplexType(typeID schema.TypeID, info schema.TypeInfo) bool {
 
 func (s *session) initialElementAssessment(start *schemaStart) error {
 	if !start.selected.Info.Unavailable {
-		if start.declaration.present && start.declaration.abstract {
+		if start.declaration.abstract {
 			// An abstract declaration still governs: its type assesses the content.
 			return s.recoverElementStartAssessment(start, abstractElementError(s.rt, start.element))
 		}
@@ -344,47 +334,32 @@ func (s *session) initialElementAssessment(start *schemaStart) error {
 	return s.recoverElementStartAssessment(start, xsderrors.New(xsderrors.CodeValidationElement, message, nil))
 }
 
-type xsiTypeAssessment struct {
-	lexical     string
-	declaration startDeclaration
-	typeInfo    schema.TypeInfo
-}
-
-func (s *session) assessXSIType(start *schemaStart, assessment xsiTypeAssessment) (schema.TypeInfo, bool, error) {
+// assessXSIType replaces the start's type with the one xsi:type names. A
+// rejected override is recovered and leaves the governing type selected.
+func (s *session) assessXSIType(start *schemaStart, lexical string) error {
 	var override schema.TypeStart
 	if start.typeOrigin == selectedTypeRootXSI {
 		start.typeOrigin = selectedTypeDefault
 		override = start.selected
 	} else {
-		typ, err := resolveXSIType(s.rt, assessment.lexical, s.qnameResolver())
+		typ, err := resolveXSIType(s.rt, lexical, s.qnameResolver())
 		if err != nil {
-			return s.recoverXSITypeError(start, assessment.typeInfo, err)
+			return s.recoverElementStartAssessment(start, err)
 		}
 		s.rt.TypeStart(typ, start.element, &override)
 	}
 	if override.Info.Unavailable {
-		// Like any rejected override, the governing type remains selected.
 		message, err := unavailableElementTypeMessage(s.rt, override.Type)
 		if err != nil {
-			return assessment.typeInfo, true, err
+			return err
 		}
-		return s.recoverXSITypeError(start, assessment.typeInfo, xsderrors.New(xsderrors.CodeValidationElement, message, nil))
+		return s.recoverElementStartAssessment(start, xsderrors.New(xsderrors.CodeValidationElement, message, nil))
 	}
-	if err := validateXSITypeOverride(s.rt, xsiTypeOverrideInput{
-		declaration:   assessment.declaration,
-		declared:      start.selected.Type,
-		declaredBlock: assessment.typeInfo.Block,
-		override:      override.Type,
-	}); err != nil {
-		return s.recoverXSITypeError(start, assessment.typeInfo, err)
+	if err := validateXSITypeOverride(s.rt, start, override.Type); err != nil {
+		return s.recoverElementStartAssessment(start, err)
 	}
 	start.selected = override
-	return override.Info, false, nil
-}
-
-func (s *session) recoverXSITypeError(start *schemaStart, info schema.TypeInfo, err error) (schema.TypeInfo, bool, error) {
-	err = s.recoverElementStartAssessment(start, err)
-	return info, err != nil, err
+	return nil
 }
 
 // recoverElementStartAssessment is the location boundary for start assessment,
