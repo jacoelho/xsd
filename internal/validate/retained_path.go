@@ -12,8 +12,12 @@ import (
 // pop before the diagnostic is emitted; pending selections keep only a depth
 // and project it from the live path instead. The string is materialized only
 // when a diagnostic is emitted, and only by the document that retained it.
+//
+// It names a complete segment boundary in an encoded node. Node indexes are
+// one-based so the zero value is invalid.
 type retainedPath struct {
-	ref documentPathRef
+	node int
+	end  int
 }
 
 // documentPathStore holds document-owned, parent-linked encoded path suffixes
@@ -50,16 +54,9 @@ type expandedSegment struct {
 
 type documentPathNode struct {
 	text           string
-	parent         documentPathRef
+	parent         retainedPath
 	namespaceStart int
 	namespaceCount int
-}
-
-// documentPathRef identifies a complete segment boundary in an encoded node.
-// Node indexes are one-based so the zero value is invalid.
-type documentPathRef struct {
-	node int
-	end  int
 }
 
 const (
@@ -75,7 +72,7 @@ func (d *xmlDocument[P]) retainPathAtDepth(depth int) retainedPath {
 		panic("retained XML path requires an element")
 	}
 	if ref := d.elements[depth-1].pathRef; ref.node != 0 {
-		return retainedPath{ref: ref}
+		return ref
 	}
 
 	extension := d.pathExtension(depth)
@@ -83,7 +80,7 @@ func (d *xmlDocument[P]) retainPathAtDepth(depth int) retainedPath {
 }
 
 type documentPathExtension struct {
-	parent documentPathRef
+	parent retainedPath
 	start  int
 }
 
@@ -99,7 +96,7 @@ func (d *xmlDocument[P]) pathExtension(depth int) documentPathExtension {
 	return extension
 }
 
-func (d *xmlDocument[P]) retainPathSuffix(start, depth int, parent documentPathRef) retainedPath {
+func (d *xmlDocument[P]) retainPathSuffix(start, depth int, parent retainedPath) retainedPath {
 	encoding, path, reused := d.encodeOrReuseSibling(start, depth, parent)
 	if reused {
 		return path
@@ -118,7 +115,7 @@ func (d *xmlDocument[P]) retainPathSuffix(start, depth int, parent documentPathR
 			panic("XML path element already has a retained reference")
 		}
 		position += d.encodedPathSegmentLength(i, encoding.text[position:], namespaces)
-		d.elements[i].pathRef = documentPathRef{node: node, end: position}
+		d.elements[i].pathRef = retainedPath{node: node, end: position}
 	}
 	if position != len(encoding.text) {
 		panic("retained XML path suffix is incomplete")
@@ -131,13 +128,13 @@ func (d *xmlDocument[P]) retainPathSuffix(start, depth int, parent documentPathR
 			d.retainedPaths.expanded[parent].latestChild = d.segmentNamespace(start)
 		}
 	}
-	return retainedPath{ref: documentPathRef{node: node, end: position}}
+	return retainedPath{node: node, end: position}
 }
 
 // encodeOrReuseSibling reuses the parent's latest child node for an equal
 // single-segment suffix, comparing a lexical segment before encoding it, and
 // otherwise returns the suffix encoding.
-func (d *xmlDocument[P]) encodeOrReuseSibling(start, depth int, parent documentPathRef) (documentPathEncoding, retainedPath, bool) {
+func (d *xmlDocument[P]) encodeOrReuseSibling(start, depth int, parent retainedPath) (documentPathEncoding, retainedPath, bool) {
 	sibling, ok := d.siblingPathNode(start, depth, parent)
 	if !ok {
 		return d.encodePathSuffix(start, depth), retainedPath{}, false
@@ -160,7 +157,7 @@ func (d *xmlDocument[P]) encodeOrReuseSibling(start, depth int, parent documentP
 
 // siblingPathNode returns the node an equal single-segment suffix may reuse:
 // the latest child node of the element before start, if it hangs from parent.
-func (d *xmlDocument[P]) siblingPathNode(start, depth int, parent documentPathRef) (int, bool) {
+func (d *xmlDocument[P]) siblingPathNode(start, depth int, parent retainedPath) (int, bool) {
 	if start != depth-1 || start == 0 {
 		return 0, false
 	}
@@ -172,9 +169,9 @@ func (d *xmlDocument[P]) siblingPathNode(start, depth int, parent documentPathRe
 }
 
 func (d *xmlDocument[P]) reuseSiblingPathNode(index, node, end int) retainedPath {
-	ref := documentPathRef{node: node, end: end}
+	ref := retainedPath{node: node, end: end}
 	d.elements[index].pathRef = ref
-	return retainedPath{ref: ref}
+	return ref
 }
 
 type documentPathEncoding struct {
@@ -344,14 +341,14 @@ func appendEncodedLexicalSegment(text *strings.Builder, local string) {
 }
 
 func (d *xmlDocument[P]) retainedPathString(p retainedPath) string {
-	return d.retainedPaths.pathString(p.ref)
+	return d.retainedPaths.pathString(p)
 }
 
-func (s *documentPathStore) pathString(ref documentPathRef) string {
+func (s *documentPathStore) pathString(ref retainedPath) string {
 	if ref.node == 0 {
 		panic("retained XML path node is invalid")
 	}
-	var inlineChain [32]documentPathRef
+	var inlineChain [32]retainedPath
 	chain := inlineChain[:0]
 	for ref.node != 0 {
 		current := s.referencedNode(ref)
@@ -368,7 +365,7 @@ func (s *documentPathStore) pathString(ref documentPathRef) string {
 	return renderDiagnosticPath(len(segments), func(i int) xmlPathSegment { return segments[i] })
 }
 
-func (s *documentPathStore) referencedNode(ref documentPathRef) documentPathNode {
+func (s *documentPathStore) referencedNode(ref retainedPath) documentPathNode {
 	if ref.node <= 0 || ref.node > len(s.nodes) {
 		panic("retained XML path node is invalid")
 	}
@@ -442,7 +439,7 @@ func decodeDocumentPathUint(text string) (decoded, consumed int) {
 
 func (d *xmlDocument[P]) discardRetainedPaths() {
 	for i := range d.elements {
-		d.elements[i].pathRef = documentPathRef{}
+		d.elements[i].pathRef = retainedPath{}
 		d.elements[i].childPathNode = 0
 	}
 	d.retainedPaths.clearNodes()

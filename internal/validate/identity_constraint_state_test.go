@@ -44,7 +44,7 @@ func explicitRetainedPath(text string) retainedPath {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.texts = append(r.texts, text)
-	return retainedPath{ref: documentPathRef{node: len(r.texts), end: len(text)}}
+	return retainedPath{node: len(r.texts), end: len(text)}
 }
 
 func (*identityTestPathRegistry) pathString() string {
@@ -62,7 +62,7 @@ func (*identityTestPathRegistry) retainPathAtDepth(int) retainedPath {
 func (r *identityTestPathRegistry) retainedPathString(path retainedPath) string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.texts[path.ref.node-1]
+	return r.texts[path.node-1]
 }
 
 type identityTestPathSource struct {
