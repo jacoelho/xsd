@@ -39,8 +39,8 @@ func TestValueCasesMatch(t *testing.T) {
 	}
 }
 
-// BenchmarkPatternValues times one match per value, from bytes and from a
-// string, with reused scratch, the way a validation session matches pattern facets.
+// BenchmarkPatternValues times one match per value with reused scratch, the
+// way a validation session matches pattern facets.
 func BenchmarkPatternValues(b *testing.B) {
 	for _, c := range valueCases {
 		pattern := benchmarkPattern(b, c.pattern)
@@ -50,14 +50,6 @@ func BenchmarkPatternValues(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
 				if matched, _, err := pattern.Match(input, unlimitedWork, &scratch); err != nil || !matched {
-					b.Fatalf("matched = %v, %v", matched, err)
-				}
-			}
-		})
-		b.Run(c.name+"/string", func(b *testing.B) {
-			b.ReportAllocs()
-			for b.Loop() {
-				if matched, _, err := pattern.Match([]byte(c.value), unlimitedWork, &scratch); err != nil || !matched {
 					b.Fatalf("matched = %v, %v", matched, err)
 				}
 			}

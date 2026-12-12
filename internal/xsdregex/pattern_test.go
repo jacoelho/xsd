@@ -58,14 +58,12 @@ func matchAgreed(tb testing.TB, source, input string, patterns map[string]*Patte
 		"reused scratch": func() *Scratch { return reused },
 	}
 	for label, pattern := range patterns {
-		for name, match := range matchers() {
-			for scratchName, scratch := range scratches {
-				matched, _, err := match(pattern, input, unlimitedWork, scratch())
-				if err != nil {
-					tb.Fatalf("%q on %+q (%s, %s, %s, runner %s): %v", source, input, label, name, scratchName, modeName(pattern), err)
-				}
-				answers[matched] = append(answers[matched], label+" "+name+" "+scratchName)
+		for scratchName, scratch := range scratches {
+			matched, _, err := match(pattern, input, unlimitedWork, scratch())
+			if err != nil {
+				tb.Fatalf("%q on %+q (%s, %s, runner %s): %v", source, input, label, scratchName, modeName(pattern), err)
 			}
+			answers[matched] = append(answers[matched], label+" "+scratchName)
 		}
 	}
 	if len(answers) != 1 {
@@ -120,7 +118,7 @@ func TestMatchLimitsBoundScratchAndAdversarialClosure(t *testing.T) {
 	}
 }
 
-func TestMatchBytes(t *testing.T) {
+func TestLetterClassMatchesNonASCIILetters(t *testing.T) {
 	t.Parallel()
 	if !matchEvery(t, `\p{L}+`, "héllo") {
 		t.Fatal("letters do not match a letter class")
@@ -134,7 +132,6 @@ func TestShortRunLengthMatchesDoNotAllocate(t *testing.T) {
 	}
 	for _, input := range []string{"AB1234", "AB12345"} {
 		t.Run(input, func(t *testing.T) {
-			raw := []byte(input)
 			want := input == "AB1234"
 			var matched bool
 			var err error
@@ -143,20 +140,10 @@ func TestShortRunLengthMatchesDoNotAllocate(t *testing.T) {
 				matched, _, err = pattern.Match([]byte(input), unlimitedWork, &scratch)
 			})
 			if err != nil || matched != want {
-				t.Fatalf("string match = %t, %v; want %t, nil", matched, err, want)
+				t.Fatalf("match = %t, %v; want %t, nil", matched, err, want)
 			}
 			if allocations != 0 {
-				t.Fatalf("short string match allocated %v times, want 0", allocations)
-			}
-			allocations = testing.AllocsPerRun(100, func() {
-				var scratch Scratch
-				matched, _, err = pattern.Match(raw, unlimitedWork, &scratch)
-			})
-			if err != nil || matched != want {
-				t.Fatalf("byte match = %t, %v; want %t, nil", matched, err, want)
-			}
-			if allocations != 0 {
-				t.Fatalf("short byte match allocated %v times, want 0", allocations)
+				t.Fatalf("short match allocated %v times, want 0", allocations)
 			}
 		})
 	}

@@ -12,14 +12,8 @@ import (
 // observable contract of that definition; they do not pin exact NFA costs
 // except where a derivation is given.
 
-type matcherFunc func(*Pattern, string, MatchOptions, *Scratch) (bool, uint64, error)
-
-func matchers() map[string]matcherFunc {
-	return map[string]matcherFunc{
-		"match": func(p *Pattern, input string, options MatchOptions, scratch *Scratch) (bool, uint64, error) {
-			return p.Match([]byte(input), options, scratch)
-		},
-	}
+func match(p *Pattern, input string, options MatchOptions, scratch *Scratch) (bool, uint64, error) {
+	return p.Match([]byte(input), options, scratch)
 }
 
 func TestZeroMaxWorkAdmitsNothing(t *testing.T) {
@@ -29,10 +23,8 @@ func TestZeroMaxWorkAdmitsNothing(t *testing.T) {
 			t.Run(source+"/"+label, func(t *testing.T) {
 				t.Parallel()
 				for _, input := range []string{"", "abc"} {
-					for name, match := range matchers() {
-						if _, _, err := match(pattern, input, MatchOptions{}, new(Scratch)); !IsLimit(err) {
-							t.Errorf("%s %q on %q: error = %v, want limit", name, source, input, err)
-						}
+					if _, _, err := match(pattern, input, MatchOptions{}, new(Scratch)); !IsLimit(err) {
+						t.Errorf("%q on %q: error = %v, want limit", source, input, err)
 					}
 				}
 			})
@@ -49,22 +41,20 @@ func TestMatchWorkIsExactBudget(t *testing.T) {
 		for label, pattern := range compilations(t, test.source) {
 			t.Run(test.source+"/"+label, func(t *testing.T) {
 				t.Parallel()
-				for name, match := range matchers() {
-					scratch := new(Scratch)
-					matched, work, err := match(pattern, test.input, unlimitedWork, scratch)
-					if err != nil {
-						t.Fatalf("%s %q: %v", name, test.source, err)
-					}
-					if work < uint64(len(test.input)) {
-						t.Errorf("%s %q: work %d below input bytes %d", name, test.source, work, len(test.input))
-					}
-					got, again, err := match(pattern, test.input, MatchOptions{MaxWork: work}, scratch)
-					if err != nil || got != matched || again != work {
-						t.Errorf("%s %q at budget=work: %v, %d, %v; want %v, %d, nil", name, test.source, got, again, err, matched, work)
-					}
-					if _, _, err := match(pattern, test.input, MatchOptions{MaxWork: work - 1}, scratch); !IsLimit(err) {
-						t.Errorf("%s %q at work-1: error = %v, want limit", name, test.source, err)
-					}
+				scratch := new(Scratch)
+				matched, work, err := match(pattern, test.input, unlimitedWork, scratch)
+				if err != nil {
+					t.Fatalf("%q: %v", test.source, err)
+				}
+				if work < uint64(len(test.input)) {
+					t.Errorf("%q: work %d below input bytes %d", test.source, work, len(test.input))
+				}
+				got, again, err := match(pattern, test.input, MatchOptions{MaxWork: work}, scratch)
+				if err != nil || got != matched || again != work {
+					t.Errorf("%q at budget=work: %v, %d, %v; want %v, %d, nil", test.source, got, again, err, matched, work)
+				}
+				if _, _, err := match(pattern, test.input, MatchOptions{MaxWork: work - 1}, scratch); !IsLimit(err) {
+					t.Errorf("%q at work-1: error = %v, want limit", test.source, err)
 				}
 			})
 		}
@@ -78,21 +68,19 @@ func TestMatchWorkRepeatsWithReusedScratch(t *testing.T) {
 			t.Run(source+"/"+label, func(t *testing.T) {
 				t.Parallel()
 				input := strings.Repeat("a", 500) + "b"
-				for name, match := range matchers() {
-					var scratch Scratch
-					_, first, err := match(pattern, input, unlimitedWork, &scratch)
-					if err != nil {
-						t.Fatal(err)
-					}
-					for range 3 {
-						if _, again, err := match(pattern, input, unlimitedWork, &scratch); err != nil || again != first {
-							t.Errorf("%s %q: repeated work = %d, %v; want %d", name, source, again, err, first)
-						}
-					}
-					scratch.Reset(16)
+				var scratch Scratch
+				_, first, err := match(pattern, input, unlimitedWork, &scratch)
+				if err != nil {
+					t.Fatal(err)
+				}
+				for range 3 {
 					if _, again, err := match(pattern, input, unlimitedWork, &scratch); err != nil || again != first {
-						t.Errorf("%s %q: work after Reset = %d, %v; want %d", name, source, again, err, first)
+						t.Errorf("%q: repeated work = %d, %v; want %d", source, again, err, first)
 					}
+				}
+				scratch.Reset(16)
+				if _, again, err := match(pattern, input, unlimitedWork, &scratch); err != nil || again != first {
+					t.Errorf("%q: work after Reset = %d, %v; want %d", source, again, err, first)
 				}
 			})
 		}
@@ -113,11 +101,9 @@ func TestLongInputIsNotCappedByStateCount(t *testing.T) {
 		for label, pattern := range compilations(t, test.source) {
 			t.Run(test.source+"/"+label, func(t *testing.T) {
 				t.Parallel()
-				for name, match := range matchers() {
-					got, _, err := match(pattern, test.input, unlimitedWork, new(Scratch))
-					if err != nil || got != test.want {
-						t.Errorf("%s %q (%d bytes): %v, %v; want %v, nil", name, test.source, len(test.input), got, err, test.want)
-					}
+				got, _, err := match(pattern, test.input, unlimitedWork, new(Scratch))
+				if err != nil || got != test.want {
+					t.Errorf("%q (%d bytes): %v, %v; want %v, nil", test.source, len(test.input), got, err, test.want)
 				}
 			})
 		}
@@ -139,14 +125,12 @@ func TestMatchWorkIsBoundedByRunesTimesStates(t *testing.T) {
 		}
 		for _, n := range []uint64{1_000, 2_000} {
 			input := strings.Repeat("a", int(n)) //nolint:gosec // Test constants are small.
-			for name, match := range matchers() {
-				_, work, err := match(pattern, input, MatchOptions{MaxWork: math.MaxUint64}, new(Scratch))
-				if err != nil {
-					t.Fatal(err)
-				}
-				if bound := k * (n + 1) * states; work > bound {
-					t.Errorf("%s %q n=%d: work %d exceeds %d", name, source, n, work, bound)
-				}
+			_, work, err := match(pattern, input, MatchOptions{MaxWork: math.MaxUint64}, new(Scratch))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if bound := k * (n + 1) * states; work > bound {
+				t.Errorf("%q n=%d: work %d exceeds %d", source, n, work, bound)
 			}
 		}
 	}
@@ -195,30 +179,28 @@ func TestMatchWorkIndependentOfScratchHistory(t *testing.T) {
 		t.Fatal("precondition: smaller NFA pattern required")
 	}
 	input := strings.Repeat("a", 30) + "x"
-	for name, match := range matchers() {
-		warmed := new(Scratch)
-		if _, _, err := match(pattern, input, unlimitedWork, warmed); err != nil {
-			t.Fatal(err)
+	warmed := new(Scratch)
+	if _, _, err := match(pattern, input, unlimitedWork, warmed); err != nil {
+		t.Fatal(err)
+	}
+	grown := new(Scratch)
+	if _, _, err := match(small, "aax", unlimitedWork, grown); err != nil {
+		t.Fatal(err)
+	}
+	if cap(grown.nfa.seen) >= pattern.trackedSlots() {
+		t.Fatal("precondition: scratch must need growth")
+	}
+	_, want, err := match(pattern, input, unlimitedWork, new(Scratch))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for label, scratch := range map[string]*Scratch{"empty": {}, "warmed": warmed, "grown": grown} {
+		if _, got, err := match(pattern, input, unlimitedWork, scratch); err != nil || got != want {
+			t.Errorf("%s: work = %d, %v; want %d", label, got, err, want)
 		}
-		grown := new(Scratch)
-		if _, _, err := match(small, "aax", unlimitedWork, grown); err != nil {
-			t.Fatal(err)
-		}
-		if cap(grown.nfa.seen) >= pattern.trackedSlots() {
-			t.Fatal("precondition: scratch must need growth")
-		}
-		_, want, err := match(pattern, input, unlimitedWork, new(Scratch))
-		if err != nil {
-			t.Fatal(err)
-		}
-		for label, scratch := range map[string]*Scratch{"empty": {}, "warmed": warmed, "grown": grown} {
-			if _, got, err := match(pattern, input, unlimitedWork, scratch); err != nil || got != want {
-				t.Errorf("%s %s: work = %d, %v; want %d", name, label, got, err, want)
-			}
-		}
-		if _, _, err := match(pattern, input, MatchOptions{MaxWork: want}, new(Scratch)); err != nil {
-			t.Errorf("%s: MaxWork=work on cold scratch: %v", name, err)
-		}
+	}
+	if _, _, err := match(pattern, input, MatchOptions{MaxWork: want}, new(Scratch)); err != nil {
+		t.Errorf("MaxWork=work on cold scratch: %v", err)
 	}
 }
 
@@ -260,35 +242,33 @@ func TestMatchAfterGenerationWrapIgnoresStaleMarkers(t *testing.T) {
 				t.Fatal("precondition: two counted patterns")
 			}
 			const smallInput = "aax"
-			for name, match := range matchers() {
-				counted := new(Scratch)
-				if _, _, err := match(small, smallInput, unlimitedWork, counted); err != nil {
+			counted := new(Scratch)
+			if _, _, err := match(small, smallInput, unlimitedWork, counted); err != nil {
+				t.Fatal(err)
+			}
+			closures := counted.nfa.mark
+			wantMatched, wantWork, err := match(large, test.largeInput, unlimitedWork, new(Scratch))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for offset := uint32(1); offset <= uint32(len(test.largeInput))+2; offset++ { //nolint:gosec // the input is short.
+				scratch := new(Scratch)
+				if _, _, err := match(large, test.largeInput, unlimitedWork, scratch); err != nil {
 					t.Fatal(err)
 				}
-				closures := counted.nfa.mark
-				wantMatched, wantWork, err := match(large, test.largeInput, unlimitedWork, new(Scratch))
-				if err != nil {
+				if test.plant(scratch, small, closures+offset) <= 0 {
+					t.Fatal("precondition: the large match leaves markers past the small pattern's")
+				}
+				scratch.nfa.mark = ^uint32(0)
+				if _, _, err := match(small, smallInput, unlimitedWork, scratch); err != nil {
 					t.Fatal(err)
 				}
-				for offset := uint32(1); offset <= uint32(len(test.largeInput))+2; offset++ { //nolint:gosec // the input is short.
-					scratch := new(Scratch)
-					if _, _, err := match(large, test.largeInput, unlimitedWork, scratch); err != nil {
-						t.Fatal(err)
-					}
-					if test.plant(scratch, small, closures+offset) <= 0 {
-						t.Fatal("precondition: the large match leaves markers past the small pattern's")
-					}
-					scratch.nfa.mark = ^uint32(0)
-					if _, _, err := match(small, smallInput, unlimitedWork, scratch); err != nil {
-						t.Fatal(err)
-					}
-					if scratch.nfa.mark != closures {
-						t.Fatalf("%s: precondition: mark after wrap = %d, want %d", name, scratch.nfa.mark, closures)
-					}
-					matched, work, err := match(large, test.largeInput, unlimitedWork, scratch)
-					if err != nil || matched != wantMatched || work != wantWork {
-						t.Errorf("%s offset %d: after wrap = %v, %d, %v; want %v, %d", name, offset, matched, work, err, wantMatched, wantWork)
-					}
+				if scratch.nfa.mark != closures {
+					t.Fatalf("precondition: mark after wrap = %d, want %d", scratch.nfa.mark, closures)
+				}
+				matched, work, err := match(large, test.largeInput, unlimitedWork, scratch)
+				if err != nil || matched != wantMatched || work != wantWork {
+					t.Errorf("offset %d: after wrap = %v, %d, %v; want %v, %d", offset, matched, work, err, wantMatched, wantWork)
 				}
 			}
 		})

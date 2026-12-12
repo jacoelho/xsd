@@ -202,21 +202,19 @@ func TestDFAWorkIsInputBytesPlusRunesStepped(t *testing.T) {
 	} {
 		pattern := mustCompileDFA(t, test.source)
 		want := test.bytes + test.runes
-		for name, match := range matchers() {
-			matched, work, err := match(pattern, test.input, unlimitedWork, new(Scratch))
-			if err != nil || matched != test.matched || work != want {
-				t.Errorf("%s %q on %q = %v, %d, %v; want %v, %d (%d bytes and %d runes)", name, test.source, test.input, matched, work, err, test.matched, want, test.bytes, test.runes)
-			}
-			if want == 0 {
-				continue
-			}
-			matched, work, err = match(pattern, test.input, MatchOptions{MaxWork: want}, new(Scratch))
-			if err != nil || matched != test.matched || work != want {
-				t.Errorf("%s %q on %q with exactly its work = %v, %d, %v; want %v, %d", name, test.source, test.input, matched, work, err, test.matched, want)
-			}
-			if matched, _, err := match(pattern, test.input, MatchOptions{MaxWork: want - 1}, new(Scratch)); !IsLimit(err) || matched {
-				t.Errorf("%s %q on %q with one unit less = %v, %v; want false and a limit", name, test.source, test.input, matched, err)
-			}
+		matched, work, err := match(pattern, test.input, unlimitedWork, new(Scratch))
+		if err != nil || matched != test.matched || work != want {
+			t.Errorf("%q on %q = %v, %d, %v; want %v, %d (%d bytes and %d runes)", test.source, test.input, matched, work, err, test.matched, want, test.bytes, test.runes)
+		}
+		if want == 0 {
+			continue
+		}
+		matched, work, err = match(pattern, test.input, MatchOptions{MaxWork: want}, new(Scratch))
+		if err != nil || matched != test.matched || work != want {
+			t.Errorf("%q on %q with exactly its work = %v, %d, %v; want %v, %d", test.source, test.input, matched, work, err, test.matched, want)
+		}
+		if matched, _, err := match(pattern, test.input, MatchOptions{MaxWork: want - 1}, new(Scratch)); !IsLimit(err) || matched {
+			t.Errorf("%q on %q with one unit less = %v, %v; want false and a limit", test.source, test.input, matched, err)
 		}
 	}
 }
@@ -228,20 +226,12 @@ func TestDFAMatchesDoNotAllocate(t *testing.T) {
 		{`(a|b)*c`, strings.Repeat("ab", 400) + "x"},
 	} {
 		pattern := mustCompileDFA(t, test.source)
-		raw := []byte(test.input)
 		if allocations := testing.AllocsPerRun(100, func() {
 			if _, _, err := pattern.Match([]byte(test.input), unlimitedWork, new(Scratch)); err != nil {
 				t.Fatal(err)
 			}
 		}); allocations != 0 {
-			t.Errorf("%q: string match allocated %v times", test.source, allocations)
-		}
-		if allocations := testing.AllocsPerRun(100, func() {
-			if _, _, err := pattern.Match(raw, unlimitedWork, new(Scratch)); err != nil {
-				t.Fatal(err)
-			}
-		}); allocations != 0 {
-			t.Errorf("%q: byte match allocated %v times", test.source, allocations)
+			t.Errorf("%q: match allocated %v times", test.source, allocations)
 		}
 	}
 }
@@ -407,10 +397,8 @@ func TestDFARowOffsetsHoldAtTheLargestTable(t *testing.T) {
 		want  bool
 	}{{count, "", true}, {count - 1, "", false}, {count + 1, "", false}, {count - 1, "x", false}, {count - 1, "c", true}} {
 		input := strings.Repeat("abc", count/3+1)[:test.runes] + test.tail
-		for name, match := range matchers() {
-			if matched, _, err := match(pattern, input, unlimitedWork, new(Scratch)); err != nil || matched != test.want {
-				t.Errorf("%s: %d runes and %q = %v, %v; want %v", name, test.runes, test.tail, matched, err, test.want)
-			}
+		if matched, _, err := match(pattern, input, unlimitedWork, new(Scratch)); err != nil || matched != test.want {
+			t.Errorf("%d runes and %q = %v, %v; want %v", test.runes, test.tail, matched, err, test.want)
 		}
 	}
 }
@@ -496,21 +484,19 @@ func FuzzDFAMatchesFallback(f *testing.F) {
 			return
 		}
 		fallback := mustCompileWithoutDFA(t, source)
-		for name, match := range matchers() {
-			got, work, err := match(pattern, input, unlimitedWork, new(Scratch))
-			if err != nil {
-				t.Fatalf("%s DFA %q on %q: %v", name, source, input, err)
-			}
-			want, _, err := match(fallback, input, unlimitedWork, new(Scratch))
-			if err != nil {
-				t.Fatalf("%s %s runner %q on %q: %v", name, modeName(fallback), source, input, err)
-			}
-			if got != want {
-				t.Fatalf("%s %q on %q: DFA matched = %v, %s runner matched = %v", name, source, input, got, modeName(fallback), want)
-			}
-			if limit := 2 * uint64(len(input)); work > limit {
-				t.Fatalf("%s %q on %q: DFA work %d exceeds twice the input bytes", name, source, input, work)
-			}
+		got, work, err := match(pattern, input, unlimitedWork, new(Scratch))
+		if err != nil {
+			t.Fatalf("DFA %q on %q: %v", source, input, err)
+		}
+		want, _, err := match(fallback, input, unlimitedWork, new(Scratch))
+		if err != nil {
+			t.Fatalf("%s runner %q on %q: %v", modeName(fallback), source, input, err)
+		}
+		if got != want {
+			t.Fatalf("%q on %q: DFA matched = %v, %s runner matched = %v", source, input, got, modeName(fallback), want)
+		}
+		if limit := 2 * uint64(len(input)); work > limit {
+			t.Fatalf("%q on %q: DFA work %d exceeds twice the input bytes", source, input, work)
 		}
 	})
 }

@@ -5,34 +5,11 @@ import (
 	"testing"
 )
 
-func BenchmarkSimplePatternVariableNoMatchStringScratch(b *testing.B) {
-	pattern := benchmarkPattern(b, `[a-z]{0,}[a-z]{0,}x`)
-	input := strings.Repeat("a", 4096)
-	var scratch Scratch
-	matchBenchmarkStringScratch(b, pattern, input, &scratch)
-}
-
 func BenchmarkSimplePatternVariableNoMatchBytesScratch(b *testing.B) {
 	pattern := benchmarkPattern(b, `[a-z]{0,}[a-z]{0,}x`)
 	input := []byte(strings.Repeat("a", 4096))
 	var scratch Scratch
 	matchBenchmarkBytesScratch(b, pattern, input, &scratch)
-}
-
-func BenchmarkSimplePatternVariableSmallString(b *testing.B) {
-	pattern := benchmarkPattern(b, `[a-z]{0,}[a-z]{0,}x`)
-	input := strings.Repeat("a", 24) + "x"
-	var scratch Scratch
-	b.ReportAllocs()
-	for b.Loop() {
-		matched, _, err := pattern.Match([]byte(input), unlimitedWork, &scratch)
-		if err != nil {
-			b.Fatal(err)
-		}
-		if !matched {
-			b.Fatal("expected match")
-		}
-	}
 }
 
 func BenchmarkSimplePatternVariableSmallBytes(b *testing.B) {
@@ -51,13 +28,6 @@ func BenchmarkSimplePatternVariableSmallBytes(b *testing.B) {
 	}
 }
 
-func BenchmarkSimplePatternVariableNoMatchMultibyteStringScratch(b *testing.B) {
-	pattern := benchmarkPattern(b, `é{0,}é{0,}x`)
-	input := strings.Repeat("é", 4096)
-	var scratch Scratch
-	matchBenchmarkStringScratch(b, pattern, input, &scratch)
-}
-
 func BenchmarkSimplePatternVariableNoMatchMultibyteBytesScratch(b *testing.B) {
 	pattern := benchmarkPattern(b, `é{0,}é{0,}x`)
 	input := []byte(strings.Repeat("é", 4096))
@@ -72,28 +42,6 @@ func benchmarkPattern(b *testing.B, source string) *Pattern {
 		b.Fatal(err)
 	}
 	return pattern
-}
-
-func matchBenchmarkStringScratch(b *testing.B, pattern *Pattern, input string, scratch *Scratch) {
-	b.Helper()
-	matched, _, err := pattern.Match([]byte(input), unlimitedWork, scratch)
-	if err != nil {
-		b.Fatal(err)
-	}
-	if matched {
-		b.Fatal("unexpected match")
-	}
-	b.ReportAllocs()
-	b.ResetTimer()
-	for b.Loop() {
-		matched, _, err := pattern.Match([]byte(input), unlimitedWork, scratch)
-		if err != nil {
-			b.Fatal(err)
-		}
-		if matched {
-			b.Fatal("unexpected match")
-		}
-	}
 }
 
 func matchBenchmarkBytesScratch(b *testing.B, pattern *Pattern, input []byte, scratch *Scratch) {
