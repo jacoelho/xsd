@@ -45,7 +45,7 @@ func TestResolveSymbolsReturnsWhatResolveNameReturns(t *testing.T) {
 			if namespace == 0 || local == 0 {
 				t.Fatalf("symbols = (%d, %d), want neither zero", namespace, local)
 			}
-			for _, pair := range [][2]uint32{{namespace, local}, {0, local}, {namespace, 0}, {0, 0}} {
+			for _, pair := range [][2]uint32{{namespace, local}, {namespace, 0}} {
 				if got := rt.ResolveSymbols(pair[0], pair[1], test.namespace, test.local); got != want {
 					t.Errorf("ResolveSymbols(%d, %d, %q, %q) = %+v, want %+v", pair[0], pair[1], test.namespace, test.local, got, want)
 				}

@@ -42,15 +42,13 @@ func (rt *Schema) ResolveName(ns, local string) RuntimeName {
 	return runtimeNameOf(rt.NamespaceSymbol(ns), rt.LocalSymbol(local), ns, local)
 }
 
-// ResolveSymbols returns what ResolveName returns for ns and local, without
-// looking up the part whose symbol namespace or local is. A zero symbol
-// stands for one the caller does not have, and only that part is looked up:
-// a namespace symbol is kept whether or not the local name has one, so the
-// namespace name is not read.
+// ResolveSymbols returns what ResolveName returns for ns and name from the
+// symbols that a reader this schema is attached to holds for them. The reader
+// holds namespace, the symbol of ns, for every element and for every
+// attribute that is no namespace declaration, so it is not zero and the
+// namespace name is not read. A zero local stands for a symbol the reader
+// does not hold, and name is then looked up.
 func (rt *Schema) ResolveSymbols(namespace, local uint32, ns, name string) RuntimeName {
-	if namespace == 0 {
-		namespace = rt.NamespaceSymbol(ns)
-	}
 	if local == 0 {
 		local = rt.LocalSymbol(name)
 	}

@@ -113,7 +113,6 @@ const (
 	textDiagnostic  = "the text of one diagnostic, of which a session reports at most MaxErrors"
 	textPrefix      = "a prefix, which the tag that is read spells: xml.Name.Space holds a prefix before a name is resolved and a namespace name after, and the analysis cannot tell them apart"
 	textPublication = "each interned namespace name once when the name table is validated for publication"
-	textSymbols     = "Schema.ResolveSymbols looks up by text only the part of a name the reader holds no symbol for, which is the namespace only of the xml prefix, a constant"
 	textXSIName     = "looks up an XSI attribute by the XSI namespace name, a constant"
 	textValueName   = "hands value the namespace name of a QName or NOTATION beside the ID of the namespace; value tells namespaces apart by the ID and reads the name only to write a diagnostic or an identity key"
 	textCharged     = "one step of MaxSchemaDependencySteps for each 4 KiB of the name, before the lookup"
@@ -129,7 +128,6 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 	"internal/schema: RuntimeName.Quoted":         {reads: map[string]int{"hands text to internal/diagnostictext.ExpandedName": 1}, callerPays: true},
 	"internal/schema: Schema.NamespaceSymbol":     {reads: map[string]int{"calls internal/schema: nameReadView.namespaceID": 1}, callerPays: true},
 	"internal/schema: Schema.ResolveName":         {reads: map[string]int{"calls internal/schema: Schema.NamespaceSymbol": 1}, callerPays: true},
-	"internal/schema: Schema.ResolveSymbols":      {reads: map[string]int{"calls internal/schema: Schema.NamespaceSymbol": 1}, callerPays: true},
 	"internal/schema: Schema.WildcardDescription": {reads: map[string]int{"calls internal/schema: describeWildcard": 1}, callerPays: true},
 	"internal/schema: addNotation":                {},
 	"internal/schema: addSchemaComponent":         {},
@@ -318,31 +316,11 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 		callers: []string{"internal/validate: session.assessElementStart"},
 		paid:    textDiagnostic,
 	},
-	"internal/validate: session.locatePendingStart": {
-		reads:   map[string]int{"calls internal/schema: Schema.ResolveSymbols": 1},
-		callers: []string{"internal/validate: session.failPendingStart", "internal/validate: session.recoverElementStartAssessment"},
-		paid:    textSymbols,
-	},
-	"internal/validate: session.markIntrinsicAttributePresent": {
-		reads:   map[string]int{"calls internal/schema: Schema.ResolveSymbols": 1},
-		callers: []string{"internal/validate: session.validateAttribute"},
-		paid:    textSymbols,
-	},
 	"internal/validate: session.rootStartType": {},
-	"internal/validate: session.start": {
-		reads:   map[string]int{"calls internal/schema: Schema.ResolveSymbols": 1},
-		callers: []string{"internal/validate: session.validateToken"},
-		paid:    textSymbols,
-	},
 	"internal/validate: session.unexpectedContentIssue": {
 		reads:   map[string]int{"calls internal/schema: RuntimeName.Quoted": 1, "calls internal/validate: contentExpectationMessage": 1, "calls internal/validate: unexpectedChildIssue": 1, "concatenates text": 1},
 		callers: []string{"internal/validate: session.acceptChild"},
 		paid:    textDiagnostic,
-	},
-	"internal/validate: session.validateAttribute": {
-		reads:   map[string]int{"calls internal/schema: Schema.ResolveSymbols": 1},
-		callers: []string{"internal/validate: session.validateAttributeSet"},
-		paid:    textSymbols,
 	},
 	"internal/validate: session.validateAttributeTypeAvailable": {},
 	"internal/validate: session.validateDeclaredAttribute": {
@@ -351,9 +329,9 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 		paid:    textDiagnostic,
 	},
 	"internal/validate: session.validateSimpleTypeAttributes": {
-		reads:   map[string]int{"calls internal/schema: Schema.ResolveSymbols": 1, "calls internal/validate: simpleTypeAttributeMessage": 1},
+		reads:   map[string]int{"calls internal/validate: simpleTypeAttributeMessage": 1},
 		callers: []string{"internal/validate: session.validateAttributes"},
-		paid:    textSymbols + "; " + textDiagnostic,
+		paid:    textDiagnostic,
 	},
 	"internal/validate: session.validateWildcardAttribute": {},
 	"internal/validate: simpleTypeAttributeMessage":        {reads: map[string]int{"calls internal/schema: RuntimeName.Quoted": 1, "concatenates text": 1}, callerPays: true},

@@ -1054,7 +1054,7 @@ Cross-module contracts:
   `session.validateSimpleTypeAttributes`), so resolving a name reads neither
   its namespace name nor its local name. `ResolveSymbols` looks up only the
   part the reader holds no symbol for: the local name of a spelling longer
-  than the reader caches, and the `xml` namespace. It keeps the namespace
+  than the reader caches. It keeps the namespace
   symbol of a name whose local name has none, so no name under a namespace
   declaration costs a read of the namespace name. A session validates
   against one schema for life, so the reader's symbols never outlive it. The
