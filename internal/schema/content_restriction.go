@@ -89,12 +89,7 @@ type contentRestrictionValidator struct {
 	rt        *schemaBuild
 	analysis  *contentModelAnalysis
 	wildcards map[contentModelID]bool
-	work      *contentModelWorkState
-}
-
-type contentModelWorkState struct {
-	spend contentModelWork
-	err   error
+	spend     contentModelWork
 }
 
 // validateContentRestriction validates content-model restriction while
@@ -117,9 +112,7 @@ func validateContentRestriction(
 	work contentModelWork,
 	analysis *contentModelAnalysis,
 ) error {
-	validator := newContentRestrictionValidator(rt, work, analysis)
-	err := validator.validateContentRestriction(baseID, derivedID)
-	return validator.finish(err)
+	return newContentRestrictionValidator(rt, work, analysis).validateContentRestriction(baseID, derivedID)
 }
 
 func newContentRestrictionValidator(
@@ -131,26 +124,12 @@ func newContentRestrictionValidator(
 		rt:        rt,
 		analysis:  analysis,
 		wildcards: make(map[contentModelID]bool),
-		work:      &contentModelWorkState{spend: work},
+		spend:     work,
 	}
 }
 
 func (v contentRestrictionValidator) charge() error {
 	return v.spend(1)
-}
-
-func (v contentRestrictionValidator) spend(steps int) error {
-	if v.work.err == nil {
-		v.work.err = v.work.spend(steps)
-	}
-	return v.work.err
-}
-
-func (v contentRestrictionValidator) finish(err error) error {
-	if v.work.err != nil {
-		return v.work.err
-	}
-	return err
 }
 
 func (v contentRestrictionValidator) validateContentRestriction(baseID, derivedID contentModelID) error {
