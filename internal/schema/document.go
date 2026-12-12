@@ -102,9 +102,18 @@ func (n *schemaSyntaxNode) resolveQName(lexical string) (xml.Name, error) {
 		ns, _ := n.scope.Lookup("")
 		return xml.Name{Space: ns, Local: parts.Local}, nil
 	}
-	ns, ok := n.scope.Lookup(parts.Prefix)
-	if !ok {
-		return xml.Name{}, schemaCompileAt(n, xsderrors.CodeSchemaReference, "unbound QName prefix "+diagnostictext.Quote(parts.Prefix))
+	ns, err := n.resolvePrefix(parts.Prefix)
+	if err != nil {
+		return xml.Name{}, err
 	}
 	return xml.Name{Space: ns, Local: parts.Local}, nil
+}
+
+// resolvePrefix returns the namespace that the scope of n binds to prefix.
+func (n *schemaSyntaxNode) resolvePrefix(prefix string) (string, error) {
+	ns, ok := n.scope.Lookup(prefix)
+	if !ok {
+		return "", schemaCompileAt(n, xsderrors.CodeSchemaReference, "unbound QName prefix "+diagnostictext.Quote(prefix))
+	}
+	return ns, nil
 }
