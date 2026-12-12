@@ -42,16 +42,23 @@ test("validates in a worker and renders valid and invalid outcomes", async ({ pa
   expect(pageErrors).toEqual([]);
 });
 
-test("a schema diagnostic marks its line in the schema editor only", async ({ page }) => {
+test("schema diagnostics mark only the schema and clear on XML edits without replacing schema syntax", async ({ page }) => {
   await page.goto("./");
   const validate = page.locator("#validate-button");
   await expect(validate).toBeEnabled({ timeout: 30_000 });
   await page.locator("#xsd-editor").fill(schema.replace("xs:int", "xs:missing"));
+  const firstTag = await page.locator("#xsd-syntax .tok-tag").first().elementHandle();
   await page.locator("#xml-editor").fill("<root><v>1</v></root>");
   await validate.click();
   await expect(page.locator("#result-title")).toHaveText("Validation failed");
   await expect(page.locator("#xsd-gutter .gutter-line.error")).toHaveText(["5"]);
   await expect(page.locator("#xml-gutter .gutter-line.error")).toHaveCount(0);
+  await expect(page.locator("#xsd-highlights .line-mark")).toHaveCount(1);
+
+  await page.locator("#xml-editor").fill("<root/>");
+  await expect(page.locator("#xsd-highlights .line-mark")).toHaveCount(0);
+  await expect(page.locator("#xsd-gutter .gutter-line.error")).toHaveCount(0);
+  expect(await firstTag.evaluate((tag) => tag.isConnected)).toBe(true);
 });
 
 test("an error mark covers its line when the editor's line height and padding change", async ({ page }) => {
@@ -273,6 +280,27 @@ test("oversized pasted input skips syntax and line rendering", async ({ page }) 
   await expect(page.locator("#xml-gutter > *")).toHaveCount(1);
   await expect(page.locator("#xml-editor")).toHaveClass(/plain-text/);
   expect(pageErrors).toEqual([]);
+});
+
+test("dense markup keeps diagnostics in plain text and a smaller edit restores syntax", async ({ page }) => {
+  await page.goto("./");
+  const validate = page.locator("#validate-button");
+  await expect(validate).toBeEnabled({ timeout: 30_000 });
+  await page.locator("#xsd-editor").fill(schema);
+  const xml = page.locator("#xml-editor");
+  const dense = "<root>\n" + "<!---->".repeat(20_000) + "<v>x</v></root>";
+  await xml.fill(dense);
+  await expect(xml).toHaveClass(/plain-text/);
+  await expect(page.locator("#xml-syntax")).toBeEmpty();
+  await validate.click();
+  await expect(page.locator("#result-title")).toHaveText("1 validation error");
+  await expect(page.locator("#xml-gutter .gutter-line.error")).toHaveText(["2"]);
+  await expect(xml).toHaveValue(dense);
+
+  await xml.fill("<root/>");
+  await expect(xml).not.toHaveClass(/plain-text/);
+  await expect(page.locator("#xml-syntax .tok-tag")).toHaveText("root");
+  await expect(page.locator("#xml-gutter .gutter-line.error")).toHaveCount(0);
 });
 
 test("highlights a document at the byte limit that holds one long literal", async ({ page }) => {
