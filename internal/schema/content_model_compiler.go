@@ -653,11 +653,7 @@ func (b *directSequenceCompilation) addParticle(particle contentParticle) error 
 	if particle.Kind == particleModel {
 		return b.addBlockingEdge(particle)
 	}
-	row := compiledModelRow{}
-	if !particle.Occurs.IsExactlyOne() {
-		row = compiledParticleRow(singleParticle(particle), particle.Occurs, compiledRowReject)
-	}
-	return b.addEdge(particle, row)
+	return b.addEdge(particle, compiledParticleRow(singleParticle(particle), particle.Occurs))
 }
 
 func (b *directSequenceCompilation) addEdge(particle contentParticle, row compiledModelRow) error {
@@ -846,10 +842,8 @@ func (b *directChoiceCompilation) addParticle(particle contentParticle) error {
 }
 
 func (b *directChoiceCompilation) appendParticleRow(particle contentParticle, edge compiledModelEdge) error {
-	row := compiledParticleRow(edge.Particle, particle.Occurs, compiledRowAccept)
-	if particle.Occurs.IsExactlyOne() {
-		row = compiledModelRow{Accept: true}
-	}
+	row := compiledParticleRow(edge.Particle, particle.Occurs)
+	row.Accept = true
 	var err error
 	b.rows, err = b.compiler.appendCompiledModelRow(b.rows, row, b.admittedRows)
 	if err != nil {
@@ -892,23 +886,19 @@ func checkAdmittedRows(rows []compiledModelRow, admittedRows int) error {
 	return nil
 }
 
-type compiledRowAcceptance uint8
-
-const (
-	compiledRowReject compiledRowAcceptance = iota
-	compiledRowAccept
-)
-
-func compiledParticleRow(p contentParticle, occurs occurrence, accept compiledRowAcceptance) compiledModelRow {
-	row := compiledModelRow{Accept: accept == compiledRowAccept}
-	if repeatNeedsCounter(occurs) {
-		row.Counted = true
-		row.CountParticle = p
-		row.Min = occurs.Min
-		row.Max = occurs.Max
-		row.Unbounded = occurs.Unbounded
+// compiledParticleRow returns the row reached by taking p, with a counter when
+// occurs needs one. It does not accept.
+func compiledParticleRow(p contentParticle, occurs occurrence) compiledModelRow {
+	if !repeatNeedsCounter(occurs) {
+		return compiledModelRow{}
 	}
-	return row
+	return compiledModelRow{
+		Counted:       true,
+		CountParticle: p,
+		Min:           occurs.Min,
+		Max:           occurs.Max,
+		Unbounded:     occurs.Unbounded,
+	}
 }
 
 func (c *contentModelCompiler) checkCompiledRowsUPA(rows []compiledModelRow) error {
