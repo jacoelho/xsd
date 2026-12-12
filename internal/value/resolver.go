@@ -14,13 +14,10 @@ type ExpandedName struct {
 	Namespace string
 	Local     string
 	// NamespaceID identifies Namespace among the names the resolvers of one
-	// program return, or is zero when the resolver identifies none. Names
-	// with equal non-zero IDs are in one namespace and names with different
-	// non-zero IDs are in different ones, so value compares the IDs and
-	// reads neither name. A resolver gives one namespace the same ID, or
-	// none, throughout a value. Builder.AdmitEnumeration requires the ID of
-	// every namespace of a literal, so a program finds an identified
-	// namespace among its literals by ID.
+	// program return: names in namespaces have equal IDs exactly when they
+	// are in one namespace, so value compares the IDs and reads neither
+	// name. It is not zero for a name in a namespace, which fails with
+	// ErrMetadata otherwise, and is not read for a name in none.
 	NamespaceID uint32
 }
 

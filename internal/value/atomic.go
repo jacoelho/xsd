@@ -188,6 +188,9 @@ func parseNameAtomic(out *atomName, namespaceID *uint32, kind primitiveKind, nor
 	if err != nil {
 		return err
 	}
+	if name.Namespace != "" && name.NamespaceID == 0 {
+		return ErrMetadata
+	}
 	if notation && (resolver.Notation == nil || !resolver.Notation(name)) {
 		return errUndeclaredNotation
 	}

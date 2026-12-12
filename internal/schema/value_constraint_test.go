@@ -36,7 +36,7 @@ func testQNameValue(t *testing.T, namespace string) value.Value {
 			if got != lexical {
 				return value.ExpandedName{}, false
 			}
-			return value.ExpandedName{Namespace: namespace, Local: "item"}, true
+			return value.ExpandedName{Namespace: namespace, Local: "item", NamespaceID: 1}, true
 		},
 	}, value.NeedCanonical|value.NeedIdentity)
 }

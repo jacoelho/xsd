@@ -126,14 +126,8 @@ const (
 // does work in the product of the items and the length, which no limit
 // charges unless the declaration says how.
 var namespaceTextReaders = map[string]namespaceTextReader{
-	"internal/schema: RuntimeName.Quoted":     {reads: map[string]int{"hands text to internal/diagnostictext.ExpandedName": 1}, callerPays: true},
-	"internal/schema: Schema.LookupValueName": {reads: map[string]int{"hashes text": 1}, callerPays: true},
-	"internal/schema: Schema.NamespaceSymbol": {reads: map[string]int{"calls internal/schema: nameReadView.namespaceID": 1}, callerPays: true},
-	"internal/schema: Schema.NotationDeclared": {
-		reads:   map[string]int{"calls internal/schema: Schema.LookupValueName": 1},
-		callers: []string{"internal/validate: session.simpleValueQNameResolver"},
-		paid:    "one lookup for each NOTATION value a session validates; Schema.LookupValueName finds the namespace by the ID the resolver returned and hashes its name only for a value whose resolver gave none",
-	},
+	"internal/schema: RuntimeName.Quoted":         {reads: map[string]int{"hands text to internal/diagnostictext.ExpandedName": 1}, callerPays: true},
+	"internal/schema: Schema.NamespaceSymbol":     {reads: map[string]int{"calls internal/schema: nameReadView.namespaceID": 1}, callerPays: true},
 	"internal/schema: Schema.ResolveName":         {reads: map[string]int{"calls internal/schema: Schema.NamespaceSymbol": 1}, callerPays: true},
 	"internal/schema: Schema.ResolveSymbols":      {reads: map[string]int{"calls internal/schema: Schema.NamespaceSymbol": 1}, callerPays: true},
 	"internal/schema: Schema.WildcardDescription": {reads: map[string]int{"calls internal/schema: describeWildcard": 1}, callerPays: true},
@@ -297,11 +291,6 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 		reads:   map[string]int{"stores text in a field of internal/value": 1},
 		callers: []string{"internal/validate: session.resolveLexicalQName"},
 		paid:    textValueName,
-	},
-	"internal/validate: resolveXSIType": {
-		reads:   map[string]int{"calls internal/schema: Schema.LookupValueName": 1},
-		callers: []string{"internal/validate: session.assessXSIType", "internal/validate: session.selectRootXSIType"},
-		paid:    "one lookup for each xsi:type attribute; Schema.LookupValueName finds the namespace by the ID the resolver returned and hashes its name only for a value whose resolver gave none",
 	},
 	"internal/validate: session.acceptChild": {
 		reads:   map[string]int{"calls internal/validate: strictMissingChildIssue": 1},

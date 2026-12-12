@@ -408,9 +408,8 @@ func (r *Reader) ErrorPos(err error) (line, column int) {
 func (r *Reader) Lookup(prefix string) (string, bool) { return r.ns.lookup(prefix) }
 
 // LookupNamespace resolves a namespace prefix as Lookup does and returns the
-// symbol of its namespace too, zero when the reader holds none: no symbols
-// are attached (SetNameSymbols), or the prefix is xml, which no binding
-// supplies.
+// symbol of its namespace too, zero when no symbols are attached
+// (SetNameSymbols).
 func (r *Reader) LookupNamespace(prefix string) (uri string, symbol uint32, ok bool) {
 	uri, binding, ok := r.ns.resolvePrefix(prefix)
 	return uri, binding.symbol, ok

@@ -39,7 +39,7 @@ func TestXSIAttributeIdentityKey(t *testing.T) {
 		if lexical != "p:T" {
 			return value.ExpandedName{}, false
 		}
-		return value.ExpandedName{Namespace: "urn:test", Local: "T"}, true
+		return value.ExpandedName{Namespace: "urn:test", Local: "T", NamespaceID: 1}, true
 	}
 	identity, err = xsiEvaluationForTest(ctx, rt, xml.Name{Space: vocab.XSINamespaceURI, Local: vocab.XSIAttrType}, resolveType, testEval()).identityKey(" p:T ")
 	if err != nil {

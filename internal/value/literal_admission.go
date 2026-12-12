@@ -64,9 +64,6 @@ func (b *Builder) Validate(id TypeID, lexical string, resolver Resolver, needs N
 // name of a QName or NOTATION in the literal that no literal admitted before
 // had, which the builder keeps whether or not a restriction is completed with
 // the literal, and fails with ErrStorageLimit when that storage is exceeded.
-// resolver must identify every namespace it returns
-// (ExpandedName.NamespaceID); a literal with a namespace it does not fails
-// with ErrMetadata.
 func (b *Builder) AdmitEnumeration(base TypeID, lexical string, resolver Resolver) (EnumerationLiteral, error) {
 	budget, err := b.literalBudget()
 	if err != nil {
@@ -135,18 +132,14 @@ func (b *Builder) admissionNamespaces(base TypeID) *namespaceTable {
 }
 
 // chargeNamespaces charges the names an admission interned into t. It
-// returns ErrStorageLimit when the storage left refused a name, and
-// ErrMetadata when the resolver gave a name no ID.
+// returns ErrStorageLimit when the storage left refused a name.
 func (b *Builder) chargeNamespaces(t *namespaceTable) error {
 	if t == nil {
 		return nil
 	}
 	b.storageUsed += t.spent
-	switch {
-	case t.exceeded:
+	if t.exceeded {
 		return ErrStorageLimit
-	case t.unidentified:
-		return ErrMetadata
 	}
 	return nil
 }

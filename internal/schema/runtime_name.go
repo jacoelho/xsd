@@ -122,8 +122,8 @@ func (rt *Schema) ScopedNamespaceID(scoped uint32) uint32 {
 }
 
 // LookupValueName returns the runtime QName of a name a QName resolver
-// returned. A namespace the resolver identified (NamespaceSymbol,
-// ScopedNamespaceID) is found by its ID, and its name is not read.
+// returned. Its namespace is found by the ID the resolver gave it
+// (NamespaceSymbol, ScopedNamespaceID), and the namespace name is not read.
 func (rt *Schema) LookupValueName(name value.ExpandedName) (QName, bool) {
 	names := &rt.program.Names
 	local, ok := names.localIndex[name.Local]
@@ -133,10 +133,7 @@ func (rt *Schema) LookupValueName(name value.ExpandedName) (QName, bool) {
 	switch id := name.NamespaceID; {
 	case name.Namespace == "":
 		return QName{namespace: emptyNamespaceID, local: local}, true
-	case id == 0:
-		namespace, interned := names.nsIndex[name.Namespace]
-		return QName{namespace: namespace, local: local}, interned
-	case uint64(id) > uint64(len(names.namespaces)):
+	case id == 0 || uint64(id) > uint64(len(names.namespaces)):
 		return QName{}, false
 	default:
 		return QName{namespace: namespaceOfSymbol(id), local: local}, true

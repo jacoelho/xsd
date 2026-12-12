@@ -177,7 +177,7 @@ func TestReaderAttributeSymbols(t *testing.T) {
 		{Local: "r"}:                     {none, symbols.LocalSymbol("r")},
 		{Local: "c"}:                     {none, symbols.LocalSymbol("c")},
 		{Space: "urn:b", Local: "a"}:     {symbols.NamespaceSymbol("urn:b"), symbols.LocalSymbol("a")},
-		{Space: xmlNS, Local: "lang"}:    {0, symbols.LocalSymbol("lang")},
+		{Space: xmlNS, Local: "lang"}:    {symbols.NamespaceSymbol(xmlNS), symbols.LocalSymbol("lang")},
 		{Space: xmlnsNS, Local: "xmlns"}: {0, symbols.LocalSymbol("xmlns")},
 		{Space: xmlnsNS, Local: "p"}:     {0, symbols.LocalSymbol("p")},
 	}
@@ -196,7 +196,7 @@ func TestReaderAttributeSymbols(t *testing.T) {
 	}
 }
 
-func TestReaderHoldsNoNamespaceSymbolForTheXMLPrefixADocumentDeclares(t *testing.T) {
+func TestReaderHoldsOneNamespaceSymbolForTheXMLPrefixADocumentDeclares(t *testing.T) {
 	symbols := newSpellingSymbols(1)
 	var reader Reader
 	reader.SetNameSymbols(symbols)
@@ -208,7 +208,7 @@ func TestReaderHoldsNoNamespaceSymbolForTheXMLPrefixADocumentDeclares(t *testing
 			t.Errorf("attribute {%s}%s was not read", name.Space, name.Local)
 			continue
 		}
-		if want := [2]uint32{0, symbols.LocalSymbol(local)}; [2]uint32{read.namespace, read.local} != want {
+		if want := [2]uint32{symbols.NamespaceSymbol(vocab.XMLNamespaceURI), symbols.LocalSymbol(local)}; [2]uint32{read.namespace, read.local} != want {
 			t.Errorf("%s: symbols = %v, want %v", read, [2]uint32{read.namespace, read.local}, want)
 		}
 	}
@@ -225,7 +225,7 @@ func TestReaderHoldsNoSymbolForNamesItDoesNotCacheOrBind(t *testing.T) {
 	if got, want := [2]uint32{elements[1].namespace, elements[1].local}, [2]uint32{symbols.NamespaceSymbol("urn:a"), 0}; got != want {
 		t.Errorf("%s, longer than the cache keeps: symbols = %v, want %v", elements[1], got, want)
 	}
-	if got, want := [2]uint32{elements[2].namespace, elements[2].local}, [2]uint32{0, symbols.LocalSymbol("a")}; got != want {
+	if got, want := [2]uint32{elements[2].namespace, elements[2].local}, [2]uint32{symbols.NamespaceSymbol(vocab.XMLNamespaceURI), symbols.LocalSymbol("a")}; got != want {
 		t.Errorf("%s, in the xml namespace: symbols = %v, want %v", elements[2], got, want)
 	}
 
