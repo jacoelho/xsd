@@ -378,8 +378,7 @@ func (c *compiler) contentDerivationBaseQName(ctx *schemaSetDocument, child *sch
 	if err != nil {
 		return QName{}, err
 	}
-	baseSource := derivation.Base
-	return c.referenceQName(ctx, child, baseSource.Name)
+	return c.referenceQName(ctx, child, derivation.Base.Name)
 }
 
 func (c *compiler) compileComplexContentExtension(ctx *schemaSetDocument, owner complexTypeOwner, child *schemaNode, ct complexTypeMetadata, baseID complexTypeID, mixedKind complexContentVariety) (complexTypeMetadata, error) {
@@ -530,18 +529,18 @@ func (c *compiler) compileSimpleContent(ctx *schemaSetDocument, owner complexTyp
 	if err != nil {
 		return complexTypeMetadata{}, err
 	}
-	derivation, err := c.compileSimpleContentDerivation(ctx, source, textType)
+	textType, err = c.compileSimpleContentTextType(ctx, source, textType)
 	if err != nil {
 		return complexTypeMetadata{}, err
 	}
-	return c.finishSimpleContent(ctx, owner, source, ct, derivation)
+	return c.finishSimpleContent(ctx, owner, source, ct, textType)
 }
 
-func (c *compiler) finishSimpleContent(ctx *schemaSetDocument, owner complexTypeOwner, source simpleContentSource, ct complexTypeMetadata, derivation simpleContentDerivation) (complexTypeMetadata, error) {
-	if err := c.admitNotationTypeUse(source.child, derivation.textType); err != nil {
+func (c *compiler) finishSimpleContent(ctx *schemaSetDocument, owner complexTypeOwner, source simpleContentSource, ct complexTypeMetadata, textType SimpleTypeID) (complexTypeMetadata, error) {
+	if err := c.admitNotationTypeUse(source.child, textType); err != nil {
 		return complexTypeMetadata{}, err
 	}
-	attrs, err := c.compileAttributeUses(ctx, source.child, ct.Attrs, derivation.kind)
+	attrs, err := c.compileAttributeUses(ctx, source.child, ct.Attrs, source.kind)
 	if err != nil {
 		return complexTypeMetadata{}, err
 	}
@@ -550,9 +549,9 @@ func (c *compiler) finishSimpleContent(ctx *schemaSetDocument, owner complexType
 	if err != nil {
 		return complexTypeMetadata{}, err
 	}
-	ct.TextType = derivation.textType
+	ct.TextType = textType
 	ct.ContentKind = contentSimple
-	ct.Derivation = derivation.kind
+	ct.Derivation = source.kind
 	if err := validateComplexRestrictionAttributeWildcard(&c.rt, ct); err != nil {
 		return complexTypeMetadata{}, withSchemaCompileLocation(source.child, invalidAttributeError(err))
 	}
@@ -565,34 +564,23 @@ type simpleContentSource struct {
 	kind  derivationKind
 }
 
-type simpleContentDerivation struct {
-	textType SimpleTypeID
-	kind     derivationKind
-}
-
 func (c *compiler) resolveSimpleContentSource(ctx *schemaSetDocument, n *schemaNode) (simpleContentSource, error) {
 	syntax, err := contentDerivationOf(n)
 	if err != nil {
 		return simpleContentSource{}, err
 	}
-	derivation, err := requiredSemanticSource[*schemaBaseDerivationSource](syntax.node)
-	if err != nil {
-		return simpleContentSource{}, err
-	}
-	baseSource := derivation.Base
-	base, err := c.referenceQName(ctx, syntax.node, baseSource.Name)
+	base, err := c.contentDerivationBaseQName(ctx, syntax.node)
 	if err != nil {
 		return simpleContentSource{}, err
 	}
 	return simpleContentSource{child: syntax.node, base: base, kind: syntax.kind}, nil
 }
 
-func (c *compiler) compileSimpleContentDerivation(ctx *schemaSetDocument, source simpleContentSource, textType SimpleTypeID) (simpleContentDerivation, error) {
+func (c *compiler) compileSimpleContentTextType(ctx *schemaSetDocument, source simpleContentSource, textType SimpleTypeID) (SimpleTypeID, error) {
 	if source.kind != derivationKindRestriction {
-		return simpleContentDerivation{textType: textType, kind: source.kind}, nil
+		return textType, nil
 	}
-	restricted, err := c.compileSimpleContentRestrictionType(ctx, source.child, textType)
-	return simpleContentDerivation{textType: restricted, kind: source.kind}, err
+	return c.compileSimpleContentRestrictionType(ctx, source.child, textType)
 }
 
 func (c *compiler) compileSimpleContentSimpleBase(child *schemaNode, kind derivationKind, baseQName QName, ct complexTypeMetadata) (complexTypeMetadata, SimpleTypeID, error) {
