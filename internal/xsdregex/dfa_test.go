@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"unicode/utf8"
+
+	"github.com/jacoelho/xsd/internal/lex"
 )
 
 func mustCompileDFA(tb testing.TB, source string) *Pattern {
@@ -469,7 +471,9 @@ func FuzzDFAMatchesFallback(f *testing.F) {
 		{`[A-Z]{2}\d{4}`, "AB1234"},
 		{`(a|ab)*c`, "aababc"},
 		{`[\p{L}-[a-z]]+`, "\u00c9\u0080\u07ff\u0800"},
-		{`\i\c*`, "x\xff"},
+		{`\i\c*`, "x\uFFFD"},
+		{`([^0]){8}`, "1111111\uFFFD"},
+		{`([^0]){8}`, "11111110"},
 		{`([^a]|ab){1,9}`, "\U0010FFFF\ud7ff\ue000"},
 		{`(a?){2,5}b|.`, "\n"},
 	} {
@@ -484,6 +488,14 @@ func FuzzDFAMatchesFallback(f *testing.F) {
 			return
 		}
 		fallback := mustCompileWithoutDFA(t, source)
+		// Match consumes text already admitted by the XML reader. Keep
+		// mutations of arbitrary bytes useful by giving both runners XML characters.
+		input = strings.Map(func(r rune) rune {
+			if lex.IsXMLChar(r) {
+				return r
+			}
+			return utf8.RuneError
+		}, input)
 		got, work, err := match(pattern, input, unlimitedWork, new(Scratch))
 		if err != nil {
 			t.Fatalf("DFA %q on %q: %v", source, input, err)
