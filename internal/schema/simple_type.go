@@ -33,11 +33,11 @@ type simpleType struct {
 // A draft lives only between compiling a simple type and completing it; the
 // build stores the declaration alone.
 type simpleTypeDraft struct {
-	spec value.TypeSpec
-	decl simpleType
 	// restricted is the value structure of the base a restriction draft
 	// restricts; it is zero for a list or union definition.
 	restricted value.TypeView
+	spec       value.TypeSpec
+	decl       simpleType
 }
 
 // simpleTypeByID returns the declaration at id when it is within types.

@@ -17,16 +17,16 @@ func IsNCName[T ~string | ~[]byte](s T) bool {
 
 // IsNMTOKEN reports whether s is an XML NMTOKEN.
 func IsNMTOKEN[T ~string | ~[]byte](s T) bool {
-	return isNMTOKEN([]byte(s))
+	return nmtokenBytes([]byte(s))
 }
 
-func isNMTOKEN(b []byte) bool {
+func nmtokenBytes(b []byte) bool {
 	if len(b) == 0 {
 		return false
 	}
 	for i, c := range b {
 		if c >= utf8.RuneSelf {
-			return isNMTOKENUnicode(b[i:])
+			return nmtokenBytesUnicode(b[i:])
 		}
 		if !IsASCIIXMLNameChar(c) {
 			return false
@@ -107,7 +107,7 @@ func (k nameKind) acceptsRune(r rune, position namePosition) bool {
 	return isXMLNameChar(r)
 }
 
-func isNMTOKENUnicode(b []byte) bool {
+func nmtokenBytesUnicode(b []byte) bool {
 	for len(b) > 0 {
 		r, size := utf8.DecodeRune(b)
 		if r == utf8.RuneError && size == 1 {
