@@ -644,12 +644,10 @@ func (e *identityEvaluation) finishSelectionCandidate(ctx startContext, sel iden
 	if err := e.finishSelectionWithConstraint(ctx, e.rt, program.Kind(), program.Refer(), sel, e.limits); err != nil {
 		return identitySelectionFinishResult{consumed: true}, e.finishSelectionError(sel, err, report)
 	}
-	clear(e.selectionFields(sel))
 	return identitySelectionFinishResult{consumed: true}, nil
 }
 
 func (e *identityEvaluation) finishSelectionError(sel identitySelection, err error, report func(error) error) error {
-	clear(e.selectionFields(sel))
 	if xsderrors.IsConclusiveValidation(err) {
 		if invalidateErr := e.invalidateSelectionScope(sel); invalidateErr != nil {
 			return invalidateErr
