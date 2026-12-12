@@ -54,7 +54,7 @@ func newTestSchemaBuild(names nameTable) schemaBuild {
 // ValidateBuildForTest checks construction invariants without consuming the
 // value builder, so fault-injection tests can validate then mutate a fixture.
 func ValidateBuildForTest(build *schemaBuild) error {
-	return validateSchema(&publicationAudit{build: build, contentModelWork: unlimitedContentModelWork})
+	return validateSchema(build, unlimitedContentModelWork)
 }
 
 // SchemaNode exposes parsed semantic nodes to package-boundary white-box tests.
