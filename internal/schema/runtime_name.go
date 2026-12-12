@@ -113,7 +113,7 @@ func NamespaceInterned(symbol uint32) bool { return symbol != unknownNameSymbol 
 // ID of a namespace the table interns is its symbol, which no ID returned
 // here equals.
 func (rt *Schema) ScopedNamespaceID(scoped uint32) uint32 {
-	//nolint:gosec // nextNamespaceID keeps the count below nameIDLimit.
+	//nolint:gosec // nextNameID keeps the count below nameIDLimit.
 	interned := uint32(len(rt.program.Names.namespaces))
 	if scoped == 0 || scoped > math.MaxUint32-interned {
 		return 0

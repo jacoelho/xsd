@@ -459,7 +459,7 @@ func (n nameInterner) InternLocalName(namespace namespaceID, local string) (QNam
 // checkLimit admitted it.
 func (n nameInterner) addNamespace(uri string) (namespaceID, error) {
 	table := n.table
-	id, err := nextNamespaceID(len(table.namespaces))
+	id, err := nextNameID[namespaceID](len(table.namespaces), errNamespaceLimit)
 	if err != nil {
 		return noNamespace, err
 	}
@@ -473,7 +473,7 @@ func (n nameInterner) addNamespace(uri string) (namespaceID, error) {
 // admitted it.
 func (n nameInterner) addLocal(local string) (localNameID, error) {
 	table := n.table
-	id, err := nextLocalNameID(len(table.locals))
+	id, err := nextNameID[localNameID](len(table.locals), errLocalNameLimit)
 	if err != nil {
 		return noLocalName, err
 	}
@@ -504,25 +504,11 @@ func (n *nameTable) checkLimit(need int) error {
 	return nil
 }
 
-func nextNamespaceID(n int) (namespaceID, error) {
-	id, ok := newNameID(n)
-	if !ok {
-		return noNamespace, errNamespaceLimit
-	}
-	return namespaceID(id), nil
-}
-
-func nextLocalNameID(n int) (localNameID, error) {
-	id, ok := newNameID(n)
-	if !ok {
-		return noLocalName, errLocalNameLimit
-	}
-	return localNameID(id), nil
-}
-
-func newNameID(n int) (uint32, bool) {
+// nextNameID returns the ID of the name that follows n allocated ones, or
+// the absent ID and exhausted when no ID below nameIDLimit is left.
+func nextNameID[ID ~uint32](n int, exhausted error) (ID, error) {
 	if n < 0 || uint64(n) >= uint64(nameIDLimit) {
-		return 0, false
+		return ID(invalidID), exhausted
 	}
-	return uint32(n), true
+	return ID(n), nil
 }
