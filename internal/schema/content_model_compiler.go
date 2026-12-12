@@ -756,7 +756,7 @@ func (b *directSequenceCompilation) checkRowsUPA(rows []compiledModelRow) error 
 	if !slices.ContainsFunc(rows, func(row compiledModelRow) bool { return len(row.Edges) > 1 }) {
 		return nil
 	}
-	needsCheck, err := b.compiler.compiledEdgesNeedUPACheck(b.edges)
+	needsCheck, err := particlesNeedUPACheck(b.compiler, b.edges, compiledModelEdge.particle)
 	if err != nil || !needsCheck {
 		return err
 	}
@@ -903,7 +903,7 @@ func compiledParticleRow(p contentParticle, occurs occurrence) compiledModelRow 
 
 func (c *contentModelCompiler) checkCompiledRowsUPA(rows []compiledModelRow) error {
 	for state, row := range rows {
-		needsCheck, err := c.compiledEdgesNeedUPACheck(row.Edges)
+		needsCheck, err := particlesNeedUPACheck(c, row.Edges, compiledModelEdge.particle)
 		if err != nil {
 			return err
 		}
@@ -918,7 +918,7 @@ func (c *contentModelCompiler) checkCompiledRowsUPA(rows []compiledModelRow) err
 }
 
 func (c *contentModelCompiler) checkCompiledRowUPA(state uint32, row compiledModelRow) error {
-	edges, err := withoutEmptyChoices(c, row.Edges, func(edge compiledModelEdge) contentParticle { return edge.Particle })
+	edges, err := withoutEmptyChoices(c, row.Edges, compiledModelEdge.particle)
 	if err != nil {
 		return err
 	}
@@ -946,26 +946,12 @@ func (c *contentModelCompiler) checkCompiledEdgePairUPA(state uint32, row compil
 	return c.upaError(particles)
 }
 
-func (c *contentModelCompiler) compiledEdgesNeedUPACheck(edges []compiledModelEdge) (bool, error) {
-	return c.particleSetNeedsUPACheck(len(edges), func(index int) contentParticle {
-		return edges[index].Particle
-	})
-}
-
-func (c *contentModelCompiler) particlesNeedUPACheck(particles []contentParticle) (bool, error) {
-	return c.particleSetNeedsUPACheck(len(particles), func(index int) contentParticle {
-		return particles[index]
-	})
-}
-
-// particleSetNeedsUPACheck reports whether the count particles particleAt
-// returns hold a pair and, among them, one that needs the pairwise check or
-// two that are compared by one name: no two particles of any other set
-// overlap. It charges one step for each particle after the first.
-func (c *contentModelCompiler) particleSetNeedsUPACheck(
-	count int,
-	particleAt func(index int) contentParticle,
-) (bool, error) {
+// particlesNeedUPACheck reports whether the particles of s hold a pair and,
+// among them, one that needs the pairwise check or two that are compared by
+// one name: no two particles of any other set overlap. It charges one step for
+// each particle after the first.
+func particlesNeedUPACheck[E any](c *contentModelCompiler, s []E, particle func(E) contentParticle) (bool, error) {
+	count := len(s)
 	if count < 2 {
 		return false, nil
 	}
@@ -979,8 +965,8 @@ func (c *contentModelCompiler) particleSetNeedsUPACheck(
 	}
 	var scanned [upaNameScanLimit]QName
 	narrow := scanned[:0]
-	for i := range count {
-		name, comparison, err := c.particleUPAComparison(particleAt(i))
+	for i := range s {
+		name, comparison, err := c.particleUPAComparison(particle(s[i]))
 		switch {
 		case err != nil || comparison == upaPairwise:
 			return comparison == upaPairwise, err
@@ -1151,7 +1137,7 @@ func (c *contentModelCompiler) compileAllModel(model contentModelNode) (compiled
 }
 
 func (c *contentModelCompiler) checkPairwiseUPA(particles []contentParticle) error {
-	needsCheck, err := c.particlesNeedUPACheck(particles)
+	needsCheck, err := particlesNeedUPACheck(c, particles, func(particle contentParticle) contentParticle { return particle })
 	if err != nil {
 		return err
 	}
@@ -1207,12 +1193,6 @@ func (c *contentModelCompiler) upaError(overlap particleOverlap) error {
 		return err
 	}
 	return upaViolation(c.rt, c.typeLabel, named)
-}
-
-func (c *contentModelCompiler) sourceRowNeedsUPACheck(row dfaSourceRow) (bool, error) {
-	return c.particleSetNeedsUPACheck(len(row.Edges), func(index int) contentParticle {
-		return row.Edges[index].Particle
-	})
 }
 
 // flattenedOccurrence returns the occurrence of a particle lifted out of a
