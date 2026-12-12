@@ -7,7 +7,7 @@ import (
 // simpleType is compiler-owned schema declaration metadata. It holds no
 // value structure: value.Builder owns the base, list item, union members,
 // variety, primitive, builtin kind and whitespace of every simple type, and
-// compiler reads of a completed type go through Builder.TypeView. Only the
+// the compiler reads a completed type only through the Builder. Only the
 // type being compiled is read from its simpleTypeDraft.
 type simpleType struct {
 	Name    QName
@@ -66,7 +66,6 @@ func missingValueTypeSpec() value.TypeSpec {
 	}
 }
 
-// simpleTypeFinalAllows reports whether final permits derivation.
 func simpleTypeFinalAllows(final, derivation DerivationMask) (bool, error) {
 	if !validSimpleFinalMask(final) {
 		return false, newBuildDefect("simple type final mask is invalid")

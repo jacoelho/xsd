@@ -42,9 +42,10 @@ type schemaSetDocument struct {
 }
 
 // schemaSetLoader closes the source graph. byKey holds one parsed document and
-// content identity per canonical source key; a resolver context that first
-// reaches the key is recorded in presentations and has the references of the
-// document enqueued, so descendant references resolve in that context too.
+// content identity per canonical source key; each name under which a resolver
+// context presents the key is recorded in presentations and has the
+// references of the document enqueued, so descendant references resolve in
+// that context against that name.
 // sharedContents records the in-memory contents already compared with a
 // document. byKey is the only source-count ledger: a document counts once,
 // when it is parsed and registered. A source that presents a loaded identity
@@ -420,9 +421,8 @@ type documentPresentation struct {
 	name    string
 }
 
-// documentContent is the bytes of an in-memory source of the document of
-// key, each of which was charged and found equal to its content when it
-// joined.
+// documentContent identifies the bytes of an in-memory source that was
+// charged and found equal to the content of the document of key.
 type documentContent struct {
 	key      string
 	identity source.ContentIdentity

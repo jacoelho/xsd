@@ -326,9 +326,9 @@ func (s *AttributeUseSetRead) AbsentValueSlots(fieldsPending bool) AttributeUseS
 
 // attributeUseRead is the published record of one declared attribute use. A
 // derived type holds a record for every use it inherits, one
-// MaxSchemaDependencySteps step each, so the record holds what an attribute occurrence reads and a pointer to the rest:
-// constraint is nil when the use has no value constraint, and fixed tells a
-// fixed constraint from a default.
+// MaxSchemaDependencySteps step each, so the record holds what an attribute
+// occurrence reads and a pointer to the rest: constraint is nil when the use
+// has no value constraint, and fixed tells a fixed constraint from a default.
 type attributeUseRead struct {
 	constraint *ValueConstraintRead
 	name       QName

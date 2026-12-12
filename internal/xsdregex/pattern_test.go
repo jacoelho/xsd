@@ -48,7 +48,8 @@ func compilations(tb testing.TB, source string) map[string]*Pattern {
 }
 
 // matchAgreed matches input against each of patterns, which are compilations
-// of source, with a fresh scratch and with one it reuses. It fails the test unless all agree, and returns their answer.
+// of source, with a fresh scratch and with one it reuses. It fails the test
+// unless all agree, and returns their answer.
 func matchAgreed(tb testing.TB, source, input string, patterns map[string]*Pattern) bool {
 	tb.Helper()
 	answers := map[bool][]string{}

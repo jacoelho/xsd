@@ -96,8 +96,6 @@ func resolveXSIType(
 	return schema.TypeID{}, xsderrors.New(xsderrors.CodeValidationType, unknownXSITypeMessage(lexical, name), nil)
 }
 
-// validateXSITypeOverride checks that override may replace the type selected
-// for start.
 func validateXSITypeOverride(rt *schema.Schema, start *schemaStart, override schema.TypeID) error {
 	declared := start.selected.Type
 	derivation, derived := rt.LookupTypeDerivation(override, declared)

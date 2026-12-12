@@ -124,7 +124,6 @@ func normalizeOptions(opts Options) (compileLimits, error) {
 	return limits, nil
 }
 
-// fillLimit sets a zero limit to its default and rejects a negative one.
 func fillLimit[T int | int64](name string, limit *T, def T) error {
 	if *limit < 0 {
 		return negativeOptionError(name)

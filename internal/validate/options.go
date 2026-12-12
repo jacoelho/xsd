@@ -70,9 +70,9 @@ type Options struct {
 	MaxInstanceTotalPatternWork uint64
 }
 
-// validationLimits is Options with every default filled in. Only
-// normalizeOptions makes one; the two types stay distinct so options a caller
-// wrote cannot pass for limits.
+// validationLimits is Options as normalizeOptions returns it, with every
+// default filled in; the two types stay distinct so options a caller wrote
+// cannot pass for limits.
 type validationLimits Options
 
 // evaluation projects the work limits onto the value program. total is the

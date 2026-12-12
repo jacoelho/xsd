@@ -29,9 +29,8 @@ func TestCompileTimeDoesNotGrowWithTheAliasesOfOneDocument(t *testing.T) {
 	}
 	byLocation := func(_, location string) (source.Source, error) { return source.Bytes(location, types), nil }
 	oneName := func(_, _ string) (source.Source, error) { return source.Bytes("types.xsd", types), nil }
-	// The work names the one document by a different spelling for each
-	// include; the control names it alike each time. Comparing each spelling
-	// with every earlier one makes the work over ten times the control.
+	// A loader that compared each spelling of the document's name with every
+	// earlier one would take over ten times the control.
 	timeratio.WithinControls(t,
 		including(func(i int) string { return "d" + strconv.Itoa(i) + "/../types.xsd" }, byLocation),
 		including(func(int) string { return "types.xsd" }, oneName))

@@ -109,7 +109,6 @@ func (n *schemaSyntaxNode) resolveQName(lexical string) (xml.Name, error) {
 	return xml.Name{Space: ns, Local: parts.Local}, nil
 }
 
-// resolvePrefix returns the namespace that the scope of n binds to prefix.
 func (n *schemaSyntaxNode) resolvePrefix(prefix string) (string, error) {
 	ns, ok := n.scope.Lookup(prefix)
 	if !ok {

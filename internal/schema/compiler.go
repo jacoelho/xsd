@@ -164,11 +164,12 @@ type compilerCycleState struct {
 	compilingAttrGrp map[QName]bool
 }
 
-// compilerModelState records the model groups compiled so far. modelDone
-// holds the compiled group of each model group node by source key,
-// modelSources the source node of each model by ID, and deferredModelChildren
-// the sequence and choice nodes of absent occurrence, which compile to no
-// model and whose children compile afterwards for their own rules. modelDefiners holds, for each model, the
+// compilerModelState records the model groups compiled or compiling.
+// modelDone holds the group of each model group node by source key, marked
+// compiling until its children are compiled, modelSources the source node of
+// each model by ID, and deferredModelChildren the sequence and choice nodes
+// of absent occurrence, which compile to no model and whose children compile
+// afterwards for their own rules. modelDefiners holds, for each model, the
 // complex type whose definition created it, or noComplexType for a model a
 // named group, a zero-count particle or a builtin created.
 type compilerModelState struct {

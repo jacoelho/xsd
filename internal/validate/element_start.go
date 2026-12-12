@@ -280,7 +280,6 @@ const (
 	nilledFixedIssue
 )
 
-// declared reports whether an element declaration governs the start.
 func (start *schemaStart) declared() bool {
 	return start.element != schema.NoElement
 }

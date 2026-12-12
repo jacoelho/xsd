@@ -81,7 +81,8 @@ func Open(name string, open func() (io.ReadCloser, error)) SchemaSource {
 // from s. A source returned by r remains in that resolver-owned graph regardless
 // of its own resolver, and its non-empty name is the authoritative document
 // identity for deduplication and descendant resolution. A nil resolver
-// removes custom resolution from s; a File source keeps its built-in local schemaLocation resolution.
+// removes custom resolution from s; a File source keeps its built-in local
+// schemaLocation resolution.
 //
 // Each call creates a distinct resolution context, even for the same r;
 // resolvers are not compared. Copies of the result, and sources r returns,

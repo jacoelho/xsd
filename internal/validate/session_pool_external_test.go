@@ -123,8 +123,7 @@ func TestSessionPoolReusesASessionStoppedWithASelectionPending(t *testing.T) {
   </xs:element>
 </xs:schema>`))
 	const (
-		valid = `<root><row a="1" id="x"/><row a="2" id="y"/></root>`
-		// The second row lacks the field of aKey and repeats that of idKey.
+		valid    = `<root><row a="1" id="x"/><row a="2" id="y"/></root>`
 		invalid  = `<root><row a="1" id="x"/><row id="x"/></root>`
 		missing  = `identity constraint "aKey", field 1: a key requires a value`
 		repeated = `duplicate value for identity constraint "idKey"`
