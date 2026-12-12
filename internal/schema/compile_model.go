@@ -27,6 +27,8 @@ const (
 type compiledModelGroup struct {
 	id  contentModelID
 	use modelUse
+	// compiling marks a group whose children are still compiling.
+	compiling bool
 }
 
 // compileModel compiles n, the model group child of a complex type definition,
@@ -89,15 +91,14 @@ func (c *compiler) compileModelComponent(ctx *schemaSetDocument, n *schemaNode, 
 	if err != nil {
 		return noContentModel, err
 	}
-	c.modelDone[nodeKey(ctx, n)] = compiledModelGroup{id: id, use: use}
-	c.compilingModel[nodeKey(ctx, n)] = true
-	defer delete(c.compilingModel, nodeKey(ctx, n))
+	c.modelDone[nodeKey(ctx, n)] = compiledModelGroup{id: id, use: use, compiling: true}
 	m, err := c.compileModelValue(ctx, n, record, owner)
 	if err != nil {
 		return noContentModel, err
 	}
 	c.completeModel(id, m)
 	c.rt.Models[id].dependencyDepth = scope.dependencyDepth()
+	c.modelDone[nodeKey(ctx, n)] = compiledModelGroup{id: id, use: use}
 	return id, nil
 }
 
@@ -109,7 +110,7 @@ func (c *compiler) existingModel(ctx *schemaSetDocument, n *schemaNode, use mode
 	if done.use != use {
 		return noContentModel, true, withSchemaCompileLocation(n, xsderrors.InternalInvariant("model group compiled for another use", nil))
 	}
-	if !c.compilingModel[nodeKey(ctx, n)] {
+	if !done.compiling {
 		if done.id == noContentModel {
 			return noContentModel, true, nil
 		}
@@ -157,7 +158,7 @@ func (c *compiler) compileModelGroupRef(ctx *schemaSetDocument, n *schemaNode, r
 	if err = admitModelGroupRef(n, source.kind, place); err != nil {
 		return noContentModel, occurrence{}, err
 	}
-	if c.compilingModel[nodeKey(source.raw.ctx, source.modelNode)] {
+	if c.modelDone[nodeKey(source.raw.ctx, source.modelNode)].compiling {
 		return noContentModel, occurrence{}, schemaComponentRecursionError(source.raw, schemaComponentModelGroup, c.rt.Names.Format(source.q))
 	}
 	if dependencyErr := c.spendComponentDependency(n); dependencyErr != nil {

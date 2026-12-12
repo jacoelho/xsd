@@ -161,7 +161,6 @@ type declaredIdentityName struct {
 type compilerCycleState struct {
 	compilingSimple  map[QName]bool
 	compilingAttrGrp map[QName]bool
-	compilingModel   map[schemaNodeKey]bool
 }
 
 // compilerModelState records the model groups compiled so far. modelDone
@@ -297,7 +296,6 @@ func newCompiler(limits compileLimits) (*compiler, error) {
 		groupComponents:          make(map[QName]schemaComponent),
 		attributeGroupComponents: make(map[QName]schemaComponent),
 		compilingSimple:          make(map[QName]bool),
-		compilingModel:           make(map[schemaNodeKey]bool),
 		modelDone:                make(map[schemaNodeKey]compiledModelGroup),
 		missingSimple:            NoSimpleType,
 		limits:                   limits,
