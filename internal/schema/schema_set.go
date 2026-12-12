@@ -42,14 +42,15 @@ type schemaSetDocument struct {
 }
 
 // schemaSetLoader closes the source graph. byKey holds one parsed document and
-// content identity per canonical source key; each further resolver context
-// that reaches the key is kept as an alias in its sources so descendant
-// references resolve in that context too. byKey is the only source-count
-// ledger: a document counts once, when it is parsed and registered. A source
-// that presents a loaded identity again is acquired, charged and compared
-// like a first load unless presentsChargedContent proves it is the content
-// already charged. Only the content identity is compared with the loaded
-// document.
+// content identity per canonical source key; a resolver context that first
+// reaches the key is recorded in presentations and has the references of the
+// document enqueued, so descendant references resolve in that context too.
+// sharedContents records the in-memory contents already compared with a
+// document. byKey is the only source-count ledger: a document counts once,
+// when it is parsed and registered. A source that presents a loaded identity
+// again is acquired, charged and compared like a first load unless
+// presentsChargedContent proves it is the content already charged. Only the
+// content identity is compared with the loaded document.
 // pendingReferences holds edges whose resolver returned an
 // identity without a source; they bind when a document with that key loads.
 // referenceText is what remains of the reference text budget of

@@ -319,8 +319,8 @@ path against an opaque base (enforced by
 planning, chameleon contexts, component compilation, and immutable publication.
 It parses `internal/source` inputs through `internal/xmlstream` into a closed
 graph before compiling; planning performs no I/O. `internal/value` owns builtin
-IDs, effective facets, literal evaluation and constructor-use IDs;
-schema owns facet admission, final constraints and schema-use policy.
+IDs, effective facets and literal evaluation; schema owns facet admission,
+final constraints and schema-use policy.
 `workBudgetKind` lists the work of the three compilation budgets.
 `MaxSchemaDependencySteps` bounds loading, planning, registration and
 resolution, and the records compiled components retain: content-model
@@ -575,9 +575,10 @@ Contracts `internal/validate` relies on:
   default/fixed. `ElementTextContent.ValueConstraint` is the one read of that
   constraint: it returns an `ElementValueConstraint` (value, fixed or
   default, and the declared type that validated it) exactly when the
-  declaration has one. A complex-type start always carries a content model: a
-  published complex type without one starts no frame, and validation reports
-  the failed start as an internal invariant. A simple-type start carries none.
+  declaration has one. A complex-type start always carries a content model:
+  publication rejects a build in which a global type, or the type of a
+  reachable declaration, is detached (`validateReachableHolders`), and only a
+  detached type has none. A simple-type start carries none.
 - `TypeStart.EmptyAttributesComplete` owns the rule that an element with no
   attributes needs no attribute validation: its type requires no attribute
   and supplies no default or fixed value validation can observe.
