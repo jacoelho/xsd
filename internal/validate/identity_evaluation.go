@@ -431,7 +431,7 @@ func (e *identityEvaluation) commitIdentityFields(ctx startContext, pendingIDs, 
 		e.ids[canonical] = path
 	}
 	for _, canonical := range pendingRefs {
-		e.idrefs = append(e.idrefs, identityRef{
+		e.idrefs.add(identityRef{
 			value: canonical,
 			path:  path,
 			line:  ctx.line,

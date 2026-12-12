@@ -205,10 +205,8 @@ func TestIdentityStateResetClearsAndDropsOversizedState(t *testing.T) {
 
 	constraints := scopeIdentityConstraintsForTest(t, 1)
 	state := identityState{
-		ids: map[string]retainedPath{"a": explicitRetainedPath("/id")},
-		idrefs: append(make([]identityRef, 0, 2),
-			identityRef{value: "a"},
-		),
+		ids:    map[string]retainedPath{"a": explicitRetainedPath("/id")},
+		idrefs: identityReferences[identityRef]{tail: []identityRef{{value: "a"}}},
 		fieldStaging: identityFieldStaging{
 			ids:    map[string]struct{}{"a": {}},
 			values: append(make([]string, 0, 2), "a"),
@@ -219,7 +217,7 @@ func TestIdentityStateResetClearsAndDropsOversizedState(t *testing.T) {
 					1: {"a": {path: explicitRetainedPath("/id")}},
 				},
 				constraints: constraints,
-				refs:        []identityTupleRef{{key: "a"}},
+				refs:        identityReferences[identityTupleRef]{tail: []identityTupleRef{{key: "a"}}},
 			},
 		),
 		selections: append(make([]identitySelection, 0, 2),
@@ -239,7 +237,7 @@ func TestIdentityStateResetClearsAndDropsOversizedState(t *testing.T) {
 		t.Fatalf("Reset() dropped bounded ID map")
 	}
 	if len(state.ids) != 0 ||
-		len(state.idrefs) != 0 ||
+		state.idrefs.count() != 0 ||
 		len(state.fieldStaging.ids) != 0 ||
 		len(state.fieldStaging.values) != 0 ||
 		len(state.scopes) != 0 ||
@@ -251,7 +249,7 @@ func TestIdentityStateResetClearsAndDropsOversizedState(t *testing.T) {
 		t.Fatalf(
 			"Reset() retained state: ids=%d idrefs=%d staged_ids=%d staged_values=%d scopes=%d selections=%d fields=%d matches=%d entries=%d nextNodeID=%d",
 			len(state.ids),
-			len(state.idrefs),
+			state.idrefs.count(),
 			len(state.fieldStaging.ids),
 			len(state.fieldStaging.values),
 			len(state.scopes),
@@ -262,7 +260,7 @@ func TestIdentityStateResetClearsAndDropsOversizedState(t *testing.T) {
 			state.nextNodeID,
 		)
 	}
-	if got := state.scopes[:cap(state.scopes)][0]; got.tables != nil || got.constraints.Len() != 0 || got.refs != nil {
+	if got := state.scopes[:cap(state.scopes)][0]; got.tables != nil || got.constraints.Len() != 0 || got.refs.tail != nil || got.refs.full != nil {
 		t.Fatalf("Reset() retained scoped identity references: %+v", got)
 	}
 	if got := state.fieldValues[:cap(state.fieldValues)][0]; got.state != identityFieldAbsent || got.value != "" {
@@ -280,7 +278,7 @@ func TestIdentityStateResetClearsAndDropsOversizedState(t *testing.T) {
 		state.ids[id] = explicitRetainedPath("/a")
 		stagedIDs[id] = struct{}{}
 	}
-	state.idrefs = append(make([]identityRef, 0, oversized), identityRef{value: "a"})
+	state.idrefs.tail = append(make([]identityRef, 0, oversized), identityRef{value: "a"})
 	state.fieldStaging = identityFieldStaging{
 		ids:    stagedIDs,
 		values: append(make([]string, 0, oversized), "a"),
@@ -293,7 +291,7 @@ func TestIdentityStateResetClearsAndDropsOversizedState(t *testing.T) {
 	state.nextNodeID = 5
 	state = state.recycled()
 	if state.ids != nil ||
-		state.idrefs != nil ||
+		state.idrefs.tail != nil || state.idrefs.full != nil ||
 		state.fieldStaging.ids != nil ||
 		state.fieldStaging.values != nil ||
 		state.scopes != nil ||
@@ -410,7 +408,7 @@ func TestIdentityStateCompleteRowOfUnknownKindIsAnInternalInvariant(t *testing.T
 		testIdentityLimits,
 	)
 	expectXSDCode(t, err, xsderrors.CodeInternalInvariant)
-	if state.entries != 0 || state.scopes[0].tables != nil || state.scopes[0].refs != nil {
+	if state.entries != 0 || state.scopes[0].tables != nil || state.scopes[0].refs.count() != 0 {
 		t.Fatalf("row of unknown kind stored: entries=%d tables=%v refs=%v", state.entries, state.scopes[0].tables, state.scopes[0].refs)
 	}
 }

@@ -133,8 +133,10 @@ func TestIdentityClosedScopeHandsUpOnlyTablesAnOpenKeyrefReads(t *testing.T) {
 	state := identityState{entries: 5}
 	state.scopes = []identityScope{
 		{depth: 1},
-		{depth: 3, refs: []identityTupleRef{{key: "a"}, {key: "b"}}, tables: map[schema.IdentityConstraintID]map[string]identityTableEntry{1: read, 2: unread}},
+		{depth: 3, tables: map[schema.IdentityConstraintID]map[string]identityTableEntry{1: read, 2: unread}},
 	}
+	state.scopes[1].refs.add(identityTupleRef{key: "a"})
+	state.scopes[1].refs.add(identityTupleRef{key: "b"})
 	state.closeScope(func(id schema.IdentityConstraintID) bool { return id == 1 })
 	if len(state.scopes) != 2 || state.scopes[1].depth != 2 {
 		t.Fatalf("scopes after close = %+v, want the root and an inherited frame at depth 2", state.scopes)
@@ -157,7 +159,7 @@ func TestIdentityTableFailedClosePreservesActiveOwnership(t *testing.T) {
 	id := evaluation.selections[0].constraint
 	table := map[string]identityTableEntry{"kept": {node: 7, originDepth: 1, path: explicitRetainedPath("/root/kept")}}
 	evaluation.scopes[0].tables = map[schema.IdentityConstraintID]map[string]identityTableEntry{id: table}
-	evaluation.scopes[0].refs = []identityTupleRef{{refer: id, key: "missing", path: explicitRetainedPath("/root/ref")}}
+	evaluation.scopes[0].refs.add(identityTupleRef{refer: id, key: "missing", path: explicitRetainedPath("/root/ref")})
 	stop := errors.New("stop")
 	if _, err := evaluation.closeScopes(1, identityTestPaths, func(error) error { return stop }); !errors.Is(err, stop) {
 		t.Fatalf("failed close = %v", err)
@@ -185,9 +187,14 @@ type storedFactsReader struct {
 }
 
 func (r *storedFactsReader) Read(p []byte) (int, error) {
-	stored := len(r.identity.ids) + len(r.identity.idrefs)
+	stored := len(r.identity.ids)
+	for range r.identity.idrefs.all {
+		stored++
+	}
 	for _, scope := range r.identity.scopes {
-		stored += len(scope.refs)
+		for range scope.refs.all {
+			stored++
+		}
 		for _, table := range scope.tables {
 			stored += len(table)
 		}

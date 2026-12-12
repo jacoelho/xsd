@@ -798,6 +798,22 @@ project/identity/fixed-value-field/wildcard-attribute	violation	dotnet	invalid	w
 project/identity/fixed-value-field/wildcard-attribute	violation	libxml2	invalid	wildcard-attribute-violation.xml:1: element c: Schemas validity error : Element 'c', attribute 'b': The XPath '@a|@b' of a field of unique identity-constraint 'u' evaluates to a node-set with more than one member.
 project/identity/fixed-value-field/wildcard-attribute	violation	xerces	invalid	wildcard-attribute-violation.xml:1:20: cvc-attribute.4: The value '2' of attribute 'b' on element 'c' is not valid with respect to its fixed {value constraint}. The attribute must have a value of '1'.
 project/identity/fixed-value-field/wildcard-attribute	violation	xmlschema	invalid	line None: attribute 'b' has a fixed value '1' (path /p/c)
+project/identity/forward-references-in-sibling-scopes	earlier-sibling	dotnet	invalid	earlier-sibling.xml:1:52: The key sequence 'a' in 'k' Keyref fails to refer to some key.
+project/identity/forward-references-in-sibling-scopes	earlier-sibling	libxml2	invalid	earlier-sibling.xml:1: Schemas validity error : Element 'ref': No match found for key-sequence ['a'] of keyref 'kr'.
+project/identity/forward-references-in-sibling-scopes	earlier-sibling	xerces	invalid	earlier-sibling.xml:1:77: cvc-identity-constraint.4.3: Key 'kr' with value 'a' not found for identity constraint of element 'g'.
+project/identity/forward-references-in-sibling-scopes	earlier-sibling	xmlschema	invalid	line None: value ('a',) not found for XsdKey(name='k') (path /root/g[2])
+project/identity/forward-references-in-sibling-scopes	later-sibling	dotnet	invalid	later-sibling.xml:1:23: The key sequence 'b' in 'k' Keyref fails to refer to some key.
+project/identity/forward-references-in-sibling-scopes	later-sibling	libxml2	invalid	later-sibling.xml:1: Schemas validity error : Element 'ref': No match found for key-sequence ['b'] of keyref 'kr'.
+project/identity/forward-references-in-sibling-scopes	later-sibling	xerces	invalid	later-sibling.xml:1:48: cvc-identity-constraint.4.3: Key 'kr' with value 'b' not found for identity constraint of element 'g'.
+project/identity/forward-references-in-sibling-scopes	later-sibling	xmlschema	invalid	line None: value ('b',) not found for XsdKey(name='k') (path /root/g[1])
+project/identity/forward-references-in-sibling-scopes	local	dotnet	valid	
+project/identity/forward-references-in-sibling-scopes	local	libxml2	valid	
+project/identity/forward-references-in-sibling-scopes	local	xerces	valid	
+project/identity/forward-references-in-sibling-scopes	local	xmlschema	valid	
+project/identity/forward-references-in-sibling-scopes	schema	dotnet	schema-valid	
+project/identity/forward-references-in-sibling-scopes	schema	libxml2	schema-valid	
+project/identity/forward-references-in-sibling-scopes	schema	xerces	schema-valid	
+project/identity/forward-references-in-sibling-scopes	schema	xmlschema	schema-valid	
 project/identity/id-carriers/element-content	distinct	dotnet	valid	
 project/identity/id-carriers/element-content	distinct	libxml2	valid	
 project/identity/id-carriers/element-content	distinct	xerces	valid	
