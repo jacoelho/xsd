@@ -112,11 +112,11 @@ type schemaTargetDocumentState struct {
 }
 
 type schemaTargetContexts struct {
+	sources       []schemaSetDocument
 	documents     []schemaTargetDocumentState
 	additional    []schemaTargetContext
 	additionalSet map[schemaTargetContext]struct{}
 	queue         []schemaTargetContext
-	nodeCounts    []int
 	next          int
 	limit         int
 	nodes         int
@@ -124,16 +124,12 @@ type schemaTargetContexts struct {
 }
 
 func newSchemaTargetContexts(documents []schemaSetDocument, limit, nodeLimit int) schemaTargetContexts {
-	nodeCounts := make([]int, len(documents))
-	for i := range documents {
-		nodeCounts[i] = documents[i].doc.nodes
-	}
 	return schemaTargetContexts{
-		documents:  make([]schemaTargetDocumentState, len(documents)),
-		queue:      make([]schemaTargetContext, 0, len(documents)),
-		limit:      limit,
-		nodeCounts: nodeCounts,
-		nodeLimit:  nodeLimit,
+		sources:   documents,
+		documents: make([]schemaTargetDocumentState, len(documents)),
+		queue:     make([]schemaTargetContext, 0, len(documents)),
+		limit:     limit,
+		nodeLimit: nodeLimit,
 	}
 }
 
@@ -141,7 +137,7 @@ func (c *schemaTargetContexts) checkAddLimits(sourceIndex int) error {
 	if len(c.queue) >= c.limit {
 		return xsderrors.New(xsderrors.CodeSchemaLimit, "schema target contexts exceed "+optionMaxSchemaTargetContexts, nil)
 	}
-	nodes := c.nodeCounts[sourceIndex]
+	nodes := c.sources[sourceIndex].doc.nodes
 	if nodes > c.nodeLimit-c.nodes {
 		return xsderrors.New(xsderrors.CodeSchemaLimit, "schema context nodes exceed "+optionMaxSchemaInstantiatedNodes, nil)
 	}
@@ -171,7 +167,7 @@ func (c *schemaTargetContexts) add(sourceIndex int, target sourceNamespace) erro
 		}
 	}
 	c.queue = append(c.queue, context)
-	c.nodes += c.nodeCounts[sourceIndex]
+	c.nodes += c.sources[sourceIndex].doc.nodes
 	return nil
 }
 

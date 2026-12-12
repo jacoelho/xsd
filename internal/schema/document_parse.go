@@ -467,9 +467,6 @@ func admitStart(n *schemaSyntaxNode, placement schemaElementPlacement, parent *t
 	if err := admitChildContent(n, parent); err != nil {
 		return err
 	}
-	if parent.content == childContentAnnotationPayload {
-		return admitAnnotationEnvelopeStart(n, attrs)
-	}
 	return admitXSDChildStart(n, placement, attrs)
 }
 
@@ -531,12 +528,6 @@ func admitRootStart(n *schemaSyntaxNode, attrs startTagAttributes) error {
 	if err := rejectUnsupportedVocabulary(n); err != nil {
 		return err
 	}
-	return checkSchemaAttributesSyntax(n, schemaPlacementOther, attrs)
-}
-
-func admitAnnotationEnvelopeStart(n *schemaSyntaxNode, attrs startTagAttributes) error {
-	// The payload envelope is admitted separately; arbitrary descendants are
-	// skipped by the caller after this attribute check.
 	return checkSchemaAttributesSyntax(n, schemaPlacementOther, attrs)
 }
 

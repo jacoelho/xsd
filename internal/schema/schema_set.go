@@ -26,17 +26,6 @@ type loadedSchemaGraph struct {
 	limits         compileLimits
 }
 
-// locateSetWide locates a failure that belongs to no single document at the
-// first explicit root in plan order, which is by document name.
-func locateSetWide(documents []schemaSetDocument, err error) error {
-	for i := range documents {
-		if documents[i].explicitRoot {
-			return withSchemaCompileLocation(documents[i].doc.root, err)
-		}
-	}
-	return err
-}
-
 type schemaSetDocument struct {
 	doc               *schemaDocument
 	imports           map[string]bool

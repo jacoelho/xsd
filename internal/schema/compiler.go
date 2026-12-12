@@ -79,15 +79,20 @@ func (c *compiler) compileLoaded() (*Schema, error) {
 }
 
 // locateSetWideLimit locates a schema.limit failure that no component scope
-// located. Substitution closure, the checks of the builtin anyType content
-// model and the publication audit work on the whole schema set, so
-// locateSetWide places their limit failures.
-// Other diagnostics are returned unchanged.
+// located at the first explicit root in plan order, which is by document name.
+// Substitution closure, the checks of the builtin anyType content model and
+// the publication audit work on the whole schema set, so no single document
+// owns their limit failures. Other diagnostics are returned unchanged.
 func (c *compiler) locateSetWideLimit(err error) error {
 	if !isSchemaLimit(err) {
 		return err
 	}
-	return locateSetWide(c.plan.documents, err)
+	for i := range c.plan.documents {
+		if document := &c.plan.documents[i]; document.explicitRoot {
+			return withSchemaCompileLocation(document.doc.root, err)
+		}
+	}
+	return err
 }
 
 // reserveIndexedComponentStorage avoids repeated growth while the indexed
