@@ -17,7 +17,10 @@ func IsNCName[T ~string | ~[]byte](s T) bool {
 
 // IsNMTOKEN reports whether s is an XML NMTOKEN.
 func IsNMTOKEN[T ~string | ~[]byte](s T) bool {
-	b := []byte(s)
+	return isNMTOKEN([]byte(s))
+}
+
+func isNMTOKEN(b []byte) bool {
 	if len(b) == 0 {
 		return false
 	}

@@ -16,7 +16,7 @@ func validateBuiltinDerived(kind builtinKind, normalized string) error {
 	case builtinLanguageLexical:
 		return validateLanguageLexical(normalized)
 	case builtinNameLexical, builtinNCNameLexical, builtinNMTOKENLexical:
-		return validateNameLexical(kind, normalized)
+		return validateNameLexical(kind, []byte(normalized))
 	case builtinNoLexical:
 		return nil
 	}
@@ -25,7 +25,7 @@ func validateBuiltinDerived(kind builtinKind, normalized string) error {
 
 // validateNameLexical checks text against the Name, NCName or NMTOKEN rule
 // that kind names; any other kind is ErrMetadata.
-func validateNameLexical[T byteText](kind builtinKind, text T) error {
+func validateNameLexical(kind builtinKind, text []byte) error {
 	switch kind { //nolint:exhaustive // validateBuiltinDerived handles the other kinds.
 	case builtinNameLexical:
 		if !lex.IsXMLName(text) {
