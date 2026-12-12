@@ -155,6 +155,16 @@ type schemaReference struct {
 	hasLocalBase    bool
 }
 
+// bind sets the document identity r resolves to. It reports false, and leaves r
+// as it was, when r is bound to another one.
+func (r *schemaReference) bind(target string) bool {
+	if r.target != "" && r.target != target {
+		return false
+	}
+	r.target = target
+	return true
+}
+
 type resolvedSchemaReference struct {
 	target int
 	kind   schemaReferenceKind
@@ -595,10 +605,9 @@ func (l *schemaSetLoader) resolveReference(request schemaReferenceRequest) (sour
 	if !found {
 		return source.Source{}, false, l.bindUnopenedReference(request, target)
 	}
-	if request.ref.target != "" && request.ref.target != target {
+	if !request.ref.bind(target) {
 		return source.Source{}, false, request.locate(schemaReferenceIdentityConflict())
 	}
-	request.ref.target = target
 	return next, true, nil
 }
 
@@ -623,10 +632,9 @@ func (l *schemaSetLoader) bindUnopenedReference(request schemaReferenceRequest, 
 		return nil
 	}
 	if _, ok := l.byKey[target]; ok {
-		if request.ref.target != "" {
+		if !request.ref.bind(target) {
 			return request.locate(schemaReferenceIdentityConflict())
 		}
-		request.ref.target = target
 		return nil
 	}
 	l.deferReferenceBinding(target, request.ref)
@@ -647,12 +655,9 @@ func (l *schemaSetLoader) deferReferenceBinding(target string, ref *schemaRefere
 func (l *schemaSetLoader) bindPendingReferences(target string) error {
 	pending := l.pendingReferences[target]
 	for _, ref := range pending {
-		if ref.target != "" && ref.target != target {
+		if !ref.bind(target) {
 			return withSchemaCompileLocation(ref.node, schemaReferenceIdentityConflict())
 		}
-	}
-	for _, ref := range pending {
-		ref.target = target
 	}
 	delete(l.pendingReferences, target)
 	return nil
