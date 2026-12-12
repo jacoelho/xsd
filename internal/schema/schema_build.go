@@ -130,15 +130,6 @@ func (rt *schemaBuild) derivedSimpleType(id SimpleTypeID, name QName) (simpleTyp
 	}, nil
 }
 
-func (rt *schemaBuild) attributeUse(id AttributeID) attributeUse {
-	decl := rt.Attributes[id]
-	return attributeUse{
-		Name:            decl.Name,
-		Type:            decl.Type,
-		ValueConstraint: decl.ValueConstraint,
-	}
-}
-
 // attributeUsesAndWildcardForCompilation copies only the use slice. Value
 // constraints are immutable after admission, and compilation replaces whole
 // attributeUse values when applying overrides, so cloning each pointed record

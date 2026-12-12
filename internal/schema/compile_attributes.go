@@ -474,7 +474,7 @@ func (c *compiler) compileAttributeRefUse(ctx *schemaSetDocument, n *schemaNode,
 	if err != nil {
 		return attributeUseBase{}, withSchemaCompileLocation(n, err)
 	}
-	use := c.rt.attributeUse(id)
+	use := attributeUseFromDecl(c.rt.Attributes[id])
 	return attributeUseBase{use: use, ref: true, refFixed: use.ValueConstraint.fixedConstraint()}, nil
 }
 
