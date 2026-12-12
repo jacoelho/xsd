@@ -14,12 +14,6 @@ import (
 	"testing"
 )
 
-// forwarderSpecRules lists, per package, the forwarders whose name carries a
-// specification rule that their target computes only under an invariant of
-// the arguments, each with that rule. Inlining one would leave each caller
-// with a bare comparison whose agreement with the rule no name states.
-var forwarderSpecRules = map[string]map[string]string{}
-
 func TestModuleHasNoForwardingFunctions(t *testing.T) {
 	t.Parallel()
 	fset := token.NewFileSet()
@@ -44,13 +38,8 @@ func TestModuleHasNoForwardingFunctions(t *testing.T) {
 	reached := reach.methods()
 	for _, importPath := range slices.Sorted(maps.Keys(found)) {
 		unreached := unreachedForwarders(slices.Collect(maps.Keys(found[importPath])), reached)
-		for _, problem := range forwarderProblems(importPath, unreached, forwarderSpecRules[importPath]) {
+		for _, problem := range forwarderProblems(importPath, unreached) {
 			t.Error(problem)
-		}
-	}
-	for _, importPath := range slices.Sorted(maps.Keys(forwarderSpecRules)) {
-		if _, ok := dirs[importPath]; !ok {
-			t.Errorf("forwarderSpecRules lists %s, which is not a package of the module", importPath)
 		}
 	}
 }
@@ -110,23 +99,13 @@ func unreachedForwarders(found []forwarder, reached map[string]bool) []forwarder
 	return slices.DeleteFunc(found, func(f forwarder) bool { return f.method != "" && reached[f.method] })
 }
 
-// forwarderProblems reports each of found that exempt does not list, and each
-// entry of exempt that names none of found.
-func forwarderProblems(importPath string, found []forwarder, exempt map[string]string) []string {
+// forwarderProblems reports each of found, in order of position.
+func forwarderProblems(importPath string, found []forwarder) []string {
 	var problems []string
-	named := map[string]bool{}
 	slices.SortFunc(found, func(a, b forwarder) int { return strings.Compare(a.position, b.position) })
 	for _, f := range found {
-		named[f.name] = true
-		if _, ok := exempt[f.name]; !ok {
-			problems = append(problems, fmt.Sprintf("%s: %s.%s forwards its parameters to %s; delete it and call the target",
-				f.position, importPath, f.name, f.target))
-		}
-	}
-	for _, name := range slices.Sorted(maps.Keys(exempt)) {
-		if !named[name] {
-			problems = append(problems, "forwarderSpecRules lists "+importPath+"."+name+", which forwards nothing")
-		}
+		problems = append(problems, fmt.Sprintf("%s: %s.%s forwards its parameters to %s; delete it and call the target",
+			f.position, importPath, f.name, f.target))
 	}
 	return problems
 }
@@ -588,7 +567,7 @@ type Reader struct{ c cursor }
 func (r *Reader) Pos() int { return r.c.pos() }
 `
 
-func TestForwarderProblemsReportUnlistedForwardersAndStaleRules(t *testing.T) {
+func TestForwarderProblemsReportForwarders(t *testing.T) {
 	t.Parallel()
 	fset := token.NewFileSet()
 	file, err := parser.ParseFile(fset, "fixture.go", forwarderFixture, 0)
@@ -600,11 +579,11 @@ func TestForwarderProblemsReportUnlistedForwardersAndStaleRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	exempt := map[string]string{"format": "a listed rule", "gone": "a stale rule"}
 	want := []string{
 		"fixture.go:13:6: fixture.get forwards its parameters to lookup; delete it and call the target",
 		"fixture.go:15:17: fixture.store.at forwards its parameters to lookup; delete it and call the target",
 		"fixture.go:17:17: fixture.store.item forwards its parameters to at; delete it and call the target",
+		"fixture.go:23:6: fixture.format forwards its parameters to Itoa; delete it and call the target",
 		"fixture.go:25:6: fixture.discard forwards its parameters to lookup; delete it and call the target",
 		"fixture.go:27:6: fixture.total forwards its parameters to sum; delete it and call the target",
 		"fixture.go:31:6: fixture.count forwards its parameters to len; delete it and call the target",
@@ -613,12 +592,11 @@ func TestForwarderProblemsReportUnlistedForwardersAndStaleRules(t *testing.T) {
 		"fixture.go:60:6: fixture.Exported forwards its parameters to lookup; delete it and call the target",
 		"fixture.go:66:17: fixture.store.span forwards its parameters to length; delete it and call the target",
 		"fixture.go:95:18: fixture.reader.pos forwards its parameters to pos; delete it and call the target",
-		"forwarderSpecRules lists fixture.gone, which forwards nothing",
 	}
 	reach := newInterfaceReach()
 	reach.record(info, []*ast.File{file})
 	found := unreachedForwarders(forwarders(fset, info, []*ast.File{file}), reach.methods())
-	if got := forwarderProblems(pkg.Path(), found, exempt); !slices.Equal(got, want) {
+	if got := forwarderProblems(pkg.Path(), found); !slices.Equal(got, want) {
 		t.Errorf("forwarders =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
