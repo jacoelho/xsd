@@ -21,7 +21,7 @@ func (c *compiler) index() error {
 func (c *compiler) indexSchemaDocument(ctx *schemaSetDocument) error {
 	doc := ctx.doc
 	for _, child := range doc.root.children {
-		name, global := schemaGlobalName(&child.semantic)
+		name, global := schemaGlobalName(child.semantic)
 		if !global {
 			continue
 		}

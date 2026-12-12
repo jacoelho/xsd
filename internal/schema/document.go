@@ -39,22 +39,22 @@ func nodeKey(ctx *schemaSetDocument, n *schemaNode) schemaNodeKey {
 	return schemaNodeKey{node: n, view: view}
 }
 
-func schemaGlobalName(source *schemaSemanticSource) (lexicalAttribute, bool) {
-	switch source := source.kind.(type) {
+func schemaGlobalName(source schemaSemanticKind) (lexicalAttribute, bool) {
+	switch source := source.(type) {
 	case *schemaSimpleTypeSource:
-		return source.Global.Name, true
+		return source.Name, true
 	case *schemaComplexTypeSource:
-		return source.Global.Name, true
+		return source.Name, true
 	case *schemaElementSource:
-		return source.Global.Name, true
+		return source.Name, true
 	case *schemaAttributeSource:
-		return source.Global.Name, true
+		return source.Name, true
 	case *schemaGroupSource:
-		return source.Global.Name, true
+		return source.Name, true
 	case *schemaAttributeGroupSource:
-		return source.Global.Name, true
+		return source.Name, true
 	case *schemaNotationSource:
-		return source.Global.Name, true
+		return source.Name, true
 	default:
 		return lexicalAttribute{}, false
 	}

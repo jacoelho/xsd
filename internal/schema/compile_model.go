@@ -34,7 +34,7 @@ type compiledModelGroup struct {
 // compileModel compiles n, the model group child of a complex type definition,
 // for use and returns its model and the occurrence of its particle.
 func (c *compiler) compileModel(ctx *schemaSetDocument, n *schemaNode, use modelUse, owner complexTypeID) (contentModelID, occurrence, error) {
-	source, isGroup := semanticSource[*schemaGroupSource](&n.semantic)
+	source, isGroup := semanticSource[*schemaGroupSource](n.semantic)
 	if !isGroup || !source.Ref.Lexical.Present {
 		return c.compileCompositor(ctx, n, use, owner)
 	}
@@ -293,7 +293,7 @@ func (c *compiler) appendModelChild(ctx *schemaSetDocument, m *contentModelNode,
 // occurrence, and the particle's occurrence, so a group is one record however
 // its references repeat it. A compositor child's models belong to owner.
 func (c *compiler) compileNestedModelChild(ctx *schemaSetDocument, child *schemaNode, owner complexTypeID) (contentModelID, occurrence, error) {
-	if source, isGroup := semanticSource[*schemaGroupSource](&child.semantic); isGroup && source.Ref.Lexical.Present {
+	if source, isGroup := semanticSource[*schemaGroupSource](child.semantic); isGroup && source.Ref.Lexical.Present {
 		return c.compileModelGroupRef(ctx, child, source.Ref.Name, modelGroupRefInModelGroup)
 	}
 	return c.compileCompositor(ctx, child, modelTerm, owner)
@@ -358,11 +358,11 @@ func modelGroupRefReferencesNothing(n *schemaNode) (bool, error) {
 // particleOccurrence returns the occurrence the start tag of the particle n
 // admitted.
 func particleOccurrence(n *schemaNode) (occurrence, error) {
-	source := n.semantic.particle()
-	if source == nil {
+	occurs, ok := particleOccurs(n.semantic)
+	if !ok {
 		return occurrence{}, withSchemaCompileLocation(n, xsderrors.InternalInvariant("particle node has no typed particle source", nil))
 	}
-	return source.Occurs, nil
+	return occurs, nil
 }
 
 // enterContentModel opens the scope of the component that owns model id. The

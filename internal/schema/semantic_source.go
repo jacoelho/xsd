@@ -12,7 +12,7 @@ import (
 // compiler. XML syntax nodes are used only during admission. Children are
 // held as node pointers in document order.
 type schemaNode struct {
-	semantic schemaSemanticSource
+	semantic schemaSemanticKind
 	doc      *schemaDocument
 	local    string
 	children []*schemaNode
@@ -116,16 +116,9 @@ type admittedValues struct {
 	attributeQualified bool
 }
 
-// schemaGlobalSource contains the common source contract for named global
-// declarations. It is deliberately separate from schemaNode so capability
-// compilers consume typed fields rather than interpreting an XML tree.
-type schemaGlobalSource struct {
-	Name lexicalAttribute
-}
-
 type schemaSimpleTypeSource struct {
-	Global schemaGlobalSource
-	Final  optionalDerivation
+	Name  lexicalAttribute
+	Final optionalDerivation
 }
 
 type schemaFacetSource struct {
@@ -134,25 +127,25 @@ type schemaFacetSource struct {
 	Value  lexicalAttribute
 }
 
-//nolint:govet // The embedded particle leads (embeddedstructfieldcheck); the record keeps its 288-byte size class.
 type schemaElementSource struct {
-	schemaParticleSource
-
 	Ref               schemaQNameAttribute
-	Global            schemaGlobalSource
+	Name              lexicalAttribute
 	Default           lexicalAttribute
 	Fixed             lexicalAttribute
 	Type              schemaQNameAttribute
 	SubstitutionGroup schemaQNameAttribute
-	Form              optionalBool
-	Nillable          optionalBool
-	Abstract          optionalBool
-	Block             optionalDerivation
-	Final             optionalDerivation
+	// Occurs is the occurrence its start tag admitted; see
+	// occurrenceAdmission.
+	Occurs   occurrence
+	Form     optionalBool
+	Nillable optionalBool
+	Abstract optionalBool
+	Block    optionalDerivation
+	Final    optionalDerivation
 }
 
 type schemaAttributeSource struct {
-	Global  schemaGlobalSource
+	Name    lexicalAttribute
 	Default lexicalAttribute
 	Fixed   lexicalAttribute
 	Ref     schemaQNameAttribute
@@ -162,7 +155,7 @@ type schemaAttributeSource struct {
 }
 
 type schemaComplexTypeSource struct {
-	Global   schemaGlobalSource
+	Name     lexicalAttribute
 	Mixed    optionalBool
 	Abstract optionalBool
 	Block    optionalDerivation
@@ -185,21 +178,13 @@ type schemaUnionDerivationSource struct {
 	MemberTypes schemaQNameListAttribute
 }
 
-// schemaParticleSource is shared by element/any and model-group particles. It
-// stores only particle vocabulary; declaration-specific fields stay in their
-// owning records.
-type schemaParticleSource struct {
-	// Occurs is the occurrence its start tag admitted; see
-	// occurrenceAdmission.
-	Occurs occurrence
-}
-
 // schemaModelSource is the typed source record for sequence, choice, and all
 // model groups. Ordered children belong to the canonical schema node.
 type schemaModelSource struct {
-	schemaParticleSource
-
-	Kind modelKind
+	// Occurs is the occurrence its start tag admitted; see
+	// occurrenceAdmission.
+	Occurs occurrence
+	Kind   modelKind
 }
 
 type schemaIdentitySource struct {
@@ -214,11 +199,11 @@ type schemaIdentityXPathSource struct {
 	XPath identityXPathSyntax
 }
 
-//nolint:govet // The embedded particle leads (embeddedstructfieldcheck); the record keeps its 48-byte size class.
 type schemaWildcardSource struct {
-	schemaParticleSource
-
-	Namespace       wildcardNamespaceSyntax
+	Namespace wildcardNamespaceSyntax
+	// Occurs is the occurrence its start tag admitted; see
+	// occurrenceAdmission.
+	Occurs          occurrence
 	ProcessContents ProcessContents
 }
 
@@ -226,13 +211,13 @@ type schemaWildcardSource struct {
 // its occurrence admission undecided until the group it names resolves.
 type schemaGroupSource struct {
 	Ref        schemaQNameAttribute
-	Global     schemaGlobalSource
+	Name       lexicalAttribute
 	Occurrence occurrenceAdmission
 }
 
 type schemaAttributeGroupSource struct {
-	Global schemaGlobalSource
-	Ref    schemaQNameAttribute
+	Name lexicalAttribute
+	Ref  schemaQNameAttribute
 }
 
 type schemaDocumentSource struct {
@@ -250,23 +235,16 @@ type schemaReferenceSource struct {
 }
 
 type schemaNotationSource struct {
-	Global schemaGlobalSource
+	Name   lexicalAttribute
 	Public lexicalAttribute
 	System lexicalAttribute
 }
 
-// schemaSemanticSource is the typed source view for one schema node. Its
-// closed kind owns the node's complete capability record when the node has a
-// compiler capability; syntax-only nodes may leave kind nil. Lexical schema
-// IDs belong to parse-local uniqueness records. An xml:base is retained by the
-// records that resolve references: the document's and a reference's.
-type schemaSemanticSource struct {
-	kind schemaSemanticKind
-}
-
-// schemaSemanticKind is a closed tagged source variant. A node with compiler
-// capability owns one record; particle-bearing variants embed the particle
-// record they need instead of being paired with a second source.
+// schemaSemanticKind is the typed source view of one schema node, a closed
+// variant: a node with a compiler capability owns the one record of that
+// capability, and a syntax-only node has none (nil). Lexical schema IDs belong
+// to parse-local uniqueness records. An xml:base is retained by the records
+// that resolve references: the document's and a reference's.
 //
 //nolint:iface // The unexported marker closes this source variant set.
 type schemaSemanticKind interface {
@@ -294,36 +272,38 @@ func (*schemaGroupSource) semanticKind()           {}
 
 // semanticSource returns the typed source of s. buildSemanticKind stores only
 // non-nil sources, so a source returned with true is never nil.
-func semanticSource[T schemaSemanticKind](s *schemaSemanticSource) (T, bool) {
-	source, ok := s.kind.(T)
+func semanticSource[T schemaSemanticKind](s schemaSemanticKind) (T, bool) {
+	source, ok := s.(T)
 	return source, ok
 }
 
 // requiredSemanticSource returns the typed source of n, whose element name fixed
 // its kind when the schema reader built it, or an internal invariant located at n.
 func requiredSemanticSource[T schemaSemanticKind](n *schemaNode) (T, error) {
-	source, ok := semanticSource[T](&n.semantic)
+	source, ok := semanticSource[T](n.semantic)
 	if !ok {
 		return source, withSchemaCompileLocation(n, xsderrors.InternalInvariant(n.local+" node has no typed source", nil))
 	}
 	return source, nil
 }
 
-func (s *schemaSemanticSource) particle() *schemaParticleSource {
-	switch v := s.kind.(type) {
+// particleOccurs returns the occurrence the start tag of a particle admitted, or
+// false when source is not the record of one.
+func particleOccurs(source schemaSemanticKind) (occurrence, bool) {
+	switch v := source.(type) {
 	case *schemaElementSource:
-		return &v.schemaParticleSource
+		return v.Occurs, true
 	case *schemaModelSource:
-		return &v.schemaParticleSource
+		return v.Occurs, true
 	case *schemaWildcardSource:
-		return &v.schemaParticleSource
+		return v.Occurs, true
 	default:
-		return nil
+		return occurrence{}, false
 	}
 }
 
 func schemaModelKind(n *schemaNode) (modelKind, bool) {
-	model, ok := semanticSource[*schemaModelSource](&n.semantic)
+	model, ok := semanticSource[*schemaModelSource](n.semantic)
 	if !ok {
 		return 0, false
 	}
@@ -341,12 +321,6 @@ func schemaSimpleTypeChildren(n *schemaNode) []*schemaNode {
 		}
 	}
 	return children
-}
-
-func schemaGlobalSourceFor(n *schemaSyntaxNode) schemaGlobalSource {
-	return schemaGlobalSource{
-		Name: schemaLexicalAttributeSyntax(n, vocab.XSDAttrName),
-	}
 }
 
 // admitSchemaQNameAttribute resolves attr, a QName-valued attribute of n, or
@@ -385,7 +359,7 @@ func admitSchemaQNameAttribute(n *schemaSyntaxNode, attr schemaAttribute, qnames
 // buildSemanticSource publishes the semantic source of n from its admitted
 // start tag and the QName attributes resolved while it was admitted.
 func (syntax *schemaSyntaxNode) buildSemanticSource(n *schemaNode, values *admittedValues) {
-	n.semantic = schemaSemanticSource{kind: buildSemanticKind(syntax, values)}
+	n.semantic = buildSemanticKind(syntax, values)
 }
 
 func setSemanticQNameAttribute(projection *admittedValues, local string, value schemaQNameAttribute) {
@@ -429,17 +403,14 @@ func buildSemanticKind(n *schemaSyntaxNode, values *admittedValues) schemaSemant
 		}
 	case vocab.XSDElemSimpleType:
 		return &schemaSimpleTypeSource{
-			Global: schemaGlobalSourceFor(n),
-			Final:  values.final,
+			Name:  schemaLexicalAttributeSyntax(n, vocab.XSDAttrName),
+			Final: values.final,
 		}
 	case vocab.XSDElemElement:
-		//nolint:modernize // Keep the embedded particle owner explicit at construction.
 		return &schemaElementSource{
-			schemaParticleSource: schemaParticleSource{
-				Occurs: values.occurs,
-			},
+			Occurs:            values.occurs,
 			Ref:               values.ref,
-			Global:            schemaGlobalSourceFor(n),
+			Name:              schemaLexicalAttributeSyntax(n, vocab.XSDAttrName),
 			Type:              values.typeName,
 			SubstitutionGroup: values.substitutionGroup,
 			Default:           schemaLexicalAttributeSyntax(n, vocab.XSDAttrDefault),
@@ -452,7 +423,7 @@ func buildSemanticKind(n *schemaSyntaxNode, values *admittedValues) schemaSemant
 		}
 	case vocab.XSDElemAttribute:
 		return &schemaAttributeSource{
-			Global:  schemaGlobalSourceFor(n),
+			Name:    schemaLexicalAttributeSyntax(n, vocab.XSDAttrName),
 			Ref:     values.ref,
 			Type:    values.typeName,
 			Default: schemaLexicalAttributeSyntax(n, vocab.XSDAttrDefault),
@@ -462,7 +433,7 @@ func buildSemanticKind(n *schemaSyntaxNode, values *admittedValues) schemaSemant
 		}
 	case vocab.XSDElemComplexType:
 		return &schemaComplexTypeSource{
-			Global:   schemaGlobalSourceFor(n),
+			Name:     schemaLexicalAttributeSyntax(n, vocab.XSDAttrName),
 			Mixed:    values.mixed,
 			Abstract: values.abstract,
 			Block:    values.block,
@@ -477,23 +448,20 @@ func buildSemanticKind(n *schemaSyntaxNode, values *admittedValues) schemaSemant
 	case vocab.XSDElemUnion:
 		return &schemaUnionDerivationSource{MemberTypes: values.memberTypes}
 	case vocab.XSDElemSequence:
-		return newSchemaModelSource(modelSequence, values.occurs)
+		return &schemaModelSource{Kind: modelSequence, Occurs: values.occurs}
 	case vocab.XSDElemChoice:
-		return newSchemaModelSource(modelChoice, values.occurs)
+		return &schemaModelSource{Kind: modelChoice, Occurs: values.occurs}
 	case vocab.XSDElemAll:
-		return newSchemaModelSource(modelAll, values.occurs)
+		return &schemaModelSource{Kind: modelAll, Occurs: values.occurs}
 	case vocab.XSDElemGroup:
 		return &schemaGroupSource{
 			Ref:        values.ref,
 			Occurrence: values.occurrence,
-			Global:     schemaGlobalSourceFor(n),
+			Name:       schemaLexicalAttributeSyntax(n, vocab.XSDAttrName),
 		}
 	case vocab.XSDElemAny, vocab.XSDElemAnyAttribute:
-		//nolint:modernize // Keep the embedded particle owner explicit at construction.
 		return &schemaWildcardSource{
-			schemaParticleSource: schemaParticleSource{
-				Occurs: values.occurs,
-			},
+			Occurs:          values.occurs,
 			Namespace:       values.wildcardNamespace,
 			ProcessContents: values.process,
 		}
@@ -505,25 +473,15 @@ func buildSemanticKind(n *schemaSyntaxNode, values *admittedValues) schemaSemant
 	case vocab.XSDElemSelector, vocab.XSDElemField:
 		return &schemaIdentityXPathSource{XPath: values.xpath}
 	case vocab.XSDElemAttributeGroup:
-		return &schemaAttributeGroupSource{Global: schemaGlobalSourceFor(n), Ref: values.ref}
+		return &schemaAttributeGroupSource{Name: schemaLexicalAttributeSyntax(n, vocab.XSDAttrName), Ref: values.ref}
 	case vocab.XSDElemNotation:
-		return &schemaNotationSource{Global: schemaGlobalSourceFor(n), Public: schemaLexicalAttributeSyntax(n, vocab.XSDAttrPublic), System: schemaLexicalAttributeSyntax(n, vocab.XSDAttrSystem)}
+		return &schemaNotationSource{Name: schemaLexicalAttributeSyntax(n, vocab.XSDAttrName), Public: schemaLexicalAttributeSyntax(n, vocab.XSDAttrPublic), System: schemaLexicalAttributeSyntax(n, vocab.XSDAttrSystem)}
 	default:
 		if _, ok := facetMaskForLocal(n.Name.Local); ok {
 			return &schemaFacetSource{Value: schemaLexicalAttributeSyntax(n, vocab.XSDAttrValue), Parsed: values.facet}
 		}
 	}
 	return nil
-}
-
-func newSchemaModelSource(kind modelKind, occurs occurrence) *schemaModelSource {
-	//nolint:modernize // Keep the embedded particle owner explicit at construction.
-	return &schemaModelSource{
-		schemaParticleSource: schemaParticleSource{
-			Occurs: occurs,
-		},
-		Kind: kind,
-	}
 }
 
 // isQNameAttribute reports whether the unqualified attribute named local holds

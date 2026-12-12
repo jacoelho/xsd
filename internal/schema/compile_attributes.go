@@ -485,7 +485,7 @@ func (c *compiler) localAttributeUseName(ctx *schemaSetDocument, n *schemaNode) 
 	if err != nil {
 		return QName{}, err
 	}
-	name := source.Global.Name.Value
+	name := source.Name.Value
 	ns := ""
 	if source.Form.or(ctx.doc.defaults.AttributeQualified) {
 		ns = ctx.effectiveTargetNS

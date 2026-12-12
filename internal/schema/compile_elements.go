@@ -146,7 +146,7 @@ func localElementName(ctx *schemaSetDocument, n *schemaNode) (ExpandedName, erro
 	if err != nil {
 		return ExpandedName{}, err
 	}
-	name := ExpandedName{Local: source.Global.Name.Value}
+	name := ExpandedName{Local: source.Name.Value}
 	if source.Form.or(ctx.doc.defaults.ElementQualified) {
 		name.Namespace = ctx.effectiveTargetNS
 	}

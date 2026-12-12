@@ -367,9 +367,9 @@ func TestSelectorAndFieldBindTheirNamesAtTheStartTagAndEachCompilerInternsThemIn
 		t.Fatalf("parseSchemaDocument() error = %v", err)
 	}
 	key := doc.root.children[0].children[0]
-	selector := testSemanticSource[*schemaIdentityXPathSource](t, &key.children[0].semantic)
-	code := testSemanticSource[*schemaIdentityXPathSource](t, &key.children[1].semantic)
-	wildcard := testSemanticSource[*schemaIdentityXPathSource](t, &key.children[2].semantic)
+	selector := testSemanticSource[*schemaIdentityXPathSource](t, key.children[0].semantic)
+	code := testSemanticSource[*schemaIdentityXPathSource](t, key.children[1].semantic)
+	wildcard := testSemanticSource[*schemaIdentityXPathSource](t, key.children[2].semantic)
 
 	for _, unrelated := range [][]string{nil, {"cell", "code", "row", "id", "urn:outer"}} {
 		names, err := newRuntimeNameTable()

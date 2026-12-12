@@ -141,7 +141,7 @@ func parseSchemaDocument(name, key string, input io.Reader, limits compileLimits
 }
 
 func parseDocumentDefaultsNode(root *schemaNode) (schemaDefaults, error) {
-	source, ok := root.semantic.kind.(*schemaDocumentSource)
+	source, ok := root.semantic.(*schemaDocumentSource)
 	if !ok || source == nil {
 		return schemaDefaults{}, withSchemaCompileLocation(root, xsderrors.InternalInvariant("schema defaults require a typed document source", nil))
 	}
