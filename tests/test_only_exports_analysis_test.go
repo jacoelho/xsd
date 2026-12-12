@@ -1069,7 +1069,7 @@ func (u *exportUses) useStructConversion(fset *token.FileSet, info *types.Info, 
 // structEncoders are the standard encoders that read and set the exported
 // fields of a struct by reflection, leave out a field tagged "-", and call a
 // type's own Marshal or Unmarshal method instead of reading its fields.
-var structEncoders = map[string]bool{"encoding/json": true, "encoding/xml": true}
+var structEncoders = map[string]bool{"encoding/json": true, "encoding/json/v2": true, "encoding/xml": true}
 
 // useEncodedStructs records the fields of every struct that a call hands to a
 // struct encoder. The encoder is the consumer, and it sees only exported
