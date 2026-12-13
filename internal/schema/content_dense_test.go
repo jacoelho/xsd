@@ -32,8 +32,8 @@ func TestDenseDFAAdmissionPolicy(t *testing.T) {
 			build := contentContractBuild(t, test.names)
 			reads := testCompiledModelReads(build.CompiledContent.Models)
 			row := &reads[0].Rows[0]
-			if (row.indexKind == publishedDFADense) != test.want {
-				t.Fatalf("dense admission = %v, want %v", row.indexKind == publishedDFADense, test.want)
+			if (row.indexKind() == publishedDFADense) != test.want {
+				t.Fatalf("dense admission = %v, want %v", row.indexKind() == publishedDFADense, test.want)
 			}
 			if test.want && (row.index.nameToEdge != nil) {
 				t.Fatal("dense row retained fallback index storage")
@@ -50,7 +50,7 @@ func TestDenseDFAUsesFullQNameAndBounds(t *testing.T) {
 	}
 	build := contentContractBuild(t, names)
 	reads := testCompiledModelReads(build.CompiledContent.Models)
-	if reads[0].Rows[0].indexKind != publishedDFADense {
+	if reads[0].Rows[0].indexKind() != publishedDFADense {
 		t.Fatal("wide high-ID row was not admitted")
 	}
 	rt := contentContractSchema(build, reads)
@@ -90,12 +90,11 @@ func TestDenseDFAUniqueCountedRowPreservesAdmission(t *testing.T) {
 	names := contentContractNames(16)
 	model := contentContractModel(names)
 	row := &model.Rows[0]
-	row.Accept, row.Counted, row.Min, row.Max = true, true, 1, 1
-	row.CountParticle = row.Edges[0].Particle
+	row.Accept, row.Counter, row.Min, row.Max = true, countParticle, 1, 1
 	row.Edges[0].To = 0
 	build := contentContractBuildFor(names, model)
 	reads := testCompiledModelReads(build.CompiledContent.Models)
-	if reads[0].Rows[0].indexKind != publishedDFADense {
+	if reads[0].Rows[0].indexKind() != publishedDFADense {
 		t.Fatal("unambiguous counted row was not admitted")
 	}
 	rt := contentContractSchema(build, reads)
@@ -126,22 +125,21 @@ func TestDenseDFAExcludesWildcardAndAmbiguousRows(t *testing.T) {
 			if ambiguous {
 				loop := row.Edges[0]
 				loop.To = 0
-				row.Counted, row.Min, row.Max = true, 2, 2
-				row.CountParticle = loop.Particle
+				row.Counter, row.Min, row.Max = countParticle, 2, 2
 				row.Edges = append([]compiledModelEdge{loop}, row.Edges...)
 			} else {
 				row.Edges = append(row.Edges, compiledModelEdge{Particle: wildcardParticle(0, occurrence{Min: 1, Max: 1}), To: 1})
 			}
 			build := contentContractBuildFor(names, model)
 			reads := testCompiledModelReads(build.CompiledContent.Models)
-			if reads[0].Rows[0].indexKind == publishedDFADense {
+			if reads[0].Rows[0].indexKind() == publishedDFADense {
 				t.Fatal("excluded row admitted a dense index")
 			}
 			read := &reads[0].Rows[0]
-			if ambiguous && (read.indexKind != publishedDFALinear || read.index.nameToEdge != nil || read.index.data != nil) {
+			if ambiguous && read.index != nil {
 				t.Fatal("ambiguous row did not retain the canonical linear representation")
 			}
-			if !ambiguous && read.indexKind != publishedDFAMap {
+			if !ambiguous && read.indexKind() != publishedDFAMap {
 				t.Fatal("wildcard row lost the canonical map representation")
 			}
 			if !ambiguous {
@@ -191,7 +189,7 @@ func TestDenseDFAEffectiveSubstitutionReturnsActualMember(t *testing.T) {
 				Models:  testIndexedModels(build, contentContractModel(contentContractNames(16))),
 			}
 			reads := testCompiledModelReads(build.CompiledContent.Models)
-			if reads[0].Rows[0].indexKind != publishedDFADense {
+			if reads[0].Rows[0].indexKind() != publishedDFADense {
 				t.Fatal("wide contiguous substitution row was not admitted")
 			}
 			rt := contentContractSchema(build, reads)
@@ -223,7 +221,7 @@ func TestPublishedWidthSixteenContentDispatchIsDense(t *testing.T) {
 	var scratch ContentScratch
 	for i := range 16 {
 		row := &published.program.CompiledModels[st.model].Rows[st.state]
-		if row.indexKind != publishedDFADense || len(row.Edges) != 16 || row.index.nameToEdge != nil {
+		if row.indexKind() != publishedDFADense || len(row.Edges) != 16 || row.index.nameToEdge != nil {
 			t.Fatalf("public width16 state %d did not use dense named dispatch", st.state)
 		}
 		name, known := published.ResolveName("", "n"+strconv.Itoa(i)).LookupQName()
@@ -302,14 +300,14 @@ func TestDenseDFAVisitAndArrayAdmissionBounds(t *testing.T) {
 				t.Fatal(err)
 			}
 			row := &reads[0].Rows[0]
-			if (row.indexKind == publishedDFADense) != test.want || budget.work != test.remaining {
-				t.Fatalf("admission = %v, remaining work %d; want %v/%d", row.indexKind == publishedDFADense, budget.work, test.want, test.remaining)
+			if (row.indexKind() == publishedDFADense) != test.want || budget.work != test.remaining {
+				t.Fatalf("admission = %v, remaining work %d; want %v/%d", row.indexKind() == publishedDFADense, budget.work, test.want, test.remaining)
 			}
 			if test.want {
 				if budget.bytes != test.bytes-72 || row.index.nameToEdge != nil {
 					t.Fatal("dense admission did not own only its admitted array")
 				}
-			} else if budget.bytes != test.bytes || row.indexKind != publishedDFAMap {
+			} else if budget.bytes != test.bytes || row.indexKind() != publishedDFAMap {
 				t.Fatal("failed admission changed complete fallback storage")
 			}
 		})
@@ -325,7 +323,7 @@ func TestDenseDFAExhaustionStopsRemainingConversion(t *testing.T) {
 	if err := addDenseDFAIndexes(reads, &budget); err != nil {
 		t.Fatal(err)
 	}
-	if reads[0].Rows[0].indexKind != publishedDFAMap || reads[1].Rows[0].indexKind != publishedDFAMap || budget.work != 798 || budget.bytes != 72 {
+	if reads[0].Rows[0].indexKind() != publishedDFAMap || reads[1].Rows[0].indexKind() != publishedDFAMap || budget.work != 798 || budget.bytes != 72 {
 		t.Fatalf("exhaustion did not stop after two visits and 200 scan units: %+v", budget)
 	}
 }
@@ -347,7 +345,7 @@ func TestDenseDFAAggregateAdmissionIsStable(t *testing.T) {
 			if err := addDenseDFAIndexes(reads, &budget); err != nil {
 				t.Fatal(err)
 			}
-			if reads[0].Rows[0].indexKind != publishedDFADense || reads[1].Rows[0].indexKind != publishedDFAMap {
+			if reads[0].Rows[0].indexKind() != publishedDFADense || reads[1].Rows[0].indexKind() != publishedDFAMap {
 				t.Fatal("aggregate budget did not retain the first dense row and remaining map")
 			}
 		})
@@ -370,7 +368,7 @@ func TestDenseDFAWideMapScanIsOrderIndependent(t *testing.T) {
 		if err := addDenseDFAIndexes(reads, &budget); err != nil {
 			t.Fatal(err)
 		}
-		if reads[0].Rows[0].indexKind != publishedDFAMap || reads[1].Rows[0].indexKind != publishedDFADense || budget.work != 0 || budget.bytes != 0 {
+		if reads[0].Rows[0].indexKind() != publishedDFAMap || reads[1].Rows[0].indexKind() != publishedDFADense || budget.work != 0 || budget.bytes != 0 {
 			t.Fatalf("map traversal changed full scan/visit accounting: %+v", budget)
 		}
 	}
@@ -387,7 +385,7 @@ func TestDenseDFAIndexPositionOutsideRowRejectsConversion(t *testing.T) {
 	budget := defaultDenseIndexBudget()
 	err := addDenseDFAIndexes(reads, &budget)
 	expectDiagnostic(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
-	if reads[0].Rows[0].indexKind != publishedDFAMap || reads[1].Rows[0].indexKind != publishedDFAMap {
+	if reads[0].Rows[0].indexKind() != publishedDFAMap || reads[1].Rows[0].indexKind() != publishedDFAMap {
 		t.Fatal("rejected conversion changed a row representation")
 	}
 }
@@ -408,10 +406,10 @@ func TestDenseDFAConversionOwnsOneRepresentation(t *testing.T) {
 				t.Fatal(err)
 			}
 			row := &reads[0].Rows[0]
-			if mixed && row.indexKind != publishedDFAMap {
+			if mixed && row.indexKind() != publishedDFAMap {
 				t.Fatal("mixed names lost map fallback")
 			}
-			if !mixed && (row.indexKind != publishedDFADense || row.index.nameToEdge != nil) {
+			if !mixed && (row.indexKind() != publishedDFADense || row.index.nameToEdge != nil) {
 				t.Fatal("dense conversion retained a competing map")
 			}
 			rt := contentContractSchema(build, reads)
@@ -448,7 +446,7 @@ func TestIdentityXPathNamesDoNotChangeWhichContentModelRowsAreDense(t *testing.T
 		count := 0
 		for _, model := range rt.program.CompiledModels {
 			for _, row := range model.Rows {
-				if row.indexKind == publishedDFADense {
+				if row.indexKind() == publishedDFADense {
 					count++
 				}
 			}
@@ -494,7 +492,7 @@ func TestIdentityConstraintNamesDoNotChangeWhichContentModelRowsAreDense(t *test
 		count := 0
 		for _, model := range rt.program.CompiledModels {
 			for _, row := range model.Rows {
-				if row.indexKind == publishedDFADense {
+				if row.indexKind() == publishedDFADense {
 					count++
 				}
 			}

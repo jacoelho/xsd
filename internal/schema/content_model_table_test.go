@@ -17,7 +17,7 @@ func TestCompleteContentModelKinds(t *testing.T) {
 	}{
 		{name: "empty", model: compiledModel{Kind: compiledModelEmpty}, want: true},
 		{name: "any", model: compiledModel{Kind: compiledModelAny}, want: true},
-		{name: "all", model: compiledModel{Kind: compiledModelAll, Empty: true}, want: true},
+		{name: "all", model: compiledModel{Kind: compiledModelAll}, want: true},
 		{name: "DFA", model: compiledModel{Kind: compiledModelDFA, Rows: []compiledModelRow{{Accept: true}}}, want: true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -36,10 +36,9 @@ func TestCompiledCountingException(t *testing.T) {
 
 	p := elementParticle(1, occurrence{Min: 1, Max: 1})
 	row := compiledModelRow{
-		Counted:       true,
-		CountParticle: p,
-		Min:           2,
-		Max:           2,
+		Counter: countParticle,
+		Min:     2,
+		Max:     2,
 	}
 	loop := compiledModelEdge{Particle: p, To: 0}
 	exit := compiledModelEdge{Particle: p, To: 1}
@@ -84,7 +83,7 @@ func TestIndexCompiledModelRows(t *testing.T) {
 	if err := newBuildNumberedDFARowIndexAnalysis(rt.build(), unlimitedContentModelWork, testDependencyWork()).indexModel(&model, nil); err != nil {
 		t.Fatalf("IndexCompiledModelRows() error = %v", err)
 	}
-	if model.Rows[0].indexKind != publishedDFAMap {
+	if model.Rows[0].indexKind() != publishedDFAMap {
 		t.Fatal("wide row was not indexed")
 	}
 	if got, ok := model.Rows[0].index.nameToEdge[headName]; !ok || got != 0 {
@@ -96,7 +95,7 @@ func TestIndexCompiledModelRows(t *testing.T) {
 	if got := model.Rows[0].index.data; len(got) != 1 || got[0] != 1 {
 		t.Fatalf("wildcard index = %v, want [1]", got)
 	}
-	if model.Rows[1].indexKind != publishedDFALinear {
+	if model.Rows[1].indexKind() != publishedDFALinear {
 		t.Fatal("narrow row was indexed")
 	}
 }
@@ -137,7 +136,7 @@ func TestIndexCompiledModelsRowsBoundsSubstitutionExpansion(t *testing.T) {
 	if !errors.Is(err, budgetExceeded) {
 		t.Fatalf("IndexCompiledModelsRows() error = %v, want budget error", err)
 	}
-	if model.Rows[0].indexKind != publishedDFALinear {
+	if model.Rows[0].indexKind() != publishedDFALinear {
 		t.Fatal("budget failure published a partial row index")
 	}
 }
@@ -165,7 +164,7 @@ func TestIndexCompiledModelRowsKeepsLinearScanForDuplicateNames(t *testing.T) {
 	if err := newBuildNumberedDFARowIndexAnalysis((dfaRowIndexFixture{elementNames: elementNames}).build(), unlimitedContentModelWork, testDependencyWork()).indexModel(&model, nil); err != nil {
 		t.Fatalf("IndexCompiledModelRows() error = %v", err)
 	}
-	if model.Rows[0].indexKind != publishedDFALinear {
+	if model.Rows[0].indexKind() != publishedDFALinear {
 		t.Fatal("ambiguous row was indexed")
 	}
 }

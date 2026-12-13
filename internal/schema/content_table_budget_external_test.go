@@ -42,7 +42,7 @@ func TestCompiledContentTablesChargeEveryRowEdgeAndIndexEntry(t *testing.T) {
 			name:           "repeated against single choice",
 			larger:         `<xs:choice maxOccurs="unbounded">` + elements(8, "") + `</xs:choice>`,
 			base:           `<xs:choice>` + elements(8, "") + `</xs:choice>`,
-			wantDifference: (2 + 16 + 16) - (9 + 8 + 8),
+			wantDifference: (1 + 8 + 8) - (2 + 8 + 8),
 		},
 		{
 			name:           "all group against sequence",

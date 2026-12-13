@@ -58,8 +58,7 @@ func TestNextContentExhaustedNamedCandidateContinuesToWildcard(t *testing.T) {
 			names := contentContractNames(named)
 			model := contentContractModel(names)
 			row := &model.Rows[0]
-			row.Counted, row.Min, row.Max = true, 1, 1
-			row.CountParticle = row.Edges[0].Particle
+			row.Counter, row.Min, row.Max = countParticle, 1, 1
 			row.Edges[0].To = 0
 			row.Edges = append(row.Edges, compiledModelEdge{Particle: wildcardParticle(0, occurrence{Min: 1, Max: 1}), To: 1})
 			build := contentContractBuildFor(names, model)
@@ -82,8 +81,7 @@ func TestNextContentDuplicateNameKeepsCountedLoopAndExit(t *testing.T) {
 			names := contentContractNames(width - 1)
 			model := contentContractModel(names)
 			row := &model.Rows[0]
-			row.Counted, row.Min, row.Max = true, 2, 2
-			row.CountParticle = row.Edges[0].Particle
+			row.Counter, row.Min, row.Max = countParticle, 2, 2
 			loop := row.Edges[0]
 			loop.To = 0
 			row.Edges = append([]compiledModelEdge{loop}, row.Edges...)
@@ -185,14 +183,30 @@ func TestNextContentWarmNamedDispatchAllocatesNothing(t *testing.T) {
 	}
 }
 
+func TestCompiledContentTermStorageCeiling(t *testing.T) {
+	t.Parallel()
+	if size := unsafe.Sizeof(compiledModelEdgeRead{}); size > 12 {
+		t.Errorf("published edge occupies %d bytes, ceiling 12", size)
+	}
+	if size := unsafe.Sizeof(compiledAllTermRead{}); size > 8 {
+		t.Errorf("published all-group term occupies %d bytes, ceiling 8", size)
+	}
+}
+
+func TestTransitionGroupStorageCeiling(t *testing.T) {
+	if size := unsafe.Sizeof(dfaTransitionSet{}); size > 40 {
+		t.Fatalf("transition group occupies %d bytes, want at most 40", size)
+	}
+}
+
 func TestCompiledModelRowReadStorageCeiling(t *testing.T) {
 	t.Parallel()
 	var ceiling uintptr
 	switch {
 	case runtime.GOARCH == "arm64":
-		ceiling = 80
+		ceiling = 48
 	case runtime.GOARCH == "386" && runtime.Compiler == "gc":
-		ceiling = 52
+		ceiling = 28
 	default:
 		t.Skip("row storage ceiling is specified for arm64 and gc/386")
 	}

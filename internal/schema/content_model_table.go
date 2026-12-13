@@ -22,20 +22,18 @@ type compiledModel struct {
 	Rows []compiledModelRow
 	// Run, when set, is the edge array every row's Edges is a window of; edge
 	// k targets row k+1. Only a direct sequence has one.
-	Run      []compiledModelEdge
-	All      []compiledAllTerm
-	Start    uint32
-	AllWords uint32
-	Kind     compiledModelKind
-	Empty    bool
+	Run         []compiledModelEdge
+	All         []contentParticle
+	Kind        compiledModelKind
+	AllOptional bool
 }
 
 // compiledContent holds one record for each content model that
 // complexTypeReachableModels returns, and no other. A root model validation
-// can enter (entersContent) holds its published form over the published
+// can enter holds its published form over the published
 // element IDs of Elements, which publication takes as it is; any other root
-// holds the kind and the scalars of its form, and any other model its kind
-// alone.
+// keeps its kind and whether it dropped tables. Nested models keep only
+// their kind.
 type compiledContent struct {
 	// Elements is the element numbering the published tables were built
 	// over, or nil for the identity, which publication checks against
@@ -52,15 +50,24 @@ type compiledContent struct {
 	Runs [][]compiledModelEdgeRead
 }
 
-// compiledModelRow stores a compiled DFA state.
+// A particle counter counts visits to its row. A group counter counts
+// departures from row zero, the only row where a complete iteration may
+// begin or end. Other rows of the group preserve it.
+type rowCounter uint8
+
+const (
+	noCounter rowCounter = iota
+	countParticle
+	countGroup
+)
+
 type compiledModelRow struct {
-	Edges         []compiledModelEdge
-	CountParticle contentParticle
-	Min           uint32
-	Max           uint32
-	Accept        bool
-	Counted       bool
-	Unbounded     bool
+	Edges     []compiledModelEdge
+	Min       uint32
+	Max       uint32
+	Accept    bool
+	Counter   rowCounter
+	Unbounded bool
 }
 
 // compiledModelEdge stores one transition in a compiled DFA row.
@@ -70,9 +77,3 @@ type compiledModelEdge struct {
 }
 
 func (e compiledModelEdge) particle() contentParticle { return e.Particle }
-
-// compiledAllTerm stores one xs:all term in compiled form.
-type compiledAllTerm struct {
-	Particle contentParticle
-	Required bool
-}

@@ -98,7 +98,7 @@ func TestPublishedElementIDsNameTheDeclarationsTheBuildNamed(t *testing.T) {
 	counted := false
 	for _, root := range enteredContentForTest(t, build).Models {
 		for _, row := range build.CompiledContent.Models[root].Rows {
-			counted = counted || row.Counted
+			counted = counted || row.Counter != noCounter
 		}
 	}
 	if !counted {
@@ -263,7 +263,7 @@ func TestPublicationRejectsContentTablesBuiltOverAnotherNumbering(t *testing.T) 
 
 func appendContentElementNames(names []ExpandedName, model *compiledModelRead, name func(ElementID) ExpandedName) []ExpandedName {
 	add := func(p compiledParticleRead) {
-		if p.Kind == particleElement {
+		if p.Element != noPublishedElement {
 			names = append(names, name(ElementID(p.Element)))
 		}
 	}
@@ -271,12 +271,9 @@ func appendContentElementNames(names []ExpandedName, model *compiledModelRead, n
 		for _, edge := range row.Edges {
 			add(edge.Particle)
 		}
-		if row.Counted {
-			add(row.CountParticle)
-		}
 	}
 	for _, term := range model.All {
-		add(term.Particle)
+		names = append(names, name(ElementID(term.Element)))
 	}
 	return names
 }
@@ -323,7 +320,7 @@ func TestPublicationRejectsElementHoldersWithoutPublishedIDs(t *testing.T) {
 			t.Helper()
 			for _, root := range enteredContentForTest(t, build).Models {
 				if all := build.CompiledContent.Models[root].All; len(all) != 0 {
-					all[0].Particle.Element = publishedElementID(build.CompiledContent.Elements.count) // #nosec G115 -- count is an element-declaration count.
+					all[0].Element = publishedElementID(build.CompiledContent.Elements.count) // #nosec G115 -- count is an element-declaration count.
 					return
 				}
 			}

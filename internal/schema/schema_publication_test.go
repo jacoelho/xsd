@@ -301,3 +301,53 @@ func TestComplexTypeReadDerivesValidationViews(t *testing.T) {
 		}
 	}
 }
+
+func TestPublicationRejectsInvalidContentAddresses(t *testing.T) {
+	t.Parallel()
+	const doc = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:complexType name="T"><xs:choice><xs:any namespace="##other"/><xs:element name="x"/></xs:choice></xs:complexType></xs:schema>`
+	for name, corrupt := range map[string]func(*compiledModelRead){
+		"missing entry row": func(m *compiledModelRead) { m.Rows = nil },
+		"unknown model":     func(m *compiledModelRead) { m.Kind = 255 },
+		"missing wildcard":  func(m *compiledModelRead) { m.Rows[0].Edges[0].Particle.Wildcard = NoWildcard },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			build := compiledTestBuild(t, doc)
+			for i := range build.CompiledContent.Models {
+				if model := &build.CompiledContent.Models[i]; model.Kind == compiledModelDFA {
+					corrupt(model)
+					_, err := publishSchema(build, unlimitedContentModelWork)
+					expectDiagnostic(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
+					return
+				}
+			}
+			t.Fatal("no compiled choice")
+		})
+	}
+}
+
+func TestProjectionRejectsUnrelatedRunEdges(t *testing.T) {
+	one := occurrence{Min: 1, Max: 1}
+	model := compiledModel{Kind: compiledModelDFA,
+		Run:  []compiledModelEdge{{Particle: elementParticle(0, one), To: 1}},
+		Rows: []compiledModelRow{{Edges: []compiledModelEdge{{Particle: elementParticle(1, one), To: 1}}}, {Accept: true}},
+	}
+	_, run, err := newCompiledModelRead(model, unlimitedContentModelWork, identityElements(2))
+	if err == nil {
+		t.Fatalf("projected detached row onto run %v", run)
+	}
+	expectDiagnostic(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
+}
+
+func TestPublicationRejectsRedirectedRunEdge(t *testing.T) {
+	build := compiledTestBuild(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r"><xs:complexType><xs:sequence><xs:element name="a" maxOccurs="2"/><xs:element name="b"/></xs:sequence></xs:complexType></xs:element></xs:schema>`)
+	for _, run := range build.CompiledContent.Runs {
+		if len(run) == 2 {
+			run[1].To = 1
+			_, err := publishSchema(build, unlimitedContentModelWork)
+			expectDiagnostic(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
+			return
+		}
+	}
+	t.Fatal("missing two-edge run")
+}

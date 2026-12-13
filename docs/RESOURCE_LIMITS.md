@@ -31,7 +31,7 @@ func compileWithLimits(schema []byte) (*xsd.Engine, error) {
 | `MaxSchemaSources` | `1024` | Max explicit source descriptors, and, separately, max distinct schema documents loaded (explicit and resolver-loaded together). An unavailable include/import target loads nothing and is not counted; the document that exceeds the count is opened and closed without being read. |
 | `MaxSchemaTotalBytes` | `256 MiB` | Max aggregate bytes of schema sources presented to compilation. Each document is charged when first loaded. A file source is read once. Each distinct `xsd.Bytes` result is charged once regardless of presentation order or resolver context. Copies of one result share its charge, but each separate `xsd.Bytes` call is charged, so a resolver that calls it for every reference pays for every call. An opener source is reopened and charged on every reach. |
 | `MaxSchemaReferences` | `16_384` | Max include/import references processed across the schema set. It also scales the reference text budget described below. |
-| `MaxSchemaDependencySteps` | `1_000_000` | Max aggregate schema-graph expansion, target-context propagation, and component-dependency resolution work. Each particle appended to a content model, each attribute use and wildcard namespace admitted to a compiled set, each model record, each row, edge, `xs:all` term and name-index entry of a compiled content-model table, and each namespace that an attribute-wildcard intersection, union or restriction check looks up or merges costs one step; a compiled content model's record costs two. Comparing the fixed values of two attribute uses, where a restriction restates a use of its base or a use references a fixed declaration, costs one step for each 4 KiB of the shorter value's identity text, the measure of `MaxIdentityTupleBytes`, so a value under 4 KiB costs nothing; a use that restates the declaration its base references compares that value with itself and costs nothing whatever its length. Each time the compiler looks a namespace name up, to intern the name of a declaration, of a reference, of an identity XPath name test, of a wildcard namespace or of a namespace that a default, fixed or enumeration value names, or to check that the namespace of a reference is imported, costs one step for each 4 KiB of the namespace name, so a name under 4 KiB costs nothing: 20,000 references into a namespace with a 1 MiB name exceed the default. The walk that detaches the components no instance element reaches costs nothing: it reads each content model, attribute-use set and simple type at most once, and compilation already charged their particles under `MaxContentModelAnalysisSteps`, their uses under this limit and their base, list item and union members, so a group or attribute group that many types share is read once. The compiled tables are bounded per step below. A derived type's content model holds its base particle as one particle rather than a copy of the base particles. A derived type that declares no attribute, attribute group or attribute wildcard takes its base's attribute-use set and is charged nothing for it; a restriction of a base type with an attribute wildcard is the exception, because it does not inherit the wildcard. Any other derived type holds its own copy of the set and is charged for every use it inherits: a base type with 300 attributes extended by 4,000 types that each declare one attribute needs about 1.2 million steps and exceeds the default, and 4,000 extensions that declare none compile. An inherited use shares the value constraint of the use it copies, and nothing reads the text of a default or fixed value again for the copy, so the step is the whole cost of an inherited use whatever the length of its value or of its namespace name. An extension whose effective content is not empty (Structures §3.4.2) compiles its own content model under `MaxContentModelAnalysisSteps`, so a base type with 300 optional elements extended by 2,000 types that each add one element exceeds that limit instead, as do 2,000 that each add an empty `xs:choice`. An extension whose effective content is empty, such as one with no model group or an empty `xs:sequence` and not effectively mixed, reuses its base's content model, and 2,000 of them compile at the defaults. A union whose member type is a restriction of a union, with no facet on the way, takes the members of that union and costs one step for each restriction between the two. |
+| `MaxSchemaDependencySteps` | `1_000_000` | Max aggregate schema-graph expansion, target-context propagation, and component-dependency resolution work. Each particle appended to a content model, each attribute use and wildcard namespace admitted to a compiled set, each model record, each row, edge, `xs:all` term and name-index entry of a compiled content-model table, and each namespace that an attribute-wildcard intersection, union or restriction check looks up or merges costs one step; a compiled content model's record costs two. Comparing the fixed values of two attribute uses, where a restriction restates a use of its base or a use references a fixed declaration, costs one step for each 4 KiB of the shorter value's identity text, the measure of `MaxIdentityTupleBytes`, so a value under 4 KiB costs nothing; a use that restates the declaration its base references compares that value with itself and costs nothing whatever its length. Each time the compiler looks a namespace name up, to intern the name of a declaration, of a reference, of an identity XPath name test, of a wildcard namespace or of a namespace that a default, fixed or enumeration value names, or to check that the namespace of a reference is imported, costs one step for each 4 KiB of the namespace name, so a name under 4 KiB costs nothing: 20,000 references into a namespace with a 1 MiB name exceed the default. The walk that detaches the components no instance element reaches costs nothing: it reads each content model, attribute-use set and simple type at most once, and compilation already charged their particles under `MaxContentModelAnalysisSteps`, their uses under this limit and their base, list item and union members, so a group or attribute group that many types share is read once. The compiled tables are bounded per step below. A derived type's content model holds its base particle as one particle rather than a copy of the base particles. A derived type that declares no attribute, attribute group or attribute wildcard takes its base's attribute-use set and is charged nothing for it; a restriction of a base type with an attribute wildcard is the exception, because it does not inherit the wildcard. Any other derived type holds its own copy of the set and is charged for every use it inherits: a base type with 300 attributes extended by 4,000 types that each declare one attribute needs about 1.2 million steps and exceeds the default, and 4,000 extensions that declare none compile. An inherited use shares the value constraint of the use it copies, and nothing reads the text of a default or fixed value again for the copy, so the step is the whole cost of an inherited use whatever the length of its value or of its namespace name. An extension with nonempty effective content (Structures §3.4.2) compiles its own model. Analysis spends `MaxContentModelAnalysisSteps` and retained rows, edges and indexes spend `MaxSchemaDependencySteps`. For a base type with 300 optional elements of distinct names, 2,000 extensions that each add one new element exceed the default `MaxSchemaDependencySteps`. The same limit applies when each adds an empty `xs:choice`. An extension whose effective content is empty, such as one with no model group or an empty `xs:sequence` and not effectively mixed, reuses its base's content model, and 2,000 of them compile at the defaults. A union whose member type is a restriction of a union, with no facet on the way, takes the members of that union and costs one step for each restriction between the two. |
 | `MaxSchemaTargetContexts` | `4_096` | Max distinct source/effective-target-namespace contexts, including primary and chameleon-derived contexts. |
 | `MaxSchemaInstantiatedNodes` | `1_000_000` | Max aggregate schema node occurrences across effective target contexts. Every anonymous type definition is at least one node occurrence, so this limit also bounds the number of anonymous types. |
 | `MaxSchemaNames` | `0` | Max interned schema names, including built-ins and each distinct namespace name of the QName and NOTATION values among the default, fixed and enumeration values. An anonymous type interns no name and is not counted. `0` means no explicit limit. The built-in components intern `56` names, so a positive value below `56` is rejected as `schema.option`. |
@@ -227,9 +227,10 @@ charges at least three steps per configuration before allocating it. A new
 counter vector of width w costs at least w + 3 steps before it is interned and
 holds its values, a copy of them as a map key and a map entry, at most about
 17 bytes per step, as the Go doc of `dfaCounterVectors` derives. Each state
-also holds a map entry and a slot of the state list, and a model's rows, and
-the edges of a table compiled directly, which holds at most one edge per
-state, grow with its states, which `MaxContentModelStates` caps.
+also holds a map entry and a slot of the state list. The state limit bounds
+the rows of a direct table. Its edges are bounded by the particles visited
+during admission and by the remaining schema dependency budget. Each
+alternative of a repeated choice can add an edge to the same row.
 
 All of these figures count live heap: the allocator's rounded size of every
 object construction still references, including the spare capacity of its
@@ -267,14 +268,15 @@ window holds a name twice has no index and dispatches by linear scan. Rows
 outside a run own their edges and name indexes. An index is built before compilation knows that it
 can be installed, so an index that is not installed is transient and never
 charged. A compiled model's own record costs two steps, because publication
-holds a second copy. On 64-bit platforms a row is 80 bytes, an edge and an
-`xs:all` term 16 bytes, and a model record 72 bytes, held twice for its two
-steps. A name-index entry is a map entry of at most 34.3 bytes, measured over
-indexes of 8 to 20,000 entries with the map's growth and overhead, or a 4-byte
-position in a slice. A model's rows are one allocation, its edges another and
-its terms a third, and the Go allocator rounds each up by at most about 1.25
-(32,848 bytes round to 40,960), so the row bounds every unit: the tables take
-at most 80 × 1.25 = 100 bytes per step, under 96 MiB when they exhaust the
+holds a second copy. On 64-bit platforms a row is 48 bytes, an edge
+12 bytes, an `xs:all` term 8 bytes, and a model record 64 bytes. A
+name-index entry is a map entry of at most 34.3 bytes, measured over
+indexes of 8 to 20,000 entries, or a 4-byte position in a slice. An index
+descriptor takes 48 allocated bytes and serves at least eight charged
+edges, either one row's or the shared run's. This adds at most six bytes
+per edge. Linear rows have no descriptor. After allowing for allocator
+rounding of the backing arrays by a factor of about 1.25, the model
+record bounds the table cost at about 80 bytes per step, under 77 MiB at the
 default budget of 1,000,000 steps. Steps the schema spends on other records
 lower the figure. An attribute use is such a record. On 64-bit platforms each
 use of a compiled set holds a 24-byte record in a slice that the allocator
@@ -289,16 +291,20 @@ nodes bound those records and steps do not. A set's own 72-byte record and
 the first eight slots of its index belong to the complex type that holds the
 set. `TestInheritedAttributeUseRetention` in `internal/schema` holds 1,000
 restrictions of a base type with 449 attributes to the figure; they retain 55
-to 65 bytes for each inherited use. A schema whose content models all share one group of 16,000
-required wildcards, each of its own namespace, compiles at the defaults with
-29 complex types and retains about 44 MiB, about 46 bytes per step; 30 types
-exceed the limit. 800 complex types that each hold a sequence of 40 optional
-elements need about 167,000 steps and retain about 2.9 MiB, and the 93
-document schemas of UBL 2.4 compiled together need a
-`MaxSchemaDependencySteps` of about 54,000 and retain about 2.4 MiB. A choice of
-120 elements with `maxOccurs="16000"`, whose rows carry counters, compiled
-with both step limits raised, retains about 60 MiB at its least limit of about
-7.7 million steps, about 8 bytes per step. Direct compilation decides that it
+to 65 bytes for each inherited use.
+
+`BenchmarkCompileRetainedContentModels/reachable_20000` in `internal/schema`
+measures the whole compiled schema after garbage collection. With 20,000
+global elements each declaring a sequence of one optional child, the schema
+retains about 8.8 MiB on darwin/arm64 (Go 1.27.4).
+
+A repeated choice whose branches each consume
+at most one element compiles directly to one row, with one edge per
+consuming alternative. Its occurrence bounds change only the counter limits.
+A choice of 120 distinct elements with `maxOccurs="16000"` needs 120 edges
+and a single dispatch index. For a repeated sequence of required unit
+particles the number of rows is the number of positions in the body.
+Only the entry row counts repeats. Direct compilation decides that it
 applies before it builds a row, so a sequence or choice that automaton
 construction compiles is charged for the automaton's table alone. While a
 model compiles, the heap also holds that model's construction state, which
@@ -312,35 +318,32 @@ reads the head's effective members from the substitution table, one
 blocked members. The dense dispatch indexes that publication adds to rows of
 at least 16 edges that own their index have their own fixed 4 MiB cap.
 
-The peak heap measured for whole content models, below, includes keys, counter
-vectors, follow sets and scratch, and reaches about 4 bytes per step at most. In the
-optional-particle sequences, the last four rows, each position is followed by
-every later one:
+The following models reach the default `MaxContentModelAnalysisSteps`
+limit. Approximate heap peaks include keys, counter vectors, follow sets and
+scratch, sampled every millisecond on darwin/arm64. Raising the limit permits
+more work and memory.
 
-| Content model at the default limits | Peak heap | Total allocated |
+| Content model | Peak heap | Total allocated |
 | --- | ---: | ---: |
-| A choice of 256 elements doubled by 10 to 12 nested group references, a sequence of two references each | about 4 MiB | about 11 MiB |
-| A choice of 2,048 elements with `maxOccurs="unbounded"` | about 2 MiB | about 4 MiB |
-| A choice of 120 elements with `maxOccurs="16000"` | about 65 MiB | about 66 MiB |
-| A sequence of 1,060 optional elements with `maxOccurs="2"` | about 15 MiB | about 17 MiB |
-| A sequence of 2,400 optional elements, compiled directly to a table | about 4 MiB | about 5 MiB |
-| A sequence of one required and 1,720 optional elements with `maxOccurs="unbounded"` | about 29 MiB | about 31 MiB |
-| A sequence of one required element and 1,900 optional wildcards, each of its own namespace, with `maxOccurs="unbounded"` | about 26 MiB | about 28 MiB |
+| Choice of 256 elements doubled by 10 to 12 nested group references | 5 MiB | 9.7 MiB |
+| 1,060 optional elements in a sequence with `maxOccurs="2"` | 15 MiB | 16.3 MiB |
+| One required and 1,720 optional elements in an unbounded sequence | 28 MiB | 29.8 MiB |
+| One required element and 1,900 optional wildcards with distinct namespaces in an unbounded sequence | 34 MiB | 35.5 MiB |
 
-Each shape stops with `schema.limit` at its content model. Raising
-`MaxContentModelAnalysisSteps` raises the bound with it.
+A direct sequence of 2,800 optional elements with distinct names compiles
+at the defaults with about 3 MiB of peak heap and 4.1 MiB allocated. The
+compiler proves the names disjoint and charges each edge of the shared run
+once during row construction. Overlapping names, substitution groups and
+wildcards can still require pairwise checks.
 
-A row of the automaton built for a sequence or choice holds one edge for each
-position its state can take next, 88 bytes on 64-bit platforms. The first edge
-that reaches a follow set admits the set as a state and is charged the whole
-set; a later edge to the same set is charged the set up to 32 steps. The rows
-of a sequence of optional particles, whose every position is followed by every
-later one, therefore cost steps in proportion to their edges, 2.75 bytes of
-row per step for an edge charged 32, and the sequence's least limit grows with
-the square of its width. The widest sequence of one required and optional elements with
-`maxOccurs="unbounded"` that compiles at the defaults has 800 optional
-elements and 900 stop; it takes about 56 MiB of peak heap and 57 MiB in all,
-about 3.5 bytes per step.
+Source rows of the general automaton share one array of position and
+prefix references, 16 bytes per entry on 64-bit platforms, allocated after state admission. The first edge
+that reaches a follow set pays for the whole set. Later references pay for
+up to 32 steps each. In a sequence of optional particles each position is
+followed by every later one, so the least limit grows quadratically with
+width. For an unbounded sequence of one required and 800 optional elements,
+compilation succeeds with a sampled peak of 22–26 MiB and 33.4 MiB allocated
+in total. At 900 optional elements it stops at the default limit.
 
 A compiled schema also retains a fixed record for each published component
 and the text of its names and value constraints. `MaxSchemaInstantiatedNodes`

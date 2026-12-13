@@ -19,25 +19,6 @@ func checkElementDeclarationsConsistent(rt *schemaBuild, model contentModelNode)
 	return err
 }
 
-func TestCompileContentModelsBuildsWideDFA(t *testing.T) {
-	t.Parallel()
-
-	rt := compiledModelRuntimeFixture(t, modelChoice)
-	work := newWorkBudget(contentModelWorkBudget, 1_000_000)
-	analysis := newContentModelAnalysis(rt.build(), work.spend)
-	cc := newContentModelCompiler(rt.build(), 32, &work, testDependencyWork(), analysis)
-	model, err := cc.compileReachedModel(0)
-	if err != nil {
-		t.Fatalf("compileReachedModel() error = %v", err)
-	}
-	if model.Kind != compiledModelDFA {
-		t.Fatalf("compiled model kind = %d, want DFA", model.Kind)
-	}
-	if len(model.Rows) == 0 {
-		t.Fatal("wide DFA has no rows")
-	}
-}
-
 func TestCompileContentModelExecutesNestedGroupsAsTheirFlatForm(t *testing.T) {
 	t.Parallel()
 
@@ -439,40 +420,18 @@ func TestValidateContentRestrictionMissingModelIsInternalInvariant(t *testing.T)
 	}
 }
 
-func TestDeterministicRowRejectsTransitionGroupAboveStateLimit(t *testing.T) {
-	work := newWorkBudget(contentModelWorkBudget, 1_000_000)
-	b := &dfaBuilder{
-		c:     &contentModelCompiler{work: &work, retained: testDependencyWork()},
-		limit: 1,
-		rows: []dfaSourceRow{{
-			Edges: []dfaSourceEdge{
-				{Particle: contentParticle{Kind: particleElement, Element: 1}, To: 0},
-				{Particle: contentParticle{Kind: particleElement, Element: 1}, To: 1},
-			},
-		}},
-	}
-	_, err := mustDeterministicModelCompilation(t, b).deterministicRow([]dfaConfig{{}})
-	expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
-}
-
-func TestDeterministicRowDeduplicatesTransitionGroupBeforeLimit(t *testing.T) {
-	work := newWorkBudget(contentModelWorkBudget, 1_000_000)
-	b := &dfaBuilder{
-		c:     &contentModelCompiler{work: &work, retained: testDependencyWork()},
-		limit: 1,
-		rows: []dfaSourceRow{{
-			Edges: []dfaSourceEdge{
-				{Particle: contentParticle{Kind: particleElement, Element: 1}, To: 0},
-				{Particle: contentParticle{Kind: particleElement, Element: 1}, To: 0},
-			},
-		}},
-	}
-	row, err := mustDeterministicModelCompilation(t, b).deterministicRow([]dfaConfig{{}})
-	if err != nil {
-		t.Fatalf("deterministicRow() error = %v", err)
-	}
-	if len(row.Edges) != 1 {
-		t.Fatalf("row edges = %d, want the one transition of the duplicated edge", len(row.Edges))
+func TestDeterministicTransitionLimitAppliesToDistinctConfigurations(t *testing.T) {
+	for _, second := range []uint32{0, 1} {
+		work := newWorkBudget(contentModelWorkBudget, 1_000_000)
+		b := &dfaBuilder{c: &contentModelCompiler{work: &work, retained: testDependencyWork()}, positions: []contentParticle{elementParticle(1, occurrence{Min: 1, Max: 1})}, limit: 1}
+		group := dfaTransitionSet{Configs: []dfaConfig{{State: 0}, {State: second}}}
+		var row compiledModelRow
+		err := mustDeterministicModelCompilation(t, b).appendTransition(&row, &group)
+		if second != 0 {
+			expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
+		} else if err != nil || len(row.Edges) != 1 {
+			t.Fatalf("duplicate configurations produced %d edges, %v; want one edge", len(row.Edges), err)
+		}
 	}
 }
 
@@ -481,16 +440,12 @@ func TestDeterministicRowChargesRejectedGuards(t *testing.T) {
 
 	work := newWorkBudget(contentModelWorkBudget, 2)
 	b := &dfaBuilder{
-		c: &contentModelCompiler{work: &work, retained: testDependencyWork()},
-		rows: []dfaSourceRow{{
-			Edges: []dfaSourceEdge{{
-				Particle: elementParticle(1, occurrence{Min: 1, Max: 1}),
-				Guards: []compiledGuard{
-					{Slot: 0, N: 1, Kind: compiledGuardLoopMax},
-					{Slot: 1, N: 1, Kind: compiledGuardLoopMax},
-				},
-			}},
-		}},
+		c:    &contentModelCompiler{work: &work, retained: testDependencyWork()},
+		rows: []dfaSourceRow{{{Pos: 0}}},
+		follow: followTable{prefixes: []followPrefix{{guards: []compiledGuard{
+			{Slot: 0, N: 1, Kind: compiledGuardLoopMax},
+			{Slot: 1, N: 1, Kind: compiledGuardLoopMax},
+		}}}},
 	}
 	_, err := mustDeterministicModelCompilation(t, b).deterministicRow([]dfaConfig{{}})
 	expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
@@ -553,7 +508,7 @@ func TestFollowStateChargesEachEntryWithItsGuardsAndActions(t *testing.T) {
 			t.Fatal(err)
 		}
 		work := newWorkBudget(contentModelWorkBudget, tc.budget)
-		b := &dfaBuilder{c: &contentModelCompiler{work: &work, retained: testDependencyWork()}, follow: follow, states: make(map[string]uint32), limit: 1}
+		b := &dfaBuilder{c: &contentModelCompiler{work: &work, retained: testDependencyWork()}, follow: follow, states: newDFAStates(), limit: 1}
 		err = b.admitFollowState(0)
 		if tc.fits {
 			if err != nil {
@@ -573,7 +528,7 @@ func TestSourceRowsAreNotBuiltWhenAStateIsRefusedDuringAdmission(t *testing.T) {
 	b := &dfaBuilder{
 		c:         &contentModelCompiler{work: &work, retained: testDependencyWork()},
 		follow:    followTableOf(map[int][]int{0: {1}, 1: {2}, 2: {0}}),
-		states:    make(map[string]uint32),
+		states:    newDFAStates(),
 		positions: []contentParticle{elementParticle(1, one), elementParticle(2, one), elementParticle(3, one)},
 		limit:     2,
 	}

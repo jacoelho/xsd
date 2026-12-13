@@ -33,7 +33,7 @@ func TestElementFrameUsesEffectiveTypeAndDeclarationConstraint(t *testing.T) {
 		},
 		CompiledModels: testCompiledModelReads([]compiledModelRead{
 			{},
-			{Start: 7, AllWords: 2},
+			{Kind: compiledModelEmpty},
 		}),
 		Elements: newElementReadTable([]elementDecl{
 			{Type: simpleRef(stringID)},
@@ -49,8 +49,8 @@ func TestElementFrameUsesEffectiveTypeAndDeclarationConstraint(t *testing.T) {
 		t.Fatalf("TextContent = %+v, want simple content and fixed constraint", read.TextContent)
 	}
 	state := read.Content
-	if state.model != modelID || state.state != 7 || read.AllWords != 2 {
-		t.Fatalf("Content = %+v, want model %d start 7 all-bit length 2", read.Content, modelID)
+	if state.model != modelID || !rt.CompleteContent(state) || read.AllWords != 0 {
+		t.Fatalf("Content = %+v, want empty model %d with no all-group storage", read.Content, modelID)
 	}
 
 	// The declaration's type is deliberately simple while the effective type

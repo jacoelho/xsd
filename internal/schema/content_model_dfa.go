@@ -94,19 +94,13 @@ func (v *dfaCounterVectors) compareConfigs(a, b dfaConfig) int {
 	return slices.Compare(v.vector(a.Counters), v.vector(b.Counters))
 }
 
-type dfaDeterministicRow struct {
-	Edges  []compiledModelEdge
-	Accept bool
-}
-
 // dfaTransitionSet is one transition of the row being built: the
-// configurations its source edges reach, and the particle and source position
+// configurations its source edges reach and the source position
 // of the first edge that joined it.
 type dfaTransitionSet struct {
-	Configs  []dfaConfig
-	Particle contentParticle
-	Pos      int
-	Key      dfaTransitionKey
+	Configs []dfaConfig
+	Pos     int
+	Key     dfaTransitionKey
 }
 
 // dfaTransitionKey identifies the transition a source edge joins: its kind
@@ -127,36 +121,30 @@ func (b *dfaBuilder) compileDeterministicModel(start uint32) (compiledModel, err
 	if err != nil {
 		return compiledModel{}, err
 	}
-	startID, err := compilation.start(start)
-	if err != nil {
+	if err := compilation.start(start); err != nil {
 		return compiledModel{}, err
 	}
 	if err := compilation.compileRows(); err != nil {
 		return compiledModel{}, err
 	}
-	rows := compilation.table()
+	rows := compilation.rows
 	if err := b.c.checkCompiledRowsUPA(rows); err != nil {
 		return compiledModel{}, err
 	}
 	if b.emptyChoices {
-		rows, startID = withoutEmptyChoiceEdges(rows, startID)
+		rows = withoutEmptyChoiceEdges(rows)
 	}
-	return compiledModel{
-		Kind:  compiledModelDFA,
-		Rows:  rows,
-		Start: startID,
-		Empty: rows[startID].Accept,
-	}, nil
+	return compiledModel{Kind: compiledModelDFA, Rows: rows}, nil
 }
 
 // withoutEmptyChoiceEdges removes, in place, the edges of the positions of
 // choices without branches, which no item takes, and the rows only those
-// edges reach, renumbering the rest in order, and returns the start's new
-// number. The removed rows and edges stay charged to the retained budget:
+// edges reach, renumbering the rest in order. Row zero stays first.
+// The removed rows and edges stay charged to the retained budget:
 // determinization built them and the Unique Particle Attribution checks read
 // them.
-func withoutEmptyChoiceEdges(rows []compiledModelRow, start uint32) ([]compiledModelRow, uint32) {
-	reached := rowsReachedByItems(rows, start)
+func withoutEmptyChoiceEdges(rows []compiledModelRow) []compiledModelRow {
+	reached := rowsReachedByItems(rows)
 	number := make([]uint32, len(rows))
 	var next uint32
 	for state := range rows {
@@ -179,15 +167,15 @@ func withoutEmptyChoiceEdges(rows []compiledModelRow, start uint32) ([]compiledM
 		kept = append(kept, row)
 	}
 	clear(rows[len(kept):])
-	return kept, number[start]
+	return kept
 }
 
 // rowsReachedByItems reports which rows edges other than those of choices
-// without branches reach from start.
-func rowsReachedByItems(rows []compiledModelRow, start uint32) []bool {
+// without branches reach from row zero.
+func rowsReachedByItems(rows []compiledModelRow) []bool {
 	reached := make([]bool, len(rows))
-	reached[start] = true
-	queue := []uint32{start}
+	reached[0] = true
+	queue := []uint32{0}
 	for len(queue) != 0 {
 		state := queue[0]
 		queue = queue[1:]
@@ -202,6 +190,35 @@ func rowsReachedByItems(rows []compiledModelRow, start uint32) []bool {
 }
 
 // deterministicModelCompilation determinizes one counted source automaton.
+// Each construction phase interns its own state encoding. The index of
+// a key in discovery order is its state ID. Existing states remain usable
+// after the last permitted state has been admitted.
+type dfaStates struct {
+	ids  map[string]uint32
+	keys []string
+}
+
+func newDFAStates() dfaStates {
+	return dfaStates{ids: make(map[string]uint32)}
+}
+
+func (s *dfaStates) intern(encoded []byte, limit int) (uint32, error) {
+	if id, ok := s.ids[string(encoded)]; ok {
+		return id, nil
+	}
+	if len(s.keys) >= limit {
+		return 0, errContentModelStateLimit
+	}
+	id, err := checkedUint32Index(len(s.keys), "content model DFA state limit exceeded")
+	if err != nil {
+		return 0, err
+	}
+	key := string(encoded)
+	s.ids[key] = id
+	s.keys = appendDoubling(s.keys, key)
+	return id, nil
+}
+
 // A deterministic state is identified by its key, the encoding of its sorted
 // and deduplicated configurations; keys[id] is the only stored form of state
 // id's configurations. States are discovered in ID order and their rows are
@@ -209,11 +226,10 @@ func rowsReachedByItems(rows []compiledModelRow, start uint32) []bool {
 // construction reuses the scratch fields across rows.
 type deterministicModelCompilation struct {
 	builder    *dfaBuilder
-	states     map[string]uint32
+	states     dfaStates
 	groupIndex map[dfaTransitionKey]int
 	caps       []uint32
-	keys       []string
-	rows       []dfaDeterministicRow
+	rows       []compiledModelRow
 	configs    []dfaConfig
 	groups     []dfaTransitionSet
 	counters   []uint32
@@ -228,7 +244,7 @@ func newDeterministicModelCompilation(b *dfaBuilder, caps []uint32) (*determinis
 	}
 	return &deterministicModelCompilation{
 		builder:    b,
-		states:     make(map[string]uint32),
+		states:     newDFAStates(),
 		groupIndex: make(map[dfaTransitionKey]int),
 		caps:       caps,
 		vectors:    vectors,
@@ -236,18 +252,16 @@ func newDeterministicModelCompilation(b *dfaBuilder, caps []uint32) (*determinis
 	}, nil
 }
 
-func (c *deterministicModelCompilation) start(start uint32) (uint32, error) {
+// The first state interned is the entry row of every published DFA.
+func (c *deterministicModelCompilation) start(start uint32) error {
 	if err := c.builder.c.work.spend(int(c.builder.counters)); err != nil {
-		return 0, err
+		return err
 	}
-	return c.stateID([]dfaConfig{{State: start, Counters: dfaZeroCounters}})
-}
-
-func (c *deterministicModelCompilation) stateID(configs []dfaConfig) (uint32, error) {
-	if err := c.builder.spendDFAConfigs(len(configs)); err != nil {
-		return 0, err
+	if err := c.builder.spendDFAConfigs(1); err != nil {
+		return err
 	}
-	return c.stateIDNormalized(c.normalize(configs))
+	_, err := c.stateIDNormalized([]dfaConfig{{State: start, Counters: dfaZeroCounters}})
+	return err
 }
 
 func (c *deterministicModelCompilation) stateIDNormalized(configs []dfaConfig) (uint32, error) {
@@ -259,20 +273,7 @@ func (c *deterministicModelCompilation) stateIDNormalized(configs []dfaConfig) (
 		c.key = binary.LittleEndian.AppendUint32(c.key, config.State)
 		c.key = binary.LittleEndian.AppendUint32(c.key, uint32(config.Counters))
 	}
-	if id, ok := c.states[string(c.key)]; ok {
-		return id, nil
-	}
-	if len(c.states) >= c.builder.limit {
-		return 0, errContentModelStateLimit
-	}
-	id, err := checkedUint32Index(len(c.states), "content model DFA state limit exceeded")
-	if err != nil {
-		return 0, err
-	}
-	key := string(c.key)
-	c.states[key] = id
-	c.keys = appendDoubling(c.keys, key)
-	return id, nil
+	return c.states.intern(c.key, c.builder.limit)
 }
 
 func (c *deterministicModelCompilation) normalize(configs []dfaConfig) []dfaConfig {
@@ -281,8 +282,8 @@ func (c *deterministicModelCompilation) normalize(configs []dfaConfig) []dfaConf
 }
 
 func (c *deterministicModelCompilation) compileRows() error {
-	for len(c.rows) < len(c.keys) {
-		configs := c.decodeState(c.keys[len(c.rows)])
+	for len(c.rows) < len(c.states.keys) {
+		configs := c.decodeState(c.states.keys[len(c.rows)])
 		if err := c.builder.c.work.spend(len(configs) + 1); err != nil {
 			return err
 		}
@@ -293,50 +294,34 @@ func (c *deterministicModelCompilation) compileRows() error {
 		if err != nil {
 			return err
 		}
-		c.appendRow(row)
+		c.rows = appendDoubling(c.rows, row)
 	}
 	return nil
 }
 
 func (c *deterministicModelCompilation) decodeState(key string) []dfaConfig {
 	c.configs = c.configs[:0]
-	for i := 0; i+dfaConfigKeyBytes <= len(key); i += dfaConfigKeyBytes {
+	data := []byte(key)
+	for len(data) > 0 {
 		c.configs = append(c.configs, dfaConfig{
-			State:    decodeUint32LE(key[i:]),
-			Counters: dfaCounterVectorID(decodeUint32LE(key[i+4:])),
+			State:    binary.LittleEndian.Uint32(data),
+			Counters: dfaCounterVectorID(binary.LittleEndian.Uint32(data[4:])),
 		})
+		data = data[dfaConfigKeyBytes:]
 	}
 	return c.configs
 }
 
-func decodeUint32LE(s string) uint32 {
-	return uint32(s[0]) | uint32(s[1])<<8 | uint32(s[2])<<16 | uint32(s[3])<<24
-}
-
-// appendRow keeps only the two fields a deterministic row sets, half of
-// compiledModelRow on a 64-bit build, until the table's length is known.
-func (c *deterministicModelCompilation) appendRow(row compiledModelRow) {
-	c.rows = appendDoubling(c.rows, dfaDeterministicRow{Edges: row.Edges, Accept: row.Accept})
-}
-
-// appendDoubling appends e and doubles the capacity when it is full.
-// Automaton construction appends one element at a time to slices whose final
-// length it cannot know in advance. Over a slice's life, append's growth for
-// large slices allocates about five times the final length; doubling
-// allocates about twice.
+// Preserve the geometric capacity sequence even when the allocator rounds
+// the backing array up. Growing from the rounded capacity can force a
+// final oversized allocation just before the state limit.
 func appendDoubling[S ~[]E, E any](s S, e E) S {
 	if len(s) == cap(s) {
-		s = slices.Grow(s, max(len(s), 4))
+		grown := make(S, len(s), max(4, 2*len(s)))
+		copy(grown, s)
+		s = grown
 	}
 	return append(s, e)
-}
-
-func (c *deterministicModelCompilation) table() []compiledModelRow {
-	rows := make([]compiledModelRow, len(c.rows))
-	for i, row := range c.rows {
-		rows[i] = compiledModelRow{Edges: row.Edges, Accept: row.Accept}
-	}
-	return rows
 }
 
 // deterministicRow builds the row of one state. Its edges are the dominant heap
@@ -366,8 +351,6 @@ func (c *deterministicModelCompilation) table() []compiledModelRow {
 // MaxContentModelStates bounds them.
 func (c *deterministicModelCompilation) deterministicRow(configs []dfaConfig) (compiledModelRow, error) {
 	var row compiledModelRow
-	c.groups = c.groups[:0]
-	clear(c.groupIndex)
 	for _, config := range configs {
 		if err := c.collectConfig(&row, config); err != nil {
 			return compiledModelRow{}, err
@@ -390,6 +373,7 @@ func (c *deterministicModelCompilation) deterministicRow(configs []dfaConfig) (c
 			return compiledModelRow{}, err
 		}
 	}
+	c.groups = c.groups[:0]
 	return row, nil
 }
 
@@ -399,14 +383,15 @@ func (c *deterministicModelCompilation) collectConfig(row *compiledModelRow, con
 		return xsderrors.InternalInvariant("content model DFA state out of range", nil)
 	}
 	source := b.rows[config.State]
-	if err := b.c.work.spend(len(source.Accept) + len(source.Edges)); err != nil {
+	if err := b.c.work.spend(len(source)); err != nil {
 		return err
 	}
 	counters := c.vectors.vector(config.Counters)
-	if err := b.collectDeterministicAccept(row, source.Accept, counters, c.caps); err != nil {
+	accepts, edges := source.split()
+	if err := b.collectDeterministicAccept(row, accepts, counters, c.caps); err != nil {
 		return err
 	}
-	for _, edge := range source.Edges {
+	for _, edge := range edges {
 		if err := c.collectEdge(edge, counters); err != nil {
 			return err
 		}
@@ -414,12 +399,13 @@ func (c *deterministicModelCompilation) collectConfig(row *compiledModelRow, con
 	return nil
 }
 
-func (b *dfaBuilder) collectDeterministicAccept(row *compiledModelRow, accepts []dfaAccept, counters, caps []uint32) error {
+func (b *dfaBuilder) collectDeterministicAccept(row *compiledModelRow, accepts []dfaStateEntry, counters, caps []uint32) error {
 	for _, accept := range accepts {
-		if err := b.c.work.spend(len(accept.Guards)); err != nil {
+		guards := b.follow.prefixes[accept.Prefix].guards
+		if err := b.c.work.spend(len(guards)); err != nil {
 			return err
 		}
-		ok, err := dfaGuardsOK(counters, caps, accept.Guards)
+		ok, err := dfaGuardsOK(counters, caps, guards)
 		if err != nil {
 			return err
 		}
@@ -431,32 +417,37 @@ func (b *dfaBuilder) collectDeterministicAccept(row *compiledModelRow, accepts [
 	return nil
 }
 
-func (c *deterministicModelCompilation) collectEdge(edge dfaSourceEdge, counters []uint32) error {
+func (c *deterministicModelCompilation) collectEdge(edge dfaStateEntry, counters []uint32) error {
+	prefix := c.builder.follow.prefixes[edge.Prefix]
 	work := c.builder.c.work
-	if err := work.spend(len(edge.Guards)); err != nil {
+	if err := work.spend(len(prefix.guards)); err != nil {
 		return err
 	}
-	ok, err := dfaGuardsOK(counters, c.caps, edge.Guards)
+	ok, err := dfaGuardsOK(counters, c.caps, prefix.guards)
 	if err != nil || !ok {
 		return err
 	}
-	if err = work.spend(len(counters) + len(edge.Actions) + 1); err != nil {
+	if err = work.spend(len(counters) + len(prefix.actions) + 1); err != nil {
 		return err
 	}
-	next, err := c.applyActions(counters, edge.Actions)
+	next, err := c.applyActions(counters, prefix.actions)
 	if err != nil {
 		return err
 	}
-	group, err := c.group(edge)
+	group, err := c.group(edge.Pos)
 	if err != nil {
 		return err
 	}
 	if group.Pos != edge.Pos {
-		if err := c.checkSharedTermUPA(group.Particle, edge.Particle); err != nil {
+		if err := c.checkSharedTermUPA(c.builder.positions[group.Pos], c.builder.particle(edge)); err != nil {
 			return err
 		}
 	}
-	group.Configs = append(group.Configs, dfaConfig{State: edge.To, Counters: next})
+	to, ok := c.builder.follow.state(edge.Pos)
+	if !ok {
+		return xsderrors.InternalInvariant("content model DFA position has no follow state", nil)
+	}
+	group.Configs = append(group.Configs, dfaConfig{State: to, Counters: next})
 	return nil
 }
 
@@ -487,23 +478,27 @@ func (c *deterministicModelCompilation) checkSharedTermUPA(a, b contentParticle)
 	return c.builder.c.upaError(particles)
 }
 
-// group returns the transition that edge joins in the row being built. The
-// first edge to reach a transition gives its particle and position.
-func (c *deterministicModelCompilation) group(edge dfaSourceEdge) (*dfaTransitionSet, error) {
-	key, err := dfaTransitionKeyOf(edge.Particle, edge.Pos)
+func (c *deterministicModelCompilation) group(pos int) (*dfaTransitionSet, error) {
+	particle := c.builder.positions[pos]
+	key, err := dfaTransitionKeyOf(particle, pos)
 	if err != nil {
 		return nil, err
 	}
-	if i, ok := c.groupIndex[key]; ok {
+	// groupIndex is a sparse set over the model's terms. A slot from an
+	// earlier row is live only if the current row has filled it with key.
+	// Clearing the whole index would charge narrow rows for earlier wide ones.
+	if i, ok := c.groupIndex[key]; ok && i < len(c.groups) && c.groups[i].Key == key {
 		return &c.groups[i], nil
 	}
 	i := len(c.groups)
 	c.groupIndex[key] = i
+	group := dfaTransitionSet{Pos: pos, Key: key}
 	if i < cap(c.groups) {
 		c.groups = c.groups[:i+1]
-		c.groups[i] = dfaTransitionSet{Configs: c.groups[i].Configs[:0], Particle: edge.Particle, Pos: edge.Pos, Key: key}
+		group.Configs = c.groups[i].Configs[:0]
+		c.groups[i] = group
 	} else {
-		c.groups = append(c.groups, dfaTransitionSet{Particle: edge.Particle, Pos: edge.Pos, Key: key})
+		c.groups = append(c.groups, group)
 	}
 	return &c.groups[i], nil
 }
@@ -517,7 +512,7 @@ func (c *deterministicModelCompilation) appendTransition(row *compiledModelRow, 
 	if err != nil {
 		return err
 	}
-	row.Edges = append(row.Edges, compiledModelEdge{Particle: group.Particle, To: to})
+	row.Edges = append(row.Edges, compiledModelEdge{Particle: c.builder.positions[group.Pos], To: to})
 	return nil
 }
 
@@ -535,19 +530,12 @@ func (b *dfaBuilder) counterCaps() ([]uint32, error) {
 }
 
 func (b *dfaBuilder) addRowCounterCaps(caps []uint32, row dfaSourceRow) error {
-	for _, edge := range row.Edges {
-		if err := b.c.work.spend(len(edge.Guards) + 1); err != nil {
+	for _, e := range row {
+		guards := b.follow.prefixes[e.Prefix].guards
+		if err := b.c.work.spend(len(guards) + 1); err != nil {
 			return err
 		}
-		if err := addCounterCaps(caps, edge.Guards); err != nil {
-			return err
-		}
-	}
-	for _, accept := range row.Accept {
-		if err := b.c.work.spend(len(accept.Guards) + 1); err != nil {
-			return err
-		}
-		if err := addCounterCaps(caps, accept.Guards); err != nil {
+		if err := addCounterCaps(caps, guards); err != nil {
 			return err
 		}
 	}
@@ -637,10 +625,6 @@ func compareDFATransitionKey(a, b dfaTransitionKey) int {
 	return cmp.Compare(a.ID, b.ID)
 }
 
-func countingException(a, b dfaSourceEdge) bool {
-	return complementaryCountingGuards(a.Guards, b.Guards) || complementaryCountingGuards(b.Guards, a.Guards)
-}
-
 func complementaryCountingGuards(loopEdge, exitEdge []compiledGuard) bool {
 	for _, loop := range loopEdge {
 		if loop.Kind != compiledGuardLoopMax {
@@ -655,56 +639,11 @@ func complementaryCountingGuards(loopEdge, exitEdge []compiledGuard) bool {
 	return false
 }
 
-func appendGuards(a, b []compiledGuard) []compiledGuard {
-	out := slices.Clone(a)
-	out = append(out, b...)
-	slices.SortFunc(out, compareCompiledGuard)
-	return slices.Compact(out)
-}
-
-func appendActions(a, b []compiledAction) []compiledAction {
-	out := slices.Clone(a)
-	out = append(out, b...)
-	return out
-}
-
-func resetActions(counters []uint32) []compiledAction {
-	var out []compiledAction
-	for _, slot := range counters {
-		out = append(out, compiledAction{Slot: slot, Kind: compiledActionReset})
-	}
-	return out
-}
-
-// normalizeDFAEntries sorts and deduplicates entries in place; callers pass
-// a slice they own.
-func normalizeDFAEntries(entries []dfaEntry) []dfaEntry {
-	slices.SortFunc(entries, compareDFAEntry)
-	return slices.CompactFunc(entries, func(a, b dfaEntry) bool {
-		return compareDFAEntry(a, b) == 0
-	})
-}
-
-func compareDFAEntry(a, b dfaEntry) int {
-	if n := cmp.Compare(a.Pos, b.Pos); n != 0 {
-		return n
-	}
-	if n := compareCompiledGuards(a.Guards, b.Guards); n != 0 {
-		return n
-	}
-	return compareCompiledActions(a.Actions, b.Actions)
-}
-
 func compareCompiledGuards(a, b []compiledGuard) int {
 	if n := cmp.Compare(len(a), len(b)); n != 0 {
 		return n
 	}
-	for i := range a {
-		if n := compareCompiledGuard(a[i], b[i]); n != 0 {
-			return n
-		}
-	}
-	return 0
+	return slices.CompareFunc(a, b, compareCompiledGuard)
 }
 
 func compareCompiledGuard(a, b compiledGuard) int {
@@ -721,15 +660,12 @@ func compareCompiledActions(a, b []compiledAction) int {
 	if n := cmp.Compare(len(a), len(b)); n != 0 {
 		return n
 	}
-	for i := range a {
-		if n := cmp.Compare(a[i].Slot, b[i].Slot); n != 0 {
+	return slices.CompareFunc(a, b, func(x, y compiledAction) int {
+		if n := cmp.Compare(x.Slot, y.Slot); n != 0 {
 			return n
 		}
-		if n := cmp.Compare(a[i].Kind, b[i].Kind); n != 0 {
-			return n
-		}
-	}
-	return 0
+		return cmp.Compare(x.Kind, y.Kind)
+	})
 }
 
 // appendDFAStateKey's keys are equal exactly when the normalized entry sets
@@ -743,37 +679,16 @@ func appendDFAStateKey(b []byte, entries []dfaStateEntry) []byte {
 }
 
 func decodeDFAStateKey(entries []dfaStateEntry, key string) []dfaStateEntry {
-	for key != "" {
-		pos, n := varintString(key)
-		key = key[n:]
-		prefix, n := uvarintString(key)
-		key = key[n:]
+	data := []byte(key)
+	for len(data) > 0 {
+		pos, n := binary.Varint(data)
+		data = data[n:]
+		prefix, n := binary.Uvarint(data)
+		data = data[n:]
 		entries = append(entries, dfaStateEntry{
 			Pos:    int(pos),
 			Prefix: uint32(prefix), //nolint:gosec // The key encodes a uint32 prefix.
 		})
 	}
 	return entries
-}
-
-// uvarintString panics unless s starts with a complete
-// binary.AppendUvarint encoding.
-func uvarintString(s string) (uint64, int) {
-	var x uint64
-	for i := 0; ; i++ {
-		c := s[i]
-		x |= uint64(c&0x7f) << (7 * i)
-		if c < 0x80 {
-			return x, i + 1
-		}
-	}
-}
-
-func varintString(s string) (int64, int) {
-	ux, n := uvarintString(s)
-	x := int64(ux >> 1)
-	if ux&1 != 0 {
-		x = ^x
-	}
-	return x, n
 }

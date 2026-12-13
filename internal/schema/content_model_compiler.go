@@ -16,7 +16,7 @@ var errContentModelStateLimit = xsderrors.New(xsderrors.CodeSchemaLimit, "conten
 // one per row, edge and xs:all term. The rows of a direct sequence share one
 // run of edges, so each of its edges counts once. A root model's rows and edges
 // are its published ones, and the rows and edges that withoutEmptyChoiceEdges
-// and directSequenceCompilation.reachable remove stay charged, so the charge
+// and directSequence remove stay charged, so the charge
 // also bounds the tables publication keeps. A nested model that
 // compileContentModels compiles on its own keeps no table but is charged for
 // its rows and edges all the same: its Unique Particle Attribution check and
@@ -99,7 +99,7 @@ func (u *contentModelUPACheck) checkModel(id contentModelID, typ complexTypeLabe
 // directly, reading nested groups as declared. It leaves to the row checks of
 // the table compileContentModel builds a model that reaches a repeated choice
 // with a non-unit particle (modelNeedsRuntimeSplitSeen): the rows of a direct
-// table (directSequenceCompilation.checkRowsUPA for a sequence,
+// table (checkSequenceRowsUPA for a sequence,
 // checkCompiledRowsUPA for a choice), or the source rows (checkUPA),
 // determinized rows (checkCompiledRowsUPA) and the edges that join one
 // transition during determinization (checkSharedTermUPA) of an automaton. Those row checks run
@@ -186,12 +186,17 @@ func choiceNeedsRuntimeSplit(model contentModelNode, occurs occurrence) bool {
 
 func (c *contentModelCompiler) checkDirectUPA(model contentModelNode) error {
 	switch model.Kind {
-	case modelChoice, modelAll:
-		return c.checkPairwiseUPA(model.Particles)
-	case modelSequence:
-		return c.checkSequenceUPA(model)
 	case modelEmpty:
 		return nil
+	case modelChoice, modelAll, modelSequence:
+		needsCheck, err := particlesNeedUPACheck(c, model.Particles, func(p contentParticle) contentParticle { return p })
+		if err != nil || !needsCheck {
+			return err
+		}
+		if model.Kind == modelSequence {
+			return c.checkSequenceUPA(model)
+		}
+		return c.checkPairwiseUPA(model.Particles)
 	default:
 		return xsderrors.InternalInvariant("content model has unknown kind", nil)
 	}
@@ -266,21 +271,21 @@ func (c *contentModelCompiler) compileContentModel(id contentModelID) (compiledM
 		return compiledModel{}, err
 	}
 	if c.laxAnyContent(model) {
-		return compiledModel{Kind: compiledModelAny, Empty: true}, nil
+		return compiledModel{Kind: compiledModelAny}, nil
 	}
 	switch model.Kind {
 	case modelEmpty:
-		return compiledModel{Kind: compiledModelEmpty, Empty: true}, nil
+		return compiledModel{Kind: compiledModelEmpty}, nil
 	case modelAll:
 		return c.compileAllModel(model)
 	case modelSequence, modelChoice:
-		if m, ok, err := c.compileDirectModel(model); ok || err != nil {
+		if m, ok, err := c.compileDirectModel(c.directRoot(model)); ok || err != nil {
 			return m, err
 		}
 		b := &dfaBuilder{
 			c:      c,
 			follow: newFollowTable(),
-			states: make(map[string]uint32),
+			states: newDFAStates(),
 			limit:  c.maxContentModelStates,
 		}
 		return b.compile(id, model)
@@ -475,429 +480,290 @@ func (c *contentModelCompiler) executionSingleton(p contentParticle) (contentPar
 	return child, true, nil
 }
 
-// compileDirectModel compiles a 1..1 sequence or choice whose execution
-// particles are all elements, wildcards and choices without branches to a table
-// without automaton construction. It walks the particles to decide that before
-// it builds or charges a row, so a model that automaton construction compiles
-// instead keeps no direct rows and spends no MaxSchemaDependencySteps on them.
-// The build walks the particles again under a budget of exactly the steps the
-// first walk spent, which the second walk, the same traversal, cannot exceed,
-// and builds no more rows than admission counted.
-func (c *contentModelCompiler) compileDirectModel(model contentModelNode) (compiledModel, bool, error) {
-	if !model.Occurs.IsExactlyOne() || (model.Kind != modelSequence && model.Kind != modelChoice) {
-		return compiledModel{}, false, nil
+// directRoot exposes a non-unit group behind a singleton wrapper. The
+// execution model has already combined compatible occurrences and checked
+// the group reference. Keep the declared model for general construction
+// when a branch needs more than one item.
+func (c *contentModelCompiler) directRoot(model contentModelNode) contentModelNode {
+	if !model.Occurs.IsExactlyOne() || len(model.Particles) != 1 {
+		return model
 	}
+	p := model.Particles[0]
+	if p.Kind != particleModel || p.Occurs.IsExactlyOne() {
+		return model
+	}
+	child := c.rt.Models[p.Model]
+	if (child.Kind != modelChoice && child.Kind != modelSequence) || len(child.Particles) == 0 {
+		return model
+	}
+	child.Occurs = p.Occurs
+	return child
+}
+
+// compileDirectModel compiles sequences and choices of elements,
+// wildcards and choices without branches. Repeated sequences qualify
+// when every position is required exactly once. A repeated choice qualifies if
+// every branch consumes at most one item. Then every child is one iteration
+// and one row counts them all. An empty alternative can pad any shorter
+// sequence to the minimum. A branch consuming multiple items needs the
+// general automaton to track possible partitions.
+//
+// Admission walks the particles without allocating a table. Only a
+// supported model pays for rows and edges. The build repeats the walk
+// with the same analysis budget and fills the admitted edge array.
+func (c *contentModelCompiler) compileDirectModel(model contentModelNode) (compiledModel, bool, error) {
 	before := c.work.remaining
-	admission, err := c.admitDirectModel(model)
-	if err != nil || !admission.supported {
+	shape, err := c.directShape(model, nil)
+	if err != nil || !shape.supported {
 		return compiledModel{}, false, err
 	}
-	if admission.rows > c.maxContentModelStates {
-		return compiledModel{}, false, errContentModelStateLimit
-	}
-	walkBudget := newWorkBudget(contentModelWorkBudget, before-c.work.remaining)
-	walk := contentModelCompiler{rt: c.rt, work: &walkBudget, analysis: c.analysis}
-	var compiled compiledModel
-	if model.Kind == modelSequence {
-		compiled, err = c.compileDirectSequenceModel(model, &walk, admission.rows)
-	} else {
-		compiled, err = c.compileDirectChoiceModel(model, &walk, admission.rows)
-	}
+	budget := newWorkBudget(contentModelWorkBudget, before-c.work.remaining)
+	walk := contentModelCompiler{rt: c.rt, work: &budget, analysis: c.analysis}
+	compiled, err := c.buildDirectTable(model, &walk, shape)
 	return compiled, err == nil, err
 }
 
-// directParticles passes each execution particle of model, as
-// executionParticle reduces it and directParticle takes it, to add. c is the
-// walk compileDirectModel builds with, so an error of the walk itself, or a
-// particle directParticle does not take, means it diverged from the admission
-// walk.
-func (c *contentModelCompiler) directParticles(model contentModelNode, add func(contentParticle) error) error {
-	var addErr error
-	err := c.executionParticles(model, func(particle contentParticle) (bool, error) {
-		particle, err := c.executionParticle(particle)
-		if err != nil {
+// A direct choice or sequence has one edge per consuming particle. A
+// choice branch that repeats also owns a loop in its destination row.
+// In a repeated choice every edge instead loops on the entry row.
+type directModelShape struct {
+	edges, loops int
+	minimum      uint32
+	supported    bool
+}
+
+func (c *contentModelCompiler) directShape(model contentModelNode, dst []compiledModelEdge) (directModelShape, error) {
+	shape := directModelShape{minimum: model.Occurs.Min, supported: true}
+	err := c.executionParticles(model, func(p contentParticle) (bool, error) {
+		if err := c.work.spend(1); err != nil {
 			return false, err
 		}
-		particle, ok, err := c.directParticle(particle)
-		if err != nil {
+		p, ok, err := c.directParticle(p)
+		variable := !p.Occurs.IsExactlyOne() && !p.Occurs.IsAbsent()
+		if err != nil || !ok || model.Kind == modelSequence && model.Occurs.Repeats() && variable {
+			shape.supported = false
 			return false, err
 		}
-		if !ok {
-			return false, newBuildDefect("direct content model build met a particle its admission rejected")
-		}
-		addErr = add(particle)
-		return addErr == nil, nil
+		return shape.add(model, p, dst)
 	})
-	if addErr != nil {
-		return addErr
-	}
-	if err != nil {
-		return xsderrors.InternalInvariant("direct content model build walk diverged from its admission", err)
-	}
-	return nil
+	return shape, err
 }
 
-// admitDirectModel walks model and admits it to direct compilation when every
-// execution particle is an element, a wildcard or a choice without branches,
-// counting the rows its direct table holds. It walks every particle before
-// compileDirectModel compares the rows with MaxContentModelStates, so a model
-// that automaton construction compiles is never rejected for the rows of a
-// direct table, whatever the order of its particles.
-func (c *contentModelCompiler) admitDirectModel(model contentModelNode) (directModelAdmission, error) {
-	admission := directModelAdmission{compiler: c, sequence: model.Kind == modelSequence, rows: 1, supported: true}
-	err := c.executionParticles(model, admission.admit)
-	return admission, err
-}
-
-// directModelAdmission owns the rules of direct compilation: which particles
-// it takes and how many rows its table holds. A particle that may occur adds
-// a row, except a required choice without branches in a choice, which no item
-// enters. The build walk fails with an internal invariant when it meets a
-// particle the admission did not take, and the builders when they build other
-// than the rows it counted.
-type directModelAdmission struct {
-	compiler  *contentModelCompiler
-	rows      int
-	sequence  bool
-	supported bool
-}
-
-func (a *directModelAdmission) admit(particle contentParticle) (bool, error) {
-	c := a.compiler
-	if err := c.work.spend(1); err != nil {
-		return false, err
+func (s *directModelShape) add(model contentModelNode, p contentParticle, dst []compiledModelEdge) (bool, error) {
+	branch := model.Kind == modelChoice
+	if branch && p.Occurs.Min == 0 {
+		s.minimum = 0
 	}
-	particle, err := c.executionParticle(particle)
-	if err != nil {
-		return false, err
+	if p.Occurs.IsAbsent() || branch && p.Kind == particleModel {
+		return true, nil
 	}
-	particle, ok, err := c.directParticle(particle)
-	if err != nil {
-		return false, err
+	if branch && p.Occurs.Repeats() {
+		s.loops++
+		s.supported = !model.Occurs.Repeats()
 	}
-	if !ok {
-		a.supported = false
-		return false, nil
+	if dst != nil {
+		if s.edges >= len(dst) {
+			return false, newBuildDefect("direct content model exceeds its admitted edge count")
+		}
+		dst[s.edges].Particle = p
 	}
-	if !particle.Occurs.IsAbsent() && (a.sequence || particle.Kind != particleModel) {
-		a.rows++
-	}
-	return true, nil
+	s.edges++
+	return s.supported, nil
 }
 
 // directParticle returns particle as direct compilation takes it, and whether
 // it takes it: an element, a wildcard or a choice without branches, which is
 // absent when it may occur zero times (choiceWithoutBranches).
 func (c *contentModelCompiler) directParticle(particle contentParticle) (contentParticle, bool, error) {
+	particle, err := c.executionParticle(particle)
+	if err != nil {
+		return contentParticle{}, false, err
+	}
 	if particle.Kind != particleModel {
 		return particle, particle.Kind == particleElement || particle.Kind == particleWildcard, nil
 	}
 	empty, optional, err := c.choiceWithoutBranches(particle)
 	if optional {
 		particle.Occurs = occurrence{}
+	} else if empty {
+		particle.Occurs = occurrence{Min: 1, Max: 1}
 	}
 	return particle, empty, err
 }
 
-func (c *contentModelCompiler) compileDirectSequenceModel(model contentModelNode, walk *contentModelCompiler, admittedRows int) (compiledModel, error) {
-	if err := c.retained.spend(1); err != nil {
+func (s *directModelShape) rows(model contentModelNode) int {
+	switch {
+	case model.Kind == modelSequence && model.Occurs.Repeats():
+		return max(1, s.edges)
+	case model.Kind == modelSequence:
+		return 1 + s.edges
+	case model.Occurs.Repeats():
+		return 1
+	default:
+		return 1 + min(s.edges, s.loops+1)
+	}
+}
+
+func (c *contentModelCompiler) buildDirectTable(model contentModelNode, walk *contentModelCompiler, shape directModelShape) (compiledModel, error) {
+	rows := shape.rows(model)
+	if rows > c.maxContentModelStates || rows-1 > maxUint32Index {
+		return compiledModel{}, errContentModelStateLimit
+	}
+	for _, n := range [...]int{rows, shape.edges, shape.loops} {
+		if err := c.retained.spend(n); err != nil {
+			return compiledModel{}, err
+		}
+	}
+	edges := make([]compiledModelEdge, shape.edges)
+	got, err := walk.directShape(model, edges)
+	if err != nil || got != shape {
+		return compiledModel{}, xsderrors.InternalInvariant("direct content model build diverged from its admission", err)
+	}
+	if model.Kind == modelSequence {
+		return c.directSequence(edges, model.Occurs)
+	}
+	model.Occurs.Min = shape.minimum
+	table := choiceRows(edges, rows, model.Occurs)
+	if err := c.checkCompiledRowsUPA(table); err != nil {
 		return compiledModel{}, err
 	}
-	compilation := directSequenceCompilation{compiler: c, rows: []compiledModelRow{{}}, spans: []directSequenceSpan{{}}, admittedRows: admittedRows, blockedAt: -1}
-	if err := walk.directParticles(model, compilation.addParticle); err != nil {
+	return compiledModel{Kind: compiledModelDFA, Rows: table}, nil
+}
+
+func choiceRows(edges []compiledModelEdge, count int, occurs occurrence) []compiledModelRow {
+	rows := make([]compiledModelRow, count)
+	if occurs.Repeats() {
+		rows[0] = groupEntry(occurs)
+		rows[0].Edges = edges
+		return rows
+	}
+	rows[0] = compiledModelRow{Edges: edges, Accept: occurs.Min == 0}
+	// Each branch that repeats needs its own loop. All other branches
+	// finish in the same accepting row, after the loops.
+	next := 1
+	for i, edge := range edges {
+		if !edge.Particle.Occurs.Repeats() {
+			edges[i].To = uint32(count - 1) // #nosec G115 -- buildDirectTable checked the last row index.
+			rows[count-1].Accept = true
+			continue
+		}
+		edges[i].To = uint32(next)
+		row := compiledParticleRow(edge.Particle.Occurs)
+		row.Accept = true
+		row.Edges = edges[i : i+1 : i+1]
+		rows[next] = row
+		next++
+	}
+	return rows
+}
+
+func groupEntry(occurs occurrence) compiledModelRow {
+	return compiledModelRow{Accept: true, Counter: countGroup, Min: occurs.Min, Max: occurs.Max, Unbounded: occurs.Unbounded}
+}
+
+// Every fixed position has one successor. A required choice without
+// branches blocks its position and makes the suffix unreachable (I-052).
+func repeatedSequence(edges []compiledModelEdge, occurs occurrence) compiledModel {
+	rows := make([]compiledModelRow, len(edges))
+	rows[0] = groupEntry(occurs)
+	for i := range edges {
+		if edges[i].Particle.Kind == particleModel {
+			rows = rows[:i+1]
+			break
+		}
+		if i+1 < len(edges) {
+			edges[i].To = uint32(i + 1)
+		}
+		rows[i].Edges = edges[i : i+1 : i+1]
+	}
+	return compiledModel{Kind: compiledModelDFA, Rows: rows}
+}
+
+func (c *contentModelCompiler) directSequence(run []compiledModelEdge, occurs occurrence) (compiledModel, error) {
+	if occurs.Repeats() && len(run) != 0 {
+		return repeatedSequence(run, occurs), nil
+	}
+	if err := c.work.spend(len(run)); err != nil {
 		return compiledModel{}, err
 	}
-	if err := checkAdmittedRows(compilation.rows, admittedRows); err != nil {
+	rows, reachable := sequenceRows(run)
+	rows[0].Accept = rows[0].Accept || occurs.Min == 0
+	if err := c.checkSequenceRowsUPA(rows, run); err != nil {
 		return compiledModel{}, err
 	}
-	rows := compilation.table()
-	if err := compilation.checkRowsUPA(rows); err != nil {
-		return compiledModel{}, err
-	}
-	rows, run := compilation.reachable(rows)
-	return compiledModel{
-		Kind:  compiledModelDFA,
-		Rows:  rows,
-		Run:   slices.Clip(run),
-		Start: 0,
-		Empty: rows[0].Accept,
-	}, nil
+	return compiledModel{Kind: compiledModelDFA, Rows: rows[:reachable+1], Run: run[:reachable:reachable]}, nil
 }
 
-// directSequenceCompilation compiles a sequence of element, wildcard and
-// required choice-without-branches particles. Each particle appends one row
-// and one edge to that row, so edge k targets row k+1, and the rows that take
-// an edge are always a contiguous run ending at the last row, so each row's
-// edges are a window of the shared edge array. blockedAt is the edge of the
-// first choice without branches, or -1.
-type directSequenceCompilation struct {
-	compiler     *contentModelCompiler
-	rows         []compiledModelRow
-	spans        []directSequenceSpan
-	edges        []compiledModelEdge
-	active       uint32
-	admittedRows int
-	blockedAt    int
-}
-
-// directSequenceSpan is a row's run of edges. The run of an active row
-// extends to the last edge.
-type directSequenceSpan struct {
-	start, end int
-}
-
-func (b *directSequenceCompilation) addParticle(particle contentParticle) error {
-	if particle.Occurs.IsAbsent() {
-		return nil
-	}
-	if particle.Kind == particleModel {
-		return b.addBlockingEdge(particle)
-	}
-	return b.addEdge(particle, compiledParticleRow(singleParticle(particle), particle.Occurs))
-}
-
-func (b *directSequenceCompilation) addEdge(particle contentParticle, row compiledModelRow) error {
-	to, err := b.appendRow(row)
-	if err != nil {
-		return err
-	}
-	if err := b.compiler.work.spend(int(to - b.active)); err != nil {
-		return err
-	}
-	if err := b.compiler.retained.spend(1); err != nil {
-		return err
-	}
-	repeats := particle.Occurs.Repeats()
-	edge := len(b.edges)
-	b.edges = append(b.edges, compiledModelEdge{Particle: singleParticle(particle), To: to})
-	start := edge + 1
-	if repeats {
-		start = edge
-	}
-	b.spans = append(b.spans, directSequenceSpan{start: start})
-	if particle.Occurs.Min > 0 {
-		for state := b.active; state < to; state++ {
-			b.spans[state].end = edge + 1
+// Required choices without branches separate windows like required
+// elements. They consume nothing, so end the preceding windows just before
+// them. Later rows participate in UPA but are unreachable (I-052).
+func sequenceRows(run []compiledModelEdge) ([]compiledModelRow, int) {
+	rows := make([]compiledModelRow, len(run)+1)
+	end, reachable := len(run), len(run)
+	accept := true
+	for i := len(run); i >= 0; i-- {
+		rows[i] = sequenceRow(run, i, end)
+		rows[i].Accept = accept
+		if i == 0 {
+			break
 		}
-		b.active = to
-	}
-	return nil
-}
-
-// addBlockingEdge adds a required choice without branches as a required
-// element no item matches, with a row without a counter (I-052 of
-// docs/spec/INTERPRETATIONS.md); the rows after it take part in the row
-// checks.
-func (b *directSequenceCompilation) addBlockingEdge(particle contentParticle) error {
-	if b.blockedAt < 0 {
-		b.blockedAt = len(b.edges)
-	}
-	return b.addEdge(singleParticle(particle), compiledModelRow{})
-}
-
-// reachable returns rows, the table, and its edge run without the first
-// blocking edge and everything after it, which no item reaches. The rows
-// before it end their windows at that edge, as it is required.
-func (b *directSequenceCompilation) reachable(rows []compiledModelRow) ([]compiledModelRow, []compiledModelEdge) {
-	if b.blockedAt < 0 {
-		return rows, b.edges
-	}
-	rows = rows[:b.blockedAt+1]
-	for state := range rows {
-		edges := rows[state].Edges
-		if len(edges) != 0 && b.spans[state].end > b.blockedAt {
-			rows[state].Edges = edges[: len(edges)-1 : len(edges)-1]
+		run[i-1].To = uint32(i) // #nosec G115 -- buildDirectTable admitted len(run)+1 states with uint32 indexes.
+		if run[i-1].Particle.Occurs.Min == 0 {
+			continue
 		}
-		if len(rows[state].Edges) == 0 {
-			rows[state].Edges = nil
+		end, accept = i, false
+		if run[i-1].Particle.Kind == particleModel {
+			end--
+			reachable = end
 		}
 	}
-	return rows, b.edges[:b.blockedAt]
+	return rows, reachable
 }
 
-func (b *directSequenceCompilation) appendRow(row compiledModelRow) (uint32, error) {
-	to, err := checkedUint32Index(len(b.rows), "content model DFA state limit exceeded")
-	if err != nil {
-		return 0, err
+func sequenceRow(run []compiledModelEdge, start, end int) compiledModelRow {
+	var row compiledModelRow
+	if start > 0 && run[start-1].Particle.Occurs.Repeats() {
+		start--
+		row = compiledParticleRow(run[start].Particle.Occurs)
 	}
-	b.rows, err = b.compiler.appendCompiledModelRow(b.rows, row, b.admittedRows)
-	return to, err
-}
-
-// table's rows share one edge array, and each row's Edges has no spare
-// capacity, so appending to it never writes into another row's edges.
-func (b *directSequenceCompilation) table() []compiledModelRow {
-	for state := range b.rows {
-		span := &b.spans[state]
-		if state >= int(b.active) {
-			span.end = len(b.edges)
-			b.rows[state].Accept = true
-		}
-		if span.start < span.end {
-			b.rows[state].Edges = b.edges[span.start:span.end:span.end]
-		}
+	if start < end {
+		row.Edges = run[start:end:end]
 	}
-	return b.rows
+	return row
 }
 
-// checkRowsUPA runs the row checks of rows, the table. Every row's edges are a
-// window of the edge run, so a run that needs no check leaves none to its
-// rows, and the run is read only when some row holds a pair.
-//
-// Each pair of edges is compared once, in the first row whose window holds
-// both. A window starts and ends no earlier than the window of the row before
-// it, so the pairs a row adds are those whose later edge lies past every
-// earlier window. A later row that holds the pair too would decide it the same
-// way: the overlap of two particles does not depend on the row, and the
-// counting exception holds only in the row a required repeated particle loops
-// on, which is the one row whose window holds that loop edge with a later
-// edge.
-func (b *directSequenceCompilation) checkRowsUPA(rows []compiledModelRow) error {
+// Windows with the same end are nested, widest first. Consecutive widest
+// windows share at most one edge, the previous required particle's loop.
+// Checking only those widest windows compares each competing pair once.
+func (c *contentModelCompiler) checkSequenceRowsUPA(rows []compiledModelRow, run []compiledModelEdge) error {
 	if !slices.ContainsFunc(rows, func(row compiledModelRow) bool { return len(row.Edges) > 1 }) {
 		return nil
 	}
-	needsCheck, err := particlesNeedUPACheck(b.compiler, b.edges, compiledModelEdge.particle)
+	needsCheck, err := particlesNeedUPACheck(c, run, compiledModelEdge.particle)
 	if err != nil || !needsCheck {
 		return err
 	}
-	compared := 0
+	var compared uint32
 	for state, row := range rows {
-		end := b.spans[state].end
-		if end <= compared {
-			continue
-		}
-		if err := b.checkAddedPairsUPA(uint32(state), row, compared); err != nil {
-			return err
-		}
-		compared = end
-	}
-	return nil
-}
-
-// checkAddedPairsUPA compares the pairs of row's window whose later edge is at
-// compared or past it. The table's only model particles are choices without
-// branches (addBlockingEdge), which overlap no particle (I-052 of
-// docs/spec/INTERPRETATIONS.md).
-func (b *directSequenceCompilation) checkAddedPairsUPA(state uint32, row compiledModelRow, compared int) error {
-	span := b.spans[state]
-	for i := span.start; i < span.end; i++ {
-		for j := max(i+1, compared); j < span.end; j++ {
-			a, next := b.edges[i], b.edges[j]
-			if a.Particle.Kind == particleModel || next.Particle.Kind == particleModel {
-				continue
-			}
-			if err := b.compiler.checkCompiledEdgePairUPA(state, row, a, next); err != nil {
+		if n := len(row.Edges); n > 1 && row.Edges[n-1].To > compared {
+			if err := c.checkCompiledRowUPA(uint32(state), row); err != nil {
 				return err
 			}
+			compared = row.Edges[n-1].To
 		}
 	}
 	return nil
 }
 
-func (c *contentModelCompiler) compileDirectChoiceModel(model contentModelNode, walk *contentModelCompiler, admittedRows int) (compiledModel, error) {
-	if err := c.retained.spend(1); err != nil {
-		return compiledModel{}, err
-	}
-	compilation := directChoiceCompilation{compiler: c, rows: []compiledModelRow{{}}, admittedRows: admittedRows}
-	if err := walk.directParticles(model, compilation.addParticle); err != nil {
-		return compiledModel{}, err
-	}
-	if err := checkAdmittedRows(compilation.rows, admittedRows); err != nil {
-		return compiledModel{}, err
-	}
-	if err := c.checkCompiledRowsUPA(compilation.rows); err != nil {
-		return compiledModel{}, err
-	}
-	return compiledModel{
-		Kind:  compiledModelDFA,
-		Rows:  compilation.rows,
-		Start: 0,
-		Empty: compilation.rows[0].Accept,
-	}, nil
-}
-
-type directChoiceCompilation struct {
-	compiler     *contentModelCompiler
-	rows         []compiledModelRow
-	admittedRows int
-}
-
-func (b *directChoiceCompilation) addParticle(particle contentParticle) error {
-	if particle.Occurs.IsAbsent() {
-		b.rows[0].Accept = true
-		return nil
-	}
-	if particle.Kind == particleModel {
-		return nil
-	}
-	if particle.Occurs.Min == 0 {
-		b.rows[0].Accept = true
-	}
-	to, err := checkedUint32Index(len(b.rows), "content model DFA state limit exceeded")
-	if err != nil {
-		return err
-	}
-	edge := compiledModelEdge{Particle: singleParticle(particle), To: to}
-	return b.appendParticleRow(particle, edge)
-}
-
-func (b *directChoiceCompilation) appendParticleRow(particle contentParticle, edge compiledModelEdge) error {
-	row := compiledParticleRow(edge.Particle, particle.Occurs)
-	row.Accept = true
-	var err error
-	b.rows, err = b.compiler.appendCompiledModelRow(b.rows, row, b.admittedRows)
-	if err != nil {
-		return err
-	}
-	loops := particle.Occurs.Repeats()
-	references := 1
-	if loops {
-		references++
-	}
-	if err := b.compiler.retained.spend(references); err != nil {
-		return err
-	}
-	b.rows[0].Edges = append(b.rows[0].Edges, edge)
-	if loops {
-		b.rows[edge.To].Edges = append(b.rows[edge.To].Edges, edge)
-	}
-	return nil
-}
-
-// appendCompiledModelRow appends a row of a direct table whose admission
-// counted admittedRows rows, which MaxContentModelStates bounds.
-func (c *contentModelCompiler) appendCompiledModelRow(rows []compiledModelRow, row compiledModelRow, admittedRows int) ([]compiledModelRow, error) {
-	if len(rows) >= admittedRows {
-		return nil, xsderrors.InternalInvariant("direct content model build exceeds the rows its admission counted", nil)
-	}
-	if err := c.retained.spend(1); err != nil {
-		return nil, err
-	}
-	return append(rows, row), nil
-}
-
-// checkAdmittedRows reports a direct table built with fewer rows than its
-// admission counted, which would charge MaxContentModelStates for rows the
-// table does not hold.
-func checkAdmittedRows(rows []compiledModelRow, admittedRows int) error {
-	if len(rows) != admittedRows {
-		return xsderrors.InternalInvariant("direct content model build holds fewer rows than its admission counted", nil)
-	}
-	return nil
-}
-
-// compiledParticleRow returns the row reached by taking p, with a counter when
-// occurs needs one. It does not accept.
-func compiledParticleRow(p contentParticle, occurs occurrence) compiledModelRow {
+func compiledParticleRow(occurs occurrence) compiledModelRow {
 	if !repeatNeedsCounter(occurs) {
 		return compiledModelRow{}
 	}
 	return compiledModelRow{
-		Counted:       true,
-		CountParticle: p,
-		Min:           occurs.Min,
-		Max:           occurs.Max,
-		Unbounded:     occurs.Unbounded,
+		Counter:   countParticle,
+		Min:       occurs.Min,
+		Max:       occurs.Max,
+		Unbounded: occurs.Unbounded,
 	}
 }
 
@@ -960,7 +826,6 @@ func particlesNeedUPACheck[E any](c *contentModelCompiler, s []E, particle func(
 	}
 	wide := count > upaNameScanLimit
 	if wide {
-		c.names.reserve(count)
 		defer c.names.reset()
 	}
 	var scanned [upaNameScanLimit]QName
@@ -972,7 +837,7 @@ func particlesNeedUPACheck[E any](c *contentModelCompiler, s []E, particle func(
 			return comparison == upaPairwise, err
 		case comparison == upaUncompared:
 		case wide:
-			if c.names.add(name) {
+			if c.names.add(name, count) {
 				return true, nil
 			}
 		case slices.Contains(narrow, name):
@@ -998,15 +863,12 @@ type particleNameSet struct {
 	added []QName
 }
 
-func (s *particleNameSet) reserve(count int) {
-	if s.held == nil {
-		s.held = make(map[QName]struct{}, count)
-	}
-	s.added = slices.Grow(s.added, count)
-}
-
 // add records name and reports whether the set already held it.
-func (s *particleNameSet) add(name QName) bool {
+func (s *particleNameSet) add(name QName, width int) bool {
+	if s.held == nil {
+		s.held = make(map[QName]struct{}, width)
+		s.added = make([]QName, 0, width)
+	}
 	if _, held := s.held[name]; held {
 		return true
 	}
@@ -1101,49 +963,19 @@ func (c *contentModelCompiler) particleUPAComparison(particle contentParticle) (
 	return QName{}, upaPairwise, nil
 }
 
-func singleParticle(p contentParticle) contentParticle {
-	p.Occurs = occurrence{Min: 1, Max: 1}
-	return p
-}
-
 func (c *contentModelCompiler) compileAllModel(model contentModelNode) (compiledModel, error) {
 	if err := c.retained.spend(len(model.Particles)); err != nil {
 		return compiledModel{}, err
 	}
-	terms := make([]compiledAllTerm, 0, len(model.Particles))
-	required := false
 	for _, p := range model.Particles {
-		if p.Kind == particleModel {
-			return compiledModel{}, xsderrors.InternalInvariant("xs:all content model holds a model group particle", nil)
+		if p.Kind != particleElement {
+			return compiledModel{}, xsderrors.InternalInvariant("xs:all content model holds a non-element particle", nil)
 		}
-		if p.Occurs.Min > 0 {
-			required = true
-		}
-		terms = append(terms, compiledAllTerm{
-			Particle: p,
-			Required: p.Occurs.Min > 0,
-		})
 	}
-	allWords, err := checkedUint32Index((len(terms)+63)/64, "xs:all term limit exceeded")
-	if err != nil {
-		return compiledModel{}, err
-	}
-	return compiledModel{
-		Kind:     compiledModelAll,
-		All:      terms,
-		AllWords: allWords,
-		Empty:    model.Occurs.Min == 0 || !required,
-	}, nil
+	return compiledModel{Kind: compiledModelAll, All: model.Particles, AllOptional: model.Occurs.Min == 0}, nil
 }
 
 func (c *contentModelCompiler) checkPairwiseUPA(particles []contentParticle) error {
-	needsCheck, err := particlesNeedUPACheck(c, particles, func(particle contentParticle) contentParticle { return particle })
-	if err != nil {
-		return err
-	}
-	if !needsCheck {
-		return nil
-	}
 	for i, p := range particles {
 		noItem, err := c.matchesNoItem(p)
 		switch {
@@ -1213,16 +1045,8 @@ func flattenedOccurrence(modelOccurs, particleOccurs occurrence) (occurrence, bo
 // compiledCountingException reports whether overlapping counted-row edges are
 // the one deterministic loop/exit pair produced for a fixed repeated particle.
 func compiledCountingException(index uint32, row compiledModelRow, a, b compiledModelEdge) bool {
-	if !row.Counted || row.Unbounded || row.Min != row.Max {
+	if row.Counter != countParticle || row.Unbounded || row.Min != row.Max {
 		return false
 	}
-	aLoop := a.To == index && sameCompiledParticle(a.Particle, row.CountParticle)
-	bLoop := b.To == index && sameCompiledParticle(b.Particle, row.CountParticle)
-	return (aLoop && b.To != index) || (bLoop && a.To != index)
-}
-
-// sameCompiledParticle reports whether two compiled particles reference the
-// same term. The occurrence range is not part of the term.
-func sameCompiledParticle(a, b contentParticle) bool {
-	return a.Kind == b.Kind && a.Element == b.Element && a.Wildcard == b.Wildcard && a.Model == b.Model
+	return (a.To == index) != (b.To == index)
 }

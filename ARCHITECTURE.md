@@ -601,6 +601,10 @@ Contracts `internal/validate` relies on:
   `ContentState` and marks its `xs:all` term in the caller's `ContentScratch`
   in the same call. A child no particle accepts leaves both as they were,
   which `ExpectedContent` and the lax recovery of that child read.
+- Publication checks the entry row and the element, wildcard and transition
+  references of the tables validation enters. A DFA always enters row zero.
+  The session reserves one word per 64 terms of an all group, rounded up
+  from the published term count. Only the frame holds occurrence marks.
 - `Schema.CompleteContent` decides an element end from the `ContentState`
   alone, in work that does not depend on the content model. Term marks are
   read only by the step, which refuses a term twice, and by `ExpectedContent`
@@ -1847,7 +1851,7 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `internal/schema/namespace_name_compile_work_external_test.go` | Compile time does not grow with the length of a namespace name for each item that names it. Each test holds `schema.Compile` within control compilations (`timeratio.WithinControls`) that together do the work the schema is allowed. Unless its sentence names others, the controls are one item in the 1 MiB namespace, which reads the declarations of the name and looks it up as often as the schema does whatever its items, and all the items in a 16-byte namespace. `TestPublishingAttributeUsesDoesNotReadTheirNamespaceNameForAFieldNameTest`: 250 attribute uses with defaults in the namespace, inherited by 1,000 types, the items, under a field of nine `p:*` tests on other namespaces, with and without `@*`. `TestCompilingNameLiteralsDoesNotReadTheirNamespaceNameForEachLiteral`, with a 2 MiB name: 80,000 QName enumeration literals in one namespace, under a prefix or a default namespace that every second literal declares again or undeclares, and under declarations below the root element, and a default value that lists 80,000 names; it fails when the compiler interns the name for each literal and when a declaration gets a second number. `TestDeclaringIdentityConstraintsChargesTheirNamespaceNameBeforeReadingIt`: 50,000 unique constraints, and 50,000 keyrefs, of one element in the namespace are refused with `schema.limit` within the controls of compiling them in a 16-byte namespace and compiling 3,000 of the unique constraints, or 1,000 of the keyrefs, in the 1 MiB one, which make the lookups the limit admits; so declaring a constraint reads its namespace name only under the charge. `TestCompilingAChameleonDocumentDoesNotReadTheNamespacesItIsIncludedIn`: 1,500 local elements of a targetless document that two namespaces include, and 6,000 includes of one document below a document that thirty 256 KiB namespaces include. `TestRestrictingASubstitutionHeadDoesNotReadTheNamespacesOfItsMembers`: 300 restrictions that name a head whose 150 members are in another namespace, against three controls: the members under one restriction and the restrictions over one member, which between them make the charged lookups of the 1 MiB names, and the schema in 16-byte namespaces, where every restriction holds every member. `TestRankingSubstitutionMembersDoesNotReadTheirNamespaceNamesForEachHead`: 3,600 heads of one 256 KiB namespace, each with one member in another, held within one control: the same declarations, with every head named from one content model instead of by a substitution group, make the same charged lookups and the same sort of the declarations, and an order by name takes 1.8 times the control under the race detector and 2.5 times without it |
 | `internal/validate/identity_wildcard_default_external_test.go` and the corpus case `project/identity/absent-attribute-value-field/several-values` | A schema whose field ends in `*` or `p:*` reports the same diagnostics, in the same order, as that schema with a second constraint that selects no element and names every attribute in a field, so that every default is read: over every choice of writing each of six attributes, validly or not, or leaving it out, with and without an attribute no use declares, on a selected element or its child, for eight field shapes, unique and key, and eight choices of which uses have a default or fixed value. A field `@*` over three defaults selects three nodes whether the instance writes none, some or all of them |
 | `internal/schema/content_model_cost_external_test.go` | A choice without branches costs no more than its element twin. Content models from the oracle's generator, which then also makes content that is a choice without branches, several of them in one choice beside many distinct elements, and counts up to 20,000 on them with and without repeated groups around them, compile within the least `MaxContentModelStates`, `MaxContentModelAnalysisSteps` and `MaxSchemaDependencySteps` at which the same model compiles with one fresh element declaration added to each such choice; the least values are bisected. A twin that does not compile within 2^22 of each limit, or that Unique Particle Attribution rejects, is skipped |
-| `internal/schema/content_model_analysis_growth_external_test.go` | The analysis steps a model needs grow no faster than the pairs Unique Particle Attribution compares, whether it is compiled without an automaton or to one. When a choice or an `xs:all` group of distinctly named elements doubles from 200 to 400 members, or a sequence of optional particles does (distinctly named elements, those elements followed by a wildcard or by a substitution head, and wildcards of distinct namespaces), its least `MaxContentModelAnalysisSteps` may grow at most fivefold, and that of a sequence of required elements, whose members compete with none, at most 2.5-fold; each limit lies between the growth the rule allows and the growth one degree above it. The same fivefold limit holds two sequences of optional elements that are compiled to an automaton, one with `maxOccurs="unbounded"` after a required element and one ending in an optional choice: a row of the automaton holds one edge per pair, and an edge whose follow set already has a state is charged at most `dfaSourceEdgeSteps` (`admitFollowState`). It bounds charged work, which the compile-work row below does not see. It does not cover a sequence with a finite `maxOccurs` above one, whose least limit grows 6.8-fold from 50 to 100 optional members through the pairs of edges its rows compare |
+| `internal/schema/content_model_analysis_growth_external_test.go` | The analysis steps a model needs grow no faster than the pairs Unique Particle Attribution compares, whether it is compiled without an automaton or to one. Doubling a direct sequence of distinctly named elements from 200 to 400 members, required or optional, may grow the least `MaxContentModelAnalysisSteps` at most 2.5-fold. The name scan proves disjointness in linear work and each shared edge is charged once. A choice or `xs:all` group, a sequence ending with a wildcard or substitution head, and a sequence of wildcards in distinct namespaces have a fivefold ceiling. The same fivefold limit holds two sequences of optional elements that are compiled to an automaton, one with `maxOccurs="unbounded"` after a required element and one ending in an optional choice: a row of the automaton holds one edge per pair, and an edge whose follow set already has a state is charged at most `dfaSourceEdgeSteps` (`admitFollowState`). It bounds charged work, which the compile-work row below does not see. It does not cover a sequence with a finite `maxOccurs` above one, whose least limit grows 6.8-fold from 50 to 100 optional members through the pairs of edges its rows compare |
 | `internal/schema/bound_chain_compile_time_external_test.go` | Completing a type does not prove again the bound pairs its base proved: a chain of 500 restrictions of `xs:decimal`, or of `xs:time`, that each declare both bounds, followed by 50 restrictions of its end that declare no facet, compiles within the control (`timeratio.WithinControls`) of five such chains of 100 restrictions with 10 restrictions of each end, which declare as many types and bounds; proving every pair of a type's ancestry again takes over twenty times the control |
 | `internal/schema/namespace_scope_compile_time_external_test.go` | Resolving a QName costs nothing for the namespace declarations in scope: 20,000 `memberTypes` names, and 20,000 QName enumeration literals, below 60,000 declarations compile within the controls (`timeratio.WithinControls`) of one name below the declarations and the names below none; walking the declarations for each name takes over thirty times the controls |
 | `internal/schema/source_alias_compile_time_external_test.go` | Recognising a document loaded again costs nothing for the names it was loaded under: a schema whose 4,096 includes each spell the location of one document differently, so the resolver presents it under 4,096 names, compiles within the control (`timeratio.WithinControls`) of the 4,096 includes naming it alike; comparing each name with every earlier one takes over ten times the control |
@@ -2367,8 +2371,8 @@ condition on a job or step and no path filter on a trigger.
   first reaches it. An admitted state keeps only its key, a varint pair of
   position and prefix per entry. Its row is decoded from the key twice: once
   to charge the row and admit the states it leads to, and once, after every
-  state is admitted, to build its edges. Composed entries therefore exist only
-  while one row is read, and a model that stops at a limit while its states
+  state is admitted, to fill a shared array of normalized entries. The
+  compiler then drops the keys. A model that stops while its states
   are admitted has allocated no row. Keeping each materialized set until its
   state's row was built was rejected: the start row of a sequence of optional
   elements reaches every position, so every follow set, at 56 bytes per entry,
@@ -2386,7 +2390,14 @@ condition on a job or step and no path filter on a trigger.
   rejected: a sequence or choice that holds a group it cannot splice was
   charged `MaxSchemaDependencySteps` for rows it discarded, and spent work is
   never refunded. Collecting the walk's particles for the build was rejected
-  as the flat list above; the build repeats the walk instead.
+  as the flat list above; the build repeats the walk instead. Admission counts edges and
+  branch loops. The build charges the whole table before allocation, fills
+  its edges on replay and derives sequence windows in reverse from the next
+  required edge. Charging a shared edge once per referencing window
+  would charge quadratic work for linear construction. The declaration
+  and row checks each use the same name test to skip comparisons when
+  disjointness is proved. Groups with terms, substitution heads, wildcards
+  and duplicate names still require analysis of competing particles.
   Charging `len(Particles)` at `addModel` was rejected because the main path
   installs particles through `completeModel`, and shared variants would be
   charged for copies that do not happen. Cloning content models on read was
@@ -2647,20 +2658,16 @@ condition on a job or step and no path filter on a trigger.
   analysis facts the checks read (emptiability, count ranges, continuation
   sets, start sets, and whether a model holds any term) are shared: each is
   computed once per model, charged to the root that first reads it.
-- Charging every edge of a source row the whole follow set of its position was
-  rejected. An edge whose follow set already has a state reads the state from
-  the follow class and keeps one 88-byte edge, so the whole-set charge made
-  the least limit of a repeating sequence of optional particles grow with the
-  cube of its width and stopped one of 450 members at the defaults for rows of
-  about 100,000 edges. Such an edge is charged the set up to
-  `dfaSourceEdgeSteps`, 32. One step per such edge was rejected because the
-  edge is memory the step must pay for: a sequence of one required and 1,720
-  optional elements with `maxOccurs="unbounded"` then allocates 155 MiB
-  before it stops, against 31 MiB at 32 steps and the 48 MiB its test allows.
-  Holding a row as the entries of its state, with no stored edge, would let
-  such an edge cost one step; it was not taken because determinization reads
-  every edge of a row once per counter configuration and its time is not
-  measured.
+- A source row keeps its normalized position and prefix entries. Reading
+  the particle, guard and follow tables during determinization replaces an
+  88-byte copy per edge with a 16-byte entry on 64-bit platforms. For 800
+  optional elements in a repeating sequence this cut total allocation from
+  56 to 34 MiB without increasing median compile time. Charging each
+  reference the entire follow set made the least limit cubic in sequence
+  width, rejecting 450 members at the defaults. Keep the full charge on
+  first use and cap later references at 32 steps. A single step per edge
+  admits more states and their keys before refusal, even when no row is
+  built. See [resource measurements](docs/RESOURCE_LIMITS.md).
 - Materializing the continuation particles of each sequence member as a fresh
   list was rejected: a list per referring particle copies the lists of its
   nested groups, so shared emptiable groups nested N deep produce 2^N entries
@@ -2705,11 +2712,41 @@ condition on a job or step and no path filter on a trigger.
   `addB194` expects. A table indexed by source model with zero entries for the
   unreached models was rejected because a zero `compiledModel` reads as an
   empty model; `compiledContent` names the source of each compiled model.
-- Raising the DFA state cap to admit avoidable expansion was rejected; safe
-  single-particle occurrence normalization prevents that expansion.
-- Per-row pointers for optional content dispatch were rejected because they
-  enlarge every published row. Deferring all map cloning was rejected to keep
-  the original projection lifecycle and small-schema construction path.
+- Retaining a particle kind alongside the published element and wildcard
+  IDs was rejected. Exactly one ID is present. Projection rejects nested
+  groups and publication checks the active ID against its table. An
+  `xs:all` term holds just an element ID and its required bit, so its index,
+  step and diagnostics cannot treat it as a wildcard.
+- Retaining a second particle ID to identify a counted loop was rejected.
+  A particle counter counts entries to its row. The transition target alone
+  distinguishes an entry, a loop and an exit for both execution and
+  expected-child reporting. A second ID needed a second translation to
+  published element IDs and enlarged every row.
+- Raising the DFA state cap to admit avoidable expansion was rejected.
+  Singleton particles use language-preserving occurrence multiplication.
+  A unit choice shares one accepting terminal across its single-item
+  alternatives. Only branches with their own loops need distinct targets.
+  A repeated direct choice with at most one item per branch counts accepted
+  children on a single row. A wrapper whose only particle references that
+  choice uses the same rule when occurrence multiplication preserves the
+  language. Expanding one row per count multiplied every
+  edge and name index by the upper bound. Counting children for a choice
+  with a multi-item branch would lose the possible iteration boundaries,
+  so those choices still use determinization.
+  An optional sequence admits empty content at its entry row. Every
+  transition leaves that row, so omitting the group cannot shorten a
+  partially consumed body. A repeated sequence of required unit particles
+  uses one row per position.
+  Its entry row counts iterations as they start and is the only accepting
+  row, so a partial iteration cannot end. A variable-length body can have
+  several possible restart points and still uses the general automaton.
+- Adding a pointer for each optional dispatch mode would enlarge every
+  row. Instead one optional descriptor replaces the embedded map, data
+  slice and dispatch kind. Linear rows carry only a nil pointer. Indexed
+  windows of a direct sequence share their run's descriptor. Dense conversion
+  writes only descriptors owned by a single row, after all admitted
+  conversions succeed. On arm64 this reduced the row from 72 to 48 bytes
+  and retained heap by 9.4% for 20,000 reachable models.
 - Inferring empty complex content from an empty normalized child model was
   rejected because element-only particles can accept no children while still
   permitting whitespace.

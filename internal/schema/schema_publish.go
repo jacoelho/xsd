@@ -119,7 +119,8 @@ func newPublishedElementReads(build *schemaBuild, entered []int) (publishedEleme
 	if err = validateReachableHolders(build); err != nil {
 		return publishedElementReads{}, err
 	}
-	models, err := publishedContentModels(&build.CompiledContent, entered, elements.count)
+	limits := contentModelRefLimits{ElementCount: elements.count, WildcardCount: len(build.Wildcards)}
+	models, err := publishedContentModels(&build.CompiledContent, entered, limits)
 	if err != nil {
 		return publishedElementReads{}, err
 	}

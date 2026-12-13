@@ -555,6 +555,10 @@ func TestContentModelRuleDecidersReportCorruptTablesAsInternalInvariant(t *testi
 		return &c
 	}
 	for name, check := range map[string]func() error{
+		"xs:all holding a wildcard": func() error {
+			_, err := automatonCompiler(nil).compileAllModel(contentModelNode{Kind: modelAll, Occurs: one, Particles: []contentParticle{wildcardParticle(0, one)}})
+			return err
+		},
 		"xs:all holding a model group": func() error {
 			nested := []contentModelNode{{Kind: modelSequence, Occurs: one, Particles: []contentParticle{elementParticle(1, one)}}}
 			_, err := automatonCompiler(nested).compileAllModel(contentModelNode{Kind: modelAll, Occurs: one, Particles: []contentParticle{modelParticle(0, one)}})

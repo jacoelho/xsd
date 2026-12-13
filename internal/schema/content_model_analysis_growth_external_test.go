@@ -8,14 +8,10 @@ import (
 	"github.com/jacoelho/xsd/internal/schema"
 )
 
-// Unique Particle Attribution compares each pair of competing members once
-// (Structures §3.8.6, Schema Component Constraint: Unique Particle
-// Attribution), so doubling the members of a model at most quadruples the
-// analysis steps it needs, and the required members of a sequence compete with
-// none, so doubling them at most doubles the steps. Each limit lies between
-// that growth and the growth one degree above it. The last two sequences are
-// compiled to an automaton, whose rows hold one edge per pair, each at a
-// bounded charge.
+// A direct sequence of distinct names needs linear work. Other cases can
+// compare every competing pair (Structures §3.8.6), and the last two can
+// build an edge per pair. Each ceiling lies between the predicted growth
+// and the growth one degree above it.
 func TestSequenceAnalysisStepsGrowWithItsPairs(t *testing.T) {
 	t.Parallel()
 	const (
@@ -33,7 +29,7 @@ func TestSequenceAnalysisStepsGrowWithItsPairs(t *testing.T) {
 		last       string
 		maxGrowth  float64
 	}{
-		{name: "optional sequence", compositor: "sequence", member: optionalElement, maxGrowth: 5},
+		{name: "optional sequence", compositor: "sequence", member: optionalElement, maxGrowth: 2.5},
 		{name: "required sequence", compositor: "sequence", member: requiredElement, maxGrowth: 2.5},
 		{name: "choice", compositor: "choice", member: requiredElement, maxGrowth: 5},
 		{name: "all group", compositor: "all", member: optionalElement, maxGrowth: 5},

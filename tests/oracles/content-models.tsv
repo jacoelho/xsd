@@ -2128,6 +2128,18 @@ project/content-models/contrasts-simple-content-mixed-lexical-invalid	schema	dot
 project/content-models/contrasts-simple-content-mixed-lexical-invalid	schema	libxml2	schema-invalid	schema.xsd:2: element complexType: Schemas parser error : Element '{http://www.w3.org/2001/XMLSchema}complexType', attribute 'mixed': 'yes' is not a valid value of the atomic type 'xs:boolean'.␊WXS schema schema.xsd failed to compile
 project/content-models/contrasts-simple-content-mixed-lexical-invalid	schema	xerces	schema-invalid	schema.xsd:2:50: s4s-att-invalid-value: Invalid attribute value for 'mixed' in element 'complexType'. Recorded reason: cvc-datatype-valid.1.2.1: 'yes' is not a valid value for 'boolean'.
 project/content-models/contrasts-simple-content-mixed-lexical-invalid	schema	xmlschema	schema-invalid	attribute mixed='yes': 'yes' is not a boolean value:␊␊Schema component:␊␊  <xs:complexType xmlns:xs="http://www.w3.org/2001/XMLSchema" mixed="yes"><xs:simpleContent><xs:extension base="xs:int" /></xs:simpleContent></xs:complexType>␊␊Path: /xs:schema/xs:element/xs:complexType␊␊Schema URL: schema.xsd
+project/content-models/counted-choice	mixed	dotnet	valid	
+project/content-models/counted-choice	mixed	libxml2	valid	
+project/content-models/counted-choice	mixed	xerces	error	java.lang.OutOfMemoryError: Java heap space
+project/content-models/counted-choice	mixed	xmlschema	valid	
+project/content-models/counted-choice	schema	dotnet	schema-valid	
+project/content-models/counted-choice	schema	libxml2	schema-valid	
+project/content-models/counted-choice	schema	xerces	schema-valid	
+project/content-models/counted-choice	schema	xmlschema	schema-valid	
+project/content-models/counted-choice	short	dotnet	invalid	short.xml:1:10: The element 'r' has incomplete content. List of possible elements expected: 'a, b'.
+project/content-models/counted-choice	short	libxml2	invalid	short.xml:1: element r: Schemas validity error : Element 'r': Missing child element(s). Expected is one of ( a, b ).
+project/content-models/counted-choice	short	xerces	error	java.lang.OutOfMemoryError: Java heap space
+project/content-models/counted-choice	short	xmlschema	invalid	line None: The content of element 'r' is not complete. The particle XsdGroup(model='choice', occurs=[2, 1000000]) occurs 1 times but the minimum is 2. Tag ('a' | 'b') expected. (path /r)
 project/content-models/counted-optional-empty-choice-after-element	a	dotnet	valid	
 project/content-models/counted-optional-empty-choice-after-element	a	libxml2	valid	
 project/content-models/counted-optional-empty-choice-after-element	a	xerces	valid	
@@ -2160,6 +2172,34 @@ project/content-models/counted-required-empty-choice-branch	schema	dotnet	schema
 project/content-models/counted-required-empty-choice-branch	schema	libxml2	schema-valid	
 project/content-models/counted-required-empty-choice-branch	schema	xerces	schema-valid	
 project/content-models/counted-required-empty-choice-branch	schema	xmlschema	schema-valid	
+project/content-models/counted-sequence	excess	dotnet	invalid	excess.xml:1:29: The element 'r' has invalid child element 'a'.
+project/content-models/counted-sequence	excess	libxml2	invalid	excess.xml:1: element a: Schemas validity error : Element 'a': This element is not expected.
+project/content-models/counted-sequence	excess	xerces	invalid	excess.xml:1:32: cvc-complex-type.2.4.d: Invalid content was found starting with element 'a'. No child element is expected at this point.
+project/content-models/counted-sequence	excess	xmlschema	invalid	line None: Unexpected child with tag 'a' at position 7. (path /r)
+project/content-models/counted-sequence	maximum	dotnet	valid	
+project/content-models/counted-sequence	maximum	libxml2	valid	
+project/content-models/counted-sequence	maximum	xerces	valid	
+project/content-models/counted-sequence	maximum	xmlschema	valid	
+project/content-models/counted-sequence	minimum	dotnet	valid	
+project/content-models/counted-sequence	minimum	libxml2	valid	
+project/content-models/counted-sequence	minimum	xerces	valid	
+project/content-models/counted-sequence	minimum	xmlschema	valid	
+project/content-models/counted-sequence	order	dotnet	invalid	order.xml:1:13: The element 'r' has invalid child element 'b'. List of possible elements expected: 'a'.
+project/content-models/counted-sequence	order	libxml2	invalid	order.xml:1: element b: Schemas validity error : Element 'b': This element is not expected. Expected is ( a ).
+project/content-models/counted-sequence	order	xerces	invalid	order.xml:1:16: cvc-complex-type.2.4.a: Invalid content was found starting with element 'b'. One of '{a}' is expected.
+project/content-models/counted-sequence	order	xmlschema	invalid	line None: Unexpected child with tag 'b' at position 3. Tag 'a' expected. (path /r)
+project/content-models/counted-sequence	partial	dotnet	invalid	partial.xml:1:26: The element 'r' has incomplete content. List of possible elements expected: 'b'.
+project/content-models/counted-sequence	partial	libxml2	invalid	partial.xml:1: element r: Schemas validity error : Element 'r': Missing child element(s). Expected is ( b ).
+project/content-models/counted-sequence	partial	xerces	invalid	partial.xml:1:28: cvc-complex-type.2.4.b: The content of element 'r' is not complete. One of '{b}' is expected.
+project/content-models/counted-sequence	partial	xmlschema	invalid	line None: The content of element 'r' is not complete. Tag 'b' expected. (path /r)
+project/content-models/counted-sequence	schema	dotnet	schema-valid	
+project/content-models/counted-sequence	schema	libxml2	schema-valid	
+project/content-models/counted-sequence	schema	xerces	schema-valid	
+project/content-models/counted-sequence	schema	xmlschema	schema-valid	
+project/content-models/counted-sequence	short	dotnet	invalid	short.xml:1:14: The element 'r' has incomplete content. List of possible elements expected: 'a'.
+project/content-models/counted-sequence	short	libxml2	invalid	short.xml:1: element r: Schemas validity error : Element 'r': Missing child element(s). Expected is ( a ).
+project/content-models/counted-sequence	short	xerces	invalid	short.xml:1:16: cvc-complex-type.2.4.b: The content of element 'r' is not complete. One of '{a}' is expected.
+project/content-models/counted-sequence	short	xmlschema	invalid	line None: The content of element 'r' is not complete. Tag 'a' expected. (path /r)
 project/content-models/dispatch-all-sequence-control	incomplete	dotnet	invalid	incomplete.xml:1:10: The element 'r' has incomplete content. List of possible elements expected: 'b'.
 project/content-models/dispatch-all-sequence-control	incomplete	libxml2	invalid	incomplete.xml:1: element r: Schemas validity error : Element 'r': Missing child element(s). Expected is ( b ).
 project/content-models/dispatch-all-sequence-control	incomplete	xerces	invalid	incomplete.xml:1:12: cvc-complex-type.2.4.b: The content of element 'r' is not complete. One of '{b}' is expected.
@@ -6833,3 +6873,15 @@ project/content-models/wildcard-restriction-other-absent-to-namespace	schema	dot
 project/content-models/wildcard-restriction-other-absent-to-namespace	schema	libxml2	schema-valid	
 project/content-models/wildcard-restriction-other-absent-to-namespace	schema	xerces	schema-valid	
 project/content-models/wildcard-restriction-other-absent-to-namespace	schema	xmlschema	schema-valid	
+project/content-models/wrapped-counted-choice	mixed	dotnet	valid	
+project/content-models/wrapped-counted-choice	mixed	libxml2	valid	
+project/content-models/wrapped-counted-choice	mixed	xerces	error	java.lang.OutOfMemoryError: Java heap space
+project/content-models/wrapped-counted-choice	mixed	xmlschema	valid	
+project/content-models/wrapped-counted-choice	schema	dotnet	schema-valid	
+project/content-models/wrapped-counted-choice	schema	libxml2	schema-valid	
+project/content-models/wrapped-counted-choice	schema	xerces	schema-valid	
+project/content-models/wrapped-counted-choice	schema	xmlschema	schema-valid	
+project/content-models/wrapped-counted-choice	short	dotnet	invalid	short.xml:1:10: The element 'r' has incomplete content. List of possible elements expected: 'a, b'.
+project/content-models/wrapped-counted-choice	short	libxml2	invalid	short.xml:1: element r: Schemas validity error : Element 'r': Missing child element(s). Expected is one of ( a, b ).
+project/content-models/wrapped-counted-choice	short	xerces	error	java.lang.OutOfMemoryError: Java heap space
+project/content-models/wrapped-counted-choice	short	xmlschema	invalid	line None: The content of element 'r' is not complete. The particle XsdGroup(ref='letter', model='choice', occurs=[2, 20000]) occurs 1 times but the minimum is 2. Tag ('a' | 'b') expected. (path /r)
