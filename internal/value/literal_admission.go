@@ -47,13 +47,10 @@ type BoundLiteral struct {
 // aggregate pattern account (BuilderOptions.MaxTotalPatternWork); the builder
 // has no uncharged evaluation.
 func (b *Builder) Validate(id TypeID, lexical string, resolver Resolver, needs Needs) (Value, error) {
-	budget, err := b.literalBudget()
-	if err != nil {
-		return Value{}, err
+	if !b.mutable() {
+		return Value{}, ErrMetadata
 	}
-	return b.program.validateValueWithBudget(id, lexical, &evaluationRequest{
-		resolver: resolver, needs: needs, scratch: b.scratch, budget: &budget,
-	})
+	return b.program.Validate(id, lexical, resolver, needs, b.constructionLimits(), b.scratch)
 }
 
 // AdmitEnumeration returns lexical as an enumeration literal of a restriction
@@ -65,13 +62,13 @@ func (b *Builder) Validate(id TypeID, lexical string, resolver Resolver, needs N
 // had, which the builder keeps whether or not a restriction is completed with
 // the literal, and fails with ErrStorageLimit when that storage is exceeded.
 func (b *Builder) AdmitEnumeration(base TypeID, lexical string, resolver Resolver) (EnumerationLiteral, error) {
-	budget, err := b.literalBudget()
+	t, budget, err := b.beginLiteral(base)
 	if err != nil {
 		return EnumerationLiteral{}, err
 	}
-	namespaces := b.admissionNamespaces(base)
+	namespaces := b.admissionNamespaces(t)
 	var v parsedValue
-	_, err = b.program.eval(base, lexical, evalOptions{
+	_, err = b.program.eval(base, t, lexical, evalOptions{
 		resolver:      resolver,
 		needs:         NeedCanonical,
 		keyEveryList:  true,
@@ -86,7 +83,7 @@ func (b *Builder) AdmitEnumeration(base TypeID, lexical string, resolver Resolve
 	}
 	refused := b.chargeNamespaces(namespaces)
 	if err != nil {
-		return EnumerationLiteral{}, describeValueFailure(b.program, base, lexical, &v, err)
+		return EnumerationLiteral{}, describeTypeValueFailure(b.program, base, t, lexical, &v, err)
 	}
 	if refused != nil {
 		return EnumerationLiteral{}, refused
@@ -120,9 +117,9 @@ func (b *Builder) AdmitEnumeration(base TypeID, lexical string, resolver Resolve
 // it interns namespace names into, which it creates when base can hold a
 // QName or NOTATION and the program has none. It returns nil when the program
 // still has none.
-func (b *Builder) admissionNamespaces(base TypeID) *namespaceTable {
+func (b *Builder) admissionNamespaces(base *typeDef) *namespaceTable {
 	p := b.program
-	if t, ok := p.typeDef(base); ok && t.needsQName && p.namespaces == nil {
+	if base.needsQName && p.namespaces == nil {
 		p.namespaces = new(namespaceTable)
 	}
 	if p.namespaces != nil {
@@ -165,22 +162,18 @@ func (b *Builder) AdmitBound(base TypeID, facet FacetMask, lexical string) (Boun
 	if facet != FacetMinInclusive && facet != FacetMinExclusive && facet != FacetMaxInclusive && facet != FacetMaxExclusive {
 		return BoundLiteral{}, ErrMetadata
 	}
-	budget, err := b.literalBudget()
+	t, budget, err := b.beginLiteral(base)
 	if err != nil {
 		return BoundLiteral{}, err
 	}
 	p := b.program
-	t, ok := p.typeDef(base)
-	if !ok {
-		return BoundLiteral{}, ErrMetadata
-	}
 	if facet&allowedFacetMask(t.variety, t.primitive) == 0 {
 		return BoundLiteral{}, ErrMetadata
 	}
 	var v parsedValue
-	normalized, err := p.eval(base, lexical, evalOptions{scratch: b.scratch, work: &budget}, &v)
+	normalized, err := p.eval(base, t, lexical, evalOptions{scratch: b.scratch, work: &budget}, &v)
 	if err != nil {
-		return BoundLiteral{}, describeValueFailure(p, base, lexical, &v, err)
+		return BoundLiteral{}, describeTypeValueFailure(p, base, t, lexical, &v, err)
 	}
 	admission, err := newBoundAdmission(&t.facets, facet, &v.atom)
 	if err != nil {

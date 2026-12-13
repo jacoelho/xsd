@@ -73,34 +73,53 @@ func isNonSpaceXMLWhitespaceByte(b byte) bool {
 	}
 }
 
+const shortCollapseBytes = 64
+
 // CollapseXMLWhitespace replaces XML whitespace runs with one space and trims both ends.
 func CollapseXMLWhitespace(s string) string {
-	i := firstXMLWhitespaceCollapseChange(s)
-	if i < 0 {
-		return s
+	trimmed := TrimXMLWhitespace(s)
+	size, changed := collapseSize(trimmed)
+	if !changed {
+		if len(s) == len(trimmed) {
+			return s
+		}
+		// Identity tables can retain the result long after the padded input expires.
+		return strings.Clone(trimmed)
+	}
+	if size <= shortCollapseBytes {
+		return collapseShort(trimmed)
 	}
 	var b strings.Builder
-	b.Grow(len(s))
-	b.WriteString(s[:i])
-	pendingSpace := false
-	for ; i < len(s); i++ {
-		if IsXMLWhitespaceByte(s[i]) {
-			if b.Len() > 0 {
-				pendingSpace = true
-			}
-			continue
-		}
-		if pendingSpace {
+	b.Grow(size)
+	for field := range XMLFieldsSeq(trimmed) {
+		if b.Len() != 0 {
 			b.WriteByte(' ')
-			pendingSpace = false
 		}
-		b.WriteByte(s[i])
+		b.WriteString(field)
 	}
 	return b.String()
 }
 
-func firstXMLWhitespaceCollapseChange(s string) int {
-	for i := 0; i < len(s); {
+func collapseShort(trimmed string) string {
+	var buf [shortCollapseBytes]byte
+	out := buf[:0]
+	for field := range XMLFieldsSeq(trimmed) {
+		if len(out) != 0 {
+			out = append(out, ' ')
+		}
+		out = append(out, field...)
+	}
+	return string(out)
+}
+
+// collapseSize measures trimmed text. Once a change is found, text that
+// fits on the stack needs only an upper bound. Larger results must not
+// retain storage proportional to the input's whitespace.
+func collapseSize(s string) (int, bool) {
+	size := len(s)
+	changed := false
+	// The first byte and the byte after each run are non-whitespace.
+	for i := 1; i < len(s); {
 		if !IsXMLWhitespaceByte(s[i]) {
 			i++
 			continue
@@ -109,14 +128,12 @@ func firstXMLWhitespaceCollapseChange(s string) int {
 		for end < len(s) && IsXMLWhitespaceByte(s[end]) {
 			end++
 		}
-		if xmlWhitespaceRunNeedsCollapse(s, i, end) {
-			return i
+		size -= end - i - 1
+		changed = changed || s[i] != ' ' || end != i+1
+		if changed && size <= shortCollapseBytes {
+			break
 		}
-		i = end
+		i = end + 1
 	}
-	return -1
-}
-
-func xmlWhitespaceRunNeedsCollapse(s string, start, end int) bool {
-	return start == 0 || end == len(s) || end-start > 1 || isNonSpaceXMLWhitespaceByte(s[start])
+	return size, changed
 }

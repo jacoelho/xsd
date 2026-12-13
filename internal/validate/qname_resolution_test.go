@@ -30,6 +30,7 @@ func TestResolveLexicalQName(t *testing.T) {
 		{name: "unprefixed", lexical: "local", wantNS: "urn:default", wantLocal: "local", wantID: 7, wantOK: true},
 		{name: "prefixed", lexical: "p:local", wantNS: "urn:p", wantLocal: "local", wantID: 9, wantOK: true},
 		{name: "xml whitespace collapsed", lexical: "\t p:local \n", wantNS: "urn:p", wantLocal: "local", wantID: 9, wantOK: true},
+		{name: "internal whitespace", lexical: "p:\tlocal"},
 		{name: "empty prefix", lexical: ":local"},
 		{name: "empty local", lexical: "p:"},
 		{name: "multiple colons", lexical: "p:a:b"},

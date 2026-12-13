@@ -363,7 +363,7 @@ func BenchmarkUnprojectedProbeOpposing(b *testing.B) {
 		{name: "string_32KiB", id: stringID, raw: bytes.Repeat([]byte{'x'}, 32768), work: 32769},
 		{name: "anysimple_multibyte", id: value.AnySimpleTypeID, raw: []byte("é"), work: 3},
 		{name: "string_projected", id: stringID, raw: []byte("é"), work: 3, needs: value.NeedCanonical | value.NeedIdentity,
-			want: probeOppExpected{canonical: "é", key: "\x00\x1eé", identity: true}},
+			want: probeOppExpected{canonical: "é", key: "é", identity: true}},
 	} {
 		b.Run(tc.name, func(b *testing.B) {
 			var scratch value.Scratch

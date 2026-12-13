@@ -36,11 +36,9 @@ func TestFixedPatternLanguageAndReuse(t *testing.T) {
 				t.Parallel()
 				var reused Scratch
 				for _, scratch := range []*Scratch{new(Scratch), &reused, &reused} {
-					for representation, match := range fixedContractMatchers(pattern) {
-						matched, err := match(test.input, unlimitedWork, scratch)
-						if err != nil || matched != test.matched {
-							t.Fatalf("pattern=%q input=%q representation=%d: %v, %v; want %v", test.source, test.input, representation, matched, err, test.matched)
-						}
+					matched, _, err := match(pattern, test.input, unlimitedWork, scratch)
+					if err != nil || matched != test.matched {
+						t.Fatalf("pattern=%q input=%q: %v, %v; want %v", test.source, test.input, matched, err, test.matched)
 					}
 				}
 			})
@@ -73,13 +71,11 @@ func TestFixedPatternResourceBoundaries(t *testing.T) {
 	} {
 		var reused Scratch
 		for _, scratch := range []*Scratch{new(Scratch), &reused, &reused} {
-			for representation, match := range fixedContractMatchers(pattern) {
-				matched, err := match(test.input, MatchOptions{MaxWork: test.work}, scratch)
-				if test.failure != "" {
-					assertMatchLimitError(t, err, test.failure)
-				} else if err != nil || matched != test.matched {
-					t.Fatalf("input=%q work=%d representation=%d: %v, %v; want %v", test.input, test.work, representation, matched, err, test.matched)
-				}
+			matched, work, err := match(pattern, test.input, MatchOptions{MaxWork: test.work}, scratch)
+			if test.failure != "" {
+				assertMatchLimitError(t, err, test.failure)
+			} else if err != nil || matched != test.matched || work != test.work {
+				t.Fatalf("input=%q: %v, %d, %v; want %v, %d, nil", test.input, matched, work, err, test.matched, test.work)
 			}
 		}
 	}
@@ -93,36 +89,22 @@ func TestFixedPatternLongScratchAndLiteralBudget(t *testing.T) {
 	}
 	input := strings.Repeat("A", 129)
 	var reused Scratch
-	for representation, match := range fixedContractMatchers(pattern) {
-		for _, work := range []uint64{650, 649, 650} {
-			matched, err := match(input, MatchOptions{MaxWork: work}, &reused)
-			if work == 649 {
-				assertMatchLimitError(t, err, matchWorkLimitError)
-			} else if err != nil || !matched {
-				t.Fatalf("long input work=%d representation=%d: %v, %v", work, representation, matched, err)
-			}
+	for _, limit := range []uint64{650, 649, 650} {
+		matched, work, err := match(pattern, input, MatchOptions{MaxWork: limit}, &reused)
+		if limit == 649 {
+			assertMatchLimitError(t, err, matchWorkLimitError)
+		} else if err != nil || !matched || work != 650 {
+			t.Fatalf("long input: %v, %d, %v; want true, 650, nil", matched, work, err)
 		}
 	}
 	literal := mustCompile(t, `é`)
-	for representation, match := range fixedContractMatchers(literal) {
-		matched, err := match("é", MatchOptions{MaxWork: 2}, &reused)
-		if err != nil || !matched {
-			t.Fatalf("literal representation=%d: %v, %v", representation, matched, err)
-		}
-		_, err = match("é", MatchOptions{MaxWork: 1}, &reused)
-		assertMatchLimitError(t, err, matchWorkLimitError)
+	matched, work, err := match(literal, "é", MatchOptions{MaxWork: 2}, &reused)
+	if err != nil || !matched || work != 2 {
+		t.Fatalf("literal: %v, %d, %v; want true, 2, nil", matched, work, err)
 	}
-}
-
-func fixedContractMatchers(pattern *Pattern) [2]func(string, MatchOptions, *Scratch) (bool, error) {
-	return [2]func(string, MatchOptions, *Scratch) (bool, error){
-		func(input string, options MatchOptions, scratch *Scratch) (bool, error) {
-			matched, _, err := pattern.Match([]byte(input), options, scratch)
-			return matched, err
-		},
-		func(input string, options MatchOptions, scratch *Scratch) (bool, error) {
-			matched, _, err := pattern.Match([]byte(input), options, scratch)
-			return matched, err
-		},
+	matched, _, err = match(literal, "é", MatchOptions{MaxWork: 1}, &reused)
+	assertMatchLimitError(t, err, matchWorkLimitError)
+	if matched {
+		t.Fatal("literal matched beyond the work limit")
 	}
 }

@@ -322,3 +322,40 @@ func listWithPatternSpec(t *testing.T, patternSource string, literal *LiteralTex
 	}
 	return builder, listID
 }
+
+func TestPlainStringListChargesEveryItem(t *testing.T) {
+	b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
+	id, err := b.Reserve()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = CompleteText(b, id, TypeText{Base: NoType, ListItem: BuiltinString}); err != nil {
+		t.Fatal(err)
+	}
+	p, err := SealAll(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		text string
+		work uint64
+	}{
+		{"  ", 3},
+		{"a", 4},
+		{" a\t  é ", 14},
+	} {
+		for _, needs := range []Needs{0, NeedCanonical, NeedIdentity} {
+			for _, work := range []uint64{test.work - 1, test.work} {
+				limits := EvaluationLimits{Work: work, PatternWork: 1024, PatternTotal: PatternTotalForTest()}
+				_, err := p.Validate(id, test.text, Resolver{}, needs, limits, new(Scratch))
+				var want error
+				if work < test.work {
+					want = ErrLimit
+				}
+				if !errors.Is(err, want) {
+					t.Errorf("Validate(%q, needs %v, work %d) = %v, want %v", test.text, needs, work, err, want)
+				}
+			}
+		}
+	}
+}

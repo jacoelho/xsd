@@ -514,6 +514,39 @@ func TestSchemaSourceBytesLedgerChargesOpenerRepeatsAgain(t *testing.T) {
 	expectSourceCode(t, err, xsderrors.CodeSchemaLimit)
 }
 
+func TestRootReferenceFailurePrecedesDescendantResolution(t *testing.T) {
+	t.Parallel()
+	const root = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xml:base="dir/">
+  <xs:import namespace="urn:first"/>
+  <xs:include schemaLocation="a.xsd" xml:base="sub/"/>
+  <xs:import namespace="urn:second"/>
+  <xs:include schemaLocation="b.xsd"/>
+</xs:schema>`
+	const child = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:include schemaLocation="nested.xsd"/></xs:schema>`
+	failure := errors.New("b.xsd unavailable")
+	type call struct{ base, location string }
+	var calls []call
+	resolve := func(base, location string) (source.Source, error) {
+		calls = append(calls, call{base, location})
+		switch location {
+		case "a.xsd":
+			return source.Bytes("a.xsd", []byte(child)), nil
+		case "b.xsd":
+			return source.Source{}, failure
+		default:
+			return source.Source{}, errors.New("unexpected reference " + location)
+		}
+	}
+	_, err := schema.Compile(schema.Options{}, []source.Source{source.Bytes("root.xsd", []byte(root)).WithResolver(resolve)})
+	if want := []call{{"dir/sub/", "a.xsd"}, {"dir/", "b.xsd"}}; !slices.Equal(calls, want) {
+		t.Fatalf("resolver calls = %q, want %q", calls, want)
+	}
+	diagnostic := sourceDiagnostic(t, err, xsderrors.CodeSchemaRead)
+	if !errors.Is(err, failure) || diagnostic.Path() != "root.xsd" || diagnostic.Line() != 5 {
+		t.Fatalf("Compile() = %v, want b.xsd failure at root.xsd:5", err)
+	}
+}
+
 func TestSchemaSourceLimitFailuresAreLocated(t *testing.T) {
 	t.Parallel()
 	const rootText = "<xs:schema " + sourceLedgerNS + " targetNamespace=\"urn:root\">\n" +

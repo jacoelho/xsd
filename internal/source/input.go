@@ -21,7 +21,7 @@ func (s Source) OpenInput(maxBytes int64) (*Input, ReadResult) {
 		if int64(len(s.data)) > maxBytes {
 			return nil, ReadResult{LimitExceeded: true}
 		}
-		return newBytesInput(s.data, *s.digest, maxBytes), ReadResult{}
+		return newBytesInput(s.data, s.digest, maxBytes), ReadResult{}
 	case sourceOpener, sourceFile:
 		if s.open == nil {
 			return nil, ReadResult{
@@ -71,8 +71,6 @@ type ReadResult struct {
 	OpenNotFound bool
 }
 
-const sourceInputBufferSize = 32 << 10
-
 const maxConsecutiveEmptySchemaReads = 100
 
 // errInputLimit ends a Read that crossed the byte bound. The bound's owner
@@ -93,19 +91,16 @@ var errInvalidInput = errors.New("schema input is invalid")
 // parse of the input fails still calls Finish, whose read, close and limit
 // failures take precedence over the parse failure.
 type Input struct {
-	stream  io.ReadCloser
-	digest  hash.Hash
-	readErr error
-	memory  bytes.Reader
-	final   ReadResult
-
-	memoryDigest [sha256.Size]byte
+	stream       io.ReadCloser
+	digest       hash.Hash
+	readErr      error
+	memoryDigest *[sha256.Size]byte
+	memory       bytes.Reader
+	final        ReadResult
 	max          int64
-	memoryBytes  int64
 	bytes        int64
 	emptyReads   int
 
-	inMemory      bool
 	limitExceeded bool
 	phase         inputPhase
 }
@@ -144,12 +139,10 @@ func newInput(reader io.ReadCloser, maxBytes int64) *Input {
 	}
 }
 
-func newBytesInput(data []byte, digest [sha256.Size]byte, maxBytes int64) *Input {
+func newBytesInput(data []byte, digest *[sha256.Size]byte, maxBytes int64) *Input {
 	input := &Input{
 		max:          maxBytes,
 		memoryDigest: digest,
-		memoryBytes:  int64(len(data)),
-		inMemory:     true,
 		phase:        inputReading,
 	}
 	input.memory.Reset(data)
@@ -194,7 +187,7 @@ func (in *Input) Read(p []byte) (int, error) {
 // states nothing, for a streamed source. internal/xmlstream sizes its input
 // window from it.
 func (in *Input) Len() int {
-	if !in.inMemory {
+	if in.memoryDigest == nil {
 		return -1
 	}
 	return in.memory.Len()
@@ -210,14 +203,14 @@ func (in *Input) Finish() ReadResult {
 	case inputInvalid:
 		in.fail(errInvalidInput)
 	case inputReading:
-		if in.inMemory {
+		if in.memoryDigest != nil {
 			// Byte-backed sources are immutable and were checked against max at
 			// open time. Their complete identity is already known, so a partial
 			// parser read needs no drain or allocation.
-			in.bytes = in.memoryBytes
+			in.bytes = in.memory.Size()
 			in.phase = inputEnded
 		} else {
-			in.drain()
+			_, _ = io.Copy(io.Discard, in) //nolint:errcheck // Read records every failure and limit breach for seal.
 		}
 	case inputEnded, inputFailed:
 	}
@@ -241,7 +234,7 @@ func (in *Input) Discard() error {
 // seal is the only transition to inputFinished: it releases the in-memory
 // source and freezes the result, including any close failure.
 func (in *Input) seal(closeErr error) ReadResult {
-	if in.inMemory {
+	if in.memoryDigest != nil {
 		in.memory.Reset(nil)
 	}
 	in.final = in.result(closeErr)
@@ -252,15 +245,6 @@ func (in *Input) seal(closeErr error) ReadResult {
 func (in *Input) fail(err error) {
 	in.readErr = err
 	in.phase = inputFailed
-}
-
-func (in *Input) drain() {
-	buf := make([]byte, sourceInputBufferSize)
-	for in.phase == inputReading {
-		if _, err := in.Read(buf); err != nil {
-			return
-		}
-	}
 }
 
 // closeSource detaches the stream before closing it, so a closer that panics
@@ -291,7 +275,7 @@ func (in *Input) bound(p []byte) []byte {
 func (in *Input) readChunk(p []byte) (int, error) {
 	var n int
 	var err error
-	if in.inMemory {
+	if in.memoryDigest != nil {
 		n, err = in.memory.Read(p)
 	} else {
 		n, err = in.stream.Read(p)
@@ -348,7 +332,7 @@ func (in *Input) record(data []byte) {
 	} else {
 		in.bytes += n
 	}
-	if !in.inMemory {
+	if in.memoryDigest == nil {
 		_, _ = in.digest.Write(data)
 	}
 }
@@ -375,8 +359,8 @@ func (in *Input) result(closeErr error) ReadResult {
 }
 
 func (in *Input) digestSum() [sha256.Size]byte {
-	if in.inMemory {
-		return in.memoryDigest
+	if in.memoryDigest != nil {
+		return *in.memoryDigest
 	}
 	var result [sha256.Size]byte
 	if in.digest == nil {

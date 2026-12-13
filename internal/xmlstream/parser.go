@@ -8,11 +8,7 @@ import (
 
 // parser tokenizes XML into borrowed stream tokens for Reader.
 type parser struct {
-	names *nameCache
-	// expectedEnd is the open element's name, supplied by Reader before each
-	// token. It only lets an end tag that spells it skip interning; Reader
-	// still owns topology and the closing-name match.
-	expectedEnd      lexicalName
+	names            *nameCache
 	pendingEnd       endElement
 	attrs            []Attr
 	nameBuf          []byte
@@ -39,9 +35,6 @@ type parser struct {
 	tokenBoundsAttrs       bool
 	emitCommentPI          bool
 	skipOrdinaryAttrValues bool
-	// region is where the next token starts in the document, supplied by
-	// Reader before each token; its zero value is inside the root element.
-	region documentRegion
 }
 
 // reset atomically prepares p to read r with one validated configuration.
@@ -71,8 +64,6 @@ func (p *parser) detach() {
 	p.br.detach()
 	p.resetBuffers()
 	p.names = nil
-	p.expectedEnd = lexicalName{}
-	p.region = regionElement
 	p.pendingEnd = endElement{}
 	p.pendingEndOffset = 0
 	p.inCDATA = false
@@ -121,12 +112,13 @@ func resetRetainedBytes(s []byte) []byte {
 	return s[:0]
 }
 
-// next fills dst with the next token. Returned token byte slices are valid
-// until the next call to Next or Reset. On error dst is unspecified; Reader
-// clears its owned token before exposing the error.
+// next fills dst with the next token in region. expectedEnd allows an end
+// tag to reuse its spelling. Reader.MatchEnd checks the actual match.
+// Returned token byte slices are valid until the next call to Next or Reset.
+// On error dst is unspecified and Reader clears it before exposing the error.
 //
 //nolint:gocognit,funlen // This loop owns parser state; splitting it adds a call to every token transition.
-func (p *parser) next(dst *Token) error {
+func (p *parser) next(dst *Token, region documentRegion, expectedEnd *lexicalName) error {
 	clear(p.attrs)
 	p.attrs = p.attrs[:0]
 	if p.inCDATA {
@@ -157,7 +149,7 @@ func (p *parser) next(dst *Token) error {
 		}
 		if b != '<' {
 			p.atStart = false
-			if p.region != regionElement {
+			if region != regionElement {
 				if outsideErr := p.readOutsideRootWhitespace(dst, b, line, col); outsideErr != nil {
 					return outsideErr
 				}
@@ -174,12 +166,12 @@ func (p *parser) next(dst *Token) error {
 		if err != nil {
 			return streamSyntaxError("unexpected EOF after <", err)
 		}
-		if err := p.admitMarkupOpen(next); err != nil {
+		if err := region.admitMarkupOpen(next); err != nil {
 			return err
 		}
 		switch next {
 		case '/':
-			end, err := p.readEndElement()
+			end, err := p.readEndElement(expectedEnd)
 			if err != nil {
 				return err
 			}
@@ -189,7 +181,7 @@ func (p *parser) next(dst *Token) error {
 			p.withTokenSpan(dst, tokenStart)
 			return nil
 		case '!':
-			skip, err := p.readMarkup(dst, line, col)
+			skip, err := p.readMarkup(dst, region, line, col)
 			if err != nil {
 				return err
 			}
@@ -247,13 +239,13 @@ const (
 
 // admitMarkupOpen judges the byte after '<' by the document region: outside
 // the root element no end tag opens, and after it no element opens.
-func (p *parser) admitMarkupOpen(next byte) error {
+func (region documentRegion) admitMarkupOpen(next byte) error {
 	switch {
-	case p.region == regionElement:
+	case region == regionElement:
 		return nil
 	case next == '/':
 		return errUnexpectedEnd
-	case p.region == regionEpilogue && (next >= utf8.RuneSelf || nameByteClasses[next]&nameByteStart != 0):
+	case region == regionEpilogue && (next >= utf8.RuneSelf || nameByteClasses[next]&nameByteStart != 0):
 		return errMultipleRoots
 	}
 	return nil

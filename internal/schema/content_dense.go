@@ -46,14 +46,14 @@ func mayUseDenseDFA(row *compiledModelRowRead) bool {
 	return len(row.Edges) >= denseDFAMinEdges && row.indexKind() == publishedDFAMap && len(row.index.data) == 0
 }
 
-// addDenseDFAIndexes gives rows dense name indexes while budget lasts.
-// Conversion follows mandatory publication and visits models/rows in source
+// prepareDenseDFAIndexes stages dense name indexes while budget lasts.
+// Preparation leaves the shared rows untouched and visits them in source
 // order. Exhaustion stops the phase; the remaining rows keep their complete
 // map indexes. A dense index spans the local-name IDs of a row's elements, so
 // which rows get one depends on the compilation order that assigns name IDs.
 // A map index position outside its row is an internal invariant, reported
 // before any row changes representation.
-func addDenseDFAIndexes(models []compiledModelRead, budget *denseIndexBudget) error {
+func prepareDenseDFAIndexes(models []compiledModelRead, budget *denseIndexBudget) (denseDFAIndexes, error) {
 	var converted []denseDFARow
 	for i := range models {
 		if !budget.spend(1) {
@@ -67,16 +67,21 @@ func addDenseDFAIndexes(models []compiledModelRead, budget *denseIndexBudget) er
 		var err error
 		converted, exhausted, err = appendDenseDFARows(converted, model.Rows, budget)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if exhausted {
 			break
 		}
 	}
-	for _, conversion := range converted {
+	return converted, nil
+}
+
+type denseDFAIndexes []denseDFARow
+
+func (indexes denseDFAIndexes) install() {
+	for _, conversion := range indexes {
 		*conversion.row.index = publishedDFAIndex{kind: publishedDFADense, data: conversion.data}
 	}
-	return nil
 }
 
 type denseDFARow struct {

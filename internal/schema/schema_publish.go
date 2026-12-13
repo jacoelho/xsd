@@ -4,9 +4,8 @@ import "github.com/jacoelho/xsd/xsderrors"
 
 // publishSchema validates compiler-owned state, constructs one immutable
 // validation program, and seals the result. The caller must provide exclusive
-// access to build for the duration of the call. A rejected build must be
-// discarded: a rejection after its value program is sealed leaves the value
-// builder sealed. On success, build is cleared and the returned schema owns
+// access to build for the duration of the call. A rejected build remains
+// unsealed. On success, build is cleared and the returned schema owns
 // all validation-facing storage. The schema takes the global attribute and type
 // bindings, the notation declarations, the name indexes, the indexes of the
 // attribute-use sets and the compiled content tables, already over published
@@ -38,6 +37,12 @@ func sealSchemaProgram(build *schemaBuild, work contentModelWork) (*Schema, erro
 	if err = validatePublishedSimpleTypes(&program, build); err != nil {
 		return nil, err
 	}
+	budget := defaultDenseIndexBudget()
+	indexes, err := prepareDenseDFAIndexes(program.CompiledModels, &budget)
+	if err != nil {
+		return nil, auditError("", err)
+	}
+	// Sealing consumes the value builder. Only infallible writes may follow.
 	valueProgram, err := build.valueBuilder.SealKeeping(build.ReachableSimpleTypes)
 	if err != nil {
 		return nil, auditError("sealing the value program", err)
@@ -45,13 +50,7 @@ func sealSchemaProgram(build *schemaBuild, work contentModelWork) (*Schema, erro
 	program.Value = valueProgram
 	published := &Schema{program: program}
 	published.TypeStart(complexRef(program.TypeDerivations.AnyTypeID()), NoElement, &published.program.AnyTypeStart)
-	// Dense conversion rewrites rows that build still shares, so it follows
-	// every other step that can reject the build, and rewrites none when it
-	// rejects the build itself.
-	dense := defaultDenseIndexBudget()
-	if err := addDenseDFAIndexes(published.program.CompiledModels, &dense); err != nil {
-		return nil, auditError("", err)
-	}
+	indexes.install()
 	return published, nil
 }
 

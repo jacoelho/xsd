@@ -67,18 +67,18 @@ func parseDefault(cell string) (uint64, error) {
 		return 0, fmt.Errorf("default %q is not a code span", cell)
 	}
 	text = text[1 : len(text)-1]
-	multiplier := uint64(1)
-	for suffix, m := range map[string]uint64{" KiB": 1 << 10, " MiB": 1 << 20} {
-		if trimmed, ok := strings.CutSuffix(text, suffix); ok {
-			text, multiplier = trimmed, m
-		}
+	shift := 0
+	if number, ok := strings.CutSuffix(text, " KiB"); ok {
+		text, shift = number, 10
+	} else if number, ok := strings.CutSuffix(text, " MiB"); ok {
+		text, shift = number, 20
 	}
 	if text == "" || strings.HasPrefix(text, "_") || strings.HasSuffix(text, "_") || strings.Contains(text, "__") {
 		return 0, fmt.Errorf("default %q is malformed", cell)
 	}
-	n, err := strconv.ParseUint(strings.ReplaceAll(text, "_", ""), 10, 64)
+	n, err := strconv.ParseUint(strings.ReplaceAll(text, "_", ""), 10, 64-shift)
 	if err != nil {
 		return 0, fmt.Errorf("default %q: %w", cell, err)
 	}
-	return n * multiplier, nil
+	return n << shift, nil
 }

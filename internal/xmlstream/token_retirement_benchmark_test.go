@@ -318,14 +318,13 @@ func BenchmarkParserTokenRetirement(b *testing.B) {
 			if err := reader.resetParser(&input, Config{EmitCommentPI: true}); err != nil {
 				return err
 			}
-			reader.parser.region = regionProlog
-			if err := reader.parser.next(&token); err != nil {
+			if err := reader.parser.next(&token, regionProlog, nil); err != nil {
 				return err
 			}
 			if token.Kind != KindPI {
 				return errors.New("raw first publication differs from literal PI")
 			}
-			err := reader.parser.next(&token)
+			err := reader.parser.next(&token, regionProlog, nil)
 			if boundary, ok := errors.AsType[*boundaryError](err); !ok || classOf(boundary) != failureUnsupported {
 				return fmt.Errorf("raw second publication = %w, want the unsupported DTD error", err)
 			}

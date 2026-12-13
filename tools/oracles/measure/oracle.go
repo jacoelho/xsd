@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"os"
 	"os/exec"
 	"slices"
@@ -64,10 +63,14 @@ type runResult struct {
 	errored  bool
 }
 
-func (r *runResult) add(run runResult) {
-	r.rows = append(r.rows, run.rows...)
-	maps.Copy(r.versions, run.versions)
-	r.errored = r.errored || run.errored
+func mergeVersions(versions, reported map[corpus.Provider]string) error {
+	for p, v := range reported {
+		if prev, ok := versions[p]; ok && prev != v {
+			return fmt.Errorf("reported %s version %q and %q", p, prev, v)
+		}
+		versions[p] = v
+	}
+	return nil
 }
 
 // parseRun reads run.sh output as phase of caseID measured with providers. The

@@ -32,7 +32,7 @@ func TestPrimitiveKindOutsideDomainIsMetadata(t *testing.T) {
 		call   func(kind primitiveKind, input string) error
 	}{
 		{name: "parseScalarAtomic", domain: scalarKinds, input: "1", call: func(kind primitiveKind, input string) error {
-			return parseScalarAtomic(new(parsedValue), kind, input, primitiveNeedCanonical)
+			return parseScalarAtomic(new(parsedValue), &typeDef{primitive: kind}, input, primitiveNeedCanonical)
 		}},
 		{name: "parseTemporalAtomic", domain: temporalKinds, input: "2000-01-01", call: func(kind primitiveKind, input string) error {
 			return parseTemporalAtomic(new(parsedValue), kind, input, primitiveNeedCanonical)

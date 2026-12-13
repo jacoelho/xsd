@@ -338,7 +338,7 @@ func durationAtReference(d durationValue, year, month int64) (durationInteger, s
 	days := y*365 + (y+3)/4 - (y+99)/100 + (y+399)/400
 	beforeMonth := [...]int64{0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334}
 	days += beforeMonth[m]
-	if m >= 2 && leapYearRule(int(y%400), int(y%100), int(y%4)) {
+	if m >= 2 && leapYearRule(int(y)) {
 		days++
 	}
 	point := cycles.mul(146097).add(durationInteger{small: days}).mul(86400).add(seconds)

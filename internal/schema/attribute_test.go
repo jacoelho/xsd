@@ -33,9 +33,9 @@ func TestAttributeUseRead(t *testing.T) {
 	constraints := publishedValueConstraints{}
 	use := newAttributeUseRead(&names, attributeUse{
 		Name: name, Type: 7, ValueConstraint: fixed, Required: true,
-	}, constraints)
-	defaulted := newAttributeUseRead(&names, attributeUse{Name: name, Type: 7, ValueConstraint: def}, constraints)
-	empty := newAttributeUseRead(&names, attributeUse{ValueConstraint: &valueConstraint{Fixed: true}}, constraints)
+	}, 0, constraints)
+	defaulted := newAttributeUseRead(&names, attributeUse{Name: name, Type: 7, ValueConstraint: def}, 0, constraints)
+	empty := newAttributeUseRead(&names, attributeUse{ValueConstraint: &valueConstraint{Fixed: true}}, 0, constraints)
 	set := AttributeUseSetRead{uses: []attributeUseRead{use, defaulted, empty}}
 	for range 2 {
 		fixedRead := set.uses[0].constraint

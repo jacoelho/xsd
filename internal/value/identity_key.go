@@ -31,7 +31,7 @@ func (l *ListIdentity) Append(item Value) error {
 }
 
 // Key returns the identity key of the list.
-func (l *ListIdentity) Key() string { return framedListIdentityKey(l.framed.String()) }
+func (l *ListIdentity) Key() string { return listIdentityTag + l.framed.String() }
 
 // TextBytes returns the identity text length of the list: its items' and one
 // separating space between each two.
@@ -58,46 +58,31 @@ func (l *ListIdentity) countItem(textBytes int) {
 	l.textBytes += textBytes
 }
 
-// framedListIdentityKey tags an already framed item sequence as a list key.
-func framedListIdentityKey(framed string) string {
-	var b strings.Builder
-	b.Grow(2 + len(framed))
-	appendListIdentityTag(&b)
-	b.WriteString(framed)
-	return b.String()
+// XML 1.0 character data cannot contain the record separator. A string can
+// therefore be its own key, even when empty. Every other primitive and every
+// list carries a tag containing that separator. The list tag starts with a
+// byte outside the primitiveKind range (I-017).
+const (
+	identitySeparator = '\x1e'
+	listIdentityTag   = "\xff" + string(identitySeparator)
+)
+
+func primitiveIdentityTag(kind primitiveKind) string {
+	if kind == primitiveString {
+		return ""
+	}
+	return string([]byte{byte(kind), identitySeparator})
 }
 
-func appendListIdentityTag(b *strings.Builder) {
-	b.WriteByte(listIdentityTag)
-	b.WriteByte('\x1e')
-}
-
-// primitiveIdentityKey builds the value-space identity key for one primitive
-// value. The separator and primitive tag are part of the schema/runtime
-// identity contract; callers must pass the primitive's canonical identity
-// spelling, not its source lexical form.
 func primitiveIdentityKey(kind primitiveKind, canonical string) string {
-	var b strings.Builder
-	b.Grow(2 + len(canonical))
-	appendPrimitiveIdentityTag(&b, kind)
-	b.WriteString(canonical)
-	return b.String()
-}
-
-func appendPrimitiveIdentityTag(b *strings.Builder, kind primitiveKind) {
-	b.WriteByte(byte(kind))
-	b.WriteByte('\x1e')
+	return primitiveIdentityTag(kind) + canonical
 }
 
 // appendPrimitiveIdentityItemFrame starts a list item whose identity spelling
 // has spellingBytes bytes; the caller writes the spelling next.
 func appendPrimitiveIdentityItemFrame(b *strings.Builder, kind primitiveKind, spellingBytes int, digits *[20]byte) {
-	b.Write(strconv.AppendInt(digits[:0], int64(spellingBytes)+2, 10))
+	tag := primitiveIdentityTag(kind)
+	b.Write(strconv.AppendInt(digits[:0], int64(spellingBytes)+int64(len(tag)), 10))
 	b.WriteByte(':')
-	appendPrimitiveIdentityTag(b, kind)
+	b.WriteString(tag)
 }
-
-// listIdentityTag marks a list key in place of a primitive kind. It lies
-// outside the primitiveKind range, so no list key, including an empty list's,
-// equals an atomic key (I-017).
-const listIdentityTag = 0xff

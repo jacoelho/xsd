@@ -5,58 +5,38 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-// validateBuiltinDerived validates normalized against the lexical rule that a
-// built-in simple type layers on its primitive.
-func validateBuiltinDerived(kind builtinKind, normalized string) error {
+func validateStringLexical[T byteText](kind builtinKind, text T) error {
 	switch kind {
-	case builtinIntegerLexical:
-		return validateIntegerLexical(normalized)
-	case builtinEntity:
-		return validateEntityLexical(normalized)
-	case builtinLanguageLexical:
-		return validateLanguageLexical(normalized)
-	case builtinNameLexical, builtinNCNameLexical, builtinNMTOKENLexical:
-		return validateNameLexical(kind, []byte(normalized))
 	case builtinNoLexical:
 		return nil
-	}
-	return ErrMetadata
-}
-
-// validateNameLexical checks text against the Name, NCName or NMTOKEN rule
-// that kind names; any other kind is ErrMetadata.
-func validateNameLexical(kind builtinKind, text []byte) error {
-	switch kind { //nolint:exhaustive // validateBuiltinDerived handles the other kinds.
+	case builtinLanguageLexical:
+		if !lex.IsLanguage(text) {
+			return errInvalidLanguage
+		}
 	case builtinNameLexical:
 		if !lex.IsXMLName(text) {
 			return errInvalidName
 		}
-	case builtinNCNameLexical:
-		if !lex.IsNCName(text) {
-			return errInvalidNCName
-		}
+	case builtinNCNameLexical, builtinEntity:
+		return validateNCNameLexical(kind, text)
 	case builtinNMTOKENLexical:
 		if !lex.IsNMTOKEN(text) {
 			return errInvalidNMTOKEN
 		}
-	default:
+	case builtinIntegerLexical:
 		return ErrMetadata
 	}
 	return nil
 }
 
-func validateLanguageLexical(normalized string) error {
-	if !lex.IsLanguage(normalized) {
-		return errInvalidLanguage
-	}
-	return nil
-}
-
-func validateEntityLexical(normalized string) error {
-	if !lex.IsNCName(normalized) {
+func validateNCNameLexical[T byteText](kind builtinKind, text T) error {
+	if !lex.IsNCName(text) {
 		return errInvalidNCName
 	}
-	return errUnsupportedEntity
+	if kind == builtinEntity {
+		return errUnsupportedEntity
+	}
+	return nil
 }
 
 // errUnsupportedEntity is the only unsupported diagnostic that evaluation

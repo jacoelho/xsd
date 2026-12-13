@@ -71,6 +71,9 @@ func TestBuiltinValueContracts(t *testing.T) {
 		{"duration", "P", false},
 		{"date", "2024-02-29Z", true},
 		{"date", "2023-02-29Z", false},
+		{"date", "123456789012345678902000-02-29", true},
+		{"date", "-123456789012345678901900-02-29", false},
+		{"date", "0004-02-29", true},
 		{"dateTime", "2024-02-29T12:34:56Z", true},
 		{"dateTime", "2024-02-29", false},
 		{"dateTime", "2016-12-31T23:59:59Z", true},
@@ -94,6 +97,8 @@ func TestBuiltinValueContracts(t *testing.T) {
 		{"hexBinary", "0", false},
 		{"base64Binary", "YQ==", true},
 		{"base64Binary", "YQ=", false},
+		{"base64Binary", " Y\t Q=\r\n= ", true},
+		{"base64Binary", " Y\t R=\r\n= ", false},
 		{"QName", "p:item", true},
 		{"QName", "q:item", false},
 		{"NOTATION", "p:item", true},
@@ -116,9 +121,19 @@ func TestBuiltinValueContracts(t *testing.T) {
 				t.Fatalf("missing builtin %q", tc.typ)
 			}
 			for _, needs := range []value.Needs{0, value.NeedCanonical | value.NeedIdentity} {
-				_, err := program.Validate(id, tc.lexical, resolver, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, new(value.Scratch))
+				want, err := program.Validate(id, tc.lexical, resolver, needs, lawLimits(), new(value.Scratch))
 				if (err == nil) != tc.valid {
 					t.Errorf("Validate(%q, needs=%d) = %v, valid = %v", tc.lexical, needs, err, tc.valid)
+				}
+				raw := []byte(tc.lexical)
+				got, bytesErr := program.ValidateBytes(id, raw, resolver, needs, lawLimits(), new(value.Scratch))
+				clear(raw)
+				if !sameValueOutcome(bytesErr, err) {
+					t.Errorf("needs=%d: ValidateBytes = %v, Validate = %v", needs, bytesErr, err)
+				}
+				if tc.valid && (got.Type() != id || got.CanonicalText() != want.CanonicalText() ||
+					got.IdentityKey() != want.IdentityKey() || got.IDs() != want.IDs() || got.IDRefs() != want.IDRefs()) {
+					t.Errorf("needs=%d: borrowed projections = %#v, want %#v", needs, got, want)
 				}
 			}
 		})

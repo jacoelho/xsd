@@ -278,7 +278,7 @@ func (b *byteStream) fill() error {
 }
 
 // consumeBuffered advances past n bytes previously returned by buffered.
-// Callers pass n > 0 after proving the bytes contain neither CR nor LF.
+// Callers prove the bytes contain neither CR nor LF.
 func (b *byteStream) consumeBuffered(n int) {
 	b.off += n
 }

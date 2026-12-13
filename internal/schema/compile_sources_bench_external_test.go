@@ -11,6 +11,29 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
+// BenchmarkCompileSharedImport compiles twenty documents importing one common
+// schema. An opener must re-read that schema on every reach.
+func BenchmarkCompileSharedImport(b *testing.B) {
+	graph := newCommonGraph()
+	for _, test := range []struct {
+		name string
+		root source.Source
+	}{
+		{"bytes", graph.bytesRoot()},
+		{"opener", graph.openerRoot()},
+	} {
+		b.Run(test.name, func(b *testing.B) {
+			sources := []source.Source{test.root}
+			b.ReportAllocs()
+			for b.Loop() {
+				if _, err := schema.Compile(schema.Options{}, sources); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
 func BenchmarkCompileSourceDocuments(b *testing.B) {
 	for _, shape := range []string{"distinct", "identity_constraints"} {
 		b.Run(shape, func(b *testing.B) {

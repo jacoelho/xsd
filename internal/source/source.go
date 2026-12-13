@@ -60,9 +60,6 @@ func File(file string) Source {
 
 // Bytes returns an in-memory schema source.
 func Bytes(name string, data []byte) Source {
-	if data == nil {
-		data = []byte{}
-	}
 	data = bytes.Clone(data)
 	digest := sha256.Sum256(data)
 	return Source{name: name, data: data, digest: &digest, kind: sourceBytes}

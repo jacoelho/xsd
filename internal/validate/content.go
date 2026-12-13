@@ -20,7 +20,7 @@ func childContentPolicy(typ schema.TypeID, simpleContent schema.SimpleTypeID) va
 // acceptChild selects the assessment of a child into the caller-owned start
 // and advances the parent's content model past it. A recoverable content
 // failure is returned after start holds the lax assessment that recovers it.
-func (s *session) acceptChild(parent *frame, rn schema.RuntimeName, flags xsiStartAttributeFlags, line, col int, start *schemaStart) error {
+func (s *session) acceptChild(parent *frame, rn schema.RuntimeName, hasXSIType bool, line, col int, start *schemaStart) error {
 	if parent.mode != elementAssessed {
 		*start = wildcardSkippedSchemaStart()
 		return nil
@@ -34,7 +34,7 @@ func (s *session) acceptChild(parent *frame, rn schema.RuntimeName, flags xsiSta
 	scratch := s.contentScratch(parent)
 	kind, element := s.rt.NextContent(&parent.content, schema.ContentInput{
 		Name:       rn,
-		HasXSIType: flags.xsiType,
+		HasXSIType: hasXSIType,
 	}, &scratch)
 	switch kind {
 	case schema.ContentMatchNone:

@@ -140,16 +140,14 @@ func (p *parser) readWindowName(first byte) (name xml.Name, ok bool, err error) 
 	if err = p.chargeTokenBytes(1 + n); err != nil {
 		return xml.Name{}, true, err
 	}
-	if n == 0 && first < utf8.RuneSelf && nameByteClasses[window[0]]&nameByteDelimiter != 0 {
-		// readName admits only a start byte as an ASCII first byte, and alone
-		// it is a valid unprefixed name; split is skipped because it does not
-		// inline.
-		local, symbol := p.names.intern(b.buf[off-1 : off])
+	b.consumeBuffered(n)
+	spelling := b.buf[off-1 : off+n]
+	if scan.colon == 0 && scan.high < utf8.RuneSelf && nameByteClasses[window[n]]&nameByteDelimiter != 0 {
+		local, symbol := p.names.intern(spelling)
 		p.nameSymbol = symbol
 		return xml.Name{Local: local}, true, nil
 	}
-	b.consumeBuffered(n)
-	name, err = p.endName(b.buf[off-1:off+n], scan, window[n])
+	name, err = p.endName(spelling, scan, window[n])
 	return name, true, err
 }
 

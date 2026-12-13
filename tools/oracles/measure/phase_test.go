@@ -5,10 +5,27 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/corpus"
 )
+
+func TestMeasureCaseRejectsProviderVersionChangeBetweenPhases(t *testing.T) {
+	installFakeDocker(t, countingRun(`case "$*" in
+	*.xml) `+passingRun+` ;;
+	*) `+xmlschemaRun("P2\\tschema-valid\\t")+` ;;
+esac
+`))
+	c := schemaCase(t, "project/a")
+	writeTestTree(t, map[string]string{"one.xml": "<one/>"})
+	c.Instances = []corpus.Instance{{TestName: "first", File: "one.xml", Expected: corpus.ExpectedValid}}
+	m := &measurer{digest: testDigest, cache: t.TempDir()}
+	_, err := m.measureCase(t.Context(), turn{slot: "slot"}, c)
+	if err == nil || !strings.Contains(err.Error(), "phase first") || !strings.Contains(err.Error(), `xmlschema version "P2" and "P"`) {
+		t.Fatalf("measureCase() error = %v, want both xmlschema versions and the conflicting phase", err)
+	}
+}
 
 func TestMountRootCoversDeclaredFiles(t *testing.T) {
 	installFakeDocker(t, countingRun(passingRun))

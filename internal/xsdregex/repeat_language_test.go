@@ -113,7 +113,7 @@ func TestCountedMachineHoldsAtMostUnrolledStatesAndTracksAtMostThreeTimesAsMany(
 		sources = append(sources, repeatLanguageSources(body)...)
 	}
 	for _, source := range sources {
-		unrolled := newRepeatPlan(mustParse(t, source), 0).unrolled
+		unrolled := newRepeatPlan(mustParse(t, source)).unrolled
 		pattern := mustCompileWithoutDFA(t, source)
 		if states := uint64(len(pattern.states)); states > unrolled {
 			t.Errorf("%q: %d states, want at most %d unrolled", source, states, unrolled)
@@ -217,7 +217,7 @@ func TestRepeatPlanUnrolledCountEqualsUnrolledMachine(t *testing.T) {
 		if _, err := c.compileRoot(root); err != nil {
 			t.Fatalf("compile %q: %v", source, err)
 		}
-		if got, want := newRepeatPlan(root, 0).unrolled, uint64(len(c.states)); got != want {
+		if got, want := newRepeatPlan(root).unrolled, uint64(len(c.states)); got != want {
 			t.Errorf("%q: plan counts %d unrolled states, compiler emits %d", source, got, want)
 		}
 	}

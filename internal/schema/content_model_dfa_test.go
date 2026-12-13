@@ -43,7 +43,7 @@ func TestCompileContentModelExecutesNestedGroupsAsTheirFlatForm(t *testing.T) {
 			work := newWorkBudget(contentModelWorkBudget, 1_000_000)
 			analysis := newContentModelAnalysis(rt.build(), work.spend)
 			cc := newContentModelCompiler(rt.build(), 32, &work, testDependencyWork(), analysis)
-			model, err := cc.compileReachedModel(id)
+			model, err := cc.compileReachedModel(id, namedComplexTypeLabel(QName{}))
 			if err != nil {
 				t.Fatalf("compileReachedModel(%d) error = %v", id, err)
 			}
@@ -101,7 +101,7 @@ func TestCompileContentModelExecutesReducedLaxAnyContentWithoutDFA(t *testing.T)
 			work := newWorkBudget(contentModelWorkBudget, 1_000_000)
 			analysis := newContentModelAnalysis(rt.build(), work.spend)
 			cc := newContentModelCompiler(rt.build(), 32, &work, testDependencyWork(), analysis)
-			model, err := cc.compileReachedModel(0)
+			model, err := cc.compileReachedModel(0, namedComplexTypeLabel(QName{}))
 			if err != nil {
 				t.Fatalf("compileReachedModel() error = %v", err)
 			}

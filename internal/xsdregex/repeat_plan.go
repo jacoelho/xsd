@@ -31,7 +31,6 @@ import (
 // counts none, so the bitset runner, which holds no counts, still applies.
 type repeatPlan struct {
 	counted map[*node]counter
-	lengths map[*node]matchLength
 	// marked lists the repeats marked counted, in marking order, so a counted
 	// repeat can unmark those in its body: counters do not nest.
 	marked   []*node
@@ -39,11 +38,10 @@ type repeatPlan struct {
 	planned  uint64
 }
 
-// newRepeatPlan plans the repeats under root. nodes sizes lengths, which holds
-// one entry per node under root; the parser's node count is at least that.
-func newRepeatPlan(root *node, nodes uint64) repeatPlan {
-	plan := repeatPlan{lengths: make(map[*node]matchLength, nodes)}
-	plan.measure(root)
+// newRepeatPlan plans the repeats in this compilation's private syntax tree.
+func newRepeatPlan(root *node) repeatPlan {
+	var plan repeatPlan
+	measureLength(root)
 	cost := plan.visit(root, entryFixed)
 	plan.unrolled = saturatingAdd(cost.unrolled, 1)
 	plan.planned = saturatingAdd(cost.planned, 1)
@@ -59,21 +57,17 @@ type matchLength struct {
 	unbounded bool
 }
 
-func (l matchLength) fixed() bool {
-	return !l.unbounded && l.min == l.max && l.min != 0
-}
-
-func (p *repeatPlan) measure(current *node) matchLength {
+func measureLength(current *node) matchLength {
 	var length matchLength
 	switch current.kind {
 	case nodeSet:
 		length = matchLength{min: 1, max: 1}
 	case nodeConcat:
-		length = p.measureConcat(current.children)
+		length = measureConcat(current.children)
 	case nodeAlt:
-		length = p.measureAlt(current.children)
+		length = measureAlt(current.children)
 	case nodeRepeat:
-		body := p.measure(current.body)
+		body := measureLength(current.body)
 		length = matchLength{
 			min:       saturatingMul(current.min, body.min),
 			max:       saturatingMul(current.max, body.max),
@@ -81,23 +75,24 @@ func (p *repeatPlan) measure(current *node) matchLength {
 		}
 	case nodeEmpty:
 	}
-	p.lengths[current] = length
+	current.variableLength = length.unbounded || length.min != length.max
+	current.nullable = length.min == 0
 	return length
 }
 
-func (p *repeatPlan) measureConcat(children []*node) matchLength {
+func measureConcat(children []*node) matchLength {
 	var total matchLength
 	for _, child := range children {
-		l := p.measure(child)
+		l := measureLength(child)
 		total = matchLength{min: saturatingAdd(total.min, l.min), max: saturatingAdd(total.max, l.max), unbounded: total.unbounded || l.unbounded}
 	}
 	return total
 }
 
-func (p *repeatPlan) measureAlt(children []*node) matchLength {
+func measureAlt(children []*node) matchLength {
 	var total matchLength
 	for i, child := range children {
-		l := p.measure(child)
+		l := measureLength(child)
 		if i == 0 {
 			total = l
 			continue
@@ -142,7 +137,7 @@ func (p *repeatPlan) visitConcat(children []*node, entry entryPosition) planCost
 	var total planCost
 	for _, child := range children {
 		cost := p.visit(child, entry)
-		if length := p.lengths[child]; length.unbounded || length.min != length.max {
+		if child.variableLength {
 			entry = entryVaries
 		}
 		total = total.add(cost)
@@ -163,7 +158,7 @@ func (p *repeatPlan) visitRepeat(current *node, entry entryPosition) planCost {
 	child := current.body
 	// Each unrolled copy of a fixed-length body starts at a fixed offset; a
 	// loop or a body of varying length is entered at many positions.
-	fixedBody := p.lengths[child].fixed()
+	fixedBody := !child.variableLength && !child.nullable
 	bodyEntry := entry
 	if current.unbounded || !fixedBody {
 		bodyEntry = entryVaries
@@ -175,13 +170,13 @@ func (p *repeatPlan) visitRepeat(current *node, entry entryPosition) planCost {
 		return cost
 	}
 	if counted := saturatingAdd(body.unrolled, 1); counted < cost.planned {
-		p.count(current, child, inner)
+		p.count(current, inner)
 		cost.planned = counted
 	}
 	return cost
 }
 
-func (p *repeatPlan) count(current, child *node, inner int) {
+func (p *repeatPlan) count(current *node, inner int) {
 	for _, nested := range p.marked[inner:] {
 		delete(p.counted, nested)
 	}
@@ -189,15 +184,15 @@ func (p *repeatPlan) count(current, child *node, inner int) {
 	if p.counted == nil {
 		p.counted = make(map[*node]counter)
 	}
-	p.counted[current] = p.bounds(current, child)
+	p.counted[current] = current.bounds()
 }
 
 // bounds gives a counted repeat's counter. A body that matches the empty
 // string can pad any run to the minimum, so r{m,n} accepts what r{0,n} does,
 // and a zero minimum lets every count be dominated.
-func (p *repeatPlan) bounds(current, child *node) counter {
+func (current *node) bounds() counter {
 	minimum := current.min
-	if p.lengths[child].min == 0 {
+	if current.body.nullable {
 		minimum = 0
 	}
 	return counter{

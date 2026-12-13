@@ -16,24 +16,16 @@ func (p *parser) readCharData(dst *Token, first byte, line, col int) error {
 	borrowFirst := isBorrowedASCIITextByte(first)
 	switch first {
 	case '&':
-		borrowFirst = false
 		if err := p.readCharDataReference(kind, line, col); err != nil {
 			return err
 		}
 		kind = characterDataReference
 	case '\r':
-		borrowFirst = false
-		if err := p.consumeLineFeed(); err != nil {
-			return err
-		}
-		if err := p.appendTokenByte(&p.textBuf, '\n'); err != nil {
+		if err := p.appendNormalizedLineFeed(&p.textBuf); err != nil {
 			return err
 		}
 	default:
 		cdataEnd = advanceCDataEnd(cdataEnd, first)
-		if cdataEnd == len(cdataEndTerm) {
-			return errCDATAEndInCharData
-		}
 		if !borrowFirst {
 			if err := p.appendXMLRune(&p.textBuf, first); err != nil {
 				return err
@@ -75,7 +67,7 @@ func (p *parser) readCharData(dst *Token, first byte, line, col int) error {
 			cdataEnd = nextCDataEnd
 			continue
 		}
-		if len(chunk) > 0 && chunk[0] == '\n' {
+		if chunk[0] == '\n' {
 			n := 1
 			for n < len(chunk) && chunk[n] == '\n' {
 				n++
@@ -87,25 +79,18 @@ func (p *parser) readCharData(dst *Token, first byte, line, col int) error {
 			cdataEnd = 0
 			continue
 		}
-		b, err := p.br.peekByte()
-		if err != nil {
-			return err
-		}
-		if b == '<' {
+		if chunk[0] == '<' {
 			dst.begin(KindCharData, line, col)
 			dst.textKind = kind
 			dst.Data = p.textBuf
 			return nil
 		}
-		b, err = p.br.readByte()
+		b, err := p.br.readByte()
 		if err != nil {
 			return err
 		}
 		if b == '\r' {
-			if err = p.consumeLineFeed(); err != nil {
-				return err
-			}
-			if err = p.appendTokenByte(&p.textBuf, '\n'); err != nil {
+			if err = p.appendNormalizedLineFeed(&p.textBuf); err != nil {
 				return err
 			}
 			cdataEnd = 0

@@ -202,6 +202,11 @@ func TestFormatXMLNormalizesAttributeSourceSpans(t *testing.T) {
 		want  string
 	}{
 		{
+			name:  "spaced assignments and delimiters in values",
+			input: "<root a \t=\n 'a=b > c' b = \"/>\" />",
+			want:  `<root a="a=b > c" b="/>"></root>`,
+		},
+		{
 			name:  "literal quote in single-quoted attribute",
 			input: `<root a='before " after'/>`,
 			want:  `<root a="before &quot; after"></root>`,

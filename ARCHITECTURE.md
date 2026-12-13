@@ -412,8 +412,11 @@ failure to obtain or admit a source (open, read, close, `MaxSchemaSources`,
 either byte limit, differing content) at the reference that reached it, or at
 its name when it is explicit. `componentScope` locates the failures inside a
 component and `locateSetWideLimit` the set-wide ones.
-Publication consumes the build only on success; `*schema.Schema` exposes only
-immutable derived reads.
+Publication prepares dense indexes without writing to shared rows. Sealing
+the value builder is the last operation that can fail. Only then does
+publication install the indexes and consume the build. A rejected build
+remains unsealed and work stays charged. The published `*schema.Schema`
+exposes only immutable derived reads.
 
 Schema-document diagnostics have an order. A violation has one decision point,
 and a compilation reports the violation whose decision point comes first. Two
@@ -665,12 +668,14 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   its miss as `ErrMetadata` or a false `ok`. Within `Complete` only admission
   looks up a type ID (`admitCoreDependencies`), which
   `internal/value/type_lookup_miss_guard_test.go` enforces. The base, item and
-  member references   between committed types form no cycle, so `internal/schema` walks them without a cycle guard:
+  member references between committed types form no cycle, so `internal/schema` walks them without a cycle guard:
   `Complete` commits a type only after the types it names, and `Truncate`
   refuses to remove a type that a remaining type names. `Complete` also
   bounds the dependency depth of a type (`BuilderOptions.MaxDepth`,
   `ErrDepthLimit`), so evaluation, which nests along the committed type
-  graph, checks no depth of its own. A facet literal
+  graph, checks no depth of its own. An evaluator resolves a caller's type ID
+  once and shares the definition across borrowed and typed evaluation and
+  diagnostic formatting. A facet literal
   reaches `Complete` only as the value the builder admitted against the
   restriction base, so `FacetSpec` holds no text and only a restriction can
   declare a bound or an enumeration. `Builder.AdmitEnumeration` admits a value
@@ -1036,6 +1041,10 @@ Cross-module contracts:
   wildcard declarations are ordinary assessment errors against the compiled
   component set; which unresolved schema references load as missing components
   is [I-023](docs/spec/INTERPRETATIONS.md#i-023--unresolved-references).
+- Start assessment locates `xsi:nil` and `xsi:type` once in the admitted
+  attributes. An undeclared root consumes `xsi:type` to select its governing
+  type before nil assessment. Elsewhere the override follows nil assessment.
+  Identity fields can still read either attribute.
 - A failed selection never contains its subtree: after its diagnostic, the
   element is assessed laxly (cvc-assess-elt), as Xerces does, using its global
   declaration when one exists, otherwise anyType; an unavailable type drops the
@@ -1383,8 +1392,8 @@ Compilation flow:
    that is also imported counts once and an unavailable target never counts (the
    document that exceeds the count is opened, closed unread and rejected). It composes
    the base of a document, the source name with the `xml:base` of its `schema`
-   element, once for each resolver context that reads the document, and the
-   document's queued references share it; the `xml:base` and `schemaLocation`
+   element, once per source name and resolver context with locations to follow.
+   Its references share one queue entry and base, in document order. The `xml:base` and `schemaLocation`
    of a reference are composed when that reference is resolved. Each
    composition is charged, before it runs, to the reference text budget of
    [Compilation](docs/RESOURCE_LIMITS.md#compilation), so no composed text
@@ -1411,10 +1420,14 @@ Compilation flow:
    namespace
    ([I-021](docs/spec/INTERPRETATIONS.md#i-021--chameleon-reference-checks-use-the-effective-target-namespace)).
    Planning identifies a namespace name by the first document, in plan
-   order, that declares it as its targetNamespace (`sourceNamespace`), reads
+   order, that declares it as its targetNamespace (`sourceNamespace`). It reads
    each targetNamespace and each import's namespace once to find that
-   document (`numberSourceNamespaces`), and compares the results: the target
-   contexts of a document, the check of each edge in each view and the key
+   document (`numberSourceNamespaces`). Once all pending bindings are final,
+   the loader closes the graph with `resolveReferenceTargets`. It looks up each
+   reference key once and records the loaded document index and declared
+   namespace, or marks the target unavailable. Context propagation and
+   per-view validation both read that result. The loader keeps the key map.
+   The target contexts of a document, the check of each edge in each view and the key
    of a node in a view (`schemaNodeKey`, by the number of the view) read no
    namespace name.
    Schema document identity is the resolved source key (I-019): one key
@@ -1783,7 +1796,8 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `tests/facade_diagnostic_names_test.go` | The `validation.session` diagnostics of a zero or nil `Engine` and of a zero or nil `Session` mention no exported Go name outside the documented root API, read from the allowlist of `tests/phase_boundary_test.go`, so a renamed facade export cannot leave stale advice in them. An option name has one spelling behind the facade: in the root package and every project package it depends on, a string literal that spells a `Max...` name fails unless it is the whole value of the constant `option` + name, the name is a field of the public option struct its package normalizes (`internal/schema` for `CompileOptions`, `internal/validate` for `ValidateOptions`), and every field of both structs has the `Max` prefix the rule reads. A renamed option is forced through both structs by the conversion and then fails here until its constant follows, so no diagnostic names an option that does not exist |
 | `internal/schema/schema_diagnostic_text_external_test.go` | Schema diagnostics quote schema text through `internal/diagnostictext`: an allowlist lint over the message operands of the `xsderrors.New` calls of `internal/schema`, except a call whose code is a constant the catalog files under another category; a code parameter is read at the function's callers (known gaps are listed in its doc comment); the hostile-value table in `internal/schema/schema_diagnostic_bound_external_test.go` is the contract proof |
 | `internal/value/facet_rule_ownership_test.go` | A facet rule has one user-facing decider. Every `facetError` the package declares has a row naming the Datatypes rule `internal/value` decides, and a declared error without a row or a row without a declared error fails, so a facet rejection cannot be added to `internal/value` without naming its rule. Each rule `internal/schema` decides before it calls the builder has a row naming the schema function that decides it, which must exist, and a violating `Complete` or `AdmitBound` must return `ErrMetadata` |
-| `internal/value/borrowed_contract_test.go` | `ValidateBytes` and `Validate` decide a value alike and report one diagnostic and one error class (`ErrFacet`, `ErrMetadata`, `ErrLimit`), for every builtin and the `xs:NMTOKENS` list restricted by each of its facets, each pair of them, a bound derived within an inherited one, and an enumeration derived within an inherited one, over a grid of lexical forms and their whitespace-padded variants. `ValidateBytes` copies a value only for a reason the test names (a lexical space without a text scanner, a facet compared in the value space, whitespace that normalization changes inside the value), and charges a value it does not copy once; a named reason that no longer causes a copy fails as stale. The union of each builtin with `xs:string` copies a value only for the builtin's reason or for whitespace in the value, and a lexical form a union member rejects costs neither entry an allocation. `InputRequirements.BorrowedText` is false exactly for a type every value of which has such a reason |
+| `internal/schema/builtin_test.go` and `internal/value/builtin_contract_test.go` | The 46 XSD global types include the complex root `xs:anyType` and 45 simple types. Each simple type has its expected immediate base and list item where applicable. For every simple type, string and borrowed input agree on acceptance, diagnostics and requested projections after the caller overwrites the input buffer |
+| `internal/value/borrowed_contract_test.go` | For representative builtins and restrictions, `ValidateBytes` and `Validate` agree on diagnostics and error class over a grid of lexical forms with surrounding and internal whitespace. The grid covers single facets, pairs in different slots, inherited bounds and enumerations, and unions with `xs:string`. An accepted value copies only for a named reason, such as a missing scanner, a facet compared in the value space or a required change to the lexical spelling. The test rejects stale reasons, checks `InputRequirements.BorrowedText` and checks work charges for borrowed atomic values |
 | `internal/validate/wildcard_declared_attribute_test.go` | A global attribute admitted by an attribute wildcard is assessed like the same attribute referenced by an attribute use: equal allocations for a valid value, equal diagnostics for a fixed value and an unavailable type, and, as a field of two identity constraints, the same identity diagnostics for distinct, equal, invalid and fixed-violating values and for a field that selects two nodes. A declared attribute of a type without a text scanner allocates like an `xs:string` one |
 | `internal/validate/attribute_presence_external_test.go` and `internal/validate/attribute_presence_test.go` | Recording which attributes an element carries costs nothing that grows with the type's width. Through `SessionPool.Validate`, `TestAttributePresenceAllocatesNothingPerElement` requires a document of 2,000 elements of a type with 5,000 attribute uses to allocate as often as one of 1,000, with one required use and with none; `TestRequiredAttributePresenceIsReadForEachElement` requires a missing required attribute to be reported at 64, 65 and 5,000 uses whatever the element or the document before carried. `TestAttributePresenceForgetsEverySlotWhenItsGenerationWraps` covers the wrap of `attributePresence`, which no document reaches |
 | `internal/validate/fuzz_test.go` | `FuzzValidateNeverPanics`: over a schema with key, unique and keyref constraints (self, descendant, attribute, wildcard-attribute and `xsi:type` fields), substitution, `xsi:type`, `xsi:nil`, default and fixed values, an all group, the three wildcard modes, ID and IDREFS, every result of a reused session and of the pool, at the default error limit and at each limit from 1 to 7, is made only of diagnostics, none internal, each validation or unsupported one located, and the two routes agree |
@@ -1868,7 +1882,7 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `internal/schema/attribute_derivation_work_external_test.go` with `internal/schema/internal/compilework` | Pins the compilation of a derived attribute-use set to index lookups: the statements of `internal/schema` per charged step of an added extension declaring one attribute, or of an added restriction redeclaring every base attribute, may grow by at most 1.4 when the base grows from 128 to 2048 attributes. It has the measurement limits of the row above |
 | `internal/schema/identity_restriction_work_external_test.go` with `internal/schema/internal/compilework` | Comparing the identity constraints of a restricted element declaration with its base's is constant work: each constraint has one declarer (`validateIdentityConstraintOwnership`), so a declaration other than the base holds none of its constraints. The statements of `internal/schema` per charged step of two added restrictions of a type whose element declares unique constraints may grow by at most 1.4 when the constraints grow from 64 to 4096. It has the measurement limits of the content-model row above, and sees the search of a subset test only by the statement around it |
 | `internal/schema/lookup_miss_guard_external_test.go` | In the non-test files of `internal/schema`, an `if` whose condition is `!ok`, alone or as an operand of `||`, where `ok` is the second value of a two-value assignment from a call, a map index or a type assertion, and whose body is a single return reporting success (a bare return in a function with an error result, or a return whose error result is `nil` and whose other results are zero literals) belongs to a function listed in `toleratedMisses` with the contract that permits the miss; a listed function with no such branch fails as stale. A fixture proves it reports the shape `base, ok := ct.Base.complexID(); if !ok { return nil }`. It does not see a miss flag copied to another variable, one tested with `== false`, or a success return that names a variable |
-| `internal/value/type_lookup_miss_guard_test.go` | In the non-test files of `internal/value`, a type lookup (a call returning a `*typeDef` and a `bool`) whose `bool` is discarded with `_`, and any read of that `bool` other than a `!ok` condition, alone or as an operand of `||`, of an `if` whose body is a single return reporting the miss (a non-nil error result, or `false` as the last result of a function without one) or a return passing it on as the last result, belongs to a function listed in `toleratedTypeLookupMisses` with the contract that permits the miss; a listed function with no such read fails as stale. A type the program recorded (a base, list item or union member, or the type under evaluation after a lookup admitted it) is read with `recordedTypeDef`, which has no miss. A fixture proves it reports `t, _ := p.typeDef(id)`, `return ok && t.base == 0`, and `if !ok` branches returning a placeholder string or a nil error. A function `Builder.Complete` reaches through calls or function values that calls a type lookup (a function taking a `TypeID` and returning a `*typeDef`) fails unless the path passes through a step listed in `completeTypeAdmission`, `admitCoreDependencies` alone, whose `admittedSpec` carries the definitions the later steps read; a listed step `Complete` does not reach fails as stale. A fixture proves it reports a lookup two calls below `Complete` and one through a method value, and none in admission or in a function `Complete` does not reach |
+| `internal/value/type_lookup_miss_guard_test.go` | Every lookup of a caller's type ID must report a miss or pass its flag on. The guard rejects discarding the flag or using it for anything else. List items and union members are committed dependencies, read through `recordedTypeDef` without a miss. A fixture proves it reports `t, _ := p.typeDef(id)`, `return ok && t.base == 0`, and `if !ok` branches returning a placeholder string or a nil error. A function `Builder.Complete` reaches through calls or function values that calls a type lookup (a function taking a `TypeID` and returning a `*typeDef`) fails unless the path passes through a step listed in `completeTypeAdmission`, `admitCoreDependencies` alone, whose `admittedSpec` carries the definitions the later steps read; a listed step `Complete` does not reach fails as stale. A fixture proves it reports a lookup two calls below `Complete` and one through a method value, and none in admission or in a function `Complete` does not reach |
 | `internal/schema/linear_search_loop_external_test.go` | No for or range statement of the non-test files of `internal/schema` calls the linear searches of the standard `slices` package (Contains, ContainsFunc, Index and IndexFunc), unless its function is listed in `linearSearchesInLoops` with the bound that keeps the product of loop and search from growing with the schema; a listed function that no longer searches in a loop fails as stale. It sees only a search written in the loop, not one in a function the loop calls |
 | `internal/schema/shared_attribute_group_work_external_test.go` with `internal/schema/internal/compilework` | Types that share one attribute-use set read it once: the statements of `internal/schema` per charged step of two added types referencing one attribute group may grow by at most 1.4 when the group grows from 64 to 2048 attributes, so the reachability walk does not reread the shared uses for each type. It has the measurement limits of the content-model row above |
 | `internal/schema/diagnostic_label_external_test.go` | In the non-test files of `internal/schema`, no assignment or variable declaration binds the result of `nameTable.Format`, so a name is formatted where its diagnostic is built and a reference or declaration that reports nothing allocates no label. It does not see a label formatted as the argument of a call that reports only on some path |
@@ -2097,7 +2111,7 @@ condition on a job or step and no path filter on a trigger.
   IDs there.
 - Interning path names at the start tag was rejected. It gave them name IDs
   in document load order, ahead of every declaration, and the dense DFA index
-  (`addDenseDFAIndexes`) admits a row only when the local-name IDs of its
+  (`prepareDenseDFAIndexes`) admits a row only when the local-name IDs of its
   edges span a narrow range, so a content-model element named in a selector
   could cost its rows their dense index. It also put a `MaxSchemaNames` breach
   on one path's name ahead of the syntax and prefix errors of the paths after
@@ -2470,6 +2484,11 @@ condition on a job or step and no path filter on a trigger.
   members by the ranks of the table (`substitutionTable.namedBefore`),
   where it searched the members by name. Rejected: charging each comparison
   by the length of the names, which bounds the work and keeps the reads.
+- Resolving targets while building propagation inputs made validation depend
+  on a side effect. Zero is a loaded target without a namespace, so an
+  unresolved import could fail a namespace check. Defaulting to an unavailable
+  target would instead skip the check for a loaded document if resolution
+  were missed. Only the loader closes the graph, before either consumer.
 - Telling the views of a document apart by its key joined with the target
   namespace of the view, and comparing target namespaces by name during
   planning, was replaced by the number of the view and by the document

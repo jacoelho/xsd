@@ -82,13 +82,10 @@ type lexicalValue struct {
 }
 
 func parseAtomic(out *parsedValue, t *typeDef, normalized string, resolver Resolver, needs primitiveValueNeed) error {
-	if err := validateBuiltinDerived(t.builtin, normalized); err != nil {
-		return err
-	}
 	out.atom.kind = t.primitive
 	switch t.primitive {
 	case primitiveString, primitiveAnyURI, primitiveBoolean, primitiveDecimal, primitiveFloat, primitiveDouble, primitiveDuration:
-		return parseScalarAtomic(out, t.primitive, normalized, needs)
+		return parseScalarAtomic(out, t, normalized, needs)
 	case primitiveDate, primitiveDateTime, primitiveTime, primitiveGYearMonth, primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth:
 		return parseTemporalAtomic(out, t.primitive, normalized, needs)
 	case primitiveHexBinary, primitiveBase64Binary:
@@ -102,10 +99,13 @@ func parseAtomic(out *parsedValue, t *typeDef, normalized string, resolver Resol
 	}
 }
 
-func parseScalarAtomic(out *parsedValue, kind primitiveKind, normalized string, needs primitiveValueNeed) error {
+func parseScalarAtomic(out *parsedValue, t *typeDef, normalized string, needs primitiveValueNeed) error {
 	//nolint:exhaustive // parseAtomic routes only scalar primitive kinds here.
-	switch kind {
+	switch t.primitive {
 	case primitiveString:
+		if err := validateStringLexical(t.builtin, normalized); err != nil {
+			return err
+		}
 		v, err := parseStringValue(normalized, needs)
 		out.atom.lexical = v
 		return err
@@ -118,14 +118,14 @@ func parseScalarAtomic(out *parsedValue, kind primitiveKind, normalized string, 
 		out.atom.boolean = v
 		return err
 	case primitiveDecimal:
-		v, err := parseDecimalValue(normalized)
+		v, err := parseDecimalValue(normalized, t.builtin)
 		if err == nil && needs.has(primitiveNeedCanonical) {
 			precomputeDecimalCanonical(&v)
 		}
 		out.atom.decimal = v
 		return err
 	case primitiveFloat, primitiveDouble:
-		v, err := parseFloatValue(kind, normalized, needs)
+		v, err := parseFloatValue(t.primitive, normalized, needs)
 		out.atom.float = v.value
 		out.canonical = v.canonical
 		return err

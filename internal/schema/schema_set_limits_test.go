@@ -660,6 +660,40 @@ type closeErrorReadCloser struct {
 
 func (r closeErrorReadCloser) Close() error { return r.err }
 
+func TestLoadedGraphReferenceTargets(t *testing.T) {
+	t.Parallel()
+	limits, err := normalizeOptions(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const root = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:root">
+		<xs:import namespace="urn:other" schemaLocation="missing.xsd"/>
+		<xs:import namespace="urn:other" schemaLocation="plain.xsd"/>
+		<xs:import namespace="urn:other" schemaLocation="other.xsd"/>
+	</xs:schema>`
+	work := newWorkBudget(dependencyWorkBudget, limits.MaxSchemaDependencySteps)
+	graph, err := loadSchemaGraphOwned([]source.Source{
+		source.Bytes("a.xsd", []byte(root)),
+		source.Bytes("plain.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`)),
+		source.Bytes("other.xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:other"/>`)),
+	}, limits, &work, testSchemaPatterns(limits))
+	if err != nil {
+		t.Fatal(err)
+	}
+	document := graph.documents[0]
+	for i, wantMismatch := range []bool{false, true, false} {
+		ref := &document.doc.references[i]
+		err := validateViewReference(document.declared, ref)
+		if wantMismatch {
+			if xerr, ok := errors.AsType[*xsderrors.Error](err); !ok || xerr.Code() != xsderrors.CodeSchemaReference {
+				t.Errorf("import %d: got %v, want a namespace mismatch", i, err)
+			}
+		} else if err != nil {
+			t.Errorf("import %d: %v", i, err)
+		}
+	}
+}
+
 func TestTargetReferencePlanningChargesOnlyResolvedEdges(t *testing.T) {
 	t.Parallel()
 	limits, err := normalizeOptions(Options{})
@@ -753,7 +787,7 @@ func TestSourceNamespacesAreEqualExactlyForEqualNamesOnBothSidesOfTheLinearLimit
 		document := func(target string, imports ...string) {
 			doc := &schemaDocument{defaults: schemaDefaults{TargetNamespace: target}}
 			for _, namespace := range imports {
-				doc.references = append(doc.references, schemaReference{kind: schemaReferenceImport, admitted: &schemaReferenceSource{Namespace: namespace}})
+				doc.references = append(doc.references, schemaReference{node: &schemaNode{local: "import"}, admitted: &schemaReferenceSource{Namespace: namespace}})
 			}
 			documents = append(documents, schemaSetDocument{doc: doc})
 		}

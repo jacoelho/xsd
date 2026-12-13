@@ -356,12 +356,6 @@ func admitSchemaQNameAttribute(n *schemaSyntaxNode, attr schemaAttribute, qnames
 	return nil
 }
 
-// buildSemanticSource publishes the semantic source of n from its admitted
-// start tag and the QName attributes resolved while it was admitted.
-func (syntax *schemaSyntaxNode) buildSemanticSource(n *schemaNode, values *admittedValues) {
-	n.semantic = buildSemanticKind(syntax, values)
-}
-
 func setSemanticQNameAttribute(projection *admittedValues, local string, value schemaQNameAttribute) {
 	switch local {
 	case vocab.XSDAttrBase:

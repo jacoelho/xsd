@@ -123,3 +123,22 @@ func BenchmarkPatternStress(b *testing.B) {
 		}
 	}
 }
+
+func BenchmarkFixedRuns(b *testing.B) {
+	for _, tc := range []struct{ name, pattern, unit string }{
+		{"ascii", `[a-z]{5000}[0-9]{5000}`, "az"},
+		{"unicode", `[aé]{5000}[0-9]{5000}`, "aé"},
+	} {
+		pattern := benchmarkPattern(b, tc.pattern)
+		input := []byte(strings.Repeat(tc.unit, 2500) + strings.Repeat("0", 5000))
+		b.Run(tc.name, func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				matched, _, err := pattern.Match(input, unlimitedWork, new(Scratch))
+				if err != nil || !matched {
+					b.Fatalf("match = %v, %v", matched, err)
+				}
+			}
+		})
+	}
+}

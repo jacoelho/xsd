@@ -155,37 +155,9 @@ func TestCountedMatchAfterScratchResetIgnoresEarlierMatches(t *testing.T) {
 	}
 }
 
-func TestFixedRunLengthMatchBuildsNoRows(t *testing.T) {
-	input := strings.Repeat("abc", 100)
-	fixed := scratchCase{name: "fixed", source: `a[a-c]{299}`, input: input, runner: "run-length"}
-	variable := scratchCase{name: "variable", source: `a[a-c]{1,299}`, input: input, runner: "run-length"}
-	fixedPattern, variablePattern := fixed.compile(t), variable.compile(t)
-	if !fixedPattern.runLength.fixed || variablePattern.runLength.fixed {
-		t.Fatal("precondition: one fixed and one variable run-length pattern")
-	}
-	unusedScratchAllocations := func(c scratchCase, pattern *Pattern) float64 {
-		var scratch Scratch
-		match := c.matcher(pattern, &scratch)
-		var err error
-		allocations := testing.AllocsPerRun(20, func() {
-			scratch = Scratch{}
-			err = match()
-		})
-		if err != nil {
-			t.Fatalf("%s: %v", c.name, err)
-		}
-		return allocations
-	}
-	fixedAllocations := unusedScratchAllocations(fixed, fixedPattern)
-	variableAllocations := unusedScratchAllocations(variable, variablePattern)
-	if fixedAllocations != variableAllocations-1 {
-		t.Errorf("fixed pattern %v allocations on an unused Scratch, want %v: the %v of the variable pattern less its rows", fixedAllocations, variableAllocations-1, variableAllocations)
-	}
-}
-
-func TestSingleRunNeedsNoScratch(t *testing.T) {
+func TestSingleAndFixedRunsNeedNoScratch(t *testing.T) {
 	input := []byte(strings.Repeat("aé", 2500))
-	for _, pattern := range []string{`[aé]{2,5000}`, `[aé]{5000}`, `[aé]{5000,}`} {
+	for _, pattern := range []string{`[aé]{2,5000}`, `[aé]{5000}`, `[aé]{5000,}`, `a[aé]{4998}é`} {
 		p := mustCompile(t, pattern)
 		var matched bool
 		var err error

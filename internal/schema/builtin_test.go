@@ -41,6 +41,78 @@ func TestValidateBuiltinDeclarationCounts(t *testing.T) {
 	}
 }
 
+func TestBuiltinTypeHierarchy(t *testing.T) {
+	t.Parallel()
+	limits, err := normalizeOptions(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := newCompiler(limits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.rt.GlobalTypes) != 46 {
+		t.Fatalf("got %d global types, want 46", len(c.rt.GlobalTypes))
+	}
+	lookup := func(name string) TypeID {
+		t.Helper()
+		q, ok := c.rt.Names.LookupQName(vocab.XSDNamespaceURI, name)
+		if !ok {
+			t.Fatalf("missing xs:%s", name)
+		}
+		id, ok := c.rt.GlobalTypes[q]
+		if !ok {
+			t.Fatalf("xs:%s is not global", name)
+		}
+		return id
+	}
+	if lookup("anyType") != complexRef(c.rt.AnyType) {
+		t.Fatal("xs:anyType must name the complex root")
+	}
+	simple := func(name string) SimpleTypeID {
+		t.Helper()
+		id, ok := lookup(name).simpleID()
+		if !ok {
+			t.Fatalf("xs:%s must be simple", name)
+		}
+		return id
+	}
+	check := func(name string, base, item SimpleTypeID, variety value.Variety) {
+		t.Helper()
+		view, ok := c.rt.valueBuilder.TypeView(simple(name))
+		if !ok || view.Base != base || view.ListItem != item || view.Variety != variety {
+			t.Errorf("xs:%s = %+v, present %v, want base %d, item %d, variety %d", name, view, ok, base, item, variety)
+		}
+	}
+	check("anySimpleType", value.NoType, value.NoType, value.Atomic)
+	for base, children := range map[string][]string{
+		"anySimpleType": {"string", "boolean", "decimal", "float", "double", "duration", "dateTime", "time", "date",
+			"gYearMonth", "gYear", "gMonthDay", "gDay", "gMonth", "hexBinary", "base64Binary", "anyURI", "QName", "NOTATION"},
+		"string":             {"normalizedString"},
+		"normalizedString":   {"token"},
+		"token":              {"language", "Name", "NMTOKEN"},
+		"Name":               {"NCName"},
+		"NCName":             {"ID", "IDREF", "ENTITY"},
+		"decimal":            {"integer"},
+		"integer":            {"nonPositiveInteger", "long", "nonNegativeInteger"},
+		"nonPositiveInteger": {"negativeInteger"},
+		"long":               {"int"},
+		"int":                {"short"},
+		"short":              {"byte"},
+		"nonNegativeInteger": {"positiveInteger", "unsignedLong"},
+		"unsignedLong":       {"unsignedInt"},
+		"unsignedInt":        {"unsignedShort"},
+		"unsignedShort":      {"unsignedByte"},
+	} {
+		for _, child := range children {
+			check(child, simple(base), value.NoType, value.Atomic)
+		}
+	}
+	for list, item := range map[string]string{"NMTOKENS": "NMTOKEN", "IDREFS": "IDREF", "ENTITIES": "ENTITY"} {
+		check(list, simple("anySimpleType"), simple(item), value.List)
+	}
+}
+
 func TestBuiltinXSIAttributeDeclarations(t *testing.T) {
 	t.Parallel()
 	limits, err := normalizeOptions(Options{})

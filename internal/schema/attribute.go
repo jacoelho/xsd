@@ -127,12 +127,12 @@ func newAttributeUseSetRead(names *nameTable, set *attributeUseSet, values *valu
 	uses := make([]attributeUseRead, len(set.Uses))
 	var hasIDUse bool
 	for j := range set.Uses {
-		uses[j] = newAttributeUseRead(names, set.Uses[j], constraints)
 		input, ok := values.InputRequirements(set.Uses[j].Type)
 		if !ok || !validID(set.Uses[j].Type, len(unavailable)) {
 			return AttributeUseSetRead{}, xsderrors.InternalInvariant("attribute use input metadata is invalid", nil)
 		}
-		uses[j].facts = newAttributeTypeFacts(input, unavailable[set.Uses[j].Type])
+		facts := newAttributeTypeFacts(input, unavailable[set.Uses[j].Type])
+		uses[j] = newAttributeUseRead(names, set.Uses[j], facts, constraints)
 		hasIDUse = hasIDUse || input.CarriesID
 	}
 	slots, counts := newAttributeUseSlots(uses, fields)
@@ -426,7 +426,7 @@ func (u DeclaredAttributeUse) FixedValue() (ValueConstraintRead, bool) {
 
 // newAttributeUseRead returns an immutable validation read projection for one
 // attribute use, whose value constraint it reads from constraints.
-func newAttributeUseRead(names *nameTable, use attributeUse, constraints publishedValueConstraints) attributeUseRead {
+func newAttributeUseRead(names *nameTable, use attributeUse, facts attributeTypeFacts, constraints publishedValueConstraints) attributeUseRead {
 	// Adopted WG correction 4363 (I-007 in docs/spec/INTERPRETATIONS.md)
 	// makes XSI constraints inapplicable during
 	// validation. Keep them on construction records for schema correctness and
@@ -435,6 +435,7 @@ func newAttributeUseRead(names *nameTable, use attributeUse, constraints publish
 		use.ValueConstraint = nil
 	}
 	read := attributeUseRead{
+		facts:    facts,
 		name:     use.Name,
 		typ:      use.Type,
 		required: use.Required,

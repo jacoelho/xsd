@@ -3,7 +3,6 @@ package corpus
 import (
 	"errors"
 	"fmt"
-	"slices"
 )
 
 // InstanceProviders returns the providers that the instance phases of a case
@@ -26,12 +25,15 @@ func InstanceProviders(rows []Row) []Provider {
 // for each of InstanceProviders, and there is no other row.
 func (c *Case) CheckCoverage(rows []Row) error {
 	required := c.measuredPhases(InstanceProviders(rows))
-	present := make(map[measuredPhase]bool, len(rows))
+	present := make(map[measuredPhase]bool, len(required))
+	for _, k := range required {
+		present[k] = false
+	}
 	var errs []error
 	for i := range rows {
 		r := &rows[i]
 		k := measuredPhase{r.Phase, r.Provider}
-		if r.CaseID != c.ID || !slices.Contains(required, k) {
+		if _, expected := present[k]; r.CaseID != c.ID || !expected {
 			errs = append(errs, fmt.Errorf("row %s\t%s\t%s names no phase of a measured case measured with that provider", r.CaseID, r.Phase, r.Provider))
 			continue
 		}

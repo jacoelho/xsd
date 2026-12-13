@@ -242,7 +242,7 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 	"internal/schema: schemaComponentRecursionError": {},
 	"internal/schema: schemaDocumentImports": {
 		reads:   map[string]int{"hashes text": 1},
-		callers: []string{"internal/schema: schemaSetLoader.appendDocuments"},
+		callers: []string{"internal/schema: schemaSetLoader.orderedDocuments"},
 		paid:    "the namespace of each import of a document, hashed once when the document is loaded",
 	},
 	"internal/schema: schemaTypeNameConflictError": {},

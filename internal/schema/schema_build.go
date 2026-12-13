@@ -57,20 +57,21 @@ type schemaBuild struct {
 // typeWork and constructs simple types in values.
 func newSchemaBuild(names nameTable, typeWork *workBudget, values *value.Builder) schemaBuild {
 	return schemaBuild{
-		Names:            names,
-		typeWork:         typeWork,
-		valueBuilder:     values,
-		GlobalElements:   make(map[QName]ElementID),
-		GlobalAttributes: make(map[QName]AttributeID, len(builtinXSIAttributes)),
-		GlobalTypes:      make(map[QName]TypeID, builtinGlobalTypeCount()),
-		GlobalIdentities: make(map[QName]IdentityConstraintID),
-		Notations:        make(map[QName]struct{}),
-		SimpleTypes:      make([]simpleType, 0, int(builtinSchemaSimpleTypeCount)),
-		Attributes:       make([]attributeDecl, 0, len(builtinXSIAttributes)),
-		ComplexTypes:     make([]complexTypeMetadata, 0, builtinComplexTypeDeclarationCount),
-		Wildcards:        make([]wildcardComponent, 0, 1),
-		AttributeUseSets: make([]attributeUseSet, 0, 1),
-		Models:           make([]contentModelNode, 0, 1),
+		Names:                 names,
+		typeWork:              typeWork,
+		valueBuilder:          values,
+		GlobalElements:        make(map[QName]ElementID),
+		GlobalAttributes:      make(map[QName]AttributeID, len(builtinXSIAttributes)),
+		GlobalTypes:           make(map[QName]TypeID, builtinGlobalTypeCount()),
+		GlobalIdentities:      make(map[QName]IdentityConstraintID),
+		Notations:             make(map[QName]struct{}),
+		SimpleTypes:           make([]simpleType, 0, builtinSchemaSimpleTypeCount),
+		simpleTypeUnavailable: make([]bool, 0, builtinSchemaSimpleTypeCount),
+		Attributes:            make([]attributeDecl, 0, len(builtinXSIAttributes)),
+		ComplexTypes:          make([]complexTypeMetadata, 0, builtinComplexTypeDeclarationCount),
+		Wildcards:             make([]wildcardComponent, 0, 1),
+		AttributeUseSets:      make([]attributeUseSet, 0, 1),
+		Models:                make([]contentModelNode, 0, 1),
 	}
 }
 

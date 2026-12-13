@@ -36,8 +36,8 @@ func TestSealedInputRequirementsMatchTypeDefinitions(t *testing.T) {
 		boundedString: {LexicalCanonical: true, BorrowedText: true},
 		refList:       {DocumentIdentity: true},
 		qnameUnion:    {NeedsQName: true, BorrowedText: true},
-		languageUnion: {},
-		nestedUnion:   {},
+		languageUnion: {BorrowedText: true},
+		nestedUnion:   {BorrowedText: true},
 	}
 	for id, expected := range want {
 		got, ok := program.InputRequirements(id)

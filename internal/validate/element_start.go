@@ -25,16 +25,16 @@ func (s *session) start(line, col int, attrs []xmlstream.Attr) error {
 	if err != nil {
 		return err
 	}
-	xsiFlags := xsiStartAttributeFlagsFor(attrs)
+	xsi := indexXSIStart(attrs)
 	// Resolved here: a helper around ResolveSymbols is too large to inline
 	// and costs every element start a call.
 	namespace, local := s.reader.StartSymbols()
 	rn := s.rt.ResolveSymbols(namespace, local, se.name.Space, se.name.Local)
 	var start schemaStart
-	if err = s.startType(rn, attrs, xsiFlags, line, col, &start); err != nil {
+	if err = s.startType(rn, attrs, &xsi, line, col, &start); err != nil {
 		return s.failPendingStart(se, elementWildcardSkipped, err)
 	}
-	nilled, err := s.assessElementStart(&start, attrs, xsiFlags)
+	nilled, err := s.assessElementStart(&start, attrs, xsi)
 	if err != nil {
 		return s.failPendingStart(se, start.mode, err)
 	}
@@ -66,12 +66,12 @@ func (s *session) failPendingStart(se preparedXMLStart, mode elementMode, err er
 // startType selects the assessment of the start into the caller-owned start
 // and, for a child, advances the parent: its content model takes the child and
 // a recovered content failure invalidates its assessment.
-func (s *session) startType(rn schema.RuntimeName, attrs []xmlstream.Attr, flags xsiStartAttributeFlags, line, col int, start *schemaStart) error {
+func (s *session) startType(rn schema.RuntimeName, attrs []xmlstream.Attr, xsi *xsiStartIndexes, line, col int, start *schemaStart) error {
 	parent, ok := s.doc.current()
 	if !ok {
-		return s.rootStartType(rn, attrs, line, col, start)
+		return s.rootStartType(rn, attrs, xsi, line, col, start)
 	}
-	if err := s.acceptChild(parent, rn, flags, line, col, start); err != nil {
+	if err := s.acceptChild(parent, rn, xsi.typ >= 0, line, col, start); err != nil {
 		invalidatesParent := assessmentFailure(err)
 		if recoverErr := s.recover(err); recoverErr != nil {
 			return recoverErr
@@ -84,12 +84,15 @@ func (s *session) startType(rn schema.RuntimeName, attrs []xmlstream.Attr, flags
 	return nil
 }
 
-func (s *session) rootStartType(rn schema.RuntimeName, attrs []xmlstream.Attr, line, col int, start *schemaStart) error {
+func (s *session) rootStartType(rn schema.RuntimeName, attrs []xmlstream.Attr, xsi *xsiStartIndexes, line, col int, start *schemaStart) error {
 	if id, ok := s.rt.LookupGlobalElement(rn); ok {
 		s.declareStart(start, id)
 		return nil
 	}
-	if i := xsiTypeIndex(attrs); i >= 0 {
+	if i := xsi.typ; i >= 0 {
+		// On an undeclared root xsi:type selects the governing type before
+		// xsi:nil is assessed. It cannot also override that selection.
+		xsi.typ = -1
 		return s.selectRootXSIType(&attrs[i], start)
 	}
 	err := validation(s.doc.context(line, col), xsderrors.CodeValidationRoot, undeclaredRootMessage(xml.Name{Space: rn.Namespace(), Local: rn.Local()}))
@@ -109,27 +112,14 @@ func (s *session) selectRootXSIType(attr *xmlstream.Attr, start *schemaStart) er
 	typ, err := resolveXSIType(s.rt, lexical, s.qnameResolver())
 	if err != nil {
 		// The failed hint is consumed here; anyType assesses the root laxly.
-		*start = rootXSITypeStart(s.rt.AnyTypeStart())
+		*start = undeclaredSchemaStart(s.rt.AnyTypeStart())
 		return s.recoverElementStartAssessment(start, err)
 	}
 	var selected schema.TypeStart
 	s.rt.TypeStart(typ, schema.NoElement, &selected)
-	*start = rootXSITypeStart(selected)
+	*start = undeclaredSchemaStart(selected)
 	return nil
 }
-
-// selectedTypeOrigin is a transient origin on the canonical selected start
-// state, so root selection does not resolve xsi:type twice. Rejected: a
-// separate root-start flag result, because its sole consumer immediately
-// translated it into the selected state; and resolving all XSI types eagerly,
-// because undeclared-root selection and declared-start nil/type assessment
-// have different diagnostic precedence.
-type selectedTypeOrigin uint8
-
-const (
-	selectedTypeDefault selectedTypeOrigin = iota
-	selectedTypeRootXSI
-)
 
 // schemaStart is the assessment selected for one element start. selected is
 // the type that assesses the element together with its start data, so a type
@@ -139,12 +129,11 @@ type schemaStart struct {
 	element     schema.ElementID
 	declaration startDeclaration
 	mode        elementMode
-	typeOrigin  selectedTypeOrigin
 	invalid     bool
 }
 
-func undeclaredSchemaStart(anyType schema.TypeStart) schemaStart {
-	return schemaStart{element: schema.NoElement, selected: anyType, mode: elementAssessed}
+func undeclaredSchemaStart(selected schema.TypeStart) schemaStart {
+	return schemaStart{element: schema.NoElement, selected: selected, mode: elementAssessed}
 }
 
 // declareStart makes start the assessed start of an element governed by
@@ -158,15 +147,7 @@ func (s *session) declareStart(start *schemaStart, element schema.ElementID) {
 		nillable: declaration.Nillable,
 	}
 	start.mode = elementAssessed
-	start.typeOrigin = selectedTypeDefault
 	start.invalid = false
-}
-
-// rootXSITypeStart returns the start a root xsi:type selects. Root selection
-// resolves xsi:type before common nil/type assessment; the origin is consumed
-// during that start and never retained in a frame.
-func rootXSITypeStart(selected schema.TypeStart) schemaStart {
-	return schemaStart{element: schema.NoElement, selected: selected, mode: elementAssessed, typeOrigin: selectedTypeRootXSI}
 }
 
 func wildcardSkippedSchemaStart() schemaStart {
@@ -176,7 +157,7 @@ func wildcardSkippedSchemaStart() schemaStart {
 func (s *session) assessElementStart(
 	start *schemaStart,
 	attrs []xmlstream.Attr,
-	flags xsiStartAttributeFlags,
+	xsi xsiStartIndexes,
 ) (bool, error) {
 	if start.mode != elementAssessed {
 		return false, nil
@@ -186,13 +167,13 @@ func (s *session) assessElementStart(
 	}
 	// Initial assessment may replace the start, so read it after.
 	selected := &start.selected
-	if !flags.xsiNil && !flags.xsiType {
+	if xsi.nilAttr < 0 && xsi.typ < 0 {
 		if !abstractComplexType(selected.Type, selected.Info) {
 			return false, nil
 		}
 		return false, s.recoverElementStartAssessment(start, elementStartIssueError(s.rt, start, abstractTypeIssue))
 	}
-	return s.assessXSIElementStart(start, attrs, flags)
+	return s.assessXSIElementStart(start, attrs, xsi)
 }
 
 // assessXSIElementStart assesses xsi:nil, then xsi:type. Each keeps its
@@ -201,25 +182,17 @@ func (s *session) assessElementStart(
 func (s *session) assessXSIElementStart(
 	start *schemaStart,
 	attrs []xmlstream.Attr,
-	flags xsiStartAttributeFlags,
+	xsi xsiStartIndexes,
 ) (bool, error) {
-	nilValue, typeValue, err := s.xsiStartValues(attrs)
+	xsiNil, err := s.assessXSINil(start, attrs, xsi.nilAttr)
 	if err != nil {
 		return false, err
 	}
-	var xsiNil assessedNilValue
-	if flags.xsiNil {
-		var nilValid bool
-		xsiNil.value, nilValid = parseXSINil(nilValue)
-		xsiNil.specified = true
-		if !nilValid {
-			err := xsderrors.New(xsderrors.CodeValidationNil, invalidNilMessage(nilValue), nil)
-			if err = s.recoverElementStartAssessment(start, err); err != nil {
-				return false, err
-			}
+	if xsi.typ >= 0 {
+		typeValue, err := s.attributeValue(&attrs[xsi.typ])
+		if err != nil {
+			return false, err
 		}
-	}
-	if flags.xsiType {
 		if err := s.assessXSIType(start, typeValue); err != nil {
 			return start.nilled(xsiNil), err
 		}
@@ -227,25 +200,19 @@ func (s *session) assessXSIElementStart(
 	return s.completeElementStartAssessment(start, xsiNil)
 }
 
-// xsiStartValues materializes the xsi:nil and xsi:type lexical values.
-func (s *session) xsiStartValues(attrs []xmlstream.Attr) (nilValue, typeValue string, err error) {
-	for i := range attrs {
-		a := &attrs[i]
-		xsi := xsiAttributeOf(a.Name)
-		if xsi != xsiNilAttribute && xsi != xsiTypeAttribute {
-			continue
-		}
-		lexical, err := s.attributeValue(a)
-		if err != nil {
-			return "", "", err
-		}
-		if xsi == xsiNilAttribute {
-			nilValue = lexical
-		} else {
-			typeValue = lexical
-		}
+func (s *session) assessXSINil(start *schemaStart, attrs []xmlstream.Attr, index int) (assessedNilValue, error) {
+	if index < 0 {
+		return assessedNilValue{}, nil
 	}
-	return nilValue, typeValue, nil
+	text, err := s.attributeValue(&attrs[index])
+	if err != nil {
+		return assessedNilValue{}, err
+	}
+	value, valid := parseXSINil(text)
+	if !valid {
+		err = s.recoverElementStartAssessment(start, xsderrors.New(xsderrors.CodeValidationNil, invalidNilMessage(text), nil))
+	}
+	return assessedNilValue{specified: true, value: value}, err
 }
 
 func (s *session) completeElementStartAssessment(start *schemaStart, xsiNil assessedNilValue) (bool, error) {
@@ -321,30 +288,24 @@ func (s *session) initialElementAssessment(start *schemaStart) error {
 	// §5.3, cvc-elt clause 1), so its abstract flag, nillability, value
 	// constraint, and identity constraints no longer apply and the element is
 	// assessed laxly as anyType. A present xsi:type is then resolved against
-	// anyType and assesses the element when it resolves. The type origin is
-	// kept so a root xsi:type is not resolved again.
+	// anyType and assesses the element when it resolves.
 	message, err := unavailableElementTypeMessage(s.rt, start.selected.Type)
 	if err != nil {
 		return err
 	}
-	*start = schemaStart{element: schema.NoElement, selected: s.rt.AnyTypeStart(), mode: elementAssessed, typeOrigin: start.typeOrigin}
+	*start = undeclaredSchemaStart(s.rt.AnyTypeStart())
 	return s.recoverElementStartAssessment(start, xsderrors.New(xsderrors.CodeValidationElement, message, nil))
 }
 
 // assessXSIType replaces the start's type with the one xsi:type names. A
 // rejected override is recovered and leaves the governing type selected.
 func (s *session) assessXSIType(start *schemaStart, lexical string) error {
-	var override schema.TypeStart
-	if start.typeOrigin == selectedTypeRootXSI {
-		start.typeOrigin = selectedTypeDefault
-		override = start.selected
-	} else {
-		typ, err := resolveXSIType(s.rt, lexical, s.qnameResolver())
-		if err != nil {
-			return s.recoverElementStartAssessment(start, err)
-		}
-		s.rt.TypeStart(typ, start.element, &override)
+	typ, err := resolveXSIType(s.rt, lexical, s.qnameResolver())
+	if err != nil {
+		return s.recoverElementStartAssessment(start, err)
 	}
+	var override schema.TypeStart
+	s.rt.TypeStart(typ, start.element, &override)
 	if override.Info.Unavailable {
 		message, err := unavailableElementTypeMessage(s.rt, override.Type)
 		if err != nil {

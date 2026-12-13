@@ -72,7 +72,7 @@ func compileWithLimits(source string, options compileLimits) (*Pattern, error) {
 	if literal, ok := runLengthLiteral(atoms); isRunLength && ok {
 		return &Pattern{source: source, literal: literal, mode: modeLiteral, analysisSteps: setSteps}, nil
 	}
-	plan := newRepeatPlan(root, p.nodes)
+	plan := newRepeatPlan(root)
 	table, steps, err := compileDFA(root, plan.unrolled, options)
 	if err != nil {
 		return nil, err

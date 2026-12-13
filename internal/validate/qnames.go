@@ -12,8 +12,7 @@ type namespaceLookup func(prefix string) (uri string, id uint32, ok bool)
 
 // resolveLexicalQName resolves a lexical QName after XML whitespace collapse.
 func resolveLexicalQName(lexical string, lookup namespaceLookup) (value.ExpandedName, bool) {
-	v := lex.CollapseXMLWhitespace(lexical)
-	parts, ok := lex.SplitQName(v)
+	parts, ok := lex.SplitQName(lex.TrimXMLWhitespace(lexical))
 	if !ok {
 		return value.ExpandedName{}, false
 	}

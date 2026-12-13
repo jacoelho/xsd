@@ -12,13 +12,6 @@ import (
 	"testing"
 )
 
-// toleratedTypeLookupMisses lists the functions of internal/value that read the
-// miss flag of a type lookup other than to report the miss, each with the
-// contract that permits the miss.
-var toleratedTypeLookupMisses = map[string]string{
-	"value.Builder.admissionNamespaces": "base is the caller's (AdmitEnumeration); a base the builder does not hold needs no namespace table, and evaluating the literal against it fails with ErrMetadata",
-}
-
 // TestTypeLookupMissesAreReported rejects, in the non-test files of
 // internal/value, a type lookup (a call returning a *typeDef and a bool) whose
 // bool is discarded with _, and any read of that bool other than a !ok
@@ -28,23 +21,12 @@ var toleratedTypeLookupMisses = map[string]string{
 // result. A type the program recorded (a base, list item or union member, or
 // the type under evaluation after a lookup admitted it) is read with
 // recordedTypeDef, which has no miss; a lookup of a caller's ID reports its
-// miss. A function reading the flag otherwise must be listed in
-// toleratedTypeLookupMisses with the contract that permits the miss; a listed
-// function with no such read fails as stale.
+// miss.
 func TestTypeLookupMissesAreReported(t *testing.T) {
 	t.Parallel()
 	fset, files, info := parseValuePackage(t)
-	seen := make(map[string]bool)
 	for _, miss := range toleratedLookupMisses(fset, files, info) {
-		seen[miss.function] = true
-		if _, listed := toleratedTypeLookupMisses[miss.function]; !listed {
-			t.Errorf("%s: %s %s; read a type the program recorded with recordedTypeDef, report the miss of a caller's ID, or list the function in toleratedTypeLookupMisses with the contract that permits the miss", miss.position, miss.function, miss.reason)
-		}
-	}
-	for name := range toleratedTypeLookupMisses {
-		if !seen[name] {
-			t.Errorf("%s is listed in toleratedTypeLookupMisses but tolerates no type lookup miss", name)
-		}
+		t.Errorf("%s: %s %s; read a type the program recorded with recordedTypeDef or report the miss of a caller's ID", miss.position, miss.function, miss.reason)
 	}
 }
 

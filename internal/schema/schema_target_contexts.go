@@ -13,8 +13,9 @@ import (
 // no name.
 type sourceNamespace uint32
 
-// undeclaredSourceNamespace is the namespace of an import whose name no
-// document of the set declares.
+// undeclaredSourceNamespace marks an import namespace no document declares
+// or the missing target of an unresolved reference. Zero would identify a
+// loaded document without a targetNamespace.
 const undeclaredSourceNamespace = ^sourceNamespace(0)
 
 // sourceNamespaceName returns the name namespace stands for among documents.
@@ -105,7 +106,6 @@ type schemaTargetContext struct {
 }
 
 type schemaTargetDocumentState struct {
-	references   resolvedSchemaReferenceSpan
 	primary      sourceNamespace
 	importTarget bool
 	hasPrimary   bool
@@ -194,11 +194,11 @@ func (c *schemaTargetContexts) promoteAdditionalSet() {
 }
 
 func (g *loadedSchemaGraph) instantiateTargetContexts() error {
-	references, contexts := g.schemaTargetContextInputs()
+	contexts := g.schemaTargetContextInputs()
 	if err := g.seedTargetContexts(&contexts); err != nil {
 		return err
 	}
-	if err := g.propagateTargetContexts(&contexts, references); err != nil {
+	if err := g.propagateTargetContexts(&contexts); err != nil {
 		return err
 	}
 	return g.applyTargetContexts(contexts)
@@ -217,73 +217,45 @@ func (g *loadedSchemaGraph) seedTargetContexts(contexts *schemaTargetContexts) e
 	return nil
 }
 
-func (g *loadedSchemaGraph) schemaTargetContextInputs() ([]resolvedSchemaReference, schemaTargetContexts) {
-	builder := schemaTargetContextInputBuilder{
-		graph:    g,
-		contexts: newSchemaTargetContexts(g.documents, g.limits.MaxSchemaTargetContexts, g.limits.MaxSchemaInstantiatedNodes),
+func (g *loadedSchemaGraph) schemaTargetContextInputs() schemaTargetContexts {
+	contexts := newSchemaTargetContexts(g.documents, g.limits.MaxSchemaTargetContexts, g.limits.MaxSchemaInstantiatedNodes)
+	for _, document := range g.documents {
+		for i := range document.doc.references {
+			ref := &document.doc.references[i]
+			if ref.targetNamespace != undeclaredSourceNamespace && ref.isImport() {
+				contexts.documents[ref.targetIndex].importTarget = true
+			}
+		}
 	}
-	for i, document := range g.documents {
-		builder.addDocument(i, document.doc)
-	}
-	return builder.references, builder.contexts
+	return contexts
 }
 
-type schemaTargetContextInputBuilder struct {
-	graph      *loadedSchemaGraph
-	references []resolvedSchemaReference
-	contexts   schemaTargetContexts
-}
-
-func (b *schemaTargetContextInputBuilder) addDocument(index int, doc *schemaDocument) {
-	start := len(b.references)
-	for _, ref := range doc.references {
-		b.addReference(ref)
-	}
-	b.contexts.documents[index].references = resolvedSchemaReferenceSpan{start: start, count: len(b.references) - start}
-}
-
-func (b *schemaTargetContextInputBuilder) addReference(ref schemaReference) {
-	if !ref.admitted.SchemaLocation.Present {
-		return
-	}
-	loaded := b.graph.byKey[ref.target]
-	if loaded.doc == nil {
-		return
-	}
-	target := loaded.index
-	b.references = append(b.references, resolvedSchemaReference{
-		target: target, kind: ref.kind,
-	})
-	if ref.kind == schemaReferenceImport {
-		b.contexts.documents[target].importTarget = true
-	}
-}
-
-func (g *loadedSchemaGraph) propagateTargetContexts(contexts *schemaTargetContexts, references []resolvedSchemaReference) error {
+func (g *loadedSchemaGraph) propagateTargetContexts(contexts *schemaTargetContexts) error {
 	for contexts.next < len(contexts.queue) {
 		context := contexts.queue[contexts.next]
 		contexts.next++
-		if err := g.propagateTargetContext(contexts, references, context); err != nil {
+		if err := g.propagateTargetContext(contexts, context); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (g *loadedSchemaGraph) propagateTargetContext(contexts *schemaTargetContexts, references []resolvedSchemaReference, context schemaTargetContext) error {
-	span := contexts.documents[context.source].references
-	for _, ref := range references[span.start : span.start+span.count] {
+func (g *loadedSchemaGraph) propagateTargetContext(contexts *schemaTargetContexts, context schemaTargetContext) error {
+	doc := g.documents[context.source].doc
+	for i := range doc.references {
+		ref := &doc.references[i]
+		if ref.targetNamespace == undeclaredSourceNamespace {
+			continue
+		}
 		if err := g.dependencyWork.spend(1); err != nil {
-			return withSchemaCompileLocation(g.documents[context.source].doc.root, err)
+			return withSchemaCompileLocation(doc.root, err)
 		}
-		if ref.kind != schemaReferenceInclude {
+		if ref.isImport() || ref.targetNamespace != 0 {
 			continue
 		}
-		if g.documents[ref.target].declared != 0 {
-			continue
-		}
-		if err := contexts.add(ref.target, context.target); err != nil {
-			return withSchemaCompileLocation(g.documents[context.source].doc.root, err)
+		if err := contexts.add(ref.targetIndex, context.target); err != nil {
+			return withSchemaCompileLocation(doc.root, err)
 		}
 	}
 	return nil

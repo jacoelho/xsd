@@ -241,3 +241,45 @@ func TestRunOraclesNamesTheSlotImageInAVariableRunShReads(t *testing.T) {
 		t.Fatalf("run.sh saw %v; want one variable it reads to hold the slot image %q", seen, slot)
 	}
 }
+
+func TestTagSlotsCleansUpFailedAttempt(t *testing.T) {
+	const docker = `#!/bin/sh
+case "$1" in
+  tag)
+    case "$3" in
+      *-0) touch "$3" ;;
+      *-1)
+        if [ "$FAILURE" != "before" ]; then touch "$3"; fi
+        echo "tag failed" >&2
+        exit 1 ;;
+    esac ;;
+  rmi)
+    shift 2
+    if [ "$FAILURE" = "cleanup" ]; then echo "cleanup failed" >&2; exit 1; fi
+    for tag do rm -f "$tag"; done ;;
+  *) exit 2 ;;
+esac
+`
+	for _, failure := range []string{"before", "after", "cleanup"} {
+		t.Run(failure, func(t *testing.T) {
+			installFakeDocker(t, "#!/bin/sh\n")
+			t.Setenv("FAILURE", failure)
+			if err := os.WriteFile("bin/docker", []byte(docker), 0o700); err != nil { //nolint:gosec // The test runs this private executable.
+				t.Fatal(err)
+			}
+			_, err := tagSlots(t.Context(), "test-image", 3)
+			if err == nil || !strings.Contains(err.Error(), "tag failed") {
+				t.Fatalf("tagSlots() error = %v, want tag failure", err)
+			}
+			if failure == "cleanup" {
+				if !strings.Contains(err.Error(), "cleanup failed") {
+					t.Fatalf("cleanup failure missing from %v", err)
+				}
+				return
+			}
+			if tags, err := filepath.Glob("xsd-oracles-measure:*"); err != nil || len(tags) != 0 {
+				t.Fatalf("remaining tags = %v, error = %v", tags, err)
+			}
+		})
+	}
+}

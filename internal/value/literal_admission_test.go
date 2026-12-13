@@ -27,6 +27,32 @@ func restriction(base value.TypeID, facets value.FacetSpec) value.TypeSpec {
 	return value.TypeSpec{Base: base, ListItem: value.NoType, Facets: facets}
 }
 
+func TestLiteralAdmissionRequiresACompletedBase(t *testing.T) {
+	t.Parallel()
+	builder := literalBuilder()
+	reserved, err := builder.Reserve()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []value.TypeID{value.NoType, reserved} {
+		if _, err := builder.AdmitEnumeration(id, "1", value.Resolver{}); !errors.Is(err, value.ErrMetadata) {
+			t.Errorf("AdmitEnumeration(%d) = %v, want ErrMetadata", id, err)
+		}
+		if _, err := builder.AdmitBound(id, value.FacetMinInclusive, "1"); !errors.Is(err, value.ErrMetadata) {
+			t.Errorf("AdmitBound(%d) = %v, want ErrMetadata", id, err)
+		}
+	}
+	if err := builder.Complete(reserved, restriction(value.BuiltinDecimal, value.FacetSpec{})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := builder.AdmitEnumeration(reserved, "1", value.Resolver{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := builder.AdmitBound(reserved, value.FacetMinInclusive, "1"); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestAdmitEnumerationAppliesEveryFacetOfTheBase(t *testing.T) {
 	t.Parallel()
 	builder := literalBuilder()

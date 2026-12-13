@@ -243,35 +243,28 @@ func parseIdentityXPath(xpath string, tag *schemaSyntaxNode, kind identityXPathK
 	return identityXPathSyntax{items: slices.Clone(items)}, nil
 }
 
-func parseIdentityXPathInto(xpath string, tag *schemaSyntaxNode, kind identityXPathKind, items []identityNameSyntax) ([]identityNameSyntax, error) {
-	if kind == identityFieldXPath {
-		return parseIdentityFieldPathsInto(xpath, tag, items)
-	}
-	return parseIdentityPathsInto(xpath, tag, items)
-}
-
 // identityStackItems is the most items a path collects on the stack.
 const identityStackItems = 8
 
-func parseIdentityPathsInto(xpath string, tag *schemaSyntaxNode, items []identityNameSyntax) ([]identityNameSyntax, error) {
-	for rest, more := xpath, true; more; {
-		var part string
-		part, rest, more = strings.Cut(rest, "|")
-		part = lex.TrimXMLWhitespace(part)
-		if part == "" {
+func parseIdentityXPathInto(xpath string, tag *schemaSyntaxNode, kind identityXPathKind, items []identityNameSyntax) ([]identityNameSyntax, error) {
+	for branch := range strings.SplitSeq(xpath, "|") {
+		part := lex.TrimXMLWhitespace(branch)
+		if part == "" && kind == identitySelectorXPath {
 			return nil, xsderrors.New(xsderrors.CodeSchemaIdentity, "identity selector XPath branch is empty", nil)
 		}
-		desc := false
-		if rest, ok := parseIdentityDescendantPrefix(part); ok {
-			desc = true
-			part = rest
-		}
+		part, desc := parseIdentityDescendantPrefix(part)
 		start := len(items)
 		var err error
-		if items, err = parseIdentityStepNames(part, tag, items); err != nil {
+		var attr bool
+		if kind == identityFieldXPath {
+			items, attr, err = parseIdentityFieldSteps(part, tag, items)
+		} else {
+			items, err = parseIdentityStepNames(part, tag, items)
+		}
+		if err != nil {
 			return nil, err
 		}
-		items = startIdentityBranch(items, start, desc, false)
+		items = startIdentityBranch(items, start, desc, attr)
 	}
 	return items, nil
 }
@@ -288,45 +281,21 @@ func identityItemHint(xpath string) int {
 	return min(strings.Count(xpath, "|")+strings.Count(xpath, "/")+1, maxIdentityItemHint)
 }
 
-func parseIdentityFieldPathsInto(xpath string, tag *schemaSyntaxNode, items []identityNameSyntax) ([]identityNameSyntax, error) {
-	for rest, more := xpath, true; more; {
-		var part string
-		part, rest, more = strings.Cut(rest, "|")
-		part = lex.TrimXMLWhitespace(part)
-		if part == "" {
-			return nil, xsderrors.New(xsderrors.CodeSchemaIdentity, "identity field XPath branch is empty", nil)
-		}
-		var err error
-		if items, err = parseIdentityFieldPathBranch(part, tag, items); err != nil {
-			return nil, err
-		}
-	}
-	return items, nil
-}
-
-func parseIdentityFieldPathBranch(part string, tag *schemaSyntaxNode, items []identityNameSyntax) ([]identityNameSyntax, error) {
-	desc := false
-	if rest, ok := parseIdentityDescendantPrefix(part); ok {
-		desc = true
-		part = rest
-	}
+func parseIdentityFieldSteps(part string, tag *schemaSyntaxNode, items []identityNameSyntax) ([]identityNameSyntax, bool, error) {
 	if part == "" {
-		return nil, xsderrors.New(xsderrors.CodeSchemaIdentity, "identity field XPath branch is empty", nil)
+		return nil, false, xsderrors.New(xsderrors.CodeSchemaIdentity, "identity field XPath branch is empty", nil)
 	}
 	attribute, err := parseIdentityFieldAttribute(part, tag)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	start := len(items)
 	if attribute.present {
 		items = append(items, attribute.name)
 	}
 	if attribute.elementPath != "" {
-		if items, err = parseIdentityStepNames(attribute.elementPath, tag, items); err != nil {
-			return nil, err
-		}
+		items, err = parseIdentityStepNames(attribute.elementPath, tag, items)
 	}
-	return startIdentityBranch(items, start, desc, attribute.present), nil
+	return items, attribute.present, err
 }
 
 type identityFieldAttribute struct {
