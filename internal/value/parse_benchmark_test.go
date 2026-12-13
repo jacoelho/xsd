@@ -7,8 +7,12 @@ import (
 
 func BenchmarkParseDecimal(b *testing.B) {
 	for b.Loop() {
-		if _, err := parseDecimalCanonical("+000000000123456789.0000000012300"); err != nil {
+		v, err := parseDecimalValue("+000000000123456789.0000000012300", builtinNoLexical)
+		if err != nil {
 			b.Fatal(err)
+		}
+		if got := v.canonicalText(); got != "123456789.00000000123" {
+			b.Fatalf("canonical decimal = %q", got)
 		}
 	}
 }

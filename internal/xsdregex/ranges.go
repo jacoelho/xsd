@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"math/bits"
 	"slices"
-	"sort"
 )
 
 // runeRange is inclusive. A rangeSet is kept sorted, disjoint, and immutable
@@ -19,12 +18,20 @@ type rangeSet struct {
 }
 
 func (s rangeSet) contains(r rune) bool {
-	if len(s.ranges) == 1 {
-		current := s.ranges[0]
-		return current.lo <= r && r <= current.hi
+	lo, hi := 0, len(s.ranges)
+	for lo < hi {
+		mid := int(uint(lo+hi) >> 1)
+		current := s.ranges[mid]
+		switch {
+		case r < current.lo:
+			hi = mid
+		case r > current.hi:
+			lo = mid + 1
+		default:
+			return true
+		}
 	}
-	i := sort.Search(len(s.ranges), func(i int) bool { return s.ranges[i].hi >= r })
-	return i < len(s.ranges) && s.ranges[i].lo <= r
+	return false
 }
 
 func singletonSet(r rune) rangeSet {

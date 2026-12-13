@@ -69,6 +69,9 @@ func BenchmarkParserSkippedMarkup(b *testing.B) {
 	for _, test := range []struct{ name, markup string }{
 		{name: "comment", markup: "<!--" + content + "-->"},
 		{name: "pi", markup: "<?p " + content + "?>"},
+		{name: "comment_indented", markup: "<!--" + strings.Repeat("\tA line with spaces, punctuation and a single dash - here.\r\n", 1024) + "-->"},
+		{name: "pi_unicode", markup: "<?p " + strings.Repeat("数据é", 1024) + "?>"},
+		{name: "pi_questions", markup: "<?p " + strings.Repeat("??a", 4096) + "?>"},
 	} {
 		b.Run(test.name, func(b *testing.B) {
 			benchmarkParserDocument(b, "<r>"+test.markup+"</r>", newParserBenchmarkOracle(2, 1, digest.hash), parserBenchmarkRawAttributes)

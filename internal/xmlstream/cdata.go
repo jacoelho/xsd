@@ -1,5 +1,7 @@
 package xmlstream
 
+import "unicode/utf8"
+
 func (p *parser) readCDATAMarkup(dst *Token, line, col int) (bool, error) {
 	// readMarkup has consumed "<!["; retain the opening offset for the first
 	// CDATA token before consuming the section name.
@@ -52,56 +54,27 @@ func (p *parser) readCDATAByte(matched *int) (bool, error) {
 	if err != nil {
 		return false, streamSyntaxError("unexpected EOF in CDATA section", err)
 	}
-	switch b {
-	case ']':
-		return false, p.appendCDATABracket(matched)
-	case '>':
-		return p.appendCDATAGreaterThan(matched)
-	case '\r':
-		return false, p.appendNormalizedCDATA(matched)
-	default:
-		return false, p.appendCDATARune(matched, b)
-	}
-}
-
-func (p *parser) appendCDATABracket(matched *int) error {
-	if *matched == 2 {
-		return p.appendTokenByte(&p.textBuf, ']')
-	}
-	*matched++
-	return nil
-}
-
-func (p *parser) appendCDATAGreaterThan(matched *int) (bool, error) {
-	if *matched == 2 {
+	switch {
+	case b == ']':
+		if *matched == 2 {
+			return false, p.appendTokenByte(&p.textBuf, ']')
+		}
+		*matched++
+		return false, nil
+	case b == '>' && *matched == 2:
 		return true, nil
 	}
-	if err := p.appendPendingCDATA(matched); err != nil {
-		return false, err
-	}
-	return false, p.appendTokenByte(&p.textBuf, '>')
-}
-
-func (p *parser) appendNormalizedCDATA(matched *int) error {
-	if err := p.appendPendingCDATA(matched); err != nil {
-		return err
-	}
-	return p.appendNormalizedLineFeed(&p.textBuf)
-}
-
-func (p *parser) appendCDATARune(matched *int, first byte) error {
-	if err := p.appendPendingCDATA(matched); err != nil {
-		return err
-	}
-	return p.appendXMLRune(&p.textBuf, first)
-}
-
-func (p *parser) appendPendingCDATA(matched *int) error {
 	for *matched > 0 {
 		if err := p.appendTokenByte(&p.textBuf, ']'); err != nil {
-			return err
+			return false, err
 		}
 		*matched--
 	}
-	return nil
+	if b-0x20 < utf8.RuneSelf-0x20 {
+		return false, p.appendTokenByte(&p.textBuf, b)
+	}
+	if b == '\r' {
+		return false, p.appendNormalizedLineFeed(&p.textBuf)
+	}
+	return false, p.appendXMLRune(&p.textBuf, b)
 }

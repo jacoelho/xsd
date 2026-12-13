@@ -23,6 +23,9 @@ func BenchmarkProgramInteger(b *testing.B) {
 	b.Run("integer", func(b *testing.B) {
 		benchmarkProgramValidate(b, program, value.BuiltinInteger, strings.Repeat("7", 1024), value.NeedCanonical)
 	})
+	b.Run("identity", func(b *testing.B) {
+		benchmarkProgramValidate(b, program, value.BuiltinInteger, "-00012", value.NeedIdentity)
+	})
 }
 
 func BenchmarkProgramDecimalBound(b *testing.B) {

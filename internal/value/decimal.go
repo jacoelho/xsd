@@ -8,38 +8,18 @@ const decimalZeroCanonical = "0.0"
 
 // decimalValue is the parsed xs:decimal value-space representation.
 type decimalValue struct {
-	canonical        string
-	integerCanonical string
-	text             string
-	start            int
-	intEnd           int
-	intTrimStart     int
-	fracStart        int
-	fracTrimEnd      int
-	integerLexical   bool
-	negative         bool
-	totalDigits      uint32
-	fractionDigits   uint32
+	text           string
+	start          int
+	intEnd         int
+	intTrimStart   int
+	fracStart      int
+	fracTrimEnd    int
+	integerLexical bool
+	negative       bool
+	totalDigits    uint32
+	fractionDigits uint32
 }
 
-// parseDecimalCanonical parses an xs:decimal lexical value and precomputes both
-// decimal and integer canonical strings.
-func parseDecimalCanonical(s string) (decimalValue, error) {
-	out, err := parseDecimalValue(s, builtinNoLexical)
-	if err != nil {
-		return decimalValue{}, err
-	}
-	precomputeDecimalCanonical(&out)
-	return out, nil
-}
-
-func precomputeDecimalCanonical(v *decimalValue) {
-	v.canonical = v.canonicalText()
-	v.integerCanonical = v.integerCanonicalText()
-}
-
-// parseDecimalValue parses an xs:decimal lexical value without precomputing
-// canonical strings.
 func parseDecimalValue(s string, kind builtinKind) (decimalValue, error) {
 	var scan decimalTextScan
 	var err error
@@ -104,9 +84,6 @@ func (d decimalDigits) counts(scan decimalTextScan) (total, fraction uint32, err
 
 // canonicalText returns the xs:decimal canonical lexical value.
 func (d decimalValue) canonicalText() string {
-	if d.canonical != "" {
-		return d.canonical
-	}
 	intDigits := d.intDigits()
 	fracDigits := d.fracDigits()
 	if intDigits == 0 && fracDigits == 0 {
@@ -159,9 +136,6 @@ func (d decimalValue) canonicalTextWithZeroPart(intDigits, fracDigits int) strin
 // integerCanonicalText returns the xs:integer canonical lexical value for an
 // already-validated integer-family decimal value.
 func (d decimalValue) integerCanonicalText() string {
-	if d.integerCanonical != "" {
-		return d.integerCanonical
-	}
 	intDigits := d.intDigits()
 	if intDigits == 0 {
 		return "0"

@@ -179,8 +179,8 @@ func (r *nfaRunner) bitsetRune(value rune) error {
 	previous := r.current
 	var next uint64
 	for previous != 0 {
-		bit := uint(bits.TrailingZeros64(previous))
-		previous &^= uint64(1) << bit
+		bit := bits.TrailingZeros64(previous)
+		previous &= previous - 1
 		work++
 		state := r.pattern.states[bit]
 		if state.kind != instructionSet || !state.set.contains(value) {

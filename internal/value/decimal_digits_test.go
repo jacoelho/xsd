@@ -120,7 +120,7 @@ func TestDecimalComparisonValueSpace(t *testing.T) {
 	}
 }
 
-func TestDecimalProjectionIndependence(t *testing.T) {
+func TestDecimalZeroAndPaddedNegative(t *testing.T) {
 	zeroValue := decimalValue{}
 	if zeroValue.canonicalText() != "0.0" || zeroValue.integerCanonicalText() != "0" {
 		t.Fatal("zero-value canonical projections")
@@ -129,17 +129,12 @@ func TestDecimalProjectionIndependence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	negative.canonical, negative.integerCanonical = "999.0", "999"
-	negative.totalDigits, negative.fractionDigits = 0, 0
-	if negative.canonicalText() != "999.0" || negative.integerCanonicalText() != "999" {
-		t.Fatal("canonical cache overrides were not preserved")
-	}
 	equal, err := parseDecimalValue("-12", builtinNoLexical)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !negative.negative || compareDecimalValues(negative, equal) != 0 {
-		t.Fatal("public projections changed the admitted negative value")
+		t.Fatal("leading zeros changed the admitted negative value")
 	}
 	for _, lexical := range []string{"-0", "-.000", "-000."} {
 		t.Run(lexical, func(t *testing.T) {
@@ -149,44 +144,6 @@ func TestDecimalProjectionIndependence(t *testing.T) {
 			}
 			if zero.canonicalText() != "0.0" || zero.negative || compareDecimalValues(zero, decimalValue{}) != 0 {
 				t.Fatal("signed zero differs from the zero value")
-			}
-			zero.canonical, zero.integerCanonical = "999.0", "999"
-			zero.totalDigits, zero.fractionDigits = 9, 9
-			if zero.negative || compareDecimalValues(zero, decimalValue{}) != 0 {
-				t.Fatal("public projections changed the admitted zero value")
-			}
-		})
-	}
-}
-
-func TestDecimalFactoryCanonicalCaches(t *testing.T) {
-	for _, test := range []struct {
-		lexical, canonical string
-	}{
-		{"+00012", "12.0"},
-		{"-000.000", "0.0"},
-		{"-00012.3400", "-12.34"},
-	} {
-		t.Run(test.lexical, func(t *testing.T) {
-			plain, err := parseDecimalValue(test.lexical, builtinNoLexical)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if plain.canonical != "" || plain.integerCanonical != "" {
-				t.Fatalf("value-only caches = %q/%q, want empty", plain.canonical, plain.integerCanonical)
-			}
-			if got := plain.canonicalText(); got != test.canonical {
-				t.Fatalf("value-only canonical = %q, want %q", got, test.canonical)
-			}
-			cached, err := parseDecimalCanonical(test.lexical)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if cached.canonical != test.canonical {
-				t.Fatalf("canonical cache = %q, want %q", cached.canonical, test.canonical)
-			}
-			if test.lexical == "+00012" && cached.integerCanonical != "12" {
-				t.Fatalf("integer canonical cache = %q, want 12", cached.integerCanonical)
 			}
 		})
 	}

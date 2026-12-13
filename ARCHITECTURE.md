@@ -2940,10 +2940,11 @@ condition on a job or step and no path filter on a trigger.
   enlarges the record every list item is parsed into; evaluation returns it
   instead.
 - Retaining a list's items for enumeration membership was rejected: an
-  item's evaluation record is 568 bytes, so a 2 MB value of 1,000,000 items
-  allocated 580 MB, and growing that store lazily or capping it still scaled
-  with input. Rejecting a list that exceeds an enclosing enumeration's item
-  bound was rejected because it can change union member selection.
+  item's evaluation record then occupied 568 bytes, so a 2 MB value of
+  1,000,000 items allocated 580 MB. Growing that store lazily or capping it
+  still scaled with input. Rejecting a list that exceeds an enclosing
+  enumeration's item bound was rejected because it can change union member
+  selection.
 - Building a list's enumeration key in the caller's `value.Scratch` was
   rejected: it saves the one allocation a list under an enumeration makes,
   but `value.Scratch` is the matcher storage of `internal/xsdregex`, so the

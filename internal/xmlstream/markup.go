@@ -38,7 +38,10 @@ func (p *parser) readCommentMarkup(dst *Token, line, col int) (bool, error) {
 	if next != '-' {
 		return false, errInvalidComment
 	}
-	if err := p.scanComment(); err != nil {
+	if err := p.scanMarkupContent('-', '-', "unexpected EOF in comment"); err != nil {
+		return false, err
+	}
+	if err := p.finishCommentAfterDoubleDash(); err != nil {
 		return false, err
 	}
 	if !p.emitCommentPI {
@@ -48,22 +51,39 @@ func (p *parser) readCommentMarkup(dst *Token, line, col int) (bool, error) {
 	return false, nil
 }
 
-// scanComment reads a comment after its opening delimiter.
-func (p *parser) scanComment() error {
-	prevDash := false
+// scanMarkupContent reads through the first "--" of a comment or "?>" of a
+// processing instruction. A delimiter can straddle two input windows.
+//
+//nolint:gocognit // A single loop keeps delimiter state across refills without calling fill for each non-ASCII rune.
+func (p *parser) scanMarkupContent(first, second byte, eof string) error {
+	pending := false
 	for {
+		if p.br.off == p.br.end {
+			if err := p.br.fill(); err != nil {
+				return streamSyntaxError(eof, err)
+			}
+		}
+		chunk := p.br.buf[p.br.off:p.br.end]
+		n := 0
+		for n < len(chunk) && chunk[n]-0x20 < utf8.RuneSelf-0x20 {
+			if pending && chunk[n] == second {
+				p.br.consumeBuffered(n + 1)
+				return nil
+			}
+			pending = chunk[n] == first
+			n++
+		}
+		p.br.consumeBuffered(n)
+		if n == len(chunk) {
+			continue
+		}
+		pending = false
 		b, err := p.br.readByte()
 		if err != nil {
-			return streamSyntaxError("unexpected EOF in comment", err)
+			return err
 		}
-		switch {
-		case b == '-' && prevDash:
-			return p.finishCommentAfterDoubleDash()
-		case b == '-':
-			prevDash = true
-		default:
-			prevDash = false
-			if err := p.scanMarkupRune(b); err != nil {
+		if !lex.IsXMLWhitespaceByte(b) {
+			if err := p.consumeXMLRune(b); err != nil {
 				return err
 			}
 		}
@@ -79,24 +99,6 @@ func (p *parser) finishCommentAfterDoubleDash() error {
 		return errInvalidComment
 	}
 	return nil
-}
-
-// scanMarkupRune admits the rune of a comment or processing instruction that
-// starts with first, reading a line break as one line feed. A byte from 0x20
-// to 0x7F is decided here, so that the scan loops call nothing for it: each is
-// an XML character and none is a line break.
-func (p *parser) scanMarkupRune(first byte) error {
-	if first-0x20 < utf8.RuneSelf-0x20 {
-		return nil
-	}
-	return p.scanMarkupRuneSlow(first)
-}
-
-func (p *parser) scanMarkupRuneSlow(first byte) error {
-	if first == '\r' {
-		return p.consumeLineFeed()
-	}
-	return p.consumeXMLRune(first)
 }
 
 // rejectDOCTYPE reads the rest of the DOCTYPE keyword and the whitespace

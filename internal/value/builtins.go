@@ -197,7 +197,7 @@ func builtinFacetProgram(m builtinMeta) facetProgram {
 
 // builtinBound returns the bound that text, a row of builtinMetadata, states.
 func builtinBound(text string) *boundValue {
-	d, err := parseDecimalCanonical(text)
+	d, err := parseDecimalValue(text, builtinIntegerLexical)
 	if err != nil {
 		panic("builtin bound " + text + ": " + err.Error())
 	}

@@ -223,8 +223,8 @@ func compareIntegerMagnitudeText[T byteText](a T, b string) int {
 		return comparison
 	}
 	for i := range len(a) {
-		if comparison := cmp.Compare(a[i], b[i]); comparison != 0 {
-			return comparison
+		if a[i] != b[i] {
+			return cmp.Compare(a[i], b[i])
 		}
 	}
 	return 0
