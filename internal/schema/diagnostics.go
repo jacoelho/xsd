@@ -282,7 +282,7 @@ func (p *contentExpectationProjection) allTerm(term compiledAllTermRead, index i
 	if seen || purpose == MissingRequiredContent && !term.Required {
 		return nil
 	}
-	return p.particle(term.Particle)
+	return p.element(ElementID(term.Element))
 }
 
 func (p *contentExpectationProjection) dfaContent(state ContentState, model *compiledModelRead) error {
@@ -301,7 +301,7 @@ func (p *contentExpectationProjection) dfaContent(state ContentState, model *com
 }
 
 func (p *contentExpectationProjection) dfaEdge(state ContentState, model *compiledModelRead, edge compiledModelEdgeRead) error {
-	if _, guardAdmits := nextPublishedDFAState(state, model, edge); guardAdmits {
+	if _, guardAdmits := nextPublishedDFAState(state, model, edge.To); guardAdmits {
 		return p.particle(edge.Particle)
 	}
 	return nil
@@ -351,19 +351,14 @@ func compareFalseFirst(a, b bool) int {
 }
 
 func (p *contentExpectationProjection) particle(particle compiledParticleRead) error {
-	switch particle.Kind {
-	case particleElement:
+	if particle.Element != noPublishedElement {
 		return p.element(ElementID(particle.Element))
-	case particleWildcard:
-		if !validID(particle.Wildcard, len(p.schema.program.Wildcards)) || !validID(particle.Wildcard, len(p.schema.program.DiagnosticNames.wildcards)) {
-			return xsderrors.InternalInvariant("content expectation wildcard is not published", nil)
-		}
-		p.add(ContentExpectation{IsWildcard: true, wildcard: p.schema.program.DiagnosticNames.wildcards[particle.Wildcard]})
-		return nil
-	case particleModel:
-		return xsderrors.InternalInvariant("published content particle is a model group", nil)
 	}
-	return errInvalidContentExpectation()
+	if !validID(particle.Wildcard, len(p.schema.program.Wildcards)) || !validID(particle.Wildcard, len(p.schema.program.DiagnosticNames.wildcards)) {
+		return xsderrors.InternalInvariant("content expectation wildcard is not published", nil)
+	}
+	p.add(ContentExpectation{IsWildcard: true, wildcard: p.schema.program.DiagnosticNames.wildcards[particle.Wildcard]})
+	return nil
 }
 
 func (p *contentExpectationProjection) element(id ElementID) error {

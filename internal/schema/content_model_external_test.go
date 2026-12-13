@@ -1474,6 +1474,10 @@ func TestCompileOptionsNameAndOccurrenceLimits(t *testing.T) {
 		t.Fatalf("Compile() content model state boundary error = %v", err)
 	}
 
+	if _, err = schema.Compile(schema.Options{MaxContentModelStates: 2}, []source.Source{source.Bytes("schema.xsd", []byte(directChoice))}); err != nil {
+		t.Fatalf("choice of single elements should fit two states: %v", err)
+	}
+
 	sharedModels := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
 		<xs:group name="shared"><xs:sequence><xs:element name="a"/><xs:element name="b"/></xs:sequence></xs:group>
 		<xs:element name="r"><xs:complexType><xs:sequence><xs:group ref="shared"/><xs:group ref="shared"/></xs:sequence></xs:complexType></xs:element>
@@ -1747,34 +1751,38 @@ func TestLargeMaxOccursUsesCountedState(t *testing.T) {
     </xs:complexType>
   </xs:element>
 </xs:schema>`
-	engine := mustCompile(t, xsdText)
-	model := compiledRootModel(t, xsdText)
-	if got := len(model.Rows); got > 3 {
-		t.Fatalf("compiled rows = %d, want compact counted state", got)
+	engine, err := schema.Compile(schema.Options{MaxContentModelStates: 2}, []source.Source{source.Bytes("schema.xsd", []byte(xsdText))})
+	if err != nil {
+		t.Fatalf("two states for a single counted particle: %v", err)
 	}
 	mustValidate(t, engine, repeatedA(8))
 }
 
 func TestLargeMinOccursInSequenceUsesCountedState(t *testing.T) {
-	xsdText := `
-<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:element name="r">
-    <xs:complexType>
-      <xs:sequence>
-        <xs:element name="a" minOccurs="10" maxOccurs="10"/>
-        <xs:element name="b"/>
-      </xs:sequence>
-    </xs:complexType>
-  </xs:element>
-</xs:schema>`
-	engine := mustCompile(t, xsdText)
-	model := compiledRootModel(t, xsdText)
-	if got := len(model.Rows); got > 4 {
-		t.Fatalf("compiled rows = %d, want compact counted state", got)
+	const terms = `<xs:element name="a" minOccurs="10" maxOccurs="10"/><xs:element name="b"/>`
+	const optional = `<xs:sequence minOccurs="0">` + terms + `</xs:sequence>`
+	for _, test := range []struct {
+		body     string
+		optional bool
+	}{
+		{body: `<xs:sequence>` + terms + `</xs:sequence>`},
+		{body: optional, optional: true},
+		{body: `<xs:sequence>` + optional + `</xs:sequence>`, optional: true},
+	} {
+		doc := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r"><xs:complexType>` + test.body + `</xs:complexType></xs:element></xs:schema>`
+		engine, err := schema.Compile(schema.Options{MaxContentModelStates: 3}, []source.Source{source.Bytes("schema.xsd", []byte(doc))})
+		if err != nil {
+			t.Errorf("three states for %s: %v", test.body, err)
+			continue
+		}
+		if test.optional {
+			mustValidate(t, engine, `<r/>`)
+		}
+		mustNotValidate(t, engine, repeatedA(10), xsderrors.CodeValidationContent)
+		mustValidate(t, engine, repeatedAWithB(10))
+		mustNotValidate(t, engine, repeatedAWithB(9), xsderrors.CodeValidationElement)
+		mustNotValidate(t, engine, repeatedAWithB(11), xsderrors.CodeValidationElement)
 	}
-	mustValidate(t, engine, repeatedAWithB(10))
-	mustNotValidate(t, engine, repeatedAWithB(9), xsderrors.CodeValidationElement)
-	mustNotValidate(t, engine, repeatedAWithB(11), xsderrors.CodeValidationElement)
 }
 
 func TestFixedRepeatCanBeFollowedBySameElement(t *testing.T) {
@@ -1878,22 +1886,16 @@ func TestNullableSingleParticleRepeatCompilesWithoutStateExplosion(t *testing.T)
 	mustValidate(t, engine, `<r><a/><a/><b/><a/></r>`)
 }
 
-func TestLargeFiniteNestedRepeatReturnsSchemaLimit(t *testing.T) {
-	_, err := schema.Compile(schema.Options{MaxContentModelStates: 8}, []source.Source{source.Bytes("schema.xsd", []byte(`
-<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:element name="r">
-    <xs:complexType>
-      <xs:sequence>
-        <xs:sequence minOccurs="18" maxOccurs="18">
-          <xs:element name="a"/>
-          <xs:element name="b"/>
-        </xs:sequence>
-      </xs:sequence>
-    </xs:complexType>
-  </xs:element>
-</xs:schema>`))})
-
-	expectCategoryCode(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
+func TestRepeatedPairStateLimit(t *testing.T) {
+	const doc = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+	<xs:element name="r"><xs:complexType><xs:sequence>
+		<xs:sequence minOccurs="18" maxOccurs="1000000"><xs:element name="a"/><xs:element name="b"/></xs:sequence>
+	</xs:sequence></xs:complexType></xs:element>
+</xs:schema>`
+	_, err := schema.Compile(schema.Options{MaxContentModelStates: 3}, []source.Source{source.Bytes("schema.xsd", []byte(doc))})
+	if err != nil {
+		t.Fatalf("repeated pair and its separately compiled group should fit three states: %v", err)
+	}
 }
 
 func repeatedA(n int) string {
@@ -2244,16 +2246,6 @@ func wideChoiceSchema(width int, extraParticles string) string {
   </xs:element>
 </xs:schema>`)
 	return sb.String()
-}
-
-func compiledRootModel(t *testing.T, xsdText string) schema.CompiledModel {
-	t.Helper()
-	build := mutableSchemaBuild(t, xsdText)
-	root, ok := slices.BinarySearch(build.CompiledContent.Sources, rootBuildContentModel(t, build))
-	if !ok {
-		t.Fatal("root content model is not compiled")
-	}
-	return build.CompiledContent.Models[root]
 }
 
 func TestWideChoiceIndexedDispatch(t *testing.T) {

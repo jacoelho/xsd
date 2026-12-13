@@ -139,7 +139,7 @@ func contentDispatchBenchmarkFixture(b *testing.B, test contentDispatchBenchmark
 		}
 	case "counted":
 		wildcards[0] = wildcardComponent{Mode: wildcardAny, Process: ProcessSkip}
-		row.Counted, row.Min, row.Max, row.CountParticle = true, 1, 1, edges[0].Particle
+		row.Counter, row.Min, row.Max = countParticle, 1, 1
 		row.Edges[0].To = 0
 		row.Edges = append(row.Edges, compiledModelEdge{Particle: wildcardParticle(0, occurrence{Min: 1, Max: 1}), To: 1})
 		initial.count = 1

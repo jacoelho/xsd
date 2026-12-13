@@ -8,23 +8,13 @@ import (
 	"unsafe"
 )
 
-func TestElementFrameUsesCompiledModelInitialState(t *testing.T) {
+func TestAllGroupScratchCoversExactlyItsTerms(t *testing.T) {
 	t.Parallel()
-
-	typ := complexRef(1)
-	modelID := contentModelID(2)
-	rt := publishedContentSchema(contentSchemaFixture{
-		contentModels: map[TypeID]contentModelID{
-			typ: modelID,
-		},
-		models: map[contentModelID]compiledModel{
-			modelID: {Start: 7, AllWords: 130},
-		},
-	})
-	read := elementFrame(rt, typ, NoElement)
-	state := read.Content
-	if state.model != modelID || state.state != 7 || read.AllWords != 130 {
-		t.Fatalf("ElementFrame().Content = %+v, want model %v state 7 AllWords 130", read.Content, modelID)
+	for terms, words := range map[int]int{0: 0, 1: 1, 64: 1, 65: 2, 128: 2} {
+		rt := &Schema{program: schemaProgram{CompiledModels: []compiledModelRead{{Kind: compiledModelAll, All: make([]compiledAllTermRead, terms)}}}}
+		if _, got := rt.contentStartOfModel(0); got != words {
+			t.Errorf("%d terms need %d words, got %d", terms, words, got)
+		}
 	}
 }
 
@@ -53,11 +43,11 @@ func TestCompiledModelReadProjectionIsolatesEachModelsTables(t *testing.T) {
 				{Edges: []compiledModelEdge{{To: 1}}},
 				{Edges: []compiledModelEdge{{To: 2}}},
 			},
-			All: []compiledAllTerm{{Required: true}},
+			All: []contentParticle{elementParticle(0, occurrence{Min: 1, Max: 1})},
 		},
 		{
 			Rows: []compiledModelRow{{Edges: []compiledModelEdge{{To: 3}}}},
-			All:  []compiledAllTerm{{Required: false}},
+			All:  []contentParticle{elementParticle(0, occurrence{Max: 1})},
 		},
 	}
 
@@ -88,7 +78,7 @@ func TestCompiledModelReadProjectionIsolatesEachModelsTables(t *testing.T) {
 	if reads[2].Rows[1].Edges[0].To != 2 || reads[3].Rows[0].Edges[0].To != 3 || reads[3].All[0].Required {
 		t.Fatalf("projected tables overlap: model 2 = %+v, model 3 = %+v", reads[2], reads[3])
 	}
-	if models[2].Rows[0].Edges[0].To != 1 || !models[2].All[0].Required {
+	if models[2].Rows[0].Edges[0].To != 1 || models[2].All[0].Occurs.Min != 1 {
 		t.Fatalf("projection aliases source: model 2 = %+v", models[2])
 	}
 }
@@ -100,12 +90,12 @@ func TestPublishedContentModelsKeepsEnteredOrder(t *testing.T) {
 	for i := range models {
 		models[i] = testProjectedModel(compiledModel{
 			Rows: []compiledModelRow{{Min: uint32(10 + i), Edges: []compiledModelEdge{{}}}},
-			All:  []compiledAllTerm{{Required: i%2 == 0}},
+			All:  []contentParticle{elementParticle(0, occurrence{Min: 1 - uint32(i%2), Max: 1})},
 		})
 	}
 	content := &compiledContent{Models: models, Runs: make([][]compiledModelEdgeRead, len(models))}
 	entered := []int{1, 3, 4}
-	reads, err := publishedContentModels(content, entered, 1)
+	reads, err := publishedContentModels(content, entered, contentModelRefLimits{ElementCount: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +112,7 @@ func TestPublishedContentModelsKeepsEnteredOrder(t *testing.T) {
 var compiledModelReadAllocationSink compiledModelRead
 
 func TestCompiledModelReadProjectionAllocatesOneTablePerKind(t *testing.T) {
-	model := compiledModel{All: []compiledAllTerm{{Required: true}}}
+	model := compiledModel{All: []contentParticle{elementParticle(0, occurrence{Min: 1, Max: 1})}}
 	for i := range 1_000 {
 		model.Rows = append(model.Rows, compiledModelRow{Edges: []compiledModelEdge{{To: uint32(i)}, {To: uint32(i + 1)}}})
 	}
@@ -187,10 +177,9 @@ func TestNextContentAllAcceptsEachTermOnce(t *testing.T) {
 	rt := publishedContentSchema(contentSchemaFixture{
 		models: map[contentModelID]compiledModel{
 			model: {
-				Kind:     compiledModelAll,
-				AllWords: 1,
-				All: []compiledAllTerm{
-					{Particle: elementParticle(elem, occurrence{Min: 1, Max: 1}), Required: true},
+				Kind: compiledModelAll,
+				All: []contentParticle{
+					elementParticle(elem, occurrence{Min: 1, Max: 1}),
 				},
 			},
 		},
@@ -245,7 +234,7 @@ func TestCompleteContentAllNeedsEveryRequiredTermUnlessEmptiableAndEmpty(t *test
 			t.Run(strconv.FormatUint(uint64(width), 10)+" terms/"+tt.name, func(t *testing.T) {
 				t.Parallel()
 				names := make(map[ElementID]QName, width)
-				all := make([]compiledAllTerm, width)
+				all := make([]contentParticle, width)
 				for i := range width {
 					element := ElementID(i)
 					names[element] = QName{local: localNameID(i + 1)}
@@ -254,10 +243,10 @@ func TestCompleteContentAllNeedsEveryRequiredTermUnlessEmptiableAndEmpty(t *test
 					if required {
 						minimum = 1
 					}
-					all[i] = compiledAllTerm{Particle: elementParticle(element, occurrence{Min: minimum, Max: 1}), Required: required}
+					all[i] = elementParticle(element, occurrence{Min: minimum, Max: 1})
 				}
 				rt := publishedContentSchema(contentSchemaFixture{
-					models:       map[contentModelID]compiledModel{0: {Kind: compiledModelAll, AllWords: 1, All: all, Empty: tt.emptiable}},
+					models:       map[contentModelID]compiledModel{0: {Kind: compiledModelAll, All: all, AllOptional: tt.emptiable}},
 					elementNames: names,
 				})
 				if indexed := rt.program.CompiledModels[0].allNames != nil; indexed != (width >= compiledDFARowIndexMinEdges) {
@@ -304,7 +293,7 @@ func TestNextContentIndexedSubstitutionReturnsMember(t *testing.T) {
 			head: {memberName: member},
 		},
 		rowIndexes: map[contentModelID]map[int]publishedDFAIndex{
-			model: {0: {nameToEdge: map[QName]uint32{memberName: 0}}},
+			model: {0: {kind: publishedDFAMap, nameToEdge: map[QName]uint32{memberName: 0}}},
 		},
 	})
 	st := ContentState{model: model, present: true}
@@ -348,7 +337,7 @@ func TestNextContentIndexedPreservesWildcardBeforeElement(t *testing.T) {
 		elementNames: map[ElementID]QName{elem: name},
 		wildcards:    map[WildcardID]wildcardComponent{wildcard: {Mode: wildcardAny, Process: ProcessSkip}},
 		rowIndexes: map[contentModelID]map[int]publishedDFAIndex{
-			model: {0: {nameToEdge: map[QName]uint32{name: 1}, data: []uint32{0}}},
+			model: {0: {kind: publishedDFAMap, nameToEdge: map[QName]uint32{name: 1}, data: []uint32{0}}},
 		},
 	})
 	st := ContentState{model: model, present: true}
@@ -458,11 +447,10 @@ func TestNextContentCountSaturatesAtUint32Max(t *testing.T) {
 			model: {
 				Kind: compiledModelDFA,
 				Rows: []compiledModelRow{{
-					Accept:        true,
-					Counted:       true,
-					Unbounded:     true,
-					Min:           2,
-					CountParticle: particle,
+					Accept:    true,
+					Counter:   countParticle,
+					Unbounded: true,
+					Min:       2,
 					Edges: []compiledModelEdge{{
 						Particle: particle,
 						To:       0,
@@ -505,9 +493,6 @@ type contentSchemaFixture struct {
 	// rowIndexes replaces the index of the named rows after compilation's
 	// indexing, so a fixture can index a row below the index threshold.
 	rowIndexes map[contentModelID]map[int]publishedDFAIndex
-	// rowIndexKinds gives the kind of a row in rowIndexes; a row it omits is
-	// map-indexed.
-	rowIndexKinds map[contentModelID]map[int]publishedDFAIndexKind
 }
 
 func publishedContentSchema(s contentSchemaFixture) *Schema {
@@ -537,12 +522,7 @@ func publishedContentSchema(s contentSchemaFixture) *Schema {
 	models := testIndexedModels((dfaRowIndexFixture{elementNames: s.elementNames, substitutionByName: s.substitutionLookup}).build(), compiled...)
 	for id, rows := range s.rowIndexes {
 		for row, index := range rows {
-			models[id].Rows[row].index = index
-			kind, ok := s.rowIndexKinds[id][row]
-			if !ok {
-				kind = publishedDFAMap
-			}
-			models[id].Rows[row].indexKind = kind
+			models[id].Rows[row].index = &index
 		}
 	}
 

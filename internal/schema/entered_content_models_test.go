@@ -3,6 +3,7 @@ package schema
 import (
 	"errors"
 	"fmt"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -135,6 +136,16 @@ func TestEnterContentModelsMapsEveryTypeToItsPublishedModel(t *testing.T) {
 			wantPublished: []contentModelID{0, 1, 0, 2, 1, 0},
 		},
 		{
+			name: "detached and shared roots with source gaps",
+			models: &compiledContent{
+				Sources: []contentModelID{1, 3, 5, 7, 8},
+				Models:  []compiledModelRead{{Kind: compiledModelEmpty}, {Kind: compiledModelEmpty}, {Kind: compiledModelAll}, {Kind: compiledModelEmpty}, {Kind: compiledModelAny}},
+			},
+			types:         []complexTypeMetadata{{Content: 3, Detached: true}, {Content: 5, Detached: true}, {Content: 8}, {Content: 7}, {Content: 8, Detached: true}},
+			wantModels:    []int{1, 4},
+			wantPublished: []contentModelID{noContentModel, noContentModel, 1, 0, noContentModel},
+		},
+		{
 			name:          "no empty models",
 			models:        kinds(compiledModelDFA, compiledModelDFA, compiledModelAny),
 			types:         types(2, 2, 0),
@@ -167,5 +178,22 @@ func TestPublicationRejectsCompiledAllModelNoComplexTypeEnters(t *testing.T) {
 	expectDiagnostic(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 	if !strings.Contains(err.Error(), "all content model") {
 		t.Fatalf("publishSchema() error = %v, want the unentered all model reported", err)
+	}
+}
+
+func TestContentRootMappingAllocation(t *testing.T) {
+	build := compiledTestBuild(t, enteredModelsSchema())
+	types := slices.Repeat(build.ComplexTypes, 4096)
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	_, err := enterContentModels(types, &build.CompiledContent)
+	runtime.ReadMemStats(&after)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bytes := after.TotalAlloc - before.TotalAlloc
+	t.Logf("mapped %d types in %d bytes", len(types), bytes)
+	if bytes > 8*uint64(len(types)) {
+		t.Fatalf("mapping %d types sharing a few roots allocated %d bytes, want at most 8 bytes per type", len(types), bytes)
 	}
 }

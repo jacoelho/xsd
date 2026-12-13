@@ -1,6 +1,229 @@
 {
   "cases": [
     {
+      "id": "project/content-models/counted-choice",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/content-models/counted-choice/schema.xsd",
+        "description": "A choice with up to one million repetitions needs two children. Each child can select a different branch.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-particle"
+        ],
+        "conditions": [
+          "The two branches consume one element each. The minimum and maximum apply to their combined count."
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/content-models/counted-choice/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-particle",
+          "clause": "Element Sequence Locally Valid (Particle), clauses 3.1–3.3"
+        }
+      },
+      "instances": [
+        {
+          "testName": "mixed",
+          "file": "corpus/project/content-models/counted-choice/mixed.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-particle",
+            "clause": "Element Sequence Locally Valid (Particle), clauses 3.1–3.3"
+          }
+        },
+        {
+          "testName": "short",
+          "file": "corpus/project/content-models/counted-choice/short.xml",
+          "expected": "invalid",
+          "errorCode": "validation.content",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-particle",
+            "clause": "Element Sequence Locally Valid (Particle), clauses 3.1–3.3"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/content-models/counted-choice/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/content-models/counted-choice/short.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/counted-choice/mixed.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/content-models/wrapped-counted-choice",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/content-models/wrapped-counted-choice/schema.xsd",
+        "description": "A sequence contains one named choice group. The group reference requires two through 20,000 children in any mix.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-particle"
+        ],
+        "conditions": [
+          "The sequence contributes no sibling particles. The bounds apply at the reference to the named group."
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/content-models/wrapped-counted-choice/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-particle",
+          "clause": "Element Sequence Locally Valid (Particle), clauses 3.1–3.3"
+        }
+      },
+      "instances": [
+        {
+          "testName": "mixed",
+          "file": "corpus/project/content-models/wrapped-counted-choice/mixed.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-particle",
+            "clause": "Element Sequence Locally Valid (Particle), clauses 3.1–3.3"
+          }
+        },
+        {
+          "testName": "short",
+          "file": "corpus/project/content-models/wrapped-counted-choice/short.xml",
+          "expected": "invalid",
+          "errorCode": "validation.content",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-particle",
+            "clause": "Element Sequence Locally Valid (Particle), clauses 3.1–3.3"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/content-models/wrapped-counted-choice/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/content-models/wrapped-counted-choice/short.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/wrapped-counted-choice/mixed.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/content-models/counted-sequence",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/content-models/counted-sequence/schema.xsd",
+        "description": "The sequence (a, b) repeats two or three times. Only a whole pair satisfies a repetition.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-particle"
+        ],
+        "conditions": [
+          "Ending halfway through the third pair is incomplete even after the minimum. Starting a fourth pair exceeds the maximum."
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/content-models/counted-sequence/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-particle",
+          "clause": "Element Sequence Locally Valid (Particle), clauses 3.1–3.3"
+        }
+      },
+      "instances": [
+        {
+          "testName": "short",
+          "file": "corpus/project/content-models/counted-sequence/short.xml",
+          "expected": "invalid",
+          "errorCode": "validation.content"
+        },
+        {
+          "testName": "minimum",
+          "file": "corpus/project/content-models/counted-sequence/minimum.xml",
+          "expected": "valid"
+        },
+        {
+          "testName": "partial",
+          "file": "corpus/project/content-models/counted-sequence/partial.xml",
+          "expected": "invalid",
+          "errorCode": "validation.content"
+        },
+        {
+          "testName": "maximum",
+          "file": "corpus/project/content-models/counted-sequence/maximum.xml",
+          "expected": "valid"
+        },
+        {
+          "testName": "excess",
+          "file": "corpus/project/content-models/counted-sequence/excess.xml",
+          "expected": "invalid",
+          "errorCode": "validation.element"
+        },
+        {
+          "testName": "order",
+          "file": "corpus/project/content-models/counted-sequence/order.xml",
+          "expected": "invalid",
+          "errorCode": "validation.element"
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/content-models/counted-sequence/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/content-models/counted-sequence/short.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/counted-sequence/minimum.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/counted-sequence/partial.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/counted-sequence/maximum.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/counted-sequence/excess.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/counted-sequence/order.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
       "id": "project/content-models/substitution-member-constraints/fixed",
       "expectedSource": "project",
       "source": {

@@ -412,7 +412,7 @@ first time, access to PyPI.
 ## Benchmarks
 
 These results compare this library with libxml2's `xmllint --stream`. This
-library's figures are from 2026-12-12 and libxml2's from 2026-11-15, and each
+library's figures are from 2026-12-13 and libxml2's from 2026-11-15, and each
 CPU ratio divides one by the other. The two were timed in separate runs of the
 same harness on the same machine, so a ratio also includes any change in machine
 speed between those dates. In a 2026-11-29 run, libxml2's CPU times were within
@@ -427,12 +427,12 @@ not directly comparable.
 
 | Workload | Go CPU | libxml2 `--stream` CPU | CPU ratio | Go elapsed | libxml2 elapsed | Go peak RSS | libxml2 peak RSS |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Streaming, 20 MiB | 228.155 ms | 304.398 ms | 0.750 | 229.189 ms | 305.499 ms | 6.62 MiB | 1.91 MiB |
-| Streaming, 100 MiB | 1.134 s | 1.487 s | 0.763 | 1.136 s | 1.488 s | 6.61 MiB | 1.91 MiB |
-| Streaming, 500 MiB | 5.562 s | 7.367 s | 0.755 | 5.561 s | 7.369 s | 6.73 MiB | 1.91 MiB |
-| Streaming, 1 GiB | 11.322 s | 15.075 s | 0.751 | 11.321 s | 15.078 s | 6.77 MiB | 1.91 MiB |
-| Streaming, 2 GiB | 22.713 s | 30.106 s | 0.754 | 22.707 s | 30.110 s | 6.89 MiB | 1.91 MiB |
-| Identity constraints, 100,000 rows | 238.937 ms | 300.383 ms | 0.795 | 193.772 ms | 301.699 ms | 77.06 MiB | 74.66 MiB |
+| Streaming, 20 MiB | 240.469 ms | 304.398 ms | 0.790 | 241.614 ms | 305.499 ms | 6.61 MiB | 1.91 MiB |
+| Streaming, 100 MiB | 1.181 s | 1.487 s | 0.794 | 1.182 s | 1.488 s | 6.66 MiB | 1.91 MiB |
+| Streaming, 500 MiB | 5.856 s | 7.367 s | 0.795 | 5.856 s | 7.369 s | 6.75 MiB | 1.91 MiB |
+| Streaming, 1 GiB | 11.972 s | 15.075 s | 0.794 | 11.971 s | 15.078 s | 6.86 MiB | 1.91 MiB |
+| Streaming, 2 GiB | 23.908 s | 30.106 s | 0.794 | 23.905 s | 30.110 s | 6.94 MiB | 1.91 MiB |
+| Identity constraints, 100,000 rows | 224.395 ms | 300.383 ms | 0.747 | 195.937 ms | 301.699 ms | 47.72 MiB | 74.66 MiB |
 
 [Benchmark methodology](docs/BENCHMARKS.md) covers measurement rules,
 reproduction commands, the package each in-process benchmark lives in and

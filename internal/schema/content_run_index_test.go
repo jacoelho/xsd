@@ -77,7 +77,14 @@ func TestIndexedRowsDispatchAsLinearScan(t *testing.T) {
 				`<xs:element name="member" type="xs:string" substitutionGroup="head"/>` +
 				`<xs:element name="root"><xs:complexType><xs:sequence>`)
 			test.content(&b)
-			b.WriteString(`</xs:sequence></xs:complexType></xs:element></xs:schema>`)
+			b.WriteString(`</xs:sequence></xs:complexType></xs:element>`)
+			if test.kind == publishedDFADense {
+				// A required sibling also exercises dense rows after determinization.
+				b.WriteString(`<xs:element name="prefixed"><xs:complexType><xs:sequence><xs:element name="x"/>`)
+				test.content(&b)
+				b.WriteString(`</xs:sequence></xs:complexType></xs:element>`)
+			}
+			b.WriteString(`</xs:schema>`)
 			sources := []source.Source{source.Bytes("schema.xsd", []byte(b.String()))}
 			for _, namespace := range wildcardNamespaces {
 				sources = append(sources, source.Bytes(namespace+".xsd", []byte(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="`+namespace+`">`+
@@ -111,11 +118,10 @@ func TestIndexedRowsDispatchAsLinearScan(t *testing.T) {
 				linear := *model
 				linear.Rows = slices.Clone(model.Rows)
 				for i := range linear.Rows {
-					if linear.Rows[i].indexKind == test.kind {
+					if linear.Rows[i].indexKind() == test.kind {
 						indexed++
 					}
-					linear.Rows[i].index = publishedDFAIndex{}
-					linear.Rows[i].indexKind = publishedDFALinear
+					linear.Rows[i].index = nil
 				}
 				for state := range model.Rows {
 					for count := range uint32(4) {

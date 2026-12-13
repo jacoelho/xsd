@@ -15,11 +15,9 @@ import (
 // sets from.
 type dfaBuilder struct {
 	c              *contentModelCompiler
-	states         map[string]uint32
+	states         dfaStates
 	positions      []contentParticle
 	rows           []dfaSourceRow
-	keys           []string
-	rowEntries     []dfaStateEntry
 	leafSets       []dfaLeafSets
 	key            []byte
 	follow         followTable
@@ -74,30 +72,21 @@ type compiledAction struct {
 	Kind compiledActionKind
 }
 
-type dfaSourceRow struct {
-	Edges  []dfaSourceEdge
-	Accept []dfaAccept
+// Normalization sorts by position, so the end entries precede all edges.
+type dfaSourceRow []dfaStateEntry
+
+func (r dfaSourceRow) split() (accepts, edges []dfaStateEntry) {
+	i := 0
+	for i < len(r) && r[i].Pos == dfaEndPos {
+		i++
+	}
+	return r[:i:i], r[i:]
 }
 
-type dfaSourceEdge struct {
-	Guards   []compiledGuard
-	Actions  []compiledAction
-	Pos      int
-	Particle contentParticle
-	To       uint32
-}
+func (b *dfaBuilder) particle(e dfaStateEntry) contentParticle { return b.positions[e.Pos] }
 
-func (e dfaSourceEdge) particle() contentParticle { return e.Particle }
-
-// dfaSourceEdgeSteps is the most a row edge is charged for a target state
-// that already exists. The edge holds 88 bytes on a 64-bit platform, 2.75
-// bytes for each step of this charge; docs/RESOURCE_LIMITS.md gives the heap
-// measured for whole content models.
+// Existing follow states cost at most this many steps per edge.
 const dfaSourceEdgeSteps = 32
-
-type dfaAccept struct {
-	Guards []compiledGuard
-}
 
 // compile builds the automaton of model, the execution model of id.
 func (b *dfaBuilder) compile(id contentModelID, model contentModelNode) (compiledModel, error) {
@@ -169,82 +158,47 @@ func (b *dfaBuilder) appendRootEndFollows(last []dfaEntry) error {
 // content model that stops at a limit while its states are admitted has
 // therefore allocated no row.
 func (b *dfaBuilder) compileSourceRows() error {
-	edges, accepts := 0, 0
-	// row appends the key of each state it admits, so keys grows under the
-	// loop.
+	count := 0
+	var entries []dfaStateEntry
+	// Admitting successors grows the key list during this walk.
 	state := 0
-	for state < len(b.keys) {
+	for state < len(b.states.keys) {
 		if err := b.c.work.spend(1); err != nil {
 			return err
 		}
-		b.rowEntries = decodeDFAStateKey(b.rowEntries[:0], b.keys[state])
-		rowEdges, err := b.row(b.rowEntries)
-		if err != nil {
+		entries = decodeDFAStateKey(entries[:0], b.states.keys[state])
+		if err := b.row(entries); err != nil {
 			return err
 		}
-		edges += rowEdges
-		accepts += len(b.rowEntries) - rowEdges
+		count += len(entries)
 		state++
 	}
-	return b.buildSourceRows(edges, accepts)
+	b.rows = make([]dfaSourceRow, len(b.states.keys))
+	entries = make([]dfaStateEntry, 0, count)
+	for state, key := range b.states.keys {
+		first := len(entries)
+		entries = decodeDFAStateKey(entries, key)
+		b.rows[state] = entries[first:len(entries):len(entries)]
+	}
+	b.states = dfaStates{}
+	return nil
 }
 
-// row charges the row of a state with entries, a step and its prefix
-// for each entry and for each edge what admitFollowState charges, admits the
-// state each edge leads to, and returns the number of edges. entries must not
-// be the follow table's storage: admitting a state materializes into it.
-func (b *dfaBuilder) row(entries []dfaStateEntry) (int, error) {
-	edges := 0
+// row admits each successor. Its input must be separate from follow table
+// scratch because admitting a state can overwrite that scratch.
+func (b *dfaBuilder) row(entries []dfaStateEntry) error {
 	for _, e := range entries {
 		if err := b.c.work.spend(b.follow.prefixes[e.Prefix].len() + 1); err != nil {
-			return 0, err
+			return err
 		}
 		if e.Pos == dfaEndPos {
 			continue
 		}
 		if e.Pos < 0 || e.Pos >= len(b.positions) {
-			return 0, xsderrors.InternalInvariant("content model DFA references invalid position", nil)
+			return xsderrors.InternalInvariant("content model DFA references invalid position", nil)
 		}
 		if err := b.admitFollowState(e.Pos); err != nil {
-			return 0, err
-		}
-		edges++
-	}
-	return edges, nil
-}
-
-// buildSourceRows builds the row of every state from its key: an accept for
-// each entry at dfaEndPos and an edge for each other entry, to the follow
-// state row admitted for its position. The rows share one array of the given
-// number of edges and one of the given number of accepts.
-func (b *dfaBuilder) buildSourceRows(edges, accepts int) error {
-	b.rows = make([]dfaSourceRow, len(b.keys))
-	rowEdges := make([]dfaSourceEdge, 0, edges)
-	rowAccepts := make([]dfaAccept, 0, accepts)
-	for state, key := range b.keys {
-		firstEdge, firstAccept := len(rowEdges), len(rowAccepts)
-		b.rowEntries = decodeDFAStateKey(b.rowEntries[:0], key)
-		for _, e := range b.rowEntries {
-			p := b.follow.prefixes[e.Prefix]
-			if e.Pos == dfaEndPos {
-				rowAccepts = append(rowAccepts, dfaAccept{Guards: p.guards})
-				continue
-			}
-			to, ok := b.follow.state(e.Pos)
-			if !ok {
-				return xsderrors.InternalInvariant("content model DFA position has no follow state", nil)
-			}
-			rowEdges = append(rowEdges, dfaSourceEdge{
-				Particle: b.positions[e.Pos],
-				Guards:   p.guards,
-				Actions:  p.actions,
-				To:       to,
-				Pos:      e.Pos,
-			})
-		}
-		b.rows[state] = dfaSourceRow{
-			Edges:  rowEdges[firstEdge:len(rowEdges):len(rowEdges)],
-			Accept: rowAccepts[firstAccept:len(rowAccepts):len(rowAccepts)],
+			return err
 		}
 	}
 	return nil
@@ -290,23 +244,10 @@ func (b *dfaBuilder) admitFollowState(pos int) error {
 
 // internState returns the state of entries, which must be normalized,
 // admitting it if it is new. The id of a state is the index of its key in
-// b.keys.
+// b.states.keys.
 func (b *dfaBuilder) internState(entries []dfaStateEntry) (uint32, error) {
 	b.key = appendDFAStateKey(b.key[:0], entries)
-	if id, ok := b.states[string(b.key)]; ok {
-		return id, nil
-	}
-	if len(b.states) >= b.limit {
-		return 0, errContentModelStateLimit
-	}
-	id, err := checkedUint32Index(len(b.states), "content model DFA state limit exceeded")
-	if err != nil {
-		return 0, err
-	}
-	key := string(b.key)
-	b.states[key] = id
-	b.keys = append(b.keys, key)
-	return id, nil
+	return b.states.intern(b.key, b.limit)
 }
 
 func (b *dfaBuilder) spendDFAEntries(entries []dfaStateEntry) error {
@@ -610,7 +551,8 @@ func (b *dfaBuilder) repeat(child dfaNode, occurs occurrence) (dfaNode, error) {
 	if occurs.IsAbsent() {
 		return dfaNode{}, xsderrors.InternalInvariant("content model particle or model has no occurrence", nil)
 	}
-	if occurs.IsExactlyOne() {
+	if !occurs.Repeats() {
+		child.Nullable = child.Nullable || occurs.Min == 0
 		return child, nil
 	}
 	return b.repeatMultiple(child, occurs)
@@ -628,14 +570,12 @@ func (b *dfaBuilder) repeatMultiple(child dfaNode, occurs occurrence) (dfaNode, 
 	if err != nil {
 		return dfaNode{}, err
 	}
-	if occurs.Repeats() {
-		if err := b.addRepeatLoopFollows(child, occurs, counter); err != nil {
-			return dfaNode{}, err
-		}
+	if err := b.addRepeatLoopFollows(child, occurs, counter); err != nil {
+		return dfaNode{}, err
 	}
 	return dfaNode{
 		First:    child.First,
-		Last:     normalizeDFAEntries(last),
+		Last:     last,
 		Counters: repeatCounterSet(child.Counters, counter),
 		Nullable: occurs.Min == 0 || child.Nullable,
 	}, nil
@@ -664,25 +604,27 @@ func repeatCounterSet(child []uint32, counter dfaRepeatCounter) []uint32 {
 	return append(slices.Clip(child), counter.slot)
 }
 
+// Repetition preserves the distinct ascending tail positions. The new
+// slot follows all child slots, so guards stay in order too.
 func (b *dfaBuilder) repeatLastEntries(child dfaNode, occurs occurrence, counter dfaRepeatCounter) ([]dfaEntry, error) {
-	var exitGuards []compiledGuard
-	var exitActions []compiledAction
-	if counter.active {
-		if occurs.Min > 0 && !child.Nullable {
-			exitGuards = append(exitGuards, compiledGuard{Slot: counter.slot, N: occurs.Min, Kind: compiledGuardExitMin})
-		}
-		exitActions = append(exitActions, compiledAction{Slot: counter.slot, Kind: compiledActionInc})
+	if !counter.active {
+		return child.Last, nil
 	}
-	var last []dfaEntry
-	for _, tail := range child.Last {
-		if err := b.c.work.spend(len(tail.Guards) + len(exitGuards) + len(tail.Actions) + len(exitActions) + 1); err != nil {
+	extra := 2
+	guarded := occurs.Min > 0 && !child.Nullable
+	if guarded {
+		extra++
+	}
+	last := make([]dfaEntry, len(child.Last))
+	for i, tail := range child.Last {
+		if err := b.c.work.spend(len(tail.Guards) + len(tail.Actions) + extra); err != nil {
 			return nil, err
 		}
-		last = append(last, dfaEntry{
-			Pos:     tail.Pos,
-			Guards:  appendGuards(tail.Guards, exitGuards),
-			Actions: appendActions(tail.Actions, exitActions),
-		})
+		if guarded {
+			tail.Guards = append(slices.Clip(tail.Guards), compiledGuard{Slot: counter.slot, N: occurs.Min, Kind: compiledGuardExitMin})
+		}
+		tail.Actions = append(slices.Clip(tail.Actions), compiledAction{Slot: counter.slot, Kind: compiledActionInc})
+		last[i] = tail
 	}
 	return last, nil
 }
@@ -716,14 +658,19 @@ func (b *dfaBuilder) addRepeatLoopFollow(tail dfaEntry, set uint32, childCounter
 		return err
 	}
 	guards := tail.Guards
-	if counter.active && !occurs.Unbounded {
-		guards = appendGuards(guards, []compiledGuard{{Slot: counter.slot, N: occurs.Max, Kind: compiledGuardLoopMax}})
+	if extraGuards != 0 {
+		guards = append(slices.Clip(guards), compiledGuard{Slot: counter.slot, N: occurs.Max, Kind: compiledGuardLoopMax})
 	}
-	actions := slices.Clone(tail.Actions)
-	if counter.active {
-		actions = append(actions, compiledAction{Slot: counter.slot, Kind: compiledActionInc})
+	actions := tail.Actions
+	if extraActions > 0 {
+		actions = append(make([]compiledAction, 0, len(actions)+extraActions), actions...)
+		if counter.active {
+			actions = append(actions, compiledAction{Slot: counter.slot, Kind: compiledActionInc})
+		}
+		for _, slot := range childCounters {
+			actions = append(actions, compiledAction{Slot: slot, Kind: compiledActionReset})
+		}
 	}
-	actions = append(actions, resetActions(childCounters)...)
 	return b.follow.add(tail.Pos, guards, actions, set)
 }
 
@@ -751,22 +698,23 @@ func (b *dfaBuilder) normalizeFollows() error {
 
 func (b *dfaBuilder) checkUPA() error {
 	for _, row := range b.rows {
-		needsCheck, err := particlesNeedUPACheck(b.c, row.Edges, dfaSourceEdge.particle)
+		_, edges := row.split()
+		needsCheck, err := particlesNeedUPACheck(b.c, edges, b.particle)
 		if err != nil {
 			return err
 		}
 		if !needsCheck {
 			continue
 		}
-		if err := b.checkSourceRowUPA(row); err != nil {
+		if err := b.checkSourceRowUPA(edges); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (b *dfaBuilder) checkSourceRowUPA(row dfaSourceRow) error {
-	edges, err := withoutEmptyChoices(b.c, row.Edges, dfaSourceEdge.particle)
+func (b *dfaBuilder) checkSourceRowUPA(source []dfaStateEntry) error {
+	edges, err := withoutEmptyChoices(b.c, source, b.particle)
 	if err != nil {
 		return err
 	}
@@ -780,24 +728,25 @@ func (b *dfaBuilder) checkSourceRowUPA(row dfaSourceRow) error {
 	return nil
 }
 
-func (b *dfaBuilder) checkSourceEdgePairUPA(a, next dfaSourceEdge) error {
+func (b *dfaBuilder) checkSourceEdgePairUPA(a, next dfaStateEntry) error {
 	if err := b.c.work.spend(1); err != nil {
 		return err
 	}
 	if a.Pos == next.Pos {
 		return nil
 	}
-	particles, overlap, err := b.c.analysis.Overlap(a.Particle, next.Particle)
+	particles, overlap, err := b.c.analysis.Overlap(b.particle(a), b.particle(next))
 	if err != nil || !overlap {
 		return err
 	}
-	if err := b.c.work.spendProduct(len(a.Guards), len(next.Guards)); err != nil {
+	left, right := b.follow.prefixes[a.Prefix].guards, b.follow.prefixes[next.Prefix].guards
+	if err := b.c.work.spendProduct(len(left), len(right)); err != nil {
 		return err
 	}
-	if err := b.c.work.spendProduct(len(next.Guards), len(a.Guards)); err != nil {
+	if err := b.c.work.spendProduct(len(right), len(left)); err != nil {
 		return err
 	}
-	if countingException(a, next) {
+	if complementaryCountingGuards(left, right) || complementaryCountingGuards(right, left) {
 		return nil
 	}
 	return b.c.upaError(particles)

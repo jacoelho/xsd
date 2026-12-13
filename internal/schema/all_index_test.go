@@ -8,9 +8,9 @@ import (
 )
 
 func largeAllModel(first ElementID) compiledModel {
-	terms := make([]compiledAllTerm, compiledDFARowIndexMinEdges)
+	terms := make([]contentParticle, compiledDFARowIndexMinEdges)
 	for i := range terms {
-		terms[i].Particle = contentParticle{Kind: particleElement, Element: first + ElementID(i)}
+		terms[i] = contentParticle{Kind: particleElement, Element: first + ElementID(i)}
 	}
 	return compiledModel{Kind: compiledModelAll, All: terms}
 }
@@ -19,7 +19,7 @@ func allTermNames(models ...compiledModel) map[ElementID]QName {
 	names := make(map[ElementID]QName)
 	for _, model := range models {
 		for _, term := range model.All {
-			names[term.Particle.Element] = QName{local: localNameID(term.Particle.Element)}
+			names[term.Element] = QName{local: localNameID(term.Element)}
 		}
 	}
 	return names
@@ -90,7 +90,7 @@ func TestAllContentIndexMapsEachTermOfAnIndexableModel(t *testing.T) {
 				t.Fatalf("index has %d names, want %d", len(read.allNames), len(tt.model.All))
 			}
 			for pos, term := range tt.model.All {
-				if read.allNames[names[term.Particle.Element]] != uint32(pos) {
+				if read.allNames[names[term.Element]] != uint32(pos) {
 					t.Fatalf("index does not map term %d to its position", pos)
 				}
 			}
@@ -101,7 +101,7 @@ func TestAllContentIndexMapsEachTermOfAnIndexableModel(t *testing.T) {
 func TestAllContentIndexRejectsTwoTermsAcceptingOneName(t *testing.T) {
 	t.Parallel()
 	model := largeAllModel(41)
-	model.All[1].Particle.Element = model.All[0].Particle.Element
+	model.All[1].Element = model.All[0].Element
 	read := testProjectedModel(model)
 	err := newBuildNumberedDFARowIndexAnalysis((dfaRowIndexFixture{elementNames: allTermNames(model)}).build(), unlimitedContentModelWork, testDependencyWork()).indexModel(&read, nil)
 	expectDiagnostic(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)

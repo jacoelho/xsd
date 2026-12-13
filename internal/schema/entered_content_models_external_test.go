@@ -161,11 +161,9 @@ func TestPublishedSchemaValidatesEveryTypeAgainstItsOwnModel(t *testing.T) {
 func TestCompileAppliesStateLimitOnlyToComplexTypeContent(t *testing.T) {
 	t.Parallel()
 
-	const repeat = `<xs:group name="repeat"><xs:sequence>
-    <xs:sequence minOccurs="18" maxOccurs="18"><xs:element name="a"/><xs:element name="b"/></xs:sequence>
-  </xs:sequence></xs:group>`
+	group := `<xs:group name="wide"><xs:sequence>` + allElements("child") + `<xs:element name="last"/></xs:sequence></xs:group>`
 	compile := func(content string) error {
-		text := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">` + repeat + `
+		text := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">` + group + `
   <xs:element name="r"><xs:complexType>` + content + `</xs:complexType></xs:element>
 </xs:schema>`
 		_, err := schema.Compile(schema.Options{MaxContentModelStates: 8}, []source.Source{source.Bytes("schema.xsd", []byte(text))})
@@ -174,5 +172,5 @@ func TestCompileAppliesStateLimitOnlyToComplexTypeContent(t *testing.T) {
 	if err := compile(`<xs:sequence><xs:element name="a"/></xs:sequence>`); err != nil {
 		t.Fatalf("Compile(group no type uses) error = %v", err)
 	}
-	expectCategoryCode(t, compile(`<xs:group ref="repeat"/>`), xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
+	expectCategoryCode(t, compile(`<xs:group ref="wide"/>`), xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 }

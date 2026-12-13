@@ -1,0 +1,15 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:group name="letter">
+    <xs:choice>
+      <xs:element name="a"/>
+      <xs:element name="b"/>
+    </xs:choice>
+  </xs:group>
+  <xs:element name="r">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:group ref="letter" minOccurs="2" maxOccurs="20000"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

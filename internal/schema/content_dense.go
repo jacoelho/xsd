@@ -43,7 +43,7 @@ func (b *denseIndexBudget) admit(bytes, work uint64) bool {
 }
 
 func mayUseDenseDFA(row *compiledModelRowRead) bool {
-	return len(row.Edges) >= denseDFAMinEdges && row.indexKind == publishedDFAMap && len(row.index.data) == 0
+	return len(row.Edges) >= denseDFAMinEdges && row.indexKind() == publishedDFAMap && len(row.index.data) == 0
 }
 
 // addDenseDFAIndexes gives rows dense name indexes while budget lasts.
@@ -74,8 +74,7 @@ func addDenseDFAIndexes(models []compiledModelRead, budget *denseIndexBudget) er
 		}
 	}
 	for _, conversion := range converted {
-		conversion.row.index = publishedDFAIndex{data: conversion.data}
-		conversion.row.indexKind = publishedDFADense
+		*conversion.row.index = publishedDFAIndex{kind: publishedDFADense, data: conversion.data}
 	}
 	return nil
 }
@@ -146,7 +145,7 @@ func newDenseIndexData(bounds denseNameBounds, span uint64, positions map[QName]
 	return data
 }
 
-func (idx publishedDFAIndex) denseEdge(name QName) int {
+func (idx *publishedDFAIndex) denseEdge(name QName) int {
 	if name.namespace != namespaceID(idx.data[denseNamespaceOffset]) || name.local < localNameID(idx.data[denseMinLocalOffset]) {
 		return -1
 	}

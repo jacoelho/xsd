@@ -1,9 +1,7 @@
 package schema
 
 import (
-	"cmp"
 	"encoding/xml"
-	"slices"
 
 	"github.com/jacoelho/xsd/internal/diagnostictext"
 	"github.com/jacoelho/xsd/internal/vocab"
@@ -376,10 +374,10 @@ func (c *compiler) enterContentModel(id contentModelID) (componentScope, error) 
 // projection and indexing of a root. A nested model is compiled on
 // its own as well as in its ancestors' rows, so a violation or limit inside a
 // group stops compilation at the first model, in source order, holding it.
-// Only a root model validation can enter (entersContent) can be published, so
+// Only a root model validation can enter can be published, so
 // only such a root keeps its published form, built over the published element
-// numbering; any other root keeps the kind and the scalars of its form, and
-// any other model its kind alone. A root validation cannot enter may name
+// numbering; an unentered root records whether it dropped tables.
+// A nested model keeps its kind alone. A root validation cannot enter may name
 // unpublished declarations, so it is projected and indexed over build IDs,
 // spending what an entered root would, before it is reduced.
 func (c *compiler) compileContentModels(reached []reachedModel) error {
@@ -387,7 +385,11 @@ func (c *compiler) compileContentModels(reached []reachedModel) error {
 	if err != nil {
 		return err
 	}
-	roots, err := contentRootEntries(c.rt.ComplexTypes, reached)
+	sources := make([]contentModelID, len(reached))
+	for i, r := range reached {
+		sources[i] = r.id
+	}
+	roots, err := contentRootEntries(c.rt.ComplexTypes, sources, nil)
 	if err != nil {
 		return err
 	}
@@ -400,54 +402,19 @@ func (c *compiler) compileContentModels(reached []reachedModel) error {
 		identity := identityElements(len(c.rt.Elements))
 		projection.unentered = projection.entered.over(&identity)
 	}
-	sources := make([]contentModelID, 0, len(reached))
-	models := make([]compiledModelRead, 0, len(reached))
-	runs := make([][]compiledModelEdgeRead, 0, len(reached))
+	models := make([]compiledModelRead, len(reached))
+	runs := make([][]compiledModelEdgeRead, len(reached))
 	for i, r := range reached {
-		model, run, err := c.compileContentModel(&cc, projection, roots[i], r)
+		models[i], runs[i], err = c.compileContentModel(&cc, projection, roots[i], r)
 		if err != nil {
 			return err
 		}
-		sources = append(sources, r.id)
-		models = append(models, model)
-		runs = append(runs, run)
 	}
 	c.rt.CompiledContent = compiledContent{Sources: sources, Models: models, Runs: runs}
 	if !elements.identity() {
 		c.rt.CompiledContent.Elements = new(elements)
 	}
 	return nil
-}
-
-// rootEntry classifies a content model as the root of no complex type, the
-// root only of types validation cannot enter, or a root validation enters
-// (entersContent).
-type rootEntry uint8
-
-const (
-	notRoot rootEntry = iota
-	unenteredRoot
-	enteredRoot
-)
-
-// contentRootEntries returns the rootEntry of each reached model, parallel to
-// reached. Every complex type's root is reached.
-func contentRootEntries(types []complexTypeMetadata, reached []reachedModel) ([]rootEntry, error) {
-	entries := make([]rootEntry, len(reached))
-	for i := range types {
-		position, ok := slices.BinarySearchFunc(reached, types[i].Content, func(r reachedModel, id contentModelID) int {
-			return cmp.Compare(r.id, id)
-		})
-		if !ok {
-			return nil, xsderrors.InternalInvariant("complex-type content model is not reached", nil)
-		}
-		entry := unenteredRoot
-		if entersContent(&types[i]) {
-			entry = enteredRoot
-		}
-		entries[position] = max(entries[position], entry)
-	}
-	return entries, nil
 }
 
 // rootProjection projects and indexes the root models of complex types: an
@@ -457,8 +424,8 @@ type rootProjection struct {
 	unentered *dfaRowIndexAnalysis
 }
 
-// project returns the published form of an entered root, and the kind and the
-// scalars of the form of any other root.
+// project returns the published form of an entered root, and the kind and
+// table disposal status of any other root.
 func (p rootProjection) project(entry rootEntry, compiled compiledModel, work contentModelWork) (compiledModelRead, []compiledModelEdgeRead, error) {
 	index := p.entered
 	if entry != enteredRoot {

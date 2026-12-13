@@ -2,6 +2,7 @@ package schema
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/jacoelho/xsd/xsderrors"
@@ -16,7 +17,7 @@ func TestCompileRootContentModelChargesItsRecordRowsEdgesAndTerms(t *testing.T) 
 		want int
 	}{
 		{name: "sequence of eight elements", kind: modelSequence, want: 2 + 9 + 8},
-		{name: "choice of eight elements", kind: modelChoice, want: 2 + 9 + 8},
+		{name: "choice of eight elements", kind: modelChoice, want: 2 + 2 + 8},
 		{name: "all group of eight elements", kind: modelAll, want: 2 + 8},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -135,12 +136,9 @@ func TestDirectBuildRejectsWhatItsAdmissionDidNotCount(t *testing.T) {
 			walk := cc
 			walkBudget := newWorkBudget(contentModelWorkBudget, test.walkSteps)
 			walk.work = &walkBudget
-			var err error
-			if kind.kind == modelSequence {
-				_, err = cc.compileDirectSequenceModel(model, &walk, test.admittedRows)
-			} else {
-				_, err = cc.compileDirectChoiceModel(model, &walk, test.admittedRows)
-			}
+			model.Kind = kind.kind
+			shape := directModelShape{edges: test.admittedRows - 1, minimum: 1, supported: true}
+			_, err := cc.buildDirectTable(model, &walk, shape)
 			t.Run(test.name+" in a "+kind.name, func(t *testing.T) {
 				t.Parallel()
 				expectDiagnostic(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
@@ -281,7 +279,7 @@ func TestDFAFollowStateLookupChargesCacheHits(t *testing.T) {
 		b := &dfaBuilder{
 			c:         &contentModelCompiler{work: &work, retained: testDependencyWork()},
 			follow:    followTableOf(map[int][]int{0: {0}}),
-			states:    make(map[string]uint32),
+			states:    newDFAStates(),
 			positions: []contentParticle{elementParticle(1, occurrence{Min: 1, Max: 1})},
 			limit:     1,
 		}
@@ -297,7 +295,7 @@ func TestDFAFollowStateLookupChargesCacheHits(t *testing.T) {
 		if err := b.normalizeFollows(); err != nil {
 			t.Fatalf("normalizeFollows() error = %v", err)
 		}
-		if _, err := b.row([]dfaStateEntry{{Pos: 0}}); err != nil {
+		if err := b.row([]dfaStateEntry{{Pos: 0}}); err != nil {
 			t.Fatalf("row() error = %v", err)
 		}
 	})
@@ -308,10 +306,65 @@ func TestDFAFollowStateLookupChargesCacheHits(t *testing.T) {
 		if err := b.normalizeFollows(); err != nil {
 			t.Fatalf("normalizeFollows() error = %v", err)
 		}
-		if _, err := b.row([]dfaStateEntry{{Pos: 0}}); err != nil {
+		if err := b.row([]dfaStateEntry{{Pos: 0}}); err != nil {
 			t.Fatalf("first row() error = %v", err)
 		}
-		_, err := b.row([]dfaStateEntry{{Pos: 0}})
+		err := b.row([]dfaStateEntry{{Pos: 0}})
 		expectDiagnostic(t, err, xsderrors.CategorySchema, xsderrors.CodeSchemaLimit)
 	})
+}
+
+func TestDirectTablesAllocateIndependentlyOfWidth(t *testing.T) {
+	for _, kind := range []modelKind{modelSequence, modelChoice} {
+		build := compiledModelRuntimeFixture(t, kind).build()
+		model := build.Models[0]
+		if kind == modelSequence {
+			model.Particles = slices.Repeat(model.Particles, 128)
+		}
+		work := newWorkBudget(contentModelWorkBudget, 1_000_000)
+		retained := newWorkBudget(dependencyWorkBudget, 1_000_000)
+		cc := newContentModelCompiler(build, 2048, &work, &retained, newContentModelAnalysis(build, work.spend))
+		allocs := testing.AllocsPerRun(3, func() {
+			if _, ok, err := cc.compileDirectModel(model); err != nil || !ok {
+				t.Fatalf("direct compilation of %d particles failed (supported %t, error %v)", len(model.Particles), ok, err)
+			}
+		})
+		t.Logf("direct table of %d particles took %.0f allocations", len(model.Particles), allocs)
+		if allocs > 5 {
+			t.Errorf("direct table of %d particles took %.0f allocations, want at most 5", len(model.Particles), allocs)
+		}
+	}
+}
+
+func TestLeadingWildcardRequiresNoNameStorage(t *testing.T) {
+	particles := make([]contentParticle, 40_000)
+	for i := range particles {
+		particles[i] = wildcardParticle(WildcardID(i), occurrence{Min: 1, Max: 1})
+	}
+	work := newWorkBudget(contentModelWorkBudget, 1_000_000)
+	allocs := testing.AllocsPerRun(5, func() {
+		c := contentModelCompiler{work: &work}
+		check, err := particlesNeedUPACheck(&c, particles, func(p contentParticle) contentParticle { return p })
+		if err != nil || !check {
+			t.Fatalf("leading wildcard requires pairwise analysis, got %t, %v", check, err)
+		}
+	})
+	if allocs != 0 {
+		t.Fatalf("leading wildcard took %.0f allocations, want none", allocs)
+	}
+}
+
+func TestOptionalParticleNeedsNoExitStorage(t *testing.T) {
+	work := newWorkBudget(contentModelWorkBudget, 10000)
+	b := dfaBuilder{c: &contentModelCompiler{work: &work}, follow: newFollowTable()}
+	child := b.leaf(elementParticle(1, occurrence{Max: 1}), 1)
+	allocs := testing.AllocsPerRun(10, func() {
+		node, err := b.repeat(child, occurrence{Max: 1})
+		if err != nil || !node.Nullable {
+			t.Fatalf("optional particle nullable=%t, err=%v", node.Nullable, err)
+		}
+	})
+	if allocs != 0 {
+		t.Fatalf("optional particle took %.0f allocations, want none", allocs)
+	}
 }

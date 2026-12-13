@@ -86,13 +86,11 @@ func (a *dfaRowIndexAnalysis) indexRow(row *compiledModelRowRead) error {
 	if len(row.Edges) < compiledDFARowIndexMinEdges {
 		return nil
 	}
-	wildcards, err := indexableEdges(row.Edges)
-	if err != nil {
-		return err
-	}
+	var wildcards []uint32
 	names := make(map[QName]uint32, len(row.Edges))
 	for pos, edge := range row.Edges {
-		if edge.Particle.Kind != particleElement {
+		if edge.Particle.Element == noPublishedElement {
+			wildcards = append(wildcards, uint32(pos))
 			continue
 		}
 		unique, err := a.collectElementNames(edge.Particle.Element, uint32(pos), uniqueNames(names))
@@ -103,27 +101,8 @@ func (a *dfaRowIndexAnalysis) indexRow(row *compiledModelRowRead) error {
 	if err := a.retained.spend(len(names) + len(wildcards)); err != nil {
 		return err
 	}
-	row.index = publishedDFAIndex{nameToEdge: names, data: wildcards}
-	row.indexKind = publishedDFAMap
+	row.index = &publishedDFAIndex{kind: publishedDFAMap, nameToEdge: names, data: wildcards}
 	return nil
-}
-
-// indexableEdges returns the ascending positions of the wildcard edges. A
-// published edge holds no nested model (enterContentModels).
-func indexableEdges(edges []compiledModelEdgeRead) ([]uint32, error) {
-	var wildcards []uint32
-	for pos, edge := range edges {
-		switch edge.Particle.Kind {
-		case particleWildcard:
-			wildcards = append(wildcards, uint32(pos))
-		case particleElement:
-		case particleModel:
-			return nil, xsderrors.InternalInvariant("compiled content model index has a nested-model edge", nil)
-		default:
-			return nil, xsderrors.InternalInvariant("compiled content model index has invalid edge particle", nil)
-		}
-	}
-	return wildcards, nil
 }
 
 // uniqueNames returns an add function for collectElementNames that records
@@ -181,17 +160,15 @@ func (n *runNames) indexDataSize() int {
 }
 
 func (a *dfaRowIndexAnalysis) scanRunNames(run []compiledModelEdgeRead) (*runNames, error) {
-	wildcards, err := indexableEdges(run)
-	if err != nil {
-		return nil, err
-	}
 	names := &runNames{
 		last:       make(map[QName]uint32, len(run)),
 		nextRepeat: make([]uint32, len(run)),
-		wildcards:  wildcards,
 	}
 	for p := range names.nextRepeat {
 		names.nextRepeat[p] = math.MaxUint32
+		if run[p].Particle.Element == noPublishedElement {
+			names.wildcards = append(names.wildcards, uint32(p))
+		}
 	}
 	if err := a.collectRunNames(run, names.add); err != nil {
 		return nil, err
@@ -204,7 +181,7 @@ func (a *dfaRowIndexAnalysis) scanRunNames(run []compiledModelEdgeRead) (*runNam
 
 func (a *dfaRowIndexAnalysis) collectRunNames(run []compiledModelEdgeRead, add func(QName, uint32) bool) error {
 	for p, edge := range run {
-		if edge.Particle.Kind != particleElement {
+		if edge.Particle.Element == noPublishedElement {
 			continue
 		}
 		if _, err := a.collectElementNames(edge.Particle.Element, uint32(p), add); err != nil {
@@ -265,7 +242,7 @@ func (a *dfaRowIndexAnalysis) indexRunMap(rows []compiledModelRowRead, run []com
 	if err := a.collectRunNames(run, index.add); err != nil {
 		return err
 	}
-	installRunIndex(rows, indexable, publishedDFAIndex{nameToEdge: index.nameToEdge, data: index.data}, publishedDFARun)
+	installRunIndex(rows, indexable, &publishedDFAIndex{kind: publishedDFARun, nameToEdge: index.nameToEdge, data: index.data})
 	return nil
 }
 
@@ -280,11 +257,10 @@ func (a *dfaRowIndexAnalysis) hasWideRow(rows []compiledModelRowRead) (bool, err
 	return wide, nil
 }
 
-func installRunIndex(rows []compiledModelRowRead, indexable func(*compiledModelRowRead) bool, index publishedDFAIndex, kind publishedDFAIndexKind) {
+func installRunIndex(rows []compiledModelRowRead, indexable func(*compiledModelRowRead) bool, index *publishedDFAIndex) {
 	for i := range rows {
 		if indexable(&rows[i]) {
 			rows[i].index = index
-			rows[i].indexKind = kind
 		}
 	}
 }
@@ -348,7 +324,7 @@ func (a *dfaRowIndexAnalysis) indexDenseRun(rows []compiledModelRowRead, runLen 
 	if err := a.retained.spend(len(data)); err != nil {
 		return false, err
 	}
-	installRunIndex(rows, indexable, publishedDFAIndex{data: data}, publishedDFARunDense)
+	installRunIndex(rows, indexable, &publishedDFAIndex{kind: publishedDFARunDense, data: data})
 	return true, nil
 }
 
@@ -361,10 +337,7 @@ func (a *dfaRowIndexAnalysis) indexAllTerms(model *compiledModelRead) error {
 	}
 	names := make(map[QName]uint32, len(model.All))
 	for i, term := range model.All {
-		if term.Particle.Kind != particleElement {
-			return xsderrors.InternalInvariant("all-group index requires element particles", nil)
-		}
-		unique, err := a.collectElementNames(term.Particle.Element, uint32(i), uniqueNames(names))
+		unique, err := a.collectElementNames(term.Element, uint32(i), uniqueNames(names))
 		if err != nil {
 			return err
 		}

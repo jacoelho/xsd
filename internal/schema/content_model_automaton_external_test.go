@@ -119,32 +119,25 @@ type automatonConstructionCase struct {
 	maxMiB       uint64
 }
 
-// automatonConstructionCases bound the bytes compilation allocates. The
-// determinization bounds are about four times the compiled tables each schema
-// reaches: 3.1 MiB of rows and edges at the state limit, and 16.6 MiB summed
-// over the separately determinized models in choice. The fan-out bound is
-// about 1.2 KiB per position over the 49,000 positions of g1 to g13. The other
-// schemas exhaust the default MaxContentModelAnalysisSteps. The bound of the
-// repeated optional sequence, the costliest optional-element shape measured,
-// is three bytes per step, and the others two; both are measured margins
-// under the derived row-edge bound in docs/RESOURCE_LIMITS.md. The widest
-// repeated optional sequence is the widest that compiles at the defaults, with
-// its table: its bound is four bytes per step. The counted
-// required sequence joins 40,000 counters in one sequence and stops at the
-// state limit; its bound is 1.3 times the 123 MiB it allocates, about half of
-// them reading its 2.2 MB of source.
+// automatonConstructionCases bounds construction at the state limit and
+// across the separately determinized models of a choice. The fan-out bound is
+// about 1.2 KiB per position over the 49,000 positions of g1 to g13. The direct
+// sequence stays within 32 MiB. The other optional sequences allow two to
+// three bytes per analysis step including the successful 800-member case.
+// The counted required sequence joins 40,000 counters and stops at the
+// state limit. About half its 114 MiB go to reading the 2.2 MB source.
 func automatonConstructionCases() []automatonConstructionCase {
 	return []automatonConstructionCase{
-		{name: "nested-counted-sequences", schema: nestedCountedSequenceSchema(17), limitErr: true, maxMiB: 12},
+		{name: "nested-counted-sequences", schema: nestedCountedSequenceSchema(17), limitErr: true, maxMiB: 8},
 		{name: "counted-sequences-in-choice", schema: countedSequenceInChoiceSchema(12), maxMiB: 64},
 		{name: "group-fan-out", schema: groupFanOutSchema(17), limitErr: true, maxMiB: 56},
 		{name: "wide-group-fan-out-10", schema: wideGroupFanOutSchema(256, 10), stepLimitErr: true, maxMiB: 32},
 		{name: "wide-group-fan-out-11", schema: wideGroupFanOutSchema(256, 11), stepLimitErr: true, maxMiB: 32},
 		{name: "wide-group-fan-out-12", schema: wideGroupFanOutSchema(256, 12), stepLimitErr: true, maxMiB: 32},
 		{name: "counted-optional-sequence", schema: optionalSequenceSchema("", 1060, "2"), stepLimitErr: true, maxMiB: 32},
-		{name: "direct-optional-sequence", schema: optionalSequenceSchema("", 2800, "1"), stepLimitErr: true, maxMiB: 32},
+		{name: "direct-optional-sequence", schema: optionalSequenceSchema("", 2800, "1"), maxMiB: 32},
 		{name: "repeated-optional-sequence", schema: optionalSequenceSchema(`<xs:element name="z"/>`, 1720, "unbounded"), stepLimitErr: true, maxMiB: 48},
-		{name: "widest-repeated-optional-sequence", schema: optionalSequenceSchema(`<xs:element name="z"/>`, 800, "unbounded"), maxMiB: 64},
+		{name: "widest-repeated-optional-sequence", schema: optionalSequenceSchema(`<xs:element name="z"/>`, 800, "unbounded"), maxMiB: 40},
 		{name: "counted-required-sequence", schema: countedRequiredSequenceSchema(40_000), limitErr: true, maxMiB: 160},
 	}
 }
