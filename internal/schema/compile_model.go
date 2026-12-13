@@ -451,8 +451,7 @@ func (c *compiler) compileContentModel(cc *contentModelCompiler, projection root
 		return compiledModelRead{}, nil, err
 	}
 	defer scope.leave(&err)
-	cc.typeLabel = c.complexTypeLabel(reached.complexType)
-	compiled, err := cc.compileReachedModel(id)
+	compiled, err := cc.compileReachedModel(id, c.complexTypeLabel(reached.complexType))
 	if err != nil {
 		return compiledModelRead{}, nil, err
 	}

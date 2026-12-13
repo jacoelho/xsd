@@ -25,7 +25,7 @@ type decimalValue struct {
 // parseDecimalCanonical parses an xs:decimal lexical value and precomputes both
 // decimal and integer canonical strings.
 func parseDecimalCanonical(s string) (decimalValue, error) {
-	out, err := parseDecimalValue(s)
+	out, err := parseDecimalValue(s, builtinNoLexical)
 	if err != nil {
 		return decimalValue{}, err
 	}
@@ -40,8 +40,14 @@ func precomputeDecimalCanonical(v *decimalValue) {
 
 // parseDecimalValue parses an xs:decimal lexical value without precomputing
 // canonical strings.
-func parseDecimalValue(s string) (decimalValue, error) {
-	scan, err := scanDecimalText(s)
+func parseDecimalValue(s string, kind builtinKind) (decimalValue, error) {
+	var scan decimalTextScan
+	var err error
+	if kind == builtinIntegerLexical {
+		scan, err = scanIntegerText(s)
+	} else {
+		scan, err = scanDecimalText(s)
+	}
 	if err != nil {
 		return decimalValue{}, err
 	}

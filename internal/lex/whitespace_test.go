@@ -1,6 +1,9 @@
 package lex
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestXMLWhitespaceHelpers(t *testing.T) {
 	t.Parallel()
@@ -63,6 +66,19 @@ func TestXMLWhitespaceNormalization(t *testing.T) {
 	}
 }
 
+func TestCollapseXMLWhitespaceAcrossLengths(t *testing.T) {
+	t.Parallel()
+	for _, n := range []int{0, 1, 60, 61, 62, 63, 64, 65, 4096} {
+		prefix := strings.Repeat("x", n)
+		for _, gap := range []string{" ", "\n", " \t\r ", strings.Repeat(" ", 64<<10)} {
+			in := " \t" + prefix + "a" + gap + "β\n  c\r"
+			if got := CollapseXMLWhitespace(in); got != prefix+"a β c" {
+				t.Fatalf("prefix %d, gap %d: got %q", n, len(gap), got)
+			}
+		}
+	}
+}
+
 var collapsedSink string
 
 func TestCollapseXMLWhitespaceDoesNotCopyCollapsedInput(t *testing.T) {
@@ -85,6 +101,13 @@ func BenchmarkXMLWhitespaceNormalizeReplaceASCII(b *testing.B) {
 
 func BenchmarkXMLWhitespaceNormalizeCollapseASCII(b *testing.B) {
 	in := " \talpha  beta\ngamma\r delta \t alpha  beta\ngamma\r delta "
+	for b.Loop() {
+		xmlWhitespaceSink = CollapseXMLWhitespace(in)
+	}
+}
+
+func BenchmarkXMLWhitespaceNormalizeCollapsePadded(b *testing.B) {
+	in := "a" + strings.Repeat(" ", 64<<10) + "b"
 	for b.Loop() {
 		xmlWhitespaceSink = CollapseXMLWhitespace(in)
 	}

@@ -1069,7 +1069,7 @@ func TestUnprojectedStringByteResultAndWorkContract(t *testing.T) {
 				{name: "empty", work: 1},
 				{name: "multibyte below work", raw: []byte("é"), work: 2, limit: true},
 				{name: "multibyte at work", raw: []byte("é"), work: 3},
-				{name: "requested projections", raw: []byte("é"), work: 3, needs: NeedCanonical | NeedIdentity, canonical: "é", key: "\x00\x1eé", identity: true},
+				{name: "requested projections", raw: []byte("é"), work: 3, needs: NeedCanonical | NeedIdentity, canonical: "é", key: "é", identity: true},
 			} {
 				got, err := p.ValidateBytes(typ.id, test.raw, Resolver{}, test.needs, EvaluationLimits{Work: test.work, PatternWork: 1 << 30, PatternTotal: sequentialPatternTotal}, &scratch)
 				if test.limit {
@@ -1107,10 +1107,10 @@ func TestValidateBytesChargesAValueItLeavesToTheTypedEvaluatorOneVisit(t *testin
 		id      TypeID
 		lexical string
 	}{
-		{name: "language, which has no borrowed scanner", id: BuiltinLanguage, lexical: "en-GB"},
+		{name: "ID with document identity", id: BuiltinID, lexical: "item"},
 		{name: "QName, which needs a resolver", id: BuiltinQName, lexical: "name"},
 		{name: "token with whitespace that collapsing changes", id: BuiltinToken, lexical: "a  b"},
-		{name: "Name with whitespace inside", id: BuiltinName, lexical: "a b"},
+		{name: "anyURI with internal whitespace", id: BuiltinAnyURI, lexical: "a\tb"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			visit := uint64(len(tc.lexical)) + 1

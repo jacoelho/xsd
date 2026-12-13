@@ -145,9 +145,7 @@ func (r *Reader) Next() (*Token, error) {
 		return nil, misuseError(errPendingEnd, r.lastLine, r.lastColumn)
 	}
 	r.lastStartSerial = 0
-	r.parser.expectedEnd = r.ns.currentLexical()
-	r.parser.region = r.documentRegion()
-	err := r.parser.next(&r.token)
+	err := r.parser.next(&r.token, r.documentRegion(), r.ns.currentLexical())
 	if err != nil {
 		if IsEOF(err) {
 			// EOF leaves no borrowed token or parser-owned slices reachable
@@ -292,7 +290,7 @@ func (r *Reader) MatchEnd(opaque Handle) error {
 	f := opaque.frame
 	current, err := r.ns.ownedTop(f)
 	if err != nil {
-		return misuseError(errInvalidFrame, r.lastLine, r.lastColumn)
+		return misuseError(err, r.lastLine, r.lastColumn)
 	}
 	if err := r.ns.matchClosingName(current, lexicalOf(r.token.end.name)); err != nil {
 		r.fail()
@@ -323,7 +321,7 @@ func (r *Reader) CommitEnd(opaque Handle) error {
 		return nil
 	}
 	if _, err := r.ns.ownedTop(f); err != nil {
-		return misuseError(errInvalidFrame, r.lastLine, r.lastColumn)
+		return misuseError(err, r.lastLine, r.lastColumn)
 	}
 	return misuseError(errPendingEnd, r.lastLine, r.lastColumn)
 }

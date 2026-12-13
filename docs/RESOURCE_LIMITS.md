@@ -586,7 +586,7 @@ func validateWithLimits(engine *xsd.Engine, doc io.Reader) error {
 | `MaxErrors` | `100` | Max collected recoverable validation errors. Once reached, validation stops semantic assessment but continues reading XML until a fatal error or the document end; a later fatal error takes precedence. |
 | `MaxIdentityScopes` | `10_000` | Max active identity-constraint scopes. A scope is one open element whose declaration has identity constraints, so at most `MaxInstanceDepth` are active at a time: this limit binds only when it is lower than the depth a document reaches, and the default binds only when `MaxInstanceDepth` is raised above 10,000. |
 | `MaxIdentityEntries` | `100_000` | Independent max for stored ID, IDREF, key, unique, and keyref entries, pending identity-selector matches, and pending identity-field values. A value above 2,147,483,647 means 2,147,483,647. |
-| `MaxIdentityTupleBytes` | `4 KiB` | Max identity text bytes of one ID or IDREF value or one key/unique/keyref tuple: the sum of each field's identity text length plus one byte between fields. The identity text of a value is its canonical text, except that a QName or NOTATION in a namespace counts as `{namespace}local` and a list of them counts each distinct namespace name once. This measures values, not stored bytes; stored keys add per-field framing. |
+| `MaxIdentityTupleBytes` | `4 KiB` | Max identity text bytes of one ID or IDREF value or one key/unique/keyref tuple: the sum of each field's identity text length plus one byte between fields. The identity text of a value is its canonical text, except that a QName or NOTATION in a namespace counts as `{namespace}local` and a list of them counts each distinct namespace name once. This measures values, not stored bytes; stored keys can include type tags and field lengths. |
 | `MaxInstanceDepth` | `256` | Max nested XML elements. |
 | `MaxInstanceAttributes` | `4_096` | Max attributes on one XML element. `MaxInstanceTokenBytes` bounds them too, at 23,831 with its default, so a higher value here needs a higher token limit. |
 | `MaxInstanceTextBytes` | `4 MiB` | Max retained character data bytes. |
@@ -847,11 +847,11 @@ later documents do not allocate it again. The fixed state bound caps it at
 about 11 MB for one session, whatever the number of patterns: the storage is
 shared and sized by the largest pattern matched. Measured,
 `(a|b)*a(a|b){33000}` (99,007 states) keeps 1.5 MB and `(a|b){1,20000}`
-(80,000 states) 0.3 MB. Table and literal patterns and a run-length pattern
-with one atom need no scratch. A run-length pattern with several atoms uses
-stack storage for up to 128 input bytes. For larger inputs it keeps a rune
-buffer (4 bytes per character) and, for variable counts, two rows (2 bytes
-per character plus 2 bytes). Growing the buffers can allocate extra capacity.
+(80,000 states) 0.3 MB. Table and literal patterns need no scratch.
+A run-length pattern also needs none when it has one atom or all its counts
+are exact. Other run-length patterns use stack storage for up to 128 input
+bytes. For larger inputs they keep a rune buffer (4 bytes per character)
+and two rows (2 bytes per character plus 2 bytes). Growing the buffers can allocate extra capacity.
 A session releases each buffer above its 4,096-character capacity limit when
 the document ends. Schema compilation keeps the same
 storage for the literals it evaluates and releases it when compilation ends.

@@ -374,6 +374,44 @@ func TestDenseDFAWideMapScanIsOrderIndependent(t *testing.T) {
 	}
 }
 
+func addDenseDFAIndexes(models []compiledModelRead, budget *denseIndexBudget) error {
+	indexes, err := prepareDenseDFAIndexes(models, budget)
+	if err == nil {
+		indexes.install()
+	}
+	return err
+}
+
+func TestRejectedDenseIndexLeavesSchemaBuildPublishable(t *testing.T) {
+	build := compiledTestBuild(t, fmt.Sprintf(publishedElementsSchema, "", wideChoice))
+	index := wideChoiceIndex(t, build)
+	for name, position := range index {
+		index[name] = math.MaxUint32
+		_, err := publishSchema(build, unlimitedContentModelWork)
+		expectDiagnostic(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
+		index[name] = position
+		if _, err = publishSchema(build, unlimitedContentModelWork); err != nil {
+			t.Fatalf("publishing after repairing the row: %v", err)
+		}
+		return
+	}
+	t.Fatal("empty choice index")
+}
+
+func wideChoiceIndex(t *testing.T, build *schemaBuild) map[QName]uint32 {
+	t.Helper()
+	for _, model := range build.CompiledContent.Models {
+		for i := range model.Rows {
+			row := &model.Rows[i]
+			if mayUseDenseDFA(row) {
+				return row.index.nameToEdge
+			}
+		}
+	}
+	t.Fatal("no indexed choice row")
+	return nil
+}
+
 func TestDenseDFAIndexPositionOutsideRowRejectsConversion(t *testing.T) {
 	t.Parallel()
 	first := contentContractBuild(t, contentContractNames(16))

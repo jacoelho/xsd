@@ -353,19 +353,29 @@ func (c *nfaCompiler) compileRequired(child *node, minimum uint64) (fragment, er
 	return result, nil
 }
 
-func (c *nfaCompiler) compileUnboundedRepeat(result fragment, child *node) (fragment, error) {
+// compileRepeatSplit connects incoming edges to a split between the body
+// and a skip. The caller decides where the body exits and the skip lead.
+func (c *nfaCompiler) compileRepeatSplit(incoming exitList, child *node) (int, exitList, error) {
 	body, err := c.compile(child)
 	if err != nil {
-		return fragment{}, err
+		return 0, exitList{}, err
 	}
 	split, err := c.emit(instruction{kind: instructionSplit, out: body.start, out1: -1})
 	if err != nil {
+		return 0, exitList{}, err
+	}
+	if err := c.patch(incoming, split); err != nil {
+		return 0, exitList{}, err
+	}
+	return split, body.exits, nil
+}
+
+func (c *nfaCompiler) compileUnboundedRepeat(result fragment, child *node) (fragment, error) {
+	split, exits, err := c.compileRepeatSplit(result.exits, child)
+	if err != nil {
 		return fragment{}, err
 	}
-	if err := c.patch(result.exits, split); err != nil {
-		return fragment{}, err
-	}
-	if err := c.patch(body.exits, split); err != nil {
+	if err := c.patch(exits, split); err != nil {
 		return fragment{}, err
 	}
 	result.exits = out1Of(split)
@@ -380,18 +390,11 @@ func (c *nfaCompiler) compileUnboundedRepeat(result fragment, child *node) (frag
 func (c *nfaCompiler) compileOptionalRepeats(result fragment, child *node, optional uint64) (fragment, error) {
 	var skips exitList
 	for count := uint64(0); count < optional; count++ { //nolint:intrange,modernize // preserve uint64 repeat bounds
-		body, err := c.compile(child)
+		split, exits, err := c.compileRepeatSplit(result.exits, child)
 		if err != nil {
 			return fragment{}, err
 		}
-		split, err := c.emit(instruction{kind: instructionSplit, out: body.start, out1: -1})
-		if err != nil {
-			return fragment{}, err
-		}
-		if err := c.patch(result.exits, split); err != nil {
-			return fragment{}, err
-		}
-		result.exits = body.exits
+		result.exits = exits
 		skips = c.join(skips, out1Of(split))
 	}
 	result.exits = c.join(skips, result.exits)

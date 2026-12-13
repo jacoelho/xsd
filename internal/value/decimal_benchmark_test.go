@@ -8,7 +8,7 @@ import (
 func BenchmarkCanonicalMagnitude(b *testing.B) {
 	parse := func(tb testing.TB, lexical string) decimalValue {
 		tb.Helper()
-		got, err := parseDecimalValue(lexical)
+		got, err := parseDecimalValue(lexical, builtinNoLexical)
 		if err != nil {
 			tb.Fatal(err)
 		}
@@ -49,7 +49,7 @@ func BenchmarkCanonicalMagnitude(b *testing.B) {
 			var got decimalValue
 			var err error
 			for b.Loop() {
-				got, err = parseDecimalValue(test.lexical)
+				got, err = parseDecimalValue(test.lexical, builtinNoLexical)
 				if err != nil {
 					b.Fatal(err)
 				}

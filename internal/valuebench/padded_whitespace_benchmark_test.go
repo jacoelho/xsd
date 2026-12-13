@@ -15,6 +15,7 @@ func BenchmarkPaddedValue(b *testing.B) {
 		b.Fatal(err)
 	}
 	for _, typ := range []paddedValueType{
+		{local: "language", lexical: "zh-Hant-TW", invalid: "en--US"},
 		{local: "boolean", lexical: "true", invalid: "maybe"},
 		{local: "decimal", lexical: "12.50", invalid: "1.2.3"},
 		{local: "int", lexical: "42", invalid: "x"},

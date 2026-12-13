@@ -309,7 +309,7 @@ func (s *typedSchemaParseState) admitTypedFrame(initial typedSchemaParseFrame) e
 		return err
 	}
 	frame.node = node
-	syntax.buildSemanticSource(node, &values)
+	node.semantic = buildSemanticKind(syntax, &values)
 	node.valueNamespaces = s.scopes.retain(s.doc, s.parser, node.local, syntax.Attrs)
 	return nil
 }

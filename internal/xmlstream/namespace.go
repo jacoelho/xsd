@@ -23,11 +23,6 @@ type frame struct {
 	serial uint64
 }
 
-// isZero reports whether f identifies no admitted frame.
-func (f frame) isZero() bool {
-	return f.owner == nil && f.serial == 0
-}
-
 // IsExpandedNamespaceName reports whether name is an expanded xmlns
 // declaration name. It is valid after successful namespace admission. It
 // compares the reserved XMLNS namespace URI, so an ordinary attribute whose
@@ -472,15 +467,12 @@ func (s *stack) commitAdmission(mark int, lexical lexicalName) frame {
 }
 
 func (s *stack) ownedTop(frame frame) (*stackFrame, error) {
-	if frame.isZero() {
-		return nil, errors.New("namespace frame is empty")
-	}
-	if len(s.frames) == 0 || s != frame.owner {
-		return nil, errors.New("namespace frame is not owned by this stack")
+	if len(s.frames) == 0 || frame.owner != s {
+		return nil, errInvalidFrame
 	}
 	current := &s.frames[len(s.frames)-1]
 	if current.serial != frame.serial {
-		return nil, errors.New("namespace frame is not the current frame")
+		return nil, errInvalidFrame
 	}
 	return current, nil
 }
@@ -536,11 +528,11 @@ func (s *stack) restoreActiveBindings(start, end int) {
 	}
 }
 
-func (s *stack) currentLexical() lexicalName {
+func (s *stack) currentLexical() *lexicalName {
 	if len(s.frames) == 0 {
-		return lexicalName{}
+		return nil
 	}
-	return s.frames[len(s.frames)-1].lexical
+	return &s.frames[len(s.frames)-1].lexical
 }
 
 func (s *stack) depth() int {

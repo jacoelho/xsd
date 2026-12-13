@@ -184,15 +184,14 @@ func TestReaderTokenPublicationRetiresPriorPayload(t *testing.T) {
 		if err := reader.resetParser(strings.NewReader(`<?p body?><!DOCTYPE r>`), Config{EmitCommentPI: true}); err != nil {
 			t.Fatal(err)
 		}
-		reader.parser.region = regionProlog
 		var token Token
-		if err := reader.parser.next(&token); err != nil {
+		if err := reader.parser.next(&token, regionProlog, nil); err != nil {
 			t.Fatal(err)
 		}
 		if token.Kind != KindPI {
 			t.Fatalf("PI = %+v", token)
 		}
-		err := reader.parser.next(&token)
+		err := reader.parser.next(&token, regionProlog, nil)
 		boundary, ok := errors.AsType[*boundaryError](err)
 		if !ok || classOf(boundary) != failureUnsupported || !errors.Is(err, errUnsupportedDTD) {
 			t.Fatalf("DOCTYPE after PI = %v, want the unsupported DTD error", err)

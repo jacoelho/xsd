@@ -44,38 +44,29 @@ func (a xsiAttribute) schemaLocationHint() bool {
 	return a == xsiSchemaLocationAttribute || a == xsiNoNamespaceSchemaLocationAttribute
 }
 
-type xsiStartAttributeFlags struct {
-	xsiType bool
-	xsiNil  bool
+// xsiStartIndexes locates the two attributes that affect element selection
+// and assessment. A negative index means absent or already consumed.
+type xsiStartIndexes struct {
+	typ, nilAttr int
 }
 
-func xsiStartAttributeFlagsFor(attrs []xmlstream.Attr) xsiStartAttributeFlags {
-	var flags xsiStartAttributeFlags
+func indexXSIStart(attrs []xmlstream.Attr) xsiStartIndexes {
+	xsi := xsiStartIndexes{typ: -1, nilAttr: -1}
 	for i := range attrs {
 		switch xsiAttributeOf(attrs[i].Name) {
 		case xsiTypeAttribute:
-			flags.xsiType = true
+			xsi.typ = i
 		case xsiNilAttribute:
-			flags.xsiNil = true
+			xsi.nilAttr = i
 		case notXSIAttribute, xsiSchemaLocationAttribute, xsiNoNamespaceSchemaLocationAttribute:
 		}
 	}
-	return flags
-}
-
-// xsiTypeIndex returns the index of the xsi:type attribute, or -1.
-func xsiTypeIndex(attrs []xmlstream.Attr) int {
-	for i := range attrs {
-		if xsiAttributeOf(attrs[i].Name) == xsiTypeAttribute {
-			return i
-		}
-	}
-	return -1
+	return xsi
 }
 
 // parseXSINil parses an xsi:nil attribute value after XML whitespace collapse.
 func parseXSINil(lexical string) (isNil, valid bool) {
-	parsed, err := value.ParseBooleanValue(lex.CollapseXMLWhitespace(lexical))
+	parsed, err := value.ParseBooleanValue(lex.TrimXMLWhitespace(lexical))
 	return parsed, err == nil
 }
 

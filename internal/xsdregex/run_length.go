@@ -157,46 +157,84 @@ func isASCII(r rune) bool {
 // match runs with budget already charged for the input bytes; it charges
 // the per-row work of the dynamic program on top of it.
 func (p *runLengthPattern) match(input []byte, budget *matchBudget, scratch *Scratch) (bool, error) {
-	if len(p.atoms) == 1 {
-		return p.matchSingleRun(input, budget)
+	if p.fixed || len(p.atoms) == 1 {
+		return p.matchKnownRuns(input, budget)
 	}
 	if len(input) <= runLengthStackRunes {
 		return p.matchShortInput(input, budget)
 	}
-	return p.matchDecodedRunes(scratch.runLength.decode(input), budget, &scratch.runLength)
+	runes := scratch.runLength.decode(input)
+	return p.matchRuns(runes, budget, scratch.runLength.rows(len(runes)))
 }
 
-// A single run must cover the whole input. Count and charge it before
-// testing membership so even an early mismatch pays for every character.
-func (p *runLengthPattern) matchSingleRun(input []byte, budget *matchBudget) (bool, error) {
+// A fixed run takes exactly its declared count. A lone variable run must
+// cover the whole input. Charge every atom before testing membership so
+// even an early mismatch pays for every character.
+func (p *runLengthPattern) matchKnownRuns(input []byte, budget *matchBudget) (bool, error) {
 	count := uint64(lex.RuneCount(input)) //nolint:gosec // The count is non-negative.
-	if err := budget.chargeAtom(count + 1); err != nil {
-		return false, err
+	for range p.atoms {
+		if err := budget.chargeAtom(count + 1); err != nil {
+			return false, err
+		}
 	}
-	atom := &p.atoms[0]
-	if count < atom.min || (!atom.unbounded && count > atom.max) {
-		return false, nil
+	if len(p.atoms) == 1 {
+		atom := &p.atoms[0]
+		if count < atom.min || !atom.unbounded && count > atom.max {
+			return false, nil
+		}
+		_, matched := p.consumeRun(0, input, count)
+		return matched, nil
 	}
-	return p.singleRunContainsAll(input), nil
+	return p.matchFixedRuns(input, count), nil
 }
 
-func (p *runLengthPattern) singleRunContainsAll(input []byte) bool {
-	set := p.atoms[0].set
-	for len(input) > 0 {
-		if input[0] < utf8.RuneSelf && p.ascii != nil {
-			if !p.ascii[0].has(rune(input[0])) {
-				return false
-			}
-			input = input[1:]
-			continue
-		}
-		r, size := utf8.DecodeRune(input)
-		if !set.contains(r) {
+func (p *runLengthPattern) matchFixedRuns(input []byte, remaining uint64) bool {
+	for i := range p.atoms {
+		n := p.atoms[i].min
+		if n > remaining {
 			return false
 		}
-		input = input[size:]
+		var matched bool
+		input, matched = p.consumeRun(i, input, n)
+		if !matched {
+			return false
+		}
+		remaining -= n
 	}
-	return true
+	return remaining == 0
+}
+
+func (p *runLengthPattern) consumeRun(index int, input []byte, count uint64) ([]byte, bool) {
+	set := p.atoms[index].set
+	var ascii *asciiSet
+	if p.ascii != nil {
+		ascii = &p.ascii[index]
+	}
+	offset := 0
+	for range count {
+		b := input[offset]
+		if b < utf8.RuneSelf {
+			if !containsASCII(set, ascii, rune(b)) {
+				return nil, false
+			}
+			offset++
+			continue
+		}
+		r, size := utf8.DecodeRune(input[offset:])
+		if !set.contains(r) {
+			return nil, false
+		}
+		offset += size
+	}
+	return input[offset:], true
+}
+
+func containsASCII(set rangeSet, ascii *asciiSet, r rune) bool {
+	if ascii != nil {
+		return ascii.has(r)
+	}
+	only := set.ranges[0]
+	return only.lo <= r && r <= only.hi
 }
 
 const (
@@ -207,18 +245,8 @@ const (
 func (p *runLengthPattern) matchShortInput(input []byte, budget *matchBudget) (bool, error) {
 	var runes [runLengthStackRunes]rune
 	decodedCount := decodeRunes(input, runes[:])
-	if p.fixed {
-		return p.matchFixed(runes[:decodedCount], budget)
-	}
 	var states [runLengthStackStates]bool
 	return p.matchRuns(runes[:decodedCount], budget, prepareRunLengthStates(decodedCount, states[:0]))
-}
-
-func (p *runLengthPattern) matchDecodedRunes(runes []rune, budget *matchBudget, scratch *runLengthScratch) (bool, error) {
-	if p.fixed {
-		return p.matchFixed(runes, budget)
-	}
-	return p.matchRuns(runes, budget, scratch.rows(len(runes)))
 }
 
 // decodeRunes fills dst, which must hold every rune of input.
@@ -289,17 +317,6 @@ func prepareRunLengthStates(runeCount int, states []bool) []bool {
 	return states[:size]
 }
 
-// matchFixed charges every atom as the run scan does, even when an
-// exact-count mismatch could finish without visiting every atom.
-func (p *runLengthPattern) matchFixed(runes []rune, budget *matchBudget) (bool, error) {
-	for range p.atoms {
-		if err := budget.chargeAtom(uint64(len(runes)) + 1); err != nil {
-			return false, err
-		}
-	}
-	return p.matchFixedRunes(runes), nil
-}
-
 func (p *runLengthPattern) matchRuns(runes []rune, budget *matchBudget, states []bool) (bool, error) {
 	rowSize := len(runes) + 1
 	prev, next := states[:rowSize], states[rowSize:]
@@ -312,36 +329,6 @@ func (p *runLengthPattern) matchRuns(runes []rune, budget *matchBudget, states [
 		}
 	}
 	return state.prev[len(runes)], nil
-}
-
-func (p *runLengthPattern) matchFixedRunes(runes []rune) bool {
-	offset := 0
-	for index, atom := range p.atoms {
-		if atom.min > uint64(len(runes)-offset) {
-			return false
-		}
-		end := offset + int(atom.min) //nolint:gosec // The comparison bounds min by the remaining int-sized slice.
-		if !p.allInSet(index, runes[offset:end]) {
-			return false
-		}
-		offset = end
-	}
-	return offset == len(runes)
-}
-
-func (p *runLengthPattern) allInSet(index int, runes []rune) bool {
-	set := p.atoms[index].set
-	if len(set.ranges) != 1 {
-		members := p.multiRange(index)
-		return members.containsAll(runes)
-	}
-	only := set.ranges[0]
-	for _, value := range runes {
-		if value < only.lo || value > only.hi {
-			return false
-		}
-	}
-	return true
 }
 
 // multiRange returns the set of atom index, which is not one range.
@@ -361,21 +348,6 @@ func (p *runLengthPattern) multiRange(index int) multiRangeSet {
 type multiRangeSet struct {
 	ranges rangeSet
 	ascii  asciiSet
-}
-
-func (s *multiRangeSet) containsAll(runes []rune) bool {
-	for _, r := range runes {
-		var member bool
-		if isASCII(r) {
-			member = s.ascii.has(r)
-		} else {
-			member = s.ranges.contains(r)
-		}
-		if !member {
-			return false
-		}
-	}
-	return true
 }
 
 type runLengthMatchState struct {

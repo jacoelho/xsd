@@ -137,59 +137,46 @@ func (p *parser) readPastSpace() (byte, bool, error) {
 // readAttributeValue appends the decoded value to dst, or only validates it
 // when dst is nil.
 func (p *parser) readAttributeValue(quote byte, dst *[]byte) error {
-	for done := false; !done; {
-		progressed, err := p.appendBufferedAttributeValue(quote, dst)
+	for {
+		chunk, err := p.br.buffered()
 		if err != nil {
+			return streamSyntaxError("unexpected EOF in attribute value", err)
+		}
+		n := attributeValueChunkLen(chunk, quote)
+		if err := p.appendTokenBytes(dst, chunk[:n]); err != nil {
 			return err
 		}
-		if progressed {
+		p.br.consumeBuffered(n)
+		switch {
+		case n == len(chunk):
 			continue
-		}
-		done, err = p.readAttributeValueByte(quote, dst)
-		if err != nil {
-			return err
+		case chunk[n] == quote:
+			p.br.consumeBuffered(1)
+			return nil
+		default:
+			if err := p.readAttributeValueByte(dst); err != nil {
+				return err
+			}
 		}
 	}
-	return nil
 }
 
-func (p *parser) appendBufferedAttributeValue(quote byte, dst *[]byte) (bool, error) {
-	chunk, err := p.br.buffered()
-	if IsEOF(err) {
-		return false, streamSyntaxError("unexpected EOF in attribute value", err)
-	}
-	if err != nil {
-		return false, err
-	}
-	n := attributeValueChunkLen(chunk, quote)
-	if n == 0 {
-		return false, nil
-	}
-	if err := p.appendTokenBytes(dst, chunk[:n]); err != nil {
-		return false, err
-	}
-	p.br.consumeBuffered(n)
-	return true, nil
-}
-
-func (p *parser) readAttributeValueByte(quote byte, dst *[]byte) (bool, error) {
+func (p *parser) readAttributeValueByte(dst *[]byte) error {
 	b, err := p.br.readByte()
 	if err != nil {
-		return false, streamSyntaxError("unexpected EOF in attribute value", err)
+		return err
 	}
 	switch b {
-	case quote:
-		return true, nil
 	case '<':
-		return false, fmt.Errorf("attribute value cannot contain <")
+		return fmt.Errorf("attribute value cannot contain <")
 	case '\r':
-		return false, p.appendNormalizedAttributeSpace(dst)
+		return p.appendNormalizedAttributeSpace(dst)
 	case '\n', '\t':
-		return false, p.appendTokenByte(dst, ' ')
+		return p.appendTokenByte(dst, ' ')
 	case '&':
-		return false, p.readEntity(dst)
+		return p.readEntity(dst)
 	default:
-		return false, p.appendXMLRune(dst, b)
+		return p.appendXMLRune(dst, b)
 	}
 }
 
@@ -216,7 +203,7 @@ func IsLexicalXMLSpaceName(name xml.Name) bool {
 	return name.Space == vocab.XMLPrefix && name.Local == vocab.XMLAttrSpace
 }
 
-func (p *parser) readEndElement() (endElement, error) {
+func (p *parser) readEndElement(expected *lexicalName) (endElement, error) {
 	b, err := p.br.readByte()
 	if err != nil {
 		return endElement{}, streamSyntaxError("unexpected EOF after </", err)
@@ -224,7 +211,7 @@ func (p *parser) readEndElement() (endElement, error) {
 	if lex.IsXMLWhitespaceByte(b) {
 		return endElement{}, fmt.Errorf("unexpected whitespace after </")
 	}
-	name, ok, err := p.readExpectedEndName(b)
+	name, ok, err := p.readExpectedEndName(b, expected)
 	if !ok {
 		name, err = p.readName(b)
 	}
@@ -241,14 +228,13 @@ func (p *parser) readEndElement() (endElement, error) {
 	return endElement{name: name}, nil
 }
 
-// readExpectedEndName admits an end-tag name that spells expectedEnd and ends
+// readExpectedEndName admits an end-tag name that spells expected and ends
 // inside the read window, returning the expected strings without interning.
 // It charges token bytes in readWindowName's order, so limits keep their
 // precedence. ok is false, with nothing charged or consumed, whenever the name
 // differs or may continue past the window; readName then decides.
-func (p *parser) readExpectedEndName(first byte) (name xml.Name, ok bool, err error) {
-	expected := p.expectedEnd
-	if expected.local == "" {
+func (p *parser) readExpectedEndName(first byte, expected *lexicalName) (name xml.Name, ok bool, err error) {
+	if expected == nil {
 		return xml.Name{}, false, nil
 	}
 	b := &p.br
@@ -258,21 +244,16 @@ func (p *parser) readExpectedEndName(first byte) (name xml.Name, ok bool, err er
 	if !matched || off == 0 || b.buf[off-1] != first {
 		return xml.Name{}, false, nil
 	}
-	if err = p.chargeTokenBytes(1); err != nil {
+	if err = p.chargeTokenBytes(1 + n); err != nil {
 		return xml.Name{}, true, err
 	}
-	if n > 0 {
-		if err = p.chargeTokenBytes(n); err != nil {
-			return xml.Name{}, true, err
-		}
-		b.consumeBuffered(n)
-	}
+	b.consumeBuffered(n)
 	return xml.Name{Space: expected.prefix, Local: expected.local}, true, nil
 }
 
 // expectedNameLen reports whether first followed by window spells expected
 // and is then terminated inside window, and returns the bytes after first.
-func expectedNameLen(first byte, window []byte, expected lexicalName) (int, bool) {
+func expectedNameLen(first byte, window []byte, expected *lexicalName) (int, bool) {
 	head, tail := expected.local, ""
 	if expected.prefix != "" {
 		head, tail = expected.prefix, expected.local

@@ -33,6 +33,7 @@ var runLengthShapes = []struct {
 	{`%s+` + runLengthFollower + `*`, false},
 	{runLengthFollower + `*%s+`, false},
 	{`%s{2}`, true},
+	{`%s{127}` + runLengthFollower, true},
 }
 
 var runLengthProbes = []rune{'\t', '\n', ' ', ',', '0', '<', '=', '>', '?', '@', 'A', 'Z', 'a', '~', '\u007f', '\u0080', 'ÿ', 'Ā', 'é', '数', '\U00010000'}

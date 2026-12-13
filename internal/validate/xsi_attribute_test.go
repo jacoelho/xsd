@@ -28,6 +28,7 @@ func TestParseXSINil(t *testing.T) {
 		{" true ", true, true},
 		{"\ttrue\n", true, true},
 		{"yes", false, false},
+		{"tr\tue", false, false},
 		{"TRUE", false, false},
 		{"", false, false},
 	}
@@ -39,20 +40,18 @@ func TestParseXSINil(t *testing.T) {
 	}
 }
 
-func TestXSIStartAttributeFlagsType(t *testing.T) {
-	t.Parallel()
-
-	if xsiStartAttributeFlagsFor(nil).xsiType {
-		t.Fatal("xsiStartAttributeFlagsFor(nil).Type = true, want false")
+func TestXSIStartIndexesUseExpandedNames(t *testing.T) {
+	attrs := []xmlstream.Attr{
+		{Name: xml.Name{Local: "nil"}},
+		{Name: xml.Name{Space: "urn:other", Local: "type"}},
+		{Name: xml.Name{Space: vocab.XSINamespaceURI, Local: "type"}},
+		{Name: xml.Name{Space: vocab.XSINamespaceURI, Local: "nil"}},
 	}
-	if xsiStartAttributeFlagsFor(startAttrs(startAttr("urn:xsi-like", vocab.XSIAttrType))).xsiType {
-		t.Fatal("xsiStartAttributeFlagsFor(other namespace).Type = true, want false")
+	if got := indexXSIStart(attrs[:2]); got.typ >= 0 || got.nilAttr >= 0 {
+		t.Fatalf("unqualified nil or foreign type treated as XSI: %+v", got)
 	}
-	if xsiStartAttributeFlagsFor(startAttrs(xsiAttr(vocab.XSIAttrNil))).xsiType {
-		t.Fatal("xsiStartAttributeFlagsFor(xsi:nil).Type = true, want false")
-	}
-	if !xsiStartAttributeFlagsFor(startAttrs(startAttr("", "id"), xsiAttr(vocab.XSIAttrType))).xsiType {
-		t.Fatal("xsiStartAttributeFlagsFor(xsi:type).Type = false, want true")
+	if got := indexXSIStart(attrs); got.typ != 2 || got.nilAttr != 3 {
+		t.Fatalf("XSI attributes at %+v, want type at 2 and nil at 3", got)
 	}
 }
 
@@ -118,18 +117,6 @@ func TestSessionStartOwnsXSITypeAndNilPolicy(t *testing.T) {
 	expectXSDCode(t, err, xsderrors.CodeValidationType)
 	err = s.Validate(strings.NewReader(`<t:typeBlocked ` + namespaces + ` xsi:type="t:TypeBlockedDerived"/>`))
 	expectXSDCode(t, err, xsderrors.CodeValidationType)
-}
-
-func xsiAttr(local string) xmlstream.Attr {
-	return startAttr(vocab.XSINamespaceURI, local)
-}
-
-func startAttr(ns, local string) xmlstream.Attr {
-	return xmlstream.Attr{Name: xml.Name{Space: ns, Local: local}}
-}
-
-func startAttrs(attrs ...xmlstream.Attr) []xmlstream.Attr {
-	return attrs
 }
 
 // Structures 3.3.4 Element Locally Valid (Element) 4.3 and Type Derivation OK

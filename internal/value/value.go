@@ -77,7 +77,8 @@ func (v Value) HasIdentity() bool { return v.facts.has(valueHasIdentity) }
 func (v Value) IdentityTextBytes() int { return v.facts.identityTextBytes() }
 
 // IdentityKey serializes the value-space identity projection when requested.
-// The key holds each distinct namespace name of the value once.
+// The key holds each distinct namespace name of the value once. The empty
+// string has an empty key. Use HasIdentity to test for a requested key.
 func (v Value) IdentityKey() string {
 	if !v.HasIdentity() {
 		return ""
@@ -86,7 +87,7 @@ func (v Value) IdentityKey() string {
 		return v.namedIdentityKey()
 	}
 	if v.facts.has(valueList) {
-		return framedListIdentityKey(v.identity)
+		return listIdentityTag + v.identity
 	}
 	return primitiveIdentityKey(v.facts.identityKind(), v.identity)
 }

@@ -144,7 +144,7 @@ var borrowedBuiltins = []borrowedBuiltin{
 	{name: "NMTOKENS", grid: "string", list: true, facets: []borrowedFacet{
 		restrictMinLength(2), restrictMaxLength(1, copyListLength),
 	}},
-	{name: "language", grid: "string", copy: copyNoScanner, facets: []borrowedFacet{
+	{name: "language", grid: "string", facets: []borrowedFacet{
 		restrictMaxLength(1, ""), restrictPattern("[a-z]*"), restrictEnumeration("", "a", "ab"),
 	}},
 	{name: "boolean", grid: "boolean", facets: []borrowedFacet{restrictPattern("true|false")}},
@@ -177,7 +177,7 @@ var borrowedBuiltins = []borrowedBuiltin{
 		restrictMaxLength(1, copyOctetLength), restrictPattern("[0-9a-f]*"), restrictEnumeration(copyValueSpace, "0a"),
 	}},
 	{name: "base64Binary", grid: "base64Binary", facets: []borrowedFacet{
-		restrictMaxLength(1, copyOctetLength), restrictPattern("[A-Z=]*"), restrictEnumeration(copyValueSpace, "AQ=="),
+		restrictMaxLength(1, copyOctetLength), restrictPattern("[A-Z=]*"), restrictPattern("[A-Z= ]+"), restrictEnumeration(copyValueSpace, "AQ=="),
 	}},
 	{name: "anyURI", grid: "anyURI", facets: []borrowedFacet{
 		restrictMinLength(1), restrictMaxLength(2, ""), restrictPattern("[a-z]*"), restrictEnumeration("", "a"),
@@ -211,6 +211,13 @@ func (s borrowedShape) copyReason() string {
 	return reason
 }
 
+func (s borrowedShape) readsNormalizedText() bool {
+	if s.builtin.name == "base64Binary" {
+		return slices.ContainsFunc(s.facets, func(f borrowedFacet) bool { return f.slot == "pattern" })
+	}
+	return !s.builtin.list
+}
+
 // shapes returns the builtin unrestricted, restricted by each facet, and
 // restricted by each pair of facets in different slots.
 func (b borrowedBuiltin) shapes() []borrowedShape {
@@ -237,6 +244,11 @@ func borrowedForms(t *testing.T, grid string) []string {
 	forms := slices.Clone(base)
 	for _, form := range base {
 		forms = append(forms, "\n  "+form+"\t")
+		for i := range form {
+			if i != 0 {
+				forms = append(forms, form[:i]+" \t\n"+form[i:])
+			}
+		}
 	}
 	forms = append(forms, "x y", "1 2", "1\t2", "--", "1.2.3", "+", "a:b", "1a", "%zz")
 	slices.Sort(forms)
@@ -402,7 +414,7 @@ func TestBorrowedEntryAgreesWithStringEntry(t *testing.T) {
 					}
 					accepted = append(accepted, form)
 					reason := shape.copyReason()
-					if !builtin.list {
+					if shape.readsNormalizedText() {
 						reason = cmp.Or(reason, whitespaceCopyReason(probe.whitespace, form))
 					}
 					probe.copies(form, reason)

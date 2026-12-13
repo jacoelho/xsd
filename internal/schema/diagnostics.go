@@ -167,12 +167,13 @@ type contentExpectationRanking struct {
 // insert keeps item unless an alternative that renders the same is kept or
 // the ranking is full of alternatives that precede it. The ranking therefore
 // does not depend on traversal order once every alternative is inspected.
-func (r *contentExpectationRanking) insert(names nameReadView, item ContentExpectation) {
+// It reports whether item sorts strictly after a full ranking.
+func (r *contentExpectationRanking) insert(names nameReadView, item ContentExpectation) (afterFull bool) {
 	at := r.count
 	for ; at > 0; at-- {
 		order := compareContentExpectation(names, item, r.values[at-1])
 		if order == 0 {
-			return
+			return false
 		}
 		if order > 0 {
 			break
@@ -181,19 +182,14 @@ func (r *contentExpectationRanking) insert(names nameReadView, item ContentExpec
 	if r.count == len(r.values) {
 		r.dropped = true
 		if at == r.count {
-			return
+			return true
 		}
 		r.count--
 	}
 	copy(r.values[at+1:r.count+1], r.values[at:r.count])
 	r.values[at] = item
 	r.count++
-}
-
-// sortsAfterFull reports whether the ranking is full and item sorts after
-// every alternative it keeps, so insert would drop it.
-func (r *contentExpectationRanking) sortsAfterFull(names nameReadView, item ContentExpectation) bool {
-	return r.count == len(r.values) && compareContentExpectation(names, item, r.values[r.count-1]) > 0
+	return false
 }
 
 // result applies the display rule of ContentExpectations to the rankings.
@@ -401,12 +397,7 @@ func (p *contentExpectationProjection) substitutionMembers(id ElementID) error {
 			return false
 		}
 		item := ContentExpectation{Name: name, namespace: entry.name.namespace}
-		if p.elements.sortsAfterFull(p.schema.program.Names, item) {
-			p.elements.dropped = true
-			return false
-		}
-		p.add(item)
-		return true
+		return !p.elements.insert(p.schema.program.Names, item)
 	})
 	return err
 }

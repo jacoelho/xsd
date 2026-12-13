@@ -12,6 +12,10 @@ func (p *Program) evalList(id TypeID, t *typeDef, normalized string, options eva
 	if err != nil {
 		return parsedValue{}, err
 	}
+	itemType := p.recordedTypeDef(t.listItem)
+	if key == nil && options.needs == 0 && itemType.inputs.UnconstrainedString {
+		return plainStringList(id, normalized, options.work)
+	}
 	// The record is about 800 bytes, so a constructor returning it would clear
 	// and copy that much for every list.
 	builder := listValueBuilder{
@@ -20,8 +24,8 @@ func (p *Program) evalList(id TypeID, t *typeDef, normalized string, options eva
 		enumerated: p.namespaces,
 		admitting:  options.admitting,
 	}
-	if item := p.recordedTypeDef(t.listItem); item.variety == Atomic {
-		builder.canonicalProjection = item.carriers
+	if itemType.variety == Atomic {
+		builder.canonicalProjection = itemType.carriers
 	} else {
 		builder.collectItemIDs = t.carriers != 0
 	}
@@ -31,22 +35,28 @@ func (p *Program) evalList(id TypeID, t *typeDef, normalized string, options eva
 	options.enforceFacets = true
 	// eval overwrites item whole, so one record serves every field.
 	var item parsedValue
-	for start := 0; ; {
-		field, next, ok := lex.NextXMLField(normalized, start)
-		if !ok {
-			break
-		}
+	for field := range lex.XMLFieldsSeq(normalized) {
 		if builder.value.count == ^uint32(0) {
 			return parsedValue{}, ErrLimit
 		}
 		builder.value.count++
-		if _, err := p.eval(t.listItem, field, options, &item); err != nil {
+		if _, err := p.eval(t.listItem, itemType, field, options, &item); err != nil {
 			return parsedValue{}, err
 		}
 		builder.append(&item)
-		start = next
 	}
 	return builder.finish(), nil
+}
+
+// A nonempty collapsed list has one space between items. When no item
+// can fail or contribute a projection, their byte lengths plus one per
+// item cost exactly the normalized length plus one.
+func plainStringList(id TypeID, normalized string, work *evaluationBudget) (parsedValue, error) {
+	count, err := nonemptyListLength(normalized)
+	if err != nil {
+		return parsedValue{}, err
+	}
+	return parsedValue{typeID: id, isList: true, count: count}, work.charge(lexicalLength(len(normalized)))
 }
 
 // listValueBuilder accumulates one list value. enumerated is the program's
@@ -89,14 +99,18 @@ func startListKey(t *typeDef, normalized string, options evalOptions) ([]byte, e
 	if !options.keyEveryList && itemLimit == 0 {
 		return nil, nil
 	}
-	count := uint64(lex.XMLFieldCount(normalized)) //nolint:gosec // A field count is non-negative.
-	if count > uint64(^uint32(0)) {
-		return nil, ErrLimit
+	count, err := nonemptyListLength(normalized)
+	if err != nil {
+		return nil, err
 	}
-	if !options.keyEveryList && count > uint64(itemLimit) {
+	if !options.keyEveryList && count > itemLimit {
 		return nil, nil
 	}
-	return append(make([]byte, 0, listKeyCapacity(len(normalized), count)), enumerationListKeyTag), nil
+	return append(make([]byte, 0, listKeyCapacity(len(normalized), uint64(count))), enumerationListKeyTag), nil
+}
+
+func nonemptyListLength(normalized string) (uint32, error) {
+	return checkedUint32(1+strings.Count(normalized, " "), ErrLimit)
 }
 
 // listKeyCapacity returns the capacity a list key starts with, for a list of

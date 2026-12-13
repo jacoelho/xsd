@@ -48,7 +48,11 @@ func (m *measurer) measureCase(ctx context.Context, t turn, c *corpus.Case) (run
 		if err != nil {
 			return runResult{}, err
 		}
-		res.add(run)
+		if err := mergeVersions(res.versions, run.versions); err != nil {
+			return runResult{}, fmt.Errorf("phase %s: %w", p.name, err)
+		}
+		res.rows = append(res.rows, run.rows...)
+		res.errored = res.errored || run.errored
 		if p.instance == "" {
 			providers = corpus.InstanceProviders(run.rows)
 		}

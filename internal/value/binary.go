@@ -59,18 +59,16 @@ func parseBinaryValue(kind primitiveKind, normalized string, needs primitiveValu
 	return lexicalValue{}, ErrMetadata
 }
 
-// validateHexBinaryLexical validates raw as an XML Schema hexBinary lexical
-// value.
-func validateHexBinaryLexical[T byteText](raw T) error {
+func hexBinaryLength[T byteText](raw T) (uint32, error) {
 	if len(raw)%2 != 0 {
-		return errInvalidHexBinary
+		return 0, errInvalidHexBinary
 	}
 	for i := range len(raw) {
 		if !isHexDigit(raw[i]) {
-			return errInvalidHexBinary
+			return 0, errInvalidHexBinary
 		}
 	}
-	return nil
+	return checkedUint32(len(raw)/2, errHexBinaryLengthLimit)
 }
 
 func parseHexBinaryValue(normalized string, needs primitiveValueNeed) (lexicalValue, error) {
@@ -85,26 +83,8 @@ func parseHexBinaryValue(normalized string, needs primitiveValueNeed) (lexicalVa
 	return lexicalValue{canonical: canonical, length: length}, nil
 }
 
-func hexBinaryLength(normalized string) (uint32, error) {
-	if err := validateHexBinaryLexical(normalized); err != nil {
-		return 0, err
-	}
-	return checkedUint32(len(normalized)/2, errHexBinaryLengthLimit)
-}
-
-// validateBase64BinaryLexical validates raw as an XML Schema base64Binary
-// lexical value.
-func validateBase64BinaryLexical[T byteText](raw T) error {
-	_, err := scanBase64BinaryLexical(raw)
-	return err
-}
-
 func parseBase64BinaryValue(normalized string, needs primitiveValueNeed) (lexicalValue, error) {
-	scan, err := scanBase64BinaryLexical(normalized)
-	if err != nil {
-		return lexicalValue{}, err
-	}
-	length, err := checkedUint32(scan.cleanLen/4*3-scan.pads, errBase64BinaryLengthLimit)
+	length, err := base64BinaryLength(normalized)
 	if err != nil {
 		return lexicalValue{}, err
 	}
@@ -118,14 +98,9 @@ func parseBase64BinaryValue(normalized string, needs primitiveValueNeed) (lexica
 	return lexicalValue{canonical: normalized, length: length}, nil
 }
 
-type base64BinaryScan struct {
-	cleanLen int
-	pads     int
-}
-
 //nolint:gocognit // One scan owns alphabet admission, padding order, and final pad bits.
-func scanBase64BinaryLexical[T byteText](raw T) (base64BinaryScan, error) {
-	var scan base64BinaryScan
+func base64BinaryLength[T byteText](raw T) (uint32, error) {
+	var cleanLen, pads int
 	var lastValue byte
 	for i := range len(raw) {
 		b := raw[i]
@@ -133,27 +108,27 @@ func scanBase64BinaryLexical[T byteText](raw T) (base64BinaryScan, error) {
 			continue
 		}
 		if b == '=' {
-			scan.pads++
-			scan.cleanLen++
+			pads++
+			cleanLen++
 			continue
 		}
-		if scan.pads > 0 {
-			return base64BinaryScan{}, errInvalidBase64Binary
+		if pads > 0 {
+			return 0, errInvalidBase64Binary
 		}
 		v, ok := base64Value(b)
 		if !ok {
-			return base64BinaryScan{}, errInvalidBase64Binary
+			return 0, errInvalidBase64Binary
 		}
-		scan.cleanLen++
+		cleanLen++
 		lastValue = v
 	}
-	if scan.cleanLen%4 != 0 || scan.pads > 2 {
-		return base64BinaryScan{}, errInvalidBase64Binary
+	if cleanLen%4 != 0 || pads > 2 {
+		return 0, errInvalidBase64Binary
 	}
-	if scan.pads == 1 && lastValue&0x03 != 0 || scan.pads == 2 && lastValue&0x0f != 0 {
-		return base64BinaryScan{}, errInvalidBase64Binary
+	if pads == 1 && lastValue&0x03 != 0 || pads == 2 && lastValue&0x0f != 0 {
+		return 0, errInvalidBase64Binary
 	}
-	return scan, nil
+	return checkedUint32(cleanLen/4*3-pads, errBase64BinaryLengthLimit)
 }
 
 func isHexDigit(b byte) bool {

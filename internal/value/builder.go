@@ -350,13 +350,16 @@ func (b *Builder) constructionLimits() EvaluationLimits {
 	return EvaluationLimits{Work: b.maxConstructionWork, PatternWork: b.maxPatternWork, PatternTotal: &b.patternTotal}
 }
 
-// literalBudget returns the budget of one literal evaluation on an unsealed
-// builder.
-func (b *Builder) literalBudget() (evaluationBudget, error) {
+func (b *Builder) beginLiteral(base TypeID) (*typeDef, evaluationBudget, error) {
 	if !b.mutable() {
-		return evaluationBudget{}, ErrMetadata
+		return nil, evaluationBudget{}, ErrMetadata
 	}
-	return newEvaluationBudget(b.constructionLimits())
+	t, ok := b.program.typeDef(base)
+	if !ok {
+		return nil, evaluationBudget{}, ErrMetadata
+	}
+	budget, err := newEvaluationBudget(b.constructionLimits())
+	return t, budget, err
 }
 
 func (b *Builder) reservedTypeIndex(id TypeID) (int, error) {

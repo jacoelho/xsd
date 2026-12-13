@@ -27,6 +27,9 @@ type node struct {
 	max       uint64
 	kind      nodeKind
 	unbounded bool
+	// measureLength records the two facts repeat planning needs from a subtree.
+	variableLength bool
+	nullable       bool
 }
 
 const maxRepeat = math.MaxUint64

@@ -20,7 +20,7 @@ func (p *parserTestHarness) reset(input io.Reader, config Config) error {
 
 func (p *parserTestHarness) next() (Token, error) {
 	var token Token
-	err := p.reader.parser.next(&token)
+	err := p.reader.parser.next(&token, regionElement, nil)
 	return token, err
 }
 

@@ -1,42 +1,23 @@
 package lex
 
-import (
-	"strings"
-)
-
 // IsLanguage reports whether s matches the lexical space of xs:language.
-func IsLanguage(s string) bool {
-	kind := primaryLanguageSubtag
-	for part := range strings.SplitSeq(s, "-") {
-		if !kind.valid(part) {
+func IsLanguage[T ~string | ~[]byte](s T) bool {
+	start := 0
+	for i := range len(s) {
+		c := s[i]
+		switch {
+		case c == '-' && start == i:
 			return false
-		}
-		kind = subsequentLanguageSubtag
-	}
-	return true
-}
-
-type languageSubtagKind uint8
-
-const (
-	primaryLanguageSubtag languageSubtagKind = iota
-	subsequentLanguageSubtag
-)
-
-func (k languageSubtagKind) valid(part string) bool {
-	if part == "" || len(part) > 8 {
-		return false
-	}
-	for i := range len(part) {
-		if !k.accepts(part[i]) {
+		case c == '-':
+			start = i + 1
+		case i-start >= 8:
+			return false
+		case isASCIILetter(c), start != 0 && isASCIIDigit(c):
+		default:
 			return false
 		}
 	}
-	return true
-}
-
-func (k languageSubtagKind) accepts(c byte) bool {
-	return isASCIILetter(c) || k == subsequentLanguageSubtag && isASCIIDigit(c)
+	return start < len(s)
 }
 
 func isASCIILetter(c byte) bool {

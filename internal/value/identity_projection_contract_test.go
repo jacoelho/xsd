@@ -190,8 +190,8 @@ func TestIdentityPayloadsSurviveLaterEvaluation(t *testing.T) {
 		typ                     value.TypeID
 		retained                value.Value
 	}{
-		{"primitive", "first", "\x00\x1efirst", item, primitive},
-		{"list", "first last", value.ListIdentityKey([]string{value.PrimitiveIdentityKey(value.PrimitiveString, "first"), value.PrimitiveIdentityKey(value.PrimitiveString, "last")}), list, aggregate},
+		{"primitive", "first", "first", item, primitive},
+		{"list", "first last", value.ListIdentityKey([]string{"first", "last"}), list, aggregate},
 	} {
 		fresh, err := program.Validate(test.typ, test.lexical, value.Resolver{}, value.NeedIdentity, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: value.PatternTotalForTest()}, &scratch)
 		if err != nil {
@@ -346,7 +346,7 @@ func TestCanonicalProjectionClearsRejectedUnionMember(t *testing.T) {
 			if got.Type() != union {
 				t.Fatalf("type=%d; want union=%d", got.Type(), union)
 			}
-			assertRequestedCanonicalProjection(t, got, needs, "1", "\x00\x1e1")
+			assertRequestedCanonicalProjection(t, got, needs, "1", "1")
 		}
 	}
 }
@@ -486,6 +486,9 @@ func TestListIdentityKeysAgreeWithEquality(t *testing.T) {
 		"string a":           validate(stringType, "a"),
 		"string list a":      validate(stringList, "a"),
 		"string 1":           validate(stringType, "1"),
+		"string 1.0":         validate(stringType, "1.0"),
+		"decimal 1.0":        validate(value.BuiltinDecimal, "1.0"),
+		"string list 1.0":    validate(stringList, "1.0"),
 		"decimal list 1":     validate(decimalList, "1"),
 		"decimal list 1.0":   validate(decimalList, "1.0"),
 	}

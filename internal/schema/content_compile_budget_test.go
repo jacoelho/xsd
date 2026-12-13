@@ -28,7 +28,7 @@ func TestCompileRootContentModelChargesItsRecordRowsEdgesAndTerms(t *testing.T) 
 				retained := newWorkBudget(dependencyWorkBudget, limit)
 				analysis := newContentModelAnalysis(rt.build(), work.spend)
 				cc := newContentModelCompiler(rt.build(), 32, &work, &retained, analysis)
-				_, err := cc.compileReachedModel(0)
+				_, err := cc.compileReachedModel(0, namedComplexTypeLabel(QName{}))
 				if err == nil {
 					return true
 				}
@@ -66,7 +66,7 @@ func TestCompileRootContentModelChargesOnlyAutomatonTablesWhenDirectCompilationD
 				retained := newWorkBudget(dependencyWorkBudget, limit)
 				analysis := newContentModelAnalysis(rt.build(), work.spend)
 				cc := newContentModelCompiler(rt.build(), 32, &work, &retained, analysis)
-				return cc.compileReachedModel(0)
+				return cc.compileReachedModel(0, namedComplexTypeLabel(QName{}))
 			}
 			compiled, err := compile(1_000_000)
 			if err != nil {

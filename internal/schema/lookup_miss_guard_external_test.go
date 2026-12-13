@@ -19,8 +19,6 @@ var toleratedMisses = map[string]string{
 	"schema.componentReach.markSimpleType":           "reachability tracks only user-defined simple types; a builtin or an empty slot (NoSimpleType, as the text type of a complex type without simple content) has no user index",
 	"schema.checkValueConstraintAttributes":          "default is optional on xs:element and xs:attribute, and without it src-element.1 and src-attribute.1 and 2 do not apply",
 	"schema.checkAttributeDeclarationName":           "an attribute reference has no name attribute, and xmlns Not Allowed constrains only a declared name",
-	"schema.schemaReferenceOf":                       "schemaReferenceOf sees every child of xs:schema, and only xs:include and xs:import are schema references",
-	"schema.loadedSchemaGraph.validateViewReference": "a source the resolver names but whose open reports not found loads no document, and the reference stays unresolved without invalidating the schema (src-include, src-import)",
 }
 
 // TestLookupMissesThatReturnSuccessAreListed rejects, in the non-test files of

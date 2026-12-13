@@ -14,7 +14,11 @@ func (p *Program) Validate(id TypeID, lexical string, resolver Resolver, needs N
 	if err != nil {
 		return Value{}, err
 	}
-	return p.validateValueWithBudget(id, lexical, &evaluationRequest{
+	t, ok := p.typeDef(id)
+	if !ok {
+		return Value{}, ErrMetadata
+	}
+	return p.validateValueWithBudget(id, t, lexical, &evaluationRequest{
 		resolver: resolver, needs: needs, scratch: scratch, budget: &budget,
 	})
 }
@@ -29,11 +33,7 @@ type evaluationRequest struct {
 
 // validateValueWithBudget names its result so that projectValue builds it
 // where it is returned from.
-func (p *Program) validateValueWithBudget(id TypeID, lexical string, request *evaluationRequest) (out Value, _ error) {
-	t, ok := p.typeDef(id)
-	if !ok {
-		return Value{}, ErrMetadata
-	}
+func (p *Program) validateValueWithBudget(id TypeID, t *typeDef, lexical string, request *evaluationRequest) (out Value, _ error) {
 	if t.inputs.UnconstrainedString {
 		return validatePlainString(id, lexical, request)
 	}
@@ -41,7 +41,7 @@ func (p *Program) validateValueWithBudget(id TypeID, lexical string, request *ev
 		return p.validateUnprojectedName(id, t, lexical, request)
 	}
 	var v parsedValue
-	_, err := p.eval(id, lexical, evalOptions{
+	_, err := p.eval(id, t, lexical, evalOptions{
 		resolver:      request.resolver,
 		needs:         request.needs,
 		enforceFacets: true,
@@ -49,7 +49,7 @@ func (p *Program) validateValueWithBudget(id TypeID, lexical string, request *ev
 		work:          request.budget,
 	}, &v)
 	if err != nil {
-		return Value{}, describeValueFailure(p, id, lexical, &v, err)
+		return Value{}, describeTypeValueFailure(p, id, t, lexical, &v, err)
 	}
 	projectValue(&out, &v, request.needs)
 	// A carrier-free type has no document-identity projection; skipping it
@@ -103,14 +103,14 @@ func canValidateUnprojectedName(t *typeDef, needs Needs) bool {
 
 func (p *Program) validateUnprojectedName(id TypeID, t *typeDef, lexical string, request *evaluationRequest) (Value, error) {
 	if err := request.budget.charge(lexicalLength(len(lexical))); err != nil {
-		return Value{}, describeValueFailure(p, id, lexical, nil, err)
+		return Value{}, describeTypeValueFailure(p, id, t, lexical, nil, err)
 	}
 	var (
 		name        atomName
 		namespaceID uint32
 	)
 	if err := parseNameAtomic(&name, &namespaceID, t.primitive, normalize(lexical, t.whitespace), request.resolver); err != nil {
-		return Value{}, describeValueFailure(p, id, lexical, nil, err)
+		return Value{}, describeTypeValueFailure(p, id, t, lexical, nil, err)
 	}
 	return Value{typeID: id, facts: valueFacts(valueQualifiedNames)}, nil
 }
@@ -196,11 +196,7 @@ type evalOptions struct {
 	admitting bool
 }
 
-func (p *Program) eval(id TypeID, lexical string, options evalOptions, out *parsedValue) (string, error) {
-	t, ok := p.typeDef(id)
-	if !ok {
-		return "", ErrMetadata
-	}
+func (p *Program) eval(id TypeID, t *typeDef, lexical string, options evalOptions, out *parsedValue) (string, error) {
 	if err := options.work.charge(lexicalLength(len(lexical))); err != nil {
 		return "", err
 	}

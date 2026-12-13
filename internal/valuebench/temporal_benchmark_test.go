@@ -1,6 +1,7 @@
 package valuebench
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/value"
@@ -70,4 +71,9 @@ func temporalBenchmarkProgram(b *testing.B) *value.Program {
 
 func temporalBenchmarkLimits() value.EvaluationLimits {
 	return value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}
+}
+
+func BenchmarkExtendedLeapYear(b *testing.B) {
+	program := temporalBenchmarkProgram(b)
+	benchmarkProgramValidate(b, program, value.BuiltinDate, strings.Repeat("7", 1024)+"2000-02-29", 0)
 }

@@ -21,9 +21,6 @@ var errContentModelStateLimit = xsderrors.New(xsderrors.CodeSchemaLimit, "conten
 // compileContentModels compiles on its own keeps no table but is charged for
 // its rows and edges all the same: its Unique Particle Attribution check and
 // determinization read them while it compiles, so this over-count is intended.
-// typeLabel names the complex type a Unique Particle Attribution violation is
-// reported against; one compiler serves the models of a compilation in turn,
-// and its caller sets typeLabel for each.
 type contentModelCompiler struct {
 	rt                    *schemaBuild
 	work                  *workBudget
@@ -55,7 +52,8 @@ func newContentModelCompiler(
 // direct table, or a finite automaton it constructs and determinizes,
 // charging every traversal, configuration and transition to the compiler's
 // budget.
-func (c *contentModelCompiler) compileReachedModel(id contentModelID) (compiledModel, error) {
+func (c *contentModelCompiler) compileReachedModel(id contentModelID, typ complexTypeLabel) (compiledModel, error) {
+	c.typeLabel = typ
 	if err := c.work.spend(1); err != nil {
 		return compiledModel{}, err
 	}
@@ -91,8 +89,7 @@ func newContentModelUPACheck(
 
 // checkModel checks the model id, naming typ in a violation.
 func (u *contentModelUPACheck) checkModel(id contentModelID, typ complexTypeLabel) error {
-	u.compiler.typeLabel = typ
-	return u.compiler.checkContentModelUPA(id, u.seen, uint64(id)+1)
+	return u.compiler.checkContentModelUPA(id, typ, u.seen)
 }
 
 // checkContentModelUPA checks the Unique Particle Attribution of the model id
@@ -105,7 +102,8 @@ func (u *contentModelUPACheck) checkModel(id contentModelID, typ complexTypeLabe
 // transition during determinization (checkSharedTermUPA) of an automaton. Those row checks run
 // on every other compiled model too. Every check compares positions, not
 // terms (I-028 of docs/spec/INTERPRETATIONS.md).
-func (c *contentModelCompiler) checkContentModelUPA(id contentModelID, seen []uint64, tag uint64) error {
+func (c *contentModelCompiler) checkContentModelUPA(id contentModelID, typ complexTypeLabel, seen []uint64) error {
+	c.typeLabel = typ
 	if err := c.work.spend(1); err != nil {
 		return err
 	}
@@ -113,7 +111,7 @@ func (c *contentModelCompiler) checkContentModelUPA(id contentModelID, seen []ui
 	if !ok {
 		return xsderrors.InternalInvariant("UPA check references missing content model", nil)
 	}
-	needsSplit, err := c.modelNeedsRuntimeSplitSeen(id, occurrence{Min: 1, Max: 1}, seen, tag)
+	needsSplit, err := c.modelNeedsRuntimeSplitSeen(id, occurrence{Min: 1, Max: 1}, seen, uint64(id)+1)
 	if err != nil || needsSplit {
 		return err
 	}

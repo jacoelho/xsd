@@ -11,25 +11,6 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-// describeValueFailure runs only after a complete value has failed. A rejected
-// union member can still lead to successful validation, so a speculative check
-// returns a constant or package-level error: it formats no diagnostic context
-// and allocates nothing.
-// It receives no resolver or work budget, so enrichment cannot replay
-// QName/NOTATION resolution or reset evaluation work. A union's own facet
-// failure is described only when a member was selected; a failed list item is
-// described through the list and its item type, never through a discarded
-// partial item. Enumeration failures list the literals of the type's
-// enumeration, and pattern failures describe every group rather than
-// rematching to guess which one failed.
-func describeValueFailure[T byteText](program *Program, id TypeID, lexical T, parsed *parsedValue, cause error) error {
-	t, ok := program.typeDef(id)
-	if !ok {
-		return cause
-	}
-	return describeTypeValueFailure(program, id, t, lexical, parsed, cause)
-}
-
 type valueDiagnosticError struct {
 	cause   error
 	message string
@@ -51,7 +32,9 @@ func enumerationDiagnostic[T byteText](lexical T, group *enumerationGroup) strin
 // describeTypeValueFailure describes a failure of lexical as a value of id
 // whose facets were those of t. A type SealKeeping did not keep fails with
 // ErrMetadata whatever evaluation reached before its type lookup, such as the
-// work charge.
+// work charge. Only a complete failure reaches this point, since a later
+// union member can succeed. No resolver or work budget is available to
+// replay resolution or rematch a pattern group.
 func describeTypeValueFailure[T byteText](program *Program, id TypeID, t *typeDef, lexical T, parsed *parsedValue, cause error) error {
 	if t.variety == varietyDiscarded {
 		return ErrMetadata

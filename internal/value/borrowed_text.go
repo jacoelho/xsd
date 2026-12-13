@@ -14,42 +14,30 @@ func (p *Program) ValidateBytes(id TypeID, lexical []byte, resolver Resolver, ne
 	if err != nil {
 		return Value{}, err
 	}
-	return p.validateBorrowedBytes(id, lexical, resolver, needs, scratch, &budget)
-}
-
-// validateBorrowedBytes admits raw bytes and retains the accumulated work when
-// an unsupported raw shape falls through to normalized evaluation.
-func (p *Program) validateBorrowedBytes(id TypeID, lexical []byte, resolver Resolver, needs Needs, scratch *Scratch, budget *evaluationBudget) (Value, error) {
-	if needs == 0 && (id == AnySimpleTypeID || id == BuiltinString) {
-		if err := budget.charge(lexicalLength(len(lexical))); err != nil {
-			return Value{}, err
+	t, ok := p.typeDef(id)
+	if !ok {
+		return Value{}, ErrMetadata
+	}
+	if needs == 0 {
+		handled, err := p.evalBytes(t, lexical, scratch, &budget)
+		if err != nil {
+			return Value{}, describeTypeValueFailure(p, id, t, lexical, nil, err)
 		}
-		return Value{typeID: id}, nil
+		if handled {
+			return Value{typeID: id}, nil
+		}
 	}
-	if needs != 0 {
-		return p.validateValueWithBudget(id, string(lexical), &evaluationRequest{
-			resolver: resolver, needs: needs, scratch: scratch, budget: budget,
-		})
-	}
-	handled, err := p.evalBytes(id, lexical, scratch, budget)
-	if err != nil {
-		return Value{}, describeValueFailure(p, id, lexical, nil, err)
-	}
-	if handled {
-		return Value{typeID: id}, nil
-	}
-	return p.validateValueWithBudget(id, string(lexical), &evaluationRequest{
-		resolver: resolver, needs: needs, scratch: scratch, budget: budget,
+	return p.validateValueWithBudget(id, t, string(lexical), &evaluationRequest{
+		resolver: resolver, needs: needs, scratch: scratch, budget: &budget,
 	})
 }
 
-// evalBytes decides a value of type id from the borrowed bytes, or reports
+// evalBytes decides a value of type t from the borrowed bytes, or reports
 // false to leave it to the typed evaluator. It charges the budget only for a
 // visit it makes, so a value it leaves untried costs what Validate charges.
-func (p *Program) evalBytes(id TypeID, lexical []byte, scratch *Scratch, budget *evaluationBudget) (bool, error) {
-	t, ok := p.typeDef(id)
-	if !ok {
-		return true, ErrMetadata
+func (p *Program) evalBytes(t *typeDef, lexical []byte, scratch *Scratch, budget *evaluationBudget) (bool, error) {
+	if t.inputs.UnconstrainedString {
+		return true, budget.charge(lexicalLength(len(lexical)))
 	}
 	switch t.variety { //nolint:exhaustive // default rejects varietyDiscarded.
 	case Atomic:
@@ -82,7 +70,7 @@ func (p *Program) evalUnionBytes(t *typeDef, lexical []byte, scratch *Scratch, b
 	}
 	var first, unsupported error
 	for _, member := range t.union {
-		handled, err := p.evalBytes(member, lexical, scratch, budget)
+		handled, err := p.evalBytes(p.recordedTypeDef(member), lexical, scratch, budget)
 		if !handled {
 			return false, nil
 		}
@@ -98,10 +86,8 @@ func (p *Program) evalUnionBytes(t *typeDef, lexical []byte, scratch *Scratch, b
 }
 
 // validateAtomicBytesFast validates lexical against an atomic type from the
-// borrowed bytes: the scanner of the type's raw plan admits the normal form,
-// then facets apply in applyFacets order. It reports false when the type has
-// no raw plan or the value's normal form is not a subslice of lexical; the
-// typed evaluator then decides.
+// borrowed bytes. It leaves a value to the typed evaluator when the type
+// has no raw plan or a check needs a normalized spelling outside lexical.
 //
 // Raw validation is entered after internal/xmlstream has admitted the
 // document's UTF-8 and XML 1.0 character set. Rechecking every byte here
@@ -113,7 +99,7 @@ func validateAtomicBytesFast(t *typeDef, lexical []byte, scratch *Scratch, budge
 		return false, nil
 	}
 	text := trimCollapsedBytes(t.whitespace, lexical)
-	if f.raw.scansWhitespaceFreeText(t.whitespace) && hasXMLWhitespaceBytes(text) {
+	if needsWhitespaceNormalization(t) && hasXMLWhitespaceBytes(text) {
 		return false, nil
 	}
 	if err := budget.charge(lexicalLength(len(lexical))); err != nil {
@@ -122,11 +108,9 @@ func validateAtomicBytesFast(t *typeDef, lexical []byte, scratch *Scratch, budge
 	var err error
 	switch f.raw { //nolint:exhaustive // rawPlanNone and rawPlanNMTokens returned above.
 	case rawPlanString:
-		if f.present&(FacetLength|FacetMinLength|FacetMaxLength) != 0 {
-			err = validateTextLengthBytes(f, text)
-		}
-	case rawPlanName, rawPlanAnyURI:
-		err = validateNameOrAnyURIText(t, text)
+		err = validateStringText(t, text)
+	case rawPlanAnyURI:
+		err = validateAnyURIText(f, text)
 	case rawPlanPrimitive:
 		err = validatePrimitiveLexicalBytes(t.primitive, text)
 	case rawPlanDecimal:
@@ -140,11 +124,6 @@ func validateAtomicBytesFast(t *typeDef, lexical []byte, scratch *Scratch, budge
 	return true, applyTextFacetsBytes(f, text, scratch, budget)
 }
 
-// trimCollapsedBytes returns the collapsed form of lexical when trimming its
-// ends yields it. Whitespace left inside is the caller's to judge: the numeric
-// scanners reject it with the reason the typed evaluator gives for the
-// collapsed text, and every other value then has no normal form within
-// lexical.
 func trimCollapsedBytes(mode WhitespaceMode, lexical []byte) []byte {
 	if mode != WhitespaceCollapse {
 		return lexical
@@ -152,16 +131,18 @@ func trimCollapsedBytes(mode WhitespaceMode, lexical []byte) []byte {
 	return lex.TrimXMLWhitespace(lexical)
 }
 
-// scansWhitespaceFreeText reports a plan whose scanner, for a type of
-// whitespace mode, reads text with no whitespace inside, so text that has
-// some is the typed evaluator's to decide. base64Binary admits whitespace
-// between its characters and anyURI admits spaces, so the normal form of such
-// a value need not lie within the borrowed bytes; a name with whitespace
-// inside is invalid; and a string that normalization changes inside has no
-// normal form within the borrowed bytes.
-func (k rawEvaluationKind) scansWhitespaceFreeText(mode WhitespaceMode) bool {
-	return k == rawPlanName || k == rawPlanAnyURI || k == rawPlanPrimitive ||
-		k == rawPlanString && mode != WhitespacePreserve
+// Most scanners reject internal whitespace even after collapse. Base64
+// ignores it, but a pattern reads the collapsed spelling.
+func needsWhitespaceNormalization(t *typeDef) bool {
+	switch t.facets.raw { //nolint:exhaustive // Other scanners can read the trimmed bytes directly.
+	case rawPlanString:
+		return t.builtin == builtinNoLexical && t.whitespace != WhitespacePreserve
+	case rawPlanAnyURI:
+		return true
+	case rawPlanPrimitive:
+		return t.primitive == primitiveBase64Binary && t.facets.patterns != nil
+	}
+	return false
 }
 
 func applyTextFacetsBytes(f *facetProgram, text []byte, scratch *Scratch, budget *evaluationBudget) error {
@@ -183,7 +164,11 @@ func applyPatternAndEnumerationBytes(f *facetProgram, text []byte, scratch *Scra
 	return nil
 }
 
-func validateTextLengthBytes(f *facetProgram, lexical []byte) error {
+func validateStringText(t *typeDef, lexical []byte) error {
+	if err := validateStringLexical(t.builtin, lexical); err != nil {
+		return err
+	}
+	f := &t.facets
 	if f.present&(FacetLength|FacetMinLength|FacetMaxLength) == 0 {
 		return nil
 	}
@@ -195,19 +180,6 @@ func validateTextLengthBytes(f *facetProgram, lexical []byte) error {
 		return errLengthFacet
 	}
 	return nil
-}
-
-// validateNameOrAnyURIText admits text, free of XML whitespace, to the lexical
-// space of a type whose raw plan is rawPlanName or rawPlanAnyURI and applies
-// its length facets.
-func validateNameOrAnyURIText(t *typeDef, text []byte) error {
-	if t.facets.raw == rawPlanAnyURI {
-		return validateAnyURIText(&t.facets, text)
-	}
-	if err := validateNameLexical(t.builtin, text); err != nil {
-		return err
-	}
-	return validateTextLengthBytes(&t.facets, text)
 }
 
 // validateAnyURIText checks text as parseAnyURIValue does and applies the
@@ -244,9 +216,11 @@ func validatePrimitiveLexicalBytes(primitive primitiveKind, text []byte) error {
 	case primitiveDateTime, primitiveTime, primitiveDate, primitiveGYearMonth, primitiveGYear, primitiveGMonthDay, primitiveGDay, primitiveGMonth:
 		return validateTemporalLexical(primitive, text)
 	case primitiveHexBinary:
-		return validateHexBinaryLexical(text)
+		_, err := hexBinaryLength(text)
+		return err
 	case primitiveBase64Binary:
-		return validateBase64BinaryLexical(text)
+		_, err := base64BinaryLength(text)
+		return err
 	case primitiveString, primitiveDecimal, primitiveAnyURI, primitiveQName, primitiveNotation:
 	}
 	return ErrMetadata
@@ -286,8 +260,7 @@ func prepareRawValuePlan(t, item *typeDef) {
 }
 
 // rawLexicalKind returns the scanner for t's lexical space, or rawPlanNone
-// when the space depends on context (QName, NOTATION), on a built-in string
-// rule without a scanner over bytes (language, ENTITY), or on values that
+// when the space depends on context (QName, NOTATION, ENTITY) or values
 // carry document identity.
 func rawLexicalKind(t *typeDef) rawEvaluationKind {
 	if t.carriers != 0 {
@@ -296,10 +269,8 @@ func rawLexicalKind(t *typeDef) rawEvaluationKind {
 	switch t.primitive {
 	case primitiveString:
 		switch t.builtin { //nolint:exhaustive // every other built-in rule keeps the typed evaluator.
-		case builtinNoLexical:
+		case builtinNoLexical, builtinNameLexical, builtinNCNameLexical, builtinNMTOKENLexical, builtinLanguageLexical:
 			return rawPlanString
-		case builtinNameLexical, builtinNCNameLexical, builtinNMTOKENLexical:
-			return rawPlanName
 		}
 	case primitiveAnyURI:
 		return rawPlanAnyURI
@@ -328,7 +299,7 @@ func rawLexicalKind(t *typeDef) rawEvaluationKind {
 func rawTextFacets(t *typeDef, kind rawEvaluationKind) FacetMask {
 	supported := FacetPattern
 	switch kind {
-	case rawPlanString, rawPlanName, rawPlanAnyURI:
+	case rawPlanString, rawPlanAnyURI:
 		supported |= FacetLength | FacetMinLength | FacetMaxLength
 		if textEnumerationBytesSupported(t.facets.enumeration, t.primitive) {
 			supported |= FacetEnumeration
@@ -398,9 +369,6 @@ type rawEvaluationKind uint8
 const (
 	rawPlanNone rawEvaluationKind = iota
 	rawPlanString
-	// rawPlanName scans a string type by its built-in name rule
-	// (validateNameLexical).
-	rawPlanName
 	rawPlanAnyURI
 	rawPlanPrimitive
 	rawPlanDecimal

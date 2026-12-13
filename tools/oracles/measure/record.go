@@ -38,11 +38,8 @@ func record(inv *corpus.Inventory, results map[string]runResult, all bool, diges
 func providerVersions(results map[string]runResult) (map[corpus.Provider]string, error) {
 	versions := make(map[corpus.Provider]string)
 	for id, res := range results {
-		for p, v := range res.versions {
-			if prev, ok := versions[p]; ok && prev != v {
-				return nil, fmt.Errorf("%s reported %s version %q and %q", id, p, prev, v)
-			}
-			versions[p] = v
+		if err := mergeVersions(versions, res.versions); err != nil {
+			return nil, fmt.Errorf("%s: %w", id, err)
 		}
 	}
 	return versions, nil

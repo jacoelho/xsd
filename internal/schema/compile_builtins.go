@@ -49,16 +49,15 @@ func (c *compiler) addBuiltinXSIAttributes() error {
 }
 
 func (c *compiler) addBuiltinSimpleTypes() error {
-	builder := c.rt.valueBuilder
-	for raw := range value.BuiltinTypeCount {
-		if err := c.addBuiltinSimpleType(builder, raw); err != nil {
+	for id := range value.BuiltinTypeCount {
+		if err := c.addBuiltinSimpleType(id); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (c *compiler) addBuiltinSimpleType(builder *value.Builder, id SimpleTypeID) error {
+func (c *compiler) addBuiltinSimpleType(id SimpleTypeID) error {
 	name, ok := value.BuiltinTypeName(id)
 	if !ok {
 		return xsderrors.InternalInvariant("canonical builtin type has no schema declaration", nil)
@@ -66,9 +65,6 @@ func (c *compiler) addBuiltinSimpleType(builder *value.Builder, id SimpleTypeID)
 	q, err := c.rt.internQName(vocab.XSDNamespaceURI, name)
 	if err != nil {
 		return err
-	}
-	if _, ok := builder.TypeView(id); !ok {
-		return xsderrors.InternalInvariant("canonical builtin type has no value metadata: "+name, nil)
 	}
 	got, err := c.addSimpleType(simpleType{Name: q})
 	if err != nil {

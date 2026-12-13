@@ -427,12 +427,12 @@ not directly comparable.
 
 | Workload | Go CPU | libxml2 `--stream` CPU | CPU ratio | Go elapsed | libxml2 elapsed | Go peak RSS | libxml2 peak RSS |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Streaming, 20 MiB | 240.469 ms | 304.398 ms | 0.790 | 241.614 ms | 305.499 ms | 6.61 MiB | 1.91 MiB |
-| Streaming, 100 MiB | 1.181 s | 1.487 s | 0.794 | 1.182 s | 1.488 s | 6.66 MiB | 1.91 MiB |
-| Streaming, 500 MiB | 5.856 s | 7.367 s | 0.795 | 5.856 s | 7.369 s | 6.75 MiB | 1.91 MiB |
-| Streaming, 1 GiB | 11.972 s | 15.075 s | 0.794 | 11.971 s | 15.078 s | 6.86 MiB | 1.91 MiB |
-| Streaming, 2 GiB | 23.908 s | 30.106 s | 0.794 | 23.905 s | 30.110 s | 6.94 MiB | 1.91 MiB |
-| Identity constraints, 100,000 rows | 224.395 ms | 300.383 ms | 0.747 | 195.937 ms | 301.699 ms | 47.72 MiB | 74.66 MiB |
+| Streaming, 20 MiB | 227.891 ms | 304.398 ms | 0.749 | 229.117 ms | 305.499 ms | 6.59 MiB | 1.91 MiB |
+| Streaming, 100 MiB | 1.119 s | 1.487 s | 0.752 | 1.120 s | 1.488 s | 6.66 MiB | 1.91 MiB |
+| Streaming, 500 MiB | 5.533 s | 7.367 s | 0.751 | 5.534 s | 7.369 s | 6.83 MiB | 1.91 MiB |
+| Streaming, 1 GiB | 11.305 s | 15.075 s | 0.750 | 11.306 s | 15.078 s | 6.92 MiB | 1.91 MiB |
+| Streaming, 2 GiB | 22.522 s | 30.106 s | 0.748 | 22.589 s | 30.110 s | 7.00 MiB | 1.91 MiB |
+| Identity constraints, 100,000 rows | 196.445 ms | 300.383 ms | 0.654 | 181.804 ms | 301.699 ms | 45.78 MiB | 74.66 MiB |
 
 [Benchmark methodology](docs/BENCHMARKS.md) covers measurement rules,
 reproduction commands, the package each in-process benchmark lives in and

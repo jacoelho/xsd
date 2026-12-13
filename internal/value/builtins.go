@@ -50,10 +50,9 @@ const (
 	BuiltinNMTOKENS
 	BuiltinENTITY
 	BuiltinENTITIES
+	// BuiltinTypeCount is the fixed number of XSD simple types.
+	BuiltinTypeCount
 )
-
-// BuiltinTypeCount is the fixed number of XSD simple types.
-const BuiltinTypeCount = BuiltinENTITIES + 1
 
 // BuiltinTypeName returns the fixed local name for id.
 func BuiltinTypeName(id TypeID) (string, bool) {
@@ -69,62 +68,74 @@ type builtinMeta struct {
 	max        string
 	base       TypeID
 	listItem   TypeID
-	minLength  uint32
 	variety    Variety
 	primitive  primitiveKind
 	whitespace WhitespaceMode
 	builtin    builtinKind
 	carriers   identityCarriers
-	fraction   bool
 }
 
 // builtinMetadata holds the record of each builtin at its TypeID.
-var builtinMetadata = [...]builtinMeta{
-	{name: "anySimpleType", base: NoType, primitive: primitiveString, whitespace: WhitespacePreserve},
-	{name: "string", base: AnySimpleTypeID, primitive: primitiveString, whitespace: WhitespacePreserve},
-	{name: "normalizedString", base: BuiltinString, primitive: primitiveString, whitespace: WhitespaceReplace},
-	{name: "token", base: BuiltinNormalizedString, primitive: primitiveString, whitespace: WhitespaceCollapse},
-	{name: "language", base: BuiltinToken, primitive: primitiveString, whitespace: WhitespaceCollapse, builtin: builtinLanguageLexical},
-	{name: "Name", base: BuiltinToken, primitive: primitiveString, whitespace: WhitespaceCollapse, builtin: builtinNameLexical},
-	{name: "NCName", base: BuiltinName, primitive: primitiveString, whitespace: WhitespaceCollapse, builtin: builtinNCNameLexical},
-	{name: "boolean", base: AnySimpleTypeID, primitive: primitiveBoolean, whitespace: WhitespaceCollapse},
-	{name: "decimal", base: AnySimpleTypeID, primitive: primitiveDecimal, whitespace: WhitespaceCollapse},
-	{name: "integer", base: BuiltinDecimal, primitive: primitiveDecimal, whitespace: WhitespaceCollapse, builtin: builtinIntegerLexical, fraction: true},
-	{name: "nonPositiveInteger", base: BuiltinInteger, primitive: primitiveDecimal, whitespace: WhitespaceCollapse, builtin: builtinIntegerLexical, max: "0", fraction: true},
-	{name: "negativeInteger", base: BuiltinNonPositiveInteger, primitive: primitiveDecimal, whitespace: WhitespaceCollapse, builtin: builtinIntegerLexical, max: "-1", fraction: true},
-	{name: "nonNegativeInteger", base: BuiltinInteger, primitive: primitiveDecimal, whitespace: WhitespaceCollapse, builtin: builtinIntegerLexical, min: "0", fraction: true},
-	{name: "positiveInteger", base: BuiltinNonNegativeInteger, primitive: primitiveDecimal, whitespace: WhitespaceCollapse, min: "1", fraction: true, builtin: builtinIntegerLexical},
-	{name: "long", base: BuiltinInteger, primitive: primitiveDecimal, whitespace: WhitespaceCollapse, min: "-9223372036854775808", max: "9223372036854775807", fraction: true, builtin: builtinIntegerLexical},
-	{name: "int", base: BuiltinLong, primitive: primitiveDecimal, whitespace: WhitespaceCollapse, min: "-2147483648", max: "2147483647", fraction: true, builtin: builtinIntegerLexical},
-	{name: "short", base: BuiltinInt, primitive: primitiveDecimal, whitespace: WhitespaceCollapse, min: "-32768", max: "32767", fraction: true, builtin: builtinIntegerLexical},
-	{name: "byte", base: BuiltinShort, primitive: primitiveDecimal, whitespace: WhitespaceCollapse, min: "-128", max: "127", fraction: true, builtin: builtinIntegerLexical},
-	{name: "unsignedLong", base: BuiltinNonNegativeInteger, primitive: primitiveDecimal, whitespace: WhitespaceCollapse, min: "0", max: "18446744073709551615", fraction: true, builtin: builtinIntegerLexical},
-	{name: "unsignedInt", base: BuiltinUnsignedLong, primitive: primitiveDecimal, whitespace: WhitespaceCollapse, min: "0", max: "4294967295", fraction: true, builtin: builtinIntegerLexical},
-	{name: "unsignedShort", base: BuiltinUnsignedInt, primitive: primitiveDecimal, whitespace: WhitespaceCollapse, min: "0", max: "65535", fraction: true, builtin: builtinIntegerLexical},
-	{name: "unsignedByte", base: BuiltinUnsignedShort, primitive: primitiveDecimal, whitespace: WhitespaceCollapse, min: "0", max: "255", fraction: true, builtin: builtinIntegerLexical},
-	{name: "float", base: AnySimpleTypeID, primitive: primitiveFloat, whitespace: WhitespaceCollapse},
-	{name: "double", base: AnySimpleTypeID, primitive: primitiveDouble, whitespace: WhitespaceCollapse},
-	{name: "duration", base: AnySimpleTypeID, primitive: primitiveDuration, whitespace: WhitespaceCollapse},
-	{name: "date", base: AnySimpleTypeID, primitive: primitiveDate, whitespace: WhitespaceCollapse},
-	{name: "dateTime", base: AnySimpleTypeID, primitive: primitiveDateTime, whitespace: WhitespaceCollapse},
-	{name: "time", base: AnySimpleTypeID, primitive: primitiveTime, whitespace: WhitespaceCollapse},
-	{name: "gYearMonth", base: AnySimpleTypeID, primitive: primitiveGYearMonth, whitespace: WhitespaceCollapse},
-	{name: "gYear", base: AnySimpleTypeID, primitive: primitiveGYear, whitespace: WhitespaceCollapse},
-	{name: "gMonthDay", base: AnySimpleTypeID, primitive: primitiveGMonthDay, whitespace: WhitespaceCollapse},
-	{name: "gDay", base: AnySimpleTypeID, primitive: primitiveGDay, whitespace: WhitespaceCollapse},
-	{name: "gMonth", base: AnySimpleTypeID, primitive: primitiveGMonth, whitespace: WhitespaceCollapse},
-	{name: "anyURI", base: AnySimpleTypeID, primitive: primitiveAnyURI, whitespace: WhitespaceCollapse},
-	{name: "hexBinary", base: AnySimpleTypeID, primitive: primitiveHexBinary, whitespace: WhitespaceCollapse},
-	{name: "base64Binary", base: AnySimpleTypeID, primitive: primitiveBase64Binary, whitespace: WhitespaceCollapse},
-	{name: "QName", base: AnySimpleTypeID, primitive: primitiveQName, whitespace: WhitespaceCollapse},
-	{name: "NOTATION", base: AnySimpleTypeID, primitive: primitiveNotation, whitespace: WhitespaceCollapse},
-	{name: "ID", base: BuiltinNCName, primitive: primitiveString, whitespace: WhitespaceCollapse, builtin: builtinNCNameLexical, carriers: carriesID},
-	{name: "IDREF", base: BuiltinNCName, primitive: primitiveString, whitespace: WhitespaceCollapse, builtin: builtinNCNameLexical, carriers: carriesIDREF},
-	{name: "IDREFS", base: AnySimpleTypeID, listItem: BuiltinIDREF, variety: List, primitive: primitiveString, whitespace: WhitespaceCollapse, carriers: carriesIDREF, minLength: 1},
-	{name: "NMTOKEN", base: BuiltinToken, primitive: primitiveString, whitespace: WhitespaceCollapse, builtin: builtinNMTOKENLexical},
-	{name: "NMTOKENS", base: AnySimpleTypeID, listItem: BuiltinNMTOKEN, variety: List, primitive: primitiveString, whitespace: WhitespaceCollapse, minLength: 1},
-	{name: "ENTITY", base: BuiltinNCName, primitive: primitiveString, whitespace: WhitespaceCollapse, builtin: builtinEntity},
-	{name: "ENTITIES", base: AnySimpleTypeID, listItem: BuiltinENTITY, variety: List, primitive: primitiveString, whitespace: WhitespaceCollapse, minLength: 1},
+var builtinMetadata = [BuiltinTypeCount]builtinMeta{
+	AnySimpleTypeID:           {name: "anySimpleType", base: NoType, primitive: primitiveString, whitespace: WhitespacePreserve},
+	BuiltinString:             {name: "string", base: AnySimpleTypeID, primitive: primitiveString, whitespace: WhitespacePreserve},
+	BuiltinNormalizedString:   {name: "normalizedString", base: BuiltinString, primitive: primitiveString, whitespace: WhitespaceReplace},
+	BuiltinToken:              {name: "token", base: BuiltinNormalizedString, primitive: primitiveString, whitespace: WhitespaceCollapse},
+	BuiltinLanguage:           {name: "language", base: BuiltinToken, primitive: primitiveString, whitespace: WhitespaceCollapse, builtin: builtinLanguageLexical},
+	BuiltinName:               {name: "Name", base: BuiltinToken, primitive: primitiveString, whitespace: WhitespaceCollapse, builtin: builtinNameLexical},
+	BuiltinNCName:             {name: "NCName", base: BuiltinName, primitive: primitiveString, whitespace: WhitespaceCollapse, builtin: builtinNCNameLexical},
+	BuiltinBoolean:            {name: "boolean", base: AnySimpleTypeID, primitive: primitiveBoolean, whitespace: WhitespaceCollapse},
+	BuiltinDecimal:            {name: "decimal", base: AnySimpleTypeID, primitive: primitiveDecimal, whitespace: WhitespaceCollapse},
+	BuiltinInteger:            integerBuiltin("integer", BuiltinDecimal, "", ""),
+	BuiltinNonPositiveInteger: integerBuiltin("nonPositiveInteger", BuiltinInteger, "", "0"),
+	BuiltinNegativeInteger:    integerBuiltin("negativeInteger", BuiltinNonPositiveInteger, "", "-1"),
+	BuiltinNonNegativeInteger: integerBuiltin("nonNegativeInteger", BuiltinInteger, "0", ""),
+	BuiltinPositiveInteger:    integerBuiltin("positiveInteger", BuiltinNonNegativeInteger, "1", ""),
+	BuiltinLong:               integerBuiltin("long", BuiltinInteger, "-9223372036854775808", "9223372036854775807"),
+	BuiltinInt:                integerBuiltin("int", BuiltinLong, "-2147483648", "2147483647"),
+	BuiltinShort:              integerBuiltin("short", BuiltinInt, "-32768", "32767"),
+	BuiltinByte:               integerBuiltin("byte", BuiltinShort, "-128", "127"),
+	BuiltinUnsignedLong:       integerBuiltin("unsignedLong", BuiltinNonNegativeInteger, "0", "18446744073709551615"),
+	BuiltinUnsignedInt:        integerBuiltin("unsignedInt", BuiltinUnsignedLong, "0", "4294967295"),
+	BuiltinUnsignedShort:      integerBuiltin("unsignedShort", BuiltinUnsignedInt, "0", "65535"),
+	BuiltinUnsignedByte:       integerBuiltin("unsignedByte", BuiltinUnsignedShort, "0", "255"),
+	BuiltinFloat:              {name: "float", base: AnySimpleTypeID, primitive: primitiveFloat, whitespace: WhitespaceCollapse},
+	BuiltinDouble:             {name: "double", base: AnySimpleTypeID, primitive: primitiveDouble, whitespace: WhitespaceCollapse},
+	BuiltinDuration:           {name: "duration", base: AnySimpleTypeID, primitive: primitiveDuration, whitespace: WhitespaceCollapse},
+	BuiltinDate:               {name: "date", base: AnySimpleTypeID, primitive: primitiveDate, whitespace: WhitespaceCollapse},
+	BuiltinDateTime:           {name: "dateTime", base: AnySimpleTypeID, primitive: primitiveDateTime, whitespace: WhitespaceCollapse},
+	BuiltinTime:               {name: "time", base: AnySimpleTypeID, primitive: primitiveTime, whitespace: WhitespaceCollapse},
+	BuiltinGYearMonth:         {name: "gYearMonth", base: AnySimpleTypeID, primitive: primitiveGYearMonth, whitespace: WhitespaceCollapse},
+	BuiltinGYear:              {name: "gYear", base: AnySimpleTypeID, primitive: primitiveGYear, whitespace: WhitespaceCollapse},
+	BuiltinGMonthDay:          {name: "gMonthDay", base: AnySimpleTypeID, primitive: primitiveGMonthDay, whitespace: WhitespaceCollapse},
+	BuiltinGDay:               {name: "gDay", base: AnySimpleTypeID, primitive: primitiveGDay, whitespace: WhitespaceCollapse},
+	BuiltinGMonth:             {name: "gMonth", base: AnySimpleTypeID, primitive: primitiveGMonth, whitespace: WhitespaceCollapse},
+	BuiltinAnyURI:             {name: "anyURI", base: AnySimpleTypeID, primitive: primitiveAnyURI, whitespace: WhitespaceCollapse},
+	BuiltinHexBinary:          {name: "hexBinary", base: AnySimpleTypeID, primitive: primitiveHexBinary, whitespace: WhitespaceCollapse},
+	BuiltinBase64Binary:       {name: "base64Binary", base: AnySimpleTypeID, primitive: primitiveBase64Binary, whitespace: WhitespaceCollapse},
+	BuiltinQName:              {name: "QName", base: AnySimpleTypeID, primitive: primitiveQName, whitespace: WhitespaceCollapse},
+	BuiltinNotation:           {name: "NOTATION", base: AnySimpleTypeID, primitive: primitiveNotation, whitespace: WhitespaceCollapse},
+	BuiltinID:                 {name: "ID", base: BuiltinNCName, primitive: primitiveString, whitespace: WhitespaceCollapse, builtin: builtinNCNameLexical, carriers: carriesID},
+	BuiltinIDREF:              {name: "IDREF", base: BuiltinNCName, primitive: primitiveString, whitespace: WhitespaceCollapse, builtin: builtinNCNameLexical, carriers: carriesIDREF},
+	BuiltinIDREFS:             listBuiltin("IDREFS", BuiltinIDREF),
+	BuiltinNMTOKEN:            {name: "NMTOKEN", base: BuiltinToken, primitive: primitiveString, whitespace: WhitespaceCollapse, builtin: builtinNMTOKENLexical},
+	BuiltinNMTOKENS:           listBuiltin("NMTOKENS", BuiltinNMTOKEN),
+	BuiltinENTITY:             {name: "ENTITY", base: BuiltinNCName, primitive: primitiveString, whitespace: WhitespaceCollapse, builtin: builtinEntity},
+	BuiltinENTITIES:           listBuiltin("ENTITIES", BuiltinENTITY),
+}
+
+func integerBuiltin(name string, base TypeID, minInclusive, maxInclusive string) builtinMeta {
+	return builtinMeta{
+		name: name, base: base, primitive: primitiveDecimal, builtin: builtinIntegerLexical,
+		whitespace: WhitespaceCollapse, min: minInclusive, max: maxInclusive,
+	}
+}
+
+func listBuiltin(name string, item TypeID) builtinMeta {
+	return builtinMeta{
+		name: name, base: AnySimpleTypeID, variety: List, listItem: item,
+		primitive: primitiveString, whitespace: WhitespaceCollapse,
+	}
 }
 
 var builtinDefinitions = buildBuiltinDefinitions()
@@ -146,6 +157,7 @@ func buildBuiltinDefinitions() [BuiltinTypeCount]typeDef {
 		}
 		if m.variety == List {
 			definitions[id].listItem = m.listItem
+			definitions[id].carriers = builtinMetadata[m.listItem].carriers
 		}
 	}
 	prepareRawBuiltinValuePlans(&definitions)
@@ -164,13 +176,13 @@ func builtinTypeDef(id TypeID) (*typeDef, bool) {
 
 func builtinFacetProgram(m builtinMeta) facetProgram {
 	f := facetProgram{}
-	if m.fraction {
+	if m.builtin == builtinIntegerLexical {
 		f.present |= FacetFractionDigits
 		f.fractionDigits = CardinalityFacet{Present: true}
 	}
-	if m.minLength != 0 {
+	if m.variety == List {
 		f.present |= FacetMinLength
-		f.minLength = CardinalityFacet{Value: m.minLength, Present: true}
+		f.minLength = CardinalityFacet{Value: 1, Present: true}
 	}
 	if m.min != "" {
 		f.present |= FacetMinInclusive

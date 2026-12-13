@@ -99,12 +99,6 @@ func compareIntegerBytesToBound(raw []byte, digitsStart, digitsEnd int, negative
 	return comparison
 }
 
-// validateIntegerLexical validates raw as an xs:integer lexical value.
-func validateIntegerLexical[T byteText](raw T) error {
-	_, err := scanIntegerText(raw)
-	return err
-}
-
 // scanIntegerText owns the integer-family syntax reason: every lexical
 // failure, including a decimal point, is "invalid integer".
 func scanIntegerText[T byteText](raw T) (decimalTextScan, error) {

@@ -11,7 +11,7 @@ import (
 // (XML 1.0 [1], [22], [43]): a CDATA section only in content and a document
 // type declaration only in the prolog. Any other byte after '<!' is invalid
 // markup located at that byte.
-func (p *parser) readMarkup(dst *Token, line, col int) (bool, error) {
+func (p *parser) readMarkup(dst *Token, region documentRegion, line, col int) (bool, error) {
 	b, err := p.br.readByte()
 	if err != nil {
 		return false, streamSyntaxError("unexpected EOF after <!", err)
@@ -19,11 +19,11 @@ func (p *parser) readMarkup(dst *Token, line, col int) (bool, error) {
 	switch {
 	case b == '-':
 		return p.readCommentMarkup(dst, line, col)
-	case b == '[' && p.region == regionElement:
+	case b == '[' && region == regionElement:
 		return p.readCDATAMarkup(dst, line, col)
 	case b == '[':
 		return false, errCDATAOutsideRoot
-	case b == doctypeKeyword[0] && p.region == regionProlog:
+	case b == doctypeKeyword[0] && region == regionProlog:
 		return false, p.rejectDOCTYPE(line, col)
 	default:
 		return false, errInvalidMarkupDeclaration

@@ -147,3 +147,27 @@ func TestParserASCIITextLimitChargesBorrowedBytes(t *testing.T) {
 		t.Fatalf("text token error = %v, want token limit", err)
 	}
 }
+
+func TestCharacterDataAtEveryByteSplit(t *testing.T) {
+	for _, tt := range []struct {
+		text    string
+		failure error
+	}{
+		{"abcdefghi]]€>𐀀", nil},
+		{"abcdefghi]]>", errCDATAEndInCharData},
+		{"abcdefghi\xff", errInvalidUTF8},
+		{"abcdefghi\uffff", errInvalidXMLChar},
+	} {
+		doc := "<r>" + tt.text + "</r>"
+		for n := 1; n <= len(doc); n++ {
+			got, err := recordReader(newChunkedReader(strings.NewReader(doc), n, len(doc)), Config{}, 0)
+			if !errors.Is(err, tt.failure) {
+				t.Errorf("%q split %d: %v, want %v", doc, n, err, tt.failure)
+				continue
+			}
+			if err == nil && (len(got) != 3 || got[1].kind != KindCharData || got[1].data != tt.text || got[1].startOffset != 3 || got[1].endOffset != 3+len(tt.text)) {
+				t.Errorf("%q split %d: %v", doc, n, got)
+			}
+		}
+	}
+}

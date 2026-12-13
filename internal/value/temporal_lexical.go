@@ -345,21 +345,17 @@ func daysInMonthForLeap(month int, leap bool) int { //nolint:revive // Leap stat
 	}
 }
 
-// isLeapYear reports whether the year of magnitude digits is a leap year.
+// The Gregorian cycle is 400 years, so multiples of 10,000 do not affect it.
 func isLeapYear[T byteText](digits T) bool {
-	return leapYearRule(yearDigitsMod(digits, 400), yearDigitsMod(digits, 100), yearDigitsMod(digits, 4))
-}
-
-func leapYearRule(mod400, mod100, mod4 int) bool {
-	return mod400 == 0 || mod4 == 0 && mod100 != 0
-}
-
-func yearDigitsMod[T byteText](digits T, m int) int {
-	out := 0
-	for i := range len(digits) {
-		out = (out*10 + int(digits[i]-'0')) % m
+	year := 0
+	for i := max(0, len(digits)-4); i < len(digits); i++ {
+		year = year*10 + int(digits[i]-'0')
 	}
-	return out
+	return leapYearRule(year)
+}
+
+func leapYearRule(year int) bool {
+	return year%4 == 0 && (year%100 != 0 || year%400 == 0)
 }
 
 func scanTimezoneToEnd[T byteText](s T, i int, trailing error) (xsdTimezone, error) {

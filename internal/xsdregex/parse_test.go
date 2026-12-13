@@ -251,11 +251,11 @@ func TestExactMaxUint64RepeatIsNotTheUnboundedForm(t *testing.T) {
 	}
 	child := &node{kind: nodeSet, set: singletonSet('a')}
 	exactNode := &node{kind: nodeRepeat, body: child, min: 1, max: maxRepeat}
-	if _, err := compileNFA(exactNode, newRepeatPlan(exactNode, 0), compileLimits{states: 3}); !IsLimit(err) {
+	if _, err := compileNFA(exactNode, newRepeatPlan(exactNode), compileLimits{states: 3}); !IsLimit(err) {
 		t.Fatalf("exact max repeat compilation error = %v, want limit", err)
 	}
 	openNode := &node{kind: nodeRepeat, body: child, min: 1, max: maxRepeat, unbounded: true}
-	if _, err := compileNFA(openNode, newRepeatPlan(openNode, 0), compileLimits{states: 4}); err != nil {
+	if _, err := compileNFA(openNode, newRepeatPlan(openNode), compileLimits{states: 4}); err != nil {
 		t.Fatalf("unbounded repeat compilation error = %v", err)
 	}
 }

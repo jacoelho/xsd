@@ -38,7 +38,7 @@ func TestDecimalParseCountsLeadingFractionZeros(t *testing.T) {
 		{lexical: "0.005", want: 3},
 		{lexical: "0.0", want: 1},
 	} {
-		parsed, err := parseDecimalValue(test.lexical)
+		parsed, err := parseDecimalValue(test.lexical, builtinNoLexical)
 		if err != nil {
 			t.Fatalf("ParseDecimalValue(%q): %v", test.lexical, err)
 		}
@@ -76,7 +76,7 @@ func decimalTotalDigitsProgram(t *testing.T, totalDigits uint32) (*Program, Type
 func TestDecimalComparisonValueSpace(t *testing.T) {
 	parse := func(t *testing.T, lexical string) decimalValue {
 		t.Helper()
-		parsed, err := parseDecimalValue(lexical)
+		parsed, err := parseDecimalValue(lexical, builtinNoLexical)
 		if err != nil {
 			t.Fatalf("ParseDecimalValue(%q): %v", lexical, err)
 		}
@@ -125,7 +125,7 @@ func TestDecimalProjectionIndependence(t *testing.T) {
 	if zeroValue.canonicalText() != "0.0" || zeroValue.integerCanonicalText() != "0" {
 		t.Fatal("zero-value canonical projections")
 	}
-	negative, err := parseDecimalValue("-00012")
+	negative, err := parseDecimalValue("-00012", builtinNoLexical)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +134,7 @@ func TestDecimalProjectionIndependence(t *testing.T) {
 	if negative.canonicalText() != "999.0" || negative.integerCanonicalText() != "999" {
 		t.Fatal("canonical cache overrides were not preserved")
 	}
-	equal, err := parseDecimalValue("-12")
+	equal, err := parseDecimalValue("-12", builtinNoLexical)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +143,7 @@ func TestDecimalProjectionIndependence(t *testing.T) {
 	}
 	for _, lexical := range []string{"-0", "-.000", "-000."} {
 		t.Run(lexical, func(t *testing.T) {
-			zero, parseErr := parseDecimalValue(lexical)
+			zero, parseErr := parseDecimalValue(lexical, builtinNoLexical)
 			if parseErr != nil {
 				t.Fatal(parseErr)
 			}
@@ -168,7 +168,7 @@ func TestDecimalFactoryCanonicalCaches(t *testing.T) {
 		{"-00012.3400", "-12.34"},
 	} {
 		t.Run(test.lexical, func(t *testing.T) {
-			plain, err := parseDecimalValue(test.lexical)
+			plain, err := parseDecimalValue(test.lexical, builtinNoLexical)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -202,11 +202,11 @@ func TestDecimalNormalizedFractionOrdering(t *testing.T) {
 		{"long late difference", "0." + prefix + "8", "0." + prefix + "9", -1},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			left, err := parseDecimalValue(test.left)
+			left, err := parseDecimalValue(test.left, builtinNoLexical)
 			if err != nil {
 				t.Fatal(err)
 			}
-			right, err := parseDecimalValue(test.right)
+			right, err := parseDecimalValue(test.right, builtinNoLexical)
 			if err != nil {
 				t.Fatal(err)
 			}

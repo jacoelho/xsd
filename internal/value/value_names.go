@@ -57,7 +57,7 @@ func (v Value) namedIdentityKey() string {
 	var b strings.Builder
 	if v.facts.has(valueNamespacedAtom) {
 		b.Grow(4 + len(v.canonical) + len(v.identity))
-		appendPrimitiveIdentityTag(&b, v.facts.identityKind())
+		b.WriteString(primitiveIdentityTag(v.facts.identityKind()))
 		b.WriteByte('{')
 		b.WriteString(v.canonical)
 		b.WriteByte('}')
@@ -69,7 +69,7 @@ func (v Value) namedIdentityKey() string {
 		size += len(n.name) + 21
 	}
 	b.Grow(size)
-	appendListIdentityTag(&b)
+	b.WriteString(listIdentityTag)
 	b.WriteString(v.identity)
 	b.WriteByte(listIdentityNamespaces)
 	var digits [20]byte

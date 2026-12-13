@@ -16,7 +16,7 @@ func (p *Program) evalUnion(id TypeID, t *typeDef, normalized string, options ev
 	// member selection always evaluates each member's complete value space.
 	childOptions.enforceFacets = true
 	for _, member := range t.union {
-		memberNormalized, err := p.eval(member, normalized, childOptions, out)
+		memberNormalized, err := p.eval(member, p.recordedTypeDef(member), normalized, childOptions, out)
 		if err == nil {
 			out.typeID = id
 			return memberNormalized, nil

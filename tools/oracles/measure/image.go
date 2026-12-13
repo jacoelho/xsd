@@ -154,7 +154,8 @@ func tagSlots(ctx context.Context, imageID string, n int) ([]string, error) {
 		slots[i] = fmt.Sprintf("xsd-oracles-measure:%x-%d", nonce, i)
 		//nolint:gosec // The image ID comes from docker build and the tag is generated here.
 		if out, err := exec.CommandContext(ctx, "docker", "tag", imageID, slots[i]).CombinedOutput(); err != nil {
-			return nil, errors.Join(fmt.Errorf("docker tag %s: %w: %s", slots[i], err, out), untagSlots(ctx, slots[:i]))
+			// The daemon may have created the tag before the command failed.
+			return nil, errors.Join(fmt.Errorf("docker tag %s: %w: %s", slots[i], err, out), untagSlots(ctx, slots[:i+1]))
 		}
 	}
 	return slots, nil

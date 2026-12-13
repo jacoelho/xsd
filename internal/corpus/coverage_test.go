@@ -35,6 +35,14 @@ func TestCaseCheckCoverage(t *testing.T) {
 		{name: "every required row and no other", rows: complete},
 		{name: "missing schema row", rows: complete[1:], want: `measured case "project/measured" has no row for phase "schema" provider xerces`},
 		{name: "missing instance row", rows: complete[:5], want: `measured case "project/measured" has no row for phase "i1" provider xmlschema`},
+		{
+			name: "unexpected row followed by missing rows in phase order",
+			rows: []Row{complete[0], complete[1], complete[2], row("i1", DotNet, Valid)},
+			want: "row project/measured\ti1\tdotnet names no phase of a measured case measured with that provider\n" +
+				`measured case "project/measured" has no row for phase "schema" provider libxml2
+measured case "project/measured" has no row for phase "i1" provider xerces
+measured case "project/measured" has no row for phase "i1" provider xmlschema`,
+		},
 		{name: "instance row of a provider that rejected the schema", rows: with(row("i1", DotNet, Valid)), want: "row project/measured\ti1\tdotnet names no phase of a measured case measured with that provider"},
 		{name: "instance row of a provider that errored on the schema", rows: with(row("i1", LibXML2, Valid)), want: "row project/measured\ti1\tlibxml2 names no phase of a measured case"},
 		{name: "unknown phase", rows: with(row("i2", Xerces, Valid)), want: "row project/measured\ti2\txerces names no phase of a measured case"},

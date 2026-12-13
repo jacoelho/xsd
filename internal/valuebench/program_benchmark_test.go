@@ -12,6 +12,19 @@ func BenchmarkProgramPrimitiveNoFacets(b *testing.B) {
 	benchmarkProgramValidate(b, p, id, "value", 0)
 }
 
+func BenchmarkProgramInteger(b *testing.B) {
+	program, err := sealAll(value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62}))
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.Run("int", func(b *testing.B) {
+		benchmarkProgramValidate(b, program, value.BuiltinInt, "-2147483648", value.NeedCanonical)
+	})
+	b.Run("integer", func(b *testing.B) {
+		benchmarkProgramValidate(b, program, value.BuiltinInteger, strings.Repeat("7", 1024), value.NeedCanonical)
+	})
+}
+
 func BenchmarkProgramDecimalBound(b *testing.B) {
 	builder := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	id, err := builder.Reserve()
@@ -135,7 +148,7 @@ func benchmarkProgramPrimitive(b *testing.B) (*value.Program, value.TypeID) {
 func benchmarkProgramValidate(b *testing.B, p *value.Program, id value.TypeID, lexical string, needs value.Needs) {
 	b.Helper()
 	b.ReportAllocs()
-	for range b.N {
+	for b.Loop() {
 		if _, err := p.Validate(id, lexical, value.Resolver{}, needs, value.EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: benchPatternTotal}, benchScratch); err != nil {
 			b.Fatal(err)
 		}
