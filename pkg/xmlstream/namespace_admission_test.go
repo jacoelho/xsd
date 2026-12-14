@@ -270,7 +270,7 @@ func TestReaderRejectsReservedXMLNSNamespaceBindings(t *testing.T) {
 			if _, err := reader.Next(); err == nil {
 				t.Fatal("Next() accepted the reserved XMLNS namespace URI")
 			} else {
-				var boundaryErr *boundaryError
+				var boundaryErr *Error
 				if !errors.As(err, &boundaryErr) || classOf(boundaryErr) != failureDocument {
 					t.Fatalf("Next() error = %T %v, want namespace boundary error", err, err)
 				}
@@ -295,7 +295,7 @@ func TestReaderRejectsDuplicateNamespaceDeclarationAndExpandedAlias(t *testing.T
 			if _, err := reader.Next(); err == nil {
 				t.Fatal("Next() accepted duplicate expanded names")
 			} else {
-				var boundaryErr *boundaryError
+				var boundaryErr *Error
 				if !errors.As(err, &boundaryErr) || classOf(boundaryErr) != failureDocument {
 					t.Fatalf("Next() error = %T %v, want namespace boundary error", err, err)
 				}

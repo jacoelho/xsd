@@ -44,31 +44,39 @@ func IsInputFailure(err error) bool {
 // errXMLInputNilReader reports a nil XML input reader.
 var errXMLInputNilReader = errors.New("xml input reader is nil")
 
-// boundaryError is a positioned XML boundary failure. It wraps the tokenizer or
-// namespace failure so errors.Is/errors.As continue to expose its details.
-// [Reader.ErrorPos] reports its position. Its cause is never nil:
-// positionedParserError and misuseError build every boundaryError, and each
-// caller passes a non-nil cause.
-type boundaryError struct {
-	cause  error
-	line   int64
-	column int64
+// Error is a failure of a Reader method and where it occurred. Every error
+// [Reader.Reset] and [Reader.Next] return is an *Error, except the io.EOF that
+// ends a complete document. [LimitOf], [UnsupportedFeatureOf],
+// [DocumentFailureOf], [IsInputFailure] and [IsMisuse] classify it, also when
+// the caller has wrapped it.
+type Error struct {
+	// Err is the cause. It wraps the error of the caller's io.Reader when
+	// that reader failed.
+	Err error
+	// Line and Column locate the failure, both starting at 1; Column counts
+	// bytes. Both are zero for a misuse that has no position in a document.
+	Line   int64
+	Column int64
 	misuse bool
 }
 
-func (e *boundaryError) Error() string { return e.cause.Error() }
+// Error returns the text of the cause, without the position.
+func (e *Error) Error() string { return e.Err.Error() }
 
-func (e *boundaryError) Unwrap() error { return e.cause }
+// Unwrap returns the cause.
+func (e *Error) Unwrap() error { return e.Err }
 
 // positionedParserError reports a failure of the document at line and column.
+// The tokenizer is at line 0 before its first input and at column 0 before
+// the first byte of a line, while zero in an Error means no position.
 func positionedParserError(cause error, line, column int64) error {
-	return &boundaryError{line: line, column: column, cause: cause}
+	return &Error{Line: max(line, 1), Column: max(column, 1), Err: cause}
 }
 
 // misuseError reports a misuse of the reader, at line and column when the
 // reader has a position.
 func misuseError(cause error, line, column int64) error {
-	return &boundaryError{misuse: true, line: line, column: column, cause: cause}
+	return &Error{misuse: true, Line: line, Column: column, Err: cause}
 }
 
 // inputError marks a failure of the caller's io.Reader, as opposed to a
@@ -83,12 +91,12 @@ func (e *inputError) Unwrap() error { return e.cause }
 
 func errNilReader() error { return &inputError{cause: errXMLInputNilReader} }
 
-// ownError returns the first *boundaryError this package built in err's chain, never
+// ownError returns the first *Error this package built in err's chain, never
 // one inside what the caller's reader returned.
-func ownError(err error) (*boundaryError, bool) {
-	found := (*boundaryError)(nil)
+func ownError(err error) (*Error, bool) {
+	found := (*Error)(nil)
 	originates(err, func(e error) bool {
-		boundary, ok := e.(*boundaryError) //nolint:errorlint // origin walk inspects each node, never entering *inputError
+		boundary, ok := e.(*Error) //nolint:errorlint // origin walk inspects each node, never entering *inputError
 		if ok && boundary != nil {
 			found = boundary
 			return true

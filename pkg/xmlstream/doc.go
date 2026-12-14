@@ -21,7 +21,8 @@
 // detach. Plain text can alias the input window. Values that cross refills
 // or need decoding can use scratch storage. Copy bytes with bytes.Clone or
 // retain strings from [Reader.AttrValue] or [Reader.InternBytes].
-// [Reader.ErrorPos] reports the line and byte column of a failure.
+//
+// A failure is an [*Error], which carries its line and byte column.
 // [LimitOf], [UnsupportedFeatureOf], [DocumentFailureOf], [IsInputFailure]
 // and [IsMisuse] distinguish specific failures from other syntax errors.
 package xmlstream

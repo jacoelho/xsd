@@ -130,7 +130,7 @@ func (a *Attr) Symbols() (namespace, local uint32) {
 // tokenizer's attribute value buffer, through cache on first use.
 func (a *Attr) attrValue(cache *cache, raw []byte) (string, error) {
 	if a.rawStart > a.rawEnd {
-		return "", errAttrValueSkipped
+		return "", misuseError(errAttrValueSkipped, 0, 0)
 	}
 	if a.value == "" && a.rawStart != a.rawEnd {
 		a.value = cache.intern(raw[a.rawStart:a.rawEnd])
@@ -141,7 +141,7 @@ func (a *Attr) attrValue(cache *cache, raw []byte) (string, error) {
 // errAttrValueSkipped reports a read of an attribute value the reader did not
 // retain because Config.SkipOrdinaryAttrValues was set. The consumer chose the
 // configuration, so the read is misuse.
-var errAttrValueSkipped = misuseError(errors.New("attribute value skipped by reader configuration"), 0, 0)
+var errAttrValueSkipped = errors.New("attribute value skipped by reader configuration")
 
 // skippedAttrValue returns the bounds of a value the tokenizer skipped:
 // rawStart past rawEnd, which no value in the buffer has.

@@ -251,8 +251,8 @@ func readerOutcome(err error) string {
 	if err == nil {
 		return "nil"
 	}
-	if xerr, ok := errors.AsType[*boundaryError](err); ok {
-		return fmt.Sprintf("kind=%d at %d:%d: %v", classOf(xerr), xerr.line, xerr.column, err)
+	if xerr, ok := errors.AsType[*Error](err); ok {
+		return fmt.Sprintf("kind=%d at %d:%d: %v", classOf(xerr), xerr.Line, xerr.Column, err)
 	}
 	return err.Error()
 }

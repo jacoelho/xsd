@@ -90,7 +90,7 @@ func TestXMLDeclarationAdmission(t *testing.T) {
 						t.Fatalf("error = %v, want %v", err, errUnsupportedNonUTF8)
 					}
 				default:
-					var xmlErr *boundaryError
+					var xmlErr *Error
 					if !errors.As(err, &xmlErr) || classOf(xmlErr) != failureDocument {
 						t.Fatalf("error = %v, want syntax error", err)
 					}
@@ -121,8 +121,8 @@ func TestUnsupportedXMLDeclarationIsReportedByNextAtItsClosingQuote(t *testing.T
 					t.Fatalf("bom=%t end=%d %s: Reset() error = %v, want nil", bom != "", end, rc.name, err)
 				}
 				_, err := reader.Next()
-				xerr, ok := errors.AsType[*boundaryError](err)
-				if !ok || !errors.Is(err, errUnsupportedNonUTF8) || classOf(xerr) != failureUnsupported || xerr.line != 1 || xerr.column != int64(len(prefix)) {
+				xerr, ok := errors.AsType[*Error](err)
+				if !ok || !errors.Is(err, errUnsupportedNonUTF8) || classOf(xerr) != failureUnsupported || xerr.Line != 1 || xerr.Column != int64(len(prefix)) {
 					t.Fatalf("bom=%t end=%d %s: error = %#v, want unsupported encoding at 1:%d", bom != "", end, rc.name, err, len(prefix))
 				}
 				reader.Detach()
@@ -318,7 +318,7 @@ func TestReaderRejectsXMLDeclarationAfterComment(t *testing.T) {
 		if _, err := reader.Next(); err == nil {
 			t.Fatal("accepted XML declaration after a comment")
 		} else {
-			boundary, ok := errors.AsType[*boundaryError](err)
+			boundary, ok := errors.AsType[*Error](err)
 			if !ok || boundary == nil || classOf(boundary) != failureDocument {
 				t.Fatalf("error = %T %v, want syntax boundary error", err, err)
 			}

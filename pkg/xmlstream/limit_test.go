@@ -45,12 +45,12 @@ func TestLimitClassification(t *testing.T) {
 			if !isLimit(err, tt.limit) {
 				t.Fatalf("LimitOf(%v) is not %v", err, tt.limit)
 			}
-			boundary, ok := errors.AsType[*boundaryError](err)
+			boundary, ok := errors.AsType[*Error](err)
 			if !ok || classOf(boundary) != failureLimit {
-				t.Fatalf("error = %#v, want *boundaryError with failureLimit", err)
+				t.Fatalf("error = %#v, want *Error with failureLimit", err)
 			}
-			if boundary.line < 1 || boundary.column < 1 || boundary.line > 1 || boundary.column > int64(len(tt.input)+1) {
-				t.Fatalf("position = %d:%d, want within the one-line document", boundary.line, boundary.column)
+			if boundary.Line < 1 || boundary.Column < 1 || boundary.Line > 1 || boundary.Column > int64(len(tt.input)+1) {
+				t.Fatalf("position = %d:%d, want within the one-line document", boundary.Line, boundary.Column)
 			}
 		})
 	}
@@ -193,7 +193,7 @@ func TestResetRejectsNegativeLimitsAsState(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			var reader Reader
 			err := reader.Reset(strings.NewReader(`<a/>`), Config{Limits: limits})
-			boundary, ok := errors.AsType[*boundaryError](err)
+			boundary, ok := errors.AsType[*Error](err)
 			if !ok || classOf(boundary) != failureMisuse {
 				t.Fatalf("Reset() = %#v, want failureMisuse", err)
 			}
@@ -301,7 +301,7 @@ func TestReaderDepthAndParserLimitsAreTyped(t *testing.T) {
 	if _, err := reader.Next(); err == nil {
 		t.Fatal("Next() accepted depth beyond limit")
 	} else {
-		boundaryErr, ok := errors.AsType[*boundaryError](err)
+		boundaryErr, ok := errors.AsType[*Error](err)
 		if !ok || classOf(boundaryErr) != failureLimit || !isLimit(err, LimitDepth) {
 			t.Fatalf("depth error = %T %v, want failureLimit/LimitDepth", err, err)
 		}
@@ -316,7 +316,7 @@ func TestReaderDepthAndParserLimitsAreTyped(t *testing.T) {
 	if _, err := reader.Next(); err == nil {
 		t.Fatal("Next() accepted token beyond token limit")
 	} else {
-		var boundaryErr *boundaryError
+		var boundaryErr *Error
 		if !errors.As(err, &boundaryErr) || classOf(boundaryErr) != failureLimit {
 			t.Fatalf("token limit error = %T %v, want failureLimit", err, err)
 		}

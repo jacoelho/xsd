@@ -47,20 +47,20 @@ func TestQualifiedNameErrorPosition(t *testing.T) {
 		{name: "attr_after_two_byte_rune", input: `<r é='1' a:b:c='v'/>`, line: 1, column: 14},
 		{name: "long_name", input: `<r>pad<abcdef:ghi:jkl/></r>`, line: 1, column: 18},
 		{name: "trailing_colon", input: `<r>pad<abcdefghijkl:/></r>`, line: 1, column: 21},
-		{name: "colon_before_lf", input: "<r>pad<ab:\n/></r>", line: 2, column: 0},
-		{name: "colon_before_crlf", input: "<r>pad<ab:\r\n/></r>", line: 2, column: 0},
+		{name: "colon_before_lf", input: "<r>pad<ab:\n/></r>", line: 2, column: 1},
+		{name: "colon_before_crlf", input: "<r>pad<ab:\r\n/></r>", line: 2, column: 1},
 		{name: "attr_colon_before_tab", input: "<r a:\t='v'/>", line: 1, column: 6},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			for _, rc := range []readerCase{wholeInput, oneByteInput, chunkedInput(2), scratchInput} {
 				_, err := recordReader(rc.open(test.input), Config{}, 0)
-				xerr, ok := errors.AsType[*boundaryError](err)
+				xerr, ok := errors.AsType[*Error](err)
 				if !ok || classOf(xerr) != failureDocument || !strings.Contains(err.Error(), "invalid XML qualified name") {
 					t.Fatalf("%s: error = %v, want qualified-name syntax error", rc.name, err)
 				}
-				if xerr.line != test.line || xerr.column != test.column {
-					t.Fatalf("%s: position = %d:%d, want %d:%d", rc.name, xerr.line, xerr.column, test.line, test.column)
+				if xerr.Line != test.line || xerr.Column != test.column {
+					t.Fatalf("%s: position = %d:%d, want %d:%d", rc.name, xerr.Line, xerr.Column, test.line, test.column)
 				}
 			}
 		})

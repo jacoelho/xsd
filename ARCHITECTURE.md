@@ -1174,9 +1174,11 @@ instance validation, and formatting share one `Reader` contract:
   root); schema and validate, the consumers that produce diagnostics, word
   every member in one exhaustive switch, and format returns the reader's
   text. The
-  reader's error type is unexported, so a consumer classifies a failure
-  only through these predicates; it stores no class beside its cause except
-  the misuse marker.
+  reader's error type, `Error`, exports its cause and position, so code that
+  holds only the error can locate it, and no class: it stores none beside its
+  cause except the unexported misuse marker, and a consumer classifies a
+  failure only through these predicates. Its fields are mutable, so each
+  failure is a new value and none is a package variable.
 - The parser rejects a DOCTYPE declaration in the prolog as
   `UnsupportedDTD` at the declaration's `<`, so `TokenKind` holds only the
   kinds consumers receive and every consumer switch over it is exhaustive with
@@ -1224,10 +1226,12 @@ instance validation, and formatting share one `Reader` contract:
   ID references.
 - The reader owns diagnostic positions: `Reader.ErrorPos` locates a reader
   error and `Reader.DiagnosticPos` a failure without a token, both with line
-  and column at least 1. The reader's current position and its error's
-  position are unexported, so schema and validate consumers locate a
-  reader failure only through these two methods, inside their one reader-error
-  mapping. Token positions (`Token.Line`, `Token.Column`) are exported and
+  and column at least 1. `Error.Line` and `Error.Column` hold the position of
+  every document and input failure, which `ErrorPos` returns; they are zero for
+  a misuse without a token. `ErrorPos` always has a position and never takes
+  the one of an error the caller's `io.Reader` returned, so schema and validate
+  consumers locate a reader failure only through these two methods, inside
+  their one reader-error mapping. Token positions (`Token.Line`, `Token.Column`) are exported and
   read directly to locate token diagnostics. Forbidden character content is
   located at its first offending character. Instance and schema text in
   element-only content is located at `Reader.ContentPos`: the first character

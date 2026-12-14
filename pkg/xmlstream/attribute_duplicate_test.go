@@ -72,7 +72,7 @@ func TestReaderRejectsDuplicateExpandedAttributes(t *testing.T) {
 	if _, err := reader.Next(); err == nil {
 		t.Fatal("Next() accepted duplicate expanded attributes")
 	} else {
-		var boundaryErr *boundaryError
+		var boundaryErr *Error
 		if !errors.As(err, &boundaryErr) || classOf(boundaryErr) != failureDocument {
 			t.Fatalf("Next() error = %T %v, want namespace boundary error", err, err)
 		}
@@ -89,7 +89,7 @@ func TestReaderSkipOrdinaryAttrValuesStillChecksExpandedDuplicates(t *testing.T)
 	if _, err := reader.Next(); err == nil {
 		t.Fatal("Next() accepted duplicate expanded attributes")
 	} else {
-		var boundaryErr *boundaryError
+		var boundaryErr *Error
 		if !errors.As(err, &boundaryErr) || classOf(boundaryErr) != failureDocument {
 			t.Fatalf("Next() error = %T %v, want namespace boundary error", err, err)
 		}

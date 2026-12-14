@@ -225,8 +225,8 @@ func TestReaderSkipOrdinaryAttributeValuesStillEnforcesTokenLimit(t *testing.T) 
 						t.Fatalf("exact admission = %v, %v, want start", token, err)
 					}
 				} else {
-					boundary, ok := errors.AsType[*boundaryError](err)
-					if token != nil || !ok || classOf(boundary) != failureLimit || !isLimit(err, LimitTokenBytes) || boundary.line != 1 || boundary.column != 6 {
+					boundary, ok := errors.AsType[*Error](err)
+					if token != nil || !ok || classOf(boundary) != failureLimit || !isLimit(err, LimitTokenBytes) || boundary.Line != 1 || boundary.Column != 6 {
 						t.Fatalf("below admission = %v, %#v, want token limit at 1:6", token, boundary)
 					}
 				}
