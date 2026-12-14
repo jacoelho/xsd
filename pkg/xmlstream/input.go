@@ -222,6 +222,18 @@ func (b *byteStream) discardUTF8BOM() {
 	b.lineStart = b.offset()
 }
 
+// take inlines, which readByte does not, so token transitions try it first and
+// leave a byte outside the window, or one up to '\r', to readByte.
+func (b *byteStream) take() (byte, bool) {
+	if b.off < b.end {
+		if c := b.buf[b.off]; c > '\r' {
+			b.off++
+			return c, true
+		}
+	}
+	return 0, false
+}
+
 func (b *byteStream) readByte() (byte, error) {
 	if b.off == b.end {
 		if err := b.fill(); err != nil {
@@ -249,16 +261,15 @@ func (b *byteStream) peekByte() (byte, error) {
 }
 
 func (b *byteStream) buffered() ([]byte, error) {
-	if err := b.fill(); err != nil {
-		return nil, err
+	if b.off == b.end {
+		if err := b.fill(); err != nil {
+			return nil, err
+		}
 	}
 	return b.buf[b.off:b.end], nil
 }
 
 func (b *byteStream) fill() error {
-	if b.off != b.end {
-		return nil
-	}
 	if b.err != nil {
 		// Keep the stored error terminal. In particular, a limit probe leaves
 		// admittedBytes at maxBytes, so retrying here would issue another read.

@@ -1,6 +1,9 @@
 package validate
 
-import "encoding/xml"
+import (
+	"encoding/xml"
+	"slices"
+)
 
 // xmlDocument is the stack of open elements of one instance document, each
 // holding a payload P its consumer fills, and the source of the paths that
@@ -61,7 +64,8 @@ func (d *xmlDocument[P]) commitExpandedStart(name xml.Name, namespace uint64) *P
 }
 
 func (d *xmlDocument[P]) appendStart(name xml.Name, pathMode xmlPathMode) *P {
-	d.elements = append(d.elements, xmlDocumentElement[P]{})
+	// commitEnd and reset leave all spare slots zero.
+	d.elements = slices.Grow(d.elements, 1)[:len(d.elements)+1]
 	element := &d.elements[len(d.elements)-1]
 	element.name = name
 	element.pathMode = pathMode

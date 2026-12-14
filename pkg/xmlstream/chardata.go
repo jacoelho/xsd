@@ -8,25 +8,45 @@ import (
 	"github.com/jacoelho/xsd/internal/lex"
 )
 
-//nolint:funlen,gocognit // One loop owns byte consumption, delimiter state, and token position.
+//nolint:gocognit // One loop owns byte consumption, delimiter state, and token position.
 func (p *parser) readCharData(dst *Token, first byte, line, col int64) error {
 	p.textBuf = p.textBuf[:0]
 	cdataEnd := 0
 	kind := characterDataText
-	borrowFirst := isBorrowedASCIITextByte(first)
-	switch first {
-	case '&':
-		if err := p.readCharDataReference(kind, line, col); err != nil {
+	// The first byte is still in the window. Borrow only before any
+	// refill, since even a read returning no bytes may overwrite it.
+	if isBorrowedASCIITextByte(first) {
+		window := p.br.buf[p.br.off-1 : p.br.end]
+		n, tail := scanCharDataChunk(window[1:], 0)
+		n++
+		if n < len(window) && window[n] == '<' || n == len(window) && IsEOF(p.br.err) {
+			if err := p.reserveRetainedBytes(n); err != nil {
+				return err
+			}
+			p.br.consumeBuffered(n - 1)
+			dst.begin(KindCharData, line, col)
+			dst.textKind = characterDataText
+			dst.Data = window[:n]
+			return nil
+		}
+		if err := p.appendTokenBytes(&p.textBuf, window[:n]); err != nil {
 			return err
 		}
-		kind = characterDataReference
-	case '\r':
-		if err := p.appendNormalizedLineFeed(&p.textBuf); err != nil {
-			return err
-		}
-	default:
-		cdataEnd = advanceCDataEnd(cdataEnd, first)
-		if !borrowFirst {
+		p.br.consumeBuffered(n - 1)
+		cdataEnd = tail
+	} else {
+		switch first {
+		case '&':
+			if err := p.readCharDataReference(kind, line, col); err != nil {
+				return err
+			}
+			kind = characterDataReference
+		case '\r':
+			if err := p.appendNormalizedLineFeed(&p.textBuf); err != nil {
+				return err
+			}
+		default:
+			cdataEnd = advanceCDataEnd(cdataEnd, first)
 			if err := p.appendXMLRune(&p.textBuf, first); err != nil {
 				return err
 			}
@@ -35,11 +55,6 @@ func (p *parser) readCharData(dst *Token, first byte, line, col int64) error {
 	for {
 		chunk, err := p.br.buffered()
 		if IsEOF(err) {
-			if borrowFirst {
-				if appendErr := p.appendTokenByte(&p.textBuf, first); appendErr != nil {
-					return appendErr
-				}
-			}
 			dst.begin(KindCharData, line, col)
 			dst.textKind = kind
 			dst.Data = p.textBuf
@@ -49,16 +64,6 @@ func (p *parser) readCharData(dst *Token, first byte, line, col int64) error {
 			return err
 		}
 		n, nextCDataEnd := scanCharDataChunk(chunk, cdataEnd)
-		if borrowFirst {
-			handled, borrowErr := p.borrowCharData(dst, chunk, n, line, col)
-			if handled {
-				return borrowErr
-			}
-			if appendErr := p.appendXMLRune(&p.textBuf, first); appendErr != nil {
-				return appendErr
-			}
-			borrowFirst = false
-		}
 		if n > 0 {
 			if appendErr := p.appendTokenBytes(&p.textBuf, chunk[:n]); appendErr != nil {
 				return appendErr
@@ -115,89 +120,53 @@ func (p *parser) readCharData(dst *Token, first byte, line, col int64) error {
 }
 
 func isBorrowedASCIITextByte(b byte) bool {
-	return (b >= 0x20 && b < utf8.RuneSelf && b != '<' && b != '&' && b != ']') || b == '\t'
+	return (b >= 0x20 && b < utf8.RuneSelf && b != '<' && b != '&' && b != ']') || b == '\t' || b == '\n'
 }
 
-// borrowCharData returns a direct view into the input window when the window
-// that held the token's first byte holds the complete token: up to an XML
-// markup boundary, or up to an end of input that the read of that window
-// reported. No Read therefore runs between the first byte and the borrow; a
-// Read may overwrite the whole window even when it returns no bytes, so every
-// other shape falls back to the normalized token buffer.
-func (p *parser) borrowCharData(dst *Token, chunk []byte, n int, line, col int64) (bool, error) {
-	if n > len(chunk) || n < len(chunk) && chunk[n] != '<' {
-		return false, nil
-	}
-	if n == len(chunk) && !IsEOF(p.br.err) {
-		return false, nil
-	}
-	start := p.br.off - 1
-	length := n + 1
-	if start < 0 || start+length > p.br.end {
-		return false, nil
-	}
-	if err := p.reserveRetainedBytes(length); err != nil {
-		return true, err
-	}
-	data := p.br.buf[start : start+length]
-	p.br.consumeBuffered(n)
-	dst.begin(KindCharData, line, col)
-	dst.textKind = characterDataText
-	dst.Data = data
-	return true, nil
-}
-
-//nolint:gocognit // One pass keeps ASCII and UTF-8 scan state local and avoids per-byte calls.
+//nolint:gocognit // One pass keeps ASCII and delimiter scan state local and avoids per-byte calls.
 func scanCharDataChunk(data []byte, cdataEnd int) (chunkEnd, nextCDataEnd int) {
 	i := 0
-	for cdataEnd == 0 && len(data)-i >= 8 {
-		x := binary.LittleEndian.Uint64(data[i:])
-		if x&asciiHighBits != 0 ||
-			hasControlByte(x) ||
-			hasByte(x, '<') ||
-			hasByte(x, '&') ||
-			hasByte(x, ']') {
-			break
-		}
-		i += 8
-	}
 	for i < len(data) {
-		b := data[i]
-		if b >= 0x20 && b < utf8.RuneSelf {
-			if b == '<' || b == '&' {
+		for cdataEnd == 0 && len(data)-i >= 8 {
+			x := binary.LittleEndian.Uint64(data[i:])
+			if x&asciiHighBits != 0 ||
+				hasControlByte(x) ||
+				hasByte(x, '<') ||
+				hasByte(x, '&') ||
+				hasByte(x, ']') {
+				break
+			}
+			i += 8
+		}
+		for end := min(i+8, len(data)); i < end; {
+			b := data[i]
+			if b >= 0x20 && b < utf8.RuneSelf {
+				if b == '<' || b == '&' {
+					return i, cdataEnd
+				}
+				nextCDataEnd := advanceCDataEnd(cdataEnd, b)
+				if nextCDataEnd == len(cdataEndTerm) {
+					return i, cdataEnd
+				}
+				cdataEnd = nextCDataEnd
+				i++
+				continue
+			}
+			if b == '\t' {
+				cdataEnd = 0
+				i++
+				continue
+			}
+			if b < utf8.RuneSelf {
 				return i, cdataEnd
 			}
-			nextCDataEnd := advanceCDataEnd(cdataEnd, b)
-			if nextCDataEnd == len(cdataEndTerm) {
+			n := multibyteRun(data[i:])
+			if n == 0 {
 				return i, cdataEnd
 			}
-			cdataEnd = nextCDataEnd
-			i++
-			continue
-		}
-		if b == '\n' || b == '\r' {
-			return i, cdataEnd
-		}
-		if b == '\t' {
 			cdataEnd = 0
-			i++
-			continue
+			i += n
 		}
-		if b < utf8.RuneSelf {
-			return i, cdataEnd
-		}
-		if !utf8.FullRune(data[i:]) {
-			return i, cdataEnd
-		}
-		r, size := utf8.DecodeRune(data[i:])
-		if r == utf8.RuneError && size == 1 {
-			return i, cdataEnd
-		}
-		if !lex.IsXMLChar(r) {
-			return i, cdataEnd
-		}
-		cdataEnd = 0
-		i += size
 	}
 	return len(data), cdataEnd
 }

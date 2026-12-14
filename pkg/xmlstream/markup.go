@@ -54,40 +54,72 @@ func (p *parser) readCommentMarkup(dst *Token, line, col int64) (bool, error) {
 // scanMarkupContent reads through the first "--" of a comment or "?>" of a
 // processing instruction. A delimiter can straddle two input windows.
 //
-//nolint:gocognit // A single loop keeps delimiter state across refills without calling fill for each non-ASCII rune.
+//nolint:gocognit // The line-break read stays inline because indented comments reach it on every line.
 func (p *parser) scanMarkupContent(first, second byte, eof string) error {
-	pending := false
+	matched := 0
 	for {
-		if p.br.off == p.br.end {
-			if err := p.br.fill(); err != nil {
-				return streamSyntaxError(eof, err)
-			}
+		chunk, err := p.br.buffered()
+		if err != nil {
+			return streamSyntaxError(eof, err)
 		}
-		chunk := p.br.buf[p.br.off:p.br.end]
-		n := 0
-		for n < len(chunk) && chunk[n]-0x20 < utf8.RuneSelf-0x20 {
-			if pending && chunk[n] == second {
-				p.br.consumeBuffered(n + 1)
-				return nil
-			}
-			pending = chunk[n] == first
-			n++
-		}
+		var n int
+		n, matched = scanMarkupChunk(chunk, first, second, matched == 1)
 		p.br.consumeBuffered(n)
+		if matched == 2 {
+			return nil
+		}
 		if n == len(chunk) {
 			continue
 		}
-		pending = false
 		b, err := p.br.readByte()
 		if err != nil {
 			return err
 		}
-		if !lex.IsXMLWhitespaceByte(b) {
-			if err := p.consumeXMLRune(b); err != nil {
-				return err
-			}
+		if lex.IsXMLWhitespaceByte(b) {
+			continue
+		}
+		if err := p.consumeXMLRune(b); err != nil {
+			return err
 		}
 	}
+}
+
+// scanMarkupChunk scans the printable ASCII and multibyte characters that start
+// chunk, through the delimiter first second when they hold it, and returns how
+// many bytes it scanned and how many delimiter bytes end them. pending tells
+// that first directly precedes chunk.
+//
+//nolint:gocognit,revive // One pass keeps delimiter state local; pending is scan state carried between windows, not a mode.
+func scanMarkupChunk(chunk []byte, first, second byte, pending bool) (n, matched int) {
+	for n < len(chunk) {
+		if !pending {
+			n += printableRun(chunk[n:], first, first, first)
+		}
+		stop := len(chunk)
+		for i, b := range chunk[n:] {
+			if b-0x20 >= utf8.RuneSelf-0x20 {
+				stop = n + i
+				break
+			}
+			if pending && b == second {
+				return n + i + 1, 2
+			}
+			pending = b == first
+		}
+		if n = stop; n == len(chunk) {
+			break
+		}
+		pending = false
+		run := multibyteRun(chunk[n:])
+		if run == 0 {
+			return n, 0
+		}
+		n += run
+	}
+	if pending {
+		return n, 1
+	}
+	return n, 0
 }
 
 func (p *parser) finishCommentAfterDoubleDash() error {

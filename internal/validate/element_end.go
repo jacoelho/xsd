@@ -36,16 +36,22 @@ func (s *session) validateFrameEnd(f *frame, line, col int64) (bool, error) {
 	default:
 		return false, xsderrors.InternalInvariant("element assessment mode is invalid", nil)
 	}
-	if !f.nilled {
-		if err := s.completeFrame(f, line, col); err != nil {
-			if recoverErr := s.recoverAssessment(err); recoverErr != nil {
-				return false, recoverErr
-			}
+	if f.nilled {
+		return false, nil
+	}
+	if f.typ.IsComplex() && !s.rt.CompleteContent(f.content) {
+		err := s.incompleteContentError(s.doc.context(line, col), f)
+		if stop := s.recoverAssessment(err); stop != nil {
+			return false, stop
 		}
 	}
-	if !s.doc.identity.hasConstraints() &&
-		f.simpleContent == schema.NoSimpleType && !f.textContent.HasValueConstraint() {
-		return false, nil
+	if f.simpleContent == schema.NoSimpleType {
+		if !f.textContent.HasFixedElementValue() {
+			return false, nil
+		}
+		constraint, _ := f.textContent.ValueConstraint()
+		err := validateNonSimpleFixedContent(s.doc.context(line, col), f, constraint.Value(), s.doc.text[f.textStart:])
+		return false, s.recoverAssessment(err)
 	}
 	contentCaptured, err := s.validateSimpleContent(f, line, col)
 	if err != nil {

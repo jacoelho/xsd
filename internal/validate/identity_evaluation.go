@@ -361,7 +361,6 @@ func (e *identityEvaluation) recordIdentityFields(ctx startContext, depth int, i
 		return nil
 	}
 	staging := &e.fieldStaging
-	staging.reset()
 	defer staging.reset()
 
 	pendingIDCount, err := e.stageIdentityIDs(ctx, ids)
@@ -374,11 +373,7 @@ func (e *identityEvaluation) recordIdentityFields(ctx startContext, depth int, i
 	}
 	pendingIDs := staging.values[:pendingIDCount]
 	pendingRefs := staging.values[pendingIDCount:]
-	if len(pendingIDs) == 0 && len(pendingRefs) == 0 {
-		return nil
-	}
-	path := ctx.document.retainPathAtDepth(depth)
-	e.commitIdentityFields(ctx, pendingIDs, pendingRefs, path)
+	e.commitIdentityFields(ctx, depth, pendingIDs, pendingRefs)
 	return nil
 }
 
@@ -387,16 +382,12 @@ func (e *identityEvaluation) stageIdentityIDs(ctx startContext, ids string) (int
 		if prev, exists := e.ids[canonical]; exists {
 			return 0, validation(ctx, xsderrors.CodeValidationType, duplicateIDMessage(canonical, ctx.document.retainedPathString(prev)))
 		}
-		if _, exists := e.fieldStaging.ids[canonical]; exists {
+		if e.fieldStaging.duplicateID(canonical) {
 			return 0, validation(ctx, xsderrors.CodeValidationType, duplicateIDMessage(canonical, ctx.document.pathString()))
 		}
 		if err := e.stageIdentityField(ctx, canonical); err != nil {
 			return 0, err
 		}
-		if e.fieldStaging.ids == nil {
-			e.fieldStaging.ids = make(map[string]struct{}, 1)
-		}
-		e.fieldStaging.ids[canonical] = struct{}{}
 	}
 	return len(e.fieldStaging.values), nil
 }
@@ -423,14 +414,25 @@ func (e *identityEvaluation) stageIdentityField(ctx startContext, lexical string
 	return nil
 }
 
-func (e *identityEvaluation) commitIdentityFields(ctx startContext, pendingIDs, pendingRefs []string, path retainedPath) {
-	if len(pendingIDs) != 0 && e.ids == nil {
-		e.ids = make(map[string]retainedPath, len(pendingIDs))
-	}
-	for _, canonical := range pendingIDs {
-		e.ids[canonical] = path
+func (e *identityEvaluation) commitIdentityFields(ctx startContext, depth int, pendingIDs, pendingRefs []string) {
+	var path retainedPath
+	if len(pendingIDs) != 0 {
+		if e.ids == nil {
+			e.ids = make(map[string]retainedPath, len(pendingIDs))
+		}
+		path = ctx.document.retainPathAtDepth(depth)
+		for _, canonical := range pendingIDs {
+			e.ids[canonical] = path
+		}
 	}
 	for _, canonical := range pendingRefs {
+		if _, found := e.ids[canonical]; found {
+			e.idrefs.resolved++
+			continue
+		}
+		if path.node == 0 {
+			path = ctx.document.retainPathAtDepth(depth)
+		}
 		e.idrefs.add(identityRef{
 			value: canonical,
 			path:  path,
@@ -468,7 +470,7 @@ func (e *identityEvaluation) endElement(in identityElementEnd, report func(error
 			return err
 		}
 	}
-	return e.finishSelections(in.context, depth, identitySelectionsOwnedByAncestorScope, report)
+	return e.finishSelections(in.context, depth, 0, report)
 }
 
 func (e *identityEvaluation) finishCurrentIdentityScope(in identityElementEnd, depth int, report func(error) error) error {
@@ -480,7 +482,10 @@ func (e *identityEvaluation) finishCurrentIdentityScope(in identityElementEnd, d
 			return err
 		}
 	}
-	return e.finishSelections(in.context, depth, identitySelectionsOwnedByCurrentScope, report)
+	if last := len(e.scopes) - 1; last >= 0 && e.scopes[last].depth == depth {
+		return e.finishSelections(in.context, depth, last, report)
+	}
+	return nil
 }
 
 // finishNillableElementFields settles the fields that selected the ending
@@ -565,76 +570,46 @@ func (e *identityEvaluation) closeScopes(depth int, paths pathSource, report fun
 	return invalid, nil
 }
 
-type identitySelectionOwnership uint8
-
-const (
-	identitySelectionsOwnedByCurrentScope identitySelectionOwnership = iota
-	identitySelectionsOwnedByAncestorScope
-)
-
-func (e *identityEvaluation) finishSelections(
-	ctx startContext, depth int,
-	ownership identitySelectionOwnership,
-	report func(error) error,
-) error {
-	start, ok := e.selectionsToFinish(depth, ownership)
-	if !ok {
+// startSelectorHits orders each depth by scope, so the current scope's
+// selections form a suffix. Once they finish, the ancestor scopes' selections
+// at the same depth form the next suffix. Finish each in declaration order.
+func (e *identityEvaluation) finishSelections(ctx startContext, depth, firstScope int, report func(error) error) error {
+	start, err := e.selectionSuffix(depth, firstScope)
+	if err != nil {
+		return err
+	}
+	if start == len(e.selections) {
 		return nil
 	}
 	e.unlinkSelectionsFrom(start)
-	orig := e.selections
-	dst := e.selections[:start]
 	for i := start; i < len(e.selections); i++ {
 		sel := e.selections[i]
-		keep, err := e.finishSelectionCandidate(ctx, sel, depth, ownership, report)
-		if err != nil {
-			return err
-		}
-		if keep {
-			dst = append(dst, sel)
+		program := e.dispatch.Program(sel.constraint)
+		if err := e.finishSelectionWithConstraint(ctx, e.rt, program.Kind(), program.Refer(), sel, e.limits); err != nil {
+			if stop := e.finishSelectionError(sel, err, report); stop != nil {
+				return stop
+			}
 		}
 	}
-	e.keepSelections(orig, dst, start)
+	clear(e.selections[start:])
+	e.selections = e.selections[:start]
+	e.truncateFieldValues()
 	return nil
 }
 
-// selectionsToFinish returns where the selections at depth start, when one
-// of them can have the ownership.
-func (e *identityEvaluation) selectionsToFinish(depth int, ownership identitySelectionOwnership) (int, bool) {
-	// A scope that owns a selection at depth opened there and is the last one.
-	if ownership == identitySelectionsOwnedByCurrentScope && (len(e.scopes) == 0 || e.scopes[len(e.scopes)-1].depth < depth) {
-		return 0, false
+func (e *identityEvaluation) selectionSuffix(depth, firstScope int) (int, error) {
+	start := len(e.selections)
+	for start > 0 {
+		sel := &e.selections[start-1]
+		if sel.depth < depth || sel.scope < firstScope {
+			break
+		}
+		if sel.depth > depth {
+			return 0, xsderrors.InternalInvariant("pending identity selection is deeper than the ending element", nil)
+		}
+		start--
 	}
-	return e.selectionStartAtDepth(depth)
-}
-
-// keepSelections makes kept, a prefix of orig's storage that agrees with it
-// below unlinked, the pending selections and links the rest of it again.
-func (e *identityEvaluation) keepSelections(orig, kept []identitySelection, unlinked int) {
-	clear(orig[len(kept):])
-	e.selections = kept
-	for index := unlinked; index < len(kept); index++ {
-		e.linkSelection(index, kept[index].activity)
-	}
-	e.truncateFieldValues()
-}
-
-func (e *identityEvaluation) finishSelectionCandidate(ctx startContext, sel identitySelection, depth int, ownership identitySelectionOwnership, report func(error) error) (keep bool, err error) {
-	if sel.depth != depth {
-		return false, xsderrors.InternalInvariant("pending identity selection is deeper than the ending element", nil)
-	}
-	ownedHere, err := e.selectionOwnedAtDepth(sel, depth)
-	if err != nil {
-		return false, err
-	}
-	if ownedHere != (ownership == identitySelectionsOwnedByCurrentScope) {
-		return true, nil
-	}
-	program := e.dispatch.Program(sel.constraint)
-	if err := e.finishSelectionWithConstraint(ctx, e.rt, program.Kind(), program.Refer(), sel, e.limits); err != nil {
-		return false, e.finishSelectionError(sel, err, report)
-	}
-	return false, nil
+	return start, nil
 }
 
 func (e *identityEvaluation) finishSelectionError(sel identitySelection, err error, report func(error) error) error {

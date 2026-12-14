@@ -446,7 +446,7 @@ func assertSessionDocumentStateReset(t *testing.T, s *session) {
 	identity := &s.doc.identity
 	if len(identity.ids) != 0 || identity.idrefs.count() != 0 || len(identity.scopes) != 0 ||
 		len(identity.selections) != 0 || len(identity.fieldValues) != 0 || len(identity.matches) != 0 ||
-		identity.entries != 0 || identity.nextNodeID != 0 {
+		identity.entries != 0 {
 		t.Fatalf("identity state remains after reset: %+v", *identity)
 	}
 	for i, ref := range identity.idrefs.tail[:cap(identity.idrefs.tail)] {

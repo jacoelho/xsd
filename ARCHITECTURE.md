@@ -1121,8 +1121,11 @@ Cross-module contracts:
   `MaxIdentityEntries` bounds stored entries, pending selector matches, and
   pending field slots independently, as `ValidateOptions` documents. The
   stored entries are the facts held at one time: the IDs and IDREFs of the
-  document and the key, unique and keyref rows of its frames. A closed scope
-  returns every row no keyref of an open scope can still read
+  document and the key, unique and keyref rows of its frames. A reference
+  already matched to a document ID or a local key still counts for its
+  full lifetime. An inherited key can become ambiguous when another
+  descendant closes, so its presence cannot settle a reference early.
+  A closed scope returns every row no keyref of an open scope can still read
   (`identityState.closeScope`), and a list that fails releases the entries it
   staged. `identityState.reserveEntry` is the one admission against the limit.
   No option charges the work of field evaluation, which is the selected
@@ -1823,7 +1826,7 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `internal/validate/identity_work_external_test.go` and `internal/validate/identity_pending_scan_test.go` | Elements and attributes that no selection captures, below 250 open elements that hold up to 93,375 selections pending, validate within the controls (`timeratio.WithinControls`) of the chain alone and the same leaves below two elements, and so do elements named by a hundred field paths of one constraint below 40 open elements, where 780 pending selections are fewer than eight for each path; one value that 31,125 pending selections capture through a field of 10,000 paths validates within the control of the same document under a field of one path, so a selection that several paths of a field match from is walked once; no function of `internal/validate` outside the listed ones ranges over the pending selections or field slots, or loops to their length; and only methods of `identityState` write the stored-entry count |
 | `pkg/xmlstream/delimited_construct_end_test.go` | `TestReaderFailsAtTheFirstByteNoCompletionFollows`: every proper prefix of a set of well-formed seed documents, which together reach every construct the reader reads, is extended by every ASCII byte; where no completion follows the extension, alone or after one or two filler bytes, the reader fails there with a syntax error under a 1024-byte token limit and 4,096 filler bytes, not a limit. A completion is a closer and a resume point of the seed that the reader accepts as a whole document, so the guard holds the byte-level failure point to the reader's own document verdict, whose conformance the corpus owns; a completion missing from the closers fails the guard. It does not cover non-ASCII bytes, a byte the reader rejects although a completion follows it, or end-tag name identity and namespace bindings, which `Reader.Next` judges on complete tokens. A new construct needs a seed that reaches it |
 | `pkg/xmlstream/xml_prefix_comparison_external_test.go` | The xml prefix resolves to the XML namespace without a binding in one place: `stack.resolvePrefix` gives it its own binding head, and the non-test files of the package compare a prefix with `xml`, by `==`, `!=` or a switch case on `vocab.XMLPrefix` or the literal, only in `resolvePrefix`, `validateNamespaceBinding` (the constraint on declaring it) and `isLexicalXMLSpaceName` (a lexical attribute name before admission); an allowed declaration that no longer compares fails too. It does not see a comparison through a variable that holds the prefix spelling |
-
+| `pkg/xmlstream/scanned_runs_test.go` | Where the reader scans a run of bytes inside its input window instead of reading each byte, the result is the one byte-by-byte reading gives: for runs of 0 to 23 bytes in an attribute value, text, a CDATA section, a comment and a processing instruction, each reader split delivers the same characters, ends the construct at its first delimiter, and fails at the column of the first invalid byte or, in a CDATA section, of the first byte over the token limit |
 | `internal/validate/session_retention_test.go` | A session that has validated documents growing every structure the reset policy caps past its cap and up to it retains at most the per-session bytes `docs/RESOURCE_LIMITS.md` publishes |
 | `internal/validate/session_pool_test.go` | The engine session pool retains a session after overlapping validations of any width; a validation without overlap reuses it and allocates nothing, and an overlap of two allocates; a sequential call after a burst allocates nothing; a panicking validation leaves the pool without its session; a session from `NewSession` whose reader panics is reset and released, and then accepts a document that repeats the ID and key of the interrupted one; a session from `NewSession` never becomes idle in the pool; a document from a `*strings.Reader` or `*bytes.Reader` larger than the first input window of a reader that states no length arrives in one read |
 | `internal/schema/declared_attribute_use_external_test.go` | The type facts a declared attribute use publishes equal what the value program and `Schema.SimpleTypeUnavailable` report for its type, and only a `fixed` use returns a `FixedValue` |
@@ -3213,8 +3216,7 @@ condition on a job or step and no path filter on a trigger.
   the start name in a session helper around `Schema.ResolveSymbols` is past
   the inlining budget: with it, and with the ring scanned through a helper
   that returned a slot, the benchmark was 2.1% slower than with both
-  written out in `session.start` and
-  `nameCache.internSymbol`.
+  written out in `session.start` and `nameCache.intern`.
 - The reader's 8-entry ring in front of its spelling map is promoted, after 1024
   ring misses, to a two-way set-associative table of 32 sets indexed by a hash
   of the name bytes, and the ring entries move into it. A ring that inserts on a
@@ -3305,6 +3307,10 @@ condition on a job or step and no path filter on a trigger.
   charge behind a consumer mode and defining the limit to cover scanned
   length as well was rejected with it: the input limits already bound the
   scan, and compilation and validation would still disagree.
+- Scanning a CDATA run to its `]` and charging it whole was rejected: the
+  token limit would then fail at the start of the run, whose position depends
+  on how the input splits into windows, instead of at the first byte over the
+  limit.
 
 ### Validation, Sessions And Identity
 
@@ -3428,8 +3434,8 @@ condition on a job or step and no path filter on a trigger.
 - Slices of pending selections for each constraint, searched by depth, were
   rejected for the chain through the selections: a session would retain one
   slice for each constraint, where the chain adds three 32-bit indexes to a
-  selection. A selection stays 64 bytes because its field slots are indexed in
-  32 bits as well, which is why `MaxIdentityEntries` admits at most
+  selection. Its field slots are indexed in 32 bits as well, which is why
+  `MaxIdentityEntries` admits at most
   2,147,483,647; wider links made the documents that hold thousands of
   selections pending allocate up to 28% more.
 - Dropping `AttributeFieldBaseDepths` for the attribute index was rejected:
@@ -3487,6 +3493,13 @@ condition on a job or step and no path filter on a trigger.
   because every intervening element completes its own inherited tables. Eager
   empty frames on every element were rejected in favour of sparse inherited
   frames.
+- Numbering each selection and carrying that number in every key row was
+  redundant. At a merge, a local row wins. Otherwise equal keys came from
+  disjoint child subtrees, so they conflict even when their paths are equal.
+- Rebuilding the pending selection chains at each scope close was rejected.
+  Selector hits already arrive at selection creation in scope order, then
+  declaration order. The current scope can finish its own rows first and
+  leave the ancestor rows linked until their fields have seen its outcome.
 - Alternative field states for undeclared lax attributes are rejected in
   [I-022](docs/spec/INTERPRETATIONS.md#i-022--undeclared-lax-attributes-are-unknown-field-values).
 - A retained set of hint namespaces with `MaxSchemaLocationNamespaces` and

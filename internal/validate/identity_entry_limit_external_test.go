@@ -79,3 +79,26 @@ func TestMaxIdentityEntriesBoundsPendingFieldValues(t *testing.T) {
 		t.Fatalf("session reuse after pending field-value limit: %v", err)
 	}
 }
+
+func TestResolvedReferencesStillCountAgainstMaxIdentityEntries(t *testing.T) {
+	const schema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="root"><xs:complexType><xs:sequence>
+    <xs:element name="row" maxOccurs="unbounded"><xs:complexType>
+      <xs:attribute name="id" type="xs:ID"/>
+      <xs:attribute name="ref" type="xs:IDREF"/>
+    </xs:complexType></xs:element>
+  </xs:sequence></xs:complexType>
+    <xs:unique name="ids"><xs:selector xpath="row"/><xs:field xpath="@id"/></xs:unique>
+    <xs:keyref name="refs" refer="ids"><xs:selector xpath="row"/><xs:field xpath="@ref"/></xs:keyref>
+  </xs:element>
+</xs:schema>`
+	pool := validate.NewSessionPool(compileSchema(t, schema))
+	const doc = `<root><row id="a"/><row ref="a"/><row ref="a"/></root>`
+	for _, limit := range []int{4, 5} {
+		err := pool.Validate(strings.NewReader(doc), validate.Options{MaxIdentityEntries: limit})
+		expectValidationCode(t, err, xsderrors.CodeValidationLimit)
+	}
+	if err := pool.Validate(strings.NewReader(doc), validate.Options{MaxIdentityEntries: 6}); err != nil {
+		t.Fatalf("exact limit after reuse: %v", err)
+	}
+}

@@ -48,7 +48,7 @@ func continuesName(b byte) bool {
 	return b >= utf8.RuneSelf || nameByteClasses[b]&(nameByteChar|nameByteColon) != 0
 }
 
-// readName reads a name whose first byte the caller has consumed. The name
+// readName reads a name whose first byte the caller just consumed. The name
 // fails at the first byte it cannot hold: an ASCII first byte that cannot start
 // a name, or a terminator that is not a delimiter. Bytes are charged in order
 // before that judgement, so a valid name prefix longer than the token limit
@@ -57,19 +57,38 @@ func (p *parser) readName(first byte) (xml.Name, error) {
 	if first < utf8.RuneSelf && nameByteClasses[first]&nameByteStart == 0 {
 		return xml.Name{}, p.rejectNameStart()
 	}
-	if name, ok, err := p.readWindowName(first); ok {
-		return name, err
+	window := p.br.buf[p.br.off-1 : p.br.end]
+	scan := startQNameScan(first)
+	n := 1
+	for n < len(window) && nameByteClasses[window[n]]&nameByteChar != 0 {
+		n++
 	}
-	return p.readChunkedName(first)
+	if n < len(window) && nameByteClasses[window[n]]&nameByteTerminator == 0 {
+		n += scan.scan(window[n:], n)
+	}
+	if n == len(window) {
+		return p.readChunkedName(window, scan)
+	}
+	if err := p.chargeTokenBytes(n); err != nil {
+		return xml.Name{}, err
+	}
+	p.br.consumeBuffered(n - 1)
+	spelling := window[:n]
+	if scan.colon == 0 && scan.high < utf8.RuneSelf && nameByteClasses[window[n]]&nameByteDelimiter != 0 {
+		local, symbol := p.names.intern(spelling)
+		p.nameSymbol = symbol
+		return xml.Name{Local: local}, nil
+	}
+	return p.endName(spelling, scan, window[n])
 }
 
 // readChunkedName reads a name into nameBuf one buffered chunk at a time.
-func (p *parser) readChunkedName(first byte) (xml.Name, error) {
+func (p *parser) readChunkedName(window []byte, scan qnameScan) (xml.Name, error) {
 	p.nameBuf = p.nameBuf[:0]
-	if err := p.appendTokenByte(&p.nameBuf, first); err != nil {
+	if err := p.appendTokenBytes(&p.nameBuf, window); err != nil {
 		return xml.Name{}, err
 	}
-	scan := startQNameScan(first)
+	p.br.consumeBuffered(len(window) - 1)
 	chunk, err := p.br.buffered()
 	for err == nil {
 		n := scan.scan(chunk, len(p.nameBuf))
@@ -113,42 +132,6 @@ func (p *parser) endName(name []byte, scan qnameScan, stop byte) (xml.Name, erro
 		return xml.Name{}, errInvalidQName
 	}
 	return p.internQNameParts(prefix, local), nil
-}
-
-// readWindowName admits a name whose first byte, remaining bytes, and
-// terminator are all in the read window, interning it from the window instead
-// of copying it to nameBuf. ok is false, with nothing charged or consumed, when
-// first is no longer the window byte before off or the name may continue past
-// the window; readName then takes the chunked path. It charges and judges in
-// the chunked path's order, so both paths report the same failure.
-func (p *parser) readWindowName(first byte) (name xml.Name, ok bool, err error) {
-	b := &p.br
-	off, end := b.off, b.end
-	// An equal byte before off spells the same name even if it came from an
-	// earlier window, because the name is interned by value.
-	if off == 0 || off >= end || b.buf[off-1] != first {
-		return xml.Name{}, false, nil
-	}
-	window := b.buf[off:end]
-	scan := startQNameScan(first)
-	n := 0
-	if nameByteClasses[window[0]]&nameByteTerminator == 0 {
-		if n = scan.scan(window, 1); n == len(window) {
-			return xml.Name{}, false, nil
-		}
-	}
-	if err = p.chargeTokenBytes(1 + n); err != nil {
-		return xml.Name{}, true, err
-	}
-	b.consumeBuffered(n)
-	spelling := b.buf[off-1 : off+n]
-	if scan.colon == 0 && scan.high < utf8.RuneSelf && nameByteClasses[window[n]]&nameByteDelimiter != 0 {
-		local, symbol := p.names.intern(spelling)
-		p.nameSymbol = symbol
-		return xml.Name{Local: local}, true, nil
-	}
-	name, err = p.endName(spelling, scan, window[n])
-	return name, true, err
 }
 
 // qnameScan judges a name read in chunks byte by byte. An ASCII byte its

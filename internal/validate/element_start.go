@@ -27,9 +27,13 @@ func (s *session) start(line, col int64, name xml.Name, attrs []xmlstream.Attr) 
 	if err := s.startType(rn, attrs, &xsi, line, col, &start); err != nil {
 		return s.failPendingStart(name, elementWildcardSkipped, err)
 	}
-	nilled, err := s.assessElementStart(&start, attrs, xsi)
-	if err != nil {
-		return s.failPendingStart(name, start.mode, err)
+	var nilled bool
+	if start.needsAssessment(xsi) {
+		var err error
+		nilled, err = s.assessElementStart(&start, attrs, xsi)
+		if err != nil {
+			return s.failPendingStart(name, start.mode, err)
+		}
 	}
 	var schemaFrame *frame
 	if expandedInstancePath(start.mode, rn) == xmlPathExpanded {
@@ -38,8 +42,11 @@ func (s *session) start(line, col int64, name xml.Name, attrs []xmlstream.Attr) 
 		schemaFrame = s.doc.commitStart(name)
 	}
 	s.fillSchemaFrame(schemaFrame, &start, nilled)
-	if err = s.startFrameIdentity(rn, schemaFrame, line, col); err != nil {
+	if err := s.startFrameIdentity(rn, schemaFrame, line, col); err != nil {
 		return err
+	}
+	if len(attrs) == 0 && start.selected.EmptyAttributesComplete {
+		return nil
 	}
 	return s.validateStartAttributes(&start, attrs, line, col)
 }
@@ -120,7 +127,7 @@ func (s *session) selectRootXSIType(attr *xmlstream.Attr, start *schemaStart) er
 type schemaStart struct {
 	selected    schema.TypeStart
 	element     schema.ElementID
-	declaration startDeclaration
+	declaration schema.ElementStartInfo
 	mode        elementMode
 	invalid     bool
 }
@@ -132,13 +139,8 @@ func undeclaredSchemaStart(selected schema.TypeStart) schemaStart {
 // declareStart makes start the assessed start of an element governed by
 // declaration element at its declared type.
 func (s *session) declareStart(start *schemaStart, element schema.ElementID) {
-	declaration := s.rt.ElementStart(element, &start.selected)
+	start.declaration = s.rt.ElementStart(element, &start.selected)
 	start.element = element
-	start.declaration = startDeclaration{
-		block:    declaration.Block,
-		abstract: declaration.Abstract,
-		nillable: declaration.Nillable,
-	}
 	start.mode = elementAssessed
 	start.invalid = false
 }
@@ -147,36 +149,19 @@ func wildcardSkippedSchemaStart() schemaStart {
 	return schemaStart{element: schema.NoElement, mode: elementWildcardSkipped}
 }
 
+func (start *schemaStart) needsAssessment(xsi xsiStartIndexes) bool {
+	return start.mode == elementAssessed && (start.declaration.Abstract || start.selected.Info.Unavailable ||
+		abstractComplexType(start.selected.Type, start.selected.Info) || xsi.typ >= 0 || xsi.nilAttr >= 0)
+}
+
 func (s *session) assessElementStart(
 	start *schemaStart,
 	attrs []xmlstream.Attr,
 	xsi xsiStartIndexes,
 ) (bool, error) {
-	if start.mode != elementAssessed {
-		return false, nil
-	}
 	if err := s.initialElementAssessment(start); err != nil {
 		return false, err
 	}
-	// Initial assessment may replace the start, so read it after.
-	selected := &start.selected
-	if xsi.nilAttr < 0 && xsi.typ < 0 {
-		if !abstractComplexType(selected.Type, selected.Info) {
-			return false, nil
-		}
-		return false, s.recoverElementStartAssessment(start, elementStartIssueError(s.rt, start, abstractTypeIssue))
-	}
-	return s.assessXSIElementStart(start, attrs, xsi)
-}
-
-// assessXSIElementStart assesses xsi:nil, then xsi:type. Each keeps its
-// successful result when the other fails, and each owns its own diagnostic;
-// identity capture of the same attributes never repeats them.
-func (s *session) assessXSIElementStart(
-	start *schemaStart,
-	attrs []xmlstream.Attr,
-	xsi xsiStartIndexes,
-) (bool, error) {
 	xsiNil, err := s.assessXSINil(start, attrs, xsi.nilAttr)
 	if err != nil {
 		return false, err
@@ -216,14 +201,6 @@ func (s *session) completeElementStartAssessment(start *schemaStart, xsiNil asse
 	return start.nilled(xsiNil), s.recoverElementStartAssessment(start, elementStartIssueError(s.rt, start, startIssue))
 }
 
-// startDeclaration is what a start keeps of its governing declaration; it is
-// zero when the start has none.
-type startDeclaration struct {
-	block    schema.DerivationMask
-	abstract bool
-	nillable bool
-}
-
 type assessedNilValue struct {
 	value     bool
 	specified bool
@@ -248,7 +225,7 @@ func (start *schemaStart) issue(xsiNil assessedNilValue) elementStartIssue {
 	if abstractComplexType(start.selected.Type, start.selected.Info) {
 		return abstractTypeIssue
 	}
-	if xsiNil.specified && start.declared() && !start.declaration.nillable {
+	if xsiNil.specified && start.declared() && !start.declaration.Nillable {
 		return notNillableIssue
 	}
 	if start.nilled(xsiNil) && start.selected.Frame.TextContent.HasFixedElementValue() {
@@ -271,7 +248,7 @@ func abstractComplexType(typeID schema.TypeID, info schema.TypeInfo) bool {
 
 func (s *session) initialElementAssessment(start *schemaStart) error {
 	if !start.selected.Info.Unavailable {
-		if start.declaration.abstract {
+		if start.declaration.Abstract {
 			// An abstract declaration still governs: its type assesses the content.
 			return s.recoverElementStartAssessment(start, abstractElementError(s.rt, start.element))
 		}
@@ -349,7 +326,7 @@ func (s *session) fillSchemaFrame(f *frame, start *schemaStart, nilled bool) {
 	f.textContent = read.TextContent
 	f.simpleContent = read.SimpleContent
 	f.nilled = nilled
-	f.nillable = start.declaration.nillable
+	f.nillable = start.declaration.Nillable
 	f.assessmentInvalid = start.invalid
 }
 
@@ -369,10 +346,6 @@ func (s *session) startFrameIdentity(rn schema.RuntimeName, f *frame, line, col 
 	if !s.doc.identity.hasConstraints() {
 		return nil
 	}
-	return s.startConstrainedFrameIdentity(rn, f, line, col)
-}
-
-func (s *session) startConstrainedFrameIdentity(rn schema.RuntimeName, f *frame, line, col int64) error {
 	return s.doc.identity.startElement(identityElementStart{
 		name:    rn,
 		element: f.element,
@@ -384,9 +357,6 @@ func (s *session) startConstrainedFrameIdentity(rn schema.RuntimeName, f *frame,
 func (s *session) validateStartAttributes(start *schemaStart, attrs []xmlstream.Attr, line, col int64) error {
 	switch start.mode {
 	case elementAssessed:
-		if len(attrs) == 0 && start.selected.EmptyAttributesComplete {
-			return nil
-		}
 		s.doc.identity.beginAttributes()
 		return s.validateAttributes(start.selected.Type, attrs, line, col)
 	case elementWildcardSkipped:

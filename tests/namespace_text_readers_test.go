@@ -273,7 +273,7 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 	"internal/validate: contentExpectationMessage": {reads: map[string]int{"calls internal/schema: Schema.WildcardDescription": 1, "hands text to internal/diagnostictext.ExpandedName": 1, "hands to another package what a callback returns": 2}, callerPays: true},
 	"internal/validate: elementStartIssueError": {
 		reads:   map[string]int{"calls internal/validate: typeDiagnosticLabel": 1},
-		callers: []string{"internal/validate: session.assessElementStart", "internal/validate: session.completeElementStartAssessment"},
+		callers: []string{"internal/validate: session.completeElementStartAssessment"},
 		paid:    textDiagnostic,
 	},
 	"internal/validate: fixedAttributeMessage":           {reads: map[string]int{"calls internal/schema: RuntimeName.Quoted": 1, "concatenates text": 1}, callerPays: true},
@@ -297,7 +297,7 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 	},
 	"internal/validate: session.assessXSIType": {
 		reads:   map[string]int{"calls internal/validate: unavailableElementTypeMessage": 1},
-		callers: []string{"internal/validate: session.assessXSIElementStart"},
+		callers: []string{"internal/validate: session.assessElementStart"},
 		paid:    textDiagnostic,
 	},
 	"internal/validate: session.attributeValueError": {
@@ -366,11 +366,6 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 		paid:    textDiagnostic,
 	},
 	"pkg/xmlstream: duplicateAttributeError": {},
-	"pkg/xmlstream: expectedNameLen": {
-		reads:   map[string]int{"reads the bytes of text": 1},
-		callers: []string{"pkg/xmlstream: parser.readExpectedEndName"},
-		paid:    textPrefix,
-	},
 	"pkg/xmlstream: quoteLexical": {
 		reads:   map[string]int{"hands text to internal/diagnostictext.QuoteParts": 1},
 		callers: []string{"pkg/xmlstream: stack.matchClosingName"},

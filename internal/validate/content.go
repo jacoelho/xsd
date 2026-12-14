@@ -142,16 +142,6 @@ func (s *session) incompleteContentError(ctx startContext, parent *frame) error 
 	return validation(ctx, xsderrors.CodeValidationContent, "content is incomplete; expected next child "+contentExpectationMessage(s.rt, expected))
 }
 
-func (s *session) completeFrame(f *frame, line, col int64) error {
-	if !f.typ.IsComplex() {
-		return nil
-	}
-	if s.rt.CompleteContent(f.content) {
-		return nil
-	}
-	return s.incompleteContentError(s.doc.context(line, col), f)
-}
-
 func (s *session) contentScratch(f *frame) schema.ContentScratch {
 	return schema.NewContentScratch(s.doc.allBits, f.bitBase, f.allWords)
 }

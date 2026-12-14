@@ -23,7 +23,6 @@ type identityLimits struct {
 // key/unique/keyref data.
 type identityState struct {
 	ids          map[string]retainedPath
-	idrefs       identityReferences[identityRef]
 	idleRefs     []identityTupleRef
 	idleTable    map[string]identityTableEntry
 	fieldStaging identityFieldStaging
@@ -31,8 +30,8 @@ type identityState struct {
 	selections   []identitySelection // Ordered by nondecreasing selection depth.
 	fieldValues  []identityFieldValue
 	matches      []identityFieldMatch
+	idrefs       identityReferences[identityRef]
 	entries      int
-	nextNodeID   uint64
 }
 
 // identityFieldStaging owns the temporary ID/IDREF batch until validation
@@ -50,6 +49,20 @@ func (s *identityFieldStaging) reset() {
 		clear(s.ids)
 	}
 	s.values = resetRetained(s.values, maxRetainedSliceCap)
+}
+
+// Index the previous ID only when another follows it. A single ID needs
+// no batch duplicate check.
+func (s *identityFieldStaging) duplicateID(id string) bool {
+	if len(s.values) == 0 {
+		return false
+	}
+	if s.ids == nil {
+		s.ids = make(map[string]struct{})
+	}
+	s.ids[s.values[len(s.values)-1]] = struct{}{}
+	_, duplicate := s.ids[id]
+	return duplicate
 }
 
 type identityRef struct {
@@ -72,16 +85,12 @@ type identityScope struct {
 	invalid          bool
 }
 
-// identityTableEntry records where a key tuple was first seen. originDepth is
-// the immutable depth of the scope that published the tuple; it remains
-// unchanged when the entry is propagated to an ancestor. Conflict marks tuples
-// for which all retained candidates came from descendant scopes with differing
-// nodes.
+// originDepth is the publishing element's depth, unchanged on propagation.
+// Depths start at one. The zero entry marks conflicting descendant tuples
+// until completion or replacement by a local row.
 type identityTableEntry struct {
 	path        retainedPath
-	node        uint64
 	originDepth int
-	conflict    bool
 }
 
 type identityTupleRef struct {
@@ -98,7 +107,6 @@ type identityTupleRef struct {
 // identitySelection retains its selected depth, not a path; immediate
 // diagnostics project the depth from the live document path.
 type identitySelection struct {
-	node  uint64
 	scope int
 	depth int
 	line  int64
@@ -219,10 +227,7 @@ func (s *identityState) releaseEntries(count int) {
 
 // checkIDRefs reports unresolved IDREFs through report.
 func (s *identityState) checkIDRefs(paths pathSource, report func(error) error) error {
-	if s.idrefs.count() == 0 {
-		return nil
-	}
-	for ref := range s.idrefs.all {
+	for ref := range s.idrefs.deferred {
 		if _, ok := s.ids[ref.value]; ok {
 			continue
 		}
@@ -271,28 +276,24 @@ func (s *identityState) startSelection(ctx startContext, scope, depth int, const
 	// Every truncation clears the slots it releases, so the reserved slots
 	// are zero.
 	s.fieldValues = slices.Grow(s.fieldValues, fieldCount)[:fieldStart+fieldCount]
-	s.nextNodeID++
 	s.selections = append(s.selections, identitySelection{
 		scope:      scope,
 		constraint: constraint,
 		depth:      depth,
 		fieldStart: int32(fieldStart), //nolint:gosec // The check above keeps it below maxEntries, at most maxIdentityEntries.
 		fieldLen:   int32(fieldCount), //nolint:gosec // The check above keeps it within maxEntries, at most maxIdentityEntries.
-		node:       s.nextNodeID,
 		line:       ctx.line,
 		col:        ctx.column,
 	})
 	return nil
 }
 
-func (s *identityState) selectionStartAtDepth(depth int) (int, bool) {
-	start := s.selectionsBelowDepth(len(s.selections), depth)
-	return start, start < len(s.selections) && s.selections[start].depth == depth
-}
-
 // selectionsBelowDepth returns how many of the first count selections have a
 // depth less than depth.
 func (s *identityState) selectionsBelowDepth(count, depth int) int {
+	if count == 0 || s.selections[0].depth >= depth {
+		return 0
+	}
 	return sort.Search(count, func(i int) bool {
 		return s.selections[i].depth >= depth
 	})
@@ -441,14 +442,6 @@ func (s *identityState) validateFieldMatches(matches []identityFieldMatch) error
 		}
 	}
 	return nil
-}
-
-func (s *identityState) selectionOwnedAtDepth(sel identitySelection, depth int) (bool, error) {
-	scope, err := s.selectionScope(sel)
-	if err != nil {
-		return false, err
-	}
-	return scope.depth == depth, nil
 }
 
 func (s *identityState) invalidateSelectionScope(sel identitySelection) error {
@@ -607,7 +600,7 @@ func (s *identityState) publishIdentityKey(ctx startContext, rt *schema.Schema, 
 	if table == nil {
 		table = s.openTable(scope, sel.constraint)
 	}
-	table[key] = identityTableEntry{path: sel.retainedPath(ctx), node: sel.node, originDepth: scope.depth}
+	table[key] = identityTableEntry{path: sel.retainedPath(ctx), originDepth: scope.depth}
 	return nil
 }
 
@@ -624,11 +617,17 @@ func (s *identityState) openTable(scope *identityScope, constraint schema.Identi
 	return table
 }
 
-// appendIdentityKeyRef retains ref, located at sel, for resolution when its
-// scope closes.
+// A local key survives every later merge. An inherited key can still
+// conflict with a sibling's key, so it must wait until the scope closes.
 func (s *identityState) appendIdentityKeyRef(ctx startContext, scope *identityScope, ref identityTupleRef, sel identitySelection, limits identityLimits) error {
 	if err := s.reserveEntry(ctx, limits); err != nil {
 		return err
+	}
+	if !ref.unmatched {
+		if entry, ok := scope.tables[ref.refer][ref.key]; ok && entry.originDepth == scope.depth {
+			scope.refs.resolved++
+			return nil
+		}
 	}
 	if scope.refs.tail == nil {
 		scope.refs.tail = s.idleRefs
@@ -736,9 +735,9 @@ func uvarintLen(n int) int {
 }
 
 func validateIdentityScopeRefs(rt *schema.Schema, scope *identityScope, paths pathSource, report func(error) error) error {
-	for ref := range scope.refs.all {
+	for ref := range scope.refs.deferred {
 		if !ref.unmatched {
-			if entry, ok := scope.tables[ref.refer][ref.key]; ok && !entry.conflict {
+			if scope.tables[ref.refer][ref.key].originDepth != 0 {
 				continue
 			}
 		}
@@ -777,7 +776,7 @@ func (s *identityState) completeTables(scope *identityScope) {
 	}
 	for _, table := range scope.tables {
 		for key, entry := range table {
-			if entry.conflict {
+			if entry.originDepth == 0 {
 				delete(table, key)
 				s.entries--
 			}
@@ -863,31 +862,22 @@ func mergeIdentityTable(parent, child map[string]identityTableEntry, parentDepth
 		larger, smaller = child, parent
 	}
 	conflict := false
-	for key, childEntry := range smaller {
-		parentEntry, exists := larger[key]
+	for key, entry := range smaller {
+		other, exists := larger[key]
 		if !exists {
-			larger[key] = childEntry
+			larger[key] = entry
 			continue
 		}
-		if !parentIsLarger {
-			parentEntry, childEntry = childEntry, parentEntry
+		if parentIsLarger {
+			entry = other
 		}
-		merged := mergeIdentityTableEntry(parentEntry, childEntry, parentDepth)
-		larger[key] = merged
-		conflict = conflict || merged.conflict
+		// A local row wins. Otherwise the two rows came from disjoint
+		// child subtrees and necessarily identify different nodes.
+		if entry.originDepth != parentDepth {
+			entry = identityTableEntry{}
+			conflict = true
+		}
+		larger[key] = entry
 	}
 	return larger, conflict
-}
-
-// mergeIdentityTableEntry keeps a parent scope's local entry over descendant
-// entries. Descendant entries from different nodes become conflicts, which
-// scope completion excludes before propagation.
-func mergeIdentityTableEntry(parent, child identityTableEntry, parentDepth int) identityTableEntry {
-	if parent.originDepth == parentDepth {
-		return parent
-	}
-	if parent.conflict || child.conflict || parent.node != child.node {
-		parent.conflict = true
-	}
-	return parent
 }

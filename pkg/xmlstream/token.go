@@ -50,10 +50,7 @@ func (t *Token) IsCDATA() bool {
 	return t.textKind == characterDataCDATA
 }
 
-// begin retires only the previous active payload. t must be zero or a produced
-// token with zero inactive fields. Clear headers, never their borrowed backing:
-// a publisher may already have prepared its next payload in that same storage.
-func (t *Token) begin(kind TokenKind, line, column int64) {
+func (t *Token) retire() {
 	switch t.Kind {
 	case KindStart:
 		t.Start = StartElement{}
@@ -64,8 +61,9 @@ func (t *Token) begin(kind TokenKind, line, column int64) {
 		t.textKind = characterDataInvalid
 	case KindPI, KindComment:
 	}
-	t.StartOffset = 0
-	t.EndOffset = 0
+}
+
+func (t *Token) begin(kind TokenKind, line, column int64) {
 	t.Kind = kind
 	t.Line = line
 	t.Column = column

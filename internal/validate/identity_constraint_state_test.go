@@ -107,19 +107,16 @@ func TestIdentitySelectionLimitPrecedesPendingStateAllocation(t *testing.T) {
 	state.startSelectionForTest(identityTestContext("/root/a", 2, 3), 0, 1, 0, 2)
 	wantSelections := len(state.selections)
 	wantFields := len(state.fieldValues)
-	wantNodeID := state.nextNodeID
 
 	err := state.startSelection(identityTestContext("/root/a/a", 4, 5), 0, 2, 0, 3, 1)
 	expectXSDCode(t, err, xsderrors.CodeValidationLimit)
-	if len(state.selections) != wantSelections || len(state.fieldValues) != wantFields || state.nextNodeID != wantNodeID {
+	if len(state.selections) != wantSelections || len(state.fieldValues) != wantFields {
 		t.Fatalf(
-			"denied selection mutated state: selections=%d fields=%d node=%d, want %d/%d/%d",
+			"denied selection mutated state: selections=%d fields=%d, want %d/%d",
 			len(state.selections),
 			len(state.fieldValues),
-			state.nextNodeID,
 			wantSelections,
 			wantFields,
-			wantNodeID,
 		)
 	}
 }
@@ -133,12 +130,11 @@ func TestIdentitySelectionFieldValueLimitPrecedesAllocation(t *testing.T) {
 		if err := state.startSelection(identityTestContext("/root/a/a", 0, 0), 0, 2, 0, 2, 4); err != nil {
 			t.Fatal(err)
 		}
-		if len(state.selections) != 2 || len(state.fieldValues) != 4 || state.nextNodeID != 2 {
+		if len(state.selections) != 2 || len(state.fieldValues) != 4 {
 			t.Fatalf(
-				"exact limit state: selections=%d fields=%d node=%d, want 2/4/2",
+				"exact limit state: selections=%d fields=%d, want 2/4",
 				len(state.selections),
 				len(state.fieldValues),
-				state.nextNodeID,
 			)
 		}
 	})
@@ -159,25 +155,21 @@ func TestIdentitySelectionFieldValueLimitPrecedesAllocation(t *testing.T) {
 			wantSelectionCap := cap(state.selections)
 			wantFields := len(state.fieldValues)
 			wantFieldCap := cap(state.fieldValues)
-			wantNodeID := state.nextNodeID
 
 			err := state.startSelection(identityTestContext("/root/a/a", 0, 0), 0, 2, 0, test.fieldCount, 4)
 			expectXSDCode(t, err, xsderrors.CodeValidationLimit)
 			if len(state.selections) != wantSelections || cap(state.selections) != wantSelectionCap ||
-				len(state.fieldValues) != wantFields || cap(state.fieldValues) != wantFieldCap ||
-				state.nextNodeID != wantNodeID {
+				len(state.fieldValues) != wantFields || cap(state.fieldValues) != wantFieldCap {
 				t.Fatalf(
-					"denied selection mutated state: selections=%d/%d fields=%d/%d node=%d, want %d/%d %d/%d %d",
+					"denied selection mutated state: selections=%d/%d fields=%d/%d, want %d/%d %d/%d",
 					len(state.selections),
 					cap(state.selections),
 					len(state.fieldValues),
 					cap(state.fieldValues),
-					state.nextNodeID,
 					wantSelections,
 					wantSelectionCap,
 					wantFields,
 					wantFieldCap,
-					wantNodeID,
 				)
 			}
 		})
@@ -191,11 +183,10 @@ func TestIdentitySelectionRejectsDecreasingDepth(t *testing.T) {
 	state.startSelectionForTest(identityTestContext("/root/child", 0, 0), 0, 2, 0, 1)
 	wantSelections := len(state.selections)
 	wantFields := len(state.fieldValues)
-	wantNodeID := state.nextNodeID
 
 	err := state.startSelection(identityTestContext("/root", 0, 0), 0, 1, 0, 1, defaultMaxIdentityEntries)
 	expectXSDCode(t, err, xsderrors.CodeInternalInvariant)
-	if len(state.selections) != wantSelections || len(state.fieldValues) != wantFields || state.nextNodeID != wantNodeID {
+	if len(state.selections) != wantSelections || len(state.fieldValues) != wantFields {
 		t.Fatal("rejected selection changed identity state")
 	}
 }
@@ -229,8 +220,7 @@ func TestIdentityStateResetClearsAndDropsOversizedState(t *testing.T) {
 		matches: append(make([]identityFieldMatch, 0, 2),
 			identityFieldMatch{selection: 1, field: 2},
 		),
-		entries:    3,
-		nextNodeID: 4,
+		entries: 3,
 	}
 	state = state.recycled()
 	if state.ids == nil {
@@ -244,10 +234,9 @@ func TestIdentityStateResetClearsAndDropsOversizedState(t *testing.T) {
 		len(state.selections) != 0 ||
 		len(state.fieldValues) != 0 ||
 		len(state.matches) != 0 ||
-		state.entries != 0 ||
-		state.nextNodeID != 0 {
+		state.entries != 0 {
 		t.Fatalf(
-			"Reset() retained state: ids=%d idrefs=%d staged_ids=%d staged_values=%d scopes=%d selections=%d fields=%d matches=%d entries=%d nextNodeID=%d",
+			"Reset() retained state: ids=%d idrefs=%d staged_ids=%d staged_values=%d scopes=%d selections=%d fields=%d matches=%d entries=%d",
 			len(state.ids),
 			state.idrefs.count(),
 			len(state.fieldStaging.ids),
@@ -257,7 +246,6 @@ func TestIdentityStateResetClearsAndDropsOversizedState(t *testing.T) {
 			len(state.fieldValues),
 			len(state.matches),
 			state.entries,
-			state.nextNodeID,
 		)
 	}
 	if got := state.scopes[:cap(state.scopes)][0]; got.tables != nil || got.constraints.Len() != 0 || got.refs.tail != nil || got.refs.full != nil {
@@ -288,7 +276,7 @@ func TestIdentityStateResetClearsAndDropsOversizedState(t *testing.T) {
 	state.fieldValues = append(make([]identityFieldValue, 0, oversized), identityFieldValue{})
 	state.matches = append(make([]identityFieldMatch, 0, oversized), identityFieldMatch{})
 	state.entries = 2
-	state.nextNodeID = 5
+
 	state = state.recycled()
 	if state.ids != nil ||
 		state.idrefs.tail != nil || state.idrefs.full != nil ||
@@ -298,10 +286,9 @@ func TestIdentityStateResetClearsAndDropsOversizedState(t *testing.T) {
 		state.selections != nil ||
 		state.fieldValues != nil ||
 		state.matches != nil ||
-		state.entries != 0 ||
-		state.nextNodeID != 0 {
+		state.entries != 0 {
 		t.Fatalf(
-			"Reset() retained oversized state: ids=%v idrefs=%v staged_ids=%v staged_values=%v scopes=%v selections=%v fields=%v matches=%v entries=%d nextNodeID=%d",
+			"Reset() retained oversized state: ids=%v idrefs=%v staged_ids=%v staged_values=%v scopes=%v selections=%v fields=%v matches=%v entries=%d",
 			state.ids,
 			state.idrefs,
 			state.fieldStaging.ids,
@@ -311,7 +298,6 @@ func TestIdentityStateResetClearsAndDropsOversizedState(t *testing.T) {
 			state.fieldValues,
 			state.matches,
 			state.entries,
-			state.nextNodeID,
 		)
 	}
 }
@@ -676,18 +662,18 @@ func TestIdentityTableLocalEntryWinsPropagatedChildInEitherCompletionOrder(t *te
 		parentDepth := state.scopes[0].depth
 		childDepth := state.scopes[1].depth
 		state.scopes[0].tables = map[schema.IdentityConstraintID]map[string]identityTableEntry{
-			keyID: {"x": {path: explicitRetainedPath("/root"), node: 1, originDepth: parentDepth}},
+			keyID: {"x": {path: explicitRetainedPath("/root"), originDepth: parentDepth}},
 		}
 		state.scopes[1].tables = map[schema.IdentityConstraintID]map[string]identityTableEntry{
-			keyID: {"x": {path: explicitRetainedPath("/root/root"), node: 2, originDepth: childDepth}},
+			keyID: {"x": {path: explicitRetainedPath("/root/root"), originDepth: childDepth}},
 		}
 
 		if _, err := closeIdentityScopesForTest(&state, 2, failIdentityReport(t)); err != nil {
 			t.Fatal(err)
 		}
 		got := state.scopes[0].tables[keyID]["x"]
-		if got.originDepth != parentDepth || got.node != 1 || got.conflict {
-			t.Fatalf("merged local entry = %+v, want parent origin depth/node and no conflict", got)
+		if got.originDepth != parentDepth || identityTestPaths.retainedPathString(got.path) != "/root" {
+			t.Fatalf("merged local entry = %+v, want parent depth and path", got)
 		}
 	})
 
@@ -700,7 +686,7 @@ func TestIdentityTableLocalEntryWinsPropagatedChildInEitherCompletionOrder(t *te
 		parentDepth := state.scopes[0].depth
 		childDepth := state.scopes[1].depth
 		state.scopes[1].tables = map[schema.IdentityConstraintID]map[string]identityTableEntry{
-			keyID: {"x": {path: explicitRetainedPath("/root/root"), node: 2, originDepth: childDepth}},
+			keyID: {"x": {path: explicitRetainedPath("/root/root"), originDepth: childDepth}},
 		}
 		state.entries = 1
 		if _, err := closeIdentityScopesForTest(&state, 2, failIdentityReport(t)); err != nil {
@@ -709,7 +695,7 @@ func TestIdentityTableLocalEntryWinsPropagatedChildInEitherCompletionOrder(t *te
 
 		err := state.publishIdentityKey(identityTestContext("/root", 2, 3), identitySchemaForTest(),
 			&state.scopes[0],
-			identitySelection{constraint: keyID, depth: 1, node: 1},
+			identitySelection{constraint: keyID, depth: 1},
 			"x",
 			testIdentityLimits,
 		)
@@ -717,8 +703,8 @@ func TestIdentityTableLocalEntryWinsPropagatedChildInEitherCompletionOrder(t *te
 			t.Fatalf("publishIdentityKey() error = %v", err)
 		}
 		got := state.scopes[0].tables[keyID]["x"]
-		if got.originDepth != parentDepth || got.node != 1 || got.conflict {
-			t.Fatalf("published local entry = %+v, want parent origin depth/node and no conflict", got)
+		if got.originDepth != parentDepth || identityTestPaths.retainedPathString(got.path) != "/root" {
+			t.Fatalf("published local entry = %+v, want parent depth and path", got)
 		}
 		if state.entries != 1 {
 			t.Fatalf("entries = %d, want 1: the local row replaces the inherited one", state.entries)
@@ -732,36 +718,35 @@ func TestMergeIdentityTableUsesLargerMapWithoutChangingParentPrecedence(t *testi
 		parentDepth = 1
 		childDepth  = 2
 	)
-	parentEntry := identityTableEntry{path: explicitRetainedPath("/parent"), node: 1, originDepth: parentDepth}
+	parentEntry := identityTableEntry{path: explicitRetainedPath("/parent"), originDepth: parentDepth}
 	parent := map[string]identityTableEntry{
 		"same": parentEntry,
 	}
 	child := map[string]identityTableEntry{
-		"same":   {path: explicitRetainedPath("/child"), node: 1, originDepth: childDepth},
-		"other1": {path: explicitRetainedPath("/child/1"), node: 2, originDepth: childDepth},
-		"other2": {path: explicitRetainedPath("/child/2"), node: 3, originDepth: childDepth},
+		"same":   {path: explicitRetainedPath("/child"), originDepth: childDepth},
+		"other1": {path: explicitRetainedPath("/child/1"), originDepth: childDepth},
+		"other2": {path: explicitRetainedPath("/child/2"), originDepth: childDepth},
 	}
 	merged, _ := mergeIdentityTable(parent, child, parentDepth)
 	if got := merged["same"]; got != parentEntry {
-		t.Fatalf("same-node entry = %+v, want parent entry", got)
+		t.Fatalf("local entry = %+v, want parent entry", got)
 	}
 	if len(merged) != 3 {
 		t.Fatalf("merged table len = %d, want 3", len(merged))
 	}
 
-	parentEntry = identityTableEntry{path: explicitRetainedPath("/parent"), node: 1, originDepth: childDepth}
+	parentEntry = identityTableEntry{path: explicitRetainedPath("/parent"), originDepth: childDepth}
 	conflict, _ := mergeIdentityTable(
 		map[string]identityTableEntry{"same": parentEntry},
 		map[string]identityTableEntry{
-			"same":   {path: explicitRetainedPath("/child"), node: 2, originDepth: childDepth},
-			"other1": {node: 3, originDepth: childDepth},
-			"other2": {node: 4, originDepth: childDepth},
+			"same":   {path: explicitRetainedPath("/child"), originDepth: childDepth},
+			"other1": {originDepth: childDepth},
+			"other2": {originDepth: childDepth},
 		},
 		parentDepth,
 	)
-	parentEntry.conflict = true
-	if got := conflict["same"]; got != parentEntry {
-		t.Fatalf("conflict entry = %+v, want parent location and node", got)
+	if got, ok := conflict["same"]; !ok || got.originDepth != 0 {
+		t.Fatalf("conflict entry = %+v, present = %t, want conflict marker", got, ok)
 	}
 }
 

@@ -114,6 +114,21 @@ func TestIdentityStateResolvesIDREFAgainstLaterID(t *testing.T) {
 	}
 }
 
+func TestIdentityBatchRejectsNonAdjacentDuplicateBeforeCommit(t *testing.T) {
+	t.Parallel()
+	evaluation := identityEvaluation{limits: testIdentityLimits}
+	ctx := identityTestContext("/batch", 2, 3)
+	err := evaluation.recordIdentityFields(ctx, 0, "a b c a", "")
+	expectXSDCode(t, err, xsderrors.CodeValidationType)
+	expectXSDMessage(t, err, `duplicate ID "a"; first seen at /batch`)
+	if err := evaluation.recordIdentityFields(ctx, 0, "a b c", "c b a"); err != nil {
+		t.Fatal(err)
+	}
+	if evaluation.entries != 6 {
+		t.Fatalf("got %d entries, want three IDs and three IDREFs", evaluation.entries)
+	}
+}
+
 func TestIdentityStateReportsMissingIDREFAtOriginalLocation(t *testing.T) {
 	t.Parallel()
 

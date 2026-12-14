@@ -18,18 +18,8 @@ import (
 //
 //nolint:gocognit // Keeping the raw fast-path gate here avoids copying full constraints into a helper.
 func (s *session) validateSimpleContent(f *frame, line, col int64) (bool, error) {
-	if f.nilled {
-		return false, nil
-	}
 	typeID := f.simpleContent
 	rawText := s.doc.text[f.textStart:]
-	if typeID == schema.NoSimpleType {
-		constraint, constrained := f.textContent.ValueConstraint()
-		if !constrained || !constraint.Fixed() {
-			return false, nil
-		}
-		return false, validateNonSimpleFixedContent(s.doc.context(line, col), f, constraint.Value(), rawText)
-	}
 	identityTarget, identityErr := s.doc.identity.prepareElementValue(s.doc.depth())
 	if identityErr != nil {
 		return false, identityErr

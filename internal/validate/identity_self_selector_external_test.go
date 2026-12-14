@@ -278,6 +278,15 @@ func TestIdentityNestedSelfScopesSelectOnlyOwnElement(t *testing.T) {
 		want: []selfSelectorDiagnostic{identityDiagnostic("/root/root", 4, 1, keyRequiresValue("inner"))},
 	}})
 	const outer = `<xs:unique name="outer"><xs:selector xpath=".//root"/><xs:field xpath="@id"/></xs:unique>`
+	const ancestor = `<xs:key name="ancestor"><xs:selector xpath="root"/><xs:field xpath="@id"/></xs:key>`
+	requireSelfSelectorCases(t, xsdText(ancestor+inner), valid, []selfSelectorCase{{
+		name: "the current scope reports before its ancestor on the same end tag",
+		xml:  "<root id=\"a\">\n<root/>\n</root>",
+		want: []selfSelectorDiagnostic{
+			identityDiagnostic("/root/root", 2, 7, keyRequiresValue("inner")),
+			identityDiagnostic("/root/root", 2, 7, keyRequiresValue("ancestor")),
+		},
+	}})
 	requireSelfSelectorCases(t, xsdText(outer+inner), valid, []selfSelectorCase{{
 		name: "descendant and self hits in one batch",
 		xml:  "<root id=\"a\">\n<root id=\"b\">\n<root id=\"b\"/>\n</root>\n<root/>\n</root>",

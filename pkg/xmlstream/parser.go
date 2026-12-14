@@ -119,6 +119,7 @@ func resetRetainedBytes(s []byte) []byte {
 //
 //nolint:gocognit,funlen // This loop owns parser state; splitting it adds a call to every token transition.
 func (p *parser) next(dst *Token, region documentRegion, expectedEnd *lexicalName) error {
+	dst.retire()
 	clear(p.attrs)
 	p.attrs = p.attrs[:0]
 	if p.inCDATA {
@@ -143,7 +144,11 @@ func (p *parser) next(dst *Token, region documentRegion, expectedEnd *lexicalNam
 		tokenStart := p.br.offset()
 		line, col := p.br.nextBytePos()
 		p.retainedBytes = 0
-		b, err := p.br.readByte()
+		var err error
+		b, ok := p.br.take()
+		if !ok {
+			b, err = p.br.readByte()
+		}
 		if err != nil {
 			return err
 		}
@@ -162,7 +167,10 @@ func (p *parser) next(dst *Token, region documentRegion, expectedEnd *lexicalNam
 			p.withTokenSpan(dst, tokenStart)
 			return nil
 		}
-		next, err := p.br.readByte()
+		next, ok := p.br.take()
+		if !ok {
+			next, err = p.br.readByte()
+		}
 		if err != nil {
 			return streamSyntaxError("unexpected EOF after <", err)
 		}

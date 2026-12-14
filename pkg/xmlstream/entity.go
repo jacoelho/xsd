@@ -1,6 +1,7 @@
 package xmlstream
 
 import (
+	"bytes"
 	"errors"
 	"unicode/utf8"
 
@@ -31,19 +32,51 @@ func decodeReferenceBytes(body []byte) (rune, error) {
 // character to dst, or only checks and charges it when dst is nil, as for a
 // skipped attribute value.
 func (p *parser) readEntity(dst *[]byte) error {
-	r, err := p.readReferenceBody()
-	if err != nil {
-		return err
+	r, size, ok := p.readWindowReference()
+	if !ok {
+		var err error
+		if r, err = p.readReferenceBody(); err != nil {
+			return err
+		}
+		size = len(p.entityBuf)
 	}
 	var buf [utf8.UTFMax]byte
 	n := utf8.EncodeRune(buf[:], r)
 	// The decoded bytes are charged at the peak they reach beside the
 	// reference name, which the token held until it was decoded.
-	if err := p.checkRetainedPeak(len(p.entityBuf) + n); err != nil {
+	if err := p.checkRetainedPeak(size + n); err != nil {
 		return err
 	}
 	return p.appendTokenBytes(dst, buf[:n])
 }
+
+// readWindowReference decodes a reference that the read window holds up to its
+// ';' and returns the length of its body. ok is false, with nothing consumed,
+// when the window does not hold it, it is malformed or unsupported, or its body
+// exceeds the token limit; readReferenceBody then decides and positions the
+// failure.
+func (p *parser) readWindowReference() (r rune, size int, ok bool) {
+	window := p.br.buf[p.br.off:p.br.end]
+	size = bytes.IndexByte(window[:min(len(window), maxWindowReference)], ';')
+	if size < 0 || p.checkRetainedPeak(size) != nil {
+		return 0, 0, false
+	}
+	body := window[:size]
+	if value, predefined := predefinedEntityBytes(body); predefined {
+		r = rune(value)
+	} else {
+		var err error
+		if r, err = decodeReferenceBytes(body); err != nil {
+			return 0, 0, false
+		}
+	}
+	p.br.consumeBuffered(size + 1)
+	return r, size, true
+}
+
+// maxWindowReference covers "#x10FFFF;", the longest reference without leading
+// zeros.
+const maxWindowReference = 9
 
 // readReferenceBody reads the body of a reference and its ';' into entityBuf
 // and decodes it, failing at the first byte its reference state does not
@@ -179,33 +212,17 @@ var (
 	errUnterminatedReference  = errors.New("reference is not terminated by ';'")
 )
 
-const (
-	predefinedLT   uint32 = 'l'<<8 | 't'
-	predefinedGT   uint32 = 'g'<<8 | 't'
-	predefinedAMP  uint32 = 'a'<<16 | 'm'<<8 | 'p'
-	predefinedAPOS uint32 = 'a'<<24 | 'p'<<16 | 'o'<<8 | 's'
-	predefinedQUOT uint32 = 'q'<<24 | 'u'<<16 | 'o'<<8 | 't'
-)
-
 func predefinedEntityBytes(entity []byte) (byte, bool) {
-	n := len(entity)
-	if n < 2 || n > 4 {
-		return 0, false
-	}
-	var key uint32
-	for i := range n {
-		key = key<<8 | uint32(entity[i])
-	}
-	switch key {
-	case predefinedLT:
+	switch string(entity) {
+	case "lt":
 		return '<', true
-	case predefinedGT:
+	case "gt":
 		return '>', true
-	case predefinedAMP:
+	case "amp":
 		return '&', true
-	case predefinedAPOS:
+	case "apos":
 		return '\'', true
-	case predefinedQUOT:
+	case "quot":
 		return '"', true
 	default:
 		return 0, false
