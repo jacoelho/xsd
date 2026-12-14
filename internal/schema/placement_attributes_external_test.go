@@ -40,7 +40,7 @@ func compilePlacementAttributeCase(t *testing.T, tc placementAttributeCase) {
 	if diagnostic.Code() != tc.wantCode || diagnostic.Message() != tc.wantMsg {
 		t.Fatalf("diagnostic = (%s, %q), want (%s, %q)", diagnostic.Code(), diagnostic.Message(), tc.wantCode, tc.wantMsg)
 	}
-	if diagnostic.Line() != tc.wantLine || diagnostic.Column() != tc.wantCol {
+	if diagnostic.Line() != int64(tc.wantLine) || diagnostic.Column() != int64(tc.wantCol) {
 		t.Fatalf("location = %d:%d, want %d:%d", diagnostic.Line(), diagnostic.Column(), tc.wantLine, tc.wantCol)
 	}
 }

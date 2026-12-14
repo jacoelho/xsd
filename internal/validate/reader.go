@@ -100,8 +100,6 @@ func readerLimitDiagnostic(limit xmlstream.Limit, limits validationLimits, err e
 		option, configured = optionMaxInstanceAttributes, int64(limits.MaxInstanceAttributes)
 	case xmlstream.LimitDepth:
 		option, configured = optionMaxInstanceDepth, int64(limits.MaxInstanceDepth)
-	case xmlstream.LimitPosition:
-		return xsderrors.New(xsderrors.CodeValidationLimit, "", err)
 	default:
 		return xsderrors.InternalInvariant("unknown xmlstream limit", err)
 	}

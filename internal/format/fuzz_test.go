@@ -177,9 +177,9 @@ func readDocument(input string) ([]documentItem, error) {
 			item.layout = !item.cdata && !preserveSpace[len(preserveSpace)-1] &&
 				strings.Trim(item.text, xmlWhitespace) == "" && strings.ContainsAny(item.text, "\r\n")
 		case xmlstream.KindComment:
-			item.text = sourceLineEnds.Replace(input[tok.StartOffset+len("<!--") : tok.EndOffset-len("-->")])
+			item.text = sourceLineEnds.Replace(input[tok.StartOffset+int64(len("<!--")) : tok.EndOffset-int64(len("-->"))])
 		case xmlstream.KindPI:
-			body := input[tok.StartOffset+len("<?") : tok.EndOffset-len("?>")]
+			body := input[tok.StartOffset+int64(len("<?")) : tok.EndOffset-int64(len("?>"))]
 			target, data := body, ""
 			if i := strings.IndexAny(body, xmlWhitespace); i >= 0 {
 				target, data = body[:i], strings.TrimLeft(body[i:], xmlWhitespace)

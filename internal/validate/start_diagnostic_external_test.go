@@ -69,7 +69,7 @@ func TestDTDDiagnosticReportedOnce(t *testing.T) {
 		name         string
 		err          error
 		path         string
-		line, column int
+		line, column int64
 	}{
 		{"schema", compileErr, "dtd.xsd", 2, 1},
 		{"instance", session.Validate(strings.NewReader("\n<!DOCTYPE root><root/>")), "/", 2, 1},
@@ -102,7 +102,7 @@ func TestDTDDiagnosticReportedOnce(t *testing.T) {
 type diagnosticLocation struct {
 	code         xsderrors.Code
 	path         string
-	line, column int
+	line, column int64
 }
 
 func diagnosticLocations(t *testing.T, err error) []diagnosticLocation {
@@ -365,7 +365,7 @@ func TestUndeclaredRootXSISelectionOrder(t *testing.T) {
 type startDiagnostic struct {
 	code         xsderrors.Code
 	path         string
-	line, column int
+	line, column int64
 }
 
 func assertStartDiagnostics(t *testing.T, err error, want []startDiagnostic) {

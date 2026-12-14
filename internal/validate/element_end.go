@@ -5,7 +5,7 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-func (s *session) end(line, col int) error {
+func (s *session) end(line, col int64) error {
 	f, ok := s.doc.current()
 	if !ok {
 		return xsderrors.InternalInvariant("XML end element has no open element", nil)
@@ -28,7 +28,7 @@ func (s *session) end(line, col int) error {
 	return stop
 }
 
-func (s *session) validateFrameEnd(f *frame, line, col int) (bool, error) {
+func (s *session) validateFrameEnd(f *frame, line, col int64) (bool, error) {
 	switch f.mode {
 	case elementWildcardSkipped:
 		return false, nil

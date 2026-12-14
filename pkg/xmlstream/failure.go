@@ -51,8 +51,8 @@ var errXMLInputNilReader = errors.New("xml input reader is nil")
 // caller passes a non-nil cause.
 type boundaryError struct {
 	cause  error
-	line   int
-	column int
+	line   int64
+	column int64
 	misuse bool
 }
 
@@ -61,13 +61,13 @@ func (e *boundaryError) Error() string { return e.cause.Error() }
 func (e *boundaryError) Unwrap() error { return e.cause }
 
 // positionedParserError reports a failure of the document at line and column.
-func positionedParserError(cause error, line, column int) error {
+func positionedParserError(cause error, line, column int64) error {
 	return &boundaryError{line: line, column: column, cause: cause}
 }
 
 // misuseError reports a misuse of the reader, at line and column when the
 // reader has a position.
-func misuseError(cause error, line, column int) error {
+func misuseError(cause error, line, column int64) error {
 	return &boundaryError{misuse: true, line: line, column: column, cause: cause}
 }
 

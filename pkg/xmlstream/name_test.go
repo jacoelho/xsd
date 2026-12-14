@@ -35,14 +35,14 @@ func TestParserNamesAcrossReadCuts(t *testing.T) {
 				start, err := parser.next()
 				wantName := xml.Name{Space: test.prefix, Local: test.local}
 				if err != nil || start.Kind != KindStart || start.Start.Name != wantName ||
-					start.StartOffset != 6 || start.EndOffset != test.startEnd || start.Line != 1 || start.Column != 7 {
+					start.StartOffset != 6 || start.EndOffset != int64(test.startEnd) || start.Line != 1 || start.Column != 7 {
 					t.Fatalf("start = %+v, %v", start, err)
 				}
 				if len(start.Start.Attr) != 1 || start.Start.Attr[0].Name != (xml.Name{Local: "z"}) || parser.attrValue(&start.Start.Attr[0]) != "v" {
 					t.Fatalf("attributes = %+v", start.Start.Attr)
 				}
 				end, err := parser.next()
-				if err != nil || end.Kind != KindEnd || end.end.name != wantName || end.StartOffset != test.startEnd || end.EndOffset != test.endEnd {
+				if err != nil || end.Kind != KindEnd || end.end.name != wantName || end.StartOffset != int64(test.startEnd) || end.EndOffset != int64(test.endEnd) {
 					t.Fatalf("end = %+v, %v", end, err)
 				}
 			})

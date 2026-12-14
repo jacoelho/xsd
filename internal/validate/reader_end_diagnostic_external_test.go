@@ -13,7 +13,7 @@ func TestValidateLocatesNoRootAfterAPrologOnTheLastLine(t *testing.T) {
 	pool := validate.NewSessionPool(compileSchema(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="r" type="xs:anyType"/></xs:schema>`))
 	for _, test := range []struct {
 		name, doc string
-		line      int
+		line      int64
 	}{
 		{"comment and spaces", "<!-- c -->\n  ", 2},
 		{"processing instruction", "\n\n<?pi?>\n", 4},

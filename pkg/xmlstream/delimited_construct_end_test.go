@@ -148,7 +148,7 @@ func isSyntaxFailure(err error) bool {
 // lastBytePosition is the position the reader records for a failure at the
 // last byte of input: a line break moves to column 0 of the next line, before
 // any byte of it.
-func lastBytePosition(input string) (line, column int) {
+func lastBytePosition(input string) (line, column int64) {
 	line = 1
 	for i := range len(input) {
 		switch {
@@ -187,7 +187,7 @@ func viable(input string) bool {
 // readWithTokenLimit reads input to its first failure under a 1024-byte token
 // limit and returns that failure with the position the reader recorded, which
 // tells a failure at a line break from one at the byte after it.
-func readWithTokenLimit(t *testing.T, input string) (line, column int, err error) {
+func readWithTokenLimit(t *testing.T, input string) (line, column int64, err error) {
 	t.Helper()
 	var reader Reader
 	defer reader.Detach()

@@ -10,7 +10,7 @@ func TestMarkupDelimitersAcrossInputWindows(t *testing.T) {
 	for _, test := range []struct {
 		markup    string
 		kind      TokenKind
-		endColumn int
+		endColumn int64
 	}{
 		{"<!--a-\r\n-漢-b-->", KindComment, 10},
 		{"<?p a?\r\n>漢???>", KindPI, 9},
@@ -23,7 +23,7 @@ func TestMarkupDelimitersAcrossInputWindows(t *testing.T) {
 			if err != nil || len(tokens) != 3 {
 				t.Fatalf("%q split %d: tokens %v, error %v", doc, split, tokens, err)
 			}
-			if m := tokens[1]; m.kind != test.kind || m.startOffset != 3 || m.endOffset != end {
+			if m := tokens[1]; m.kind != test.kind || m.startOffset != 3 || m.endOffset != int64(end) {
 				t.Errorf("%q split %d: markup %+v", doc, split, m)
 			}
 			if next := tokens[2]; next.kind != KindEnd || next.line != 2 || next.column != test.endColumn {
@@ -91,7 +91,7 @@ func TestMarkupContentAdmitsXMLCharactersInEveryMode(t *testing.T) {
 					if err != nil {
 						t.Fatalf("Next = %v, want the end of r", err)
 					}
-					if token.Kind != KindEnd || token.Line != 1+content.lines {
+					if token.Kind != KindEnd || token.Line != int64(1+content.lines) {
 						t.Fatalf("token after the markup = kind %d on line %d, want the end of r on line %d", token.Kind, token.Line, 1+content.lines)
 					}
 				})

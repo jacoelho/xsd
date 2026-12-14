@@ -17,7 +17,7 @@ import (
 // state. A failure that still lacks a location is located on the admitted
 // start before the element joins the XML stack, and by validateTokens on the
 // current element afterwards.
-func (s *session) start(line, col int, name xml.Name, attrs []xmlstream.Attr) error {
+func (s *session) start(line, col int64, name xml.Name, attrs []xmlstream.Attr) error {
 	xsi := indexXSIStart(attrs)
 	// Resolved here: a helper around ResolveSymbols is too large to inline
 	// and costs every element start a call.
@@ -59,7 +59,7 @@ func (s *session) failPendingStart(name xml.Name, mode elementMode, err error) e
 // startType selects the assessment of the start into the caller-owned start
 // and, for a child, advances the parent: its content model takes the child and
 // a recovered content failure invalidates its assessment.
-func (s *session) startType(rn schema.RuntimeName, attrs []xmlstream.Attr, xsi *xsiStartIndexes, line, col int, start *schemaStart) error {
+func (s *session) startType(rn schema.RuntimeName, attrs []xmlstream.Attr, xsi *xsiStartIndexes, line, col int64, start *schemaStart) error {
 	parent, ok := s.doc.current()
 	if !ok {
 		return s.rootStartType(rn, attrs, xsi, line, col, start)
@@ -77,7 +77,7 @@ func (s *session) startType(rn schema.RuntimeName, attrs []xmlstream.Attr, xsi *
 	return nil
 }
 
-func (s *session) rootStartType(rn schema.RuntimeName, attrs []xmlstream.Attr, xsi *xsiStartIndexes, line, col int, start *schemaStart) error {
+func (s *session) rootStartType(rn schema.RuntimeName, attrs []xmlstream.Attr, xsi *xsiStartIndexes, line, col int64, start *schemaStart) error {
 	if id, ok := s.rt.LookupGlobalElement(rn); ok {
 		s.declareStart(start, id)
 		return nil
@@ -365,14 +365,14 @@ func expandedInstancePath(mode elementMode, rn schema.RuntimeName) xmlPathMode {
 	return xmlPathLexical
 }
 
-func (s *session) startFrameIdentity(rn schema.RuntimeName, f *frame, line, col int) error {
+func (s *session) startFrameIdentity(rn schema.RuntimeName, f *frame, line, col int64) error {
 	if !s.doc.identity.hasConstraints() {
 		return nil
 	}
 	return s.startConstrainedFrameIdentity(rn, f, line, col)
 }
 
-func (s *session) startConstrainedFrameIdentity(rn schema.RuntimeName, f *frame, line, col int) error {
+func (s *session) startConstrainedFrameIdentity(rn schema.RuntimeName, f *frame, line, col int64) error {
 	return s.doc.identity.startElement(identityElementStart{
 		name:    rn,
 		element: f.element,
@@ -381,7 +381,7 @@ func (s *session) startConstrainedFrameIdentity(rn schema.RuntimeName, f *frame,
 	})
 }
 
-func (s *session) validateStartAttributes(start *schemaStart, attrs []xmlstream.Attr, line, col int) error {
+func (s *session) validateStartAttributes(start *schemaStart, attrs []xmlstream.Attr, line, col int64) error {
 	switch start.mode {
 	case elementAssessed:
 		if len(attrs) == 0 && start.selected.EmptyAttributesComplete {

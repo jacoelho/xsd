@@ -118,7 +118,7 @@ func TestDefaultAndFixedTogetherRejectedAtTheirSource(t *testing.T) {
 	const both = `default="1" fixed="1"`
 	for _, tt := range []struct {
 		name, body, wantMsg string
-		line, column        int
+		line, column        int64
 	}{
 		{name: "global element", body: `<xs:element name="e" ` + both + `/>`, wantMsg: "element cannot have both default and fixed", line: 2, column: 1},
 		{name: "local element", body: `<xs:complexType name="T"><xs:sequence><xs:element name="e" ` + both + `/></xs:sequence></xs:complexType>`, wantMsg: "element cannot have both default and fixed", line: 2, column: 39},

@@ -201,8 +201,8 @@ func (r *Reader) StartSymbols() (namespace, local uint32) {
 // StartLocation identifies the current admitted element and its start position.
 type StartLocation struct {
 	Name   xml.Name
-	Line   int
-	Column int
+	Line   int64
+	Column int64
 }
 
 // StartLocation returns the current start token's name and position.
@@ -264,7 +264,7 @@ func (r *Reader) InternBytes(raw []byte) string {
 // inside a CDATA section is skipped. A token of only whitespace, and any token
 // that is not character data, reports its own position. It must be called
 // while the token is current.
-func (r *Reader) ContentPos() (line, column int) {
+func (r *Reader) ContentPos() (line, column int64) {
 	return r.parser.contentPos(&r.token)
 }
 
@@ -272,14 +272,14 @@ func (r *Reader) ContentPos() (line, column int) {
 // diagnostic. The tokenizer is at column 0 before the first byte of a line and
 // line 0 before Reset succeeds, while a diagnostic reads 0 as unknown, so both
 // start at 1.
-func (r *Reader) DiagnosticPos() (line, column int) {
+func (r *Reader) DiagnosticPos() (line, column int64) {
 	line, column = r.parser.br.pos()
 	return max(line, 1), max(column, 1)
 }
 
 // ErrorPos reports the diagnostic position of err from r: the position this
 // reader's own error carries, otherwise DiagnosticPos. Both start at 1.
-func (r *Reader) ErrorPos(err error) (line, column int) {
+func (r *Reader) ErrorPos(err error) (line, column int64) {
 	if boundary, ok := ownError(err); ok && boundary.line > 0 {
 		return boundary.line, max(boundary.column, 1)
 	}

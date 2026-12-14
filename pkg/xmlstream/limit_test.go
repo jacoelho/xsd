@@ -21,8 +21,8 @@ func TestLimitClassification(t *testing.T) {
 		limit  Limit
 		atMax  Limits
 		over   Limits
-		line   int
-		column int
+		line   int64
+		column int64
 	}{
 		{name: "input bytes", input: `<a>xx</a>`, limit: LimitInputBytes, atMax: Limits{MaxInputBytes: 9}, over: Limits{MaxInputBytes: 8}},
 		{name: "token bytes", input: `<a>xxxx</a>`, limit: LimitTokenBytes, atMax: Limits{MaxTokenBytes: 4}, over: Limits{MaxTokenBytes: 3}},
@@ -49,7 +49,7 @@ func TestLimitClassification(t *testing.T) {
 			if !ok || classOf(boundary) != failureLimit {
 				t.Fatalf("error = %#v, want *boundaryError with failureLimit", err)
 			}
-			if boundary.line < 1 || boundary.column < 1 || boundary.line > 1 || boundary.column > len(tt.input)+1 {
+			if boundary.line < 1 || boundary.column < 1 || boundary.line > 1 || boundary.column > int64(len(tt.input)+1) {
 				t.Fatalf("position = %d:%d, want within the one-line document", boundary.line, boundary.column)
 			}
 		})

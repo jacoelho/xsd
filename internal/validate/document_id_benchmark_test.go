@@ -112,6 +112,6 @@ func (r *identityRecorderForTest) resetIdentity() {
 	r.session.doc.identity.identityState = r.session.doc.identity.recycled()
 }
 
-func (r *identityRecorderForTest) recordIdentityValue(v value.Value, line, col int) error {
+func (r *identityRecorderForTest) recordIdentityValue(v value.Value, line, col int64) error {
 	return r.session.doc.identity.recordIdentityFields(r.session.doc.context(line, col), r.session.doc.depth(), v.IDs(), v.IDRefs())
 }

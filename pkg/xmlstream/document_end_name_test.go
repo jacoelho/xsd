@@ -25,7 +25,7 @@ func TestReaderEndNameSurvivesTrailingWhitespaceRefills(t *testing.T) {
 		}
 		mustNextToken(t, &reader)
 		token := mustNextToken(t, &reader)
-		if token.Kind != KindEnd || token.end.name != want || token.StartOffset != len(start) || token.EndOffset != len(input) {
+		if token.Kind != KindEnd || token.end.name != want || token.StartOffset != int64(len(start)) || token.EndOffset != int64(len(input)) {
 			t.Fatalf("end of %q = %+v", name, token)
 		}
 		if _, err := reader.Next(); !IsEOF(err) {
@@ -98,7 +98,7 @@ func TestReaderSyntheticEndDoesNotChargeNameAgain(t *testing.T) {
 		}
 		mustNextToken(t, &reader)
 		token := mustNextToken(t, &reader)
-		if token.end.name != (xml.Name{Local: "r"}) || token.StartOffset != 0 || token.EndOffset != len(test.input) {
+		if token.end.name != (xml.Name{Local: "r"}) || token.StartOffset != 0 || token.EndOffset != int64(len(test.input)) {
 			t.Fatalf("synthetic end = %+v", token)
 		}
 		if _, err := reader.Next(); !IsEOF(err) {

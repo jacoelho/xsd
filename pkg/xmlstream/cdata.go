@@ -2,7 +2,7 @@ package xmlstream
 
 import "unicode/utf8"
 
-func (p *parser) readCDATAMarkup(dst *Token, line, col int) (bool, error) {
+func (p *parser) readCDATAMarkup(dst *Token, line, col int64) (bool, error) {
 	// readMarkup has consumed "<!["; retain the opening offset for the first
 	// CDATA token before consuming the section name.
 	p.cdataOffset = p.br.offset() - 3
@@ -17,7 +17,7 @@ func (p *parser) readCDATAMarkup(dst *Token, line, col int) (bool, error) {
 	return false, err
 }
 
-func (p *parser) readCDATAChunk(dst *Token, line, col int) error {
+func (p *parser) readCDATAChunk(dst *Token, line, col int64) error {
 	p.textBuf = p.textBuf[:0]
 	chunkOffset := p.cdataChunkOffset
 	matched := p.cdataMatched
@@ -34,14 +34,14 @@ func (p *parser) readCDATAChunk(dst *Token, line, col int) error {
 		}
 		if len(p.textBuf) >= xmlInputBufferSize {
 			p.cdataMatched = matched
-			p.cdataChunkOffset = p.br.offset() - matched
+			p.cdataChunkOffset = p.br.offset() - int64(matched)
 			p.cdataToken(dst, line, col, chunkOffset, p.cdataChunkOffset)
 			return nil
 		}
 	}
 }
 
-func (p *parser) cdataToken(dst *Token, line, col, startOffset, endOffset int) {
+func (p *parser) cdataToken(dst *Token, line, col, startOffset, endOffset int64) {
 	dst.begin(KindCharData, line, col)
 	dst.Data = p.textBuf
 	dst.textKind = characterDataCDATA

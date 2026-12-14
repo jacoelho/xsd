@@ -122,7 +122,7 @@ func TestUnsupportedXMLDeclarationIsReportedByNextAtItsClosingQuote(t *testing.T
 				}
 				_, err := reader.Next()
 				xerr, ok := errors.AsType[*boundaryError](err)
-				if !ok || !errors.Is(err, errUnsupportedNonUTF8) || classOf(xerr) != failureUnsupported || xerr.line != 1 || xerr.column != len(prefix) {
+				if !ok || !errors.Is(err, errUnsupportedNonUTF8) || classOf(xerr) != failureUnsupported || xerr.line != 1 || xerr.column != int64(len(prefix)) {
 					t.Fatalf("bom=%t end=%d %s: error = %#v, want unsupported encoding at 1:%d", bom != "", end, rc.name, err, len(prefix))
 				}
 				reader.Detach()
@@ -216,7 +216,7 @@ func TestNextDoesNotAdoptReaderErrorFromCallerChain(t *testing.T) {
 	ctrlReader := newOuter(errors.New("plain"))
 	ctrlErr := drainReader(ctrlReader)
 	ctrlLine, ctrlCol := ctrlReader.ErrorPos(ctrlErr)
-	if ctrlLine != 1 || ctrlCol <= len("<r>") {
+	if ctrlLine != 1 || ctrlCol <= int64(len("<r>")) {
 		t.Fatalf("control position = %d:%d, want line 1 past the preview", ctrlLine, ctrlCol)
 	}
 
@@ -332,7 +332,7 @@ func TestXMLDeclarationFailsAtItsFirstImpossibleByte(t *testing.T) {
 	for _, test := range []struct {
 		name        string
 		input       string
-		column      int
+		column      int64
 		unsupported bool
 	}{
 		{name: "missing question mark", input: "<?xml version=\"1.0\"><r>" + past + "</r>", column: 20},

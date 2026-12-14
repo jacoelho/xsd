@@ -293,7 +293,7 @@ func requireStreamingValidationWork(b *testing.B, engine *xsd.Engine, data []byt
 		for _, chunk := range shapes {
 			err := validate(mutated, chunk)
 			xerr := requireSingleDiagnostic(b, fmt.Sprintf("%s, chunk %d", defect.name, chunk), err, defect.code, message)
-			if xerr.Line() != 1 || xerr.Column() <= rowStart || xerr.Column() > rowEnd {
+			if xerr.Line() != 1 || xerr.Column() <= int64(rowStart) || xerr.Column() > int64(rowEnd) {
 				b.Fatalf("%s, chunk %d: diagnostic at %d:%d, want line 1 in the row at columns (%d, %d]", defect.name, chunk, xerr.Line(), xerr.Column(), rowStart, rowEnd)
 			}
 			if first == "" {
@@ -472,7 +472,7 @@ func (f largeIdentityFixture) requireIdentityWork(b *testing.B) {
 		got := make([]*xsderrors.Error, len(diagnostics))
 		for i, d := range diagnostics {
 			xerr, ok := errors.AsType[*xsderrors.Error](d)
-			if !ok || xerr.Line() != 1 || xerr.Column() <= rowStart || xerr.Column() > rowEnd {
+			if !ok || xerr.Line() != 1 || xerr.Column() <= int64(rowStart) || xerr.Column() > int64(rowEnd) {
 				b.Fatalf("%s: diagnostic %v is not in the row at columns (%d, %d]", defect.name, d, rowStart, rowEnd)
 			}
 			got[i] = xerr

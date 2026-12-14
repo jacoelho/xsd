@@ -7,8 +7,7 @@ import (
 
 // Limits bounds parser-owned input and token state. Zero disables the
 // corresponding configurable limit. Set finite limits for untrusted input.
-// The reader admits at most math.MaxInt-1 bytes so that source positions
-// always fit in an int. A start tag holds at most 2^32-1 decoded value bytes.
+// A start tag holds at most 2^32-1 decoded value bytes.
 type Limits struct {
 	MaxInputBytes int64
 	// MaxTokenBytes bounds the name, value and payload bytes of one token.
@@ -35,8 +34,6 @@ const (
 	LimitAttrs
 	// LimitDepth is Limits.MaxDepth.
 	LimitDepth
-	// LimitPosition means the input exceeds the representable source range.
-	LimitPosition
 )
 
 // LimitOf reports which Limit err exceeded. An error returned by the caller's reader is
@@ -51,8 +48,6 @@ func LimitOf(err error) (Limit, bool) {
 		return LimitAttrs, true
 	case originatesSentinel(err, errXMLDepthLimit):
 		return LimitDepth, true
-	case originatesSentinel(err, errXMLPositionLimit):
-		return LimitPosition, true
 	}
 	return 0, false
 }
@@ -61,7 +56,6 @@ var (
 	errXMLAttributeLimit = errors.New("XML attribute count limit exceeded")
 	errXMLInputLimit     = errors.New("XML input byte limit exceeded")
 	errXMLTokenLimit     = errors.New("XML token byte limit exceeded")
-	errXMLPositionLimit  = errors.New("XML input exceeds the source position range")
 	errXMLDepthLimit     = errors.New("XML nesting depth limit exceeded")
 	errXMLNegativeLimit  = errors.New("XML parser limit cannot be negative")
 )

@@ -109,8 +109,8 @@ func (a *formatAnalysis) collectToken(tok *xmlstream.Token) error {
 		return errors.New("unknown XML token")
 	}
 	a.tape = append(a.tape, formatEvent{
-		start:  tok.StartOffset,
-		end:    tok.EndOffset,
+		start:  int(tok.StartOffset),
+		end:    int(tok.EndOffset),
 		kind:   tok.Kind,
 		cdata:  tok.IsCDATA(),
 		layout: layout,
@@ -200,8 +200,7 @@ func readerError(err error, within limits) error {
 }
 
 // formatReaderLimitErr names each configured limit by the xmlstream.Limits
-// field the formatter sets. The position bound is intrinsic and the formatter
-// sets no attribute limit.
+// field the formatter sets. The formatter sets no attribute limit.
 func formatReaderLimitErr(limit xmlstream.Limit, err error, within limits) error {
 	var option string
 	var configured int64
@@ -214,8 +213,6 @@ func formatReaderLimitErr(limit xmlstream.Limit, err error, within limits) error
 		option, configured = "MaxDepth", int64(within.depth)
 	case xmlstream.LimitAttrs:
 		return fmt.Errorf("format reader has no attribute limit: %w", err)
-	case xmlstream.LimitPosition:
-		return err
 	}
 	return fmt.Errorf("%s=%d exceeded: %w", option, configured, err)
 }

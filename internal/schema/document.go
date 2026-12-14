@@ -74,11 +74,11 @@ type schemaSyntaxNode struct {
 	// on that tag.
 	scope  *xmlstream.Reader
 	Attrs  []schemaAttribute
-	Line   int
-	Column int
+	Line   int64
+	Column int64
 }
 
-func (n *schemaSyntaxNode) schemaLocation() (path string, line int, column int) {
+func (n *schemaSyntaxNode) schemaLocation() (path string, line int64, column int64) {
 	return n.doc.name, n.Line, n.Column
 }
 

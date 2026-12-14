@@ -53,8 +53,8 @@ func TestSchemaEndAdmissionDiagnosticPrecedence(t *testing.T) {
 	tests := []struct {
 		name     string
 		body     string
-		wantLine int
-		wantCol  int
+		wantLine int64
+		wantCol  int64
 		wantCode xsderrors.Code
 		wantMsg  string
 	}{
@@ -445,8 +445,8 @@ func TestAnnotationOnlyAsFirstChildReportedWhenItStarts(t *testing.T) {
 	tests := []struct {
 		name     string
 		body     string
-		wantLine int
-		wantCol  int
+		wantLine int64
+		wantCol  int64
 		wantMsg  string
 	}{
 		{name: "schema admits annotations anywhere", body: `  <xs:annotation/>

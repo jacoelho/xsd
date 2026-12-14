@@ -27,7 +27,7 @@ func TestReaderDocumentFailureReplacesEOF(t *testing.T) {
 	for _, test := range []struct {
 		input     string
 		want      DocumentFailure
-		line, col int
+		line, col int64
 	}{
 		{"\n  ", DocumentNoRoot, 2, 2},
 		{"<r xmlns:p='urn:p'>\n  <p:e/>", DocumentUnclosedElements, 2, 8},
@@ -55,7 +55,7 @@ func TestReaderDocumentFailureReplacesEOF(t *testing.T) {
 func TestReaderIsTerminalAfterADocumentError(t *testing.T) {
 	for _, test := range []struct {
 		name, input string
-		column      int
+		column      int64
 	}{
 		{"syntax", "<a xmlns:p=\"urn:p\">\n<b c></b></a>", 5},
 		{"namespace", "<a>\n<b xmlns:p=\"urn:p\" q:x=\"1\"/></a>", 1},

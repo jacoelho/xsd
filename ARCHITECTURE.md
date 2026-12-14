@@ -1192,28 +1192,28 @@ instance validation, and formatting share one `Reader` contract:
   `exhaustive` lint in each consumer instead of degrading to a syntax error.
   Format returns the reader's text.
 - The reader owns the closed limit classification (`Limit`, `LimitOf`:
-  input bytes, token bytes, attributes, depth and representable source
-  positions). The reader bounds the attribute records of one start tag by
-  the token limit whether or not a consumer sets `Limits.MaxAttrs`:
-  `attributeBound` derives one bound when the reader is reset, and a start
-  tag past it reports the limit that set it, `LimitAttrs` for the
-  consumer's count and `LimitTokenBytes` otherwise, so a consumer that
-  sets no attribute limit, as `internal/format` does, still holds bounded
-  records. Negative limits are configuration
-  misuse (`IsMisuse`), checked once when the reader is reset, not
-  exceeded limits or document syntax. Each consumer maps every limit in one
-  exhaustive switch (`schemaReaderLimitError`, `readerLimitDiagnostic`,
-  `formatReaderLimitErr`). Configured limits report `<option>=<n> exceeded`.
-  The intrinsic position bound has no option and keeps the reader's text.
-  Each consumer has one
-  reader-error mapping: validate `streamError`, schema `schemaStreamError`,
-  format `readerError`. Each tests `IsMisuse` first: a reader lifecycle or
+  input bytes, token bytes, attributes and depth). Byte offsets, lines and
+  columns are `int64` on every platform, as byte limits are. The reader
+  bounds the attribute records of one start tag by the token limit whether
+  or not a consumer sets `Limits.MaxAttrs`: `attributeBound` derives one
+  bound when the reader is reset, and a start tag past it reports the
+  limit that set it, `LimitAttrs` for the consumer's count and
+  `LimitTokenBytes` otherwise, so a consumer that sets no attribute limit,
+  as `internal/format` does, still holds bounded records. Negative limits
+  are configuration misuse (`IsMisuse`), checked once when the reader is
+  reset, not exceeded limits or document syntax. Each consumer maps every
+  limit in one exhaustive switch (`schemaReaderLimitError`,
+  `readerLimitDiagnostic`, `formatReaderLimitErr`) that reports
+  `<option>=<n> exceeded`. Each consumer has one reader-error mapping:
+  validate `streamError`, schema `schemaStreamError`, format
+  `readerError`. Each tests `IsMisuse` first: a reader lifecycle or
   configuration misuse is a defect of the calling code, and the public API
   rejects it earlier (session misuse, option normalisation). Schema and
   validate report it as `internal.invariant`; format, which produces no
-  diagnostic, wraps it in a plain error. A limit and an unsupported feature never classify
-  the same error, so their order in a mapping decides nothing. Consumers do not re-check
-  limits already handed to the reader.
+  diagnostic, wraps it in a plain error. A limit and an unsupported
+  feature never classify the same error, so their order in a mapping
+  decides nothing. Consumers do not re-check limits already handed to the
+  reader.
 - The reader owns document topology. It rejects a second root, an end tag
   with no open element and a duplicate expanded attribute name before a
   consumer acts on the token, so consumers keep no check of their own and

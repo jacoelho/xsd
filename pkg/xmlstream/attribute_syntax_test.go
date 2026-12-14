@@ -90,8 +90,8 @@ func TestReaderAttributeErrorsPreserveSyntaxAndSourceFailure(t *testing.T) {
 			reads      []scriptedRead
 			message    string
 			wantSource bool
-			line       int
-			column     int
+			line       int64
+			column     int64
 			limit      int64
 		}{
 			{

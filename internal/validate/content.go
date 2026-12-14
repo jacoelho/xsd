@@ -20,7 +20,7 @@ func childContentPolicy(typ schema.TypeID, simpleContent schema.SimpleTypeID) va
 // acceptChild selects the assessment of a child into the caller-owned start
 // and advances the parent's content model past it. A recoverable content
 // failure is returned after start holds the lax assessment that recovers it.
-func (s *session) acceptChild(parent *frame, rn schema.RuntimeName, hasXSIType bool, line, col int, start *schemaStart) error {
+func (s *session) acceptChild(parent *frame, rn schema.RuntimeName, hasXSIType bool, line, col int64, start *schemaStart) error {
 	if parent.mode != elementAssessed {
 		*start = wildcardSkippedSchemaStart()
 		return nil
@@ -59,7 +59,7 @@ func (s *session) acceptChild(parent *frame, rn schema.RuntimeName, hasXSIType b
 
 // recoverableChildIssue reports a parent content failure and assesses the
 // child laxly, so the child's own subtree still reports its diagnostics.
-func (s *session) recoverableChildIssue(rn schema.RuntimeName, line, col int, issue validationIssue, start *schemaStart) error {
+func (s *session) recoverableChildIssue(rn schema.RuntimeName, line, col int64, issue validationIssue, start *schemaStart) error {
 	s.laxSchemaStart(rn, start)
 	return validation(s.doc.context(line, col), issue.code, issue.message)
 }
@@ -142,7 +142,7 @@ func (s *session) incompleteContentError(ctx startContext, parent *frame) error 
 	return validation(ctx, xsderrors.CodeValidationContent, "content is incomplete; expected next child "+contentExpectationMessage(s.rt, expected))
 }
 
-func (s *session) completeFrame(f *frame, line, col int) error {
+func (s *session) completeFrame(f *frame, line, col int64) error {
 	if !f.typ.IsComplex() {
 		return nil
 	}

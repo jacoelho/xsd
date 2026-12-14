@@ -64,7 +64,7 @@ type node struct{ name string; items []string }
 
 func (n node) label() string { return "" }
 
-func schemaParseAt(line, col int, code xsderrors.Code, msg string, cause error) error {
+func schemaParseAt(line, col int64, code xsderrors.Code, msg string, cause error) error {
 	return xsderrors.New(code, msg, cause)
 }
 

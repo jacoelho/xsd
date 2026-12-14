@@ -9,8 +9,8 @@ import (
 
 type tokenPosition struct {
 	kind   TokenKind
-	line   int
-	column int
+	line   int64
+	column int64
 }
 
 func TestTokenPositionIsFirstBytePosition(t *testing.T) {
@@ -127,7 +127,7 @@ func TestCDATAContinuationChunkPositionIsFirstBytePosition(t *testing.T) {
 			t.Fatalf("%s: first CDATA chunk = %v at %d:%d, want character data at 2:1", rc.name, first.kind, first.line, first.column)
 		}
 		wantColumn := len("<![CDATA[") + xmlInputBufferSize + 1
-		if continuation.kind != KindCharData || continuation.data != "\ny" || continuation.line != 2 || continuation.column != wantColumn {
+		if continuation.kind != KindCharData || continuation.data != "\ny" || continuation.line != 2 || continuation.column != int64(wantColumn) {
 			t.Fatalf("%s: continuation = %q at %d:%d, want %q at 2:%d", rc.name, continuation.data, continuation.line, continuation.column, "\ny", wantColumn)
 		}
 	}
@@ -148,10 +148,10 @@ func TestCDATAContinuationChunkStartsAtPendingBrackets(t *testing.T) {
 			t.Fatalf("%s: %d tokens, want 4", rc.name, len(tokens))
 		}
 		first, continuation := tokens[1], tokens[2]
-		if continuation.data != "]]y" || continuation.line != 1 || continuation.column != firstPending+1 {
+		if continuation.data != "]]y" || continuation.line != 1 || continuation.column != int64(firstPending+1) {
 			t.Fatalf("%s: continuation = %q at %d:%d, want %q at 1:%d", rc.name, continuation.data, continuation.line, continuation.column, "]]y", firstPending+1)
 		}
-		if continuation.startOffset != firstPending || first.endOffset != firstPending {
+		if continuation.startOffset != int64(firstPending) || first.endOffset != int64(firstPending) {
 			t.Fatalf("%s: first chunk ends at %d, continuation starts at %d, want both %d", rc.name, first.endOffset, continuation.startOffset, firstPending)
 		}
 	}
@@ -162,7 +162,7 @@ func TestContentPosSkipsLeadingWhitespaceAfterDecoding(t *testing.T) {
 
 	for _, test := range []struct {
 		name, text   string
-		line, column int
+		line, column int64
 	}{
 		{"text", "x", 1, 4},
 		{"after spaces and tab", " \t x", 1, 7},
@@ -209,7 +209,7 @@ func TestOutsideRootFailureLocatedAtTheByteTheRegionRejects(t *testing.T) {
 	for _, test := range []struct {
 		name, trailer string
 		cause         error
-		line, column  int
+		line, column  int64
 	}{
 		{"text", "x", errTextOutsideRoot, 1, 5},
 		{"text after lf", "\nx", errTextOutsideRoot, 2, 1},

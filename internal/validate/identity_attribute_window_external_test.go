@@ -251,9 +251,10 @@ func nestedNodeDocument(levels, lastAlt int) string {
 // Deeper nodes end first, so each duplicate is reported where the shallower
 // node ends: node k ends on line 2*levels+2-k.
 func nestedNodeCollisionDiagnostics(levels int) []selfSelectorDiagnostic {
+	lastNodeLine := int64(2 * levels)
 	nodePath := func(level int) string { return "/root" + strings.Repeat("/node", level) }
 	return []selfSelectorDiagnostic{
-		identityDiagnostic(nodePath(2), 2*levels, 1, duplicateValue("altChild", nodePath(levels-1))),
-		identityDiagnostic(nodePath(1), 2*levels+1, 1, duplicateValue("altDeep", nodePath(levels-2))),
+		identityDiagnostic(nodePath(2), lastNodeLine, 1, duplicateValue("altChild", nodePath(levels-1))),
+		identityDiagnostic(nodePath(1), lastNodeLine+1, 1, duplicateValue("altDeep", nodePath(levels-2))),
 	}
 }

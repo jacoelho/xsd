@@ -111,8 +111,8 @@ func TestReaderSkippedProcessingInstructionBoundaries(t *testing.T) {
 		input  string
 		chunks []scriptedRead
 		start  int
-		line   int
-		column int
+		line   int64
+		column int64
 	}{
 		{name: "overlapping questions", input: "<r><?p ??><c/></r>", start: 10, line: 1, column: 11},
 		{name: "false prefix", input: "<r><?p ?x?><c/></r>", start: 11, line: 1, column: 12},
@@ -135,7 +135,7 @@ func TestReaderSkippedProcessingInstructionBoundaries(t *testing.T) {
 			}
 			_ = mustNextToken(t, &reader)
 			child := mustNextToken(t, &reader)
-			if child.Kind != KindStart || child.Start.Name.Local != "c" || child.StartOffset != test.start || child.EndOffset != test.start+4 || child.Line != test.line || child.Column != test.column {
+			if child.Kind != KindStart || child.Start.Name.Local != "c" || child.StartOffset != int64(test.start) || child.EndOffset != int64(test.start+4) || child.Line != test.line || child.Column != test.column {
 				t.Fatalf("following token = %+v, want c at [%d,%d], %d:%d", child, test.start, test.start+4, test.line, test.column)
 			}
 			_ = mustNextToken(t, &reader)
@@ -153,7 +153,7 @@ func TestProcessingInstructionTargetFailsAtItsFirstImpossibleByte(t *testing.T) 
 	for _, test := range []struct {
 		name   string
 		input  string
-		column int
+		column int64
 	}{
 		{name: "markup after the target", input: "<r><?p<x>" + past + "</x></r>", column: 7},
 		{name: "quote in the target", input: "<r><?p\"" + past + " ?></r>", column: 7},

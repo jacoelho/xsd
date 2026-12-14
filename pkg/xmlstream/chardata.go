@@ -9,7 +9,7 @@ import (
 )
 
 //nolint:funlen,gocognit // One loop owns byte consumption, delimiter state, and token position.
-func (p *parser) readCharData(dst *Token, first byte, line, col int) error {
+func (p *parser) readCharData(dst *Token, first byte, line, col int64) error {
 	p.textBuf = p.textBuf[:0]
 	cdataEnd := 0
 	kind := characterDataText
@@ -124,7 +124,7 @@ func isBorrowedASCIITextByte(b byte) bool {
 // reported. No Read therefore runs between the first byte and the borrow; a
 // Read may overwrite the whole window even when it returns no bytes, so every
 // other shape falls back to the normalized token buffer.
-func (p *parser) borrowCharData(dst *Token, chunk []byte, n, line, col int) (bool, error) {
+func (p *parser) borrowCharData(dst *Token, chunk []byte, n int, line, col int64) (bool, error) {
 	if n > len(chunk) || n < len(chunk) && chunk[n] != '<' {
 		return false, nil
 	}
@@ -256,14 +256,14 @@ type referenceContent struct {
 	// Data[:scanned] is whitespace and Data[scanned] is at line:column,
 	// unless found, when line:column is the content position itself.
 	scanned      int
-	line, column int
+	line, column int64
 	found        bool
 }
 
 // readCharDataReference decodes one reference into the token buffer for the
 // character-data token that starts at line:column and so far has kind; the
 // token is a characterDataReference token from then on.
-func (p *parser) readCharDataReference(kind characterDataKind, line, column int) error {
+func (p *parser) readCharDataReference(kind characterDataKind, line, column int64) error {
 	if kind != characterDataReference {
 		p.reference = referenceContent{line: line, column: column}
 	}
@@ -292,7 +292,7 @@ func (p *parser) readCharDataReference(kind characterDataKind, line, column int)
 }
 
 // contentPos implements Reader.ContentPos for t, the parser's current token.
-func (p *parser) contentPos(t *Token) (line, column int) {
+func (p *parser) contentPos(t *Token) (line, column int64) {
 	if t.Kind != KindCharData {
 		return t.Line, t.Column
 	}
@@ -306,7 +306,7 @@ func (p *parser) contentPos(t *Token) (line, column int) {
 		data, line, column = data[p.reference.scanned:], p.reference.line, p.reference.column
 	case characterDataCDATA:
 		if t.StartOffset == p.cdataOffset {
-			column += len("<![CDATA[")
+			column += int64(len("<![CDATA["))
 		}
 	case characterDataInvalid:
 		return t.Line, t.Column
@@ -321,7 +321,7 @@ func (p *parser) contentPos(t *Token) (line, column int) {
 // readOutsideRootWhitespace reads character data outside the root element,
 // where only XML whitespace is admitted (XML 1.0 [1], [27]); it fails at the
 // first other byte, a reference's '&' included.
-func (p *parser) readOutsideRootWhitespace(dst *Token, first byte, line, col int) error {
+func (p *parser) readOutsideRootWhitespace(dst *Token, first byte, line, col int64) error {
 	p.textBuf = p.textBuf[:0]
 	for b, more := first, true; more; {
 		if err := p.appendOutsideRootByte(b); err != nil {
@@ -372,7 +372,7 @@ func (p *parser) appendOutsideRootByte(b byte) error {
 // position line:column. data holds normalized text, so each line break is one
 // '\n'. It returns the length of that whitespace and the position of the byte
 // after it.
-func skipWhitespace(data []byte, line, column int) (n, nextLine, nextColumn int) {
+func skipWhitespace(data []byte, line, column int64) (n int, nextLine, nextColumn int64) {
 	for i, b := range data {
 		switch b {
 		case ' ', '\t':

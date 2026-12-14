@@ -188,8 +188,8 @@ func schemaStreamError(reader *xmlstream.Reader, err error, limits compileLimits
 }
 
 // schemaReaderLimitError names the schema option for each configured limit.
-// The position bound is intrinsic and the schema reader sets no input limit.
-func schemaReaderLimitError(limit xmlstream.Limit, line, col int, err error, limits compileLimits) error {
+// The schema reader sets no input limit.
+func schemaReaderLimitError(limit xmlstream.Limit, line, col int64, err error, limits compileLimits) error {
 	var option string
 	var configured int64
 	switch limit {
@@ -201,8 +201,6 @@ func schemaReaderLimitError(limit xmlstream.Limit, line, col int, err error, lim
 		option, configured = optionMaxSchemaDepth, int64(limits.MaxSchemaDepth)
 	case xmlstream.LimitInputBytes:
 		return xsderrors.InternalInvariant("schema reader has no input limit", err)
-	case xmlstream.LimitPosition:
-		return schemaParseAt(line, col, xsderrors.CodeSchemaLimit, err.Error(), nil)
 	}
 	return schemaParseAt(line, col, xsderrors.CodeSchemaLimit, option+"="+strconv.FormatInt(configured, 10)+" exceeded", err)
 }
@@ -385,7 +383,7 @@ func isXSDName(name xml.Name, local string) bool {
 // admitTypedNode retains the schema element name opens under parent. Only an
 // opaque frame has no node, and the children of an opaque frame are opaque
 // frames themselves.
-func (s *typedSchemaParseState) admitTypedNode(name xml.Name, parent *typedSchemaParseFrame, line, col int) (*schemaNode, error) {
+func (s *typedSchemaParseState) admitTypedNode(name xml.Name, parent *typedSchemaParseFrame, line, col int64) (*schemaNode, error) {
 	node := &schemaNode{
 		doc:    s.doc,
 		local:  name.Local,

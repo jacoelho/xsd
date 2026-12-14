@@ -178,13 +178,3 @@ func TestStreamErrorMapsReaderMisuseToInternalInvariant(t *testing.T) {
 	var doc xmlDocument[struct{}]
 	requireCode(t, streamError(&reader, misuse, &doc, validationLimits{}), xsderrors.CodeInternalInvariant)
 }
-
-func TestReaderPositionLimitKeepsCauseWithoutNamingAnOption(t *testing.T) {
-	t.Parallel()
-	cause := errors.New("source position exceeds integer range")
-	err := readerLimitDiagnostic(xmlstream.LimitPosition, validationLimits{}, cause)
-	diag := requireDiagnostic(t, err, xsderrors.CodeValidationLimit)
-	if !errors.Is(err, cause) || diag.Message() != "" {
-		t.Fatalf("position failure = %v, want the reader's cause alone", err)
-	}
-}

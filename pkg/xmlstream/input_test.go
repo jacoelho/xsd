@@ -169,7 +169,7 @@ func TestParserOffsetsAfterLimitCrossingRefill(t *testing.T) {
 				t.Fatalf("first start error = %v", err)
 			}
 			wantStart := test.bom
-			if start.StartOffset != wantStart || start.EndOffset != wantStart+4 {
+			if start.StartOffset != int64(wantStart) || start.EndOffset != int64(wantStart+4) {
 				t.Fatalf("first start span = [%d,%d], want [%d,%d]", start.StartOffset, start.EndOffset, wantStart, wantStart+4)
 			}
 
@@ -177,7 +177,7 @@ func TestParserOffsetsAfterLimitCrossingRefill(t *testing.T) {
 			if err != nil {
 				t.Fatalf("first synthetic end error = %v", err)
 			}
-			if end.Kind != KindEnd || end.StartOffset != wantStart || end.EndOffset != wantStart+4 {
+			if end.Kind != KindEnd || end.StartOffset != int64(wantStart) || end.EndOffset != int64(wantStart+4) {
 				t.Fatalf("first synthetic end = kind %v span [%d,%d], want kind %v span [%d,%d]", end.Kind, end.StartOffset, end.EndOffset, KindEnd, wantStart, wantStart+4)
 			}
 
@@ -185,7 +185,7 @@ func TestParserOffsetsAfterLimitCrossingRefill(t *testing.T) {
 			if err != nil {
 				t.Fatalf("character data error = %v", err)
 			}
-			if text.Kind != KindCharData || string(text.Data) != "AB" || text.StartOffset != wantStart+4 || text.EndOffset != len(test.prefix) {
+			if text.Kind != KindCharData || string(text.Data) != "AB" || text.StartOffset != int64(wantStart+4) || text.EndOffset != int64(len(test.prefix)) {
 				t.Fatalf("character data = kind %v data %q span [%d,%d], want kind %v data %q span [%d,%d]", text.Kind, text.Data, text.StartOffset, text.EndOffset, KindCharData, "AB", wantStart+4, len(test.prefix))
 			}
 
@@ -194,7 +194,7 @@ func TestParserOffsetsAfterLimitCrossingRefill(t *testing.T) {
 				t.Fatalf("refilled start error = %v", err)
 			}
 			wantRefillStart := len(test.prefix)
-			if secondStart.StartOffset != wantRefillStart || secondStart.EndOffset != wantRefillStart+4 {
+			if secondStart.StartOffset != int64(wantRefillStart) || secondStart.EndOffset != int64(wantRefillStart+4) {
 				t.Fatalf("refilled start span = [%d,%d], want [%d,%d]", secondStart.StartOffset, secondStart.EndOffset, wantRefillStart, wantRefillStart+4)
 			}
 
@@ -202,7 +202,7 @@ func TestParserOffsetsAfterLimitCrossingRefill(t *testing.T) {
 			if err != nil {
 				t.Fatalf("refilled synthetic end error = %v", err)
 			}
-			if secondEnd.Kind != KindEnd || secondEnd.StartOffset != wantRefillStart || secondEnd.EndOffset != wantRefillStart+4 {
+			if secondEnd.Kind != KindEnd || secondEnd.StartOffset != int64(wantRefillStart) || secondEnd.EndOffset != int64(wantRefillStart+4) {
 				t.Fatalf("refilled synthetic end = kind %v span [%d,%d], want kind %v span [%d,%d]", secondEnd.Kind, secondEnd.StartOffset, secondEnd.EndOffset, KindEnd, wantRefillStart, wantRefillStart+4)
 			}
 

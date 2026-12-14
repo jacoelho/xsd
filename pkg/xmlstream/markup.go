@@ -11,7 +11,7 @@ import (
 // (XML 1.0 [1], [22], [43]): a CDATA section only in content and a document
 // type declaration only in the prolog. Any other byte after '<!' is invalid
 // markup located at that byte.
-func (p *parser) readMarkup(dst *Token, region documentRegion, line, col int) (bool, error) {
+func (p *parser) readMarkup(dst *Token, region documentRegion, line, col int64) (bool, error) {
 	b, err := p.br.readByte()
 	if err != nil {
 		return false, streamSyntaxError("unexpected EOF after <!", err)
@@ -30,7 +30,7 @@ func (p *parser) readMarkup(dst *Token, region documentRegion, line, col int) (b
 	}
 }
 
-func (p *parser) readCommentMarkup(dst *Token, line, col int) (bool, error) {
+func (p *parser) readCommentMarkup(dst *Token, line, col int64) (bool, error) {
 	next, err := p.br.readByte()
 	if err != nil {
 		return false, streamSyntaxError("unexpected EOF in comment", err)
@@ -105,7 +105,7 @@ func (p *parser) finishCommentAfterDoubleDash() error {
 // after it, whose first byte the caller has consumed, and rejects the
 // declaration at its '<'. The reader holds none of the keyword, so the token
 // limit cannot outrank the unsupported DTD.
-func (p *parser) rejectDOCTYPE(line, col int) error {
+func (p *parser) rejectDOCTYPE(line, col int64) error {
 	if err := p.expectMarkupKeyword(doctypeKeyword[1:]); err != nil {
 		return err
 	}

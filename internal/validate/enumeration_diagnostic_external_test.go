@@ -37,7 +37,7 @@ func TestImportedEnumerationDiagnostics(t *testing.T) {
 	pool := validate.NewSessionPool(compileSources(t, schema.Options{}, source.Bytes("main.xsd", []byte(root)).WithResolver(resolver)))
 	for _, test := range []struct {
 		name, document, message, path string
-		column                        int
+		column                        int64
 	}{
 		{name: "attribute", document: `<P xmlns="urn:t" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:actuate="bogus"/>`, message: `invalid attribute "{http://www.w3.org/1999/xlink}actuate": value "bogus" is not one of ["onLoad", "onRequest"]`, path: "/P", column: 1},
 		{name: "escaped attribute", document: `<P xmlns="urn:t" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:actuate="b&#111;gus"/>`, message: `invalid attribute "{http://www.w3.org/1999/xlink}actuate": value "bogus" is not one of ["onLoad", "onRequest"]`, path: "/P", column: 1},
@@ -76,7 +76,7 @@ func TestLargeEnumerationDiagnostics(t *testing.T) {
 	const narrow = `["c09", "c08", "c07", "c06", "c05", "c04", "c03", "c02", ...]`
 	for _, test := range []struct {
 		name, document, message, path string
-		column                        int
+		column                        int64
 	}{
 		{name: "near miss", document: `<E>c13</E>`, message: `invalid simple content: value "c13" is not one of ` + code, path: "/E", column: 7},
 		{name: "case", document: `<E>C12</E>`, message: `invalid simple content: value "C12" is not one of ` + code, path: "/E", column: 7},

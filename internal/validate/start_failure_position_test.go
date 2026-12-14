@@ -13,7 +13,7 @@ func TestStartFailureIsLocatedAtTheReaderErrorPosition(t *testing.T) {
 		doc          string
 		opts         Options
 		code         xsderrors.Code
-		line, column int
+		line, column int64
 	}{
 		{
 			name:   "undeclared element prefix",

@@ -9,7 +9,7 @@ import (
 )
 
 type schemaLocated interface {
-	schemaLocation() (string, int, int)
+	schemaLocation() (string, int64, int64)
 }
 
 func schemaCompileAt(n schemaLocated, code xsderrors.Code, msg string) error {
@@ -110,7 +110,7 @@ func withSchemaCompileLocation(n schemaLocated, err error) error {
 	return xsderrors.WithLocation(path, line, column, err)
 }
 
-func schemaParseAt(line, col int, code xsderrors.Code, msg string, cause error) error {
+func schemaParseAt(line, col int64, code xsderrors.Code, msg string, cause error) error {
 	return xsderrors.WithLocation("", line, col, xsderrors.New(code, msg, cause))
 }
 

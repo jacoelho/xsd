@@ -165,7 +165,7 @@ func TestCharacterDataAtEveryByteSplit(t *testing.T) {
 				t.Errorf("%q split %d: %v, want %v", doc, n, err, tt.failure)
 				continue
 			}
-			if err == nil && (len(got) != 3 || got[1].kind != KindCharData || got[1].data != tt.text || got[1].startOffset != 3 || got[1].endOffset != 3+len(tt.text)) {
+			if err == nil && (len(got) != 3 || got[1].kind != KindCharData || got[1].data != tt.text || got[1].startOffset != 3 || got[1].endOffset != int64(3+len(tt.text))) {
 				t.Errorf("%q split %d: %v", doc, n, got)
 			}
 		}

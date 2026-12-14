@@ -379,7 +379,7 @@ func TestDependencyBudgetFailureNamesTheFailingDocument(t *testing.T) {
 		name                string
 		main, part          string
 		wantPath            string
-		firstLine, lastLine int
+		firstLine, lastLine int64
 	}
 	document := func(lines ...string) string {
 		return strings.Join(append(append([]string{`<xs:schema ` + xsNS + `>`}, lines...), `</xs:schema>`), "\n")
@@ -391,15 +391,15 @@ func TestDependencyBudgetFailureNamesTheFailingDocument(t *testing.T) {
 		// big is on lines 2..n+1 of part.xsd, and on lines 3..n+2 of main.xsd
 		// behind the include.
 		rows = append(rows,
-			row{name: shape.name + "/part", main: document(include), part: document(shape.big...), wantPath: "part.xsd", firstLine: 2, lastLine: n + 1},
-			row{name: shape.name + "/main", main: document(append([]string{include}, shape.big...)...), part: document(`<xs:complexType name="trivial"/>`), wantPath: "main.xsd", firstLine: 3, lastLine: n + 2},
+			row{name: shape.name + "/part", main: document(include), part: document(shape.big...), wantPath: "part.xsd", firstLine: 2, lastLine: int64(n + 1)},
+			row{name: shape.name + "/main", main: document(append([]string{include}, shape.big...)...), part: document(`<xs:complexType name="trivial"/>`), wantPath: "main.xsd", firstLine: 3, lastLine: int64(n + 2)},
 		)
 	}
 	complexBig, attributeGroupBig, groupBig := shapes[0].big, shapes[1].big, shapes[3].big
 	rows = append(rows,
-		row{name: "reference/element type", main: document(include, `<xs:element name="root" type="big"/>`), part: document(complexBig...), wantPath: "part.xsd", firstLine: 2, lastLine: len(complexBig) + 1},
-		row{name: "reference/group", main: document(include, `<xs:complexType name="user">`, `<xs:sequence><xs:group ref="big"/></xs:sequence>`, `</xs:complexType>`), part: document(groupBig...), wantPath: "part.xsd", firstLine: 2, lastLine: len(groupBig) + 1},
-		row{name: "reference/attribute group", main: document(include, `<xs:complexType name="user">`, `<xs:attributeGroup ref="big"/>`, `</xs:complexType>`), part: document(attributeGroupBig...), wantPath: "part.xsd", firstLine: 2, lastLine: len(attributeGroupBig) + 1},
+		row{name: "reference/element type", main: document(include, `<xs:element name="root" type="big"/>`), part: document(complexBig...), wantPath: "part.xsd", firstLine: 2, lastLine: int64(len(complexBig) + 1)},
+		row{name: "reference/group", main: document(include, `<xs:complexType name="user">`, `<xs:sequence><xs:group ref="big"/></xs:sequence>`, `</xs:complexType>`), part: document(groupBig...), wantPath: "part.xsd", firstLine: 2, lastLine: int64(len(groupBig) + 1)},
+		row{name: "reference/attribute group", main: document(include, `<xs:complexType name="user">`, `<xs:attributeGroup ref="big"/>`, `</xs:complexType>`), part: document(attributeGroupBig...), wantPath: "part.xsd", firstLine: 2, lastLine: int64(len(attributeGroupBig) + 1)},
 	)
 	for _, test := range rows {
 		t.Run(test.name, func(t *testing.T) {

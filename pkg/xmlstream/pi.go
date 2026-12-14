@@ -20,7 +20,7 @@ const (
 // NCName (Namespaces in XML §7) ending at '?' or whitespace, and the reader
 // fails at the first ASCII byte its position in the target does not admit, so
 // a malformed target reads none of the markup after it.
-func (p *parser) readPI(dst *Token, position processingInstructionPosition, line, col int) (bool, error) {
+func (p *parser) readPI(dst *Token, position processingInstructionPosition, line, col int64) (bool, error) {
 	p.nameBuf = p.nameBuf[:0]
 	need := nameByteStart
 	for {
@@ -43,7 +43,7 @@ func (p *parser) readPI(dst *Token, position processingInstructionPosition, line
 	}
 }
 
-func (p *parser) finishPIAfterWhitespace(dst *Token, position processingInstructionPosition, line, col int, whitespace byte) (bool, error) {
+func (p *parser) finishPIAfterWhitespace(dst *Token, position processingInstructionPosition, line, col int64, whitespace byte) (bool, error) {
 	if whitespace == '\r' {
 		if err := p.consumeLineFeed(); err != nil {
 			return false, err
@@ -52,7 +52,7 @@ func (p *parser) finishPIAfterWhitespace(dst *Token, position processingInstruct
 	return p.finishPIWithContent(dst, position, line, col)
 }
 
-func (p *parser) finishPIWithoutContent(dst *Token, position processingInstructionPosition, line, col int) (bool, error) {
+func (p *parser) finishPIWithoutContent(dst *Token, position processingInstructionPosition, line, col int64) (bool, error) {
 	isXMLDecl, err := p.validatePITarget(position)
 	if err != nil {
 		return false, err
@@ -74,7 +74,7 @@ func (p *parser) finishPIWithoutContent(dst *Token, position processingInstructi
 	return false, nil
 }
 
-func (p *parser) finishPIWithContent(dst *Token, position processingInstructionPosition, line, col int) (bool, error) {
+func (p *parser) finishPIWithContent(dst *Token, position processingInstructionPosition, line, col int64) (bool, error) {
 	isXMLDecl, err := p.validatePITarget(position)
 	if err != nil {
 		return false, err

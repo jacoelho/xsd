@@ -34,13 +34,13 @@ type Token struct {
 	// StartOffset and EndOffset delimit the token's source bytes in the
 	// parser input: the bytes from StartOffset up to, not including,
 	// EndOffset. The end token of an empty element spans the element's tag.
-	StartOffset int
-	EndOffset   int
+	StartOffset int64
+	EndOffset   int64
 	// Line and Column locate the token's first byte, both starting at 1;
 	// Column counts bytes. The end token of an empty element has no bytes of
 	// its own and is located at the element's closing '>'.
-	Line     int
-	Column   int
+	Line     int64
+	Column   int64
 	Kind     TokenKind
 	textKind characterDataKind
 }
@@ -53,7 +53,7 @@ func (t *Token) IsCDATA() bool {
 // begin retires only the previous active payload. t must be zero or a produced
 // token with zero inactive fields. Clear headers, never their borrowed backing:
 // a publisher may already have prepared its next payload in that same storage.
-func (t *Token) begin(kind TokenKind, line, column int) {
+func (t *Token) begin(kind TokenKind, line, column int64) {
 	switch t.Kind {
 	case KindStart:
 		t.Start = StartElement{}

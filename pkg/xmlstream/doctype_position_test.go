@@ -11,7 +11,7 @@ func TestDOCTYPERejectedAtDeclarationStart(t *testing.T) {
 	for _, test := range []struct {
 		name         string
 		input        string
-		line, column int
+		line, column int64
 	}{
 		{name: "first", input: "<!DOCTYPE r><r/>", line: 1, column: 1},
 		{name: "after a PI", input: "\n<?p x?><!DOCTYPE r><r/>", line: 2, column: 8},
@@ -73,7 +73,7 @@ func TestDOCTYPEOutsideThePrologIsInvalidMarkupAtTheKeyword(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct {
 		name, input  string
-		line, column int
+		line, column int64
 	}{
 		{name: "inside content", input: "<r>\n  <!DOCTYPE r></r>", line: 2, column: 5},
 		{name: "after the root", input: "<r/><!DOCTYPE r>", line: 1, column: 7},
@@ -105,7 +105,7 @@ func TestMarkupDeclarationEndsAtFirstByteNoDOCTYPEHolds(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct {
 		name, input  string
-		line, column int
+		line, column int64
 	}{
 		{name: "first byte", input: "<r/><!X", line: 1, column: 7},
 		{name: "inside the keyword", input: "<!DOCX r><r/>", line: 1, column: 6},

@@ -87,7 +87,7 @@ func TestReaderTokenPublicationRetiresPriorPayload(t *testing.T) {
 				}
 				held = token
 				assertPublicationInactive(t, token)
-				if token.Kind != expected.kind || string(token.Data) != expected.data || token.textKind != expected.text || token.StartOffset != expected.start || token.EndOffset != expected.end {
+				if token.Kind != expected.kind || string(token.Data) != expected.data || token.textKind != expected.text || token.StartOffset != int64(expected.start) || token.EndOffset != int64(expected.end) {
 					t.Fatalf("event %d = %+v, want %+v", index, token, expected)
 				}
 				if got, want := token.IsCDATA(), expected.data == "cdata"; got != want {

@@ -13,7 +13,7 @@ func TestReferenceWithoutSemicolonFailsWhereItEnds(t *testing.T) {
 		name         string
 		input        string
 		config       Config
-		line, column int
+		line, column int64
 	}{
 		{name: "text before an end tag", input: "<r>&amp</r>", line: 1, column: 8},
 		{name: "text before a later semicolon past the token limit", input: "<r>&amp " + past + "</r>", line: 1, column: 8},
@@ -74,7 +74,7 @@ func TestReferenceFailsAtTheFirstByteItsStateRejects(t *testing.T) {
 	t.Parallel()
 	for _, tt := range []struct {
 		input  string
-		column int
+		column int64
 		want   error
 	}{
 		{input: "<r>& ;</r>", column: 5, want: errInvalidCharacterEntity},

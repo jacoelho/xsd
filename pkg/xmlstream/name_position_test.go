@@ -17,8 +17,8 @@ func TestQualifiedNameErrorPosition(t *testing.T) {
 	for _, test := range []struct {
 		name   string
 		input  string
-		line   int
-		column int
+		line   int64
+		column int64
 	}{
 		{name: "start_two_colons", input: `<a:b:c/>`, line: 1, column: 5},
 		{name: "start_digit", input: `<1a/>`, line: 1, column: 2},

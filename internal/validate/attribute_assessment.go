@@ -7,7 +7,7 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-func (s *session) validateAttributes(typ schema.TypeID, attrs []xmlstream.Attr, line, col int) error {
+func (s *session) validateAttributes(typ schema.TypeID, attrs []xmlstream.Attr, line, col int64) error {
 	set, isComplex := s.rt.AttributeUses(typ)
 	if !isComplex {
 		return s.validateSimpleTypeAttributes(attrs, line, col)
@@ -26,7 +26,7 @@ func (s *session) attributeValue(attr *xmlstream.Attr) (string, error) {
 	return lexical, nil
 }
 
-func (s *session) validateAttributeSet(set *schema.AttributeUseSetRead, attrs []xmlstream.Attr, line, col int) error {
+func (s *session) validateAttributeSet(set *schema.AttributeUseSetRead, attrs []xmlstream.Attr, line, col int64) error {
 	seen := s.attributePresence.begin(set)
 	ctx := s.doc.context(line, col)
 	for i := range attrs {
@@ -40,7 +40,7 @@ func (s *session) validateAttributeSet(set *schema.AttributeUseSetRead, attrs []
 	return s.validateDefaultAttributes(ctx, set, seen)
 }
 
-func (s *session) validateAttribute(ctx startContext, set *schema.AttributeUseSetRead, seen *attributeSeen, attr *xmlstream.Attr, line, col int) error {
+func (s *session) validateAttribute(ctx startContext, set *schema.AttributeUseSetRead, seen *attributeSeen, attr *xmlstream.Attr, line, col int64) error {
 	if attr.Name.Space != "" {
 		handled, err := s.validateReservedAttribute(attr, line, col)
 		if err == nil && handled && set.RequiredSlots().Len() != 0 {
@@ -104,7 +104,7 @@ func (s *session) validateDeclaredAttribute(ctx startContext, set *schema.Attrib
 	return true, s.recoverAssessment(s.assessAttributeValue(ctx, &plan, attr, rn))
 }
 
-func (s *session) validateSimpleTypeAttributes(attrs []xmlstream.Attr, line, col int) error {
+func (s *session) validateSimpleTypeAttributes(attrs []xmlstream.Attr, line, col int64) error {
 	if len(attrs) == 0 {
 		return nil
 	}
@@ -130,7 +130,7 @@ func (s *session) validateSimpleTypeAttributes(attrs []xmlstream.Attr, line, col
 // validateReservedAttribute handles a namespace declaration and assesses an
 // XSI attribute. Only an attribute in a namespace can be either, so callers
 // skip the call for an unqualified one.
-func (s *session) validateReservedAttribute(attr *xmlstream.Attr, line, col int) (bool, error) {
+func (s *session) validateReservedAttribute(attr *xmlstream.Attr, line, col int64) (bool, error) {
 	name := attr.Name
 	if xmlstream.IsExpandedNamespaceName(name) {
 		return true, nil

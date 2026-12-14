@@ -134,7 +134,7 @@ func requireCDATAChunks(t *testing.T, cdata []recordedToken, want []int, normali
 	if content.String() != normalized {
 		t.Fatalf("chunk content differs from the LF-normalized payload (%d vs %d bytes)", content.Len(), len(normalized))
 	}
-	if last := cdata[len(cdata)-1].endOffset; last != terminatorEnd {
+	if last := cdata[len(cdata)-1].endOffset; last != int64(terminatorEnd) {
 		t.Fatalf("last chunk EndOffset = %d, want %d", last, terminatorEnd)
 	}
 }

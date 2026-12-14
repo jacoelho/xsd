@@ -14,7 +14,7 @@ import (
 
 type compileLocation struct {
 	path string
-	line int
+	line int64
 }
 
 func compileDiagnosticLocation(t *testing.T, err error, code xsderrors.Code) compileLocation {
@@ -161,7 +161,7 @@ func TestIncompleteSchemaDocumentIsLocatedWhereReadingStopped(t *testing.T) {
 	for _, test := range []struct {
 		name, text string
 		code       xsderrors.Code
-		line       int
+		line       int64
 	}{
 		{"empty", "", xsderrors.CodeSchemaRoot, 1},
 		{"comment only", "<!-- c -->\n\n", xsderrors.CodeSchemaRoot, 3},
@@ -200,7 +200,7 @@ func TestSchemaReaderFailuresAreLocatedLikeInstanceReaderFailures(t *testing.T) 
 	for _, test := range []struct {
 		name, text   string
 		code         xsderrors.Code
-		line, column int
+		line, column int64
 	}{
 		{"empty document", "", xsderrors.CodeSchemaRoot, 1, 1},
 		{"prolog ending at a line start", "<?pi?>\n", xsderrors.CodeSchemaRoot, 2, 1},
@@ -209,10 +209,10 @@ func TestSchemaReaderFailuresAreLocatedLikeInstanceReaderFailures(t *testing.T) 
 		{"text outside root after crlf", root + "\r\n\tx", xsderrors.CodeSchemaXML, 2, 2},
 		{"unclosed root at end of input", "<xs:schema " + xsNS + ">\n", xsderrors.CodeSchemaXML, 2, 1},
 		{"unclosed child at end of input", "<xs:schema " + xsNS + ">\n<xs:annotation>\n", xsderrors.CodeSchemaXML, 3, 1},
-		{"declared ISO-8859-1 encoding", `<?xml version="1.0" encoding="ISO-8859-1"?>` + root, xsderrors.CodeUnsupportedNonUTF8, 1, len(`<?xml version="1.0" encoding="ISO-8859-1"`)},
+		{"declared ISO-8859-1 encoding", `<?xml version="1.0" encoding="ISO-8859-1"?>` + root, xsderrors.CodeUnsupportedNonUTF8, 1, int64(len(`<?xml version="1.0" encoding="ISO-8859-1"`))},
 		{"UTF-16 big-endian byte order mark", "\xFE\xFF\x00<", xsderrors.CodeUnsupportedNonUTF8, 1, 1},
 		{"UTF-16 little-endian byte order mark", "\xFF\xFE<\x00", xsderrors.CodeUnsupportedNonUTF8, 1, 1},
-		{"XML version 1.1", `<?xml version="1.1"?>` + root, xsderrors.CodeUnsupportedXMLVersion, 1, len(`<?xml version="1.1"`)},
+		{"XML version 1.1", `<?xml version="1.1"?>` + root, xsderrors.CodeUnsupportedXMLVersion, 1, int64(len(`<?xml version="1.1"`))},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
@@ -421,9 +421,9 @@ func TestSchemaTextDiagnosticLocatedAtFirstNonWhitespaceCharacter(t *testing.T) 
 	const head = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:complexType name="T"><xs:sequence>`
 	for _, test := range []struct {
 		text         string
-		line, column int
+		line, column int64
 	}{
-		{"x", 1, len(head) + 1},
+		{"x", 1, int64(len(head) + 1)},
 		{"\n  x", 2, 3},
 		{"\r\n\tx", 2, 2},
 		{"&#32;\n x", 2, 2},
@@ -547,7 +547,7 @@ func TestDefinitionCycleIsLocatedAtTheDefinitionItNames(t *testing.T) {
 			if !ok {
 				t.Fatalf("message = %q, want one of %v", diagnostic.Message(), definitionLines)
 			}
-			if diagnostic.Path() != "cycle.xsd" || diagnostic.Line() != line {
+			if diagnostic.Path() != "cycle.xsd" || diagnostic.Line() != int64(line) {
 				t.Fatalf("location = %s:%d, want cycle.xsd:%d, the definition of the named component", diagnostic.Path(), diagnostic.Line(), line)
 			}
 		})

@@ -367,7 +367,7 @@ func TestValidateXMLDataUsesParserFailurePosition(t *testing.T) {
 	for _, test := range []struct {
 		name      string
 		xml       string
-		line, col int
+		line, col int64
 	}{
 		{name: "end tag", xml: "<root>\n</root x>", line: 2, col: 8},
 		{name: "buffered character data", xml: "<root>\n<v>1</v>\nabcdefgh\x01</root>", line: 3, col: 9},

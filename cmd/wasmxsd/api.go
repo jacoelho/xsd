@@ -57,8 +57,8 @@ type errorOutput struct {
 	Source  diagnosticSource `json:"source,omitempty"`
 	Path    string           `json:"path,omitempty"`
 	Message string           `json:"message"`
-	Line    int              `json:"line,omitempty"`
-	Column  int              `json:"column,omitempty"`
+	Line    int64            `json:"line,omitempty"`
+	Column  int64            `json:"column,omitempty"`
 }
 
 func formatXMLData(input string) formatResponse {

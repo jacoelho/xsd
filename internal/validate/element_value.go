@@ -17,7 +17,7 @@ import (
 // equality.
 //
 //nolint:gocognit // Keeping the raw fast-path gate here avoids copying full constraints into a helper.
-func (s *session) validateSimpleContent(f *frame, line, col int) (bool, error) {
+func (s *session) validateSimpleContent(f *frame, line, col int64) (bool, error) {
 	if f.nilled {
 		return false, nil
 	}

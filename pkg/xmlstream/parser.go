@@ -17,15 +17,15 @@ type parser struct {
 	textBuf          []byte
 	declaration      []byte
 	br               byteStream
-	cdataChunkOffset int
+	cdataChunkOffset int64
 	// maxAttrs is the attribute bound of one start tag, from attributeBound.
 	maxAttrs         int
 	maxTokenBytes    int64
 	retainedBytes    int64
 	cdataMatched     int
 	reference        referenceContent
-	cdataOffset      int
-	pendingEndOffset int
+	cdataOffset      int64
+	pendingEndOffset int64
 	// nameSymbol is the local symbol of the name readName last returned, and
 	// startSymbol that of the start tag being read.
 	nameSymbol             uint32
@@ -126,7 +126,7 @@ func (p *parser) next(dst *Token, region documentRegion, expectedEnd *lexicalNam
 		// The pending ']' bytes that open this chunk are the bytes just
 		// before the next unread byte, all on its line.
 		line, col := p.br.nextBytePos()
-		return p.readCDATAChunk(dst, line, col-p.cdataMatched)
+		return p.readCDATAChunk(dst, line, col-int64(p.cdataMatched))
 	}
 	if p.pendingEnd.name.Local != "" {
 		end := p.pendingEnd
@@ -251,7 +251,7 @@ func (region documentRegion) admitMarkupOpen(next byte) error {
 	return nil
 }
 
-func (p *parser) withTokenSpan(token *Token, start int) {
+func (p *parser) withTokenSpan(token *Token, start int64) {
 	token.StartOffset = start
 	token.EndOffset = p.br.offset()
 }

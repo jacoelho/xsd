@@ -119,7 +119,7 @@ func TestValidationParserErrorUsesFailurePosition(t *testing.T) {
 	for _, test := range []struct {
 		name      string
 		xml       string
-		line, col int
+		line, col int64
 	}{
 		{name: "end tag", xml: "<r>\n</r x>", line: 2, col: 5},
 		{name: "buffered character data", xml: "<r>\nabcdefgh\x01</r>", line: 2, col: 9},
@@ -508,7 +508,7 @@ func TestCallerReaderFailuresAreValidationRead(t *testing.T) {
 	controlErr := controlSession.Validate(&failAfterReader{data: longData, err: errors.New("plain")})
 	expectValidationCode(t, controlErr, xsderrors.CodeValidationRead)
 	control, ok := errors.AsType[*xsderrors.Error](controlErr)
-	if !ok || control.Column() <= len(previewData) {
+	if !ok || control.Column() <= int64(len(previewData)) {
 		t.Fatalf("control = %v, want a read failure past the reset preview", controlErr)
 	}
 	for _, kind := range innerKinds {

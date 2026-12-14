@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
 )
 
 // byteStream tracks line and column positions in bytes, not runes; columns
@@ -22,11 +21,11 @@ type byteStream struct {
 	buf  []byte
 	off  int
 	end  int
-	line int
+	line int64
 	// lineStart and crEnd are offset() values. An LF at crEnd completes a CRLF
 	// pair and starts no line.
-	lineStart int
-	crEnd     int
+	lineStart int64
+	crEnd     int64
 	maxBytes  int64
 	// admittedBytes excludes the single overflow probe so offsets refer only
 	// to bytes exposed to tokenization. It never exceeds a positive maxBytes
@@ -62,19 +61,20 @@ func (b *byteStream) detach() {
 // read also fails, both causes are retained. A zero count always comes with
 // an error.
 func (b *byteStream) read(p []byte) (int, error) {
-	// The next byte's one-based column or line can be offset+1.
-	limit := b.maxBytes
-	if limit == 0 || limit > math.MaxInt-1 {
-		limit = math.MaxInt - 1
-	}
-	remaining := limit - b.admittedBytes
-	if int64(len(p)) > remaining {
-		p = p[:remaining+1]
+	if b.maxBytes > 0 {
+		if remaining := b.maxBytes - b.admittedBytes; int64(len(p)) > remaining {
+			p = p[:remaining+1]
+		}
 	}
 	n, err := b.readUnderlying(p)
 	if n == 0 {
 		return 0, err
 	}
+	if b.maxBytes <= 0 {
+		b.admittedBytes += int64(n)
+		return n, err
+	}
+	remaining := b.maxBytes - b.admittedBytes
 	if int64(n) <= remaining {
 		b.admittedBytes += int64(n)
 		return n, err
@@ -82,9 +82,6 @@ func (b *byteStream) read(p []byte) (int, error) {
 	admitted := int(remaining)
 	b.admittedBytes += remaining
 	limitErr := errXMLInputLimit
-	if limit != b.maxBytes {
-		limitErr = errXMLPositionLimit
-	}
 	if err != nil {
 		limitErr = errors.Join(limitErr, err)
 	}
@@ -300,7 +297,7 @@ func (b *byteStream) consumeBufferedLF(n int) {
 		lines--
 	}
 	b.off += n
-	b.line += lines
+	b.line += int64(lines)
 	b.lineStart = b.offset()
 }
 
@@ -318,17 +315,17 @@ func (b *byteStream) lineBreak(c byte) {
 	}
 }
 
-func (b *byteStream) pos() (line, column int) {
+func (b *byteStream) pos() (line, column int64) {
 	return b.line, b.offset() - b.lineStart
 }
 
 // nextBytePos reports the line and 1-based byte column of the next unread
 // byte, the position a token starting at that byte carries.
-func (b *byteStream) nextBytePos() (line, column int) {
+func (b *byteStream) nextBytePos() (line, column int64) {
 	return b.line, b.offset() - b.lineStart + 1
 }
 
 // offset reports the logical source position of the next byte.
-func (b *byteStream) offset() int {
-	return int(b.admittedBytes - int64(b.end-b.off))
+func (b *byteStream) offset() int64 {
+	return b.admittedBytes - int64(b.end-b.off)
 }

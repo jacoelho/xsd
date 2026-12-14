@@ -72,8 +72,8 @@ type schemaStartFixture struct {
 	wantCat    xsderrors.Category
 	wantCode   xsderrors.Code
 	wantMsg    string
-	wantLine   int
-	wantCol    int
+	wantLine   int64
+	wantCol    int64
 }
 
 func parseSchemaStartFixture(t *testing.T, fixture schemaStartFixture) (*schemaDocument, error) {

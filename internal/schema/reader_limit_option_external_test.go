@@ -112,7 +112,7 @@ func TestSchemaTokenLimitBoundaries(t *testing.T) {
 		name  string
 		src   string
 		limit int64
-		line  int
+		line  int64
 	}{
 		{"attribute value on non-root element",
 			open + "\n\n" + `<xs:element name="` + strings.Repeat("a", n) + `"/>` + closing,

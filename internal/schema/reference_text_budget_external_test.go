@@ -119,7 +119,7 @@ func TestComposedReferenceTextIsCharged(t *testing.T) {
 			t.Errorf("Compile() error = %v, want it to name %s", err, option)
 		}
 	}
-	if diagnostic.Path() != rootName || diagnostic.Line() != admitted+2 {
+	if diagnostic.Path() != rootName || diagnostic.Line() != int64(admitted+2) {
 		t.Errorf("limit located at %s:%d, want %s:%d, the first include over the budget", diagnostic.Path(), diagnostic.Line(), rootName, admitted+2)
 	}
 	if resolverCalls != admitted {

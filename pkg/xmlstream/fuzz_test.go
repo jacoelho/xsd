@@ -111,10 +111,10 @@ func FuzzReader(f *testing.F) {
 // sourcePosition is the line and 1-based byte column of input[offset], with
 // CR, LF and CRLF each ending one line and a leading byte order mark not
 // counted as a column.
-func sourcePosition(input string, offset int) (line, column int) {
-	line, lineStart := 1, 0
+func sourcePosition(input string, offset int64) (line, column int64) {
+	line, lineStart := int64(1), int64(0)
 	if strings.HasPrefix(input, "\ufeff") {
-		lineStart = len("\ufeff")
+		lineStart = int64(len("\ufeff"))
 	}
 	for i := lineStart; i < offset; i++ {
 		switch input[i] {
@@ -137,12 +137,12 @@ type recordedToken struct {
 	data        string
 	attrs       string
 	name        xml.Name
-	startOffset int
-	endOffset   int
-	line        int
-	column      int
-	contentLine int
-	contentCol  int
+	startOffset int64
+	endOffset   int64
+	line        int64
+	column      int64
+	contentLine int64
+	contentCol  int64
 	kind        TokenKind
 	textKind    characterDataKind
 }

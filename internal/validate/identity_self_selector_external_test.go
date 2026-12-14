@@ -14,8 +14,8 @@ import (
 type selfSelectorDiagnostic struct {
 	Code    xsderrors.Code
 	Path    string
-	Line    int
-	Column  int
+	Line    int64
+	Column  int64
 	Message string
 }
 
@@ -69,7 +69,7 @@ func selfSelectorDiagnostics(err error) ([]selfSelectorDiagnostic, error) {
 	return got, nil
 }
 
-func identityDiagnostic(path string, line, column int, message string) selfSelectorDiagnostic {
+func identityDiagnostic(path string, line, column int64, message string) selfSelectorDiagnostic {
 	return selfSelectorDiagnostic{Code: xsderrors.CodeValidationIdentity, Path: path, Line: line, Column: column, Message: message}
 }
 
