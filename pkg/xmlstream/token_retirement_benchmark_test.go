@@ -61,7 +61,7 @@ func (f retirementBenchFixture) drain(reader *Reader, input *strings.Reader, che
 		token, err := reader.Next()
 		if err != nil {
 			if f.scenario == retirementBenchFailure {
-				var boundary *boundaryError
+				var boundary *Error
 				if !errors.As(err, &boundary) || classOf(boundary) != f.failure || (f.failure == failureLimit && !isLimit(err, LimitTokenBytes)) {
 					return sample, fmt.Errorf("failure class = %w, want %v", err, f.failure)
 				}
@@ -295,7 +295,7 @@ func BenchmarkParserTokenRetirement(b *testing.B) {
 				return errors.New("raw first publication differs from literal PI")
 			}
 			err := reader.parser.next(&token, regionProlog, nil)
-			if boundary, ok := errors.AsType[*boundaryError](err); !ok || classOf(boundary) != failureUnsupported {
+			if boundary, ok := errors.AsType[*Error](err); !ok || classOf(boundary) != failureUnsupported {
 				return fmt.Errorf("raw second publication = %w, want the unsupported DTD error", err)
 			}
 			return nil

@@ -172,12 +172,12 @@ func TestReaderNameReadFailureAndReuse(t *testing.T) {
 			t.Fatal(err)
 		}
 		token, err := reader.Next()
-		boundary, ok := errors.AsType[*boundaryError](err)
+		boundary, ok := errors.AsType[*Error](err)
 		wantKind := failureDocument
 		if errors.Is(cause, readErr) {
 			wantKind = failureInput
 		}
-		if token != nil || !ok || classOf(boundary) != wantKind || boundary.line != 1 || boundary.column != 9 {
+		if token != nil || !ok || classOf(boundary) != wantKind || boundary.Line != 1 || boundary.Column != 9 {
 			t.Fatalf("name failure = %+v, %v", token, err)
 		}
 		if errors.Is(cause, readErr) && !errors.Is(err, readErr) {

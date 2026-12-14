@@ -280,8 +280,8 @@ func (r *Reader) DiagnosticPos() (line, column int64) {
 // ErrorPos reports the diagnostic position of err from r: the position this
 // reader's own error carries, otherwise DiagnosticPos. Both start at 1.
 func (r *Reader) ErrorPos(err error) (line, column int64) {
-	if boundary, ok := ownError(err); ok && boundary.line > 0 {
-		return boundary.line, max(boundary.column, 1)
+	if boundary, ok := ownError(err); ok && boundary.Line > 0 {
+		return boundary.Line, boundary.Column
 	}
 	return r.DiagnosticPos()
 }

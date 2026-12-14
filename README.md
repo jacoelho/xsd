@@ -328,6 +328,8 @@ sets finite limits and reads expanded names and decoded text. Call
 `Reader.Next` through `io.EOF` to check the whole document. Bindings remain
 visible on the end event. Copy borrowed bytes before advancing or use
 `AttrValue` for an owned attribute string. Call `Detach` to release the input.
+A failure is an `*xmlstream.Error` with its line and column, and functions such
+as `LimitOf` and `IsInputFailure` tell failures apart.
 
 The reader accepts the UTF-8 XML profile described below. Its zero limits
 disable configurable bounds. Set input, token, attribute and depth limits

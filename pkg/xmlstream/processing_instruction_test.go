@@ -32,7 +32,7 @@ func TestReaderSkippedProcessingInstructionErrors(t *testing.T) {
 			}
 			_ = mustNextToken(t, &reader)
 			token, err := reader.Next()
-			boundary, ok := errors.AsType[*boundaryError](err)
+			boundary, ok := errors.AsType[*Error](err)
 			wantKind := failureDocument
 			if test.readErr != nil {
 				wantKind = failureInput
@@ -87,7 +87,7 @@ func TestReaderProcessingInstructionLimits(t *testing.T) {
 		_ = mustNextToken(t, &reader)
 		token, err := reader.Next()
 		if limit < int64(len(input)) {
-			boundary, ok := errors.AsType[*boundaryError](err)
+			boundary, ok := errors.AsType[*Error](err)
 			if token != nil || !ok || classOf(boundary) != failureLimit || !isLimit(err, LimitInputBytes) {
 				t.Fatalf("limited PI = %v, %v, want input limit", token, err)
 			}

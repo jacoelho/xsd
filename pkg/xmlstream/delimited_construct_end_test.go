@@ -185,7 +185,7 @@ func viable(input string) bool {
 }
 
 // readWithTokenLimit reads input to its first failure under a 1024-byte token
-// limit and returns that failure with the position the reader recorded, which
+// limit and returns that failure with the position the tokenizer recorded, which
 // tells a failure at a line break from one at the byte after it.
 func readWithTokenLimit(t *testing.T, input string) (line, column int64, err error) {
 	t.Helper()
@@ -198,9 +198,14 @@ func readWithTokenLimit(t *testing.T, input string) (line, column int64, err err
 	if err == nil {
 		return 0, 0, nil
 	}
-	if boundary, ok := errors.AsType[*boundaryError](err); ok && boundary.line > 0 {
-		return boundary.line, boundary.column, err
+	failure, ok := errors.AsType[*Error](err)
+	if !ok {
+		t.Fatalf("read of %q failed with %T, want an *Error", input, err)
 	}
-	line, column = reader.ErrorPos(err)
-	return line, column, err
+	// An Error reports column 1 for both. The tokenizer is at column 0 only
+	// when it has read nothing after the line break.
+	if line, column = reader.parser.br.pos(); line == failure.Line && column == 0 {
+		return line, column, err
+	}
+	return failure.Line, failure.Column, err
 }

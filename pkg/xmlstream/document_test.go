@@ -27,9 +27,9 @@ func TestReaderRejectsDocumentTopologyAndOutsideRootData(t *testing.T) {
 			if !errors.Is(err, tt.want) {
 				t.Fatalf("Next() = %v, want cause %v", err, tt.want)
 			}
-			boundaryErr, ok := errors.AsType[*boundaryError](err)
+			boundaryErr, ok := errors.AsType[*Error](err)
 			if !ok || boundaryErr == nil {
-				t.Fatalf("Next() error %T = %v, want *boundaryError", err, err)
+				t.Fatalf("Next() error %T = %v, want *Error", err, err)
 			}
 			if tok != nil {
 				t.Fatalf("Next() returned token %+v with error", tok)

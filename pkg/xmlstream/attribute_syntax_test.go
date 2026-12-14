@@ -41,12 +41,12 @@ func TestReaderAttributeScannerTerminalFailures(t *testing.T) {
 					t.Fatal(err)
 				}
 				token, err := reader.Next()
-				boundary, ok := errors.AsType[*boundaryError](err)
+				boundary, ok := errors.AsType[*Error](err)
 				wantKind := failureDocument
 				if test.wantSource {
 					wantKind = failureInput
 				}
-				if token != nil || !ok || classOf(boundary) != wantKind || boundary.line != 1 || boundary.column != 9 {
+				if token != nil || !ok || classOf(boundary) != wantKind || boundary.Line != 1 || boundary.Column != 9 {
 					t.Fatalf("Next() = %v, %#v, want kind %v at 1:9", token, boundary, wantKind)
 				}
 				if !test.wantSource && err.Error() != "unexpected EOF in attribute value" {
@@ -109,6 +109,7 @@ func TestReaderAttributeErrorsPreserveSyntaxAndSourceFailure(t *testing.T) {
 				},
 				wantSource: true,
 				line:       2,
+				column:     1,
 				limit:      3,
 			},
 		} {
@@ -121,12 +122,12 @@ func TestReaderAttributeErrorsPreserveSyntaxAndSourceFailure(t *testing.T) {
 					t.Fatal(err)
 				}
 				token, err := reader.Next()
-				boundary, ok := errors.AsType[*boundaryError](err)
+				boundary, ok := errors.AsType[*Error](err)
 				wantKind := failureDocument
 				if test.wantSource {
 					wantKind = failureInput
 				}
-				if token != nil || !ok || classOf(boundary) != wantKind || boundary.line != test.line || boundary.column != test.column {
+				if token != nil || !ok || classOf(boundary) != wantKind || boundary.Line != test.line || boundary.Column != test.column {
 					t.Fatalf("Next() = %v, %#v, want kind %v at %d:%d", token, boundary, wantKind, test.line, test.column)
 				}
 				if test.message != "" && err.Error() != test.message {
