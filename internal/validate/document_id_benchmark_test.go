@@ -94,7 +94,7 @@ func newIdentityRecorderForTest(tb testing.TB) *identityRecorderForTest {
 
 // pushPath opens an element named local and its identity frame.
 func (r *identityRecorderForTest) pushPath(local string) {
-	start := preparedXMLStart{name: xml.Name{Local: local}}
+	start := xml.Name{Local: local}
 	r.session.doc.commitStart(start)
 	if err := r.session.doc.identity.startElement(identityElementStart{
 		context: r.session.doc.context(1, 1),

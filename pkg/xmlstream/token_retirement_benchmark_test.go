@@ -1,0 +1,317 @@
+package xmlstream
+
+import (
+	"bytes"
+	"encoding/xml"
+	"errors"
+	"fmt"
+	"io"
+	"strings"
+	"testing"
+)
+
+type retirementBenchCheck uint8
+
+const (
+	retirementBenchCheap retirementBenchCheck = iota
+	retirementBenchFull
+)
+
+type retirementBenchScenario uint8
+
+const (
+	retirementBenchDocument retirementBenchScenario = iota
+	retirementBenchFailure
+)
+
+type retirementBenchSample struct {
+	starts, ends, pis, comments int
+	textBytes, attributes       int
+}
+
+type retirementBenchEvent struct {
+	name   xml.Name
+	data   string
+	attrs  []xml.Attr
+	kind   TokenKind
+	origin characterDataKind
+}
+
+type retirementBenchFixture struct {
+	document, text string
+	events         []retirementBenchEvent
+	config         Config
+	want           retirementBenchSample
+	origin         characterDataKind
+	failure        failureClass
+	scenario       retirementBenchScenario
+}
+
+// Full preflights check literal payloads and ownership; timed operations retain
+// only cheap counters, so reflection and byte hashing cannot hide producer costs.
+func (f retirementBenchFixture) drain(reader *Reader, input *strings.Reader, check retirementBenchCheck) (retirementBenchSample, error) {
+	input.Reset(f.document)
+	if err := reader.Reset(input, f.config); err != nil {
+		return retirementBenchSample{}, err
+	}
+	var sample retirementBenchSample
+	eventIndex, textOffset := 0, 0
+	var held *Token
+	for {
+		token, err := reader.Next()
+		if err != nil {
+			if f.scenario == retirementBenchFailure {
+				var boundary *boundaryError
+				if !errors.As(err, &boundary) || classOf(boundary) != f.failure || (f.failure == failureLimit && !isLimit(err, LimitTokenBytes)) {
+					return sample, fmt.Errorf("failure class = %w, want %v", err, f.failure)
+				}
+				if check == retirementBenchFull && (token != nil || held == nil || !retirementBenchTokenZero(held)) {
+					return sample, errors.New("failed Reader did not invalidate its populated token")
+				}
+				return sample, nil
+			}
+			if !errors.Is(err, io.EOF) {
+				return sample, err
+			}
+			if token != nil || sample.starts != sample.ends {
+				return sample, errors.New("unexpected token or open element at EOF")
+			}
+			if check == retirementBenchFull && (textOffset != len(f.text) || eventIndex != len(f.events)) {
+				return sample, errors.New("literal text or publication event sequence incomplete")
+			}
+			return sample, nil
+		}
+		held = token
+		if check == retirementBenchFull {
+			if err := f.checkToken(reader, token, eventIndex, textOffset); err != nil {
+				return sample, err
+			}
+			if len(f.events) != 0 {
+				eventIndex++
+			}
+			if token.Kind == KindCharData {
+				textOffset += len(token.Data)
+			}
+		}
+		switch token.Kind {
+		case KindStart:
+			sample.starts++
+			sample.attributes += len(token.Start.Attr)
+		case KindEnd:
+			sample.ends++
+		case KindCharData:
+			sample.textBytes += len(token.Data)
+		case KindPI:
+			sample.pis++
+		case KindComment:
+			sample.comments++
+		}
+	}
+}
+
+func retirementBenchTokenZero(token *Token) bool {
+	return token.Kind == KindStart && token.Start.Name == (xml.Name{}) && token.Start.Attr == nil &&
+		token.end.name == (xml.Name{}) && token.Data == nil &&
+		token.textKind == characterDataInvalid && token.StartOffset == 0 && token.EndOffset == 0 && token.Line == 0 && token.Column == 0
+}
+
+func (f retirementBenchFixture) checkToken(reader *Reader, token *Token, eventIndex, textOffset int) error {
+	if token.Kind != KindStart && (token.Start.Name != (xml.Name{}) || token.Start.Attr != nil) ||
+		token.Kind != KindEnd && token.end.name != (xml.Name{}) ||
+		token.Kind != KindCharData && token.Data != nil ||
+		token.Kind != KindCharData && token.textKind != characterDataInvalid {
+		return errors.New("inactive token payload was retained")
+	}
+	if len(f.events) == 0 {
+		if token.Kind == KindCharData {
+			end := textOffset + len(token.Data)
+			if end > len(f.text) || !bytes.Equal(token.Data, []byte(f.text[textOffset:end])) || token.textKind != f.origin {
+				return errors.New("text payload or origin differs from the independent literal")
+			}
+		}
+		return nil
+	}
+	if eventIndex >= len(f.events) {
+		return errors.New("unexpected extra publication")
+	}
+	want := f.events[eventIndex]
+	if token.Kind != want.kind || !bytes.Equal(token.Data, []byte(want.data)) || token.textKind != want.origin {
+		return fmt.Errorf("publication %d payload differs from literal expectation", eventIndex)
+	}
+	if token.Kind == KindStart {
+		if token.Start.Name != want.name || len(token.Start.Attr) != len(want.attrs) {
+			return fmt.Errorf("publication %d start differs from literal expectation", eventIndex)
+		}
+		for i, attr := range want.attrs {
+			value, err := reader.AttrValue(&token.Start.Attr[i])
+			if err != nil || token.Start.Attr[i].Name != attr.Name || value != attr.Value {
+				return fmt.Errorf("publication %d attribute %d differs from literal expectation", eventIndex, i)
+			}
+		}
+	}
+	if token.Kind == KindEnd && token.end.name != want.name {
+		return fmt.Errorf("publication %d end differs from literal expectation", eventIndex)
+	}
+	return nil
+}
+
+func (f retirementBenchFixture) run(reader *Reader, input *strings.Reader, check retirementBenchCheck) (retirementBenchSample, error) {
+	got, err := f.drain(reader, input, check)
+	if err != nil || f.scenario != retirementBenchFailure {
+		return got, err
+	}
+	retry := retirementBenchFixture{document: "<fresh/>"}
+	after, err := retry.drain(reader, input, check)
+	if err != nil {
+		return got, err
+	}
+	got.starts += after.starts
+	got.ends += after.ends
+	return got, nil
+}
+
+func benchmarkRetirementReader(b *testing.B, fixture retirementBenchFixture) {
+	b.Helper()
+	var reader Reader
+	var input strings.Reader
+	defer reader.Detach()
+	got, err := fixture.run(&reader, &input, retirementBenchFull)
+	if err != nil || got != fixture.want {
+		b.Fatalf("semantic preflight = %+v, %v; want %+v", got, err, fixture.want)
+	}
+	if fixture.scenario != retirementBenchFailure {
+		b.SetBytes(int64(len(fixture.document)))
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for b.Loop() {
+		got, err = fixture.run(&reader, &input, retirementBenchCheap)
+		if err != nil || got != fixture.want {
+			b.Fatalf("consumed sample = %+v, %v; want %+v", got, err, fixture.want)
+		}
+	}
+	got, err = fixture.run(&reader, &input, retirementBenchFull)
+	if err != nil || got != fixture.want {
+		b.Fatalf("semantic postflight = %+v, %v; want %+v", got, err, fixture.want)
+	}
+}
+
+func retirementPublicationFixture() retirementBenchFixture {
+	return retirementBenchFixture{
+		document: `<?pre p?><p:r xmlns:p="urn:p" a="v"><p:c b="w"/>text<?target body?><?empty?><!--note--><![CDATA[cdata]]>ref&amp;<empty/></p:r>`,
+		text:     "textcdataref&",
+		config:   Config{EmitCommentPI: true},
+		want:     retirementBenchSample{starts: 3, ends: 3, pis: 3, comments: 1, textBytes: 13, attributes: 3},
+		events: []retirementBenchEvent{
+			{kind: KindPI},
+			{kind: KindStart, name: xml.Name{Space: "urn:p", Local: "r"}, attrs: []xml.Attr{{Name: xml.Name{Space: "http://www.w3.org/2000/xmlns/", Local: "p"}, Value: "urn:p"}, {Name: xml.Name{Local: "a"}, Value: "v"}}},
+			{kind: KindStart, name: xml.Name{Space: "urn:p", Local: "c"}, attrs: []xml.Attr{{Name: xml.Name{Local: "b"}, Value: "w"}}},
+			{kind: KindEnd, name: xml.Name{Space: "p", Local: "c"}},
+			{kind: KindCharData, data: "text", origin: characterDataText},
+			{kind: KindPI},
+			{kind: KindPI},
+			{kind: KindComment},
+			{kind: KindCharData, data: "cdata", origin: characterDataCDATA},
+			{kind: KindCharData, data: "ref&", origin: characterDataReference},
+			{kind: KindStart, name: xml.Name{Local: "empty"}},
+			{kind: KindEnd, name: xml.Name{Local: "empty"}},
+			{kind: KindEnd, name: xml.Name{Space: "p", Local: "r"}},
+		},
+	}
+}
+
+func BenchmarkReaderTokenRetirement(b *testing.B) {
+	b.Run("short_and_empty_cdata", func(b *testing.B) {
+		benchmarkRetirementReader(b, retirementBenchFixture{
+			document: "<r>" + strings.Repeat("<![CDATA[x]]><![CDATA[]]>", 256) + "</r>",
+			text:     strings.Repeat("x", 256), origin: characterDataCDATA,
+			want: retirementBenchSample{starts: 1, ends: 1, textBytes: 256},
+		})
+	})
+	b.Run("long_cdata_then_short", func(b *testing.B) {
+		text := strings.Repeat("0123456789abcdef", 12289)
+		benchmarkRetirementReader(b, retirementBenchFixture{
+			document: "<r><![CDATA[" + text + "]]><![CDATA[!]]></r>", text: text + "!", origin: characterDataCDATA,
+			want: retirementBenchSample{starts: 1, ends: 1, textBytes: 196625},
+		})
+	})
+	b.Run("publication_emit", func(b *testing.B) {
+		benchmarkRetirementReader(b, retirementPublicationFixture())
+	})
+	b.Run("publication_skip", func(b *testing.B) {
+		fixture := retirementPublicationFixture()
+		fixture.config = Config{}
+		fixture.want = retirementBenchSample{starts: 3, ends: 3, textBytes: 13, attributes: 3}
+		var events []retirementBenchEvent
+		for _, event := range fixture.events {
+			if event.kind != KindPI && event.kind != KindComment {
+				events = append(events, event)
+			}
+		}
+		fixture.events = events
+		benchmarkRetirementReader(b, fixture)
+	})
+	b.Run("space_refill", func(b *testing.B) {
+		text := strings.Repeat(" ", 131089)
+		benchmarkRetirementReader(b, retirementBenchFixture{document: "<r>" + text + "</r>", text: text,
+			origin: characterDataText, want: retirementBenchSample{starts: 1, ends: 1, textBytes: 131089}})
+	})
+	b.Run("unicode_newline_refill", func(b *testing.B) {
+		benchmarkRetirementReader(b, retirementBenchFixture{
+			document: "<r>" + strings.Repeat("é\r\n名\n\n", 16384) + "</r>", text: strings.Repeat("é\n名\n\n", 16384),
+			origin: characterDataText, want: retirementBenchSample{starts: 1, ends: 1, textBytes: 131072},
+		})
+	})
+	b.Run("syntax_reset", func(b *testing.B) {
+		benchmarkRetirementReader(b, retirementBenchFixture{
+			document: `<?p body?><r a="`, config: Config{EmitCommentPI: true}, scenario: retirementBenchFailure, failure: failureDocument,
+			want: retirementBenchSample{starts: 1, ends: 1, pis: 1},
+		})
+	})
+	b.Run("token_limit_reset", func(b *testing.B) {
+		benchmarkRetirementReader(b, retirementBenchFixture{
+			document: `<?p body?><r>123456789</r>`, config: Config{EmitCommentPI: true, Limits: Limits{MaxTokenBytes: 8}},
+			scenario: retirementBenchFailure, failure: failureLimit,
+			want: retirementBenchSample{starts: 2, ends: 1, pis: 1},
+		})
+	})
+}
+
+func BenchmarkParserTokenRetirement(b *testing.B) {
+	b.Run("PI_to_DOCTYPE", func(b *testing.B) {
+		var reader Reader
+		var input strings.Reader
+		var token Token
+		defer reader.Detach()
+		operation := func() error {
+			input.Reset(`<?p body?><!DOCTYPE r>`)
+			if err := reader.resetParser(&input, Config{EmitCommentPI: true}); err != nil {
+				return err
+			}
+			if err := reader.parser.next(&token, regionProlog, nil); err != nil {
+				return err
+			}
+			if token.Kind != KindPI {
+				return errors.New("raw first publication differs from literal PI")
+			}
+			err := reader.parser.next(&token, regionProlog, nil)
+			if boundary, ok := errors.AsType[*boundaryError](err); !ok || classOf(boundary) != failureUnsupported {
+				return fmt.Errorf("raw second publication = %w, want the unsupported DTD error", err)
+			}
+			return nil
+		}
+		if err := operation(); err != nil {
+			b.Fatal(err)
+		}
+		b.ReportAllocs()
+		b.ResetTimer()
+		for b.Loop() {
+			if err := operation(); err != nil {
+				b.Fatal(err)
+			}
+		}
+		if err := operation(); err != nil {
+			b.Fatal(err)
+		}
+	})
+}

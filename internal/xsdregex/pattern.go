@@ -7,7 +7,7 @@
 // Pattern doc describes, and matching evaluates it with caller-owned scratch
 // storage and explicit work limits.
 //
-// It does not admit XML input: callers match text that internal/xmlstream has
+// It does not admit XML input: callers match text that pkg/xmlstream has
 // validated. Per-value pattern budgets and the grouping of a type's patterns
 // belong to internal/value, and the aggregate admission of a schema's patterns
 // to internal/schema.

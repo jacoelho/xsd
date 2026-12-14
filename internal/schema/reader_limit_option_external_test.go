@@ -43,6 +43,32 @@ func TestSchemaReaderLimitsNameOptions(t *testing.T) {
 	}
 }
 
+func TestSchemaStartRequiresXMLAdmissionBeforeChargingANode(t *testing.T) {
+	const root = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">`
+	for _, tt := range []struct {
+		name    string
+		child   string
+		depth   int
+		code    xsderrors.Code
+		message string
+	}{
+		{"admitted", `<xs:annotation/>`, 2, xsderrors.CodeSchemaLimit, "MaxSchemaInstantiatedNodes"},
+		{"depth", `<xs:annotation/>`, 1, xsderrors.CodeSchemaLimit, "MaxSchemaDepth=1"},
+		{"namespace", `<unbound:annotation/>`, 2, xsderrors.CodeSchemaXML, "unbound namespace prefix"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			input := root + "\n  " + tt.child + "</xs:schema>"
+			opts := schema.Options{MaxSchemaInstantiatedNodes: 1, MaxSchemaDepth: tt.depth}
+			_, err := schema.Compile(opts, []source.Source{source.Bytes("schema.xsd", []byte(input))})
+			expectCategoryCode(t, err, xsderrors.CategorySchema, tt.code)
+			diagnostic, ok := errors.AsType[*xsderrors.Error](err)
+			if !ok || diagnostic.Line() != 2 || diagnostic.Column() != 3 || !strings.Contains(err.Error(), tt.message) {
+				t.Fatalf("Compile() error = %v, want %q at 2:3", err, tt.message)
+			}
+		})
+	}
+}
+
 func compileSchemaAt(src string, limit int64) error {
 	_, err := schema.Compile(schema.Options{MaxSchemaTokenBytes: limit}, []source.Source{source.Bytes("schema.xsd", []byte(src))})
 	return err

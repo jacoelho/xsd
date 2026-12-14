@@ -3,7 +3,7 @@ package format
 import (
 	"io"
 
-	"github.com/jacoelho/xsd/internal/xmlstream"
+	"github.com/jacoelho/xsd/pkg/xmlstream"
 )
 
 type xmlFormatter struct {

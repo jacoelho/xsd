@@ -7,7 +7,7 @@ import (
 
 	"github.com/jacoelho/xsd/internal/source"
 	"github.com/jacoelho/xsd/internal/vocab"
-	"github.com/jacoelho/xsd/internal/xmlstream"
+	"github.com/jacoelho/xsd/pkg/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 

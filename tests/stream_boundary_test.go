@@ -14,7 +14,7 @@ import (
 	"testing"
 )
 
-const xmlStreamImport = "github.com/jacoelho/xsd/internal/xmlstream"
+const xmlStreamImport = "github.com/jacoelho/xsd/pkg/xmlstream"
 
 // XML tokens and their byte fields borrow storage owned by one Reader. The
 // consumers may pass them through synchronous calls, but no consumer may
@@ -31,6 +31,9 @@ func TestXMLStreamBorrowedValuesStayEphemeral(t *testing.T) {
 	root := repoRoot(t)
 	fset := token.NewFileSet()
 	packages := collectXMLStreamPackages(t, root, fset)
+	if len(packages) == 0 {
+		t.Fatalf("no consumers of %s checked", xmlStreamImport)
+	}
 	for _, pkg := range packages {
 		checkXMLStreamPackage(t, fset, pkg)
 	}
@@ -58,7 +61,7 @@ func collectXMLStreamPackages(t *testing.T, root string, fset *token.FileSet) []
 				return filepath.SkipDir
 			}
 			switch rel {
-			case "docs/spec", "tests/corpus", "internal/xmlstream":
+			case "docs/spec", "tests/corpus", "pkg/xmlstream":
 				return filepath.SkipDir
 			}
 			return nil

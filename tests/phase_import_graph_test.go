@@ -62,12 +62,12 @@ func TestModuleImportAllowlist(t *testing.T) {
 		module + "/internal/diagnostictext": {},
 		module + "/internal/schema": allowProjectImports(
 			"internal/diagnostictext", "internal/lex", "internal/source", "internal/uriref", "internal/vocab",
-			"internal/value", "internal/xmlstream", "internal/xsdregex", "xsderrors").
+			"internal/value", "pkg/xmlstream", "internal/xsdregex", "xsderrors").
 			withTestImports("internal/limitsdoc", "internal/timeratio", "internal/validate"),
 		module + "/internal/schema/internal/compilework": allowProjectImports(
 			"internal/schema", "internal/source", "xsderrors"),
 		module + "/internal/format": allowProjectImports(
-			"internal/lex", "internal/vocab", "internal/xmlstream"),
+			"internal/lex", "internal/vocab", "pkg/xmlstream"),
 		module + "/internal/lex":       {},
 		module + "/internal/limitsdoc": {},
 		module + "/internal/source":    allowProjectImports("internal/uriref", "xsderrors"),
@@ -78,11 +78,11 @@ func TestModuleImportAllowlist(t *testing.T) {
 		module + "/internal/uriref":     {},
 		module + "/internal/validate": allowProjectImports(
 			"internal/diagnostictext", "internal/lex", "internal/schema",
-			"internal/value", "internal/vocab", "internal/xmlstream", "xsderrors").
+			"internal/value", "internal/vocab", "pkg/xmlstream", "xsderrors").
 			withTestImports("internal/limitsdoc", "internal/source", "internal/timeratio"),
-		module + "/internal/vocab":     {},
-		module + "/internal/xmlstream": allowProjectImports("internal/diagnostictext", "internal/lex", "internal/vocab"),
-		module + "/internal/xsdregex":  allowProjectImports("internal/lex"),
+		module + "/internal/vocab":    {},
+		module + "/pkg/xmlstream":     allowProjectImports("internal/diagnostictext", "internal/lex", "internal/vocab"),
+		module + "/internal/xsdregex": allowProjectImports("internal/lex"),
 	}
 
 	var builds []listedPackage
@@ -552,13 +552,13 @@ func isNetworkTransportImport(path string) bool {
 var testCommands = []string{"internal/schema/internal/compilework"}
 
 // productionLibraryGoFiles returns the non-test Go files of the facade,
-// xsderrors and the internal packages of the module at root, the test
+// xsderrors, pkg and the internal packages of the module at root, the test
 // commands excluded.
 func productionLibraryGoFiles(t *testing.T, root string) []string {
 	t.Helper()
 	files := productionRootFiles(t, root)
 	skipped := make(map[string]bool, len(testCommands))
-	for _, dir := range []string{"internal", "xsderrors"} {
+	for _, dir := range []string{"internal", "pkg", "xsderrors"} {
 		err := filepath.WalkDir(filepath.Join(root, dir), func(path string, entry fs.DirEntry, err error) error {
 			if err != nil {
 				return err
@@ -640,11 +640,11 @@ func TestInternalPhasePackageImportGraph(t *testing.T) {
 }
 
 func TestValidationInputPackageImportGraph(t *testing.T) {
-	packages := listPackages(t, "./internal/validate", "./internal/xmlstream")
+	packages := listPackages(t, "./internal/validate", "./pkg/xmlstream")
 	assertImports(t, packages["github.com/jacoelho/xsd/internal/validate"],
-		"github.com/jacoelho/xsd/internal/xmlstream",
+		"github.com/jacoelho/xsd/pkg/xmlstream",
 	)
-	assertNoDeps(t, packages["github.com/jacoelho/xsd/internal/xmlstream"],
+	assertNoDeps(t, packages["github.com/jacoelho/xsd/pkg/xmlstream"],
 		"github.com/jacoelho/xsd/internal/validate",
 		"github.com/jacoelho/xsd",
 	)
@@ -653,7 +653,7 @@ func TestValidationInputPackageImportGraph(t *testing.T) {
 func TestFormatPackageImportGraph(t *testing.T) {
 	packages := listPackages(t, "./internal/format")
 	assertImports(t, packages["github.com/jacoelho/xsd/internal/format"],
-		"github.com/jacoelho/xsd/internal/xmlstream",
+		"github.com/jacoelho/xsd/pkg/xmlstream",
 	)
 	assertNoDeps(t, packages["github.com/jacoelho/xsd/internal/format"],
 		"github.com/jacoelho/xsd",
@@ -666,8 +666,9 @@ func TestPublicLibraryPackageSurface(t *testing.T) {
 	t.Parallel()
 	packages := listPackages(t, "./...")
 	allowed := map[string]bool{
-		"github.com/jacoelho/xsd":           true,
-		"github.com/jacoelho/xsd/xsderrors": true,
+		"github.com/jacoelho/xsd":               true,
+		"github.com/jacoelho/xsd/xsderrors":     true,
+		"github.com/jacoelho/xsd/pkg/xmlstream": true,
 	}
 	for path, pkg := range packages {
 		switch {

@@ -6,7 +6,7 @@ import (
 	"slices"
 
 	"github.com/jacoelho/xsd/internal/schema"
-	"github.com/jacoelho/xsd/internal/xmlstream"
+	"github.com/jacoelho/xsd/pkg/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -17,32 +17,25 @@ import (
 // state. A failure that still lacks a location is located on the admitted
 // start before the element joins the XML stack, and by validateTokens on the
 // current element afterwards.
-func (s *session) start(line, col int, attrs []xmlstream.Attr) error {
-	if s.doc.syntaxOnly {
-		return s.doc.syntaxStart(&s.reader, s.limits)
-	}
-	se, err := s.doc.prepareStart(&s.reader, s.limits)
-	if err != nil {
-		return err
-	}
+func (s *session) start(line, col int, name xml.Name, attrs []xmlstream.Attr) error {
 	xsi := indexXSIStart(attrs)
 	// Resolved here: a helper around ResolveSymbols is too large to inline
 	// and costs every element start a call.
 	namespace, local := s.reader.StartSymbols()
-	rn := s.rt.ResolveSymbols(namespace, local, se.name.Space, se.name.Local)
+	rn := s.rt.ResolveSymbols(namespace, local, name.Space, name.Local)
 	var start schemaStart
-	if err = s.startType(rn, attrs, &xsi, line, col, &start); err != nil {
-		return s.failPendingStart(se, elementWildcardSkipped, err)
+	if err := s.startType(rn, attrs, &xsi, line, col, &start); err != nil {
+		return s.failPendingStart(name, elementWildcardSkipped, err)
 	}
 	nilled, err := s.assessElementStart(&start, attrs, xsi)
 	if err != nil {
-		return s.failPendingStart(se, start.mode, err)
+		return s.failPendingStart(name, start.mode, err)
 	}
 	var schemaFrame *frame
 	if expandedInstancePath(start.mode, rn) == xmlPathExpanded {
-		schemaFrame = s.doc.commitExpandedStart(se, s.reader.StartNamespaceDeclaration())
+		schemaFrame = s.doc.commitExpandedStart(name, s.reader.StartNamespaceDeclaration())
 	} else {
-		schemaFrame = s.doc.commitStart(se)
+		schemaFrame = s.doc.commitStart(name)
 	}
 	s.fillSchemaFrame(schemaFrame, &start, nilled)
 	if err = s.startFrameIdentity(rn, schemaFrame, line, col); err != nil {
@@ -55,9 +48,9 @@ func (s *session) start(line, col int, attrs []xmlstream.Attr) error {
 // mode is the assessment mode selected for the start; before selection
 // callers pass elementWildcardSkipped. A semantic stop commits the element,
 // which the syntax-only remainder must find on the XML stack.
-func (s *session) failPendingStart(se preparedXMLStart, mode elementMode, err error) error {
+func (s *session) failPendingStart(name xml.Name, mode elementMode, err error) error {
 	if errors.Is(err, errSemanticStop) {
-		s.doc.commitStart(se)
+		s.doc.commitStart(name)
 		return err
 	}
 	return s.locatePendingStart(err, mode)

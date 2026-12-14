@@ -3,7 +3,7 @@ package validate
 import (
 	"github.com/jacoelho/xsd/internal/lex"
 	"github.com/jacoelho/xsd/internal/schema"
-	"github.com/jacoelho/xsd/internal/xmlstream"
+	"github.com/jacoelho/xsd/pkg/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -95,7 +95,7 @@ func (s *session) chars(tok *xmlstream.Token) error {
 		// stream boundary error before this consumer sees a token.
 		return nil
 	}
-	if s.doc.syntaxOnly || len(tok.Data) == 0 || f.mode != elementAssessed {
+	if len(tok.Data) == 0 || f.mode != elementAssessed {
 		return nil
 	}
 	if f.nilled {

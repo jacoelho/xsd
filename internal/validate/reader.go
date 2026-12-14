@@ -4,14 +4,14 @@ import (
 	"io"
 	"strconv"
 
-	"github.com/jacoelho/xsd/internal/xmlstream"
+	"github.com/jacoelho/xsd/pkg/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
 // streamError is the single mapping from xmlstream reader errors to instance
 // diagnostics. It classifies by origin, so a caller reader's error is never
 // taken for this package's own failure whatever its chain carries. Order:
-// reader misuse (internal.invariant), reader limits ('<option>=<n> exceeded'), unsupported features,
+// reader misuse (internal.invariant), reader limits, unsupported features,
 // caller-reader failures (validation.read; exclusive),
 // document-structure failures (xmlstream.DocumentFailureOf), and finally well-formedness failures.
 // A failure is located at reader.ErrorPos(err) and the current path of
@@ -23,11 +23,7 @@ func streamError(reader *xmlstream.Reader, err error, document pathSource, limit
 	line, col := reader.ErrorPos(err)
 	path := document.pathString()
 	if limit, ok := xmlstream.LimitOf(err); ok {
-		option, configured, known := readerLimitOption(limit, limits)
-		if !known {
-			return xsderrors.InternalInvariant("unknown xmlstream limit", err)
-		}
-		return xsderrors.WithLocation(path, line, col, xsderrors.New(xsderrors.CodeValidationLimit, option+"="+strconv.FormatInt(configured, 10)+" exceeded", err))
+		return xsderrors.WithLocation(path, line, col, readerLimitDiagnostic(limit, limits, err))
 	}
 	if feature, ok := xmlstream.UnsupportedFeatureOf(err); ok {
 		return xsderrors.WithLocation(path, line, col, unsupportedInstanceFeature(feature, err))
@@ -92,18 +88,22 @@ func resetInstanceReader(reader *xmlstream.Reader, r io.Reader, document pathSou
 	return nil
 }
 
-// readerLimitOption maps every reader limit to the instance option that
-// configured it, and reports false for a limit the reader does not define.
-func readerLimitOption(limit xmlstream.Limit, limits validationLimits) (option string, configured int64, ok bool) {
+func readerLimitDiagnostic(limit xmlstream.Limit, limits validationLimits, err error) error {
+	var option string
+	var configured int64
 	switch limit {
 	case xmlstream.LimitInputBytes:
-		return optionMaxInstanceBytes, limits.MaxInstanceBytes, true
+		option, configured = optionMaxInstanceBytes, limits.MaxInstanceBytes
 	case xmlstream.LimitTokenBytes:
-		return optionMaxInstanceTokenBytes, limits.MaxInstanceTokenBytes, true
+		option, configured = optionMaxInstanceTokenBytes, limits.MaxInstanceTokenBytes
 	case xmlstream.LimitAttrs:
-		return optionMaxInstanceAttributes, int64(limits.MaxInstanceAttributes), true
+		option, configured = optionMaxInstanceAttributes, int64(limits.MaxInstanceAttributes)
 	case xmlstream.LimitDepth:
-		return optionMaxInstanceDepth, int64(limits.MaxInstanceDepth), true
+		option, configured = optionMaxInstanceDepth, int64(limits.MaxInstanceDepth)
+	case xmlstream.LimitPosition:
+		return xsderrors.New(xsderrors.CodeValidationLimit, "", err)
+	default:
+		return xsderrors.InternalInvariant("unknown xmlstream limit", err)
 	}
-	return "", 0, false
+	return xsderrors.New(xsderrors.CodeValidationLimit, option+"="+strconv.FormatInt(configured, 10)+" exceeded", err)
 }

@@ -4,6 +4,6 @@
 // of a QName) and the syntax of xs:language. Its functions are pure and read
 // strings or bytes the caller owns.
 //
-// It does not tokenize documents, which internal/xmlstream does, and does not
+// It does not tokenize documents, which pkg/xmlstream does, and does not
 // decide datatype values or facets, which internal/value does.
 package lex

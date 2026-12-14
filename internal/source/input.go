@@ -184,7 +184,7 @@ func (in *Input) Read(p []byte) (int, error) {
 
 // Len reports the unread length of an in-memory source, exact because
 // OpenInput refuses one longer than its bound, and a negative length, which
-// states nothing, for a streamed source. internal/xmlstream sizes its input
+// states nothing, for a streamed source. pkg/xmlstream sizes its input
 // window from it.
 func (in *Input) Len() int {
 	if in.memoryDigest == nil {

@@ -47,7 +47,7 @@ var nilDependencies = map[string]map[string]string{
 		"Engine.NewSession(e)":          nilPublicEngine,
 		"Session.Validate(s)":           "a zero or nil public Session fails with xsderrors.CodeValidationSession instead of panicking, as its doc states",
 	},
-	module + "/internal/xmlstream": {
+	module + "/pkg/xmlstream": {
 		"parser.readExpectedEndName(expected)": "parserTestHarness tokenizes end tags without admitting elements, so it has no open name to reuse",
 	},
 	module + "/internal/validate": {

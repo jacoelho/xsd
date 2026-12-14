@@ -89,7 +89,7 @@ func (p *Program) evalUnionBytes(t *typeDef, lexical []byte, scratch *Scratch, b
 // borrowed bytes. It leaves a value to the typed evaluator when the type
 // has no raw plan or a check needs a normalized spelling outside lexical.
 //
-// Raw validation is entered after internal/xmlstream has admitted the
+// Raw validation is entered after pkg/xmlstream has admitted the
 // document's UTF-8 and XML 1.0 character set. Rechecking every byte here
 // would turn the borrowed fast path into a second XML scanner, especially
 // for long string attributes.

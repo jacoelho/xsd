@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/source"
-	"github.com/jacoelho/xsd/internal/xmlstream"
+	"github.com/jacoelho/xsd/pkg/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -192,7 +192,8 @@ func TestContentExpectationsListAnAlternativeOnceHoweverManyParticlesRenderIt(t 
 
 func TestSchemaStreamErrorMapsReaderMisuseToInternalInvariant(t *testing.T) {
 	var reader xmlstream.Reader
-	err := schemaStreamError(&reader, reader.Complete(), compileLimits{})
+	_, misuse := reader.Next()
+	err := schemaStreamError(&reader, misuse, compileLimits{})
 	diagnostic, ok := errors.AsType[*xsderrors.Error](err)
 	if !ok || diagnostic.Category() != xsderrors.CategoryInternal || diagnostic.Code() != xsderrors.CodeInternalInvariant {
 		t.Fatalf("error = %v, want internal.invariant", err)

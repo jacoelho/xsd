@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd/internal/xmlstream"
+	"github.com/jacoelho/xsd/pkg/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -304,9 +304,6 @@ func newIdentityXPathFixture(t *testing.T, prefixes map[string]string) *identity
 		t.Fatal(err)
 	}
 	if _, err := reader.Next(); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := reader.Start(); err != nil {
 		t.Fatal(err)
 	}
 	return &identityXPathFixture{tag: &schemaSyntaxNode{doc: &schemaDocument{}, scope: reader}, names: names}

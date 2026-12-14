@@ -15,7 +15,7 @@ import (
 // namespaceTextHolders are the packages whose values hold namespace names:
 // the XML reader, the schema compiler and its published tables, the
 // validator and the formatter.
-var namespaceTextHolders = []string{"internal/xmlstream", "internal/schema", "internal/validate", "internal/format"}
+var namespaceTextHolders = []string{"pkg/xmlstream", "internal/schema", "internal/validate", "internal/format"}
 
 // namespaceTextPackages are namespaceTextHolders and every package of the
 // module that imports one, in dependency order: the packages a namespace
@@ -26,7 +26,7 @@ var namespaceTextPackages = append(slices.Clone(namespaceTextHolders), ".", "cmd
 // value of a namespace declaration the reader binds, and the attributes of a
 // schema document that spell a namespace name outside a declaration.
 var namespaceTextSeeds = []string{
-	"internal/xmlstream: stack.appendBinding(uri)",
+	"pkg/xmlstream: stack.appendBinding(uri)",
 	"internal/schema: schemaDefaults.TargetNamespace",
 	"internal/schema: schemaReferenceSource.Namespace",
 	"internal/schema: wildcardNamespaceSyntax.members",
@@ -35,10 +35,10 @@ var namespaceTextSeeds = []string{
 // namespaceTextCopies are the functions the analysis trusts to return only
 // what they are given (namespaceTextRules.copies), with what each returns.
 var namespaceTextCopies = map[string]string{
-	"internal/schema: nameArena.store":       "returns a copy of the name it is given",
-	"internal/schema: nameInterner.own":      "returns the copy nameArena.store makes of the name it is given",
-	"internal/validate: resetRetained":       "returns the slice it is given, emptied, or nil",
-	"internal/xmlstream: resetRetainedSlice": "returns the slice it is given, emptied, or nil",
+	"internal/schema: nameArena.store":  "returns a copy of the name it is given",
+	"internal/schema: nameInterner.own": "returns the copy nameArena.store makes of the name it is given",
+	"internal/validate: resetRetained":  "returns the slice it is given, emptied, or nil",
+	"pkg/xmlstream: resetRetainedSlice": "returns the slice it is given, emptied, or nil",
 }
 
 // namespaceTextMovers are the functions outside namespaceTextPackages that
@@ -365,44 +365,48 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 		callers: []string{"internal/validate: validateXSITypeOverride"},
 		paid:    textDiagnostic,
 	},
-	"internal/xmlstream: duplicateAttributeError": {},
-	"internal/xmlstream: expectedNameLen": {
+	"pkg/xmlstream: duplicateAttributeError": {},
+	"pkg/xmlstream: expectedNameLen": {
 		reads:   map[string]int{"reads the bytes of text": 1},
-		callers: []string{"internal/xmlstream: parser.readExpectedEndName"},
+		callers: []string{"pkg/xmlstream: parser.readExpectedEndName"},
 		paid:    textPrefix,
 	},
-	"internal/xmlstream: quoteLexical": {reads: map[string]int{"hands text to internal/diagnostictext.QuoteParts": 1}, callerPays: true},
-	"internal/xmlstream: scopedNamespaces.number": {
+	"pkg/xmlstream: quoteLexical": {
+		reads:   map[string]int{"hands text to internal/diagnostictext.QuoteParts": 1},
+		callers: []string{"pkg/xmlstream: stack.matchClosingName"},
+		paid:    "only the mismatched element names of the terminal error",
+	},
+	"pkg/xmlstream: scopedNamespaces.number": {
 		reads:   map[string]int{"hashes text": 2},
-		callers: []string{"internal/xmlstream: stack.scopedNumber"},
+		callers: []string{"pkg/xmlstream: stack.scopedNumber"},
 		paid:    "the namespace name of a binding once, when the binding is first asked for its number",
 	},
-	"internal/xmlstream: scopedNamespaces.release": {
+	"pkg/xmlstream: scopedNamespaces.release": {
 		reads:   map[string]int{"hashes text": 3},
-		callers: []string{"internal/xmlstream: stack.pop"},
+		callers: []string{"pkg/xmlstream: stack.pop"},
 		paid:    "the namespace name of a numbered binding once, when the binding is popped",
 	},
-	"internal/xmlstream: stack.matchClosingName": {
+	"pkg/xmlstream: stack.matchClosingName": {
 		reads:   map[string]int{"compares text": 1},
-		callers: []string{"internal/xmlstream: Reader.MatchEnd"},
+		callers: []string{"pkg/xmlstream: Reader.Next"},
 		paid:    textPrefix,
 	},
-	"internal/xmlstream: stack.namespaceSymbol": {
+	"pkg/xmlstream: stack.namespaceSymbol": {
 		reads:   map[string]int{"calls internal/schema: Schema.NamespaceSymbol": 1},
-		callers: []string{"internal/xmlstream: stack.appendBinding", "internal/xmlstream: stack.setSymbols"},
+		callers: []string{"pkg/xmlstream: stack.appendBinding", "pkg/xmlstream: stack.setSymbols"},
 		paid:    "one lookup of the symbol of a namespace name for each namespace declaration read, which spells the name, and one of the empty name when symbols are attached",
 	},
-	"internal/xmlstream: stack.resolvePrefix": {
+	"pkg/xmlstream: stack.resolvePrefix": {
 		reads:   map[string]int{"hashes text": 1},
-		callers: []string{"internal/xmlstream: Reader.LookupNamespace", "internal/xmlstream: stack.declaration", "internal/xmlstream: stack.lookup", "internal/xmlstream: stack.matchClosingName", "internal/xmlstream: stack.resolveAttribute", "internal/xmlstream: stack.resolveElement", "internal/xmlstream: stack.scopedNamespace"},
+		callers: []string{"pkg/xmlstream: Reader.LookupNamespace", "pkg/xmlstream: stack.declaration", "pkg/xmlstream: stack.lookup", "pkg/xmlstream: stack.matchClosingName", "pkg/xmlstream: stack.resolveAttribute", "pkg/xmlstream: stack.resolveElement", "pkg/xmlstream: stack.scopedNamespace"},
 		paid:    textPrefix,
 	},
-	"internal/xmlstream: trimSpelling": {
+	"pkg/xmlstream: trimSpelling": {
 		reads:   map[string]int{"compares text": 1},
-		callers: []string{"internal/xmlstream: expectedNameLen"},
+		callers: []string{"pkg/xmlstream: expectedNameLen"},
 		paid:    textPrefix,
 	},
-	"internal/xmlstream: unboundPrefixError": {},
+	"pkg/xmlstream: unboundPrefixError": {},
 }
 
 // TestNamespaceTextReadersAreNamedWithWhatPaysForThem follows namespace text

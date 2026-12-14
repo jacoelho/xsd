@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd/internal/xmlstream"
+	"github.com/jacoelho/xsd/pkg/xmlstream"
 )
 
 func TestFormatLimitsNodes(t *testing.T) {

@@ -4,7 +4,7 @@ import (
 	"math"
 
 	"github.com/jacoelho/xsd/internal/value"
-	"github.com/jacoelho/xsd/internal/xmlstream"
+	"github.com/jacoelho/xsd/pkg/xmlstream"
 )
 
 const (

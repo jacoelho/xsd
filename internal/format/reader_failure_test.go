@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd/internal/xmlstream"
+	"github.com/jacoelho/xsd/pkg/xmlstream"
 )
 
 func TestFormatXMLReportsUnsupportedFeaturesWithTheReaderText(t *testing.T) {
@@ -206,36 +206,13 @@ func readerFailure(t *testing.T, input string) error {
 	if err := reader.Reset(strings.NewReader(input), xmlstream.Config{}); err != nil {
 		return err
 	}
-	var open []xmlstream.Handle
 	for {
-		tok, err := reader.Next()
+		_, err := reader.Next()
 		if xmlstream.IsEOF(err) {
-			err = reader.Complete()
-			if err == nil {
-				t.Fatalf("the reader accepts %q", input)
-			}
-			return err
+			t.Fatalf("the reader accepts %q", input)
 		}
 		if err != nil {
 			return err
-		}
-		switch tok.Kind {
-		case xmlstream.KindStart:
-			handle, _, startErr := reader.Start()
-			if startErr != nil {
-				return startErr
-			}
-			open = append(open, handle)
-		case xmlstream.KindEnd:
-			handle := open[len(open)-1]
-			open = open[:len(open)-1]
-			if matchErr := reader.MatchEnd(handle); matchErr != nil {
-				return matchErr
-			}
-			if commitErr := reader.CommitEnd(handle); commitErr != nil {
-				t.Fatalf("CommitEnd() after a matched end tag = %v", commitErr)
-			}
-		case xmlstream.KindCharData, xmlstream.KindComment, xmlstream.KindPI:
 		}
 	}
 }
@@ -295,7 +272,7 @@ func TestFormatXMLRejectsEmptyEntityReferenceWithoutOutput(t *testing.T) {
 
 func TestReaderErrorReportsReaderMisuseAsMisuse(t *testing.T) {
 	var reader xmlstream.Reader
-	misuse := reader.Complete()
+	_, misuse := reader.Next()
 	err := readerError(misuse, defaultLimits())
 	if err == nil || !strings.HasPrefix(err.Error(), "xml reader lifecycle misuse: ") || !errors.Is(err, misuse) {
 		t.Fatalf("error = %v, want reader lifecycle misuse wrapping %v", err, misuse)

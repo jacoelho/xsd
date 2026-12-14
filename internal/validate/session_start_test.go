@@ -1,7 +1,7 @@
 package validate
 
 import (
-	"encoding/xml"
+	"strings"
 	"testing"
 )
 
@@ -11,16 +11,13 @@ func TestSessionStartAndEndReuseStorage(t *testing.T) {
 	if err := initializeSessionForTest(&s, rt, Options{}); err != nil {
 		t.Fatal(err)
 	}
-	end := xml.Name{Local: "root"}
+	var input strings.Reader
 	run := func() {
-		if err := startForTest(t, &s, 1, 1, testXMLStart(xml.Name{Local: "root"})); err != nil {
-			panic(err)
-		}
-		if err := endForTest(t, &s, 1, 8, end); err != nil {
+		input.Reset("<root></root>")
+		if err := s.validate(&input); err != nil {
 			panic(err)
 		}
 		s.reset()
-		sessionXMLState(&s).ready = false
 	}
 	run()
 	if allocs := testing.AllocsPerRun(100, run); allocs != 0 {
@@ -43,21 +40,21 @@ func TestSessionIdentitySelectionsKeepDocumentPathsLazy(t *testing.T) {
 	if err := initializeSessionForTest(&s, rt, Options{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := startForTest(t, &s, 1, 1, testXMLStart(xml.Name{Local: "root"})); err != nil {
+	if err := s.reader.Reset(strings.NewReader("<root><a><a/></a></root>"), s.limits.readerConfig()); err != nil {
 		t.Fatal(err)
 	}
-	if err := startForTest(t, &s, 2, 1, testXMLStart(xml.Name{Local: "a"})); err != nil {
-		t.Fatal(err)
-	}
-	if err := startForTest(t, &s, 3, 1, testXMLStart(xml.Name{Local: "a"})); err != nil {
-		t.Fatal(err)
+	defer s.reader.Detach()
+	for range 3 {
+		tok, err := s.reader.Next()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.validateToken(tok); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if len(s.doc.retainedPaths.nodes) != 0 {
 		t.Fatalf("selector starts retained %d document path nodes", len(s.doc.retainedPaths.nodes))
-	}
-
-	if err := endForTest(t, &s, 3, 1, xml.Name{Local: "a"}); err != nil {
-		t.Fatal(err)
 	}
 }
 
@@ -71,23 +68,13 @@ func TestSessionChildStartReusesStorage(t *testing.T) {
 	if err := initializeSessionForTest(&s, rt, Options{}); err != nil {
 		t.Fatal(err)
 	}
-	childEnd := xml.Name{Local: "child"}
-	rootEnd := xml.Name{Local: "root"}
+	var input strings.Reader
 	run := func() {
-		if err := startForTest(t, &s, 1, 1, testXMLStart(xml.Name{Local: "root"})); err != nil {
-			panic(err)
-		}
-		if err := startForTest(t, &s, 1, 7, testXMLStart(xml.Name{Local: "child"})); err != nil {
-			panic(err)
-		}
-		if err := endForTest(t, &s, 1, 14, childEnd); err != nil {
-			panic(err)
-		}
-		if err := endForTest(t, &s, 1, 22, rootEnd); err != nil {
+		input.Reset("<root><child></child></root>")
+		if err := s.validate(&input); err != nil {
 			panic(err)
 		}
 		s.reset()
-		sessionXMLState(&s).ready = false
 	}
 	run()
 	if allocs := testing.AllocsPerRun(100, run); allocs != 0 {

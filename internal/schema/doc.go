@@ -9,7 +9,7 @@
 // identity-constraint dispatch.
 //
 // It does not own source acquisition or resolution (internal/source), XML
-// tokenization and namespace scopes (internal/xmlstream), simple-type values,
+// tokenization and namespace scopes (pkg/xmlstream), simple-type values,
 // effective facets and lexical admission (internal/value), pattern facet
 // regular expressions (internal/xsdregex), or the assessment of instance
 // documents (internal/validate).

@@ -6,12 +6,9 @@ import (
 )
 
 func (s *session) end(line, col int) error {
-	if s.doc.syntaxOnly {
-		return s.doc.syntaxEnd(&s.reader, s.limits)
-	}
-	f, err := s.doc.matchEnd(&s.reader, s.limits)
-	if err != nil {
-		return err
+	f, ok := s.doc.current()
+	if !ok {
+		return xsderrors.InternalInvariant("XML end element has no open element", nil)
 	}
 	contentCaptured, stop := s.validateFrameEnd(f, line, col)
 	if stop == nil && s.doc.identity.hasConstraints() {
@@ -27,9 +24,7 @@ func (s *session) end(line, col int) error {
 	}
 	s.doc.allBits = s.doc.allBits[:f.bitBase]
 	s.doc.text = s.doc.text[:f.textStart]
-	if err := s.doc.commitEnd(&s.reader); err != nil {
-		return err
-	}
+	s.doc.commitEnd()
 	return stop
 }
 

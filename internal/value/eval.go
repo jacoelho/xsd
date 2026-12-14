@@ -5,7 +5,7 @@ import (
 )
 
 // Validate validates lexical against an immutable type program. lexical is
-// UTF-8 XML 1.0 character data from a reader (internal/xmlstream); no entry of
+// UTF-8 XML 1.0 character data from a reader (pkg/xmlstream); no entry of
 // this package checks XML characters. limits bound this value evaluation;
 // every field must be positive. Returned canonical or identity projections may
 // retain lexical.

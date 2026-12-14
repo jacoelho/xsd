@@ -4,7 +4,7 @@ import (
 	"encoding/xml"
 
 	"github.com/jacoelho/xsd/internal/diagnostictext"
-	"github.com/jacoelho/xsd/internal/xmlstream"
+	"github.com/jacoelho/xsd/pkg/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -60,9 +60,7 @@ func schemaGlobalName(source schemaSemanticKind) (lexicalAttribute, bool) {
 	}
 }
 
-// schemaAttribute is the normalized expanded attribute representation retained
-// by the semantic source document. Namespace declarations are consumed by the
-// namespace stack and are deliberately not retained here.
+// schemaAttribute is an expanded, normalized attribute of the current start tag.
 type schemaAttribute struct {
 	Name  xml.Name
 	Value string

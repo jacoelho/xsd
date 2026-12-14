@@ -320,6 +320,20 @@ I/O that you can close or otherwise unblock.
 [Resource limits](docs/RESOURCE_LIMITS.md) lists every limit, its default and
 its zero-value rule.
 
+## Read XML without a schema
+
+Import [`github.com/jacoelho/xsd/pkg/xmlstream`](pkg/xmlstream) for a
+namespace-aware pull reader. The [runnable example](pkg/xmlstream/example_test.go)
+sets finite limits and reads expanded names and decoded text. Call
+`Reader.Next` through `io.EOF` to check the whole document. Bindings remain
+visible on the end event. Copy borrowed bytes before advancing or use
+`AttrValue` for an owned attribute string. Call `Detach` to release the input.
+
+The reader accepts the UTF-8 XML profile described below. Its zero limits
+disable configurable bounds. Set input, token, attribute and depth limits
+when reading untrusted documents. Comment and processing instruction events
+are optional and contain source positions and spans only.
+
 ## XML and XSD behavior
 
 A document requires one root element. Outside it, only literal XML whitespace,

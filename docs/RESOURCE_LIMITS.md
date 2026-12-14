@@ -8,6 +8,11 @@ negative signed limit is an error of the option, reported as `schema.option`
 by compilation and `validation.option` by validation before anything is read;
 `schema.limit` and `validation.limit` mean a limit was reached.
 
+XML source positions use Go `int` values. A single XML document can contain
+at most `math.MaxInt - 1` bytes even when the configured byte limit is larger.
+The next byte would risk overflowing a one-based line or column. Crossing this
+bound reports a source position limit.
+
 ## Compilation
 
 Use `CompileWithOptions` instead of `Compile`. This helper requires the

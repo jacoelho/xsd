@@ -15,7 +15,7 @@ import (
  "bytes"
  "encoding/xml"
  "slices"
- "github.com/jacoelho/xsd/internal/xmlstream"
+ "github.com/jacoelho/xsd/pkg/xmlstream"
 )
 var state struct { data []byte; values []any; value any; fn func(); flag bool; name xml.Name; count int }
 var global any
