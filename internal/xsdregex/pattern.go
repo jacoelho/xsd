@@ -254,7 +254,7 @@ func errMatchWorkLimit() error {
 // charge adds units to the work and reports whether the work stays within
 // the limit; a refused charge leaves the work unchanged.
 func (b *matchBudget) charge(units uint64) bool {
-	if units > b.limit || b.work > b.limit-units {
+	if units > b.limit-b.work {
 		return false
 	}
 	b.work += units

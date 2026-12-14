@@ -202,8 +202,6 @@ const (
 	primitiveNeedCanonical primitiveValueNeed = 1 << iota
 	// primitiveNeedLength asks a primitive parser to retain its length.
 	primitiveNeedLength
-	// primitiveNeedIdentity asks a primitive parser to retain identity data.
-	primitiveNeedIdentity
 )
 
 // has reports whether n includes any primitive projection of want.

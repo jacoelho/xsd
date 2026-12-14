@@ -119,9 +119,6 @@ func parseScalarAtomic(out *parsedValue, t *typeDef, normalized string, needs pr
 		return err
 	case primitiveDecimal:
 		v, err := parseDecimalValue(normalized, t.builtin)
-		if err == nil && needs.has(primitiveNeedCanonical) {
-			precomputeDecimalCanonical(&v)
-		}
 		out.atom.decimal = v
 		return err
 	case primitiveFloat, primitiveDouble:

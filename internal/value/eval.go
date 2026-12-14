@@ -245,7 +245,7 @@ func evalAtomic(id TypeID, t *typeDef, normalized string, options evalOptions, v
 	if err := parseAtomic(value, t, normalized, options.resolver, parseNeeds); err != nil {
 		return err
 	}
-	if parseNeeds.has(primitiveNeedCanonical) && (value.canonical == "" || t.builtin == builtinIntegerLexical) {
+	if parseNeeds.has(primitiveNeedCanonical) && value.canonical == "" {
 		value.canonical = atomicCanonical(t.builtin, &value.atom, normalized)
 	}
 	return nil
@@ -253,7 +253,7 @@ func evalAtomic(id TypeID, t *typeDef, normalized string, options evalOptions, v
 
 func finalizeParsedValue(t *typeDef, value *parsedValue, normalized string, needs Needs) {
 	if needs.Has(NeedIdentity) && !value.identityReady {
-		value.identity = valueIdentityCanonical(value)
+		value.identity = valueIdentityCanonical(t.builtin, value)
 		value.identityReady = true
 	}
 	// Lists and unions project what their items and selected members carry.
@@ -277,9 +277,6 @@ func primitiveNeeds(t *typeDef, needs Needs) primitiveValueNeed {
 	if needs.Has(NeedCanonical) || needs.Has(NeedIdentity) || t.carriers != 0 {
 		out |= primitiveNeedCanonical
 	}
-	if needs.Has(NeedIdentity) {
-		out |= primitiveNeedIdentity
-	}
 	if t.facets.length.Present || t.facets.minLength.Present || t.facets.maxLength.Present {
 		out |= primitiveNeedLength
 	}
@@ -296,11 +293,11 @@ func normalize(s string, mode WhitespaceMode) string {
 	return s
 }
 
-func valueIdentityCanonical(v *parsedValue) string {
+func valueIdentityCanonical(builtin builtinKind, v *parsedValue) string {
 	if v.atom.kind == primitiveDuration {
 		return durationIdentityCanonical(v.atom.duration)
 	}
-	if v.atom.kind == primitiveDecimal {
+	if builtin == builtinIntegerLexical {
 		// Integer-derived builtins share the decimal value space; their
 		// integer presentation must not change equality with xs:decimal.
 		return v.atom.decimal.canonicalText()

@@ -5,6 +5,34 @@ import (
 	"testing"
 )
 
+func TestMarkupDelimitersAcrossInputWindows(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		markup    string
+		kind      TokenKind
+		endColumn int
+	}{
+		{"<!--a-\r\n-漢-b-->", KindComment, 10},
+		{"<?p a?\r\n>漢???>", KindPI, 9},
+	} {
+		doc := "<r>" + test.markup + "</r>"
+		end := len(doc) - len("</r>")
+		for split := 1; split < len(doc); split++ {
+			input := newChunkedReader(strings.NewReader(doc), split, len(doc))
+			tokens, err := recordReader(input, Config{EmitCommentPI: true}, 0)
+			if err != nil || len(tokens) != 3 {
+				t.Fatalf("%q split %d: tokens %v, error %v", doc, split, tokens, err)
+			}
+			if m := tokens[1]; m.kind != test.kind || m.startOffset != 3 || m.endOffset != end {
+				t.Errorf("%q split %d: markup %+v", doc, split, m)
+			}
+			if next := tokens[2]; next.kind != KindEnd || next.line != 2 || next.column != test.endColumn {
+				t.Errorf("%q split %d: following token %+v", doc, split, next)
+			}
+		}
+	}
+}
+
 func TestMarkupContentAdmitsXMLCharactersInEveryMode(t *testing.T) {
 	t.Parallel()
 	for _, content := range []struct {

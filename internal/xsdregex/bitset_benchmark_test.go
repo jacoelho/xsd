@@ -12,6 +12,7 @@ func BenchmarkBitsetMatch(b *testing.B) {
 	}{
 		{"sparse", `(ab|ac)*z`, "ab", "z"},
 		{"dense", `(a|aa|aaa|aaaa|aaaaa|aaaaaa)*b`, "a", "b"},
+		{"ranges", `([a-fA-F0-9]|[0-9])+z`, "b7C0", "z"},
 	} {
 		for _, length := range []int{16, 4096} {
 			b.Run(fmt.Sprintf("%s/%d", shape.name, length), func(b *testing.B) {

@@ -467,6 +467,8 @@ func TestListIdentityKeysAgreeWithEquality(t *testing.T) {
 	stringType := complete(value.TypeText{Base: value.BuiltinString, ListItem: value.NoType})
 	stringList := complete(value.TypeText{Base: value.NoType, ListItem: stringType})
 	decimalList := complete(value.TypeText{Base: value.NoType, ListItem: value.BuiltinDecimal})
+	number := complete(value.TypeText{Base: value.NoType, ListItem: value.NoType, Union: []value.TypeID{value.BuiltinInteger, value.BuiltinDecimal}})
+	numberList := complete(value.TypeText{Base: value.NoType, ListItem: number})
 	p, err := value.SealAll(b)
 	if err != nil {
 		t.Fatal(err)
@@ -491,10 +493,15 @@ func TestListIdentityKeysAgreeWithEquality(t *testing.T) {
 		"string list 1.0":    validate(stringList, "1.0"),
 		"decimal list 1":     validate(decimalList, "1"),
 		"decimal list 1.0":   validate(decimalList, "1.0"),
+		"union integer":      validate(number, "+001"),
+		"mixed numbers":      validate(numberList, "-0012 0.25 -0"),
+		"decimal numbers":    validate(decimalList, "-12.0 .250 0.0"),
 	}
 	equal := map[[2]string]bool{
 		{"empty string list", "empty decimal list"}: true,
 		{"decimal list 1", "decimal list 1.0"}:      true,
+		{"union integer", "decimal 1.0"}:            true,
+		{"mixed numbers", "decimal numbers"}:        true,
 	}
 	for leftName, left := range values {
 		for rightName, right := range values {

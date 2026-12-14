@@ -296,28 +296,28 @@ func (b *dfaBuilder) entry(reached []uint32) (uint16, bool) {
 // The dead row is not accepting and is the first row, so it keeps offset zero.
 func (b *dfaBuilder) finish(first uint16) *dfa {
 	width := b.classes.count
-	offsets := make([]int, b.rowCount())
-	accepting := make([]bool, len(offsets))
+	offsets := make([]uint16, b.rowCount())
 	position := 0
 	for index := range offsets {
-		accepting[index] = b.accepts(index)
-		if !accepting[index] {
-			offsets[index] = position * width
-			position++
+		if !b.accepts(index) {
+			offsets[index] = uint16(position)
+			position += width
 		}
 	}
-	acceptFrom := position * width
-	for index, accepts := range accepting {
-		if accepts {
-			offsets[index] = position * width
-			position++
+	acceptFrom := position
+	// Only the dead row owns offset zero. Assign the remaining rows in
+	// discovery order so long bounded repeats traverse the table forwards.
+	for index := 1; index < len(offsets); index++ {
+		if offsets[index] == 0 {
+			offsets[index] = uint16(position)
+			position += width
 		}
 	}
 	next := make([]uint16, len(b.table))
 	for index, offset := range offsets {
 		for class := range width {
-			next[offset+class] = uint16(offsets[b.table[index*width+class]]) //nolint:gosec // The entry limit bounds offsets below 1<<16.
+			next[int(offset)+class] = offsets[b.table[index*width+class]]
 		}
 	}
-	return &dfa{next: next, alphabet: b.classes.alphabet, start: offsets[first], acceptFrom: acceptFrom}
+	return &dfa{next: next, alphabet: b.classes.alphabet, start: int(offsets[first]), acceptFrom: acceptFrom}
 }

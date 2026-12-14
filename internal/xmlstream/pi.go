@@ -82,7 +82,7 @@ func (p *parser) finishPIWithContent(dst *Token, position processingInstructionP
 	if isXMLDecl {
 		return true, p.readXMLDeclContent()
 	}
-	if err := p.scanPIContent(); err != nil {
+	if err := p.scanMarkupContent('?', '>', "unexpected EOF in processing instruction"); err != nil {
 		return false, err
 	}
 	if !p.emitCommentPI {
@@ -109,25 +109,3 @@ func (p *parser) validatePITarget(position processingInstructionPosition) (bool,
 var xmlDeclarationTarget = []byte("xml")
 
 var errInvalidPITarget = errors.New("invalid processing instruction target")
-
-// scanPIContent reads the content of a processing instruction that is not
-// the XML declaration, through its closing delimiter.
-func (p *parser) scanPIContent() error {
-	pendingQuestion := false
-	for {
-		b, err := p.br.readByte()
-		if err != nil {
-			return streamSyntaxError("unexpected EOF in processing instruction", err)
-		}
-		if pendingQuestion && b == '>' {
-			return nil
-		}
-		pendingQuestion = b == '?'
-		if pendingQuestion {
-			continue
-		}
-		if err := p.scanMarkupRune(b); err != nil {
-			return err
-		}
-	}
-}
