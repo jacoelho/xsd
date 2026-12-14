@@ -55,8 +55,8 @@ func (s *identityFieldStaging) reset() {
 type identityRef struct {
 	value string
 	path  retainedPath
-	line  int
-	col   int
+	line  int64
+	col   int64
 }
 
 type identityScope struct {
@@ -87,8 +87,8 @@ type identityTableEntry struct {
 type identityTupleRef struct {
 	key   string
 	path  retainedPath
-	line  int
-	col   int
+	line  int64
+	col   int64
 	refer schema.IdentityConstraintID
 	// unmatched marks a row holding an unknown field value; it resolves to
 	// no key and has no key text.
@@ -101,8 +101,8 @@ type identitySelection struct {
 	node  uint64
 	scope int
 	depth int
-	line  int
-	col   int
+	line  int64
+	col   int64
 	// fieldStart and fieldLen index fieldValues, and the links below index
 	// selections; maxIdentityEntries bounds both lists.
 	fieldStart int32

@@ -60,7 +60,7 @@ func expectXSDMessage(t *testing.T, err error, message string) {
 	}
 }
 
-func expectXSDLocation(t *testing.T, err error, path string, line, col int) {
+func expectXSDLocation(t *testing.T, err error, path string, line, col int64) {
 	t.Helper()
 	var x *xsderrors.Error
 	if !errors.As(err, &x) {

@@ -38,8 +38,8 @@ type Error struct {
 	code    Code
 	path    string
 	message string
-	line    int
-	column  int
+	line    int64
+	column  int64
 }
 
 // New returns a diagnostic with the given code, whose category is
@@ -69,7 +69,7 @@ func InternalInvariant(msg string, cause error) error {
 // WithLocation attaches missing source location fields to a direct diagnostic.
 // It never unwraps or replaces an aggregate or wrapper. A line below one is
 // unknown and attaches no position; a column below one is stored as zero, unknown.
-func WithLocation(path string, line, column int, err error) error {
+func WithLocation(path string, line, column int64, err error) error {
 	if isNilDiagnostic(err) {
 		return nil
 	}
@@ -133,7 +133,7 @@ func (e *Error) Message() string {
 }
 
 // Line returns the one-based source line, or zero when unknown.
-func (e *Error) Line() int {
+func (e *Error) Line() int64 {
 	if e == nil {
 		return 0
 	}
@@ -141,7 +141,7 @@ func (e *Error) Line() int {
 }
 
 // Column returns the one-based source column, or zero when unknown.
-func (e *Error) Column() int {
+func (e *Error) Column() int64 {
 	if e == nil {
 		return 0
 	}

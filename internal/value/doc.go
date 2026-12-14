@@ -7,7 +7,7 @@
 // Validate and ValidateBytes evaluate instance values under caller-supplied
 // work limits.
 //
-// It does not own XML character admission or tokenizing (internal/xmlstream),
+// It does not own XML character admission or tokenizing (pkg/xmlstream),
 // whitespace and name classes (internal/lex), regular-expression syntax and
 // matching (internal/xsdregex), or schema documents and component references
 // (internal/schema). Callers provide namespace and notation resolution

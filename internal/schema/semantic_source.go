@@ -16,8 +16,8 @@ type schemaNode struct {
 	doc      *schemaDocument
 	local    string
 	children []*schemaNode
-	line     int
-	column   int
+	line     int64
+	column   int64
 	// valueNamespaces is the scope of the node's deferred QName-valued
 	// literals (default, fixed and enumeration values), or zero when it has
 	// none; schema QName attributes and identity XPath names are resolved at
@@ -29,10 +29,10 @@ type schemaNode struct {
 }
 
 type schemaTextPosition struct {
-	line, column int
+	line, column int64
 }
 
-func (n *schemaNode) schemaLocation() (path string, line int, column int) {
+func (n *schemaNode) schemaLocation() (path string, line int64, column int64) {
 	if n == nil {
 		return "", 0, 0
 	}
@@ -44,7 +44,7 @@ func (n *schemaNode) HasNonWhitespaceText() bool {
 }
 
 // textLocation locates n's first character that is not XML whitespace.
-func (n *schemaNode) textLocation() (path string, line int, column int) {
+func (n *schemaNode) textLocation() (path string, line int64, column int64) {
 	return n.doc.name, n.text.line, n.text.column
 }
 

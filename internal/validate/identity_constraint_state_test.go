@@ -86,7 +86,7 @@ func (identityTestPathSource) retainedPathString(path retainedPath) string {
 	return identityTestPaths.retainedPathString(path)
 }
 
-func identityTestContext(path string, line, column int) startContext {
+func identityTestContext(path string, line, column int64) startContext {
 	pathSource := identityTestPathSource{text: path, path: explicitRetainedPath(path)}
 	return startContext{
 		document: pathSource,

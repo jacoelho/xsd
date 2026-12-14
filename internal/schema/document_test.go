@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/vocab"
-	"github.com/jacoelho/xsd/internal/xmlstream"
+	"github.com/jacoelho/xsd/pkg/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -31,30 +31,23 @@ func TestSchemaParseStateDiscardsSchemaTextAfterAdmission(t *testing.T) {
 	}
 }
 
-func TestNormalizeSchemaAttributeKeepsOnlyAttributesSchemaAdmissionReads(t *testing.T) {
+func TestStartTagKeepsOnlyAttributesSchemaAdmissionReads(t *testing.T) {
 	t.Parallel()
 
-	element := xml.Name{Space: vocab.XSDNamespaceURI, Local: vocab.XSDElemSchema}
-	tests := []struct {
-		name xml.Name
-		kept bool
-	}{
-		{name: xml.Name{Local: vocab.XSDAttrID}, kept: true},
-		{name: xml.Name{Space: vocab.XMLNamespaceURI, Local: vocab.XMLAttrLang}, kept: true},
-		{name: xml.Name{Space: vocab.XSDNamespaceURI, Local: vocab.XSDAttrID}, kept: true},
-		{name: xml.Name{Space: vocab.XMLNSNamespaceURI, Local: "p"}},
-		{name: xml.Name{Space: vocab.XMLNSPrefix, Local: "p"}},
-		{name: xml.Name{Space: "urn:vendor", Local: "p"}},
+	node := testXSDRawNode(vocab.XSDElemSchema, []testSchemaAttr{
+		testRawAttr("", "id", "one"),
+		testRawAttr(vocab.XMLNamespaceURI, "lang", "en"),
+		testRawAttr(vocab.XSDNamespaceURI, "id", "two"),
+		testRawAttr("xmlns", "p", "three"),
+		testRawAttr("urn:vendor", "p", "four"),
+	})
+	want := []schemaAttribute{
+		{Name: xml.Name{Local: "id"}, Value: "one"},
+		{Name: xml.Name{Space: vocab.XMLNamespaceURI, Local: "lang"}, Value: "en"},
+		{Name: xml.Name{Space: vocab.XSDNamespaceURI, Local: "id"}, Value: "two"},
 	}
-	for _, tt := range tests {
-		got, ok := normalizeSchemaAttribute(element, tt.name, "value")
-		want := schemaAttribute{}
-		if tt.kept {
-			want = schemaAttribute{Name: tt.name, Value: "value"}
-		}
-		if ok != tt.kept || got != want {
-			t.Errorf("normalizeSchemaAttribute(%v) = (%+v, %v), want (%+v, %v)", tt.name, got, ok, want, tt.kept)
-		}
+	if !slices.Equal(node.Attrs, want) {
+		t.Errorf("attributes = %+v, want %+v", node.Attrs, want)
 	}
 }
 
@@ -79,9 +72,9 @@ func TestNormalizeSchemaAttributeCollapsesAFacetValueOnlyWhenItsTypeCollapses(t 
 	}
 	for _, tt := range tests {
 		element := xml.Name{Space: vocab.XSDNamespaceURI, Local: tt.facet}
-		got, ok := normalizeSchemaAttribute(element, xml.Name{Local: vocab.XSDAttrValue}, lexical)
-		if !ok || got.Value != tt.want {
-			t.Errorf("normalizeSchemaAttribute(%s value) = (%q, %v), want (%q, true)", tt.facet, got.Value, ok, tt.want)
+		got := normalizeSchemaAttribute(element, xml.Name{Local: vocab.XSDAttrValue}, lexical)
+		if got.Value != tt.want {
+			t.Errorf("normalizeSchemaAttribute(%s value) = %q, want %q", tt.facet, got.Value, tt.want)
 		}
 	}
 }

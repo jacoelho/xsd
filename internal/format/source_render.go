@@ -7,7 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jacoelho/xsd/internal/lex"
-	"github.com/jacoelho/xsd/internal/xmlstream"
+	"github.com/jacoelho/xsd/pkg/xmlstream"
 )
 
 // tapeDefect reports a tape that analysis should not have produced: a span or

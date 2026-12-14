@@ -10,5 +10,5 @@
 //
 // It does not compile or load schemas: it reads only the sealed
 // [schema.Schema], never fetches schema-location hints, and leaves XML
-// tokenizing to internal/xmlstream and value parsing to internal/value.
+// tokenizing to pkg/xmlstream and value parsing to internal/value.
 package validate

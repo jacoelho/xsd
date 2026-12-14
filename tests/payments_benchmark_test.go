@@ -79,7 +79,7 @@ func requirePaymentsValidationWork(b *testing.B, engine *xsd.Engine, data []byte
 		first := bytes.LastIndex(mutated[:at], []byte("<CdtTrfTxInf>"))
 		last := at + bytes.Index(mutated[at:], []byte("</CdtTrfTxInf>")) + len("</CdtTrfTxInf>")
 		xerr := requireSingleDiagnostic(b, defect.name, validate(mutated), defect.code, message)
-		if xerr.Line() != 1 || xerr.Column() <= first || xerr.Column() > last {
+		if xerr.Line() != 1 || xerr.Column() <= int64(first) || xerr.Column() > int64(last) {
 			b.Fatalf("%s: diagnostic at %d:%d, want line 1 in the transaction at columns (%d, %d]", defect.name, xerr.Line(), xerr.Column(), first, last)
 		}
 	}

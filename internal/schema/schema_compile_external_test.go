@@ -56,7 +56,7 @@ func TestSchemaCompileErrorsIncludeLocation(t *testing.T) {
 		messageContains string
 		code            xsderrors.Code
 		category        xsderrors.Category
-		line, column    int
+		line, column    int64
 		dependencies    []source.Source
 	}{
 		{
@@ -707,7 +707,7 @@ func TestSchemaSetReferenceRules(t *testing.T) {
 		category xsderrors.Category
 		code     xsderrors.Code
 		message  string
-		line     int
+		line     int64
 	}{
 		{
 			name:     "source name required",
@@ -2549,7 +2549,7 @@ func TestByteIdenticalSameTargetDuplicateKeepsImportGraphValidation(t *testing.T
 	expectCode(t, err, xsderrors.CodeSchemaReference)
 }
 
-func expectSchemaCompileLine(t *testing.T, err error, line int) {
+func expectSchemaCompileLine(t *testing.T, err error, line int64) {
 	t.Helper()
 	x, ok := errors.AsType[*xsderrors.Error](err)
 	if !ok {
@@ -2563,12 +2563,12 @@ func expectSchemaCompileLine(t *testing.T, err error, line int) {
 	}
 }
 
-func lineOf(s, needle string) int {
+func lineOf(s, needle string) int64 {
 	before, _, ok := strings.Cut(s, needle)
 	if !ok {
 		return 0
 	}
-	return strings.Count(before, "\n") + 1
+	return int64(strings.Count(before, "\n") + 1)
 }
 
 func TestInvalidSchemaContentOrdering(t *testing.T) {
@@ -2943,8 +2943,8 @@ func TestUnionResolvesEveryMemberBeforeItCountsOne(t *testing.T) {
 		name   string
 		union  string
 		code   xsderrors.Code
-		line   int
-		column int
+		line   int64
+		column int64
 	}{
 		{
 			name:  "a later member that names no type is reported before the limit",

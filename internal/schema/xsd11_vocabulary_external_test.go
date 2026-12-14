@@ -78,7 +78,7 @@ func compileXSD11TestSchema(xsdText string) error {
 type xsd11Diagnostic struct {
 	code         xsderrors.Code
 	message      string
-	line, column int
+	line, column int64
 }
 
 func expectXSD11Diagnostic(t *testing.T, xsdText string, err error, want xsd11Diagnostic) {
@@ -159,8 +159,8 @@ func TestXSD11VocabularyPrecedence(t *testing.T) {
 		schema  string
 		code    xsderrors.Code
 		message string
-		line    int
-		column  int
+		line    int64
+		column  int64
 	}{
 		{
 			name:   "earlier sibling XSD 1.0 error wins",

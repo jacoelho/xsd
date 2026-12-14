@@ -18,7 +18,7 @@ func TestInstanceTextLimitCountsTheTextAnElementKeeps(t *testing.T) {
 	tests := []struct {
 		name     string
 		instance string
-		wantCol  int
+		wantCol  int64
 	}{
 		{name: "simple content at the limit", instance: `<simple>12345</simple>`},
 		{name: "simple content over the limit", instance: `<simple>123456</simple>`, wantCol: 9},

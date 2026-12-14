@@ -1,7 +1,7 @@
 // Package format writes XML documents consistently indented for the
 // repository's tools: the WASM adapter is its caller, and the root package
 // exposes none of it. It owns the layout and the formatter's input, token,
-// node, depth and output bounds. internal/xmlstream owns XML syntax,
+// node, depth and output bounds. pkg/xmlstream owns XML syntax,
 // well-formedness and namespace admission, and a failure the reader reports
 // keeps the reader's text.
 package format

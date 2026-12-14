@@ -15,9 +15,9 @@ import (
  "bytes"
  "encoding/xml"
  "slices"
- "github.com/jacoelho/xsd/internal/xmlstream"
+ "github.com/jacoelho/xsd/pkg/xmlstream"
 )
-var state struct { data []byte; values []any; value any; fn func(); flag bool; name xml.Name; count int }
+var state struct { data []byte; values []any; value any; fn func(); flag bool; name xml.Name; count int64 }
 var global any
 func consume(any) {}
 func dataField(tok *xmlstream.Token) {
@@ -47,7 +47,7 @@ func rawMethodAlias(reader *xmlstream.Reader, attr *xmlstream.Attr) {
 }
 func tupleAssignment(tok *xmlstream.Token) {
  var raw []byte
- var scalar int
+ var scalar int64
  scalar, raw = tok.Line, tok.Data
  state.count = scalar
  state.data = raw // want field store
@@ -207,7 +207,7 @@ func localMapKey(tok *xmlstream.Token) {
 func typeParameterMapKey[M ~map[any]bool](m M, tok *xmlstream.Token) {
  m[tok] = true // want indexed store
 }
-func mapKeyReads(tok *xmlstream.Token, m map[any]bool, outer map[any]map[string]bool, s map[string]bool, l map[int]bool, reader *xmlstream.Reader) {
+func mapKeyReads(tok *xmlstream.Token, m map[any]bool, outer map[any]map[string]bool, s map[string]bool, l map[int64]bool, reader *xmlstream.Reader) {
  outer[tok]["a"] = true
  _ = m[tok]
  delete(m, tok)
@@ -268,7 +268,7 @@ func ownedCopies(tok *xmlstream.Token, attr *xmlstream.Attr, reader *xmlstream.R
  state.value, state.flag = value, err == nil
  state.name = tok.Start.Attr[0].Name
  state.count = tok.Line
- state.count = int(tok.Data[0])
+ state.count = int64(tok.Data[0])
 }
 func unrelated(data []byte, value any) {
  state.data = data

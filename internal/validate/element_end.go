@@ -5,13 +5,10 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-func (s *session) end(line, col int) error {
-	if s.doc.syntaxOnly {
-		return s.doc.syntaxEnd(&s.reader, s.limits)
-	}
-	f, err := s.doc.matchEnd(&s.reader, s.limits)
-	if err != nil {
-		return err
+func (s *session) end(line, col int64) error {
+	f, ok := s.doc.current()
+	if !ok {
+		return xsderrors.InternalInvariant("XML end element has no open element", nil)
 	}
 	contentCaptured, stop := s.validateFrameEnd(f, line, col)
 	if stop == nil && s.doc.identity.hasConstraints() {
@@ -27,13 +24,11 @@ func (s *session) end(line, col int) error {
 	}
 	s.doc.allBits = s.doc.allBits[:f.bitBase]
 	s.doc.text = s.doc.text[:f.textStart]
-	if err := s.doc.commitEnd(&s.reader); err != nil {
-		return err
-	}
+	s.doc.commitEnd()
 	return stop
 }
 
-func (s *session) validateFrameEnd(f *frame, line, col int) (bool, error) {
+func (s *session) validateFrameEnd(f *frame, line, col int64) (bool, error) {
 	switch f.mode {
 	case elementWildcardSkipped:
 		return false, nil

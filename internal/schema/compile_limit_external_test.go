@@ -115,7 +115,7 @@ func TestNameLimitBreachOnAnXPathNameIsASchemaLimitAtItsSelectorOrFieldWhenTheCo
 	if err != nil {
 		t.Fatal(err)
 	}
-	type location struct{ line, column int }
+	type location struct{ line, column int64 }
 	var located []location
 	for limit := least; ; limit++ {
 		_, err := schema.Compile(schema.Options{MaxSchemaNames: limit}, []source.Source{source.Bytes("schema.xsd", []byte(xsdText))})
@@ -317,7 +317,7 @@ func TestNameLimitBreachAtATopLevelDeclarationIsLocatedAtTheDeclaration(t *testi
 	}
 	type location struct {
 		path string
-		line int
+		line int64
 	}
 	var located []location
 	for limit := least; ; limit++ {

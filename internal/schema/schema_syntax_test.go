@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/vocab"
-	"github.com/jacoelho/xsd/internal/xmlstream"
+	"github.com/jacoelho/xsd/pkg/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -40,10 +40,7 @@ func testRawNode(name xml.Name, attrs []testSchemaAttr) *schemaSyntaxNode {
 	if err != nil {
 		panic(err)
 	}
-	if _, _, startErr := reader.Start(); startErr != nil {
-		panic(startErr)
-	}
-	normalized, err := schemaAttributesStream(reader, name, token.Start.Attr)
+	normalized, err := schemaAttributesStream(nil, reader, token.Start)
 	if err != nil {
 		panic(err)
 	}
@@ -75,8 +72,8 @@ type schemaStartFixture struct {
 	wantCat    xsderrors.Category
 	wantCode   xsderrors.Code
 	wantMsg    string
-	wantLine   int
-	wantCol    int
+	wantLine   int64
+	wantCol    int64
 }
 
 func parseSchemaStartFixture(t *testing.T, fixture schemaStartFixture) (*schemaDocument, error) {

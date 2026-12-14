@@ -1,11 +1,6 @@
 package validate
 
-import (
-	"encoding/xml"
-
-	"github.com/jacoelho/xsd/internal/xmlstream"
-	"github.com/jacoelho/xsd/xsderrors"
-)
+import "encoding/xml"
 
 // xmlDocument is the stack of open elements of one instance document, each
 // holding a payload P its consumer fills, and the source of the paths that
@@ -27,7 +22,6 @@ type xmlDocument[P any] struct {
 type xmlDocumentElement[P any] struct {
 	payload P
 	name    xml.Name
-	handle  xmlstream.Handle
 	pathRef retainedPath
 	// childPathNode is the latest single-segment child node under this
 	// element; an equal sibling reuses it, so repeated siblings add no nodes.
@@ -46,31 +40,18 @@ const (
 	xmlPathExpanded
 )
 
-type preparedXMLStart struct {
-	name   xml.Name
-	handle xmlstream.Handle
-}
-
-func (d *xmlDocument[P]) prepareStart(reader *xmlstream.Reader, limits validationLimits) (preparedXMLStart, error) {
-	handle, element, err := reader.Start()
-	if err != nil {
-		return preparedXMLStart{}, streamError(reader, err, d, limits)
-	}
-	return preparedXMLStart{name: element, handle: handle}, nil
-}
-
-// commitStart opens start as the current element and returns its payload,
+// commitStart opens name as the current element and returns its payload,
 // zero, for the caller to fill in place. The pointer is valid until the next
 // start or end.
-func (d *xmlDocument[P]) commitStart(start preparedXMLStart) *P {
-	return d.appendStart(start, xmlPathLexical)
+func (d *xmlDocument[P]) commitStart(name xml.Name) *P {
+	return d.appendStart(name, xmlPathLexical)
 }
 
 // commitExpandedStart is commitStart for an element whose path segment
 // renders its expanded name. namespace is the number of the declaration that
 // binds the namespace of the element.
-func (d *xmlDocument[P]) commitExpandedStart(start preparedXMLStart, namespace uint64) *P {
-	payload := d.appendStart(start, xmlPathExpanded)
+func (d *xmlDocument[P]) commitExpandedStart(name xml.Name, namespace uint64) *P {
+	payload := d.appendStart(name, xmlPathExpanded)
 	index := len(d.elements) - 1
 	for len(d.retainedPaths.expanded) <= index {
 		d.retainedPaths.expanded = append(d.retainedPaths.expanded, expandedSegment{})
@@ -79,60 +60,19 @@ func (d *xmlDocument[P]) commitExpandedStart(start preparedXMLStart, namespace u
 	return payload
 }
 
-func (d *xmlDocument[P]) appendStart(start preparedXMLStart, pathMode xmlPathMode) *P {
+func (d *xmlDocument[P]) appendStart(name xml.Name, pathMode xmlPathMode) *P {
 	d.elements = append(d.elements, xmlDocumentElement[P]{})
 	element := &d.elements[len(d.elements)-1]
-	element.name = start.name
-	element.handle = start.handle
+	element.name = name
 	element.pathMode = pathMode
 	return &element.payload
 }
 
-// matchEnd checks the end element the reader holds against the open element
-// and returns that element's payload. The reader reports an end element with
-// no open element as malformed XML, so a missing one is an internal
-// invariant.
-func (d *xmlDocument[P]) matchEnd(reader *xmlstream.Reader, limits validationLimits) (*P, error) {
-	if len(d.elements) == 0 {
-		return nil, xsderrors.InternalInvariant("XML end element has no open element", nil)
-	}
-	element := &d.elements[len(d.elements)-1]
-	if err := reader.MatchEnd(element.handle); err != nil {
-		return nil, streamError(reader, err, d, limits)
-	}
-	return &element.payload, nil
-}
-
-// commitEnd pops the open element whose end matchEnd matched.
-func (d *xmlDocument[P]) commitEnd(reader *xmlstream.Reader) error {
-	if err := reader.CommitEnd(d.elements[len(d.elements)-1].handle); err != nil {
-		return xsderrors.InternalInvariant("XML reader rejected a matched end element", err)
-	}
-
+func (d *xmlDocument[P]) commitEnd() {
 	i := len(d.elements) - 1
 	d.elements[i] = xmlDocumentElement[P]{}
 	d.elements = d.elements[:i]
 	d.truncatePathText(i)
-	return nil
-}
-
-// syntaxStart admits an element start that nothing assesses and pushes it
-// with a zero payload.
-func (d *xmlDocument[P]) syntaxStart(reader *xmlstream.Reader, limits validationLimits) error {
-	start, err := d.prepareStart(reader, limits)
-	if err != nil {
-		return err
-	}
-	d.commitStart(start)
-	return nil
-}
-
-// syntaxEnd checks and pops the end of an element that nothing assesses.
-func (d *xmlDocument[P]) syntaxEnd(reader *xmlstream.Reader, limits validationLimits) error {
-	if _, err := d.matchEnd(reader, limits); err != nil {
-		return err
-	}
-	return d.commitEnd(reader)
 }
 
 // truncatePathText drops cached path text for elements at or above depth.

@@ -13,11 +13,11 @@ type pathSource interface {
 // whose path is rendered only when a diagnostic needs it, and a position.
 type startContext struct {
 	document pathSource
-	line     int
-	column   int
+	line     int64
+	column   int64
 }
 
-func (d *xmlDocument[P]) context(line, col int) startContext {
+func (d *xmlDocument[P]) context(line, col int64) startContext {
 	return startContext{document: d, line: line, column: col}
 }
 
@@ -56,7 +56,7 @@ func (s *session) locatePendingStart(err error, mode elementMode) error {
 
 // locateCurrent locates an unlocated diagnostic on the current document path
 // at the given position.
-func (s *session) locateCurrent(err error, line, col int) error {
+func (s *session) locateCurrent(err error, line, col int64) error {
 	if !unlocated(err) {
 		return err
 	}

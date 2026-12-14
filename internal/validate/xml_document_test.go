@@ -2,278 +2,13 @@ package validate
 
 import (
 	"encoding/xml"
-	"errors"
 	"fmt"
-	"io"
 	"strings"
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/source"
-	"github.com/jacoelho/xsd/internal/vocab"
-	"github.com/jacoelho/xsd/internal/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
 )
-
-type emptyXMLDocument struct {
-	xmlDocument[struct{}]
-
-	reader         xmlstream.Reader
-	input          testXMLInput
-	lexicalEnds    []xml.Name
-	pendingLexical xml.Name
-	// declarations numbers each namespace name once, as the reader does for
-	// a document that declares each of its namespaces once.
-	declarations map[string]uint64
-	ready        bool
-	endReady     bool
-}
-
-// commitEndState advances only the semantic test document. Production end
-// commits perform this transition together with the Reader commit.
-func (d *xmlDocument[P]) commitEndState() error {
-	if d.depth() == 0 {
-		return xsderrors.InternalInvariant("cannot commit XML end element with no open element", nil)
-	}
-
-	i := len(d.elements) - 1
-	d.elements[i] = xmlDocumentElement[P]{}
-	d.elements = d.elements[:i]
-	return nil
-}
-
-type testXMLInput struct {
-	data   []byte
-	offset int
-}
-
-func (r *testXMLInput) Read(dst []byte) (int, error) {
-	if r.offset >= len(r.data) {
-		return 0, io.EOF
-	}
-	n := copy(dst, r.data[r.offset:])
-	r.offset += n
-	return n, nil
-}
-
-func (d *emptyXMLDocument) ensureReader(start testXMLStartTag) error {
-	d.input.offset = 0
-	d.input.data = appendTestXMLStartBytes(d.input.data[:0], start)
-	if d.ready {
-		return nil
-	}
-	if len(d.input.data) < xmlDeclarationProbeLen {
-		// Reader.Reset peeks six bytes to classify the XML prolog. Keep the
-		// synthetic input long enough without introducing a visible token.
-		d.input.data = append(d.input.data, []byte("<!--x-->")...)
-	}
-	if err := d.reader.Reset(&d.input, xmlstream.Config{}); err != nil {
-		return err
-	}
-	d.ready = true
-	return nil
-}
-
-func (d *emptyXMLDocument) PrepareStart(start testXMLStartTag, _ *struct{}, maxDepth, line, col int) (preparedXMLStart, error) {
-	if maxDepth > 0 && d.depth()+1 > maxDepth {
-		return preparedXMLStart{}, validation(d.context(line, col), xsderrors.CodeValidationLimit, "instance depth limit exceeded")
-	}
-	if err := d.ensureReader(start); err != nil {
-		return preparedXMLStart{}, err
-	}
-	_, err := d.reader.Next()
-	if err != nil {
-		return preparedXMLStart{}, err
-	}
-	prepared, err := d.prepareStart(&d.reader, validationLimits{MaxInstanceDepth: maxDepth})
-	if err == nil {
-		d.pendingLexical = start.name
-	}
-	return prepared, err
-}
-
-// CommitStart records lexical names only for the synthetic reader used by
-// these tests; production document frames retain expanded names and handles.
-func (d *emptyXMLDocument) CommitStart(start preparedXMLStart) {
-	d.commitStart(start)
-	d.rememberLexicalStart(start)
-}
-
-func (d *emptyXMLDocument) CommitExpandedStart(start preparedXMLStart) {
-	declaration, declared := d.declarations[start.name.Space]
-	if !declared {
-		if d.declarations == nil {
-			d.declarations = make(map[string]uint64)
-		}
-		declaration = uint64(len(d.declarations)) + 1
-		d.declarations[start.name.Space] = declaration
-	}
-	d.commitExpandedStart(start, declaration)
-	d.rememberLexicalStart(start)
-}
-
-func (d *emptyXMLDocument) rememberLexicalStart(start preparedXMLStart) {
-	lexical := d.pendingLexical
-	if lexical.Local == "" {
-		lexical = start.name
-	}
-	d.lexicalEnds = append(d.lexicalEnds, lexical)
-	d.pendingLexical = xml.Name{}
-}
-
-func (d *emptyXMLDocument) ValidateEnd(end xml.Name, line, col int) error {
-	if !d.ready {
-		_, err := d.matchEnd(&d.reader, validationLimits{})
-		return err
-	}
-	d.input.offset = 0
-	d.input.data = appendTestXMLEndBytes(d.input.data[:0], end)
-	_, err := d.reader.Next()
-	if err != nil {
-		return err
-	}
-	if _, err := d.matchEnd(&d.reader, validationLimits{}); err != nil {
-		return err
-	}
-	d.endReady = true
-	return nil
-}
-
-func (d *emptyXMLDocument) LookupNamespace(prefix string) (string, bool) {
-	if !d.ready {
-		return "", false
-	}
-	return d.reader.Lookup(prefix)
-}
-
-func (d *emptyXMLDocument) CommitEnd() error {
-	if !d.ready || d.depth() == 0 {
-		d.endReady = false
-		err := d.commitEndState()
-		if err == nil {
-			d.popLexicalEnd()
-		}
-		return err
-	}
-	if !d.endReady {
-		current := d.elements[len(d.elements)-1]
-		lexical := current.name
-		if len(d.lexicalEnds) != 0 {
-			lexical = d.lexicalEnds[len(d.lexicalEnds)-1]
-		}
-		d.input.offset = 0
-		d.input.data = appendTestXMLEndBytes(d.input.data[:0], lexical)
-		tok, err := d.reader.Next()
-		if err != nil {
-			return err
-		}
-		if tok.Kind != xmlstream.KindEnd {
-			return errors.New("test XML input did not produce an end token")
-		}
-		if _, err := d.matchEnd(&d.reader, validationLimits{}); err != nil {
-			return err
-		}
-	}
-	err := d.commitEnd(&d.reader)
-	if err == nil {
-		d.endReady = false
-		d.popLexicalEnd()
-	}
-	return err
-}
-
-func (d *emptyXMLDocument) popLexicalEnd() {
-	if len(d.lexicalEnds) == 0 {
-		return
-	}
-	i := len(d.lexicalEnds) - 1
-	d.lexicalEnds[i] = xml.Name{}
-	d.lexicalEnds = d.lexicalEnds[:i]
-}
-
-func (d *emptyXMLDocument) Complete() error {
-	if !d.ready {
-		if d.depth() == 0 {
-			return xsderrors.New(xsderrors.CodeValidationXML, "instance document has no root element", nil)
-		}
-		return validation(d.context(0, 0), xsderrors.CodeValidationXML, "unclosed element")
-	}
-	return d.reader.Complete()
-}
-
-func (d *emptyXMLDocument) Reset() {
-	d.reset()
-	d.reader.Detach()
-	d.input = testXMLInput{}
-	clear(d.lexicalEnds)
-	d.lexicalEnds = d.lexicalEnds[:0]
-	d.pendingLexical = xml.Name{}
-	d.ready = false
-	d.endReady = false
-}
-
-func testXMLStartBytes(start testXMLStartTag) []byte {
-	var b strings.Builder
-	b.WriteByte('<')
-	testXMLName(&b, start.name)
-	for _, attr := range start.attrs {
-		b.WriteByte(' ')
-		testXMLName(&b, attr.name)
-		b.WriteString("=\"")
-		if err := xml.EscapeText(&b, []byte(attr.value)); err != nil {
-			panic(err)
-		}
-		b.WriteString("\"")
-	}
-	b.WriteByte('>')
-	return []byte(b.String())
-}
-
-func appendTestXMLStartBytes(dst []byte, start testXMLStartTag) []byte {
-	if len(start.attrs) != 0 {
-		return append(dst, testXMLStartBytes(start)...)
-	}
-	dst = append(dst, '<')
-	dst = appendTestXMLNameBytes(dst, start.name)
-	return append(dst, '>')
-}
-
-func appendTestXMLEndBytes(dst []byte, end xml.Name) []byte {
-	dst = append(dst, '<', '/')
-	dst = appendTestXMLNameBytes(dst, end)
-	return append(dst, '>')
-}
-
-func appendTestXMLNameBytes(dst []byte, name xml.Name) []byte {
-	if name.Space != "" {
-		dst = append(dst, name.Space...)
-		dst = append(dst, ':')
-	}
-	return append(dst, name.Local...)
-}
-
-func testXMLName(b *strings.Builder, name xml.Name) {
-	if name.Space != "" {
-		b.WriteString(name.Space)
-		b.WriteByte(':')
-	}
-	b.WriteString(name.Local)
-}
-
-func TestXMLDocumentStatePrepareStartRejectsUnboundElementPrefix(t *testing.T) {
-	var doc emptyXMLDocument
-	var values struct{}
-	_, err := prepareXMLStartForTest(&doc, testXMLStart(
-		xml.Name{Space: "missing", Local: "root"},
-		testXMLAttr(xml.Name{Space: vocab.XMLNSPrefix, Local: "p"}, "urn:test"),
-	), &values, 0, 2, 3)
-	requireCode(t, err, xsderrors.CodeValidationXML)
-	if !strings.Contains(err.Error(), `unbound namespace prefix "missing"`) {
-		t.Fatalf("PrepareStart() error = %v", err)
-	}
-	if doc.depth() != 0 {
-		t.Fatalf("depth = %d, want 0", doc.depth())
-	}
-}
 
 func TestXMLDocumentPathRejectsInvalidMode(t *testing.T) {
 	t.Parallel()
@@ -285,7 +20,7 @@ func TestXMLDocumentPathRejectsInvalidMode(t *testing.T) {
 					t.Fatalf("PathString() accepted mode %d", mode)
 				}
 			}()
-			doc := emptyXMLDocument{
+			doc := xmlDocument[struct{}]{
 				elements: []xmlDocumentElement[struct{}]{{
 					name:     xml.Name{Local: "root"},
 					pathMode: mode,
@@ -296,119 +31,47 @@ func TestXMLDocumentPathRejectsInvalidMode(t *testing.T) {
 	}
 }
 
-func TestXMLDocumentStateRejectsDuplicateExpandedAttributes(t *testing.T) {
-	var doc emptyXMLDocument
-	var values struct{}
-	_, err := prepareXMLStartForTest(&doc, testXMLStart(
-		xml.Name{Local: "root"},
-		testXMLAttr(xml.Name{Space: vocab.XMLNSPrefix, Local: "p"}, "urn:test"),
-		testXMLAttr(xml.Name{Space: vocab.XMLNSPrefix, Local: "q"}, "urn:test"),
-		testXMLAttr(xml.Name{Space: "p", Local: "id"}, ""),
-		testXMLAttr(xml.Name{Space: "q", Local: "id"}, ""),
-	), &values, 0, 2, 3)
-	requireCode(t, err, xsderrors.CodeValidationXML)
-	if !strings.Contains(err.Error(), `duplicate attribute "{urn:test}id"`) {
-		t.Fatalf("PrepareStart() error = %v", err)
+func TestXMLDocumentDiagnosticPathsAtReaderFailure(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		document, path, message string
+	}{
+		{`<missing:root/>`, "/", `unbound namespace prefix "missing"`},
+		{`<root xmlns:p="urn:test" xmlns:q="urn:test"><a p:id="" q:id=""/></root>`, "/root", `duplicate attribute "{urn:test}id"`},
+		{`<a/><p:b/>`, "/", "multiple root elements"},
+		{`<p:root xmlns:p="urn:test" xmlns:q="urn:test"></q:root>`, "/root", `end element "q:root" does not match start element "p:root"`},
+		{``, "/", "no root element"},
+		{`<root><a>`, "/root/a", "unclosed element"},
+	} {
+		err := CheckXMLWellFormed(strings.NewReader(tc.document), Options{})
+		diag := requireDiagnostic(t, err, xsderrors.CodeValidationXML)
+		if diag.Path() != tc.path || !strings.Contains(diag.Error(), tc.message) {
+			t.Errorf("CheckXMLWellFormed(%q) = %v, want %q at %q", tc.document, diag, tc.message, tc.path)
+		}
 	}
-}
-
-func TestXMLDocumentStateEnforcesDepthLimit(t *testing.T) {
-	var values struct{}
-	var doc emptyXMLDocument
-	start, err := prepareXMLStartForTest(&doc, testXMLStart(xml.Name{Local: "root"}), &values, 0, 2, 3)
-	if err != nil {
-		t.Fatalf("PrepareStart() error = %v", err)
-	}
-	doc.CommitStart(start)
-
-	_, err = prepareXMLStartForTest(&doc, testXMLStart(xml.Name{Local: "child"}), &values, 1, 4, 5)
-	requireCode(t, err, xsderrors.CodeValidationLimit)
-	if !strings.Contains(err.Error(), "instance depth limit exceeded") {
-		t.Fatalf("PrepareStart() error = %v", err)
-	}
-}
-
-func TestXMLDocumentStateReportsMultipleRootsBeforeNamespaceErrors(t *testing.T) {
-	var doc emptyXMLDocument
-	var values struct{}
-	start, err := prepareXMLStartForTest(&doc, testXMLStart(xml.Name{Local: "a"}), &values, 0, 1, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc.CommitStart(start)
-	if endErr := doc.ValidateEnd(xml.Name{Local: "a"}, 1, 4); endErr != nil {
-		t.Fatal(endErr)
-	}
-	if commitErr := doc.CommitEnd(); commitErr != nil {
-		t.Fatal(commitErr)
-	}
-
-	_, err = prepareXMLStartForTest(&doc, testXMLStart(xml.Name{Space: "p", Local: "b"}), &values, 0, 1, 5)
-	if !strings.Contains(err.Error(), "multiple root elements") {
-		t.Fatalf("PrepareStart() error = %v, want multiple-root error before namespace admission", err)
-	}
-}
-
-func TestXMLDocumentStateRequiresLexicallyMatchingEndTag(t *testing.T) {
-	var doc emptyXMLDocument
-	var values struct{}
-	start, err := prepareXMLStartForTest(&doc, testXMLStart(
-		xml.Name{Space: "p", Local: "root"},
-		testXMLAttr(xml.Name{Space: vocab.XMLNSPrefix, Local: "p"}, "urn:test"),
-		testXMLAttr(xml.Name{Space: vocab.XMLNSPrefix, Local: "q"}, "urn:test"),
-	), &values, 0, 2, 3)
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc.CommitStart(start)
-	err = doc.ValidateEnd(xml.Name{Space: "q", Local: "root"}, 4, 5)
-	if !strings.Contains(err.Error(), `end element "q:root" does not match start element "p:root"`) {
-		t.Fatalf("ValidateEnd() error = %v", err)
-	}
-	if doc.depth() != 1 {
-		t.Fatalf("mismatched end changed depth to %d", doc.depth())
-	}
-}
-
-func TestXMLDocumentStateCompleteRejectsMissingAndPendingUnclosedRoot(t *testing.T) {
-	var doc emptyXMLDocument
-	requireCode(t, streamError(&doc.reader, doc.Complete(), &doc.xmlDocument, validationLimits{}), xsderrors.CodeValidationXML)
-
-	var values struct{}
-	start, err := prepareXMLStartForTest(&doc, testXMLStart(xml.Name{Local: "root"}), &values, 0, 2, 3)
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc.CommitStart(start)
-	requireCode(t, streamError(&doc.reader, doc.Complete(), &doc.xmlDocument, validationLimits{}), xsderrors.CodeInternalInvariant)
 }
 
 func TestXMLDocumentStatePathsStayLazyAndRecoverAcrossTransitions(t *testing.T) {
-	var doc emptyXMLDocument
-	var values struct{}
-	commitDocumentStart(t, &doc, &values, "root")
-	commitDocumentStart(t, &doc, &values, "child")
-	if err := doc.ValidateEnd(xml.Name{Local: "child"}, 2, 1); err != nil {
-		t.Fatal(err)
+	var doc xmlDocument[struct{}]
+	doc.commitStart(xml.Name{Local: "root"})
+	doc.commitStart(xml.Name{Local: "child"})
+	if got := doc.pathString(); got != "/root/child" {
+		t.Fatalf("path before pop = %q", got)
 	}
-	if err := doc.CommitEnd(); err != nil {
-		t.Fatal(err)
-	}
-	commitDocumentStart(t, &doc, &values, "child")
+	doc.commitEnd()
+	doc.commitStart(xml.Name{Local: "child"})
 
-	if err := doc.CommitEnd(); err != nil {
-		t.Fatal(err)
-	}
+	doc.commitEnd()
 	if got := doc.pathString(); got != "/root" {
 		t.Fatalf("path after pop = %q", got)
 	}
-	commitDocumentStart(t, &doc, &values, "sibling")
+	doc.commitStart(xml.Name{Local: "sibling"})
 	if got := doc.pathString(); got != "/root/sibling" {
 		t.Fatalf("sibling path = %q", got)
 	}
 
 	capacity := cap(doc.elements)
-	doc.Reset()
+	doc.reset()
 	if doc.depth() != 0 {
 		t.Fatalf("Reset() retained document state: %+v", doc)
 	}
@@ -420,11 +83,10 @@ func TestXMLDocumentStatePathsStayLazyAndRecoverAcrossTransitions(t *testing.T) 
 func TestXMLDocumentPathAtDepthProjectsAncestors(t *testing.T) {
 	t.Parallel()
 
-	var doc emptyXMLDocument
-	var values struct{}
-	commitDocumentStart(t, &doc, &values, "root")
-	commitDocumentStart(t, &doc, &values, "child")
-	commitDocumentStart(t, &doc, &values, "grandchild")
+	var doc xmlDocument[struct{}]
+	doc.commitStart(xml.Name{Local: "root"})
+	doc.commitStart(xml.Name{Local: "child"})
+	doc.commitStart(xml.Name{Local: "grandchild"})
 
 	if got := doc.pathStringAtDepth(1); got != "/root" {
 		t.Fatalf("root path = %q", got)
@@ -439,9 +101,7 @@ func TestXMLDocumentPathAtDepthProjectsAncestors(t *testing.T) {
 		t.Fatalf("cached root path = %q", got)
 	}
 
-	if err := doc.CommitEnd(); err != nil {
-		t.Fatal(err)
-	}
+	doc.commitEnd()
 	if got := doc.pathString(); got != "/root/child" {
 		t.Fatalf("path after pop = %q", got)
 	}
@@ -450,19 +110,16 @@ func TestXMLDocumentPathAtDepthProjectsAncestors(t *testing.T) {
 func TestXMLDocumentRetainedPathsSharePrefixesAndSurvivePop(t *testing.T) {
 	t.Parallel()
 
-	var doc emptyXMLDocument
-	var values struct{}
+	var doc xmlDocument[struct{}]
 	root := strings.Repeat("r", 100)
-	commitDocumentStart(t, &doc, &values, root)
-	commitDocumentStart(t, &doc, &values, "first")
+	doc.commitStart(xml.Name{Local: root})
+	doc.commitStart(xml.Name{Local: "first"})
 	first := doc.retainPathAtDepth(2)
 	if len(doc.retainedPaths.nodes) != 1 || doc.elements[0].pathRef.node != 1 {
 		t.Fatalf("first retained path state: nodes=%d root=%+v", len(doc.retainedPaths.nodes), doc.elements[0].pathRef)
 	}
-	if err := doc.CommitEnd(); err != nil {
-		t.Fatal(err)
-	}
-	commitDocumentStart(t, &doc, &values, "second")
+	doc.commitEnd()
+	doc.commitStart(xml.Name{Local: "second"})
 	second := doc.retainPathAtDepth(2)
 	if len(doc.retainedPaths.nodes) != 2 || doc.retainedPaths.nodes[1].parent != doc.elements[0].pathRef {
 		t.Fatalf("sibling retained path did not share root: %+v", doc.retainedPaths.nodes)
@@ -478,10 +135,10 @@ func TestXMLDocumentRetainedPathsSharePrefixesAndSurvivePop(t *testing.T) {
 func TestXMLDocumentRetainedPathReferencesEverySegmentBoundary(t *testing.T) {
 	t.Parallel()
 
-	var doc emptyXMLDocument
-	doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "root"}})
-	doc.CommitExpandedStart(preparedXMLStart{name: xml.Name{Space: "urn:test", Local: "middle"}})
-	doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "leaf"}})
+	var doc xmlDocument[struct{}]
+	doc.commitStart(xml.Name{Local: "root"})
+	doc.commitExpandedStart(xml.Name{Space: "urn:test", Local: "middle"}, 2)
+	doc.commitStart(xml.Name{Local: "leaf"})
 	deepest := doc.retainPathAtDepth(3)
 	if got, want := doc.retainedPathString(deepest), "/root/{urn:test}middle/leaf"; got != want {
 		t.Fatalf("retained path = %q, want %q", got, want)
@@ -508,10 +165,10 @@ func TestXMLDocumentRetainedPathReferencesEverySegmentBoundary(t *testing.T) {
 func TestXMLDocumentRetainedExpandedPath(t *testing.T) {
 	t.Parallel()
 
-	var doc emptyXMLDocument
+	var doc xmlDocument[struct{}]
 	space := strings.Repeat("u", 256)
-	doc.CommitExpandedStart(preparedXMLStart{name: xml.Name{Space: space, Local: "root"}})
-	doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "child"}})
+	doc.commitExpandedStart(xml.Name{Space: space, Local: "root"}, 2)
+	doc.commitStart(xml.Name{Local: "child"})
 	path := doc.retainPathAtDepth(2)
 	if got := doc.retainedPathString(path); got != "/{"+strings.Repeat("u", 128)+"...}root/child" {
 		t.Fatalf("retained expanded path = %q", got)
@@ -525,19 +182,17 @@ func TestXMLDocumentRetainedExpandedSiblingsShareLargeNamespace(t *testing.T) {
 	t.Parallel()
 
 	const siblings = 64
-	var doc emptyXMLDocument
-	doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "root"}})
+	var doc xmlDocument[struct{}]
+	doc.commitStart(xml.Name{Local: "root"})
 	space := strings.Repeat("u", 256)
 	var first retainedPath
 	for sibling := range siblings {
-		doc.CommitExpandedStart(preparedXMLStart{name: xml.Name{Space: space, Local: "child"}})
+		doc.commitExpandedStart(xml.Name{Space: space, Local: "child"}, 2)
 		path := doc.retainPathAtDepth(2)
 		if sibling == 0 {
 			first = path
 		}
-		if err := doc.CommitEnd(); err != nil {
-			t.Fatal(err)
-		}
+		doc.commitEnd()
 	}
 	if got, want := len(doc.retainedPaths.nodes), 2; got != want {
 		t.Fatalf("retained expanded sibling nodes = %d, want %d", got, want)
@@ -562,19 +217,19 @@ func TestXMLDocumentRetainedExpandedCommonPrefixUsesBoundaryReference(t *testing
 		commonDepth = 62
 		siblings    = 64
 	)
-	var doc emptyXMLDocument
-	doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "root"}})
+	var doc xmlDocument[struct{}]
+	doc.commitStart(xml.Name{Local: "root"})
 	var prefix strings.Builder
 	prefix.WriteString("/root")
 	for level := range commonDepth {
 		namespace := fmt.Sprintf("urn:%02d", level)
-		doc.CommitExpandedStart(preparedXMLStart{name: xml.Name{Space: namespace, Local: "n"}})
+		doc.commitExpandedStart(xml.Name{Space: namespace, Local: "n"}, uint64(level+2))
 		fmt.Fprintf(&prefix, "/{%s}n", namespace)
 	}
 
 	var first, second retainedPath
 	for sibling := range siblings {
-		doc.CommitExpandedStart(preparedXMLStart{name: xml.Name{Space: "urn:leaf", Local: "n"}})
+		doc.commitExpandedStart(xml.Name{Space: "urn:leaf", Local: "n"}, commonDepth+2)
 		path := doc.retainPathAtDepth(doc.depth())
 		switch sibling {
 		case 0:
@@ -582,9 +237,7 @@ func TestXMLDocumentRetainedExpandedCommonPrefixUsesBoundaryReference(t *testing
 		case 1:
 			second = path
 		}
-		if err := doc.CommitEnd(); err != nil {
-			t.Fatal(err)
-		}
+		doc.commitEnd()
 	}
 	if got, want := len(doc.retainedPaths.nodes), 2; got != want {
 		t.Fatalf("retained nodes = %d, want %d", got, want)
@@ -611,9 +264,9 @@ func TestXMLDocumentRetainedExpandedCommonPrefixUsesBoundaryReference(t *testing
 func TestXMLDocumentRetainedPathBeyondInlineChain(t *testing.T) {
 	t.Parallel()
 
-	var doc emptyXMLDocument
+	var doc xmlDocument[struct{}]
 	for range 40 {
-		doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "n"}})
+		doc.commitStart(xml.Name{Local: "n"})
 		_ = doc.retainPathAtDepth(doc.depth())
 	}
 	if got, want := doc.retainedPathString(doc.retainPathAtDepth(40)), strings.Repeat("/n", 40); got != want {
@@ -631,21 +284,19 @@ func TestXMLDocumentRetainedDisjointPathsAreBoundedByBytes(t *testing.T) {
 		branches = 64
 		depth    = 128
 	)
-	var doc emptyXMLDocument
-	doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "root"}})
+	var doc xmlDocument[struct{}]
+	doc.commitStart(xml.Name{Local: "root"})
 	var first retainedPath
 	for branch := range branches {
 		for range depth {
-			doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "node"}})
+			doc.commitStart(xml.Name{Local: "node"})
 		}
 		path := doc.retainPathAtDepth(depth + 1)
 		if branch == 0 {
 			first = path
 		}
 		for range depth {
-			if err := doc.CommitEnd(); err != nil {
-				t.Fatal(err)
-			}
+			doc.commitEnd()
 		}
 	}
 	if got, want := len(doc.retainedPaths.nodes), branches; got != want {
@@ -663,21 +314,19 @@ func TestXMLDocumentRetainedDisjointExpandedPathsAreBoundedByBytes(t *testing.T)
 		branches = 64
 		depth    = 128
 	)
-	var doc emptyXMLDocument
-	doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "root"}})
+	var doc xmlDocument[struct{}]
+	doc.commitStart(xml.Name{Local: "root"})
 	var first retainedPath
 	for branch := range branches {
 		for range depth {
-			doc.CommitExpandedStart(preparedXMLStart{name: xml.Name{Space: "u", Local: "n"}})
+			doc.commitExpandedStart(xml.Name{Space: "u", Local: "n"}, 2)
 		}
 		path := doc.retainPathAtDepth(depth + 1)
 		if branch == 0 {
 			first = path
 		}
 		for range depth {
-			if err := doc.CommitEnd(); err != nil {
-				t.Fatal(err)
-			}
+			doc.commitEnd()
 		}
 	}
 	if got, want := len(doc.retainedPaths.nodes), branches; got != want {
@@ -694,9 +343,9 @@ func TestXMLDocumentRetainedDisjointExpandedPathsAreBoundedByBytes(t *testing.T)
 func TestXMLDocumentRetainedSiblingPathsShareNodesOnlyWhenEqual(t *testing.T) {
 	t.Parallel()
 
-	var doc emptyXMLDocument
-	doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "root"}})
-	doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "parent"}})
+	var doc xmlDocument[struct{}]
+	doc.commitStart(xml.Name{Local: "root"})
+	doc.commitStart(xml.Name{Local: "parent"})
 	type sibling struct {
 		name  xml.Name
 		want  string
@@ -714,16 +363,14 @@ func TestXMLDocumentRetainedSiblingPathsShareNodesOnlyWhenEqual(t *testing.T) {
 	}
 	var paths []retainedPath
 	for i, sibling := range siblings {
-		start := preparedXMLStart{name: sibling.name}
+		start := sibling.name
 		if sibling.name.Space != "" {
-			doc.CommitExpandedStart(start)
+			doc.commitExpandedStart(start, map[string]uint64{"urn:x": 2, "urn:y": 3}[start.Space])
 		} else {
-			doc.CommitStart(start)
+			doc.commitStart(start)
 		}
 		paths = append(paths, doc.retainPathAtDepth(3))
-		if err := doc.CommitEnd(); err != nil {
-			t.Fatal(err)
-		}
+		doc.commitEnd()
 		if got := len(doc.retainedPaths.nodes); got != sibling.nodes {
 			t.Fatalf("after sibling %d retained nodes = %d, want %d", i, got, sibling.nodes)
 		}
@@ -731,11 +378,9 @@ func TestXMLDocumentRetainedSiblingPathsShareNodesOnlyWhenEqual(t *testing.T) {
 	if got, want := len(doc.retainedPaths.namespaces), 2; got != want {
 		t.Fatalf("retained namespace headers = %d, want %d", got, want)
 	}
-	if err := doc.CommitEnd(); err != nil {
-		t.Fatal(err)
-	}
-	doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "other"}})
-	doc.CommitStart(preparedXMLStart{name: xml.Name{Local: "a"}})
+	doc.commitEnd()
+	doc.commitStart(xml.Name{Local: "other"})
+	doc.commitStart(xml.Name{Local: "a"})
 	paths = append(paths, doc.retainPathAtDepth(3))
 	siblings = append(siblings, sibling{want: "/root/other/a"})
 	for i, path := range paths {
@@ -748,11 +393,9 @@ func TestXMLDocumentRetainedSiblingPathsShareNodesOnlyWhenEqual(t *testing.T) {
 func TestXMLDocumentResetDropsOversizedPathNamespaceState(t *testing.T) {
 	t.Parallel()
 
-	var doc emptyXMLDocument
+	var doc xmlDocument[struct{}]
 	for i := range maxRetainedSliceCap + 1 {
-		doc.CommitExpandedStart(preparedXMLStart{
-			name: xml.Name{Space: fmt.Sprintf("urn:%d", i), Local: "n"},
-		})
+		doc.commitExpandedStart(xml.Name{Space: fmt.Sprintf("urn:%d", i), Local: "n"}, uint64(i+2))
 	}
 	_ = doc.retainPathAtDepth(doc.depth())
 	if len(doc.retainedPaths.namespaces) <= maxRetainedSliceCap {
@@ -762,7 +405,7 @@ func TestXMLDocumentResetDropsOversizedPathNamespaceState(t *testing.T) {
 		t.Fatal("path namespace scratch retained keys after encoding")
 	}
 
-	doc.Reset()
+	doc.reset()
 	if cap(doc.retainedPaths.namespaces) != 0 || doc.retainedPaths.namespaceScratch != nil {
 		t.Fatal("reset retained oversized path namespace state")
 	}
@@ -800,48 +443,4 @@ func TestXMLSyntaxDiagnosticParity(t *testing.T) {
 			}
 		})
 	}
-}
-
-func commitDocumentStart(t *testing.T, doc *emptyXMLDocument, values *struct{}, local string) {
-	t.Helper()
-	start, err := prepareXMLStartForTest(doc, testXMLStart(xml.Name{Local: local}), values, 0, 1, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc.CommitStart(start)
-}
-
-func prepareXMLStartForTest(
-	doc *emptyXMLDocument,
-	start testXMLStartTag,
-	values *struct{},
-	maxDepth, line, col int,
-) (preparedXMLStart, error) {
-	return doc.PrepareStart(start, values, maxDepth, line, col)
-}
-
-type testXMLStartTag struct {
-	name  xml.Name
-	attrs []testXMLAttribute
-}
-
-type testXMLAttribute struct {
-	name  xml.Name
-	value string
-}
-
-func testXMLStart(name xml.Name, attrs ...testXMLAttribute) testXMLStartTag {
-	return testXMLStartTag{name: name, attrs: attrs}
-}
-
-func testXMLAttr(name xml.Name, value string) testXMLAttribute {
-	return testXMLAttribute{name: name, value: value}
-}
-
-func TestSyntaxEndWithNoOpenElementIsInternalInvariant(t *testing.T) {
-	t.Parallel()
-
-	var doc xmlDocument[struct{}]
-	var reader xmlstream.Reader
-	requireCode(t, doc.syntaxEnd(&reader, validationLimits{}), xsderrors.CodeInternalInvariant)
 }

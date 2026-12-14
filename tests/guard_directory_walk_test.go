@@ -20,7 +20,7 @@ func goCommandIgnores(name string) bool {
 
 func TestGuardsReadEveryDirectoryOfTheModule(t *testing.T) {
 	root := t.TempDir()
-	built := []string{"internal/validate/bin", "internal/validate/node_modules/dep", "xsderrors/bin"}
+	built := []string{"internal/validate/bin", "internal/validate/node_modules/dep", "pkg/consumer", "xsderrors/bin"}
 	ignored := []string{"internal/.cache", "internal/_draft", "internal/validate/testdata"}
 	dirOf := make(map[string]string)
 	for i, dir := range slices.Concat(built, ignored) {
@@ -97,7 +97,7 @@ func TestGuardsReadEveryDirectoryOfTheModule(t *testing.T) {
 		}, nil},
 		{"moduleMarkdownFiles", func() []string {
 			return relative(parents(moduleMarkdownFiles(t, root)))
-		}, []string{"internal/validate/bin", "xsderrors/bin"}},
+		}, []string{"internal/validate/bin", "pkg/consumer", "xsderrors/bin"}},
 	} {
 		want := built
 		if guard.want != nil {

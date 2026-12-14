@@ -5,7 +5,7 @@ import (
 	"slices"
 
 	"github.com/jacoelho/xsd/internal/source"
-	"github.com/jacoelho/xsd/internal/xmlstream"
+	"github.com/jacoelho/xsd/pkg/xmlstream"
 )
 
 type Compiler = compiler

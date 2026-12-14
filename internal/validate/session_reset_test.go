@@ -259,7 +259,7 @@ func TestSessionResetDropsOversizedDocumentState(t *testing.T) {
 func TestSessionResetClearsActiveDocumentReferences(t *testing.T) {
 	var s session
 	s.doc.elements = make([]xmlDocumentElement[frame], 0, maxRetainedSliceCap)
-	s.doc.commitExpandedStart(preparedXMLStart{name: xml.Name{Space: "urn:stale", Local: "stale"}}, 1)
+	s.doc.commitExpandedStart(xml.Name{Space: "urn:stale", Local: "stale"}, 1)
 	_ = s.doc.retainPathAtDepth(1)
 
 	s.reset()
@@ -280,8 +280,8 @@ func TestSessionResetClearsActiveDocumentReferences(t *testing.T) {
 
 func TestSessionPathStringRendersCurrentPath(t *testing.T) {
 	var s session
-	s.doc.commitStart(preparedXMLStart{name: xml.Name{Local: "root"}})
-	s.doc.commitStart(preparedXMLStart{name: xml.Name{Local: "row"}})
+	s.doc.commitStart(xml.Name{Local: "root"})
+	s.doc.commitStart(xml.Name{Local: "row"})
 
 	if got := s.doc.pathString(); got != "/root/row" {
 		t.Fatalf("pathString() = %q, want /root/row", got)
@@ -290,18 +290,16 @@ func TestSessionPathStringRendersCurrentPath(t *testing.T) {
 
 func TestSessionPopPathReturnsParentPath(t *testing.T) {
 	var s session
-	s.doc.commitStart(preparedXMLStart{name: xml.Name{Local: "root"}})
+	s.doc.commitStart(xml.Name{Local: "root"})
 	if got := s.doc.pathString(); got != "/root" {
 		t.Fatalf("pathString() = %q, want /root", got)
 	}
-	s.doc.commitStart(preparedXMLStart{name: xml.Name{Local: "child"}})
+	s.doc.commitStart(xml.Name{Local: "child"})
 	if got := s.doc.pathString(); got != "/root/child" {
 		t.Fatalf("pathString() = %q, want /root/child", got)
 	}
 
-	if err := s.doc.commitEndState(); err != nil {
-		t.Fatal(err)
-	}
+	s.doc.commitEnd()
 
 	if got := s.doc.pathString(); got != "/root" {
 		t.Fatalf("pathString() after pop = %q, want /root", got)
@@ -405,9 +403,6 @@ func assertReusableSessionReset(t *testing.T, reusable *Session) {
 
 func assertSessionDocumentStateReset(t *testing.T, s *session) {
 	t.Helper()
-	if s.doc.syntaxOnly {
-		t.Fatalf("document scalars remain after reset: %+v", s.doc)
-	}
 	if len(s.doc.retainedPaths.nodes) != 0 {
 		t.Fatalf("document retained-path nodes remain: %d", len(s.doc.retainedPaths.nodes))
 	}

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd/internal/xmlstream"
+	"github.com/jacoelho/xsd/pkg/xmlstream"
 )
 
 func TestFormatXMLIndentsElements(t *testing.T) {
@@ -160,7 +160,7 @@ func TestFormatXMLKeepsAPreservedSubtreeWhateverXMLSpaceItsDescendantsSay(t *tes
 	}
 }
 
-func TestFormatXMLUsesLexicalXMLSpaceBeforeNamespaceAdmission(t *testing.T) {
+func TestFormatXMLPreservesLineBreaksWithXMLSpace(t *testing.T) {
 	var out strings.Builder
 	err := XML(&out, "<root xml:space=\"preserve\">\n  <a/>\n</root>", Options{})
 	if err != nil {

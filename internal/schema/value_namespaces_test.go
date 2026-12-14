@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd/internal/xmlstream"
+	"github.com/jacoelho/xsd/pkg/xmlstream"
 )
 
 func resolveValueName(n *schemaNode, lexical string) (xml.Name, bool) {

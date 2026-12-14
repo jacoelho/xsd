@@ -74,8 +74,8 @@ type node struct {
 	tail     string
 	attrs    []string
 	children []*node
-	line     int
-	column   int
+	line     int64
+	column   int64
 	// leadAt and tailAt locate the first character of lead and tail.
 	leadAt textAt
 	tailAt textAt
@@ -84,7 +84,7 @@ type node struct {
 }
 
 type textAt struct {
-	line, column int
+	line, column int64
 }
 
 func xs(local string, attrs ...string) *node {
@@ -153,7 +153,7 @@ func (n *node) contains(target *node) bool {
 
 type documentRenderer struct {
 	text strings.Builder
-	line int
+	line int64
 	rank int
 }
 
@@ -174,10 +174,10 @@ func (r *documentRenderer) writeLine(text string) {
 func (r *documentRenderer) element(n *node, depth int) {
 	indent := strings.Repeat("  ", depth)
 	if n.lead != "" {
-		n.leadAt = textAt{r.line, len(indent) + 1}
+		n.leadAt = textAt{r.line, int64(len(indent) + 1)}
 		r.writeLine(indent + n.lead)
 	}
-	n.line, n.column = r.line, len(indent)+1
+	n.line, n.column = r.line, int64(len(indent)+1)
 	n.start = r.rank
 	r.rank++
 	open := indent + "<" + n.tag
@@ -192,7 +192,7 @@ func (r *documentRenderer) element(n *node, depth int) {
 			r.element(child, depth+1)
 		}
 		if n.tail != "" {
-			n.tailAt = textAt{r.line, len(indent) + 3}
+			n.tailAt = textAt{r.line, int64(len(indent) + 3)}
 			r.writeLine(indent + "  " + n.tail)
 		}
 		r.writeLine(indent + "</" + n.tag + ">")

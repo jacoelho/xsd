@@ -4,7 +4,7 @@ import (
 	"encoding/xml"
 
 	"github.com/jacoelho/xsd/internal/diagnostictext"
-	"github.com/jacoelho/xsd/internal/xmlstream"
+	"github.com/jacoelho/xsd/pkg/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -60,9 +60,7 @@ func schemaGlobalName(source schemaSemanticKind) (lexicalAttribute, bool) {
 	}
 }
 
-// schemaAttribute is the normalized expanded attribute representation retained
-// by the semantic source document. Namespace declarations are consumed by the
-// namespace stack and are deliberately not retained here.
+// schemaAttribute is an expanded, normalized attribute of the current start tag.
 type schemaAttribute struct {
 	Name  xml.Name
 	Value string
@@ -76,11 +74,11 @@ type schemaSyntaxNode struct {
 	// on that tag.
 	scope  *xmlstream.Reader
 	Attrs  []schemaAttribute
-	Line   int
-	Column int
+	Line   int64
+	Column int64
 }
 
-func (n *schemaSyntaxNode) schemaLocation() (path string, line int, column int) {
+func (n *schemaSyntaxNode) schemaLocation() (path string, line int64, column int64) {
 	return n.doc.name, n.Line, n.Column
 }
 

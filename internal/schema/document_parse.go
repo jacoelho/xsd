@@ -3,12 +3,13 @@ package schema
 import (
 	"encoding/xml"
 	"io"
+	"slices"
 	"strconv"
 
 	"github.com/jacoelho/xsd/internal/diagnostictext"
 	"github.com/jacoelho/xsd/internal/lex"
 	"github.com/jacoelho/xsd/internal/vocab"
-	"github.com/jacoelho/xsd/internal/xmlstream"
+	"github.com/jacoelho/xsd/pkg/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -22,7 +23,6 @@ type typedSchemaParseFrame struct {
 	// orders is its progress through it.
 	order     *childOrder
 	name      xml.Name
-	namespace xmlstream.Handle
 	orders    childOrderState
 	content   childContent
 	placement schemaElementPlacement
@@ -152,7 +152,7 @@ func (s *typedSchemaParseState) parse() error {
 	for {
 		tok, err := s.parser.Next()
 		if xmlstream.IsEOF(err) {
-			break
+			return nil
 		}
 		if err != nil {
 			return schemaStreamError(s.parser, err, s.limits)
@@ -161,10 +161,6 @@ func (s *typedSchemaParseState) parse() error {
 			return err
 		}
 	}
-	if err := s.parser.Complete(); err != nil {
-		return schemaStreamError(s.parser, err, s.limits)
-	}
-	return nil
 }
 
 func schemaStreamError(reader *xmlstream.Reader, err error, limits compileLimits) error {
@@ -191,9 +187,9 @@ func schemaStreamError(reader *xmlstream.Reader, err error, limits compileLimits
 	return schemaParseAt(line, col, xsderrors.CodeSchemaXML, "invalid schema XML", err)
 }
 
-// schemaReaderLimitError maps every reader limit to the schema option that
-// configured it. The schema reader sets no input-byte limit.
-func schemaReaderLimitError(limit xmlstream.Limit, line, col int, err error, limits compileLimits) error {
+// schemaReaderLimitError names the schema option for each configured limit.
+// The schema reader sets no input limit.
+func schemaReaderLimitError(limit xmlstream.Limit, line, col int64, err error, limits compileLimits) error {
 	var option string
 	var configured int64
 	switch limit {
@@ -226,7 +222,7 @@ func unsupportedSchemaFeature(feature xmlstream.UnsupportedFeature, err error) e
 func (s *typedSchemaParseState) handleToken(tok *xmlstream.Token) error {
 	switch tok.Kind {
 	case xmlstream.KindStart:
-		return s.start(tok.Start.Attr, tok.Line, tok.Column)
+		return s.start(tok)
 	case xmlstream.KindEnd:
 		return s.end()
 	case xmlstream.KindCharData:
@@ -240,32 +236,34 @@ func (s *typedSchemaParseState) handleToken(tok *xmlstream.Token) error {
 	return nil
 }
 
-// start admits the current start token. attrs are its attributes, whose names
-// Reader.Start expands in place.
-func (s *typedSchemaParseState) start(attrs []xmlstream.Attr, line, col int) error {
-	if err := s.validateStartLimits(line, col); err != nil {
-		return err
+func (s *typedSchemaParseState) start(tok *xmlstream.Token) error {
+	if s.nodes >= s.limits.MaxSchemaInstantiatedNodes {
+		return schemaParseAt(tok.Line, tok.Column, xsderrors.CodeSchemaLimit, "schema nodes exceed "+optionMaxSchemaInstantiatedNodes, nil)
 	}
-	namespaceFrame, element, err := s.parser.Start()
-	if err != nil {
-		return schemaStreamError(s.parser, err, s.limits)
-	}
+	s.nodes++
 
+	element := tok.Start.Name
 	parent := s.parentFrame()
 	if typedOpaqueDescendant(parent) {
-		s.appendOpaqueFrame(element, namespaceFrame)
+		s.stack = append(s.stack, typedSchemaParseFrame{name: element, opaque: true})
 		return nil
 	}
 
-	s.nodes++
-	s.syntax, err = s.startSyntax(element, attrs, line, col)
+	attrs, err := schemaAttributesStream(s.syntax.Attrs, s.parser, tok.Start)
 	if err != nil {
-		return err
+		return schemaStreamError(s.parser, err, s.limits)
+	}
+	s.syntax = schemaSyntaxNode{
+		doc:    s.doc,
+		Name:   element,
+		scope:  s.parser,
+		Attrs:  attrs,
+		Line:   tok.Line,
+		Column: tok.Column,
 	}
 	frame := typedSchemaParseFrame{
-		name:      element,
-		namespace: namespaceFrame,
-		opaque:    typedStartOpaque(parent, element),
+		name:   element,
+		opaque: typedStartOpaque(parent, element),
 	}
 	if element.Space == vocab.XSDNamespaceURI {
 		frame.placement = schemaElementPlacementOf(&s.syntax, typedParentName(parent))
@@ -279,11 +277,6 @@ func typedParentName(parent *typedSchemaParseFrame) xml.Name {
 		return xml.Name{}
 	}
 	return parent.name
-}
-
-func (s *typedSchemaParseState) appendOpaqueFrame(name xml.Name, namespace xmlstream.Handle) {
-	s.nodes++
-	s.stack = append(s.stack, typedSchemaParseFrame{name: name, namespace: namespace, opaque: true})
 }
 
 // admitTypedFrame admits the start tag s.syntax of the element initial opens.
@@ -314,51 +307,33 @@ func (s *typedSchemaParseState) admitTypedFrame(initial typedSchemaParseFrame) e
 	return nil
 }
 
-func (s *typedSchemaParseState) startSyntax(element xml.Name, streamAttrs []xmlstream.Attr, line, col int) (schemaSyntaxNode, error) {
-	attrs, err := schemaAttributesStream(s.parser, element, streamAttrs)
-	if err != nil {
-		return schemaSyntaxNode{}, schemaStreamError(s.parser, err, s.limits)
-	}
-	return schemaSyntaxNode{
-		doc:    s.doc,
-		Name:   element,
-		scope:  s.parser,
-		Attrs:  attrs,
-		Line:   line,
-		Column: col,
-	}, nil
-}
-
-// schemaAttributesStream returns the attributes of element that schema
-// admission reads. Its only failure is a reader error from Reader.AttrValue,
-// which the caller maps with schemaStreamError.
-func schemaAttributesStream(reader *xmlstream.Reader, element xml.Name, attrs []xmlstream.Attr) ([]schemaAttribute, error) {
-	if len(attrs) == 0 {
-		return nil, nil
-	}
-	out := make([]schemaAttribute, 0, len(attrs))
-	for i := range attrs {
-		attr := &attrs[i]
+// Admission retains individual values, so the next start can reuse the
+// previous tag's attribute records.
+func schemaAttributesStream(previous []schemaAttribute, reader *xmlstream.Reader, start xmlstream.StartElement) ([]schemaAttribute, error) {
+	clear(previous)
+	out := slices.Grow(previous[:0], len(start.Attr))
+	for i := range start.Attr {
+		attr := &start.Attr[i]
+		switch attr.Name.Space {
+		case "", vocab.XMLNamespaceURI, vocab.XSDNamespaceURI:
+		default:
+			continue
+		}
 		value, err := reader.AttrValue(attr)
 		if err != nil {
 			return nil, err
 		}
-		if normalized, ok := normalizeSchemaAttribute(element, attr.Name, value); ok {
-			out = append(out, normalized)
-		}
+		out = append(out, normalizeSchemaAttribute(start.Name, attr.Name, value))
 	}
 	return out, nil
 }
 
-// normalizeSchemaAttribute returns the attribute schema admission reads, or
-// false for one it does not: a namespace declaration, which belongs to the
-// namespace frame of xmlstream.Reader.Start, and an attribute of a namespace
-// other than the XSD and XML ones, which no schema rule reads. It is the one
-// place white space is collapsed in a value whose type collapses it (I-033 in
+// normalizeSchemaAttribute is the one place white space is collapsed
+// in a value whose type collapses it (I-033 in
 // docs/spec/INTERPRETATIONS.md): the unqualified attributes
 // schemaAttributeCollapses names, xml:base, an anyURI, xml:lang, a language,
 // and xml:space, an NCName.
-func normalizeSchemaAttribute(element, name xml.Name, value string) (schemaAttribute, bool) {
+func normalizeSchemaAttribute(element, name xml.Name, value string) schemaAttribute {
 	switch name.Space {
 	case "":
 		if schemaAttributeCollapses(element, name.Local) {
@@ -368,11 +343,8 @@ func normalizeSchemaAttribute(element, name xml.Name, value string) (schemaAttri
 		if name.Local == vocab.XMLAttrBase || name.Local == vocab.XMLAttrLang || name.Local == vocab.XMLAttrSpace {
 			value = lex.CollapseXMLWhitespace(value)
 		}
-	case vocab.XSDNamespaceURI:
-	default:
-		return schemaAttribute{}, false
 	}
-	return schemaAttribute{Name: name, Value: value}, true
+	return schemaAttribute{Name: name, Value: value}
 }
 
 func schemaAttributeCollapses(element xml.Name, local string) bool {
@@ -387,13 +359,6 @@ func schemaAttributeCollapses(element xml.Name, local string) bool {
 	default:
 		return true
 	}
-}
-
-func (s *typedSchemaParseState) validateStartLimits(line, col int) error {
-	if s.nodes >= s.limits.MaxSchemaInstantiatedNodes {
-		return schemaParseAt(line, col, xsderrors.CodeSchemaLimit, "schema nodes exceed "+optionMaxSchemaInstantiatedNodes, nil)
-	}
-	return nil
 }
 
 // typedStartOpaque marks xs:appinfo and xs:documentation payload as opaque:
@@ -417,8 +382,8 @@ func isXSDName(name xml.Name, local string) bool {
 
 // admitTypedNode retains the schema element name opens under parent. Only an
 // opaque frame has no node, and the children of an opaque frame are opaque
-// frames themselves; see appendOpaqueFrame.
-func (s *typedSchemaParseState) admitTypedNode(name xml.Name, parent *typedSchemaParseFrame, line, col int) (*schemaNode, error) {
+// frames themselves.
+func (s *typedSchemaParseState) admitTypedNode(name xml.Name, parent *typedSchemaParseFrame, line, col int64) (*schemaNode, error) {
 	node := &schemaNode{
 		doc:    s.doc,
 		local:  name.Local,
@@ -565,12 +530,6 @@ func admitXSDChildStart(n *schemaSyntaxNode, placement schemaElementPlacement, a
 func (s *typedSchemaParseState) end() error {
 	index := len(s.stack) - 1
 	frame := &s.stack[index]
-	if err := s.parser.MatchEnd(frame.namespace); err != nil {
-		return schemaStreamError(s.parser, err, s.limits)
-	}
-	if err := s.parser.CommitEnd(frame.namespace); err != nil {
-		return schemaStreamError(s.parser, err, s.limits)
-	}
 	s.stack = s.stack[:index]
 	if frame.node == nil {
 		return nil

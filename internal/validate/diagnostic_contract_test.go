@@ -111,7 +111,7 @@ func TestRuntimeDiagnosticValuesAndDeclarationFacts(t *testing.T) {
 			case "empty text", "element only text":
 				column = 7
 			}
-			if diagnostic.Path() != path || diagnostic.Line() != 1 || diagnostic.Column() != column {
+			if diagnostic.Path() != path || diagnostic.Line() != 1 || diagnostic.Column() != int64(column) {
 				t.Errorf("lost diagnostic location: %v", diagnostic)
 			}
 		})

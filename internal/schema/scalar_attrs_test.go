@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd/internal/xmlstream"
+	"github.com/jacoelho/xsd/pkg/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -153,7 +153,7 @@ func TestDocumentDefaultsRequireTypedSource(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			wantMessage := "schema defaults require a typed document source"
-			wantPath, wantLine, wantColumn := "defaults.xsd", 3, 5
+			wantPath, wantLine, wantColumn := "defaults.xsd", int64(3), int64(5)
 			tt.root.doc = &schemaDocument{name: wantPath}
 			tt.root.line, tt.root.column = wantLine, wantColumn
 			got, err := parseDocumentDefaultsNode(tt.root)

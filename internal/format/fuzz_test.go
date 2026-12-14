@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd/internal/xmlstream"
+	"github.com/jacoelho/xsd/pkg/xmlstream"
 )
 
 // FuzzFormatRoundTrip formats an arbitrary document that follows a comment of
@@ -127,11 +127,6 @@ func describeItem(items []documentItem, i int) string {
 	return fmt.Sprintf("%+v", item)
 }
 
-type openElement struct {
-	handle    xmlstream.Handle
-	preserved bool
-}
-
 var sourceLineEnds = strings.NewReplacer("\r\n", "\n", "\r", "\n")
 
 const xmlWhitespace = " \t\r\n"
@@ -143,11 +138,11 @@ func readDocument(input string) ([]documentItem, error) {
 		return nil, err
 	}
 	var items []documentItem
-	var open []openElement
+	var preserveSpace []bool
 	for {
 		tok, err := reader.Next()
 		if xmlstream.IsEOF(err) {
-			return items, reader.Complete()
+			return items, nil
 		}
 		if err != nil {
 			return nil, err
@@ -155,12 +150,8 @@ func readDocument(input string) ([]documentItem, error) {
 		item := documentItem{kind: tok.Kind}
 		switch tok.Kind {
 		case xmlstream.KindStart:
-			handle, name, err := reader.Start()
-			if err != nil {
-				return nil, err
-			}
-			item.name = name
-			preserved := len(open) != 0 && open[len(open)-1].preserved
+			item.name = tok.Start.Name
+			preserved := len(preserveSpace) != 0 && preserveSpace[len(preserveSpace)-1]
 			var attrs strings.Builder
 			for i := range tok.Start.Attr {
 				attr := &tok.Start.Attr[i]
@@ -174,28 +165,21 @@ func readDocument(input string) ([]documentItem, error) {
 				}
 			}
 			item.attrs = attrs.String()
-			open = append(open, openElement{handle: handle, preserved: preserved})
+			preserveSpace = append(preserveSpace, preserved)
 		case xmlstream.KindEnd:
-			handle := open[len(open)-1].handle
-			open = open[:len(open)-1]
-			if err := reader.MatchEnd(handle); err != nil {
-				return nil, err
-			}
-			if err := reader.CommitEnd(handle); err != nil {
-				return nil, err
-			}
+			preserveSpace = preserveSpace[:len(preserveSpace)-1]
 		case xmlstream.KindCharData:
-			if len(open) == 0 {
+			if len(preserveSpace) == 0 {
 				continue
 			}
 			item.text = string(tok.Data)
 			item.cdata = tok.IsCDATA()
-			item.layout = !item.cdata && !open[len(open)-1].preserved &&
+			item.layout = !item.cdata && !preserveSpace[len(preserveSpace)-1] &&
 				strings.Trim(item.text, xmlWhitespace) == "" && strings.ContainsAny(item.text, "\r\n")
 		case xmlstream.KindComment:
-			item.text = sourceLineEnds.Replace(input[tok.StartOffset+len("<!--") : tok.EndOffset-len("-->")])
+			item.text = sourceLineEnds.Replace(input[tok.StartOffset+int64(len("<!--")) : tok.EndOffset-int64(len("-->"))])
 		case xmlstream.KindPI:
-			body := input[tok.StartOffset+len("<?") : tok.EndOffset-len("?>")]
+			body := input[tok.StartOffset+int64(len("<?")) : tok.EndOffset-int64(len("?>"))]
 			target, data := body, ""
 			if i := strings.IndexAny(body, xmlWhitespace); i >= 0 {
 				target, data = body[:i], strings.TrimLeft(body[i:], xmlWhitespace)

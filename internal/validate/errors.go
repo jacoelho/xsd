@@ -42,7 +42,7 @@ func validation(ctx startContext, code xsderrors.Code, msg string) error {
 	return locatedValidation(ctx.document.pathString(), ctx.line, ctx.column, code, msg)
 }
 
-func locatedValidation(path string, line, column int, code xsderrors.Code, msg string) error {
+func locatedValidation(path string, line, column int64, code xsderrors.Code, msg string) error {
 	return xsderrors.WithLocation(path, line, column, xsderrors.New(code, msg, nil))
 }
 

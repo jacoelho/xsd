@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jacoelho/xsd/internal/xmlstream"
+	"github.com/jacoelho/xsd/pkg/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -130,33 +130,12 @@ func parserErr(t *testing.T, reader *xmlstream.Reader, doc string) error {
 	if err := reader.Reset(strings.NewReader(doc), xmlstream.Config{}); err != nil {
 		return err
 	}
-	var frames []xmlstream.Handle
 	for {
-		tok, err := reader.Next()
-		if err != nil {
+		if _, err := reader.Next(); err != nil {
+			if xmlstream.IsEOF(err) {
+				t.Fatalf("reader accepted %q", doc)
+			}
 			return err
-		}
-		switch tok.Kind {
-		case xmlstream.KindStart:
-			handle, _, startErr := reader.Start()
-			if startErr != nil {
-				return startErr
-			}
-			frames = append(frames, handle)
-		case xmlstream.KindEnd:
-			if len(frames) == 0 {
-				t.Fatal("unexpected end element")
-			}
-			handle := frames[len(frames)-1]
-			if matchErr := reader.MatchEnd(handle); matchErr != nil {
-				return matchErr
-			}
-			if commitErr := reader.CommitEnd(handle); commitErr != nil {
-				return commitErr
-			}
-			frames = frames[:len(frames)-1]
-		case xmlstream.KindCharData, xmlstream.KindComment, xmlstream.KindPI:
-			continue
 		}
 	}
 }
@@ -192,9 +171,9 @@ func TestUnknownInstanceFeatureKeepsTheReaderError(t *testing.T) {
 
 func TestStreamErrorMapsReaderMisuseToInternalInvariant(t *testing.T) {
 	var reader xmlstream.Reader
-	misuse := reader.Complete()
+	_, misuse := reader.Next()
 	if !xmlstream.IsMisuse(misuse) {
-		t.Fatalf("Complete on an inactive reader = %v, want misuse", misuse)
+		t.Fatalf("Next on an inactive reader = %v, want misuse", misuse)
 	}
 	var doc xmlDocument[struct{}]
 	requireCode(t, streamError(&reader, misuse, &doc, validationLimits{}), xsderrors.CodeInternalInvariant)

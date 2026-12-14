@@ -118,7 +118,7 @@ func requireIdentityCPUManyScopes(b *testing.B, session *validate.Session, valid
 		b.Fatalf("unresolved last-scope keyref diagnostics = %d (%v), want 1", len(diagnostics), err)
 	}
 	lastScope := strings.LastIndex(unresolved, "<scope>")
-	if xerr, ok := errors.AsType[*xsderrors.Error](diagnostics[0]); !ok || xerr.Code() != xsderrors.CodeValidationIdentity || xerr.Line() != 1 || xerr.Column() <= lastScope {
+	if xerr, ok := errors.AsType[*xsderrors.Error](diagnostics[0]); !ok || xerr.Code() != xsderrors.CodeValidationIdentity || xerr.Line() != 1 || xerr.Column() <= int64(lastScope) {
 		b.Fatalf("unresolved last-scope keyref = %v, want %s inside the last scope (after column %d)", err, xsderrors.CodeValidationIdentity, lastScope)
 	}
 	if err := session.Validate(strings.NewReader(valid)); err != nil {

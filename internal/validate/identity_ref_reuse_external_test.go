@@ -50,7 +50,7 @@ func TestLargeIdentityReferenceListsPreserveOrderAndReleaseClosedScopes(t *testi
 			code = xsderrors.CodeValidationType
 		}
 		d, ok := errors.AsType[*xsderrors.Error](diagnostics[i])
-		if !ok || d.Code() != code || d.Line() != line || d.Path() != "/root/g/ref" {
+		if !ok || d.Code() != code || d.Line() != int64(line) || d.Path() != "/root/g/ref" {
 			t.Fatalf("diagnostic %d = %v, want %s on line %d at /root/g/ref", i, diagnostics[i], code, line)
 		}
 	}

@@ -15,7 +15,7 @@ func TestDOCTYPERejectedAtDeclarationStart(t *testing.T) {
 	for _, test := range []struct {
 		name         string
 		doc          string
-		line, column int
+		line, column int64
 	}{
 		{"first", "<!DOCTYPE r><r/>", 1, 1},
 		{"after a PI", "\n<?p x?><!DOCTYPE r><r/>", 2, 8},
@@ -42,7 +42,7 @@ func TestDOCTYPEOutsideThePrologIsMalformedXMLAtTheKeyword(t *testing.T) {
 	for _, test := range []struct {
 		name         string
 		doc          string
-		line, column int
+		line, column int64
 	}{
 		{"inside content", "<r>\n  <!DOCTYPE r></r>", 2, 5},
 		{"after the root", "<r/><!DOCTYPE r>", 1, 7},

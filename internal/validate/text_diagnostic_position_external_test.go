@@ -32,7 +32,7 @@ func TestElementOnlyTextDiagnosticLocatedAtFirstNonWhitespaceCharacter(t *testin
 	pool := validate.NewSessionPool(compileSchema(t, xsdText))
 	for _, test := range []struct {
 		doc          string
-		line, column int
+		line, column int64
 	}{
 		{"<root>x</root>", 1, 7},
 		{"<root> x</root>", 1, 8},

@@ -7,7 +7,7 @@ import (
 
 	"github.com/jacoelho/xsd/internal/schema"
 	"github.com/jacoelho/xsd/internal/value"
-	"github.com/jacoelho/xsd/internal/xmlstream"
+	"github.com/jacoelho/xsd/pkg/xmlstream"
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
@@ -90,7 +90,7 @@ type session struct {
 	patternTotal value.PatternAccount
 }
 
-// documentState is the mutable state of one document validation. XML syntax
+// documentState is the mutable state of one document validation. Diagnostic paths
 // and content-model frames live in one xmlDocument stack; identityEvaluation
 // owns the identity state.
 //
@@ -102,11 +102,10 @@ type session struct {
 type documentState struct {
 	xmlDocument[frame]
 
-	identity   identityEvaluation
-	allBits    []uint64
-	errors     []error
-	text       []byte
-	syntaxOnly bool
+	identity identityEvaluation
+	allBits  []uint64
+	errors   []error
+	text     []byte
 }
 
 type frame struct {
@@ -151,31 +150,35 @@ func (s *session) validate(r io.Reader) error {
 func (s *session) validateTokens() error {
 	for {
 		tok, err := s.reader.Next()
+		if xmlstream.IsEOF(err) {
+			return s.finishValidation()
+		}
 		if err != nil {
-			return s.finishTokenStream(err)
+			return s.parseError(err)
 		}
-		semantic := !s.doc.syntaxOnly
-		line, column := tok.Line, tok.Column
-		if err := s.validateToken(tok); err != nil && !errors.Is(err, errSemanticStop) {
-			return s.locateCurrent(err, line, column)
+		err = s.validateToken(tok)
+		if err == nil {
+			continue
 		}
-		if semantic && s.doc.syntaxOnly {
-			s.discardSemanticState()
+		if !errors.Is(err, errSemanticStop) {
+			return s.locateCurrent(err, tok.Line, tok.Column)
 		}
+		return s.finishAfterErrorLimit()
 	}
 }
 
-func (s *session) finishTokenStream(err error) error {
-	if xmlstream.IsEOF(err) {
-		return s.finishValidation()
+func (s *session) finishAfterErrorLimit() error {
+	s.discardSemanticState()
+	if err := s.doc.checkRemaining(&s.reader, s.limits); err != nil {
+		return err
 	}
-	return s.parseError(err)
+	return s.result()
 }
 
 func (s *session) validateToken(tok *xmlstream.Token) error {
 	switch tok.Kind {
 	case xmlstream.KindStart:
-		return s.start(tok.Line, tok.Column, tok.Start.Attr)
+		return s.start(tok.Line, tok.Column, tok.Start.Name, tok.Start.Attr)
 	case xmlstream.KindEnd:
 		return s.end(tok.Line, tok.Column)
 	case xmlstream.KindCharData:
@@ -191,18 +194,13 @@ func (s *session) parseError(err error) error {
 }
 
 func (s *session) finishValidation() error {
-	if err := s.reader.Complete(); err != nil {
-		return s.parseError(err)
-	}
-	if !s.doc.syntaxOnly {
-		if err := s.checkIDRefs(); err != nil {
-			if errors.Is(err, errSemanticStop) {
-				s.discardSemanticState()
-				return s.result()
-			}
-			line, col := s.reader.DiagnosticPos()
-			return s.locateCurrent(err, line, col)
+	if err := s.checkIDRefs(); err != nil {
+		if errors.Is(err, errSemanticStop) {
+			s.discardSemanticState()
+			return s.result()
 		}
+		line, col := s.reader.DiagnosticPos()
+		return s.locateCurrent(err, line, col)
 	}
 	// Recorded diagnostics were located where they were recorded; locating
 	// them here would move an unlocated one to the end of the document.
@@ -270,7 +268,6 @@ func (s *session) recover(err error) error {
 	}
 	s.doc.errors = append(s.doc.errors, err)
 	if len(s.doc.errors) >= s.limits.MaxErrors {
-		s.doc.syntaxOnly = true
 		return errSemanticStop
 	}
 	return nil
