@@ -119,6 +119,7 @@ func resetRetainedBytes(s []byte) []byte {
 //
 //nolint:gocognit,funlen // This loop owns parser state; splitting it adds a call to every token transition.
 func (p *parser) next(dst *Token, region documentRegion, expectedEnd *lexicalName) error {
+	dst.retire()
 	clear(p.attrs)
 	p.attrs = p.attrs[:0]
 	if p.inCDATA {

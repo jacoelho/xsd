@@ -179,16 +179,19 @@ type IdentityFieldDispatchReads struct {
 // and the widest run of candidates each, as constraints declared together
 // with one field under a name have, and searches r otherwise.
 func (r IdentityFieldDispatchReads) ForConstraint(constraint IdentityConstraintID) IdentityFieldDispatchReads {
-	start, found := 0, false
-	if len(r.values) != 0 && constraint >= r.values[0].constraint {
-		guess := uint64(constraint-r.values[0].constraint) * uint64(r.values[0].widestRun)
-		if guess < uint64(len(r.values)) && r.values[guess].constraint == constraint &&
-			(guess == 0 || r.values[guess-1].constraint != constraint) {
-			//nolint:gosec // guess is less than the length of a slice.
-			start, found = int(guess), true
-		}
+	if len(r.values) == 0 || constraint < r.values[0].constraint || constraint > r.values[len(r.values)-1].constraint {
+		return IdentityFieldDispatchReads{}
 	}
-	if !found {
+	if r.values[0].constraint == r.values[len(r.values)-1].constraint {
+		return r
+	}
+	var start int
+	guess := uint64(constraint-r.values[0].constraint) * uint64(r.values[0].widestRun)
+	if guess < uint64(len(r.values)) && r.values[guess].constraint == constraint &&
+		(guess == 0 || r.values[guess-1].constraint != constraint) {
+		//nolint:gosec // guess is less than the length of a slice.
+		start = int(guess)
+	} else {
 		start, _ = slices.BinarySearchFunc(r.values, constraint, func(candidate IdentityFieldDispatchRead, target IdentityConstraintID) int {
 			return cmp.Compare(candidate.constraint, target)
 		})

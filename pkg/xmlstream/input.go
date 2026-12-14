@@ -261,16 +261,15 @@ func (b *byteStream) peekByte() (byte, error) {
 }
 
 func (b *byteStream) buffered() ([]byte, error) {
-	if err := b.fill(); err != nil {
-		return nil, err
+	if b.off == b.end {
+		if err := b.fill(); err != nil {
+			return nil, err
+		}
 	}
 	return b.buf[b.off:b.end], nil
 }
 
 func (b *byteStream) fill() error {
-	if b.off != b.end {
-		return nil
-	}
 	if b.err != nil {
 		// Keep the stored error terminal. In particular, a limit probe leaves
 		// admittedBytes at maxBytes, so retrying here would issue another read.

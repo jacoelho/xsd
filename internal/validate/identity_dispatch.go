@@ -1,6 +1,7 @@
 package validate
 
 import (
+	"cmp"
 	"math"
 	"slices"
 
@@ -50,21 +51,16 @@ func (e *identityEvaluation) startSelectorHits(ctx startContext, hits []identity
 }
 
 func sortIdentitySelectorHits(hits []identitySelectorHit) {
-	slices.SortStableFunc(hits, func(a, b identitySelectorHit) int {
-		if a.scope < b.scope {
-			return -1
+	for i := 1; i < len(hits); i++ {
+		if compareSelectorHits(hits[i-1], hits[i]) > 0 {
+			slices.SortStableFunc(hits, compareSelectorHits)
+			return
 		}
-		if a.scope > b.scope {
-			return 1
-		}
-		if a.order < b.order {
-			return -1
-		}
-		if a.order > b.order {
-			return 1
-		}
-		return 0
-	})
+	}
+}
+
+func compareSelectorHits(a, b identitySelectorHit) int {
+	return cmp.Or(cmp.Compare(a.scope, b.scope), cmp.Compare(a.order, b.order))
 }
 
 func (e *identityEvaluation) startIdentitySelectorHit(ctx startContext, hit identitySelectorHit, depth int) error {

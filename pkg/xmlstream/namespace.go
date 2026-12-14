@@ -60,7 +60,6 @@ type stack struct {
 	bindings    []binding
 	frames      []stackFrame
 	widePeak    int
-	serial      uint64
 	activePeak  int
 	defaultHead uint32
 	// noNamespace is the symbol of no namespace and xmlNamespace that of the
@@ -79,8 +78,6 @@ type stack struct {
 type stackFrame struct {
 	lexical     lexicalName
 	bindingMark int
-	bindingEnd  int
-	serial      uint64
 }
 
 type binding struct {
@@ -105,7 +102,6 @@ func lexicalOf(name xml.Name) lexicalName {
 // reset invalidates live frames and clears the stack while retaining bounded
 // private storage.
 func (s *stack) reset() {
-	s.serial = 0
 	s.frames = resetRetainedSlice(s.frames)
 	if s.widePeak > maxRetainedSliceCap {
 		s.wideNames = nil
@@ -439,12 +435,9 @@ func duplicateAttributeError(name xml.Name) error {
 }
 
 func (s *stack) commitAdmission(mark int, lexical lexicalName) {
-	s.serial++
 	s.frames = append(s.frames, stackFrame{
-		serial:      s.serial,
 		lexical:     lexical,
 		bindingMark: mark,
-		bindingEnd:  len(s.bindings),
 	})
 }
 
@@ -469,15 +462,28 @@ func quoteLexical(name lexicalName) string {
 
 func (s *stack) pop() {
 	i := len(s.frames) - 1
-	current := s.frames[i]
+	mark := s.frames[i].bindingMark
 	s.frames[i] = stackFrame{}
 	s.frames = s.frames[:i]
-	s.restoreActiveBindings(current.bindingMark, current.bindingEnd)
-	if s.scoped != nil && len(s.scoped.identities) > current.bindingMark {
-		s.scoped.release(s.bindings, current.bindingMark)
+	if mark == len(s.bindings) {
+		return
 	}
-	clear(s.bindings[current.bindingMark:])
-	s.bindings = s.bindings[:current.bindingMark]
+	s.restoreActiveBindings(mark, len(s.bindings))
+	if s.scoped != nil && len(s.scoped.identities) > mark {
+		s.scoped.release(s.bindings, mark)
+	}
+	clear(s.bindings[mark:])
+	s.bindings = s.bindings[:mark]
+	if s.declared != nil {
+		s.declared.counts = s.declared.counts[:min(len(s.declared.counts), mark-s.rootBindings())]
+	}
+}
+
+func (s *stack) rootBindings() int {
+	if len(s.frames) > 1 {
+		return s.frames[1].bindingMark
+	}
+	return len(s.bindings)
 }
 
 func (s *stack) restoreActiveBindings(start, end int) {

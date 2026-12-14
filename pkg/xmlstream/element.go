@@ -38,6 +38,10 @@ func (p *parser) readStartElement(first byte) (xml.Name, bool, error) {
 // whitespace, rejecting an attribute that no whitespace separates from what
 // precedes it.
 func (p *parser) readStartTagByte() (byte, error) {
+	if p.br.off < p.br.end && p.br.buf[p.br.off] == '>' {
+		p.br.consumeBuffered(1)
+		return '>', nil
+	}
 	b, hadSpace, err := p.readPastSpace()
 	if err == nil && !hadSpace && b != '>' && b != '/' {
 		return 0, fmt.Errorf("expected whitespace before attribute")
@@ -207,6 +211,20 @@ func isLexicalXMLSpaceName(name xml.Name) bool {
 }
 
 func (p *parser) readEndElement(expected *lexicalName) (endElement, error) {
+	if expected != nil {
+		window := p.br.buf[p.br.off:p.br.end]
+		if n := expectedNameLen(window, expected); n != 0 {
+			// The start tag already admitted this spelling under the same
+			// token limit, and an end tag retains only its name.
+			name := xml.Name{Space: expected.prefix, Local: expected.local}
+			if window[n] == '>' {
+				p.br.consumeBuffered(n + 1)
+				return endElement{name: name}, nil
+			}
+			p.br.consumeBuffered(n)
+			return p.finishEndElement(name)
+		}
+	}
 	var err error
 	b, ok := p.br.take()
 	if !ok {
@@ -218,14 +236,15 @@ func (p *parser) readEndElement(expected *lexicalName) (endElement, error) {
 	if lex.IsXMLWhitespaceByte(b) {
 		return endElement{}, fmt.Errorf("unexpected whitespace after </")
 	}
-	name, ok, err := p.readExpectedEndName(b, expected)
-	if !ok {
-		name, err = p.readName(b)
-	}
+	name, err := p.readName(b)
 	if err != nil {
 		return endElement{}, err
 	}
-	b, _, err = p.readPastSpace()
+	return p.finishEndElement(name)
+}
+
+func (p *parser) finishEndElement(name xml.Name) (endElement, error) {
+	b, _, err := p.readPastSpace()
 	if err != nil {
 		return endElement{}, err
 	}
@@ -235,49 +254,21 @@ func (p *parser) readEndElement(expected *lexicalName) (endElement, error) {
 	return endElement{name: name}, nil
 }
 
-// readExpectedEndName admits an end-tag name that spells expected and ends
-// inside the read window, returning the expected strings without interning.
-// It charges token bytes in readWindowName's order, so limits keep their
-// precedence. ok is false, with nothing charged or consumed, whenever the name
-// differs or may continue past the window; readName then decides.
-func (p *parser) readExpectedEndName(first byte, expected *lexicalName) (name xml.Name, ok bool, err error) {
-	if expected == nil {
-		return xml.Name{}, false, nil
-	}
-	b := &p.br
-	off := b.off
-	window := b.buf[off:b.end]
-	n, matched := expectedNameLen(first, window, expected)
-	if !matched || off == 0 || b.buf[off-1] != first {
-		return xml.Name{}, false, nil
-	}
-	if err = p.chargeTokenBytes(1 + n); err != nil {
-		return xml.Name{}, true, err
-	}
-	b.consumeBuffered(n)
-	return xml.Name{Space: expected.prefix, Local: expected.local}, true, nil
-}
-
-// expectedNameLen reports whether first followed by window spells expected
-// and is then terminated inside window, and returns the bytes after first.
-func expectedNameLen(first byte, window []byte, expected *lexicalName) (int, bool) {
-	head, tail := expected.local, ""
+func expectedNameLen(window []byte, expected *lexicalName) int {
+	rest := window
 	if expected.prefix != "" {
-		head, tail = expected.prefix, expected.local
-	}
-	if first != head[0] {
-		return 0, false
-	}
-	rest, ok := trimSpelling(window, head[1:])
-	if ok && tail != "" {
-		if rest, ok = trimSpelling(rest, ":"); ok {
-			rest, ok = trimSpelling(rest, tail)
+		var ok bool
+		rest, ok = trimSpelling(rest, expected.prefix)
+		if !ok || len(rest) == 0 || rest[0] != ':' {
+			return 0
 		}
+		rest = rest[1:]
 	}
+	rest, ok := trimSpelling(rest, expected.local)
 	if !ok || len(rest) == 0 || nameByteClasses[rest[0]]&nameByteDelimiter == 0 {
-		return 0, false
+		return 0
 	}
-	return len(window) - len(rest), true
+	return len(window) - len(rest)
 }
 
 func trimSpelling(b []byte, s string) ([]byte, bool) {

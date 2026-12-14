@@ -23,7 +23,7 @@ func BenchmarkNestedIdentityTablePropagation(b *testing.B) {
 					scopeDepth := i + 1
 					scopes[i].depth = scopeDepth
 					scopes[i].tables = map[schema.IdentityConstraintID]map[string]identityTableEntry{
-						constraint: {keys[i]: {node: uint64(scopeDepth), originDepth: scopeDepth}},
+						constraint: {keys[i]: {originDepth: scopeDepth}},
 					}
 				}
 				var evaluation identityEvaluation

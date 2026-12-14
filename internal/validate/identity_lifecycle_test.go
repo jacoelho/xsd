@@ -87,12 +87,11 @@ func TestIdentityScopeDispatchIndexUnregistersNestedReuse(t *testing.T) {
 	})
 	for index := range 2 {
 		child := identityScope{depth: 3}
-		selection := identitySelection{constraint: constraint, node: uint64(index + 10), depth: 4}
+		selection := identitySelection{constraint: constraint, depth: 4}
 		if err := evaluation.publishIdentityKey(identityTestContext("/root/branch/row", 1, 1), emptySchemaForTest(), &child, selection, "conflict", testIdentityLimits); err != nil {
 			t.Fatal(err)
 		}
 		if index == 0 {
-			selection.node = 20
 			if err := evaluation.publishIdentityKey(identityTestContext("/root/branch/other", 1, 1), emptySchemaForTest(), &child, selection, "kept", testIdentityLimits); err != nil {
 				t.Fatal(err)
 			}
@@ -115,7 +114,7 @@ func TestIdentityScopeDispatchIndexUnregistersNestedReuse(t *testing.T) {
 	}
 	requireHits("after failed close", 2, 0, 1)
 	entry, exists := evaluation.scopes[1].tables[constraint]["conflict"]
-	if !exists || !entry.conflict {
+	if !exists || entry.originDepth != 0 {
 		t.Fatal("failed close completed the still-open conflict")
 	}
 	if _, exists := evaluation.scopes[0].tables[constraint]["kept"]; exists {
@@ -135,7 +134,7 @@ func TestIdentityScopeDispatchIndexUnregistersNestedReuse(t *testing.T) {
 	requireHits("after successful close", 2, 0)
 	requireRegistrations("after successful close", 1)
 	other := identityScope{depth: 2}
-	if err := evaluation.publishIdentityKey(identityTestContext("/root/other/row", 1, 1), emptySchemaForTest(), &other, identitySelection{constraint: constraint, node: 30, depth: 3}, "conflict", testIdentityLimits); err != nil {
+	if err := evaluation.publishIdentityKey(identityTestContext("/root/other/row", 1, 1), emptySchemaForTest(), &other, identitySelection{constraint: constraint, depth: 3}, "conflict", testIdentityLimits); err != nil {
 		t.Fatal(err)
 	}
 	evaluation.mergeIdentityTables(&evaluation.scopes[0], &other)
@@ -193,33 +192,33 @@ func TestIdentityCompletedTablesExcludeConflictsAcrossMergeSizes(t *testing.T) {
 			for id := keyID; id < 5; id++ {
 				evaluation.activities[evaluation.constraintActivity(id)].referringScopes++
 			}
-			publish := func(scope *identityScope, id schema.IdentityConstraintID, key string, node uint64) {
+			publish := func(scope *identityScope, id schema.IdentityConstraintID, key string) {
 				t.Helper()
-				if err := evaluation.publishIdentityKey(identityTestContext("/row", 1, 1), emptySchemaForTest(), scope, identitySelection{constraint: id, node: node}, key, testIdentityLimits); err != nil {
+				if err := evaluation.publishIdentityKey(identityTestContext("/row", 1, 1), emptySchemaForTest(), scope, identitySelection{constraint: id}, key, testIdentityLimits); err != nil {
 					t.Fatal(err)
 				}
 			}
 			middle := &evaluation.scopes[1]
 			if shape == "larger parent" {
 				for id := schema.IdentityConstraintID(2); id < 5; id++ {
-					publish(middle, id, "local", uint64(id))
+					publish(middle, id, "local")
 				}
 			}
-			for node := uint64(10); node < 12; node++ {
+			for index := range 2 {
 				child := identityScope{depth: 3}
-				publish(&child, keyID, "conflict", node)
-				if node == 10 {
-					publish(&child, keyID, "kept", 20)
+				publish(&child, keyID, "conflict")
+				if index == 0 {
+					publish(&child, keyID, "kept")
 				}
 				evaluation.mergeIdentityTables(middle, &child)
 			}
 			child := identityScope{depth: 3}
-			publish(&child, keyID, "other", 30)
+			publish(&child, keyID, "other")
 			if shape == "larger child" {
-				publish(&child, keyID, "other2", 31)
-				publish(&child, keyID, "other3", 32)
+				publish(&child, keyID, "other2")
+				publish(&child, keyID, "other3")
 				for id := schema.IdentityConstraintID(2); id < 5; id++ {
-					publish(&child, id, "local", uint64(id))
+					publish(&child, id, "local")
 				}
 			}
 			evaluation.mergeIdentityTables(middle, &child)
@@ -237,7 +236,7 @@ func TestIdentityCompletedTablesExcludeConflictsAcrossMergeSizes(t *testing.T) {
 				t.Fatalf("entries after completion = %d, want %d: the conflicting row is excluded", evaluation.entries, stored-1)
 			}
 			fresh := identityScope{depth: 2}
-			publish(&fresh, keyID, "conflict", 40)
+			publish(&fresh, keyID, "conflict")
 			evaluation.mergeIdentityTables(&evaluation.scopes[0], &fresh)
 			parent := &evaluation.scopes[0]
 			for _, key := range []string{"conflict", "kept", "other"} {

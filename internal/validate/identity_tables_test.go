@@ -41,8 +41,8 @@ func TestIdentityTableReuseAdmissionAndCleanup(t *testing.T) {
 			t.Fatal("released table did not clear and retain storage")
 		}
 		state.entries = 1
-		var scope identityScope
-		selection := identitySelection{constraint: id, node: 2, depth: 1}
+		scope := identityScope{depth: 1}
+		selection := identitySelection{constraint: id, depth: 1}
 		ctx := identityTestContext("/new", 2, 3)
 		if err := state.publishIdentityKey(ctx, emptySchemaForTest(), &scope, selection, "new", identityLimits{entries: 1, tupleBytes: defaultMaxIdentityTupleBytes}); err == nil {
 			t.Fatal("publication exceeded admission limit")
@@ -54,10 +54,10 @@ func TestIdentityTableReuseAdmissionAndCleanup(t *testing.T) {
 		if err := state.publishIdentityKey(ctx, emptySchemaForTest(), &scope, selection, "new", testIdentityLimits); err != nil {
 			t.Fatal(err)
 		}
-		if state.idleTable != nil || table["new"].node != 2 || len(table) != 1 {
+		if state.idleTable != nil || table["new"].path != ctx.document.retainPathAtDepth(1) || len(table) != 1 {
 			t.Fatal("idle table ownership was not transferred exclusively")
 		}
-		if err := state.publishIdentityKey(ctx, emptySchemaForTest(), &scope, selection, "new", testIdentityLimits); err == nil || state.entries != 1 || table["new"].node != 2 {
+		if err := state.publishIdentityKey(ctx, emptySchemaForTest(), &scope, selection, "new", testIdentityLimits); err == nil || state.entries != 1 || table["new"].path != ctx.document.retainPathAtDepth(1) {
 			t.Fatal("duplicate local publication changed table or admission count")
 		}
 	}
@@ -68,16 +68,16 @@ func TestIdentityTableReuseRejectsMergedPrunedStorage(t *testing.T) {
 	const id schema.IdentityConstraintID = 1
 	var state identityState
 	root := identityScope{depth: 1}
-	for node := uint64(2); node < 4; node++ {
+	for range 2 {
 		table := make(map[string]identityTableEntry, 4097)
 		for i := range 4097 {
-			table[strconv.Itoa(i)] = identityTableEntry{node: node, originDepth: 2}
+			table[strconv.Itoa(i)] = identityTableEntry{originDepth: 2}
 		}
 		child := identityScope{depth: 2, tables: map[schema.IdentityConstraintID]map[string]identityTableEntry{id: table}}
 		state.entries += len(table)
 		state.mergeIdentityTables(&root, &child)
 	}
-	root.tables[id]["kept"] = identityTableEntry{node: 1, originDepth: 1}
+	root.tables[id]["kept"] = identityTableEntry{originDepth: 1}
 	state.entries++
 	state.completeTables(&root)
 	if len(root.tables[id]) != 1 || state.entries != 1 {
@@ -128,8 +128,8 @@ func TestIdentityTableReuseSkipsMultiplePopulatedTables(t *testing.T) {
 
 func TestIdentityClosedScopeHandsUpOnlyTablesAnOpenKeyrefReads(t *testing.T) {
 	t.Parallel()
-	read := map[string]identityTableEntry{"a": {node: 1, originDepth: 3}, "b": {node: 2, originDepth: 3}}
-	unread := map[string]identityTableEntry{"a": {node: 1, originDepth: 3}}
+	read := map[string]identityTableEntry{"a": {originDepth: 3}, "b": {originDepth: 3}}
+	unread := map[string]identityTableEntry{"a": {originDepth: 3}}
 	state := identityState{entries: 5}
 	state.scopes = []identityScope{
 		{depth: 1},
@@ -157,14 +157,14 @@ func TestIdentityTableFailedClosePreservesActiveOwnership(t *testing.T) {
 	t.Parallel()
 	evaluation := startedIdentityEvaluationForTest(t).evaluation
 	id := evaluation.selections[0].constraint
-	table := map[string]identityTableEntry{"kept": {node: 7, originDepth: 1, path: explicitRetainedPath("/root/kept")}}
+	table := map[string]identityTableEntry{"kept": {originDepth: 1, path: explicitRetainedPath("/root/kept")}}
 	evaluation.scopes[0].tables = map[schema.IdentityConstraintID]map[string]identityTableEntry{id: table}
 	evaluation.scopes[0].refs.add(identityTupleRef{refer: id, key: "missing", path: explicitRetainedPath("/root/ref")})
 	stop := errors.New("stop")
 	if _, err := evaluation.closeScopes(1, identityTestPaths, func(error) error { return stop }); !errors.Is(err, stop) {
 		t.Fatalf("failed close = %v", err)
 	}
-	if evaluation.idleTable != nil || len(evaluation.scopes) != 1 || table["kept"].node != 7 {
+	if evaluation.idleTable != nil || len(evaluation.scopes) != 1 || table["kept"].originDepth != 1 {
 		t.Fatal("failed close changed active root table ownership")
 	}
 	if _, err := evaluation.closeScopes(1, identityTestPaths, func(error) error { return nil }); err != nil {
@@ -187,12 +187,13 @@ type storedFactsReader struct {
 }
 
 func (r *storedFactsReader) Read(p []byte) (int, error) {
-	stored := len(r.identity.ids)
-	for range r.identity.idrefs.all {
+	stored := len(r.identity.ids) + r.identity.idrefs.resolved
+	for range r.identity.idrefs.deferred {
 		stored++
 	}
 	for _, scope := range r.identity.scopes {
-		for range scope.refs.all {
+		stored += scope.refs.resolved
+		for range scope.refs.deferred {
 			stored++
 		}
 		for _, table := range scope.tables {
@@ -248,6 +249,10 @@ func TestIdentityEntriesCountTheFactsStoredAtOneTime(t *testing.T) {
 			document: `<root><g><row v="1"/><row v="2"/><row v="3"/><ref v="1"/></g><g><row v="1"/><row v="2"/></g><g><row v="1"/><ref v="1"/></g></root>`},
 		{name: "rows handed up to the keyref of an ancestor", schema: tree, most: 6,
 			document: `<root><wrap><root><row v="1" id="a"/></root><root><row v="2"/></root></wrap><ref v="1" to="a"/><ref v="2"/></root>`},
+		{name: "inherited match becomes ambiguous after the reference", schema: tree, most: 3, invalid: true,
+			document: `<root><root><row v="1"/></root><ref v="1"/><root><row v="+001"/></root></root>`},
+		{name: "local match survives later descendant conflicts", schema: tree, most: 5,
+			document: `<root><row v="1" id="a"/><ref v="1" to="a"/><root><row v="1"/></root><root><row v="1"/></root></root>`},
 		{name: "rows of two scopes with one key become one row", schema: tree, most: 2, invalid: true,
 			document: `<root><wrap><root><row v="1"/></root><root><row v="+001"/></root></wrap><ref v="1"/></root>`},
 		{name: "local row replaces the inherited one", schema: tree, most: 3,

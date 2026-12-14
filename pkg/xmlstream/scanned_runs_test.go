@@ -114,6 +114,10 @@ func TestScannedRunsFailAtTheOffendingByte(t *testing.T) {
 		{name: "comment_control", open: "<r><!--", bad: "\x01", want: errInvalidXMLChar},
 		{name: "instruction_control", open: "<r><?p ", bad: "\x01", want: errInvalidXMLChar},
 		{name: "text_control", open: "<r>", bad: "\x01", want: errInvalidXMLChar},
+		{name: "attribute_nul_reference", open: `<r a="`, bad: "&\x00gt;", failsAfter: "&", want: errInvalidCharacterEntity},
+		{name: "text_nul_reference", open: "<r>", bad: "&\x00lt;", failsAfter: "&", want: errInvalidCharacterEntity},
+		{name: "text_nuls_reference", open: "<r>", bad: "&\x00\x00lt;", failsAfter: "&", want: errInvalidCharacterEntity},
+		{name: "text_nul_long_reference", open: "<r>", bad: "&\x00amp;", failsAfter: "&", want: errInvalidCharacterEntity},
 		{name: "text_reference", open: "<r>&amp;", bad: "&#x;", failsAfter: "&#x", want: errInvalidCharacterEntity},
 	} {
 		t.Run(test.name, func(t *testing.T) {

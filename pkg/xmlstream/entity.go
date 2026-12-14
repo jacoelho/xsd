@@ -212,33 +212,17 @@ var (
 	errUnterminatedReference  = errors.New("reference is not terminated by ';'")
 )
 
-const (
-	predefinedLT   uint32 = 'l'<<8 | 't'
-	predefinedGT   uint32 = 'g'<<8 | 't'
-	predefinedAMP  uint32 = 'a'<<16 | 'm'<<8 | 'p'
-	predefinedAPOS uint32 = 'a'<<24 | 'p'<<16 | 'o'<<8 | 's'
-	predefinedQUOT uint32 = 'q'<<24 | 'u'<<16 | 'o'<<8 | 't'
-)
-
 func predefinedEntityBytes(entity []byte) (byte, bool) {
-	n := len(entity)
-	if n < 2 || n > 4 {
-		return 0, false
-	}
-	var key uint32
-	for i := range n {
-		key = key<<8 | uint32(entity[i])
-	}
-	switch key {
-	case predefinedLT:
+	switch string(entity) {
+	case "lt":
 		return '<', true
-	case predefinedGT:
+	case "gt":
 		return '>', true
-	case predefinedAMP:
+	case "amp":
 		return '&', true
-	case predefinedAPOS:
+	case "apos":
 		return '\'', true
-	case predefinedQUOT:
+	case "quot":
 		return '"', true
 	default:
 		return 0, false

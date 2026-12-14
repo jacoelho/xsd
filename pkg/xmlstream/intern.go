@@ -166,10 +166,6 @@ func (c *nameCache) intern(b []byte) (string, uint32) {
 	if c.symbols == nil {
 		return c.spellings.intern(b), 0
 	}
-	return c.internSymbol(b)
-}
-
-func (c *nameCache) internSymbol(b []byte) (string, uint32) {
 	if len(b) == 0 {
 		return "", 0
 	}

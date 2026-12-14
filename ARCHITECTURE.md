@@ -1121,8 +1121,11 @@ Cross-module contracts:
   `MaxIdentityEntries` bounds stored entries, pending selector matches, and
   pending field slots independently, as `ValidateOptions` documents. The
   stored entries are the facts held at one time: the IDs and IDREFs of the
-  document and the key, unique and keyref rows of its frames. A closed scope
-  returns every row no keyref of an open scope can still read
+  document and the key, unique and keyref rows of its frames. A reference
+  already matched to a document ID or a local key still counts for its
+  full lifetime. An inherited key can become ambiguous when another
+  descendant closes, so its presence cannot settle a reference early.
+  A closed scope returns every row no keyref of an open scope can still read
   (`identityState.closeScope`), and a list that fails releases the entries it
   staged. `identityState.reserveEntry` is the one admission against the limit.
   No option charges the work of field evaluation, which is the selected
@@ -3213,8 +3216,7 @@ condition on a job or step and no path filter on a trigger.
   the start name in a session helper around `Schema.ResolveSymbols` is past
   the inlining budget: with it, and with the ring scanned through a helper
   that returned a slot, the benchmark was 2.1% slower than with both
-  written out in `session.start` and
-  `nameCache.internSymbol`.
+  written out in `session.start` and `nameCache.intern`.
 - The reader's 8-entry ring in front of its spelling map is promoted, after 1024
   ring misses, to a two-way set-associative table of 32 sets indexed by a hash
   of the name bytes, and the ring entries move into it. A ring that inserts on a
@@ -3432,8 +3434,8 @@ condition on a job or step and no path filter on a trigger.
 - Slices of pending selections for each constraint, searched by depth, were
   rejected for the chain through the selections: a session would retain one
   slice for each constraint, where the chain adds three 32-bit indexes to a
-  selection. A selection stays 64 bytes because its field slots are indexed in
-  32 bits as well, which is why `MaxIdentityEntries` admits at most
+  selection. Its field slots are indexed in 32 bits as well, which is why
+  `MaxIdentityEntries` admits at most
   2,147,483,647; wider links made the documents that hold thousands of
   selections pending allocate up to 28% more.
 - Dropping `AttributeFieldBaseDepths` for the attribute index was rejected:
@@ -3491,6 +3493,13 @@ condition on a job or step and no path filter on a trigger.
   because every intervening element completes its own inherited tables. Eager
   empty frames on every element were rejected in favour of sparse inherited
   frames.
+- Numbering each selection and carrying that number in every key row was
+  redundant. At a merge, a local row wins. Otherwise equal keys came from
+  disjoint child subtrees, so they conflict even when their paths are equal.
+- Rebuilding the pending selection chains at each scope close was rejected.
+  Selector hits already arrive at selection creation in scope order, then
+  declaration order. The current scope can finish its own rows first and
+  leave the ancestor rows linked until their fields have seen its outcome.
 - Alternative field states for undeclared lax attributes are rejected in
   [I-022](docs/spec/INTERPRETATIONS.md#i-022--undeclared-lax-attributes-are-unknown-field-values).
 - A retained set of hint namespaces with `MaxSchemaLocationNamespaces` and

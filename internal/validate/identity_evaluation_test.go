@@ -262,8 +262,7 @@ func TestIdentityEvaluationFinishesOnlySelectionsAtCurrentDepth(t *testing.T) {
 	}
 	evaluation.linkSelection(1, shallower.activity)
 	if err := evaluation.finishSelections(
-		identityTestContext("/root/child", 2, 1), shallower.depth+1,
-		identitySelectionsOwnedByAncestorScope,
+		identityTestContext("/root/child", 2, 1), shallower.depth+1, 0,
 		func(error) error { return nil },
 	); err != nil {
 		t.Fatalf("finishSelections() error = %v", err)

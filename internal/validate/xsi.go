@@ -105,7 +105,7 @@ func validateXSITypeOverride(rt *schema.Schema, start *schemaStart, override sch
 		if derivation&method.mask == 0 {
 			continue
 		}
-		if start.declaration.block&method.mask != 0 {
+		if start.declaration.Block&method.mask != 0 {
 			return xsiTypeBlockedByDeclarationError(rt, override, method.name)
 		}
 		if start.selected.Info.Block&method.mask != 0 {
