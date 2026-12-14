@@ -4,7 +4,6 @@ import (
 	"encoding/xml"
 	"fmt"
 	"math"
-	"unicode/utf8"
 
 	"github.com/jacoelho/xsd/internal/lex"
 	"github.com/jacoelho/xsd/internal/vocab"
@@ -47,7 +46,11 @@ func (p *parser) readStartTagByte() (byte, error) {
 }
 
 func (p *parser) completeEmptyElement(name xml.Name) (xml.Name, bool, error) {
-	next, err := p.br.readByte()
+	var err error
+	next, ok := p.br.take()
+	if !ok {
+		next, err = p.br.readByte()
+	}
 	if err != nil {
 		return xml.Name{}, false, streamSyntaxError("unexpected EOF in empty element tag", err)
 	}
@@ -103,6 +106,11 @@ func (p *parser) attributeBoundError() error {
 }
 
 func (p *parser) readAttributeQuote() (byte, error) {
+	window := p.br.buf[p.br.off:p.br.end]
+	if len(window) >= 2 && window[0] == '=' && (window[1] == '"' || window[1] == '\'') {
+		p.br.consumeBuffered(2)
+		return window[1], nil
+	}
 	b, _, err := p.readPastSpace()
 	if err != nil {
 		return 0, err
@@ -123,7 +131,11 @@ func (p *parser) readAttributeQuote() (byte, error) {
 func (p *parser) readPastSpace() (byte, bool, error) {
 	hadSpace := false
 	for {
-		b, err := p.br.readByte()
+		var err error
+		b, ok := p.br.take()
+		if !ok {
+			b, err = p.br.readByte()
+		}
 		if err != nil {
 			return 0, hadSpace, streamSyntaxError("unexpected EOF in XML tag", err)
 		}
@@ -142,7 +154,7 @@ func (p *parser) readAttributeValue(quote byte, dst *[]byte) error {
 		if err != nil {
 			return streamSyntaxError("unexpected EOF in attribute value", err)
 		}
-		n := attributeValueChunkLen(chunk, quote)
+		n := printableRun(chunk, quote, '<', '&')
 		if err := p.appendTokenBytes(dst, chunk[:n]); err != nil {
 			return err
 		}
@@ -187,15 +199,6 @@ func (p *parser) appendNormalizedAttributeSpace(dst *[]byte) error {
 	return p.appendTokenByte(dst, ' ')
 }
 
-func attributeValueChunkLen(chunk []byte, quote byte) int {
-	for i, b := range chunk {
-		if b >= utf8.RuneSelf || b < 0x20 || b == quote || b == '<' || b == '&' {
-			return i
-		}
-	}
-	return len(chunk)
-}
-
 // isLexicalXMLSpaceName reports whether name is the lexical xml:space
 // attribute. The parser retains its value even when ordinary values are
 // skipped; the check is valid before namespace expansion.
@@ -204,7 +207,11 @@ func isLexicalXMLSpaceName(name xml.Name) bool {
 }
 
 func (p *parser) readEndElement(expected *lexicalName) (endElement, error) {
-	b, err := p.br.readByte()
+	var err error
+	b, ok := p.br.take()
+	if !ok {
+		b, err = p.br.readByte()
+	}
 	if err != nil {
 		return endElement{}, streamSyntaxError("unexpected EOF after </", err)
 	}

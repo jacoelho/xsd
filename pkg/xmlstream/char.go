@@ -1,6 +1,7 @@
 package xmlstream
 
 import (
+	"encoding/binary"
 	"errors"
 	"unicode/utf8"
 
@@ -11,6 +12,38 @@ var (
 	errInvalidUTF8    = errors.New("invalid UTF-8")
 	errInvalidXMLChar = errors.New("invalid XML character")
 )
+
+func printableRun(data []byte, stop1, stop2, stop3 byte) int {
+	i := 0
+	for len(data)-i >= 8 {
+		x := binary.LittleEndian.Uint64(data[i:])
+		if x&asciiHighBits != 0 || hasControlByte(x) || hasByte(x, stop1) || hasByte(x, stop2) || hasByte(x, stop3) {
+			break
+		}
+		i += 8
+	}
+	for ; i < len(data); i++ {
+		b := data[i]
+		if b-0x20 >= utf8.RuneSelf-0x20 || b == stop1 || b == stop2 || b == stop3 {
+			return i
+		}
+	}
+	return i
+}
+
+// multibyteRun ends before a character that data holds only in part, as it does
+// before an invalid one.
+func multibyteRun(data []byte) int {
+	i := 0
+	for i < len(data) && data[i] >= utf8.RuneSelf {
+		r, size := utf8.DecodeRune(data[i:])
+		if size == 1 || !lex.IsXMLChar(r) {
+			break
+		}
+		i += size
+	}
+	return i
+}
 
 func (p *parser) consumeLineFeed() error {
 	b, err := p.br.peekByte()

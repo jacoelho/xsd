@@ -79,6 +79,24 @@ func BenchmarkParserSkippedMarkup(b *testing.B) {
 	}
 }
 
+func BenchmarkParserScannedRuns(b *testing.B) {
+	for _, test := range []struct{ name, content string }{
+		{name: "indented", content: strings.Repeat("\n    <e>value</e>", 2048)},
+		{name: "indented_crlf", content: strings.Repeat("\r\n    <e>value</e>", 2048)},
+		{name: "multiline_text", content: strings.Repeat("a line of text that ends in a line feed\n", 1024)},
+		{name: "accented_text", content: strings.Repeat("texte accentué, sur plusieurs mots ordinaires ", 1024)},
+		{name: "cjk_text", content: strings.Repeat("数据验证模式", 2048)},
+		{name: "long_attributes", content: strings.Repeat(`<e a="a value of fifty or so bytes, as in a path or URL"/>`, 1024)},
+		{name: "short_attributes", content: strings.Repeat(`<e a="1" b="22" c="333"/>`, 1024)},
+		{name: "short_cdata", content: strings.Repeat("<![CDATA[a <b>short</b> section]]>", 1024)},
+		{name: "cdata_lines", content: "<![CDATA[" + strings.Repeat("if (a[i] < b[j]) { swap(a, b); }\n", 1024) + "]]>"},
+	} {
+		b.Run(test.name, func(b *testing.B) {
+			benchmarkParserDerivedDocument(b, "<root>"+test.content+"</root>")
+		})
+	}
+}
+
 func BenchmarkParserSmallLiteral(b *testing.B) {
 	benchmarkParserDerivedDocument(b, "<root>literal text</root>")
 }

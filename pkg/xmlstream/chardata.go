@@ -115,7 +115,7 @@ func (p *parser) readCharData(dst *Token, first byte, line, col int64) error {
 }
 
 func isBorrowedASCIITextByte(b byte) bool {
-	return (b >= 0x20 && b < utf8.RuneSelf && b != '<' && b != '&' && b != ']') || b == '\t'
+	return (b >= 0x20 && b < utf8.RuneSelf && b != '<' && b != '&' && b != ']') || b == '\t' || b == '\n'
 }
 
 // borrowCharData returns a direct view into the input window when the window
@@ -147,57 +147,50 @@ func (p *parser) borrowCharData(dst *Token, chunk []byte, n int, line, col int64
 	return true, nil
 }
 
-//nolint:gocognit // One pass keeps ASCII and UTF-8 scan state local and avoids per-byte calls.
+//nolint:gocognit // One pass keeps ASCII and delimiter scan state local and avoids per-byte calls.
 func scanCharDataChunk(data []byte, cdataEnd int) (chunkEnd, nextCDataEnd int) {
 	i := 0
-	for cdataEnd == 0 && len(data)-i >= 8 {
-		x := binary.LittleEndian.Uint64(data[i:])
-		if x&asciiHighBits != 0 ||
-			hasControlByte(x) ||
-			hasByte(x, '<') ||
-			hasByte(x, '&') ||
-			hasByte(x, ']') {
-			break
-		}
-		i += 8
-	}
 	for i < len(data) {
-		b := data[i]
-		if b >= 0x20 && b < utf8.RuneSelf {
-			if b == '<' || b == '&' {
+		for cdataEnd == 0 && len(data)-i >= 8 {
+			x := binary.LittleEndian.Uint64(data[i:])
+			if x&asciiHighBits != 0 ||
+				hasControlByte(x) ||
+				hasByte(x, '<') ||
+				hasByte(x, '&') ||
+				hasByte(x, ']') {
+				break
+			}
+			i += 8
+		}
+		for end := min(i+8, len(data)); i < end; {
+			b := data[i]
+			if b >= 0x20 && b < utf8.RuneSelf {
+				if b == '<' || b == '&' {
+					return i, cdataEnd
+				}
+				nextCDataEnd := advanceCDataEnd(cdataEnd, b)
+				if nextCDataEnd == len(cdataEndTerm) {
+					return i, cdataEnd
+				}
+				cdataEnd = nextCDataEnd
+				i++
+				continue
+			}
+			if b == '\t' {
+				cdataEnd = 0
+				i++
+				continue
+			}
+			if b < utf8.RuneSelf {
 				return i, cdataEnd
 			}
-			nextCDataEnd := advanceCDataEnd(cdataEnd, b)
-			if nextCDataEnd == len(cdataEndTerm) {
+			n := multibyteRun(data[i:])
+			if n == 0 {
 				return i, cdataEnd
 			}
-			cdataEnd = nextCDataEnd
-			i++
-			continue
-		}
-		if b == '\n' || b == '\r' {
-			return i, cdataEnd
-		}
-		if b == '\t' {
 			cdataEnd = 0
-			i++
-			continue
+			i += n
 		}
-		if b < utf8.RuneSelf {
-			return i, cdataEnd
-		}
-		if !utf8.FullRune(data[i:]) {
-			return i, cdataEnd
-		}
-		r, size := utf8.DecodeRune(data[i:])
-		if r == utf8.RuneError && size == 1 {
-			return i, cdataEnd
-		}
-		if !lex.IsXMLChar(r) {
-			return i, cdataEnd
-		}
-		cdataEnd = 0
-		i += size
 	}
 	return len(data), cdataEnd
 }

@@ -222,6 +222,18 @@ func (b *byteStream) discardUTF8BOM() {
 	b.lineStart = b.offset()
 }
 
+// take inlines, which readByte does not, so token transitions try it first and
+// leave a byte outside the window, or one up to '\r', to readByte.
+func (b *byteStream) take() (byte, bool) {
+	if b.off < b.end {
+		if c := b.buf[b.off]; c > '\r' {
+			b.off++
+			return c, true
+		}
+	}
+	return 0, false
+}
+
 func (b *byteStream) readByte() (byte, error) {
 	if b.off == b.end {
 		if err := b.fill(); err != nil {
