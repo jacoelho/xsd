@@ -328,21 +328,6 @@ var contentModelWorkFamilies = []contentModelWorkFamily{
 		growthLimit: 1.7,
 	},
 	{
-		name: "wildcard choice restricting all",
-		schema: func(components, size int) string {
-			var b strings.Builder
-			b.WriteString(workSchemaOpen + `<xs:complexType name="B"><xs:all>`)
-			elementList(&b, size, ` minOccurs="0"`)
-			b.WriteString(`</xs:all></xs:complexType>`)
-			restrictionTypes(&b, 1, wrapped(`<xs:choice>`, `<xs:any namespace="##other"/></xs:choice>`, 1+components*(size-1)))
-			return b.String() + `</xs:schema>`
-		},
-		small: 128, large: 2048,
-		// Measured growth 1.00, and 3.15 with an uncharged loop quadratic in the list modelContainsWildcard reads.
-		growthLimit: 2.0,
-		rejection:   rejectedWith("schema.content_model", "wildcard restriction is not subset of base"),
-	},
-	{
 		name: "choice of references to a group of empty groups",
 		schema: func(components, size int) string {
 			var b strings.Builder

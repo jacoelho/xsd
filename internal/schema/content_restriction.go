@@ -86,10 +86,9 @@ func isContentRestrictionMismatch(err error) bool {
 }
 
 type contentRestrictionValidator struct {
-	rt        *schemaBuild
-	analysis  *contentModelAnalysis
-	wildcards map[contentModelID]bool
-	spend     contentModelWork
+	rt       *schemaBuild
+	analysis *contentModelAnalysis
+	spend    contentModelWork
 }
 
 // validateContentRestriction validates content-model restriction while
@@ -121,10 +120,9 @@ func newContentRestrictionValidator(
 	analysis *contentModelAnalysis,
 ) contentRestrictionValidator {
 	return contentRestrictionValidator{
-		rt:        rt,
-		analysis:  analysis,
-		wildcards: make(map[contentModelID]bool),
-		spend:     work,
+		rt:       rt,
+		analysis: analysis,
+		spend:    work,
 	}
 }
 
@@ -166,47 +164,34 @@ func (v contentRestrictionValidator) validateEmptyContentRestriction(baseID cont
 	return nil
 }
 
-func (v contentRestrictionValidator) validateFallbackContentRestriction(base, derived restrictionGroup) error {
-	for _, kind := range [...]modelKind{base.model.Kind, derived.model.Kind} {
-		switch kind {
-		case modelEmpty, modelSequence, modelChoice, modelAll:
-		default:
-			return newBuildDefect("content restriction references invalid model kind")
-		}
-	}
-	derivedContainsWildcard, err := v.modelContainsWildcard(derived.model)
-	if err != nil {
-		return err
-	}
-	baseContainsWildcard, err := v.modelContainsWildcard(base.model)
-	if err != nil {
-		return err
-	}
-	if derivedContainsWildcard && !baseContainsWildcard {
-		return contentRestrictionMismatch("wildcard restriction is not subset of base")
-	}
-	return contentRestrictionMismatch("content restriction is not subset of base")
+type restrictionKinds struct {
+	base    modelKind
+	derived modelKind
 }
 
-func (v contentRestrictionValidator) validateKnownGroupRestriction(base, derived restrictionGroup, baseOrder, derivedOrder restrictionChoiceOrder) (bool, error) {
-	switch {
-	case base.model.Kind == modelChoice && derived.model.Kind == modelChoice:
-		return true, v.validateChoiceRestriction(base, derived, baseOrder, derivedOrder)
-	case base.model.Kind == modelSequence && derived.model.Kind == modelSequence:
-		return true, v.validateOrderedGroupRestriction(base, derived, "sequence restriction is not subset of base")
-	case base.model.Kind == modelSequence && derived.model.Kind == modelChoice:
-		return true, contentRestrictionMismatch("choice restriction of sequence is forbidden")
-	case base.model.Kind == modelAll && derived.model.Kind == modelAll:
-		return true, v.validateOrderedGroupRestriction(base, derived, "all restriction is not subset of base")
-	case base.model.Kind == modelAll && derived.model.Kind == modelSequence:
-		return true, v.validateSequenceRestrictsAll(base, derived)
-	case base.model.Kind == modelChoice && derived.model.Kind == modelSequence:
-		return true, v.validateSequenceRestrictsChoice(base, derived)
-	case base.model.Kind == modelSequence && derived.model.Kind == modelAll:
-		return true, contentRestrictionMismatch("all restriction of sequence is forbidden")
-	default:
-		return false, nil
+func (v contentRestrictionValidator) validateGroupRestriction(base, derived restrictionGroup, baseOrder, derivedOrder restrictionChoiceOrder) error {
+	switch (restrictionKinds{base: base.model.Kind, derived: derived.model.Kind}) {
+	case restrictionKinds{modelChoice, modelChoice}:
+		return v.validateChoiceRestriction(base, derived, baseOrder, derivedOrder)
+	case restrictionKinds{modelSequence, modelSequence}:
+		return v.validateOrderedGroupRestriction(base, derived, "sequence restriction is not subset of base")
+	case restrictionKinds{modelSequence, modelChoice}:
+		return contentRestrictionMismatch("choice restriction of sequence is forbidden")
+	case restrictionKinds{modelAll, modelAll}:
+		return v.validateOrderedGroupRestriction(base, derived, "all restriction is not subset of base")
+	case restrictionKinds{modelAll, modelSequence}:
+		return v.validateSequenceRestrictsAll(base, derived)
+	case restrictionKinds{modelChoice, modelSequence}:
+		return v.validateSequenceRestrictsChoice(base, derived)
+	case restrictionKinds{modelSequence, modelAll}:
+		return contentRestrictionMismatch("all restriction of sequence is forbidden")
+	case restrictionKinds{modelChoice, modelAll}, restrictionKinds{modelAll, modelChoice}:
+		return contentRestrictionMismatch("content restriction is not subset of base")
 	}
+	if base.model.Kind == modelEmpty || derived.model.Kind == modelEmpty {
+		return contentRestrictionMismatch("content restriction is not subset of base")
+	}
+	return newBuildDefect("content restriction references invalid model kind")
 }
 
 func (v contentRestrictionValidator) validateChoiceRestriction(base, derived restrictionGroup, baseOrder, derivedOrder restrictionChoiceOrder) error {
@@ -406,51 +391,6 @@ func (v contentRestrictionValidator) validateSequenceRestrictsChoice(base, deriv
 	return nil
 }
 
-func (v contentRestrictionValidator) modelContainsWildcard(model contentModelNode) (bool, error) {
-	for _, particle := range model.Particles {
-		contains, err := v.particleContainsWildcard(particle)
-		if err != nil {
-			return false, err
-		}
-		if contains {
-			return true, nil
-		}
-	}
-	return false, nil
-}
-
-func (v contentRestrictionValidator) particleContainsWildcard(p contentParticle) (bool, error) {
-	if err := v.charge(); err != nil {
-		return false, err
-	}
-	switch p.Kind {
-	case particleWildcard:
-		return true, nil
-	case particleModel:
-		return v.modelIDContainsWildcard(p.Model)
-	case particleElement:
-		return false, nil
-	default:
-		return false, newBuildDefect("content restriction references invalid particle kind")
-	}
-}
-
-func (v contentRestrictionValidator) modelIDContainsWildcard(id contentModelID) (bool, error) {
-	if result, ok := v.wildcards[id]; ok {
-		return result, nil
-	}
-	model, err := v.requireContentModel(id)
-	if err != nil {
-		return false, err
-	}
-	result, err := v.modelContainsWildcard(model)
-	if err != nil {
-		return false, err
-	}
-	v.wildcards[id] = result
-	return result, nil
-}
-
 func (v contentRestrictionValidator) compareParticleRestriction(base, derived contentParticle) error {
 	if err := v.charge(); err != nil {
 		return err
@@ -593,10 +533,7 @@ func (v contentRestrictionValidator) validateParticleRestrictsModel(base, derive
 	if derived.Kind == particleModel {
 		derivedOrder = v.choiceOrder(derived.Model)
 	}
-	if handled, err := v.validateKnownGroupRestriction(group, restricted, v.choiceOrder(base.Model), derivedOrder); handled || err != nil {
-		return err
-	}
-	return v.validateFallbackContentRestriction(group, restricted)
+	return v.validateGroupRestriction(group, restricted, v.choiceOrder(base.Model), derivedOrder)
 }
 
 func (v contentRestrictionValidator) validateParticleRestrictsWildcard(base, derived contentParticle) error {

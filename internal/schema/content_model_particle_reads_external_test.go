@@ -52,7 +52,6 @@ var particleListReaders = map[string]string{
 	"restrictionNormalizer.replaceChild": "callee copyPrefix charges the whole list",
 	"restrictionNormalizer.appendChild":  "charges each spliced member and kept particle it appends; the normalized list it appends onto grows only by particles so charged",
 
-	"contentRestrictionValidator.modelContainsWildcard":           "callee particleContainsWildcard charges each particle",
 	"contentRestrictionValidator.validateChoiceRestriction":       "compareParticleRestriction charges each base particle compared, and validateChoiceSpans charges the base list",
 	"contentRestrictionValidator.validateMappedGroupRestriction":  "callees findMappedGroupParticle and validateUnmappedGroupParticles read only unmapped base particles, each charged by compareParticleRestriction or ParticleEmptiable",
 	"contentRestrictionValidator.validateModelRestrictsWildcard":  "callee compareParticleRestriction charges each member",
