@@ -486,22 +486,6 @@ func TestInputDiscardClosesOnceWithoutReading(t *testing.T) {
 	})
 }
 
-func TestZeroInputReturnsActionableStableError(t *testing.T) {
-	t.Parallel()
-
-	var input Input
-	first := input.Finish()
-	second := input.Finish()
-	assertSourceFailureWithoutDiagnostic(t, first.Err)
-	if first.Err != second.Err || //nolint:errorlint // The repeated result must retain the exact stable error.
-		first.Bytes != second.Bytes || first.Digest != second.Digest {
-		t.Fatalf("zero Input Finish() changed: first %+v, second %+v", first, second)
-	}
-	if n, err := input.Read(make([]byte, 1)); n != 0 || !errors.Is(err, io.EOF) {
-		t.Fatalf("zero Input Read() after Finish() = %d, %v; want EOF", n, err)
-	}
-}
-
 func TestInputFinishProbesOnlyOneByteBeyondLimit(t *testing.T) {
 	t.Parallel()
 

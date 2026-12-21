@@ -78,9 +78,6 @@ const maxConsecutiveEmptySchemaReads = 100
 // reader.
 var errInputLimit = errors.New("schema input exceeds its byte bound")
 
-// errInvalidInput fails an Input that OpenInput did not build.
-var errInvalidInput = errors.New("schema input is invalid")
-
 // Input is one bounded, forward-only view of a schema source. It retains
 // reader state and digest state, never the source bytes. The owner must use
 // the pointer linearly and must not copy or use it concurrently. The owner
@@ -107,7 +104,6 @@ type Input struct {
 
 // inputPhase is the Input lifecycle. Legal progress:
 //
-//	invalid -> failed            first Read or Finish of a zero Input
 //	reading -> ended | failed    end of input, or read error, no progress, limit
 //	any unfinished -> finished   Finish or Discard
 //
@@ -117,11 +113,8 @@ type Input struct {
 type inputPhase uint8
 
 const (
-	// inputInvalid is the zero value: an Input not built by OpenInput. Its
-	// first use fails it.
-	inputInvalid inputPhase = iota
 	// inputReading may yield more bytes.
-	inputReading
+	inputReading inputPhase = iota
 	// inputEnded saw end of input within the bound.
 	inputEnded
 	// inputFailed saw a read error, no progress, or the byte limit.
@@ -152,15 +145,7 @@ func newBytesInput(data []byte, digest *[sha256.Size]byte, maxBytes int64) *Inpu
 // Read implements io.Reader. It exposes at most the first maxBytes bytes plus
 // one probe byte so callers can distinguish an exact boundary from overflow.
 func (in *Input) Read(p []byte) (int, error) {
-	switch in.phase {
-	case inputFinished:
-		return 0, io.EOF
-	case inputInvalid:
-		in.fail(errInvalidInput)
-		return 0, in.readErr
-	case inputReading, inputEnded, inputFailed:
-	}
-	if len(p) == 0 {
+	if len(p) == 0 && in.phase != inputFinished {
 		return 0, nil
 	}
 	switch in.phase {
@@ -169,9 +154,9 @@ func (in *Input) Read(p []byte) (int, error) {
 			return 0, errInputLimit
 		}
 		return 0, in.readErr
-	case inputEnded:
+	case inputEnded, inputFinished:
 		return 0, io.EOF
-	case inputInvalid, inputReading, inputFinished:
+	case inputReading:
 	}
 
 	p = in.bound(p)
@@ -200,8 +185,6 @@ func (in *Input) Finish() ReadResult {
 	switch in.phase {
 	case inputFinished:
 		return in.final
-	case inputInvalid:
-		in.fail(errInvalidInput)
 	case inputReading:
 		if in.memoryDigest != nil {
 			// Byte-backed sources are immutable and were checked against max at
@@ -260,14 +243,10 @@ func (in *Input) closeSource() error {
 }
 
 func (in *Input) bound(p []byte) []byte {
-	if in.max == math.MaxInt64 {
-		return p
-	}
 	// Permit one byte beyond the configured bound as the overflow probe. A
 	// reading Input holds bytes <= max: the read that crosses max fails it.
-	allowed := in.max - in.bytes + 1
-	if allowed < int64(len(p)) {
-		p = p[:allowed]
+	if allowed := in.max - in.bytes; allowed < int64(len(p)) {
+		p = p[:allowed+1]
 	}
 	return p
 }
@@ -338,7 +317,7 @@ func (in *Input) record(data []byte) {
 }
 
 func (in *Input) overLimit() bool {
-	return in.max != math.MaxInt64 && in.bytes > in.max
+	return in.bytes > in.max
 }
 
 func (in *Input) result(closeErr error) ReadResult {
@@ -363,9 +342,6 @@ func (in *Input) digestSum() [sha256.Size]byte {
 		return *in.memoryDigest
 	}
 	var result [sha256.Size]byte
-	if in.digest == nil {
-		return result
-	}
 	copy(result[:], in.digest.Sum(result[:0]))
 	return result
 }
