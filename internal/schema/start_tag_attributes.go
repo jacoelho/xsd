@@ -1,6 +1,8 @@
 package schema
 
 import (
+	"slices"
+
 	"github.com/jacoelho/xsd/internal/diagnostictext"
 	"github.com/jacoelho/xsd/internal/lex"
 	"github.com/jacoelho/xsd/internal/uriref"
@@ -21,10 +23,14 @@ func schemaLexicalAttributeSyntax(n *schemaSyntaxNode, name string) lexicalAttri
 // whatever its value. QName-valued attributes are resolved into the QName
 // projection of admitted; see admitSchemaQNameAttribute.
 func checkSchemaAttributesSyntax(n *schemaSyntaxNode, placement schemaElementPlacement, admitted startTagAttributes) error {
+	allowed := allowedSchemaAttributes(n.Name.Local)
 	for _, attr := range n.Attrs {
 		var err error
 		switch attr.Name.Space {
 		case "":
+			if !slices.Contains(allowed, attr.Name.Local) {
+				return schemaAttributeNotAllowed(n, attr.Name.Local)
+			}
 			err = checkSchemaAttributeSyntax(n, attr, placement, admitted)
 		case vocab.XSDNamespaceURI:
 			err = schemaCompileAt(n, xsderrors.CodeSchemaInvalidAttribute, "schema namespace attribute "+diagnostictext.Quote(attr.Name.Local)+" is not allowed")
@@ -67,9 +73,6 @@ func admitXMLAttribute(n *schemaSyntaxNode, attr schemaAttribute, values *admitt
 }
 
 func checkSchemaAttributeSyntax(n *schemaSyntaxNode, attr schemaAttribute, placement schemaElementPlacement, admitted startTagAttributes) error {
-	if !schemaElementAttributeAllowed(n.Name.Local, attr.Name.Local) {
-		return schemaAttributeNotAllowed(n, attr.Name.Local)
-	}
 	if err := misplacedSchemaAttributeError(n, attr.Name.Local, placement); err != nil {
 		return err
 	}

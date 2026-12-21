@@ -461,7 +461,7 @@ At a start tag:
    beside the exclusive bound of its side (the constraints minInclusive and
    minExclusive, maxInclusive and maxExclusive);
 5. the element's own attributes in the order written. For each attribute:
-   that the element may have it in this placement (`schemaElementAttributeAllowed`,
+   that the element may have it in this placement (`allowedSchemaAttributes`,
    `misplacedSchemaAttributeError`), then its value: the name syntax of `name`
    and `id`, an `id` the document already declares, the lexical form
    (`admitLexicalAttributeValue`); for `minOccurs` and `maxOccurs` the
@@ -738,7 +738,7 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   every rule it can read from the facet's source before it calls the
   builder: a facet the base does not admit (`validateFacetSource` through
   `Builder.FacetAllowed`), a `fixed` on `xs:pattern` or `xs:enumeration`
-  (`facetAttributeAllowed`), a `totalDigits` of zero
+  (`allowedSchemaAttributes`), a `totalDigits` of zero
   (`parseSizeFacetValue`) and both bounds of one side
   (`childOrderState.acceptFacet`). `Complete` and `AdmitBound` treat a
   breach of one of those as `ErrMetadata`

@@ -435,186 +435,98 @@ func misplacedReferenceAttribute(element, attr string) string {
 	return ""
 }
 
-// schemaElementAttributeAllowed reports whether the XSD element named element
-// may have the unqualified attribute attr in some placement;
-// misplacedSchemaAttributeError narrows it to the element's placement.
-func schemaElementAttributeAllowed(element, attr string) bool {
-	switch element {
-	case vocab.XSDElemSchema, vocab.XSDElemInclude, vocab.XSDElemImport, vocab.XSDElemAnnotation, vocab.XSDElemAppinfo, vocab.XSDElemDocumentation:
-		return schemaDocumentAttributeAllowed(element, attr)
-	case vocab.XSDElemSimpleType, vocab.XSDElemRestriction, vocab.XSDElemExtension, vocab.XSDElemList, vocab.XSDElemUnion:
-		return simpleDerivationAttributeAllowed(element, attr)
-	case vocab.XSDElemComplexType, vocab.XSDElemSimpleContent, vocab.XSDElemComplexContent:
-		return complexDerivationAttributeAllowed(element, attr)
-	case vocab.XSDElemGroup, vocab.XSDElemAll, vocab.XSDElemChoice, vocab.XSDElemSequence:
-		return modelGroupAttributeAllowed(element, attr)
-	case vocab.XSDElemElement:
-		return isElementAttribute(attr)
-	case vocab.XSDElemAttribute:
-		return isAttributeAttribute(attr)
-	case vocab.XSDElemAttributeGroup:
-		return attr == vocab.XSDAttrID || attr == vocab.XSDAttrName || attr == vocab.XSDAttrRef
-	case vocab.XSDElemAny:
-		return isAnyParticleAttribute(attr)
-	case vocab.XSDElemAnyAttribute:
-		return isAnyAttributeAttribute(attr)
-	case vocab.XSDElemUnique, vocab.XSDElemKey:
-		return isIdentityAttribute(attr)
-	case vocab.XSDElemKeyref:
-		return isKeyrefAttribute(attr)
-	case vocab.XSDElemSelector, vocab.XSDElemField:
-		return isIdentityXPathAttribute(attr)
-	case vocab.XSDElemNotation:
-		return isNotationAttribute(attr)
-	default:
-		if _, ok := facetMaskForLocal(element); ok {
-			return facetAttributeAllowed(element, attr)
-		}
-		return false
+var (
+	schemaAttributes = []string{
+		vocab.XSDAttrID, vocab.XSDAttrTargetNamespace, vocab.XSDAttrVersion, vocab.XSDAttrFinalDefault, vocab.XSDAttrBlockDefault, vocab.XSDAttrAttributeFormDefault,
+		vocab.XSDAttrElementFormDefault,
 	}
-}
+	includeAttributes        = []string{vocab.XSDAttrID, vocab.XSDAttrSchemaLocation}
+	importAttributes         = []string{vocab.XSDAttrID, vocab.XSDAttrNamespace, vocab.XSDAttrSchemaLocation}
+	idOnlyAttributes         = []string{vocab.XSDAttrID}
+	annotationTextAttributes = []string{vocab.XSDAttrSource}
+	simpleTypeAttributes     = []string{vocab.XSDAttrID, vocab.XSDAttrName, vocab.XSDAttrFinal}
+	derivationAttributes     = []string{vocab.XSDAttrID, vocab.XSDAttrBase}
+	listAttributes           = []string{vocab.XSDAttrID, vocab.XSDAttrItemType}
+	unionAttributes          = []string{vocab.XSDAttrID, vocab.XSDAttrMemberTypes}
+	complexTypeAttributes    = []string{vocab.XSDAttrID, vocab.XSDAttrName, vocab.XSDAttrMixed, vocab.XSDAttrAbstract, vocab.XSDAttrBlock, vocab.XSDAttrFinal}
+	complexContentAttributes = []string{vocab.XSDAttrID, vocab.XSDAttrMixed}
+	groupAttributes          = []string{vocab.XSDAttrID, vocab.XSDAttrName, vocab.XSDAttrRef, vocab.XSDAttrMinOccurs, vocab.XSDAttrMaxOccurs}
+	modelGroupAttributes     = []string{vocab.XSDAttrID, vocab.XSDAttrMinOccurs, vocab.XSDAttrMaxOccurs}
+	elementAttributes        = []string{
+		vocab.XSDAttrID, vocab.XSDAttrName, vocab.XSDAttrRef, vocab.XSDAttrType, vocab.XSDAttrSubstitutionGroup, vocab.XSDAttrNillable,
+		vocab.XSDAttrDefault, vocab.XSDAttrFixed, vocab.XSDAttrForm, vocab.XSDAttrBlock, vocab.XSDAttrFinal, vocab.XSDAttrAbstract,
+		vocab.XSDAttrMinOccurs, vocab.XSDAttrMaxOccurs,
+	}
+	attributeAttributes = []string{
+		vocab.XSDAttrID, vocab.XSDAttrName, vocab.XSDAttrRef, vocab.XSDAttrType, vocab.XSDAttrUse, vocab.XSDAttrDefault,
+		vocab.XSDAttrFixed, vocab.XSDAttrForm,
+	}
+	attributeGroupAttributes = []string{vocab.XSDAttrID, vocab.XSDAttrName, vocab.XSDAttrRef}
+	anyAttributes            = []string{vocab.XSDAttrID, vocab.XSDAttrNamespace, vocab.XSDAttrProcessContents, vocab.XSDAttrMinOccurs, vocab.XSDAttrMaxOccurs}
+	anyAttributeAttributes   = []string{vocab.XSDAttrID, vocab.XSDAttrNamespace, vocab.XSDAttrProcessContents}
+	keyAttributes            = []string{vocab.XSDAttrID, vocab.XSDAttrName}
+	keyrefAttributes         = []string{vocab.XSDAttrID, vocab.XSDAttrName, vocab.XSDAttrRefer}
+	xpathAttributes          = []string{vocab.XSDAttrID, vocab.XSDAttrXPath}
+	notationAttributes       = []string{vocab.XSDAttrID, vocab.XSDAttrName, vocab.XSDAttrPublic, vocab.XSDAttrSystem}
+	facetAttributes          = []string{vocab.XSDAttrID, vocab.XSDAttrValue}
+	fixableFacetAttributes   = []string{vocab.XSDAttrID, vocab.XSDAttrValue, vocab.XSDAttrFixed}
+)
 
-func schemaDocumentAttributeAllowed(element, attr string) bool {
+// allowedSchemaAttributes returns the unqualified attributes the XSD element
+// named element may have in some placement; misplacedSchemaAttributeError
+// narrows them to the element's placement. It runs for every start tag of a
+// schema, where a map lookup is measurable.
+func allowedSchemaAttributes(element string) []string {
 	switch element {
 	case vocab.XSDElemSchema:
-		switch attr {
-		case vocab.XSDAttrID, vocab.XSDAttrTargetNamespace, vocab.XSDAttrVersion, vocab.XSDAttrFinalDefault, vocab.XSDAttrBlockDefault, vocab.XSDAttrAttributeFormDefault, vocab.XSDAttrElementFormDefault:
-			return true
-		}
+		return schemaAttributes
 	case vocab.XSDElemInclude:
-		return attr == vocab.XSDAttrID || attr == vocab.XSDAttrSchemaLocation
+		return includeAttributes
 	case vocab.XSDElemImport:
-		return attr == vocab.XSDAttrID || attr == vocab.XSDAttrNamespace || attr == vocab.XSDAttrSchemaLocation
-	case vocab.XSDElemAnnotation:
-		return attr == vocab.XSDAttrID
+		return importAttributes
+	case vocab.XSDElemAnnotation, vocab.XSDElemSimpleContent:
+		return idOnlyAttributes
 	case vocab.XSDElemAppinfo, vocab.XSDElemDocumentation:
-		return attr == vocab.XSDAttrSource
-	}
-	return false
-}
-
-func simpleDerivationAttributeAllowed(element, attr string) bool {
-	switch element {
+		return annotationTextAttributes
 	case vocab.XSDElemSimpleType:
-		return attr == vocab.XSDAttrID || attr == vocab.XSDAttrName || attr == vocab.XSDAttrFinal
+		return simpleTypeAttributes
 	case vocab.XSDElemRestriction, vocab.XSDElemExtension:
-		return attr == vocab.XSDAttrID || attr == vocab.XSDAttrBase
+		return derivationAttributes
 	case vocab.XSDElemList:
-		return attr == vocab.XSDAttrID || attr == vocab.XSDAttrItemType
+		return listAttributes
 	case vocab.XSDElemUnion:
-		return attr == vocab.XSDAttrID || attr == vocab.XSDAttrMemberTypes
-	}
-	return false
-}
-
-func complexDerivationAttributeAllowed(element, attr string) bool {
-	switch element {
+		return unionAttributes
 	case vocab.XSDElemComplexType:
-		switch attr {
-		case vocab.XSDAttrID, vocab.XSDAttrName, vocab.XSDAttrMixed, vocab.XSDAttrAbstract, vocab.XSDAttrBlock, vocab.XSDAttrFinal:
-			return true
-		}
-	case vocab.XSDElemSimpleContent:
-		return attr == vocab.XSDAttrID
+		return complexTypeAttributes
 	case vocab.XSDElemComplexContent:
-		return attr == vocab.XSDAttrID || attr == vocab.XSDAttrMixed
-	}
-	return false
-}
-
-func modelGroupAttributeAllowed(element, attr string) bool {
-	switch element {
+		return complexContentAttributes
 	case vocab.XSDElemGroup:
-		switch attr {
-		case vocab.XSDAttrID, vocab.XSDAttrName, vocab.XSDAttrRef, vocab.XSDAttrMinOccurs, vocab.XSDAttrMaxOccurs:
-			return true
-		}
+		return groupAttributes
 	case vocab.XSDElemAll, vocab.XSDElemChoice, vocab.XSDElemSequence:
-		return attr == vocab.XSDAttrID || attr == vocab.XSDAttrMinOccurs || attr == vocab.XSDAttrMaxOccurs
+		return modelGroupAttributes
+	case vocab.XSDElemElement:
+		return elementAttributes
+	case vocab.XSDElemAttribute:
+		return attributeAttributes
+	case vocab.XSDElemAttributeGroup:
+		return attributeGroupAttributes
+	case vocab.XSDElemAny:
+		return anyAttributes
+	case vocab.XSDElemAnyAttribute:
+		return anyAttributeAttributes
+	case vocab.XSDElemUnique, vocab.XSDElemKey:
+		return keyAttributes
+	case vocab.XSDElemKeyref:
+		return keyrefAttributes
+	case vocab.XSDElemSelector, vocab.XSDElemField:
+		return xpathAttributes
+	case vocab.XSDElemNotation:
+		return notationAttributes
+	case vocab.XSDFacetPattern, vocab.XSDFacetEnumeration:
+		return facetAttributes
 	}
-	return false
-}
-
-func facetAttributeAllowed(element, attr string) bool {
-	if attr == vocab.XSDAttrID || attr == vocab.XSDAttrValue {
-		return true
+	if isFacetLocal(element) {
+		return fixableFacetAttributes
 	}
-	if attr != vocab.XSDAttrFixed {
-		return false
-	}
-	return element != vocab.XSDFacetPattern && element != vocab.XSDFacetEnumeration
-}
-
-func isElementAttribute(name string) bool {
-	switch name {
-	case vocab.XSDAttrID, vocab.XSDAttrName, vocab.XSDAttrRef, vocab.XSDAttrType, vocab.XSDAttrSubstitutionGroup,
-		vocab.XSDAttrNillable, vocab.XSDAttrDefault, vocab.XSDAttrFixed, vocab.XSDAttrForm,
-		vocab.XSDAttrBlock, vocab.XSDAttrFinal, vocab.XSDAttrAbstract, vocab.XSDAttrMinOccurs, vocab.XSDAttrMaxOccurs:
-		return true
-	default:
-		return false
-	}
-}
-
-func isAttributeAttribute(name string) bool {
-	switch name {
-	case vocab.XSDAttrID, vocab.XSDAttrName, vocab.XSDAttrRef, vocab.XSDAttrType, vocab.XSDAttrUse, vocab.XSDAttrDefault, vocab.XSDAttrFixed, vocab.XSDAttrForm:
-		return true
-	default:
-		return false
-	}
-}
-
-func isAnyParticleAttribute(name string) bool {
-	switch name {
-	case vocab.XSDAttrID, vocab.XSDAttrNamespace, vocab.XSDAttrProcessContents, vocab.XSDAttrMinOccurs, vocab.XSDAttrMaxOccurs:
-		return true
-	default:
-		return false
-	}
-}
-
-func isAnyAttributeAttribute(name string) bool {
-	switch name {
-	case vocab.XSDAttrID, vocab.XSDAttrNamespace, vocab.XSDAttrProcessContents:
-		return true
-	default:
-		return false
-	}
-}
-
-func isIdentityAttribute(name string) bool {
-	switch name {
-	case vocab.XSDAttrID, vocab.XSDAttrName:
-		return true
-	default:
-		return false
-	}
-}
-
-func isKeyrefAttribute(name string) bool {
-	switch name {
-	case vocab.XSDAttrID, vocab.XSDAttrName, vocab.XSDAttrRefer:
-		return true
-	default:
-		return false
-	}
-}
-
-func isIdentityXPathAttribute(name string) bool {
-	switch name {
-	case vocab.XSDAttrID, vocab.XSDAttrXPath:
-		return true
-	default:
-		return false
-	}
-}
-
-func isNotationAttribute(name string) bool {
-	switch name {
-	case vocab.XSDAttrID, vocab.XSDAttrName, vocab.XSDAttrPublic, vocab.XSDAttrSystem:
-		return true
-	default:
-		return false
-	}
+	return nil
 }
