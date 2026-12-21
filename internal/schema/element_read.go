@@ -1,19 +1,13 @@
 package schema
 
-type elementReadFlags uint8
-
-const (
-	elementReadAbstract elementReadFlags = 1 << iota
-	elementReadNillable
-)
-
 type elementReadMeta struct {
 	typ           TypeID
 	identityStart uint32
 	identityCount uint32
 	constraint    int
 	block         DerivationMask
-	flags         elementReadFlags
+	abstract      bool
+	nillable      bool
 }
 
 // elementReadTable is the sole published owner of element declaration facts.
@@ -70,22 +64,12 @@ func (t *elementReadTable) addDeclaration(index int, decl elementDecl) {
 		identityStart: uint32(len(t.identities)),  // #nosec G115 -- each identity constraint has one owner (validateIdentityConstraintOwnership), so identities is no longer than the uint32-indexed identity table.
 		identityCount: uint32(len(decl.Identity)), // #nosec G115 -- as identityStart.
 		constraint:    -1,
-		flags:         elementFlags(decl),
+		abstract:      decl.Abstract,
+		nillable:      decl.Nillable,
 	}
 	t.identities = append(t.identities, decl.Identity...)
 	meta.constraint = t.addValueConstraint(decl)
 	t.meta[index] = meta
-}
-
-func elementFlags(decl elementDecl) elementReadFlags {
-	var flags elementReadFlags
-	if decl.Abstract {
-		flags |= elementReadAbstract
-	}
-	if decl.Nillable {
-		flags |= elementReadNillable
-	}
-	return flags
 }
 
 func (t *elementReadTable) addValueConstraint(decl elementDecl) int {
@@ -106,14 +90,14 @@ func (t *elementReadTable) start(id ElementID) ElementStartInfo {
 	return ElementStartInfo{
 		typ:      meta.typ,
 		Block:    meta.block,
-		Abstract: meta.flags&elementReadAbstract != 0,
-		Nillable: meta.flags&elementReadNillable != 0,
+		Abstract: meta.abstract,
+		Nillable: meta.nillable,
 	}
 }
 
 func (t *elementReadTable) identityConstraints(id ElementID) IdentityConstraintIDs {
 	meta := t.meta[id]
-	return borrowedIdentityConstraintIDs(t.identities[meta.identityStart : meta.identityStart+meta.identityCount])
+	return IdentityConstraintIDs{values: t.identities[meta.identityStart : meta.identityStart+meta.identityCount]}
 }
 
 // valueConstraint returns the value constraint of declaration id, nil when it

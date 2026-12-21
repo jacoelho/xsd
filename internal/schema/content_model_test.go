@@ -383,7 +383,7 @@ func TestContentRestrictionAdmitsIdentityConstraintsOnlyOfTheBaseDeclaration(t *
 		},
 		elements: []QName{name, name},
 		elementRestrictions: []particleRestrictionElement{
-			{Type: simpleRef(fixtureRoot), Identities: borrowedIdentityConstraintIDs([]IdentityConstraintID{0, 1})},
+			{Type: simpleRef(fixtureRoot), Identities: IdentityConstraintIDs{values: []IdentityConstraintID{0, 1}}},
 			{Type: simpleRef(fixtureRoot)},
 		},
 		simpleDerivations: restrictionFixtureTypes(),
@@ -394,7 +394,7 @@ func TestContentRestrictionAdmitsIdentityConstraintsOnlyOfTheBaseDeclaration(t *
 	if err := validateContentRestriction(rt.build(), 0, 2, unlimitedContentModelWork, unlimitedContentModelAnalysis(rt.build())); err != nil {
 		t.Fatalf("ValidateContentRestriction(same declaration) error = %v", err)
 	}
-	rt.elementRestrictions[1].Identities = borrowedIdentityConstraintIDs([]IdentityConstraintID{2})
+	rt.elementRestrictions[1].Identities = IdentityConstraintIDs{values: []IdentityConstraintID{2}}
 	if err := validateContentRestriction(rt.build(), 0, 1, unlimitedContentModelWork, unlimitedContentModelAnalysis(rt.build())); err == nil {
 		t.Fatal("ValidateContentRestriction() accepted an identity constraint of another declaration")
 	}

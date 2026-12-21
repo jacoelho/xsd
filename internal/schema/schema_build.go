@@ -507,7 +507,7 @@ func (rt *schemaBuild) ElementRestriction(id ElementID) (particleRestrictionElem
 	}
 	decl := rt.Elements[id]
 	return particleRestrictionElement{
-		Identities: borrowedIdentityConstraintIDs(decl.Identity),
+		Identities: IdentityConstraintIDs{values: decl.Identity},
 		Type:       decl.Type,
 		Block:      decl.Block,
 		Fixed:      decl.ValueConstraint.fixedConstraint(),
