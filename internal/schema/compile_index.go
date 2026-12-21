@@ -60,7 +60,7 @@ func (c *compiler) indexNamedTopLevelSchemaChild(child *schemaNode, q QName, com
 	case vocab.XSDElemAttribute:
 		return withSchemaCompileLocation(child, c.indexGlobalAttribute(q, component))
 	case vocab.XSDElemGroup:
-		return c.indexModelGroup(child, q, component)
+		return withSchemaCompileLocation(child, addSchemaComponent(&c.rt.Names, c.groupComponents, q, component))
 	case vocab.XSDElemAttributeGroup:
 		return withSchemaCompileLocation(child, addSchemaComponent(&c.rt.Names, c.attributeGroupComponents, q, component))
 	}
@@ -107,13 +107,6 @@ func (c *compiler) complexTypeQNameKnown(q QName) bool {
 	}
 	_, ok := c.complexComponents[q]
 	return ok
-}
-
-func (c *compiler) indexModelGroup(child *schemaNode, q QName, component schemaComponent) error {
-	if _, err := topLevelGroupModel(child); err != nil {
-		return err
-	}
-	return withSchemaCompileLocation(child, addSchemaComponent(&c.rt.Names, c.groupComponents, q, component))
 }
 
 func (c *compiler) indexNotation(ctx *schemaSetDocument, n *schemaNode, name string) error {

@@ -28,7 +28,11 @@ func (c *compiler) compileAttributeByQName(q QName) (result AttributeID, err err
 		return noAttribute, err
 	}
 	defer scope.leave(&err)
-	decl, err := c.compileAttributeDecl(raw.ctx, raw.node, q)
+	source, err := requiredSemanticSource[*schemaAttributeSource](raw.node)
+	if err != nil {
+		return noAttribute, err
+	}
+	decl, err := c.compileAttributeDecl(raw.ctx, raw.node, source, q)
 	if err != nil {
 		return noAttribute, err
 	}
@@ -40,19 +44,15 @@ func (c *compiler) compileAttributeByQName(q QName) (result AttributeID, err err
 	return id, nil
 }
 
-func (c *compiler) compileAttributeDecl(ctx *schemaSetDocument, n *schemaNode, q QName) (attributeDecl, error) {
+func (c *compiler) compileAttributeDecl(ctx *schemaSetDocument, n *schemaNode, source *schemaAttributeSource, q QName) (attributeDecl, error) {
 	if err := c.validateAttributeDeclName(n, q); err != nil {
 		return attributeDecl{}, err
 	}
-	typ, err := c.compileAttributeDeclType(ctx, n)
+	typ, err := c.compileAttributeDeclType(ctx, n, source)
 	if err != nil {
 		return attributeDecl{}, err
 	}
 	if err = c.admitNotationTypeUse(n, typ); err != nil {
-		return attributeDecl{}, err
-	}
-	source, err := requiredSemanticSource[*schemaAttributeSource](n)
-	if err != nil {
 		return attributeDecl{}, err
 	}
 	constraint, err := sourceValueConstraint(n, source.Default, source.Fixed)
@@ -68,11 +68,7 @@ func (c *compiler) compileAttributeDecl(ctx *schemaSetDocument, n *schemaNode, q
 	return attributeDecl{Name: q, Type: typ, ValueConstraint: constraint}, nil
 }
 
-func (c *compiler) compileAttributeDeclType(ctx *schemaSetDocument, n *schemaNode) (SimpleTypeID, error) {
-	source, err := requiredSemanticSource[*schemaAttributeSource](n)
-	if err != nil {
-		return NoSimpleType, err
-	}
+func (c *compiler) compileAttributeDeclType(ctx *schemaSetDocument, n *schemaNode, source *schemaAttributeSource) (SimpleTypeID, error) {
 	if typeLex := source.Type.Lexical; typeLex.Present {
 		q, err := c.referenceQName(ctx, n, source.Type.Name)
 		if err != nil {
@@ -189,7 +185,7 @@ func (b *attributeUseCompilation) addAttribute(child *schemaNode) error {
 		return err
 	}
 	if source.Use == attributeUseProhibited {
-		name, admissionErr := b.compiler.admitAttributeProhibition(b.ctx, child)
+		name, admissionErr := b.compiler.admitAttributeProhibition(b.ctx, child, source)
 		if admissionErr != nil {
 			return admissionErr
 		}
@@ -420,7 +416,7 @@ func (c *compiler) compileAttributeUseBase(ctx *schemaSetDocument, n *schemaNode
 	if source.Ref.Lexical.Present {
 		return c.compileAttributeRefUse(ctx, n, source.Ref.Name)
 	}
-	use, err := c.compileLocalAttributeUse(ctx, n)
+	use, err := c.compileLocalAttributeUse(ctx, n, source)
 	return attributeUseBase{use: use}, err
 }
 
@@ -437,7 +433,7 @@ func (c *compiler) compileAttributeRefUse(ctx *schemaSetDocument, n *schemaNode,
 	return attributeUseBase{use: use, ref: true, refFixed: use.ValueConstraint.fixedConstraint()}, nil
 }
 
-func (c *compiler) compileLocalAttributeUse(ctx *schemaSetDocument, n *schemaNode) (result attributeUse, err error) {
+func (c *compiler) compileLocalAttributeUse(ctx *schemaSetDocument, n *schemaNode, source *schemaAttributeSource) (result attributeUse, err error) {
 	if err = c.spendComponentDependency(n); err != nil {
 		return attributeUse{}, err
 	}
@@ -446,38 +442,29 @@ func (c *compiler) compileLocalAttributeUse(ctx *schemaSetDocument, n *schemaNod
 		return attributeUse{}, err
 	}
 	defer scope.leave(&err)
-	name, err := c.localAttributeUseName(ctx, n)
+	name, err := c.localAttributeUseName(ctx, source)
 	if err != nil {
 		return attributeUse{}, err
 	}
-	decl, err := c.compileAttributeDecl(ctx, n, name)
+	decl, err := c.compileAttributeDecl(ctx, n, source, name)
 	if err != nil {
 		return attributeUse{}, err
 	}
 	return attributeUseFromDecl(decl), nil
 }
 
-func (c *compiler) localAttributeUseName(ctx *schemaSetDocument, n *schemaNode) (QName, error) {
-	source, err := requiredSemanticSource[*schemaAttributeSource](n)
-	if err != nil {
-		return QName{}, err
-	}
-	name := source.Name.Value
+func (c *compiler) localAttributeUseName(ctx *schemaSetDocument, source *schemaAttributeSource) (QName, error) {
 	ns := ""
 	if source.Form.or(ctx.doc.defaults.AttributeQualified) {
 		ns = ctx.effectiveTargetNS
 	}
-	return c.rt.internQName(ns, name)
+	return c.rt.internQName(ns, source.Name.Value)
 }
 
 // A prohibition admits source syntax and independently mapped children, but
 // contributes only a name directive rather than an attribute-use component,
 // even when fixed is present. See I-008 in docs/spec/INTERPRETATIONS.md.
-func (c *compiler) admitAttributeProhibition(ctx *schemaSetDocument, n *schemaNode) (result QName, err error) {
-	source, err := requiredSemanticSource[*schemaAttributeSource](n)
-	if err != nil {
-		return QName{}, err
-	}
+func (c *compiler) admitAttributeProhibition(ctx *schemaSetDocument, n *schemaNode, source *schemaAttributeSource) (result QName, err error) {
 	if err = c.spendComponentDependency(n); err != nil {
 		return QName{}, err
 	}
@@ -489,7 +476,7 @@ func (c *compiler) admitAttributeProhibition(ctx *schemaSetDocument, n *schemaNo
 		return QName{}, err
 	}
 	defer scope.leave(&err)
-	name, err := c.localAttributeUseName(ctx, n)
+	name, err := c.localAttributeUseName(ctx, source)
 	if err != nil {
 		return QName{}, err
 	}

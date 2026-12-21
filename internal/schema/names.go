@@ -206,8 +206,10 @@ func (n *nameTable) NameCount() int {
 	return len(n.namespaces) + len(n.locals)
 }
 
-// Validate reports whether n is internally consistent and holds the required
-// runtime namespaces and names.
+// Validate reports whether n is internally consistent. An index of the size of
+// its slice that maps every entry back to its position is a bijection, so the
+// index is checked from the slice only. n must also hold the required runtime
+// namespaces and names.
 func (n *nameTable) Validate() error {
 	if len(n.namespaces) == 0 || n.namespaces[emptyNamespaceID] != vocab.EmptyNamespaceURI {
 		return newBuildDefect("name table must reserve namespace zero for the empty namespace")
@@ -237,11 +239,6 @@ func (n *nameTable) validateNamespaceIndex() error {
 			return newBuildDefect("name table namespace index does not match namespace slice")
 		}
 	}
-	for uri, id := range n.nsIndex {
-		if !validID(id, len(n.namespaces)) || n.namespaces[id] != uri {
-			return newBuildDefect("name table namespace slice does not match namespace index")
-		}
-	}
 	return nil
 }
 
@@ -250,11 +247,6 @@ func (n *nameTable) validateLocalIndex() error {
 		id, ok := n.localIndex[local]
 		if !ok || id != localNameID(i) {
 			return newBuildDefect("name table local index does not match local slice")
-		}
-	}
-	for local, id := range n.localIndex {
-		if !validID(id, len(n.locals)) || n.locals[id] != local {
-			return newBuildDefect("name table local slice does not match local index")
 		}
 	}
 	return nil

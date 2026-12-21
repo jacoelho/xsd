@@ -218,7 +218,7 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 		paid:    "sorts the interned namespaces once for the substitution table of a compilation and once when the names are published, and each then orders by rank",
 	},
 	"internal/schema: nameTable.validateNamespaceIndex": {
-		reads:   map[string]int{"compares text": 1, "hashes text": 1},
+		reads:   map[string]int{"hashes text": 1},
 		callers: []string{"internal/schema: nameTable.Validate"},
 		paid:    textPublication,
 	},
