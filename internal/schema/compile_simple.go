@@ -151,10 +151,6 @@ func (c *compiler) restrictSimpleType(parent, at *schemaNode, baseID SimpleTypeI
 }
 
 func (c *compiler) compileRestrictionBase(ctx *schemaSetDocument, n *schemaNode) (SimpleTypeID, error) {
-	children := schemaSimpleTypeChildren(n)
-	if len(children) > 1 {
-		return NoSimpleType, xsderrors.InternalInvariant("restriction child validator admitted multiple simpleType children", nil)
-	}
 	derivation, err := requiredSemanticSource[*schemaBaseDerivationSource](n)
 	if err != nil {
 		return NoSimpleType, err
@@ -168,38 +164,27 @@ func (c *compiler) compileRestrictionBase(ctx *schemaSetDocument, n *schemaNode)
 		id, err := c.compileSimpleByQName(q)
 		return id, withSchemaCompileLocation(n, err)
 	}
-	if len(children) == 1 {
-		return c.compileAnonymousSimple(ctx, children[0])
+	if simple := n.firstXS(vocab.XSDElemSimpleType); simple != nil {
+		return c.compileAnonymousSimple(ctx, simple)
 	}
 	return NoSimpleType, withSchemaCompileLocation(n, xsderrors.InternalInvariant("restriction child order admitted no base type", nil))
 }
 
 func (c *compiler) compileList(ctx *schemaSetDocument, n *schemaNode, name QName) (simpleTypeDraft, error) {
 	item := NoSimpleType
-	simpleTypeChildren := schemaSimpleTypeChildren(n)
 	list, err := requiredSemanticSource[*schemaListDerivationSource](n)
 	if err != nil {
 		return simpleTypeDraft{}, err
 	}
-	itemTypeSource := list.ItemType
-	switch {
-	case itemTypeSource.Lexical.Present:
-		id, err := c.compileListItemType(ctx, n, itemTypeSource.Name)
-		if err != nil {
-			return simpleTypeDraft{}, err
-		}
-		item = id
-	case len(simpleTypeChildren) == 1:
-		id, err := c.compileAnonymousSimple(ctx, simpleTypeChildren[0])
-		if err != nil {
-			return simpleTypeDraft{}, err
-		}
-		item = id
-	case len(simpleTypeChildren) > 1:
-		return simpleTypeDraft{}, xsderrors.InternalInvariant("list child validator admitted multiple simpleType children", nil)
+	if list.ItemType.Lexical.Present {
+		item, err = c.compileListItemType(ctx, n, list.ItemType.Name)
+	} else if simple := n.firstXS(vocab.XSDElemSimpleType); simple != nil {
+		item, err = c.compileAnonymousSimple(ctx, simple)
+	} else {
+		err = xsderrors.InternalInvariant("list source validator admitted missing item type", nil)
 	}
-	if item == NoSimpleType {
-		return simpleTypeDraft{}, xsderrors.InternalInvariant("list source validator admitted missing item type", nil)
+	if err != nil {
+		return simpleTypeDraft{}, err
 	}
 	if err := c.admitListItemType(n, item); err != nil {
 		return simpleTypeDraft{}, err
