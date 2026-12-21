@@ -149,9 +149,9 @@ func (c *compiler) typedValueConstraint(typ SimpleTypeID, constraint *valueConst
 // owner in a diagnostic.
 func (o valueConstraintOwner) component() string {
 	if o == valueConstraintOwnerElementDeclaration {
-		return schemaComponentElementLabel
+		return schemaComponentElement.label()
 	}
-	return schemaComponentAttributeLabel
+	return schemaComponentAttribute.label()
 }
 
 // validateValueConstraintIdentity rejects a value constraint that owner

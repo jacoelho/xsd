@@ -200,14 +200,14 @@ var (
 			{Match: matchChildLocal(vocab.XSDElemElement, vocab.XSDElemSequence, vocab.XSDElemChoice, vocab.XSDElemGroup, vocab.XSDElemAny)},
 			{Match: matchChildLocal(vocab.XSDElemAll), ForbiddenMsg: allNestedInModelGroupMessage},
 		},
-		Label: schemaComponentModelGroupLabel,
+		Label: schemaComponentModelGroup.label(),
 	})
 	allModelGroupChildOrder = checkedChildOrder(childOrder{
 		Rules: []childRule{
 			{Match: matchChildLocal(vocab.XSDElemElement)},
 			{Match: matchChildLocal(vocab.XSDElemSequence, vocab.XSDElemChoice, vocab.XSDElemAll, vocab.XSDElemGroup, vocab.XSDElemAny), ForbiddenMsg: "xs:all can contain only element particles"},
 		},
-		Label: schemaComponentModelGroupLabel,
+		Label: schemaComponentModelGroup.label(),
 	})
 )
 

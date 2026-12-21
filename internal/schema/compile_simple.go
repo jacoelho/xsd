@@ -51,7 +51,7 @@ func (c *compiler) rejectSimpleTypeCycle(q QName) error {
 	if !c.compilingSimple[q] {
 		return nil
 	}
-	return schemaComponentCycleError(c.simpleComponents[q], schemaComponentSimpleTypeLabel+" "+c.rt.Names.Format(q))
+	return schemaComponentCycleError(c.simpleComponents[q], schemaComponentSimpleType.label()+" "+c.rt.Names.Format(q))
 }
 
 // completeDeclaredSimpleType completes st, the simple type n declares, with the

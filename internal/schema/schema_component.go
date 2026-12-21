@@ -4,61 +4,29 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-// schemaComponentKind identifies named schema components for compile-time
-// reference diagnostics.
-type schemaComponentKind uint8
+// schemaComponentKind is the diagnostic label of a kind of named schema
+// component.
+type schemaComponentKind string
 
 const (
-	schemaComponentSimpleTypeLabel     = "simple type"
-	schemaComponentComplexTypeLabel    = "complex type"
-	schemaComponentAttributeLabel      = "attribute"
-	schemaComponentElementLabel        = "element"
-	schemaComponentAttributeGroupLabel = "attribute group"
-	schemaComponentModelGroupLabel     = "model group"
-	schemaComponentTypeLabel           = "type"
-	schemaComponentLabel               = "schema component"
-	elementDeclarationLabel            = "element declaration"
-	attributeDeclarationLabel          = "attribute declaration"
-	attributeUseLabel                  = "attribute use"
+	schemaComponentSimpleType     schemaComponentKind = "simple type"
+	schemaComponentComplexType    schemaComponentKind = "complex type"
+	schemaComponentAttribute      schemaComponentKind = "attribute"
+	schemaComponentElement        schemaComponentKind = "element"
+	schemaComponentAttributeGroup schemaComponentKind = "attribute group"
+	schemaComponentModelGroup     schemaComponentKind = "model group"
+	// schemaComponentType labels a type reference that may resolve to a
+	// simple or a complex type.
+	schemaComponentType schemaComponentKind = "type"
 )
 
 const (
-	// schemaComponentSimpleType identifies global simple type declarations.
-	schemaComponentSimpleType schemaComponentKind = iota
-	// schemaComponentComplexType identifies global complex type declarations.
-	schemaComponentComplexType
-	// schemaComponentAttribute identifies global attribute declarations.
-	schemaComponentAttribute
-	// schemaComponentElement identifies global element declarations.
-	schemaComponentElement
-	// schemaComponentAttributeGroup identifies global attribute group declarations.
-	schemaComponentAttributeGroup
-	// schemaComponentModelGroup identifies global model group declarations.
-	schemaComponentModelGroup
-	// schemaComponentType identifies global type references that may resolve to simple or complex types.
-	schemaComponentType
+	elementDeclarationLabel   = "element declaration"
+	attributeDeclarationLabel = "attribute declaration"
+	attributeUseLabel         = "attribute use"
 )
 
-func (k schemaComponentKind) missingLabel() string {
-	switch k {
-	case schemaComponentSimpleType:
-		return schemaComponentSimpleTypeLabel
-	case schemaComponentComplexType:
-		return schemaComponentComplexTypeLabel
-	case schemaComponentAttribute:
-		return schemaComponentAttributeLabel
-	case schemaComponentElement:
-		return schemaComponentElementLabel
-	case schemaComponentAttributeGroup:
-		return schemaComponentAttributeGroupLabel
-	case schemaComponentModelGroup:
-		return schemaComponentModelGroupLabel
-	case schemaComponentType:
-		return schemaComponentTypeLabel
-	default:
-		return schemaComponentLabel
-	}
-}
+func (k schemaComponentKind) label() string { return string(k) }
 
 // addSchemaComponent inserts one named schema component and rejects duplicates.
 func addSchemaComponent[T any](names *nameTable, components map[QName]T, name QName, component T) error {
@@ -82,12 +50,12 @@ func schemaComponentCycleError(definition schemaComponent, component string) err
 // schema component, located at definition, the group the cycle re-entered
 // (mg-props-correct.2, ag-props-correct.3).
 func schemaComponentRecursionError(definition schemaComponent, kind schemaComponentKind, label string) error {
-	return withSchemaCompileLocation(definition.node, xsderrors.New(xsderrors.CodeSchemaReference, "recursive "+kind.missingLabel()+" "+label, nil))
+	return withSchemaCompileLocation(definition.node, xsderrors.New(xsderrors.CodeSchemaReference, "recursive "+kind.label()+" "+label, nil))
 }
 
 // schemaComponentMissingError reports an unknown named schema component.
 func schemaComponentMissingError(kind schemaComponentKind, label string) error {
-	return xsderrors.New(xsderrors.CodeSchemaReference, "unknown "+kind.missingLabel()+" "+label, nil)
+	return xsderrors.New(xsderrors.CodeSchemaReference, "unknown "+kind.label()+" "+label, nil)
 }
 
 // schemaTypeNameConflictError reports a name already present in the shared
