@@ -96,13 +96,16 @@ func compileWithLimits(source string, options compileLimits) (*Pattern, error) {
 		retainedRanges: p.retainedRanges,
 		analysisSteps:  steps,
 	}
-	if bitset := buildBitsetNFA(nfa.states, nfa.closures, nfa.startTargets); bitset.enabled {
-		pattern.mode = modeBitset
-		pattern.closureBits = bitset.closureBits
-		pattern.startBits = bitset.startBits
-		pattern.acceptBits = bitset.acceptBits
-	}
+	pattern.selectBitset()
 	return pattern, nil
+}
+
+func (p *Pattern) selectBitset() {
+	if p.counted != nil || len(p.states) > compactStateLimit {
+		return
+	}
+	p.mode = modeBitset
+	p.closureBits, p.startBits, p.acceptBits = bitsetClosures(p.states, p.start)
 }
 
 // compileLimits are the fixed structural bounds of one compiled pattern. They

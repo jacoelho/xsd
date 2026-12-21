@@ -1,6 +1,9 @@
 package xsdregex
 
-import "math"
+import (
+	"math"
+	"math/bits"
+)
 
 type instructionKind uint8
 
@@ -28,11 +31,9 @@ type instruction struct {
 const compactStateLimit = 64
 
 type compiledNFA struct {
-	counted      *countedRepeats
-	states       []instruction
-	closures     [][]int
-	startTargets []int
-	start        int
+	counted *countedRepeats
+	states  []instruction
+	start   int
 }
 
 // countedRepeats holds the tables of a machine with counters. A thread is a
@@ -98,17 +99,8 @@ func compileNFA(root *node, plan repeatPlan, options compileLimits) (compiledNFA
 	if len(c.counters) != 0 {
 		slots, tracked := layoutSlots(len(c.states), c.counters, c.regions)
 		nfa.counted = &countedRepeats{counters: exactly(c.counters), slots: slots, trackedSlots: tracked}
-		return nfa, nil
 	}
-	// Precomputed closures are only useful to the bitset runner, and the
-	// Pattern retains tables derived from them rather than the closures.
-	// Larger machines use the bounded on-demand walk and avoid carrying a
-	// potentially quadratic derived graph through compilation. The bitset
-	// runner holds no counts, so a machine with counters always takes the walk.
-	if len(c.states) <= compactStateLimit {
-		nfa.closures, nfa.startTargets, err = precomputeClosures(c.states, start)
-	}
-	return nfa, err
+	return nfa, nil
 }
 
 type nfaCompiler struct {
@@ -453,118 +445,39 @@ func layoutSlots(stateCount int, counters []counter, regions []counterRegion) ([
 	return slots, total
 }
 
-// precomputeClosures removes repeated epsilon-graph walks from the hot match
-// loop for the small machines used by the bitset runner. Larger machines use
-// the bounded on-demand walk instead of retaining a derived graph.
-func precomputeClosures(states []instruction, start int) ([][]int, []int, error) {
-	seen := make([]uint32, len(states))
-	var mark uint32
-	startTargets, ok := epsilonTargets(states, start, seen, &mark)
-	if !ok {
-		return nil, nil, errCounterHeadInWalk
-	}
-	closures := make([][]int, len(states))
-	for pc, instruction := range states {
-		if instruction.kind != instructionSet {
-			continue
-		}
-		if closures[pc], ok = epsilonTargets(states, instruction.out, seen, &mark); !ok {
-			return nil, nil, errCounterHeadInWalk
+// bitsetClosures returns, for a machine without counters of at most
+// compactStateLimit states, the set and accept states reached through empty
+// transitions from start and from the target of each set state, and the
+// accept states, as bits.
+func bitsetClosures(states []instruction, start int) (closures []uint64, startBits, acceptBits uint64) {
+	closures = make([]uint64, len(states))
+	for pc, state := range states {
+		switch state.kind { //nolint:exhaustive // The other kinds are walked, never held by the runner.
+		case instructionSet:
+			closures[pc] = closureBits(states, state.out)
+		case instructionAccept:
+			acceptBits |= 1 << pc
 		}
 	}
-	return closures, startTargets, nil
+	return closures, closureBits(states, start), acceptBits
 }
 
-func epsilonTargets(states []instruction, start int, seen []uint32, mark *uint32) ([]int, bool) {
-	beginEpsilonMark(seen, mark)
-	stack := []int{start}
-	targets := make([]int, 0, 4)
-	for len(stack) != 0 {
-		pc, rest := popEpsilonState(stack)
-		stack = rest
-		if seen[pc] == *mark {
-			continue
+func closureBits(states []instruction, start int) uint64 {
+	var targets, visited uint64
+	pending := uint64(1) << start
+	for pending != 0 {
+		pc := bits.TrailingZeros64(pending)
+		bit := uint64(1) << pc
+		visited |= bit
+		switch state := states[pc]; state.kind { //nolint:exhaustive // The machine has no counter head.
+		case instructionSplit:
+			pending |= 1<<state.out | 1<<state.out1
+		case instructionJump:
+			pending |= 1 << state.out
+		case instructionSet, instructionAccept:
+			targets |= bit
 		}
-		seen[pc] = *mark
-		if !walkEpsilonState(states[pc], pc, &stack, &targets) {
-			return nil, false
-		}
+		pending &^= visited
 	}
-	return targets, true
-}
-
-func beginEpsilonMark(seen []uint32, mark *uint32) {
-	(*mark)++
-	if *mark != 0 {
-		return
-	}
-	clear(seen)
-	*mark = 1
-}
-
-func popEpsilonState(stack []int) (int, []int) {
-	last := len(stack) - 1
-	return stack[last], stack[:last]
-}
-
-// walkEpsilonState pushes the targets of a split or jump and records a set or
-// accept state. It reports false for a counter head, which only a machine
-// compiled with counters holds and no walk takes.
-func walkEpsilonState[T int | uint32](state instruction, pc int, stack *[]int, targets *[]T) bool {
-	switch state.kind {
-	case instructionSplit:
-		*stack = append(*stack, state.out, state.out1)
-	case instructionJump:
-		*stack = append(*stack, state.out)
-	case instructionSet, instructionAccept:
-		*targets = append(*targets, T(pc))
-	case instructionCountHead:
-		return false
-	}
-	return true
-}
-
-// errCounterHeadInWalk reports a counter head in a machine an epsilon walk
-// takes: compileDFA compiles without counters, and compileNFA precomputes
-// closures only for a machine that has none.
-var errCounterHeadInWalk = &patternError{kind: errorInternal, offset: -1, what: "epsilon walk reached a counter head"}
-
-type bitsetNFA struct {
-	closureBits []uint64
-	startBits   uint64
-	acceptBits  uint64
-	enabled     bool
-}
-
-// buildBitsetNFA returns the tables of the bitset runner for a machine whose
-// closures compileNFA precomputed, and none for any other machine.
-func buildBitsetNFA(states []instruction, closures [][]int, startTargets []int) bitsetNFA {
-	if closures == nil {
-		return bitsetNFA{}
-	}
-	closureBits := make([]uint64, len(states))
-	for pc, targets := range closures {
-		closureBits[pc] = targetBits(targets)
-	}
-	return bitsetNFA{enabled: true, closureBits: closureBits, startBits: targetBits(startTargets), acceptBits: buildAcceptBits(states)}
-}
-
-// targetBits returns the bits of targets, states of a machine of at most
-// compactStateLimit states.
-func targetBits(targets []int) uint64 {
-	var set uint64
-	for _, target := range targets {
-		set |= uint64(1) << uint(target)
-	}
-	return set
-}
-
-func buildAcceptBits(states []instruction) uint64 {
-	var acceptBits uint64
-	for pc, instruction := range states {
-		if instruction.kind == instructionAccept {
-			acceptBits |= uint64(1) << uint(pc)
-		}
-	}
-	return acceptBits
+	return targets
 }

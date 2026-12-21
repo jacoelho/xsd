@@ -180,13 +180,24 @@ func (b *dfaBuilder) closure(dst []uint32, pc int) ([]uint32, bool) {
 			continue
 		}
 		b.seen[current] = b.mark
-		if !walkEpsilonState(b.states[current], current, &b.stack, &dst) {
+		switch state := b.states[current]; state.kind {
+		case instructionSplit:
+			b.stack = append(b.stack, state.out, state.out1)
+		case instructionJump:
+			b.stack = append(b.stack, state.out)
+		case instructionSet, instructionAccept:
+			dst = append(dst, uint32(current)) //nolint:gosec // States are bounded by the DFA state limit.
+		case instructionCountHead:
 			b.defect = errCounterHeadInWalk
 			return nil, false
 		}
 	}
 	return dst, true
 }
+
+// errCounterHeadInWalk reports a counter head in the machine compileDFA
+// determinises, which it compiles without counters.
+var errCounterHeadInWalk = &patternError{kind: errorInternal, offset: -1, what: "epsilon walk reached a counter head"}
 
 // FNV-1a parameters (http://www.isthe.com/chongo/tech/comp/fnv/).
 const (
