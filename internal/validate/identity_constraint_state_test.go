@@ -198,10 +198,6 @@ func TestIdentityStateResetClearsAndDropsOversizedState(t *testing.T) {
 	state := identityState{
 		ids:    map[string]retainedPath{"a": explicitRetainedPath("/id")},
 		idrefs: identityReferences[identityRef]{tail: []identityRef{{value: "a"}}},
-		fieldStaging: identityFieldStaging{
-			ids:    map[string]struct{}{"a": {}},
-			values: append(make([]string, 0, 2), "a"),
-		},
 		scopes: append(make([]identityScope, 0, 2),
 			identityScope{
 				tables: map[schema.IdentityConstraintID]map[string]identityTableEntry{
@@ -228,19 +224,15 @@ func TestIdentityStateResetClearsAndDropsOversizedState(t *testing.T) {
 	}
 	if len(state.ids) != 0 ||
 		state.idrefs.count() != 0 ||
-		len(state.fieldStaging.ids) != 0 ||
-		len(state.fieldStaging.values) != 0 ||
 		len(state.scopes) != 0 ||
 		len(state.selections) != 0 ||
 		len(state.fieldValues) != 0 ||
 		len(state.matches) != 0 ||
 		state.entries != 0 {
 		t.Fatalf(
-			"Reset() retained state: ids=%d idrefs=%d staged_ids=%d staged_values=%d scopes=%d selections=%d fields=%d matches=%d entries=%d",
+			"Reset() retained state: ids=%d idrefs=%d scopes=%d selections=%d fields=%d matches=%d entries=%d",
 			len(state.ids),
 			state.idrefs.count(),
-			len(state.fieldStaging.ids),
-			len(state.fieldStaging.values),
 			len(state.scopes),
 			len(state.selections),
 			len(state.fieldValues),
@@ -254,23 +246,14 @@ func TestIdentityStateResetClearsAndDropsOversizedState(t *testing.T) {
 	if got := state.fieldValues[:cap(state.fieldValues)][0]; got.state != identityFieldAbsent || got.value != "" {
 		t.Fatalf("Reset() retained field value: %+v", got)
 	}
-	if got := state.fieldStaging.values[:cap(state.fieldStaging.values)][0]; got != "" {
-		t.Fatalf("Reset() retained staged identity value %q", got)
-	}
 
 	const oversized = maxRetainedSliceCap + 1
 	state.ids = make(map[string]retainedPath, maxRetainedMapLen+1)
-	stagedIDs := make(map[string]struct{}, maxRetainedMapLen+1)
 	for i := range maxRetainedMapLen + 1 {
 		id := strconv.Itoa(i)
 		state.ids[id] = explicitRetainedPath("/a")
-		stagedIDs[id] = struct{}{}
 	}
 	state.idrefs.tail = append(make([]identityRef, 0, oversized), identityRef{value: "a"})
-	state.fieldStaging = identityFieldStaging{
-		ids:    stagedIDs,
-		values: append(make([]string, 0, oversized), "a"),
-	}
 	state.scopes = append(make([]identityScope, 0, oversized), identityScope{})
 	state.selections = append(make([]identitySelection, 0, oversized), identitySelection{})
 	state.fieldValues = append(make([]identityFieldValue, 0, oversized), identityFieldValue{})
@@ -280,19 +263,15 @@ func TestIdentityStateResetClearsAndDropsOversizedState(t *testing.T) {
 	state = state.recycled()
 	if state.ids != nil ||
 		state.idrefs.tail != nil || state.idrefs.full != nil ||
-		state.fieldStaging.ids != nil ||
-		state.fieldStaging.values != nil ||
 		state.scopes != nil ||
 		state.selections != nil ||
 		state.fieldValues != nil ||
 		state.matches != nil ||
 		state.entries != 0 {
 		t.Fatalf(
-			"Reset() retained oversized state: ids=%v idrefs=%v staged_ids=%v staged_values=%v scopes=%v selections=%v fields=%v matches=%v entries=%d",
+			"Reset() retained oversized state: ids=%v idrefs=%v scopes=%v selections=%v fields=%v matches=%v entries=%d",
 			state.ids,
 			state.idrefs,
-			state.fieldStaging.ids,
-			state.fieldStaging.values,
 			state.scopes,
 			state.selections,
 			state.fieldValues,

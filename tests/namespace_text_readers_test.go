@@ -302,7 +302,7 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 	},
 	"internal/validate: session.attributeValueError": {
 		reads:   map[string]int{"calls internal/validate: invalidAttributeMessage": 1, "calls internal/validate: invalidWildcardAttributeMessage": 1},
-		callers: []string{"internal/validate: session.assessAttributeValue"},
+		callers: []string{"internal/validate: session.assessAttributeValue", "internal/validate: session.rejectWildcardIDAttribute"},
 		paid:    textDiagnostic,
 	},
 	"internal/validate: session.captureXSIAttributeIdentity": {

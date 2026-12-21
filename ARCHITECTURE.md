@@ -1126,8 +1126,13 @@ Cross-module contracts:
   full lifetime. An inherited key can become ambiguous when another
   descendant closes, so its presence cannot settle a reference early.
   A closed scope returns every row no keyref of an open scope can still read
-  (`identityState.closeScope`), and a list that fails releases the entries it
-  staged. `identityState.reserveEntry` is the one admission against the limit.
+  (`identityState.closeScope`). `identityState.reserveEntry` is the one
+  admission against the limit. A value rejected for a duplicate ID or as a
+  second ID attribute keeps its other IDs and IDREFs and their entries, so a
+  reference to one of them is not reported as dangling, and an invalid document
+  can reach this limit or `MaxIdentityTupleBytes` through values it was already
+  rejected for. The limit failure ends the document and replaces the
+  diagnostics collected before it.
   No option charges the work of field evaluation, which is the selected
   elements times the fields of their constraints: `startSelection` reserves
   a slot for every field of the constraint, and each field takes its value
@@ -3533,6 +3538,8 @@ condition on a job or step and no path filter on a trigger.
 - Per-value heap staging and post-hoc limit checks for ID/IDREF batches were
   rejected: they created garbage per value and could exceed the identity budget
   before failing.
+- Recording none of the IDs of a value that is rejected was rejected: every
+  reference to one of them was then reported as dangling too.
 - A separate `MaxIdentityFieldSlots` option was rejected as an extra public
   tuning dimension. `MaxIdentityEntries` owns identity cardinality through
   three independent ceilings.

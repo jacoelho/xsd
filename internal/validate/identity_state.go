@@ -22,47 +22,15 @@ type identityLimits struct {
 // identityState stores the evaluator's document-wide ID/IDREF and
 // key/unique/keyref data.
 type identityState struct {
-	ids          map[string]retainedPath
-	idleRefs     []identityTupleRef
-	idleTable    map[string]identityTableEntry
-	fieldStaging identityFieldStaging
-	scopes       []identityScope
-	selections   []identitySelection // Ordered by nondecreasing selection depth.
-	fieldValues  []identityFieldValue
-	matches      []identityFieldMatch
-	idrefs       identityReferences[identityRef]
-	entries      int
-}
-
-// identityFieldStaging owns the temporary ID/IDREF batch until validation
-// succeeds. Values are cleared after every batch so source strings cannot be
-// retained across validation calls.
-type identityFieldStaging struct {
-	ids    map[string]struct{}
-	values []string
-}
-
-func (s *identityFieldStaging) reset() {
-	if len(s.ids) > maxRetainedMapLen {
-		s.ids = nil
-	} else {
-		clear(s.ids)
-	}
-	s.values = resetRetained(s.values, maxRetainedSliceCap)
-}
-
-// Index the previous ID only when another follows it. A single ID needs
-// no batch duplicate check.
-func (s *identityFieldStaging) duplicateID(id string) bool {
-	if len(s.values) == 0 {
-		return false
-	}
-	if s.ids == nil {
-		s.ids = make(map[string]struct{})
-	}
-	s.ids[s.values[len(s.values)-1]] = struct{}{}
-	_, duplicate := s.ids[id]
-	return duplicate
+	ids         map[string]retainedPath
+	idleRefs    []identityTupleRef
+	idleTable   map[string]identityTableEntry
+	scopes      []identityScope
+	selections  []identitySelection // Ordered by nondecreasing selection depth.
+	fieldValues []identityFieldValue
+	matches     []identityFieldMatch
+	idrefs      identityReferences[identityRef]
+	entries     int
 }
 
 type identityRef struct {
@@ -191,7 +159,6 @@ func (s *identityState) recycled() identityState {
 			}
 		}
 	}
-	s.fieldStaging.reset()
 	ids := s.ids
 	if len(ids) > maxRetainedMapLen {
 		ids = nil
@@ -199,15 +166,14 @@ func (s *identityState) recycled() identityState {
 		clear(ids)
 	}
 	return identityState{
-		ids:          ids,
-		idrefs:       identityReferences[identityRef]{tail: resetRetained(s.idrefs.tail, maxRetainedSliceCap)},
-		idleRefs:     s.idleRefs,
-		idleTable:    s.idleTable,
-		fieldStaging: s.fieldStaging,
-		scopes:       resetRetained(s.scopes, maxRetainedSliceCap),
-		selections:   resetRetained(s.selections, maxRetainedSliceCap),
-		fieldValues:  resetRetained(s.fieldValues, maxRetainedSliceCap),
-		matches:      resetRetained(s.matches, maxRetainedSliceCap),
+		ids:         ids,
+		idrefs:      identityReferences[identityRef]{tail: resetRetained(s.idrefs.tail, maxRetainedSliceCap)},
+		idleRefs:    s.idleRefs,
+		idleTable:   s.idleTable,
+		scopes:      resetRetained(s.scopes, maxRetainedSliceCap),
+		selections:  resetRetained(s.selections, maxRetainedSliceCap),
+		fieldValues: resetRetained(s.fieldValues, maxRetainedSliceCap),
+		matches:     resetRetained(s.matches, maxRetainedSliceCap),
 	}
 }
 
@@ -218,11 +184,6 @@ func (s *identityState) reserveEntry(ctx startContext, limits identityLimits) er
 	}
 	s.entries++
 	return nil
-}
-
-// releaseEntries returns count reserved entries that are not stored.
-func (s *identityState) releaseEntries(count int) {
-	s.entries -= count
 }
 
 // checkIDRefs reports unresolved IDREFs through report.

@@ -780,7 +780,9 @@ while .NET and libxml2 accept it under the literal reading.
 clauses 1 and 2 require every IDREF value assessed under an IDREF-carrying type
 to name an ID in the document, and an ID value to occur once, whether it comes
 from an attribute, element simple content, a type selected by `xsi:type` or a
-lax wildcard's declaration. An element's default or fixed value counts: under
+lax wildcard's declaration. An attribute that is itself valid binds its ID also
+when its element must not have it (cvc-complex-type 5.1 and 5.2): an IDREF may
+name it, and another item with that ID is a duplicate. An element's default or fixed value counts: under
 [cvc-elt](https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-elt)
 clause 5.1.2 the element is validated with that value as its content. An
 attribute's default or fixed value counts too. The text alone is doubtful: the

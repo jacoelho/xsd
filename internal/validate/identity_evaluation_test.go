@@ -160,8 +160,8 @@ func TestIdentityEvaluationRejectsSecondIDAttributeOnElement(t *testing.T) {
 	if evaluation.targetActive {
 		t.Fatal("assessValue(second) retained the rejected target")
 	}
-	if _, ok := evaluation.ids["second"]; ok {
-		t.Fatal("assessValue(second) stored the rejected ID")
+	if _, ok := evaluation.ids["second"]; !ok {
+		t.Fatal("assessValue(second) dropped the ID of the rejected attribute")
 	}
 }
 
@@ -186,9 +186,6 @@ func TestIdentityEvaluationRejectsSecondIDAfterFirstIDRecordFails(t *testing.T) 
 	err = evaluation.assessValue(ctx, target, identityValueForTest(t, "ID", "x", value.NeedIdentity), nil)
 	expectXSDCode(t, err, xsderrors.CodeValidationType)
 	expectXSDMessage(t, err, "an element must not have more than one attribute of type xs:ID")
-	if _, ok := evaluation.ids["x"]; ok {
-		t.Fatal("assessValue(second) stored the rejected ID")
-	}
 }
 
 func TestIdentityEvaluationFieldValueWithoutIdentityIsAnInternalInvariant(t *testing.T) {
@@ -222,7 +219,7 @@ func TestIdentityEvaluationFieldValueWithoutIdentityIsAnInternalInvariant(t *tes
 	}
 }
 
-func TestIdentityEvaluationRecordsIDBatchAtomically(t *testing.T) {
+func TestIdentityEvaluationReportsTheEntryLimitWithinOneValue(t *testing.T) {
 	t.Parallel()
 
 	fixture := startedIdentityEvaluationForTest(t)
@@ -234,12 +231,6 @@ func TestIdentityEvaluationRecordsIDBatchAtomically(t *testing.T) {
 	}
 	err = evaluation.assessValue(identityTestContext("/root", 0, 0), target, identityValueForTest(t, "IDREFS", "one two", value.NeedIdentity), nil)
 	expectXSDCode(t, err, xsderrors.CodeValidationLimit)
-	if len(evaluation.ids) != 0 || evaluation.entries != 0 {
-		t.Fatalf("failed ID batch changed identity state: ids=%v entries=%d", evaluation.ids, evaluation.entries)
-	}
-	if len(evaluation.fieldStaging.ids) != 0 || len(evaluation.fieldStaging.values) != 0 {
-		t.Fatalf("failed ID batch retained staging: %+v", evaluation.fieldStaging)
-	}
 }
 
 func TestIdentityEvaluationFinishesOnlySelectionsAtCurrentDepth(t *testing.T) {

@@ -335,8 +335,7 @@ func (s *session) rejectUnassessedAttribute(rn schema.RuntimeName, reason error)
 // validateKnownWildcardAttribute assesses a wildcard-admitted attribute that
 // has a global declaration. An unavailable declared type fails first. An
 // ID-typed declaration conflicts with an ID attribute use of the set even when
-// that use is absent from the instance, and the conflict is reported before
-// any value is recorded.
+// that use is absent from the instance.
 func (s *session) validateKnownWildcardAttribute(
 	ctx startContext, set *schema.AttributeUseSetRead,
 	decl schema.AttributeDeclRead,
@@ -354,14 +353,33 @@ func (s *session) validateKnownWildcardAttribute(
 	if !ok {
 		return s.rejectAttributeIdentityValue(identityTarget, xsderrors.InternalInvariant("attribute input metadata is invalid", nil))
 	}
-	if set.HasIDUse() && input.CarriesID {
-		return s.rejectAttributeIdentityValue(identityTarget, attributeValidation(ctx, msgWildcardIDDeclaredUse))
-	}
-	var fixed *schema.ValueConstraintRead
+	plan := attributeValuePlan{typeID: decl.TypeID(), target: identityTarget, input: input, wildcard: true}
 	if constraint, ok := decl.FixedValue(); ok {
-		fixed = &constraint
+		plan.fixed = &constraint
 	}
-	return s.assessAttributeValue(ctx, &attributeValuePlan{typeID: decl.TypeID(), target: identityTarget, input: input, fixed: fixed, wildcard: true}, attr, rn)
+	if set.HasIDUse() && input.CarriesID {
+		return s.rejectWildcardIDAttribute(ctx, &plan, attr, rn)
+	}
+	return s.assessAttributeValue(ctx, &plan, attr, rn)
+}
+
+// rejectWildcardIDAttribute reports an ID attribute that conflicts with an ID
+// attribute use of its element (cvc-complex-type 5.2). The conflict is the one
+// diagnostic of the attribute, whether or not its value is valid.
+func (s *session) rejectWildcardIDAttribute(ctx startContext, plan *attributeValuePlan, attr *xmlstream.Attr, rn schema.RuntimeName) error {
+	conflict := attributeValidation(ctx, msgWildcardIDDeclaredUse)
+	lexical, err := s.attributeValue(attr)
+	if err != nil {
+		return s.rejectAttributeIdentityValue(plan.target, err)
+	}
+	v, err := s.validateOwnedSimpleValue(plan.typeID, lexical, plan.input, 0)
+	if err == nil {
+		return s.doc.identity.rejectIDAttribute(ctx, plan.target, v, conflict)
+	}
+	if invalid := s.attributeValueError(ctx, plan, rn, err); !xsderrors.IsConclusiveValidation(invalid) {
+		return invalid
+	}
+	return conflict
 }
 
 func (s *session) validateAttributeTypeAvailable(ctx startContext, id schema.SimpleTypeID, rn schema.RuntimeName) error {

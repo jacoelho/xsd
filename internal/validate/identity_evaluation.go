@@ -242,24 +242,39 @@ func (e *identityEvaluation) assessValue(ctx startContext, target identityValueT
 }
 
 func (e *identityEvaluation) recordDocumentIdentityValue(ctx startContext, target identityValueTarget, v value.Value) error {
-	ids, idrefs := v.IDs(), v.IDRefs()
 	// cvc-complex-type 5.1 counts attributes by their ID-carrying type, not
 	// by the member a union value selected (I-016).
 	if target.kind == identityAttributeValue && v.IDTyped() {
 		if e.seenIDAttribute {
-			err := validation(ctx, xsderrors.CodeValidationType, msgMultipleIDAttributes)
-			return e.rejectAfterRecordFailure(target, err)
+			return e.rejectIDAttribute(ctx, target, v, validation(ctx, xsderrors.CodeValidationType, msgMultipleIDAttributes))
 		}
 		e.seenIDAttribute = true
 	}
-	if err := e.recordIdentityFields(ctx, target.depth, ids, idrefs); err != nil {
-		return e.rejectAfterRecordFailure(target, err)
+	if err := e.recordIdentityFields(ctx, target.depth, v.IDs(), v.IDRefs()); err != nil {
+		if rejectErr := e.rejectValue(target); rejectErr != nil {
+			return rejectErr
+		}
+		return err
 	}
 	return nil
 }
 
+// rejectIDAttribute rejects target, an ID attribute its element must not have,
+// and returns reason, the one diagnostic of the attribute. The IDs of its
+// value v are recorded, so a reference to one of them is not dangling.
+func (e *identityEvaluation) rejectIDAttribute(ctx startContext, target identityValueTarget, v value.Value, reason error) error {
+	if err := e.rejectValue(target); err != nil {
+		return err
+	}
+	err := e.recordIdentityFields(ctx, target.depth, v.IDs(), v.IDRefs())
+	if err != nil && !xsderrors.IsConclusiveValidation(err) {
+		return err
+	}
+	return reason
+}
+
 // rejectValue invalidates the fields target matched after its value failed
-// assessment.
+// assessment or could not be recorded.
 func (e *identityEvaluation) rejectValue(target identityValueTarget) error {
 	if err := e.validateTarget(target); err != nil {
 		return err
@@ -311,109 +326,65 @@ func (e *identityEvaluation) validateTarget(target identityValueTarget) error {
 	return nil
 }
 
-func (e *identityEvaluation) rejectAfterRecordFailure(target identityValueTarget, recordErr error) error {
-	if !target.matched {
-		return recordErr
-	}
-	invalidateErr := e.invalidateFields(e.matches)
-	e.releaseTarget()
-	if invalidateErr != nil {
-		return invalidateErr
-	}
-	return recordErr
-}
-
 func (e *identityEvaluation) releaseTarget() {
 	e.matches = e.matches[:0]
 	e.targetActive = false
 }
 
 // recordIdentityFields records the IDs and IDREFs of a value of the element at
-// depth.
+// depth. A duplicate ID is reported once all of them are recorded; a limit
+// failure ends the document, so it takes precedence.
 func (e *identityEvaluation) recordIdentityFields(ctx startContext, depth int, ids, idrefs string) error {
-	if ids == "" && idrefs == "" {
-		return nil
-	}
-	staging := &e.fieldStaging
-	defer staging.reset()
-
-	pendingIDCount, err := e.stageIdentityIDs(ctx, ids)
-	if err == nil {
-		err = e.stageIdentityRefs(ctx, idrefs)
-	}
+	duplicate, err := e.recordIDs(ctx, depth, ids)
 	if err != nil {
-		e.releaseEntries(len(staging.values))
 		return err
 	}
-	pendingIDs := staging.values[:pendingIDCount]
-	pendingRefs := staging.values[pendingIDCount:]
-	e.commitIdentityFields(ctx, depth, pendingIDs, pendingRefs)
-	return nil
-}
-
-func (e *identityEvaluation) stageIdentityIDs(ctx startContext, ids string) (int, error) {
-	for canonical := range lex.XMLFieldsSeq(ids) {
-		if prev, exists := e.ids[canonical]; exists {
-			return 0, validation(ctx, xsderrors.CodeValidationType, duplicateIDMessage(canonical, ctx.document.retainedPathString(prev)))
-		}
-		if e.fieldStaging.duplicateID(canonical) {
-			return 0, validation(ctx, xsderrors.CodeValidationType, duplicateIDMessage(canonical, ctx.document.pathString()))
-		}
-		if err := e.stageIdentityField(ctx, canonical); err != nil {
-			return 0, err
-		}
+	if err := e.recordIDRefs(ctx, depth, idrefs); err != nil {
+		return err
 	}
-	return len(e.fieldStaging.values), nil
+	return duplicate
 }
 
-func (e *identityEvaluation) stageIdentityRefs(ctx startContext, idrefs string) error {
-	for canonical := range lex.XMLFieldsSeq(idrefs) {
-		if err := e.stageIdentityField(ctx, canonical); err != nil {
+// recordIDs records every ID the document does not hold yet and returns the
+// diagnostic of the first one it does.
+func (e *identityEvaluation) recordIDs(ctx startContext, depth int, ids string) (duplicate, err error) {
+	for id := range lex.XMLFieldsSeq(ids) {
+		if prev, exists := e.ids[id]; exists {
+			if duplicate == nil {
+				duplicate = validation(ctx, xsderrors.CodeValidationType, duplicateIDMessage(id, ctx.document.retainedPathString(prev)))
+			}
+			continue
+		}
+		if err := e.reserveIdentityText(ctx, id); err != nil {
+			return nil, err
+		}
+		if e.ids == nil {
+			e.ids = make(map[string]retainedPath)
+		}
+		e.ids[id] = ctx.document.retainPathAtDepth(depth)
+	}
+	return duplicate, nil
+}
+
+func (e *identityEvaluation) recordIDRefs(ctx startContext, depth int, idrefs string) error {
+	for ref := range lex.XMLFieldsSeq(idrefs) {
+		if err := e.reserveIdentityText(ctx, ref); err != nil {
 			return err
 		}
-	}
-	return nil
-}
-
-// stageIdentityField reserves an entry for each value it stages, so a caller
-// that drops the staged values releases as many entries.
-func (e *identityEvaluation) stageIdentityField(ctx startContext, lexical string) error {
-	if err := checkIdentityTextBytes(ctx, int64(len(lexical)), e.limits); err != nil {
-		return err
-	}
-	if err := e.reserveEntry(ctx, e.limits); err != nil {
-		return err
-	}
-	e.fieldStaging.values = append(e.fieldStaging.values, lexical)
-	return nil
-}
-
-func (e *identityEvaluation) commitIdentityFields(ctx startContext, depth int, pendingIDs, pendingRefs []string) {
-	var path retainedPath
-	if len(pendingIDs) != 0 {
-		if e.ids == nil {
-			e.ids = make(map[string]retainedPath, len(pendingIDs))
-		}
-		path = ctx.document.retainPathAtDepth(depth)
-		for _, canonical := range pendingIDs {
-			e.ids[canonical] = path
-		}
-	}
-	for _, canonical := range pendingRefs {
-		if _, found := e.ids[canonical]; found {
+		if _, found := e.ids[ref]; found {
 			e.idrefs.resolved++
 			continue
 		}
-		if path.node == 0 {
-			path = ctx.document.retainPathAtDepth(depth)
-		}
-		e.idrefs.add(identityRef{
-			value: canonical,
-			path:  path,
-			line:  ctx.line,
-			col:   ctx.column,
-		})
+		e.idrefs.add(identityRef{value: ref, path: ctx.document.retainPathAtDepth(depth), line: ctx.line, col: ctx.column})
 	}
+	return nil
+}
+
+func (e *identityEvaluation) reserveIdentityText(ctx startContext, text string) error {
+	if err := checkIdentityTextBytes(ctx, int64(len(text)), e.limits); err != nil {
+		return err
+	}
+	return e.reserveEntry(ctx, e.limits)
 }
 
 // endElement finishes identity in a fixed order: selections owned by this
