@@ -465,25 +465,22 @@ func (s *identityState) finishSelectionWithConstraint(
 	if err != nil {
 		return err
 	}
-	switch disposition {
-	case identityFieldsInvalid:
+	switch {
+	case disposition == identityFieldsInvalid:
 		return nil
-	case identityFieldsUnknown:
-		return s.finishUnknownSelection(ctx, rt, kind, refer, sel, limits)
-	case identityFieldsComplete, identityFieldsAbsent:
-	default:
-		return xsderrors.InternalInvariant("identity fields disposition is invalid", nil)
-	}
-	if disposition == identityFieldsAbsent {
-		if kind == schema.IdentityKey {
-			return sel.fieldError(ctx, rt, absent, msgIdentityAbsentKeyField)
-		}
+	case disposition == identityFieldsAbsent && kind == schema.IdentityKey:
+		return sel.fieldError(ctx, rt, absent, msgIdentityAbsentKeyField)
+	case disposition == identityFieldsAbsent:
 		return nil
 	}
-	if fieldErr := validateIdentityKeyFields(ctx, rt, kind, fields, sel); fieldErr != nil {
-		return fieldErr
+	err = validateIdentityKeyFields(ctx, rt, kind, fields, sel)
+	if err != nil {
+		return err
 	}
-	key, err := identityTupleKey(ctx, fields, limits)
+	tuple := identityTupleRef{refer: refer, unmatched: disposition == identityFieldsUnknown}
+	if !tuple.unmatched {
+		tuple.key, err = identityTupleKey(ctx, fields, limits)
+	}
 	if err != nil {
 		return err
 	}
@@ -493,9 +490,12 @@ func (s *identityState) finishSelectionWithConstraint(
 	}
 	switch kind {
 	case schema.IdentityUnique, schema.IdentityKey:
-		return s.publishIdentityKey(ctx, rt, scope, sel, key, limits)
+		if tuple.unmatched {
+			return nil
+		}
+		return s.publishIdentityKey(ctx, rt, scope, sel, tuple.key, limits)
 	case schema.IdentityKeyRef:
-		return s.appendIdentityKeyRef(ctx, scope, identityTupleRef{refer: refer, key: key}, sel, limits)
+		return s.appendIdentityKeyRef(ctx, scope, tuple, sel, limits)
 	default:
 		return xsderrors.InternalInvariant("identity constraint kind is invalid", nil)
 	}
@@ -536,30 +536,6 @@ func classifyIdentityFields(fields []identityFieldValue) (disposition identityFi
 		}
 	}
 	return disposition, absent, nil
-}
-
-// finishUnknownSelection completes a qualified row whose value equals no other
-// row: unique and key publish nothing, and a keyref records a reference that
-// resolves to no key.
-func (s *identityState) finishUnknownSelection(
-	ctx startContext, rt *schema.Schema,
-	kind schema.IdentityKind,
-	refer schema.IdentityConstraintID,
-	sel identitySelection,
-	limits identityLimits,
-) error {
-	fields := s.selectionFields(sel)
-	if err := validateIdentityKeyFields(ctx, rt, kind, fields, sel); err != nil {
-		return err
-	}
-	if kind != schema.IdentityKeyRef {
-		return nil
-	}
-	scope, err := s.selectionScope(sel)
-	if err != nil {
-		return err
-	}
-	return s.appendIdentityKeyRef(ctx, scope, identityTupleRef{refer: refer, unmatched: true}, sel, limits)
 }
 
 func validateIdentityKeyFields(ctx startContext, rt *schema.Schema, kind schema.IdentityKind, fields []identityFieldValue, sel identitySelection) error {

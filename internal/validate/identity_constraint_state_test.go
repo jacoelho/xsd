@@ -429,51 +429,6 @@ func TestIdentityStateRejectFieldsWithoutSimpleValueInvalidatesField(t *testing.
 	}
 }
 
-func TestEndIdentityCapture(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name string
-		end  identityElementEnd
-		want endIdentityCaptureAction
-	}{
-		{
-			name: "simple content already captured",
-			end:  identityElementEnd{nilled: true, contentCaptured: true},
-			want: endIdentityCaptureNone,
-		},
-		{
-			name: "nilled declared element with simple content",
-			end:  identityElementEnd{nilled: true, simpleContent: true},
-			want: endIdentityCaptureNilledElement,
-		},
-		{
-			name: "nilled declared element with complex content",
-			end:  identityElementEnd{nilled: true},
-			want: endIdentityCaptureComplexElement,
-		},
-		{
-			name: "complex element",
-			end:  identityElementEnd{},
-			want: endIdentityCaptureComplexElement,
-		},
-		{
-			name: "simple element without captured field",
-			end:  identityElementEnd{simpleContent: true},
-			want: endIdentityCaptureNone,
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			got := endIdentityCapture(tt.end)
-			if got != tt.want {
-				t.Fatalf("endIdentityCapture() = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
 func TestIdentityStateFinishSelectionsReportsMissingKeyField(t *testing.T) {
 	t.Parallel()
 

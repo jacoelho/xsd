@@ -18,10 +18,9 @@ const (
 // Callers prepare it and hand the validated value to assessValue, which owns
 // the rest of its sequence.
 type identityValueTarget struct {
-	generation uint64
-	depth      int
-	kind       identityValueKind
-	matched    bool
+	depth   int
+	kind    identityValueKind
+	matched bool
 }
 
 func (t identityValueTarget) needsIdentity() bool {
@@ -55,12 +54,9 @@ type identityElementEnd struct {
 type identityEvaluation struct {
 	identityDocument
 
-	rt       *schema.Schema
-	dispatch schema.IdentityDispatchRead
-	limits   identityLimits
-	// generation outlives a document so a target borrowed before a reset or
-	// discard never matches a later one.
-	generation         uint64
+	rt                 *schema.Schema
+	dispatch           schema.IdentityDispatchRead
+	limits             identityLimits
 	constraintsEnabled bool
 }
 
@@ -79,7 +75,6 @@ type identityDocument struct {
 	path                 []schema.RuntimeName
 	selectorHits         []identitySelectorHit
 	fieldMatchMarks      identityFieldMatchMarks
-	targetKind           identityValueKind
 	// targetActive reports that a prepared target matched fields and has not
 	// been assessed, rejected or captured yet.
 	targetActive bool
@@ -108,11 +103,6 @@ func (e *identityEvaluation) beginAttributes() {
 func (e *identityEvaluation) startElement(in identityElementStart) error {
 	if e.targetActive {
 		return xsderrors.InternalInvariant("identity value target remains active at element start", nil)
-	}
-	switch in.mode {
-	case elementAssessed, elementWildcardSkipped:
-	default:
-		return xsderrors.InternalInvariant("element assessment mode is invalid", nil)
 	}
 	e.path = append(e.path, in.name)
 	// Skipped subtrees retain structural depth for the element end, but contribute
@@ -209,13 +199,7 @@ func (e *identityEvaluation) activateTarget(kind identityValueKind, depth int, m
 		return target
 	}
 	e.matches = matches
-	e.generation++
-	if e.generation == 0 {
-		e.generation++
-	}
-	e.targetKind = kind
 	e.targetActive = true
-	target.generation = e.generation
 	target.matched = true
 	return target
 }
@@ -321,16 +305,7 @@ func (e *identityEvaluation) captureXSIAttribute(target identityValueTarget, eva
 }
 
 func (e *identityEvaluation) validateTarget(target identityValueTarget) error {
-	if !target.matched {
-		if e.targetActive {
-			return xsderrors.InternalInvariant("inactive identity value target overlaps an active target", nil)
-		}
-		if target.kind != identityElementValue && target.kind != identityAttributeValue {
-			return xsderrors.InternalInvariant("identity value target kind is invalid", nil)
-		}
-		return nil
-	}
-	if !e.targetActive || target.generation == 0 || target.generation != e.generation || target.kind != e.targetKind {
+	if target.matched != e.targetActive {
 		return xsderrors.InternalInvariant("identity value target is stale", nil)
 	}
 	return nil
@@ -350,7 +325,6 @@ func (e *identityEvaluation) rejectAfterRecordFailure(target identityValueTarget
 
 func (e *identityEvaluation) releaseTarget() {
 	e.matches = e.matches[:0]
-	e.targetKind = 0
 	e.targetActive = false
 }
 
@@ -499,51 +473,20 @@ func (e *identityEvaluation) finishNillableElementFields(in identityElementEnd) 
 	return e.markNillableKeyFields(e.rt, matches)
 }
 
+// finishElementValue settles the fields that selected the ending element when
+// its content supplied them no value: a nilled element has none, and an
+// element without simple content rejects them.
 func (e *identityEvaluation) finishElementValue(in identityElementEnd, report func(error) error) error {
-	switch in.mode {
-	case elementWildcardSkipped:
-		return xsderrors.InternalInvariant("skipped element reached identity value assessment", nil)
-	case elementAssessed:
-	default:
-		return xsderrors.InternalInvariant("element assessment mode is invalid", nil)
-	}
-	action := endIdentityCapture(in)
-	switch action {
-	case endIdentityCaptureNone:
+	switch {
+	case in.contentCaptured:
 		return nil
-	case endIdentityCaptureNilledElement:
-		return reportIdentityError(e.captureFields(in.context, e.rt, e.dispatchElementFieldMatches(), identityFieldValue{state: identityFieldNilled}), report)
-	case endIdentityCaptureComplexElement:
+	case !in.simpleContent:
 		return reportIdentityError(e.rejectFieldsWithoutSimpleValue(in.context, e.rt, e.dispatchElementFieldMatches()), report)
+	case in.nilled:
+		return reportIdentityError(e.captureFields(in.context, e.rt, e.dispatchElementFieldMatches(), identityFieldValue{state: identityFieldNilled}), report)
 	default:
-		return xsderrors.InternalInvariant("unknown end identity capture action", nil)
+		return nil
 	}
-}
-
-// endIdentityCaptureAction identifies the identity field capture needed after
-// element content validation.
-type endIdentityCaptureAction uint8
-
-const (
-	// endIdentityCaptureNone means end-of-element handling has no identity value.
-	endIdentityCaptureNone endIdentityCaptureAction = iota
-	// endIdentityCaptureNilledElement records a selected node without a value.
-	endIdentityCaptureNilledElement
-	// endIdentityCaptureComplexElement rejects fields without simple content.
-	endIdentityCaptureComplexElement
-)
-
-func endIdentityCapture(in identityElementEnd) endIdentityCaptureAction {
-	if in.contentCaptured {
-		return endIdentityCaptureNone
-	}
-	if !in.simpleContent {
-		return endIdentityCaptureComplexElement
-	}
-	if in.nilled {
-		return endIdentityCaptureNilledElement
-	}
-	return endIdentityCaptureNone
 }
 
 // closeScopes owns scope membership cleanup because activities is an
@@ -645,7 +588,6 @@ func (e *identityEvaluation) reset() {
 		activityByConstraint: activityByConstraint,
 		selectorHits:         resetRetained(e.selectorHits, maxRetainedSliceCap),
 	}
-	e.generation++
 }
 
 func (e *identityEvaluation) discard() {
@@ -655,5 +597,4 @@ func (e *identityEvaluation) discard() {
 		activityByConstraint: activityByConstraint,
 		selectorHits:         resetRetained(e.selectorHits, maxRetainedSliceCap),
 	}
-	e.generation++
 }

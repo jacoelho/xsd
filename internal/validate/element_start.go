@@ -355,13 +355,9 @@ func (s *session) startFrameIdentity(rn schema.RuntimeName, f *frame, line, col 
 }
 
 func (s *session) validateStartAttributes(start *schemaStart, attrs []xmlstream.Attr, line, col int64) error {
-	switch start.mode {
-	case elementAssessed:
-		s.doc.identity.beginAttributes()
-		return s.validateAttributes(start.selected.Type, attrs, line, col)
-	case elementWildcardSkipped:
+	if start.mode == elementWildcardSkipped {
 		return nil
-	default:
-		return xsderrors.InternalInvariant("element assessment mode is invalid", nil)
 	}
+	s.doc.identity.beginAttributes()
+	return s.validateAttributes(start.selected.Type, attrs, line, col)
 }
