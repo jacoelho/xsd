@@ -1,0 +1,6 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:simpleType name="U"><xs:union memberTypes="xs:int xs:date"/></xs:simpleType>
+  <xs:complexType name="B"><xs:attribute name="a" type="U"/></xs:complexType>
+  <xs:complexType name="R"><xs:complexContent><xs:restriction base="B"><xs:attribute name="a" type="xs:string"/></xs:restriction></xs:complexContent></xs:complexType>
+  <xs:element name="r" type="R"/>
+</xs:schema>

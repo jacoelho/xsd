@@ -449,13 +449,18 @@ flattening, and an independent unconstrained alternative remains usable.
 The adopted correction outranks processor behaviour. Observed with Xerces-J
 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13: Xerces-J accepts an
 `xsi:type` member type that bypasses a restricted union's enumeration or
-pattern, and a substitution-group member whose type is a member of the head's
-restricted union; Xerces-J and libxml2 do the same for a restricted union
-nested in another union. xmlschema loses the constraint under a facet-free restriction of
+pattern, a substitution-group member whose type is a member of the head's
+restricted union, and a complex restriction that narrows an attribute or
+element typed by a restricted union to a member type; libxml2 accepts that
+restriction for an element, because it checks no particle restriction
+([I-028](#i-028--content-model-checks)). Xerces-J and libxml2 accept the bypassing `xsi:type` for a
+restricted union nested in another union. xmlschema loses the constraint under a facet-free restriction of
 a restricted union. .NET rejects a union whose member is a restricted union.
 libxml2 also rejects an `xsi:type` member of a facet-free union on an element
 typed by a facet-free restriction of that union. Cases:
 `project/corrections-restricted-union-nested`,
+`project/attributes/restriction-of-union-type/member-of-restricted-union`,
+`project/content-models/restriction-of-union-type/member-of-restricted-union`,
 `project/corrections-restricted-union-xsi`,
 `project/corrections-union-substitution-bad-member` and
 `project/datatypes/unions/restricted-union-xsi-type-member`.
@@ -1790,7 +1795,7 @@ Observed with Xerces-J 2.12.2, .NET 10.0.14, xmlschema 4.3.2 and libxml2 2.9.13:
   the required empty choices [I-042](#i-042--empty-choice) owns.
 
 Cases: `project/content-models/contrasts-particle-*`,
-`project/content-models/dispatch-all-sequence-forbidden`, `project/content-models/dispatch-choice-normalize-optional`, `project/content-models/dispatch-choice-normalize-repeated`, `project/content-models/dispatch-lax-missing-map`, `project/content-models/dispatch-lax-reverse`, `project/content-models/dispatch-mapandsum-count-three-minimum`, `project/content-models/dispatch-range-finite-unbounded`, `project/content-models/dispatch-sequence-required-gap`, `project/content-models/dispatch-sequence-reverse`, `project/content-models/dispatch-source-zero-elimination`, `project/content-models/dispatch-wrapper-all-required`, `project/content-models/dispatch-wrapper-choice-member-range`, `project/content-models/dispatch-wrapper-sequence-required`, `project/content-models/occurrence-boundaries/*`,
+`project/content-models/dispatch-all-sequence-forbidden`, `project/content-models/restriction-of-union-type/not-a-member`, `project/content-models/dispatch-choice-normalize-optional`, `project/content-models/dispatch-choice-normalize-repeated`, `project/content-models/dispatch-lax-missing-map`, `project/content-models/dispatch-lax-reverse`, `project/content-models/dispatch-mapandsum-count-three-minimum`, `project/content-models/dispatch-range-finite-unbounded`, `project/content-models/dispatch-sequence-required-gap`, `project/content-models/dispatch-sequence-reverse`, `project/content-models/dispatch-source-zero-elimination`, `project/content-models/dispatch-wrapper-all-required`, `project/content-models/dispatch-wrapper-choice-member-range`, `project/content-models/dispatch-wrapper-sequence-required`, `project/content-models/occurrence-boundaries/*`,
 `project/content-models/oracle-minimum-*`,
 `project/content-models/oracle-ordering-base-mapandsum-unmapped`,
 `project/content-models/oracle-ordering-both-singleton-range-invalid`,

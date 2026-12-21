@@ -39488,6 +39488,288 @@
           "role": "instance"
         }
       ]
+    },
+    {
+      "id": "project/content-models/restriction-of-union-type/member",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/content-models/restriction-of-union-type/member/schema.xsd",
+        "description": "A complex restriction narrows an element whose type is a union. The derived type names a member of the union.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#rcase-NameAndTypeOK",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-st-derived-ok"
+        ],
+        "conditions": [
+          "An element of a complex restriction may take a type that derives from the union through a member."
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/content-models/restriction-of-union-type/member/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-st-derived-ok",
+          "clause": "Type Derivation OK (Simple) clause 2.2.4"
+        }
+      },
+      "instances": [
+        {
+          "testName": "accepted",
+          "file": "corpus/project/content-models/restriction-of-union-type/member/accepted.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-st-derived-ok",
+            "clause": "Type Derivation OK (Simple) clause 2.2.4"
+          }
+        },
+        {
+          "testName": "rejected",
+          "file": "corpus/project/content-models/restriction-of-union-type/member/rejected.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-st-derived-ok",
+            "clause": "Type Derivation OK (Simple) clause 2.2.4"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/content-models/restriction-of-union-type/member/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/content-models/restriction-of-union-type/member/accepted.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/restriction-of-union-type/member/rejected.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/content-models/restriction-of-union-type/restricts-member",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/content-models/restriction-of-union-type/restricts-member/schema.xsd",
+        "description": "A complex restriction narrows an element whose type is a union. The derived type names a restriction of a member of the union.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#rcase-NameAndTypeOK",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-st-derived-ok"
+        ],
+        "conditions": [
+          "An element of a complex restriction may take a type that derives from the union through a member."
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/content-models/restriction-of-union-type/restricts-member/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-st-derived-ok",
+          "clause": "Type Derivation OK (Simple) clause 2.2.4"
+        }
+      },
+      "instances": [
+        {
+          "testName": "accepted",
+          "file": "corpus/project/content-models/restriction-of-union-type/restricts-member/accepted.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-st-derived-ok",
+            "clause": "Type Derivation OK (Simple) clause 2.2.4"
+          }
+        },
+        {
+          "testName": "rejected",
+          "file": "corpus/project/content-models/restriction-of-union-type/restricts-member/rejected.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-st-derived-ok",
+            "clause": "Type Derivation OK (Simple) clause 2.2.4"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/content-models/restriction-of-union-type/restricts-member/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/content-models/restriction-of-union-type/restricts-member/accepted.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/restriction-of-union-type/restricts-member/rejected.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/content-models/restriction-of-union-type/member-of-nested-union",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/content-models/restriction-of-union-type/member-of-nested-union/schema.xsd",
+        "description": "A complex restriction narrows an element whose type is a union. The derived type names a member of a union that is itself a member of the union.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#rcase-NameAndTypeOK",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-st-derived-ok"
+        ],
+        "conditions": [
+          "An element of a complex restriction may take a type that derives from the union through a member."
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/content-models/restriction-of-union-type/member-of-nested-union/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-st-derived-ok",
+          "clause": "Type Derivation OK (Simple) clause 2.2.4"
+        }
+      },
+      "instances": [
+        {
+          "testName": "accepted",
+          "file": "corpus/project/content-models/restriction-of-union-type/member-of-nested-union/accepted.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-st-derived-ok",
+            "clause": "Type Derivation OK (Simple) clause 2.2.4"
+          }
+        },
+        {
+          "testName": "rejected",
+          "file": "corpus/project/content-models/restriction-of-union-type/member-of-nested-union/rejected.xml",
+          "expected": "invalid",
+          "errorCode": "validation.facet",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-st-derived-ok",
+            "clause": "Type Derivation OK (Simple) clause 2.2.4"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/content-models/restriction-of-union-type/member-of-nested-union/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/content-models/restriction-of-union-type/member-of-nested-union/accepted.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/restriction-of-union-type/member-of-nested-union/rejected.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/content-models/restriction-of-union-type/not-a-member",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/content-models/restriction-of-union-type/not-a-member/schema.xsd",
+        "description": "A complex restriction narrows an element whose type is a union. The derived type names a type that is no member of the union and derives from none.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#rcase-NameAndTypeOK",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-st-derived-ok"
+        ],
+        "conditions": [
+          "An element of a complex restriction is refused when its type does not derive from the union."
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "errorCode": "schema.content_model",
+        "documents": [
+          {
+            "file": "corpus/project/content-models/restriction-of-union-type/not-a-member/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-st-derived-ok",
+          "clause": "Type Derivation OK (Simple) clause 2.2.4"
+        },
+        "differences": {
+          "libxml2": {
+            "record": "I-028"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/content-models/restriction-of-union-type/not-a-member/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/content-models/restriction-of-union-type/member-of-restricted-union",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/content-models/restriction-of-union-type/member-of-restricted-union/schema.xsd",
+        "description": "A complex restriction narrows an element whose type is a union. The derived type names a member of a union that the base type restricts by a facet, so the member does not carry the facet.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#rcase-NameAndTypeOK",
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-st-derived-ok"
+        ],
+        "conditions": [
+          "An element of a complex restriction is refused when its type does not derive from the union."
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "errorCode": "schema.content_model",
+        "documents": [
+          {
+            "file": "corpus/project/content-models/restriction-of-union-type/member-of-restricted-union/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "docs/spec/INTERPRETATIONS.md#i-010--restricted-unions-retain-their-constraints",
+          "clause": "I-010 of docs/spec/INTERPRETATIONS.md"
+        },
+        "differences": {
+          "libxml2": {
+            "record": "I-010"
+          },
+          "xerces": {
+            "record": "I-010"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/content-models/restriction-of-union-type/member-of-restricted-union/schema.xsd",
+          "role": "principal"
+        }
+      ]
     }
   ]
 }

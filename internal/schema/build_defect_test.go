@@ -341,7 +341,7 @@ func TestDerivationWalksReportMissingTypesAndCyclesAsInternalInvariants(t *testi
 		t.Parallel()
 		c, _ := newEmptyComplexTypePublicationCompiler(t, buildDefectSchema)
 		derived := buildDefectSimpleType(t, &c.rt, "ShortCode")
-		_, found, err := simpleTypeDerivationMaskOf(&c.rt, derived, builtinSimpleTypeIDOf(t, &c.rt, "boolean"), unboundedTypeDerivationWork)
+		_, _, found, err := simpleTypeDerivationMaskOf(&c.rt, derived, builtinSimpleTypeIDOf(t, &c.rt, "boolean"), unboundedTypeDerivationWork)
 		if err != nil || found {
 			t.Fatalf("derivation = %v, %v, want not derived and no error", found, err)
 		}
@@ -349,7 +349,7 @@ func TestDerivationWalksReportMissingTypesAndCyclesAsInternalInvariants(t *testi
 	t.Run("simple derivation/derived outside the type table", func(t *testing.T) {
 		t.Parallel()
 		c, _ := newEmptyComplexTypePublicationCompiler(t, buildDefectSchema)
-		_, _, err := simpleTypeDerivationMaskOf(&c.rt, SimpleTypeID(outsideTable), builtinSimpleTypeIDOf(t, &c.rt, "boolean"), unboundedTypeDerivationWork)
+		_, _, _, err := simpleTypeDerivationMaskOf(&c.rt, SimpleTypeID(outsideTable), builtinSimpleTypeIDOf(t, &c.rt, "boolean"), unboundedTypeDerivationWork)
 		expectDiagnostic(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 	})
 }

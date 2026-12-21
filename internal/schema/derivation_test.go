@@ -562,7 +562,7 @@ func TestSimpleDerivationWalksReportATypeWithoutAValueDefinitionAsAnInternalInva
 			return err
 		},
 		"union membership of a base without a value definition": func(rt *schemaBuild, uncompleted SimpleTypeID) error {
-			_, err := unionMembership(rt, fixtureRoot, uncompleted, unboundedTypeDerivationWork)
+			_, _, err := deriveSubstitution(rt, simpleRef(fixtureRoot), simpleRef(uncompleted), unboundedTypeDerivationWork)
 			return err
 		},
 		"union flattening of a member without a value definition": func(rt *schemaBuild, uncompleted SimpleTypeID) error {

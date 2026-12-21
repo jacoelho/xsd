@@ -1,0 +1,7 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:simpleType name="V"><xs:union memberTypes="xs:int xs:date"/></xs:simpleType>
+  <xs:simpleType name="U"><xs:restriction base="V"><xs:pattern value="[0-9]+"/></xs:restriction></xs:simpleType>
+  <xs:complexType name="B"><xs:attribute name="a" type="U"/></xs:complexType>
+  <xs:complexType name="R"><xs:complexContent><xs:restriction base="B"><xs:attribute name="a" type="xs:int"/></xs:restriction></xs:complexContent></xs:complexType>
+  <xs:element name="r" type="R"/>
+</xs:schema>

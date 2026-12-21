@@ -3,7 +3,6 @@ package schema
 import (
 	"cmp"
 	"fmt"
-	"math"
 	"slices"
 
 	"github.com/jacoelho/xsd/internal/value"
@@ -366,11 +365,13 @@ func deriveTypeMask(
 // simpleBaseDerivation is a derivation to a simple base type in two parts: the
 // methods of the complex steps from the derived type down to core, the simple
 // type its simple content is derived from (the derived type itself when it is
-// simple), and the methods from core to the base.
+// simple), and the methods from core to the base. member reports that core is a
+// member of the base (simpleTypeDerivationMaskOf).
 type simpleBaseDerivation struct {
 	core   SimpleTypeID
 	steps  DerivationMask
 	simple DerivationMask
+	member bool
 }
 
 func (d simpleBaseDerivation) mask() DerivationMask {
@@ -398,11 +399,11 @@ func deriveFromSimpleType(
 	if d.core == NoSimpleType {
 		return simpleBaseDerivation{}, false, nil
 	}
-	simple, found, err := simpleTypeDerivationMaskOf(rt, d.core, base, work)
-	if err != nil || !found {
+	var found bool
+	var err error
+	if d.simple, d.member, found, err = simpleTypeDerivationMaskOf(rt, d.core, base, work); err != nil || !found {
 		return simpleBaseDerivation{}, false, err
 	}
-	d.simple = simple
 	return d, true, nil
 }
 
@@ -420,13 +421,6 @@ type substitutionDerivation struct {
 // deriveSubstitution derives member from head in one walk. When the member's
 // simple content core reaches a union head through {member type definitions}
 // alone, blocking keeps only the complex steps above that core.
-//
-// The union derivation search cannot also answer whether such a
-// membership-only path exists: it explores one member's whole subtree, base
-// steps included, before trying the next member, and stops at the first path
-// it finds. A type that is both a member and a restriction of an earlier member
-// is first found through the restriction, so membership is tested
-// separately, and only when the simple part has a method to remove.
 func deriveSubstitution(
 	rt *schemaBuild,
 	member, head TypeID,
@@ -442,14 +436,7 @@ func deriveSubstitution(
 		return substitutionDerivation{}, false, err
 	}
 	derivation := substitutionDerivation{full: d.mask(), blocking: d.mask()}
-	if d.simple == 0 {
-		return derivation, true, nil
-	}
-	membership, err := unionMembership(rt, d.core, headID, work)
-	if err != nil {
-		return substitutionDerivation{}, false, err
-	}
-	if membership {
+	if d.member {
 		derivation.blocking = d.steps
 	}
 	return derivation, true, nil
@@ -714,199 +701,42 @@ func nextComplexAnyTypeDerivation(
 	return step, nil
 }
 
+// unionMembersPerStep is how many member type IDs one step pays for comparing.
+const unionMembersPerStep = 64
+
+// simpleTypeDerivationMaskOf reports how derived derives from base: its base
+// chain, derived included, holds base or one of the members unionMembers gives
+// base. No such member is itself a union without facets
+// (appendFlattenedUnionMember), so membership is one level deep. member reports
+// that derived itself is a member, along no base-chain step.
 func simpleTypeDerivationMaskOf(
 	rt *schemaBuild,
 	derived, base SimpleTypeID,
 	work func(int) error,
-) (DerivationMask, bool, error) {
+) (mask DerivationMask, member, found bool, err error) {
 	if derived == base {
-		return 0, true, nil
-	}
-	if err := work(2); err != nil {
-		return 0, false, err
-	}
-	st, ok, err := rt.SimpleTypeDerivation(derived)
-	if err != nil || !ok {
-		return 0, false, err
+		return 0, false, true, nil
 	}
 	baseType, ok, err := rt.SimpleTypeDerivation(base)
 	if err != nil || !ok {
-		return 0, false, err
+		return 0, false, false, err
 	}
-	if baseType.Variety != value.Union {
-		return simpleTypeBaseChainDerivationMask(rt, base, st, work)
-	}
-	return simpleTypeUnionDerivationMask(rt, derived, base, work)
-}
-
-func simpleTypeBaseChainDerivationMask(
-	rt *schemaBuild,
-	base SimpleTypeID,
-	st simpleTypeDerivation,
-	work func(int) error,
-) (DerivationMask, bool, error) {
-	for {
-		step, err := nextSimpleBaseDerivation(rt, base, st, work)
-		if err != nil || !step.valid {
-			return 0, false, err
+	members := unionMembers(baseType)
+	steps := 1 + (len(members)+unionMembersPerStep-1)/unionMembersPerStep
+	for current := derived; current != NoSimpleType; {
+		if err := work(steps); err != nil {
+			return 0, false, false, err
 		}
-		if step.found {
-			return DerivationRestriction, true, nil
+		typ, ok, err := rt.SimpleTypeDerivation(current)
+		if err != nil || !ok {
+			return 0, false, false, err
 		}
-		st = step.typ
-	}
-}
-
-type simpleBaseDerivationStep struct {
-	typ   simpleTypeDerivation
-	found bool
-	valid bool
-}
-
-// nextSimpleBaseDerivation steps from typ to its base. The base chain ends:
-// value.Builder keeps the references between simple types acyclic.
-func nextSimpleBaseDerivation(
-	rt *schemaBuild,
-	base SimpleTypeID,
-	typ simpleTypeDerivation,
-	work func(int) error,
-) (simpleBaseDerivationStep, error) {
-	if typ.Base == NoSimpleType {
-		return simpleBaseDerivationStep{}, nil
-	}
-	if typ.Base == base {
-		return simpleBaseDerivationStep{found: true, valid: true}, nil
-	}
-	if err := work(1); err != nil {
-		return simpleBaseDerivationStep{}, err
-	}
-	nextType, ok, err := rt.SimpleTypeDerivation(typ.Base)
-	if err != nil || !ok {
-		return simpleBaseDerivationStep{}, err
-	}
-	return simpleBaseDerivationStep{typ: nextType, valid: true}, nil
-}
-
-type simpleTypeDerivationFrame struct {
-	derived SimpleTypeID
-	base    SimpleTypeID
-	next    int
-	entered bool
-}
-
-func simpleTypeUnionDerivationMask(
-	rt *schemaBuild,
-	derived, base SimpleTypeID,
-	work func(int) error,
-) (DerivationMask, bool, error) {
-	limit := simpleTypeDerivationPairLimit(len(rt.SimpleTypes))
-	if err := work(min(limit, 1_024) + 2); err != nil {
-		return 0, false, err
-	}
-	search := simpleTypeUnionDerivationSearch{
-		rt:    rt,
-		work:  work,
-		limit: limit,
-		stack: make([]simpleTypeDerivationFrame, 0, min(limit, 1_024)),
-		seen:  make(map[[2]SimpleTypeID]struct{}),
-	}
-	search.push(derived, base)
-	for len(search.stack) != 0 {
-		found, err := search.advance()
-		if err != nil {
-			return 0, false, err
+		if member := slices.Contains(members, current); member || current == base {
+			return DerivationRestriction, member && current == derived, true, nil
 		}
-		if found {
-			return DerivationRestriction, true, nil
-		}
+		current = typ.Base
 	}
-	return 0, false, nil
-}
-
-// simpleTypeUnionDerivationSearch is a depth-first search over (derived, base)
-// pairs. seen holds each entered pair, which is not entered again: a finished
-// pair is not derived, and a pair still on the stack is never reached from
-// below it, since value.Builder keeps the references between simple types
-// acyclic.
-type simpleTypeUnionDerivationSearch struct {
-	rt    *schemaBuild
-	work  func(int) error
-	seen  map[[2]SimpleTypeID]struct{}
-	stack []simpleTypeDerivationFrame
-	limit int
-}
-
-func (s *simpleTypeUnionDerivationSearch) advance() (bool, error) {
-	if err := s.work(3); err != nil {
-		return false, err
-	}
-	last := len(s.stack) - 1
-	frame := &s.stack[last]
-	types, open, err := s.open(last, frame)
-	if !open {
-		return false, err
-	}
-	members := unionMembers(types.base)
-	memberCount := len(members)
-	if frame.next < memberCount {
-		return s.visitMember(frame, members[frame.next])
-	}
-	if frame.next == memberCount {
-		frame.next++
-		if found, continued := s.visitBase(frame, types.derived); found || continued {
-			return found, nil
-		}
-	}
-	s.pop(last)
-	return false, nil
-}
-
-type simpleTypeDerivationFrameTypes struct {
-	derived simpleTypeDerivation
-	base    simpleTypeDerivation
-}
-
-// open reads the types of the top frame and enters it. It reports false, after
-// popping the frame, when either type is missing or the pair was already
-// entered, and false with the error of a failed read or work charge.
-func (s *simpleTypeUnionDerivationSearch) open(
-	last int,
-	frame *simpleTypeDerivationFrame,
-) (simpleTypeDerivationFrameTypes, bool, error) {
-	derived, ok, err := s.rt.SimpleTypeDerivation(frame.derived)
-	if err != nil || !ok {
-		s.pop(last)
-		return simpleTypeDerivationFrameTypes{}, false, err
-	}
-	base, ok, err := s.rt.SimpleTypeDerivation(frame.base)
-	if err != nil || !ok {
-		s.pop(last)
-		return simpleTypeDerivationFrameTypes{}, false, err
-	}
-	if handled, err := s.enter(last, frame); handled || err != nil {
-		return simpleTypeDerivationFrameTypes{}, false, err
-	}
-	return simpleTypeDerivationFrameTypes{derived: derived, base: base}, true, nil
-}
-
-func (s *simpleTypeUnionDerivationSearch) enter(
-	last int,
-	frame *simpleTypeDerivationFrame,
-) (bool, error) {
-	if frame.entered {
-		return false, nil
-	}
-	pair := [2]SimpleTypeID{frame.derived, frame.base}
-	if _, entered := s.seen[pair]; entered {
-		s.pop(last)
-		return true, nil
-	}
-	if err := s.work(1); err != nil {
-		return false, err
-	}
-	s.seen[pair] = struct{}{}
-	frame.entered = true
-	return false, nil
+	return 0, false, false, nil
 }
 
 // unionMembers returns the {member type definitions} a derivation can pass
@@ -917,79 +747,6 @@ func unionMembers(typ simpleTypeDerivation) []SimpleTypeID {
 		return nil
 	}
 	return typ.Union
-}
-
-func (s *simpleTypeUnionDerivationSearch) visitMember(
-	frame *simpleTypeDerivationFrame,
-	member SimpleTypeID,
-) (bool, error) {
-	if err := s.work(1); err != nil {
-		return false, err
-	}
-	frame.next++
-	if frame.derived == member {
-		return true, nil
-	}
-	if _, entered := s.seen[[2]SimpleTypeID{frame.derived, member}]; !entered {
-		s.push(frame.derived, member)
-	}
-	return false, nil
-}
-
-func (s *simpleTypeUnionDerivationSearch) visitBase(
-	frame *simpleTypeDerivationFrame,
-	derived simpleTypeDerivation,
-) (found, handled bool) {
-	if derived.Base == NoSimpleType {
-		return false, false
-	}
-	if derived.Base == frame.base {
-		return true, true
-	}
-	if _, entered := s.seen[[2]SimpleTypeID{derived.Base, frame.base}]; !entered {
-		s.push(derived.Base, frame.base)
-	}
-	return false, true
-}
-
-func (s *simpleTypeUnionDerivationSearch) push(derived, base SimpleTypeID) {
-	s.stack = appendDFSFrame(s.stack, simpleTypeDerivationFrame{derived: derived, base: base}, s.limit)
-}
-
-func (s *simpleTypeUnionDerivationSearch) pop(last int) {
-	s.stack = s.stack[:last]
-}
-
-// unionMembership reports whether derived equals base or is one of the
-// {member type definitions} of base, along the edges unionMembers gives. No
-// such member is itself a union without facets (appendFlattenedUnionMember),
-// so membership is one level deep and takes no base-chain step.
-func unionMembership(rt *schemaBuild, derived, base SimpleTypeID, work func(int) error) (bool, error) {
-	if derived == base {
-		return true, nil
-	}
-	typ, ok, err := rt.SimpleTypeDerivation(base)
-	if err != nil || !ok {
-		return false, err
-	}
-	members := unionMembers(typ)
-	if len(members) == 0 {
-		return false, nil
-	}
-	if err := work(1 + len(members)); err != nil {
-		return false, err
-	}
-	return slices.Contains(members, derived), nil
-}
-
-func simpleTypeDerivationPairLimit(count int) int {
-	if count <= 0 {
-		return math.MaxInt
-	}
-	if count > math.MaxInt/count {
-		return math.MaxInt
-	}
-	return count * count
 }
 
 func complexTypeDerivationMask(

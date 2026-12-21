@@ -2491,6 +2491,50 @@ project/attributes/fixed-value-space-attribute-restriction/qname-same-namespace	
 project/attributes/fixed-value-space-attribute-restriction/qname-same-namespace	schema	libxml2	schema-valid	
 project/attributes/fixed-value-space-attribute-restriction/qname-same-namespace	schema	xerces	schema-valid	
 project/attributes/fixed-value-space-attribute-restriction/qname-same-namespace	schema	xmlschema	schema-invalid	Attribute 'a': derived attribute has a different fixed value:␊␊Schema component:␊␊  <xs:complexType xmlns:xs="http://www.w3.org/2001/XMLSchema" name="Derived">␊    <xs:complexContent>␊      <xs:restriction base="Base">␊        <xs:attribute name="a" type="xs:QName" fixed="q:a" />␊      </xs:restriction>␊    </xs:complexContent>␊  </xs:complexType>␊␊Path: /xs:schema/xs:complexType[2]␊␊Schema URL: qname-same-namespace.xsd
+project/attributes/restriction-of-union-type/member	accepted	dotnet	valid	
+project/attributes/restriction-of-union-type/member	accepted	libxml2	valid	
+project/attributes/restriction-of-union-type/member	accepted	xerces	valid	
+project/attributes/restriction-of-union-type/member	accepted	xmlschema	valid	
+project/attributes/restriction-of-union-type/member	rejected	dotnet	invalid	rejected.xml:1:4: The 'a' attribute is invalid - The value '2001-01-01' is invalid according to its datatype 'http://www.w3.org/2001/XMLSchema:int' - The string '2001-01-01' is not a valid Int32 value.
+project/attributes/restriction-of-union-type/member	rejected	libxml2	invalid	rejected.xml:1: element r: Schemas validity error : Element 'r', attribute 'a': '2001-01-01' is not a valid value of the atomic type 'xs:int'.
+project/attributes/restriction-of-union-type/member	rejected	xerces	invalid	rejected.xml:1:20: cvc-datatype-valid.1.2.1: '2001-01-01' is not a valid value for 'integer'.
+project/attributes/restriction-of-union-type/member	rejected	xmlschema	invalid	line None: attribute a='2001-01-01': invalid literal for int() with base 10: '2001-01-01' (path /r)
+project/attributes/restriction-of-union-type/member	schema	dotnet	schema-valid	
+project/attributes/restriction-of-union-type/member	schema	libxml2	schema-valid	
+project/attributes/restriction-of-union-type/member	schema	xerces	schema-valid	
+project/attributes/restriction-of-union-type/member	schema	xmlschema	schema-valid	
+project/attributes/restriction-of-union-type/member-of-nested-union	accepted	dotnet	valid	
+project/attributes/restriction-of-union-type/member-of-nested-union	accepted	libxml2	valid	
+project/attributes/restriction-of-union-type/member-of-nested-union	accepted	xerces	valid	
+project/attributes/restriction-of-union-type/member-of-nested-union	accepted	xmlschema	valid	
+project/attributes/restriction-of-union-type/member-of-nested-union	rejected	dotnet	invalid	rejected.xml:1:4: The 'a' attribute is invalid - The value '1' is invalid according to its datatype 'http://www.w3.org/2001/XMLSchema:date' - The string '1' is not a valid Date value.
+project/attributes/restriction-of-union-type/member-of-nested-union	rejected	libxml2	invalid	rejected.xml:1: element r: Schemas validity error : Element 'r', attribute 'a': '1' is not a valid value of the atomic type 'xs:date'.
+project/attributes/restriction-of-union-type/member-of-nested-union	rejected	xerces	invalid	rejected.xml:1:11: cvc-datatype-valid.1.2.1: '1' is not a valid value for 'date'.
+project/attributes/restriction-of-union-type/member-of-nested-union	rejected	xmlschema	invalid	line None: attribute a='1': Invalid datetime string '1' for <class 'elementpath.datatypes.datetime.Date10'> (path /r)
+project/attributes/restriction-of-union-type/member-of-nested-union	schema	dotnet	schema-valid	
+project/attributes/restriction-of-union-type/member-of-nested-union	schema	libxml2	schema-valid	
+project/attributes/restriction-of-union-type/member-of-nested-union	schema	xerces	schema-valid	
+project/attributes/restriction-of-union-type/member-of-nested-union	schema	xmlschema	schema-valid	
+project/attributes/restriction-of-union-type/member-of-restricted-union	schema	dotnet	schema-invalid	schema.xsd:5:73: Invalid attribute restriction. Derived attribute's type is not a valid restriction of the base attribute's type.
+project/attributes/restriction-of-union-type/member-of-restricted-union	schema	libxml2	schema-invalid	schema.xsd:5: element complexType: Schemas parser error : complex type 'R', attribute use 'a': The attribute declaration's simple type definition '{http://www.w3.org/2001/XMLSchema}int' is not validly derived from the corresponding simple type definition 'U' of the attribute declaration in the base complex type definition 'B'.␊WXS schema schema.xsd failed to compile
+project/attributes/restriction-of-union-type/member-of-restricted-union	schema	xerces	schema-valid	
+project/attributes/restriction-of-union-type/member-of-restricted-union	schema	xmlschema	schema-invalid	Attribute type is not a restriction of the base attribute type:␊␊Schema component:␊␊  <xs:complexType xmlns:xs="http://www.w3.org/2001/XMLSchema" name="R"><xs:complexContent><xs:restriction base="B"><xs:attribute name="a" type="xs:int" /></xs:restriction></xs:complexContent></xs:complexType>␊␊Path: /xs:schema/xs:complexType[2]␊␊Schema URL: schema.xsd
+project/attributes/restriction-of-union-type/not-a-member	schema	dotnet	schema-invalid	schema.xsd:4:73: Invalid attribute restriction. Derived attribute's type is not a valid restriction of the base attribute's type.
+project/attributes/restriction-of-union-type/not-a-member	schema	libxml2	schema-invalid	schema.xsd:4: element complexType: Schemas parser error : complex type 'R', attribute use 'a': The attribute declaration's simple type definition '{http://www.w3.org/2001/XMLSchema}string' is not validly derived from the corresponding simple type definition 'U' of the attribute declaration in the base complex type definition 'B'.␊WXS schema schema.xsd failed to compile
+project/attributes/restriction-of-union-type/not-a-member	schema	xerces	schema-invalid	schema.xsd:4:113: derivation-ok-restriction.2.1.2: Error for type 'R'. The attribute use 'a' in this type has type 'string', which is not validly derived from 'U', the type of the matching attribute use in the base type.
+project/attributes/restriction-of-union-type/not-a-member	schema	xmlschema	schema-invalid	Attribute type is not a restriction of the base attribute type:␊␊Schema component:␊␊  <xs:complexType xmlns:xs="http://www.w3.org/2001/XMLSchema" name="R"><xs:complexContent><xs:restriction base="B"><xs:attribute name="a" type="xs:string" /></xs:restriction></xs:complexContent></xs:complexType>␊␊Path: /xs:schema/xs:complexType[2]␊␊Schema URL: schema.xsd
+project/attributes/restriction-of-union-type/restricts-member	accepted	dotnet	valid	
+project/attributes/restriction-of-union-type/restricts-member	accepted	libxml2	valid	
+project/attributes/restriction-of-union-type/restricts-member	accepted	xerces	valid	
+project/attributes/restriction-of-union-type/restricts-member	accepted	xmlschema	valid	
+project/attributes/restriction-of-union-type/restricts-member	rejected	dotnet	invalid	rejected.xml:1:4: The 'a' attribute is invalid - The value '10' is invalid according to its datatype 'Small' - The MaxInclusive constraint failed.
+project/attributes/restriction-of-union-type/restricts-member	rejected	libxml2	invalid	rejected.xml:1: element r: Schemas validity error : Element 'r', attribute 'a': [facet 'maxInclusive'] The value '10' is greater than the maximum value allowed ('9').
+project/attributes/restriction-of-union-type/restricts-member	rejected	xerces	invalid	rejected.xml:1:12: cvc-maxInclusive-valid: Value '10' is not facet-valid with respect to maxInclusive '9' for type 'Small'.
+project/attributes/restriction-of-union-type/restricts-member	rejected	xmlschema	invalid	line None: attribute a='10': value has to be less than or equal than 9 (path /r)
+project/attributes/restriction-of-union-type/restricts-member	schema	dotnet	schema-valid	
+project/attributes/restriction-of-union-type/restricts-member	schema	libxml2	schema-valid	
+project/attributes/restriction-of-union-type/restricts-member	schema	xerces	schema-valid	
+project/attributes/restriction-of-union-type/restricts-member	schema	xmlschema	schema-valid	
 project/attributes/use-value-constraint/declaration-fixed-through-plain-reference	fixed-value	dotnet	valid	
 project/attributes/use-value-constraint/declaration-fixed-through-plain-reference	fixed-value	libxml2	valid	
 project/attributes/use-value-constraint/declaration-fixed-through-plain-reference	fixed-value	xerces	valid	
