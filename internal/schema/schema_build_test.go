@@ -116,7 +116,7 @@ func TestSchemaBuildInstallsCorrelatedSubstitutionTables(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	table, err := buildSubstitutionTable(&c.rt, &c.rt.Names, c.rt.Elements, c.rt.GlobalElements, limits.MaxSubstitutionClosureEntries, unboundedTypeDerivationWork)
+	table, err := buildSubstitutionTable(&c.rt, &c.rt.Names, c.rt.Elements, limits.MaxSubstitutionClosureEntries, unboundedTypeDerivationWork)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -179,7 +179,7 @@ func TestDenseDFAEffectiveSubstitutionReturnsActualMember(t *testing.T) {
 				elements[0].Block = derivationSubstitution
 			}
 			derivations := derivationFixture{anyType: 0, complex: []complexTypeDerivation{{Kind: derivationKindNone}}}
-			table, tableErr := buildSubstitutionTable(derivations.build(), &names, elements, substitutionGlobals(elements), 1, unboundedTypeDerivationWork)
+			table, tableErr := buildSubstitutionTable(derivations.build(), &names, elements, 1, unboundedTypeDerivationWork)
 			if tableErr != nil {
 				t.Fatal(tableErr)
 			}
