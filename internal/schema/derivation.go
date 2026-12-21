@@ -67,6 +67,7 @@ var (
 	errSimpleDerivationUnionNested    = xsderrors.InternalInvariant("simple type union holds a union without facets as a member", nil)
 	errDerivationAnyTypeInvalid       = xsderrors.InternalInvariant("type derivation projection stores invalid anyType", nil)
 	errSimpleDerivationCycle          = xsderrors.InternalInvariant("simple type derivation graph contains a cycle", nil)
+	errComplexDerivationWalkInvalid   = xsderrors.InternalInvariant("complex type derivation references invalid type", nil)
 	errComplexDerivationCycle         = xsderrors.InternalInvariant("complex type derivation graph contains a cycle", nil)
 	errSimpleDerivationBaseInvalid    = xsderrors.InternalInvariant("simple type derivation graph references invalid base", nil)
 	errComplexDerivationBaseInvalid   = xsderrors.InternalInvariant("complex type derivation graph references invalid base", nil)
@@ -342,31 +343,31 @@ func deriveTypeMask(
 	if err := work(1); err != nil {
 		return 0, false, err
 	}
-	if derived == base {
-		return 0, true, nil
-	}
-	derivedID, ok := derived.complexID()
-	if base == complexRef(rt.AnyType) {
-		if ok {
-			return complexAnyTypeDerivationMask(rt, derivedID, work)
-		}
-		return DerivationRestriction, true, nil
-	}
 	baseID, isComplex := base.complexID()
 	if !isComplex {
 		return 0, false, xsderrors.InternalInvariant("type derivation base is neither simple nor complex", nil)
 	}
-	if !ok {
-		return 0, false, nil
+	if !validID(baseID, len(rt.ComplexTypes)) {
+		return 0, false, errComplexDerivationWalkInvalid
 	}
-	return complexTypeDerivationMask(rt, derivedID, baseID, work)
+	walk, err := walkComplexDerivation(rt, derived, baseID, work)
+	if err != nil {
+		return 0, false, err
+	}
+	if walk.end == base {
+		return walk.methods, true, nil
+	}
+	if baseID == rt.AnyType {
+		return walk.methods | DerivationRestriction, true, nil
+	}
+	return 0, false, nil
 }
 
 // simpleBaseDerivation is a derivation to a simple base type in two parts: the
 // methods of the complex steps from the derived type down to core, the simple
 // type its simple content is derived from (the derived type itself when it is
 // simple), and the methods from core to the base. member reports that core is a
-// member of the base (simpleTypeDerivationMaskOf).
+// member of the base (simpleTypeDerivationVia).
 type simpleBaseDerivation struct {
 	core   SimpleTypeID
 	steps  DerivationMask
@@ -387,24 +388,33 @@ func deriveFromSimpleType(
 	if err := work(1); err != nil {
 		return simpleBaseDerivation{}, false, err
 	}
-	d := simpleBaseDerivation{core: NoSimpleType}
-	if id, ok := derived.simpleID(); ok {
-		d.core = id
-	} else if id, ok := derived.complexID(); ok {
-		var err error
-		if d.core, d.steps, err = complexSimpleContentCore(rt, id, work); err != nil {
-			return simpleBaseDerivation{}, false, err
-		}
-	}
-	if d.core == NoSimpleType {
-		return simpleBaseDerivation{}, false, nil
-	}
-	var found bool
-	var err error
-	if d.simple, d.member, found, err = simpleTypeDerivationMaskOf(rt, d.core, base, work); err != nil || !found {
+	d, err := simpleContentCore(rt, derived, work)
+	if err != nil || d.core == NoSimpleType {
 		return simpleBaseDerivation{}, false, err
 	}
+	via, err := simpleTypeDerivationVia(rt, d.core, base, work)
+	if err != nil || via == NoSimpleType {
+		return simpleBaseDerivation{}, false, err
+	}
+	if d.core != base {
+		d.simple = DerivationRestriction
+		d.member = via == d.core
+	}
 	return d, true, nil
+}
+
+// simpleContentCore returns the derivation down to the core of derived, whose
+// core is NoSimpleType when derived has no simple content.
+func simpleContentCore(rt *schemaBuild, derived TypeID, work func(int) error) (simpleBaseDerivation, error) {
+	walk, err := walkComplexDerivation(rt, derived, rt.AnyType, work)
+	if err != nil {
+		return simpleBaseDerivation{}, err
+	}
+	core, ok := walk.end.simpleID()
+	if !ok {
+		return simpleBaseDerivation{core: NoSimpleType}, nil
+	}
+	return simpleBaseDerivation{core: core, steps: walk.methods}, nil
 }
 
 // substitutionDerivation is the derivation of a substitution group member's
@@ -531,77 +541,26 @@ func (index *typeDerivationIndex) complexAnyTypeDerivation(derived complexTypeID
 	return 0, false
 }
 
+// substitutionTypeBlocks returns the union of the {prohibited substitutions} of
+// base and of every complex type between derived and base, or 0 when the two
+// are one type.
 func substitutionTypeBlocks(rt *schemaBuild, derived, base TypeID, work func(int) error) (DerivationMask, error) {
 	if derived == base {
 		return 0, nil
 	}
-	blocks, err := baseSubstitutionTypeBlock(rt, base)
-	if err != nil {
-		return 0, err
-	}
-	current, ok := derived.complexID()
-	if !ok {
-		return blocks, nil
-	}
-	for range len(rt.ComplexTypes) {
-		if err := work(1); err != nil {
-			return 0, err
+	var blocks DerivationMask
+	stop, ok := base.complexID()
+	if ok {
+		typ, found := rt.ComplexTypeDerivation(stop)
+		if !found {
+			return 0, errComplexDerivationWalkInvalid
 		}
-		step, err := nextSubstitutionTypeBlock(rt, current, base)
-		if err != nil {
-			return 0, err
-		}
-		if step.done {
-			return blocks, nil
-		}
-		blocks |= step.block
-		current = step.parent
+		blocks = typ.Block
+	} else {
+		stop = rt.AnyType
 	}
-	return 0, xsderrors.InternalInvariant("complex type derivation graph is cyclic", nil)
-}
-
-func baseSubstitutionTypeBlock(rt *schemaBuild, base TypeID) (DerivationMask, error) {
-	if base.isSimple() {
-		return 0, nil
-	}
-	baseID, ok := base.complexID()
-	if !ok {
-		return 0, xsderrors.InternalInvariant("substitution type derivation base is neither simple nor complex", nil)
-	}
-	baseType, ok := rt.ComplexTypeDerivation(baseID)
-	if !ok {
-		return 0, xsderrors.InternalInvariant("substitution type derivation references invalid base", nil)
-	}
-	return baseType.Block, nil
-}
-
-type substitutionTypeBlockStep struct {
-	parent complexTypeID
-	block  DerivationMask
-	done   bool
-}
-
-func nextSubstitutionTypeBlock(
-	rt *schemaBuild,
-	current complexTypeID,
-	base TypeID,
-) (substitutionTypeBlockStep, error) {
-	typ, ok := rt.ComplexTypeDerivation(current)
-	if !ok {
-		return substitutionTypeBlockStep{}, xsderrors.InternalInvariant("substitution type derivation references invalid type", nil)
-	}
-	if typ.Base == base {
-		return substitutionTypeBlockStep{done: true}, nil
-	}
-	parent, ok := typ.Base.complexID()
-	if !ok {
-		return substitutionTypeBlockStep{done: true}, nil
-	}
-	parentType, ok := rt.ComplexTypeDerivation(parent)
-	if !ok {
-		return substitutionTypeBlockStep{}, xsderrors.InternalInvariant("substitution type derivation references invalid base", nil)
-	}
-	return substitutionTypeBlockStep{block: parentType.Block, parent: parent}, nil
+	walk, err := walkComplexDerivation(rt, derived, stop, work)
+	return blocks | walk.between, err
 }
 
 func derivationKindMask(kind derivationKind) DerivationMask {
@@ -616,127 +575,94 @@ func derivationKindMask(kind derivationKind) DerivationMask {
 	return 0
 }
 
-// complexSimpleContentCore follows current's complex derivation steps to the
-// simple type its simple content is derived from, returning that type and the
-// methods of the complex steps taken, or NoSimpleType when the chain ends
-// without a simple base.
-func complexSimpleContentCore(rt *schemaBuild, current complexTypeID, work func(int) error) (SimpleTypeID, DerivationMask, error) {
-	var steps DerivationMask
-	for range len(rt.ComplexTypes) {
+// complexDerivationWalk is the base-type steps from a type to end:
+// the methods of the steps and the {prohibited substitutions} of the types
+// strictly between the two.
+type complexDerivationWalk struct {
+	end     TypeID
+	methods DerivationMask
+	between DerivationMask
+}
+
+// walkComplexDerivation follows the base types of derived, itself included, to
+// the first of stop, a simple type and xs:anyType.
+func walkComplexDerivation(rt *schemaBuild, derived TypeID, stop complexTypeID, work func(int) error) (complexDerivationWalk, error) {
+	walk := complexDerivationWalk{end: derived}
+	for range len(rt.ComplexTypes) + 1 {
+		if walk.end.isSimple() || walk.end == complexRef(stop) || walk.end == complexRef(rt.AnyType) {
+			return walk, nil
+		}
 		if err := work(1); err != nil {
-			return NoSimpleType, 0, err
+			return complexDerivationWalk{}, err
 		}
-		derivation, found := rt.ComplexTypeDerivation(current)
-		if !found {
-			return NoSimpleType, 0, xsderrors.InternalInvariant("complex type derivation references invalid type", nil)
-		}
-		steps |= derivationKindMask(derivation.Kind)
-		if simple, isSimple := derivation.Base.simpleID(); isSimple {
-			return simple, steps, nil
-		}
-		var isComplex bool
-		if current, isComplex = derivation.Base.complexID(); !isComplex {
-			return NoSimpleType, 0, nil
+		if err := walk.step(rt, derived); err != nil {
+			return complexDerivationWalk{}, err
 		}
 	}
-	return NoSimpleType, 0, xsderrors.InternalInvariant("complex type derivation graph is cyclic", nil)
+	return complexDerivationWalk{}, errComplexDerivationCycle
 }
 
-func complexAnyTypeDerivationMask(
-	rt *schemaBuild,
-	derived complexTypeID,
-	work func(int) error,
-) (DerivationMask, bool, error) {
-	var mask DerivationMask
-	for range len(rt.ComplexTypes) {
-		step, err := nextComplexAnyTypeDerivation(rt, derived, work)
-		if err != nil {
-			return 0, false, err
-		}
-		if !step.valid {
-			return 0, false, nil
-		}
-		mask |= step.mask
-		if step.done {
-			return mask, true, nil
-		}
-		derived = step.next
-	}
-	return 0, false, xsderrors.InternalInvariant("complex type derivation graph is cyclic", nil)
-}
-
-type complexAnyTypeDerivationStep struct {
-	next  complexTypeID
-	mask  DerivationMask
-	done  bool
-	valid bool
-}
-
-func nextComplexAnyTypeDerivation(
-	rt *schemaBuild,
-	derived complexTypeID,
-	work func(int) error,
-) (complexAnyTypeDerivationStep, error) {
-	if err := work(1); err != nil {
-		return complexAnyTypeDerivationStep{}, err
-	}
-	if derived == rt.AnyType {
-		return complexAnyTypeDerivationStep{done: true, valid: true}, nil
-	}
-	typ, ok := rt.ComplexTypeDerivation(derived)
+func (walk *complexDerivationWalk) step(rt *schemaBuild, derived TypeID) error {
+	current, ok := walk.end.complexID()
 	if !ok {
-		return complexAnyTypeDerivationStep{}, xsderrors.InternalInvariant("complex type derivation references invalid type", nil)
+		return errComplexDerivationWalkInvalid
 	}
-	step := complexAnyTypeDerivationStep{mask: derivationKindMask(typ.Kind), valid: true}
-	if typ.Base.isSimple() {
-		step.mask |= DerivationRestriction
-		step.done = true
-		return step, nil
-	}
-	parent, ok := typ.Base.complexID()
+	typ, ok := rt.ComplexTypeDerivation(current)
 	if !ok {
-		return complexAnyTypeDerivationStep{}, xsderrors.InternalInvariant("complex type other than anyType has no base type", nil)
+		return errComplexDerivationWalkInvalid
 	}
-	step.next = parent
-	return step, nil
+	if walk.end != derived {
+		walk.between |= typ.Block
+	}
+	walk.methods |= derivationKindMask(typ.Kind)
+	walk.end = typ.Base
+	return nil
 }
 
 // unionMembersPerStep is how many member type IDs one step pays for comparing.
 const unionMembersPerStep = 64
 
-// simpleTypeDerivationMaskOf reports how derived derives from base: its base
-// chain, derived included, holds base or one of the members unionMembers gives
-// base. No such member is itself a union without facets
-// (appendFlattenedUnionMember), so membership is one level deep. member reports
-// that derived itself is a member, along no base-chain step.
-func simpleTypeDerivationMaskOf(
+// simpleTypeDerivationVia returns the first type of derived's base chain,
+// derived included, that is base or one of the members unionMembers gives base,
+// or NoSimpleType when derived does not derive from base. No such member is
+// itself a union without facets (appendFlattenedUnionMember), so membership is
+// one level deep.
+func simpleTypeDerivationVia(
 	rt *schemaBuild,
 	derived, base SimpleTypeID,
 	work func(int) error,
-) (mask DerivationMask, member, found bool, err error) {
+) (SimpleTypeID, error) {
 	if derived == base {
-		return 0, false, true, nil
+		return base, nil
 	}
 	baseType, ok, err := rt.SimpleTypeDerivation(base)
 	if err != nil || !ok {
-		return 0, false, false, err
+		return NoSimpleType, err
 	}
-	members := unionMembers(baseType)
+	return firstInBaseChain(rt, derived, base, unionMembers(baseType), work)
+}
+
+func firstInBaseChain(
+	rt *schemaBuild,
+	derived, base SimpleTypeID,
+	members []SimpleTypeID,
+	work func(int) error,
+) (SimpleTypeID, error) {
 	steps := 1 + (len(members)+unionMembersPerStep-1)/unionMembersPerStep
 	for current := derived; current != NoSimpleType; {
 		if err := work(steps); err != nil {
-			return 0, false, false, err
+			return NoSimpleType, err
 		}
 		typ, ok, err := rt.SimpleTypeDerivation(current)
 		if err != nil || !ok {
-			return 0, false, false, err
+			return NoSimpleType, err
 		}
-		if member := slices.Contains(members, current); member || current == base {
-			return DerivationRestriction, member && current == derived, true, nil
+		if current == base || slices.Contains(members, current) {
+			return current, nil
 		}
 		current = typ.Base
 	}
-	return 0, false, false, nil
+	return NoSimpleType, nil
 }
 
 // unionMembers returns the {member type definitions} a derivation can pass
@@ -747,57 +673,4 @@ func unionMembers(typ simpleTypeDerivation) []SimpleTypeID {
 		return nil
 	}
 	return typ.Union
-}
-
-func complexTypeDerivationMask(
-	rt *schemaBuild,
-	derived, base complexTypeID,
-	work func(int) error,
-) (DerivationMask, bool, error) {
-	if !validID(base, len(rt.ComplexTypes)) {
-		return 0, false, xsderrors.InternalInvariant("complex type derivation references invalid base", nil)
-	}
-	var mask DerivationMask
-	for range len(rt.ComplexTypes) {
-		step, ok, err := complexParentDerivation(rt, derived, work)
-		if err != nil {
-			return 0, false, err
-		}
-		if !ok {
-			return 0, false, nil
-		}
-		mask |= step.mask
-		if step.parent == base {
-			return mask, true, nil
-		}
-		derived = step.parent
-	}
-	return 0, false, xsderrors.InternalInvariant("complex type derivation graph is cyclic", nil)
-}
-
-type complexParentDerivationStep struct {
-	parent complexTypeID
-	mask   DerivationMask
-}
-
-func complexParentDerivation(
-	rt *schemaBuild,
-	derived complexTypeID,
-	work func(int) error,
-) (complexParentDerivationStep, bool, error) {
-	if err := work(1); err != nil {
-		return complexParentDerivationStep{}, false, err
-	}
-	typ, ok := rt.ComplexTypeDerivation(derived)
-	if !ok {
-		return complexParentDerivationStep{}, false, xsderrors.InternalInvariant("complex type derivation references invalid type", nil)
-	}
-	if derived == rt.AnyType || typ.Base.isSimple() {
-		return complexParentDerivationStep{}, false, nil
-	}
-	parent, ok := typ.Base.complexID()
-	if !ok {
-		return complexParentDerivationStep{}, false, xsderrors.InternalInvariant("complex type other than anyType has no base type", nil)
-	}
-	return complexParentDerivationStep{parent: parent, mask: derivationKindMask(typ.Kind)}, true, nil
 }

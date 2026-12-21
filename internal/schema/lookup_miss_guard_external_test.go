@@ -15,7 +15,6 @@ import (
 var toleratedMisses = map[string]string{
 	"schema.childOrderState.acceptFacet":             "acceptFacet sees every admitted child of a restriction step, and a child that is not a facet has no facet mask to record",
 	"schema.substitutionCompilation.linkAffiliation": "an unresolved substitutionGroup head loads and leaves the member without an affiliation (I-023, W3C saxonMeta missing002)",
-	"schema.deriveTypeMask":                          "a simple type derives from no complex type but anyType, which the function decides before this branch (Type Derivation OK (Simple))",
 	"schema.componentReach.markSimpleType":           "reachability tracks only user-defined simple types; a builtin or an empty slot (NoSimpleType, as the text type of a complex type without simple content) has no user index",
 	"schema.checkValueConstraintAttributes":          "default is optional on xs:element and xs:attribute, and without it src-element.1 and src-attribute.1 and 2 do not apply",
 	"schema.checkAttributeDeclarationName":           "an attribute reference has no name attribute, and xmlns Not Allowed constrains only a declared name",

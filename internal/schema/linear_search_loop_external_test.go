@@ -10,8 +10,8 @@ import (
 // call a linear search of package slices, each with the bound that keeps the
 // loop from growing with the schema.
 var linearSearchesInLoops = map[string]string{
-	"particlesNeedUPACheck":      "the slice searched holds at most upaNameScanLimit names; a wider set records them in particleNameSet",
-	"simpleTypeDerivationMaskOf": "every search charges MaxSchemaDependencySteps one step for each unionMembersPerStep members it can read",
+	"particlesNeedUPACheck": "the slice searched holds at most upaNameScanLimit names; a wider set records them in particleNameSet",
+	"firstInBaseChain":      "every search charges MaxSchemaDependencySteps one step for each unionMembersPerStep members it can read",
 }
 
 // TestLinearSearchesInLoopsAreBounded rejects a call of slices.Contains,

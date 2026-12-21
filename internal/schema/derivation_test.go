@@ -223,7 +223,7 @@ func TestTypeDerivationMaskHandlesDeepComplexSimpleChain(t *testing.T) {
 
 	const depth = 10_000
 	complexTypes := make([]complexTypeDerivation, depth)
-	for i := range depth - 1 {
+	for i := 1; i < depth-1; i++ {
 		complexTypes[i] = complexTypeDerivation{
 			Base: complexRef(complexTypeID(i + 1)),
 			Kind: derivationKindExtension,
@@ -231,7 +231,7 @@ func TestTypeDerivationMaskHandlesDeepComplexSimpleChain(t *testing.T) {
 	}
 	complexTypes[depth-1] = complexTypeDerivation{Base: simpleRef(0), Kind: derivationKindExtension}
 	rt := derivationFixture{complex: complexTypes}
-	mask, ok := typeDerivationMaskForTest(rt.build(), complexRef(0), simpleRef(0))
+	mask, ok := typeDerivationMaskForTest(rt.build(), complexRef(1), simpleRef(0))
 	if !ok || mask != DerivationExtension {
 		t.Fatalf("deep complex simple-base mask = %08b, %v; want extension, true", mask, ok)
 	}
@@ -247,9 +247,9 @@ func TestTypeDerivationMaskHandlesDeepComplexSimpleBaseChain(t *testing.T) {
 	}
 	rt := derivationFixture{
 		simple:  simpleTypes,
-		complex: []complexTypeDerivation{{Base: simpleRef(userSimpleType(depth - 1)), Kind: derivationKindExtension}},
+		complex: []complexTypeDerivation{{}, {Base: simpleRef(userSimpleType(depth - 1)), Kind: derivationKindExtension}},
 	}
-	mask, ok := typeDerivationMaskForTest(rt.build(), complexRef(0), simpleRef(userSimpleType(0)))
+	mask, ok := typeDerivationMaskForTest(rt.build(), complexRef(1), simpleRef(userSimpleType(0)))
 	want := DerivationExtension | DerivationRestriction
 	if !ok || mask != want {
 		t.Fatalf("deep complex simple-base chain mask = %08b, %v; want %08b, true", mask, ok, want)

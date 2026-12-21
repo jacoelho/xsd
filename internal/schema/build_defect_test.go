@@ -276,10 +276,6 @@ func TestDerivationWalksReportMissingTypesAndCyclesAsInternalInvariants(t *testi
 			_, err := substitutionTypeBlocks(rt, complexRef(derived), complexRef(rt.AnyType), unboundedTypeDerivationWork)
 			return err
 		},
-		"derivation to a complex base": func(rt *schemaBuild, derived complexTypeID) error {
-			_, _, err := complexTypeDerivationMask(rt, derived, rt.AnyType, unboundedTypeDerivationWork)
-			return err
-		},
 		"derivation to anyType": func(rt *schemaBuild, derived complexTypeID) error {
 			_, _, err := deriveTypeMask(rt, complexRef(derived), complexRef(rt.AnyType), unboundedTypeDerivationWork)
 			return err
@@ -326,7 +322,7 @@ func TestDerivationWalksReportMissingTypesAndCyclesAsInternalInvariants(t *testi
 			return err
 		},
 		"derivation to a complex base": func(rt *schemaBuild, derived, base complexTypeID) error {
-			_, _, err := complexTypeDerivationMask(rt, derived, base, unboundedTypeDerivationWork)
+			_, _, err := deriveTypeMask(rt, complexRef(derived), complexRef(base), unboundedTypeDerivationWork)
 			return err
 		},
 	}
@@ -341,15 +337,15 @@ func TestDerivationWalksReportMissingTypesAndCyclesAsInternalInvariants(t *testi
 		t.Parallel()
 		c, _ := newEmptyComplexTypePublicationCompiler(t, buildDefectSchema)
 		derived := buildDefectSimpleType(t, &c.rt, "ShortCode")
-		_, _, found, err := simpleTypeDerivationMaskOf(&c.rt, derived, builtinSimpleTypeIDOf(t, &c.rt, "boolean"), unboundedTypeDerivationWork)
-		if err != nil || found {
-			t.Fatalf("derivation = %v, %v, want not derived and no error", found, err)
+		via, err := simpleTypeDerivationVia(&c.rt, derived, builtinSimpleTypeIDOf(t, &c.rt, "boolean"), unboundedTypeDerivationWork)
+		if err != nil || via != NoSimpleType {
+			t.Fatalf("derivation passes through %v, %v, want not derived and no error", via, err)
 		}
 	})
 	t.Run("simple derivation/derived outside the type table", func(t *testing.T) {
 		t.Parallel()
 		c, _ := newEmptyComplexTypePublicationCompiler(t, buildDefectSchema)
-		_, _, _, err := simpleTypeDerivationMaskOf(&c.rt, SimpleTypeID(outsideTable), builtinSimpleTypeIDOf(t, &c.rt, "boolean"), unboundedTypeDerivationWork)
+		_, err := simpleTypeDerivationVia(&c.rt, SimpleTypeID(outsideTable), builtinSimpleTypeIDOf(t, &c.rt, "boolean"), unboundedTypeDerivationWork)
 		expectDiagnostic(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 	})
 }
