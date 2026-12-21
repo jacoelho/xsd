@@ -89,10 +89,10 @@ func (c *compiler) compileAnonymousSimple(ctx *schemaSetDocument, n *schemaNode)
 }
 
 func (c *compiler) compileSimpleType(ctx *schemaSetDocument, n *schemaNode, name QName) (simpleTypeDraft, error) {
-	child := simpleTypeDerivationChild(n)
-	if child == nil {
+	if len(n.children) == 0 {
 		return simpleTypeDraft{}, withSchemaCompileLocation(n, xsderrors.InternalInvariant("simpleType child order admitted no derivation", nil))
 	}
+	child := n.children[0]
 	switch child.local {
 	case vocab.XSDElemRestriction:
 		return c.compileRestriction(ctx, child, name)
@@ -103,16 +103,6 @@ func (c *compiler) compileSimpleType(ctx *schemaSetDocument, n *schemaNode, name
 	default:
 		return simpleTypeDraft{}, xsderrors.InternalInvariant("simpleType child validator admitted "+child.local, nil)
 	}
-}
-
-func simpleTypeDerivationChild(n *schemaNode) *schemaNode {
-	for _, child := range n.children {
-		if child.local == vocab.XSDElemAnnotation {
-			continue
-		}
-		return child
-	}
-	return nil
 }
 
 func simpleFinalMaskWithDefaultChecked(n *schemaNode, def DerivationMask) (DerivationMask, error) {
@@ -270,7 +260,6 @@ func (c *compiler) compileUnion(ctx *schemaSetDocument, n *schemaNode, name QNam
 		compiler: c,
 		ctx:      ctx,
 		node:     n,
-		children: schemaSimpleTypeChildren(n),
 		first:    len(c.unionMembers.resolved),
 		typeDef: simpleTypeDraft{
 			decl: simpleType{Name: name},
@@ -341,7 +330,6 @@ type simpleUnionCompilation struct {
 	compiler *compiler
 	ctx      *schemaSetDocument
 	node     *schemaNode
-	children []*schemaNode
 	typeDef  simpleTypeDraft
 	// first is the index of this union's first member in the resolved stack
 	// of the compiler, and named counts the members there that memberTypes
@@ -359,7 +347,7 @@ func (c *simpleUnionCompilation) resolveMembers(memberTypes []xml.Name) error {
 		}
 	}
 	c.named = len(c.compiler.unionMembers.resolved) - c.first
-	for _, child := range c.children {
+	for _, child := range c.node.children {
 		id, err := c.compiler.compileAnonymousSimple(c.ctx, child)
 		if err != nil {
 			return err
@@ -405,7 +393,7 @@ func (c *simpleUnionCompilation) flattenMembers() error {
 	for i, id := range scratch.resolved[c.first:read] {
 		node := c.node
 		if i >= c.named {
-			node = c.children[i-c.named]
+			node = c.node.children[i-c.named]
 		}
 		if err := c.flatten(node, id, read); err != nil {
 			return err

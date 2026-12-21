@@ -177,8 +177,7 @@ func TestCheckUnsupportedSchemaNode(t *testing.T) {
 			doc, err := parseSchemaStartFixture(t, fixture)
 			assertSchemaStartFixture(t, err, fixture)
 			if fixture.wantOpaque {
-				annotation := doc.root.firstXS(vocab.XSDElemAnnotation)
-				if annotation == nil || len(annotation.children) != 0 || retainedNodeCount(doc.root) != 2 {
+				if retainedNodeCount(doc.root) != 1 {
 					t.Fatalf("opaque payload retained grammar nodes: %#v", doc)
 				}
 			}

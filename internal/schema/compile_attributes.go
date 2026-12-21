@@ -130,29 +130,15 @@ func (c *compiler) compileDirectAttributeGroupUse(ctx *schemaSetDocument, parent
 	if mode != derivationKindNone || base != noAttributeUseSet {
 		return noAttributeUseSet, false, nil
 	}
-	child, ok := soleAttributeGroupChild(parent)
-	if !ok {
+	if len(parent.children) != 1 || parent.children[0].local != vocab.XSDElemAttributeGroup {
 		return noAttributeUseSet, false, nil
 	}
+	child := parent.children[0]
 	id, err := c.compileAttributeGroupUseID(ctx, child)
 	if err != nil {
 		return noAttributeUseSet, true, withSchemaCompileLocation(child, err)
 	}
 	return id, true, nil
-}
-
-func soleAttributeGroupChild(parent *schemaNode) (*schemaNode, bool) {
-	var group *schemaNode
-	for _, child := range parent.children {
-		if child.local == vocab.XSDElemAnnotation {
-			continue
-		}
-		if child.local != vocab.XSDElemAttributeGroup || group != nil {
-			return nil, false
-		}
-		group = child
-	}
-	return group, group != nil
 }
 
 // attributeUseCompilation keeps source directives separate from actual uses.
@@ -178,9 +164,6 @@ func newAttributeUseCompilation(ctx *schemaSetDocument, c *compiler, inherited a
 
 func (b *attributeUseCompilation) addChildren(parent *schemaNode) error {
 	for _, child := range parent.children {
-		if child.local == vocab.XSDElemAnnotation {
-			continue
-		}
 		if err := b.add(child); err != nil {
 			return err
 		}

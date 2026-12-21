@@ -3663,12 +3663,8 @@ func TestSchemaParserDoesNotRetainOpaqueAnnotationPayload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	annotation := root.ChildForTest(0)
-	if annotation == nil {
-		t.Fatal("xs:annotation is not retained")
-	}
-	if children := annotation.ChildrenForTest(); len(children) != 0 || annotation.HasNonWhitespaceText() {
-		t.Fatalf("retained opaque payload: text=%t children=%d", annotation.HasNonWhitespaceText(), len(children))
+	if children := root.ChildrenForTest(); len(children) != 0 {
+		t.Fatalf("retained %d nodes for an annotation", len(children))
 	}
 }
 
@@ -3706,19 +3702,15 @@ func TestSchemaNamespaceContextsAreIsolated(t *testing.T) {
 	if _, ok := root.NamespaceLookupForTest("t"); ok {
 		t.Fatal("root namespace context should not be retained")
 	}
-	annotation := root.ChildForTest(1)
-	if _, ok := annotation.NamespaceLookupForTest("t"); ok {
-		t.Fatal("annotation namespace context should not be retained")
-	}
-	prefixed := root.ChildForTest(2)
+	prefixed := root.ChildForTest(1)
 	if _, ok := prefixed.NamespaceLookupForTest("t"); ok {
 		t.Fatal("ordinary element namespace context should not be retained")
 	}
-	defaulted := root.ChildForTest(3)
+	defaulted := root.ChildForTest(2)
 	if got, ok := defaulted.NamespaceLookupForTest(""); !ok || got != "urn:test" {
 		t.Fatalf("default value namespace = %q, %t; want urn:test, true", got, ok)
 	}
-	local := root.ChildForTest(4)
+	local := root.ChildForTest(3)
 	if got, ok := local.NamespaceLookupForTest("u"); !ok || got != "urn:test" {
 		t.Fatalf("fixed value namespace = %q, %t; want urn:test, true", got, ok)
 	}
