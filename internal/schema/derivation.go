@@ -229,11 +229,6 @@ func applyComplexDerivationKind(r *typeDerivationIndex, index int, kind derivati
 	return nil
 }
 
-type derivationForestFrame struct {
-	node  int
-	child int
-}
-
 type derivationForest struct {
 	in    []uint32
 	out   []uint32
@@ -245,24 +240,19 @@ type derivationForest struct {
 // that convert type IDs to parents own that bound.
 func buildDerivationForest(parents []int) (derivationForest, bool) {
 	firstChild, nextSibling := derivationForestChildren(parents)
-	audit := derivationForestAudit{
-		firstChild:  firstChild,
-		nextSibling: nextSibling,
-		in:          make([]uint32, len(parents)),
-		out:         make([]uint32, len(parents)),
-		state:       make([]uint8, len(parents)),
-		order:       make([]int, 0, len(parents)),
-		stack:       make([]derivationForestFrame, 0, min(len(parents), 1_024)),
+	forest := derivationForest{
+		in:    make([]uint32, len(parents)),
+		out:   make([]uint32, len(parents)),
+		order: make([]int, 0, len(parents)),
 	}
 	for i, parent := range parents {
-		if parent < 0 && audit.state[i] == 0 && !audit.visit(i) {
-			return derivationForest{}, false
+		if parent < 0 {
+			forest.visit(i, parents, firstChild, nextSibling)
 		}
 	}
-	if slices.Contains(audit.state, uint8(0)) {
-		return derivationForest{}, false
-	}
-	return derivationForest{in: audit.in, out: audit.out, order: audit.order}, true
+	// A node has one parent, so the walk from the roots visits it at most
+	// once, and misses exactly the nodes on a cycle or below one.
+	return forest, len(forest.order) == len(parents)
 }
 
 func derivationForestChildren(parents []int) (firstChild, nextSibling []int) {
@@ -282,48 +272,27 @@ func derivationForestChildren(parents []int) (firstChild, nextSibling []int) {
 	return firstChild, nextSibling
 }
 
-type derivationForestAudit struct {
-	firstChild  []int
-	nextSibling []int
-	in          []uint32
-	out         []uint32
-	state       []uint8
-	order       []int
-	stack       []derivationForestFrame
-	clock       uint32
-}
-
-func (a *derivationForestAudit) visit(root int) bool {
-	a.push(root)
-	for len(a.stack) != 0 {
-		last := len(a.stack) - 1
-		frame := &a.stack[last]
-		if frame.child < 0 {
-			a.complete(last, frame.node)
+// visit numbers the tree of root in preorder: the entry of a node is its
+// position, and its exit is the position after its last descendant.
+func (f *derivationForest) visit(root int, parents, firstChild, nextSibling []int) {
+	node := root
+	for {
+		f.in[node] = uint32(len(f.order)) // #nosec G115 -- nodes are type IDs, which are uint32.
+		f.order = append(f.order, node)
+		if firstChild[node] >= 0 {
+			node = firstChild[node]
 			continue
 		}
-		child := frame.child
-		frame.child = a.nextSibling[child]
-		if a.state[child] != 0 {
-			return false
+		f.out[node] = uint32(len(f.order)) // #nosec G115 -- as the entry.
+		for nextSibling[node] < 0 {
+			node = parents[node]
+			if node < 0 {
+				return
+			}
+			f.out[node] = uint32(len(f.order)) // #nosec G115 -- as the entry.
 		}
-		a.push(child)
+		node = nextSibling[node]
 	}
-	return true
-}
-
-func (a *derivationForestAudit) push(node int) {
-	a.state[node] = 1
-	a.in[node] = a.clock
-	a.clock++
-	a.order = append(a.order, node)
-	a.stack = append(a.stack, derivationForestFrame{node: node, child: a.firstChild[node]})
-}
-
-func (a *derivationForestAudit) complete(last, node int) {
-	a.out[node] = a.clock
-	a.state[node] = 2
-	a.stack = a.stack[:last]
 }
 
 // AnyTypeID returns the complex type ID of xs:anyType.
