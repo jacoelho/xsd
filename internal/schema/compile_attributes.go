@@ -99,8 +99,11 @@ func (c *compiler) compileAttributeUses(ctx *schemaSetDocument, parent *schemaNo
 	if c.inheritsAttributeUseSet(parent, base, mode) {
 		return base, nil
 	}
-	inherited, inheritedWildcard := c.rt.attributeUsesAndWildcardForCompilation(base)
-	compilation := newAttributeUseCompilation(ctx, c, inherited, inheritedWildcard, mode)
+	inherited := attributeUseSet{Wildcard: NoWildcard}
+	if base != noAttributeUseSet {
+		inherited = c.rt.AttributeUseSets[base]
+	}
+	compilation := newAttributeUseCompilation(ctx, c, inherited, mode)
 	if err := compilation.addChildren(parent); err != nil {
 		return noAttributeUseSet, err
 	}
@@ -152,33 +155,24 @@ func soleAttributeGroupChild(parent *schemaNode) (*schemaNode, bool) {
 	return group, group != nil
 }
 
-// attributeUseCompilation keeps source directives separate from actual uses;
-// inherited uses remain immutable until the completed set is assembled.
+// attributeUseCompilation keeps source directives separate from actual uses.
+// inherited is the completed set of the base, read and never written.
 type attributeUseCompilation struct {
-	compiler       *compiler
-	ctx            *schemaSetDocument
-	seen           map[QName]uint32
-	inheritedIndex map[QName]int
-	prohibited     map[QName]struct{}
-	uses           []attributeUse
-	inherited      []attributeUse
-	wildcards      attributeWildcardBuilder
+	compiler   *compiler
+	ctx        *schemaSetDocument
+	seen       map[QName]uint32
+	prohibited map[QName]struct{}
+	uses       []attributeUse
+	inherited  attributeUseSet
+	wildcards  attributeWildcardBuilder
 }
 
-func newAttributeUseCompilation(ctx *schemaSetDocument, c *compiler, inherited []attributeUse, inheritedWildcard WildcardID, mode derivationKind) attributeUseCompilation {
-	var inheritedIndex map[QName]int
-	if len(inherited) != 0 {
-		inheritedIndex = make(map[QName]int, len(inherited))
-	}
-	for i := range inherited {
-		inheritedIndex[inherited[i].Name] = i
-	}
+func newAttributeUseCompilation(ctx *schemaSetDocument, c *compiler, inherited attributeUseSet, mode derivationKind) attributeUseCompilation {
 	return attributeUseCompilation{
-		compiler:       c,
-		ctx:            ctx,
-		inheritedIndex: inheritedIndex,
-		inherited:      inherited,
-		wildcards:      newAttributeWildcardBuilder(inheritedWildcard, mode),
+		compiler:  c,
+		ctx:       ctx,
+		inherited: inherited,
+		wildcards: newAttributeWildcardBuilder(inherited.Wildcard, mode),
 	}
 }
 
@@ -285,7 +279,7 @@ func (b *attributeUseCompilation) validateRequiredInheritedUses(set attributeUse
 	if b.wildcards.mode != derivationKindRestriction {
 		return nil
 	}
-	for _, use := range b.inherited {
+	for _, use := range b.inherited.Uses {
 		if _, present := set.Index[use.Name]; use.Required && !present {
 			return xsderrors.New(xsderrors.CodeSchemaInvalidAttribute, "complex restriction omits required base attribute", nil)
 		}
@@ -295,7 +289,7 @@ func (b *attributeUseCompilation) validateRequiredInheritedUses(set attributeUse
 
 func (b *attributeUseCompilation) finalUses() []attributeUse {
 	uses := b.uses
-	for _, inherited := range b.inherited {
+	for _, inherited := range b.inherited.Uses {
 		if _, explicit := b.seen[inherited.Name]; explicit {
 			continue
 		}
@@ -344,9 +338,9 @@ func sameAttributeUseComponent(first, second attributeUse) bool {
 }
 
 func (b *attributeUseCompilation) validateInheritedUse(use attributeUse) error {
-	index, inherited := b.inheritedIndex[use.Name]
+	index, inherited := b.inherited.Index[use.Name]
 	if b.wildcards.mode != derivationKindRestriction {
-		if inherited && !sameAttributeUseComponent(use, b.inherited[index]) {
+		if inherited && !sameAttributeUseComponent(use, b.inherited.Uses[index]) {
 			return xsderrors.New(xsderrors.CodeSchemaDuplicate, "duplicate attribute use", nil)
 		}
 		return nil
@@ -361,7 +355,7 @@ func (b *attributeUseCompilation) validateInheritedUse(use attributeUse) error {
 		}
 		return nil
 	}
-	return b.validateRestrictedUse(b.inherited[index], use)
+	return b.validateRestrictedUse(b.inherited.Uses[index], use)
 }
 
 func (b *attributeUseCompilation) validateRestrictedUse(base, use attributeUse) error {

@@ -114,18 +114,6 @@ func (rt *schemaBuild) derivedSimpleType(id SimpleTypeID, name QName) (simpleTyp
 	}, nil
 }
 
-// attributeUsesAndWildcardForCompilation copies only the use slice. Value
-// constraints are immutable after admission, and compilation replaces whole
-// attributeUse values when applying overrides, so cloning each pointed record
-// here only adds work to the inherited-use path.
-func (rt *schemaBuild) attributeUsesAndWildcardForCompilation(id attributeUseSetID) ([]attributeUse, WildcardID) {
-	if id == noAttributeUseSet {
-		return nil, NoWildcard
-	}
-	set := rt.AttributeUseSets[id]
-	return slices.Clone(set.Uses), set.Wildcard
-}
-
 // simpleListItemReachesList reports whether the completed type id is a list
 // or a union with a list among its flattened members.
 func (c *compiler) simpleListItemReachesList(id SimpleTypeID) (bool, error) {
