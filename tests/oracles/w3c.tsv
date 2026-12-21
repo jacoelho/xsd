@@ -91,14 +91,6 @@ w3c/msMeta/Particles_w3c.xml/particlesZ036_b2	schema	dotnet	schema-valid
 w3c/msMeta/Particles_w3c.xml/particlesZ036_b2	schema	libxml2	schema-valid	
 w3c/msMeta/Particles_w3c.xml/particlesZ036_b2	schema	xerces	schema-valid	
 w3c/msMeta/Particles_w3c.xml/particlesZ036_b2	schema	xmlschema	schema-valid	
-w3c/msMeta/Particles_w3c.xml/particlesZ036_c	particlesZ036_c.v	dotnet	valid	
-w3c/msMeta/Particles_w3c.xml/particlesZ036_c	particlesZ036_c.v	libxml2	valid	
-w3c/msMeta/Particles_w3c.xml/particlesZ036_c	particlesZ036_c.v	xerces	error	java.lang.OutOfMemoryError: Java heap space
-w3c/msMeta/Particles_w3c.xml/particlesZ036_c	particlesZ036_c.v	xmlschema	valid	
-w3c/msMeta/Particles_w3c.xml/particlesZ036_c	schema	dotnet	schema-valid	
-w3c/msMeta/Particles_w3c.xml/particlesZ036_c	schema	libxml2	schema-valid	
-w3c/msMeta/Particles_w3c.xml/particlesZ036_c	schema	xerces	schema-valid	
-w3c/msMeta/Particles_w3c.xml/particlesZ036_c	schema	xmlschema	schema-valid	
 w3c/msMeta/Regex_w3c.xml/HighSurrogates	HighSurrogates.i	dotnet	invalid	HighSurrogates.xml:1:111: The 'value' attribute is invalid - The value '' is invalid according to its datatype 'String' - The Pattern constraint failed.
 w3c/msMeta/Regex_w3c.xml/HighSurrogates	HighSurrogates.i	libxml2	invalid	HighSurrogates.xml:1: element doc: Schemas validity error : Element 'doc', attribute 'value': [facet 'pattern'] The value '' is not accepted by the pattern '\p{IsHighSurrogates}+'.
 w3c/msMeta/Regex_w3c.xml/HighSurrogates	HighSurrogates.i	xmlschema	invalid	line None: attribute value='': value doesn't match any pattern of ['\\p{IsHighSurrogates}+'] (path /doc)

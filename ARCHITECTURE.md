@@ -2779,6 +2779,12 @@ condition on a job or step and no path filter on a trigger.
   Its entry row counts iterations as they start and is the only accepting
   row, so a partial iteration cannot end. A variable-length body can have
   several possible restart points and still uses the general automaton.
+  There a repeat's count returns to zero where the repeat ends, and a state
+  drops each configuration that another one covers
+  (`deterministicModelCompilation.withoutCovered`), so a state of nested
+  repeats of optional content does not hold one configuration for each way to
+  divide a run into repetitions. The states still grow with the product of the
+  outer and inner counts, and `MaxContentModelStates` refuses larger ones.
 - Adding a pointer for each optional dispatch mode would enlarge every
   row. Instead one optional descriptor replaces the embedded map, data
   slice and dispatch kind. Linear rows carry only a nil pointer. Indexed

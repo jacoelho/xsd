@@ -122,7 +122,7 @@ func TestDFAGuardsAndActionsReportCounterOutOfRangeAsInternalInvariant(t *testin
 			_, err := dfaGuardOK(counters, caps, compiledGuard{Kind: compiledGuardKind(200), Slot: 0, N: 1})
 			return err
 		}(),
-		"cap slot":           addCounterCaps(caps, []compiledGuard{{Kind: compiledGuardLoopMax, Slot: outside, N: 2}}),
+		"cap slot":           dfaCounterBounds{caps: caps, mins: caps}.add([]compiledGuard{{Kind: compiledGuardLoopMax, Slot: outside, N: 2}}),
 		"action counter":     applyDFAActions(counters, caps, []compiledAction{{Kind: compiledActionInc, Slot: outside}}),
 		"action without cap": applyDFAActions([]uint32{0, 0}, caps, []compiledAction{{Kind: compiledActionInc, Slot: outside}}),
 	} {

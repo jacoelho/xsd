@@ -39056,6 +39056,438 @@
           "role": "principal"
         }
       ]
+    },
+    {
+      "id": "project/content-models/nested-counts/optional-content",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/content-models/nested-counts/optional-content/schema.xsd",
+        "description": "A sequence of up to 20 repetitions holds two optional elements of up to 20 occurrences each. Many divisions into repetitions match the same children, and one of them decides validity.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-particle"
+        ],
+        "conditions": [
+          "A run of the first element fills one repetition after another, so 400 are admitted and 401 are not.",
+          "The second element ends the repetition its predecessor is in, so 20 pairs are admitted and a further element is not."
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/content-models/nested-counts/optional-content/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-particle",
+          "clause": "Element Sequence Locally Valid (Particle), clauses 2.1–2.3 and 3.1–3.3"
+        }
+      },
+      "instances": [
+        {
+          "testName": "every-repetition-full",
+          "file": "corpus/project/content-models/nested-counts/optional-content/every-repetition-full.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-particle",
+            "clause": "Element Sequence Locally Valid (Particle), clauses 2.1–2.3 and 3.1–3.3"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-044"
+            },
+            "libxml2": {
+              "record": "I-044"
+            }
+          }
+        },
+        {
+          "testName": "one-past-every-repetition",
+          "file": "corpus/project/content-models/nested-counts/optional-content/one-past-every-repetition.xml",
+          "expected": "invalid",
+          "errorCode": "validation.element",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-particle",
+            "clause": "Element Sequence Locally Valid (Particle), clauses 2.1–2.3 and 3.1–3.3"
+          }
+        },
+        {
+          "testName": "pairs",
+          "file": "corpus/project/content-models/nested-counts/optional-content/pairs.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-particle",
+            "clause": "Element Sequence Locally Valid (Particle), clauses 2.1–2.3 and 3.1–3.3"
+          },
+          "differences": {
+            "dotnet": {
+              "record": "I-044"
+            }
+          }
+        },
+        {
+          "testName": "one-past-pairs",
+          "file": "corpus/project/content-models/nested-counts/optional-content/one-past-pairs.xml",
+          "expected": "invalid",
+          "errorCode": "validation.element",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-particle",
+            "clause": "Element Sequence Locally Valid (Particle), clauses 2.1–2.3 and 3.1–3.3"
+          }
+        },
+        {
+          "testName": "empty",
+          "file": "corpus/project/content-models/nested-counts/optional-content/empty.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-particle",
+            "clause": "Element Sequence Locally Valid (Particle), clauses 2.1–2.3 and 3.1–3.3"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/content-models/nested-counts/optional-content/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/content-models/nested-counts/optional-content/every-repetition-full.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/nested-counts/optional-content/one-past-every-repetition.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/nested-counts/optional-content/pairs.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/nested-counts/optional-content/one-past-pairs.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/nested-counts/optional-content/empty.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/content-models/nested-counts/minimum-repetitions",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/content-models/nested-counts/minimum-repetitions/schema.xsd",
+        "description": "A sequence of three or four repetitions holds one or two of its first element. A shorter run meets the minimum only when it is divided into more repetitions.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-particle"
+        ],
+        "conditions": [
+          "Three elements match only as three repetitions of one element. Dividing them as two and one gives too few repetitions."
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/content-models/nested-counts/minimum-repetitions/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-particle",
+          "clause": "Element Sequence Locally Valid (Particle), clauses 2.1–2.3 and 3.1–3.3"
+        }
+      },
+      "instances": [
+        {
+          "testName": "minimum",
+          "file": "corpus/project/content-models/nested-counts/minimum-repetitions/minimum.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-particle",
+            "clause": "Element Sequence Locally Valid (Particle), clauses 2.1–2.3 and 3.1–3.3"
+          }
+        },
+        {
+          "testName": "below-minimum",
+          "file": "corpus/project/content-models/nested-counts/minimum-repetitions/below-minimum.xml",
+          "expected": "invalid",
+          "errorCode": "validation.content",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-particle",
+            "clause": "Element Sequence Locally Valid (Particle), clauses 2.1–2.3 and 3.1–3.3"
+          }
+        },
+        {
+          "testName": "separated-minimum",
+          "file": "corpus/project/content-models/nested-counts/minimum-repetitions/separated-minimum.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-particle",
+            "clause": "Element Sequence Locally Valid (Particle), clauses 2.1–2.3 and 3.1–3.3"
+          }
+        },
+        {
+          "testName": "separated-below-minimum",
+          "file": "corpus/project/content-models/nested-counts/minimum-repetitions/separated-below-minimum.xml",
+          "expected": "invalid",
+          "errorCode": "validation.content",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-particle",
+            "clause": "Element Sequence Locally Valid (Particle), clauses 2.1–2.3 and 3.1–3.3"
+          }
+        },
+        {
+          "testName": "maximum",
+          "file": "corpus/project/content-models/nested-counts/minimum-repetitions/maximum.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-particle",
+            "clause": "Element Sequence Locally Valid (Particle), clauses 2.1–2.3 and 3.1–3.3"
+          }
+        },
+        {
+          "testName": "above-maximum",
+          "file": "corpus/project/content-models/nested-counts/minimum-repetitions/above-maximum.xml",
+          "expected": "invalid",
+          "errorCode": "validation.element",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-particle",
+            "clause": "Element Sequence Locally Valid (Particle), clauses 2.1–2.3 and 3.1–3.3"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/content-models/nested-counts/minimum-repetitions/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/content-models/nested-counts/minimum-repetitions/minimum.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/nested-counts/minimum-repetitions/below-minimum.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/nested-counts/minimum-repetitions/separated-minimum.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/nested-counts/minimum-repetitions/separated-below-minimum.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/nested-counts/minimum-repetitions/maximum.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/nested-counts/minimum-repetitions/above-maximum.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/content-models/nested-counts/full-repetitions",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/content-models/nested-counts/full-repetitions/schema.xsd",
+        "description": "A sequence of up to three repetitions holds up to three of its first element. Repetitions left for later children matter as much as occurrences left in the current one.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-particle"
+        ],
+        "conditions": [
+          "Three full repetitions match only when each run of three elements stays in one repetition."
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/content-models/nested-counts/full-repetitions/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-particle",
+          "clause": "Element Sequence Locally Valid (Particle), clauses 2.1–2.3 and 3.1–3.3"
+        }
+      },
+      "instances": [
+        {
+          "testName": "full",
+          "file": "corpus/project/content-models/nested-counts/full-repetitions/full.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-particle",
+            "clause": "Element Sequence Locally Valid (Particle), clauses 2.1–2.3 and 3.1–3.3"
+          }
+        },
+        {
+          "testName": "one-past-full",
+          "file": "corpus/project/content-models/nested-counts/full-repetitions/one-past-full.xml",
+          "expected": "invalid",
+          "errorCode": "validation.element",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-particle",
+            "clause": "Element Sequence Locally Valid (Particle), clauses 2.1–2.3 and 3.1–3.3"
+          }
+        },
+        {
+          "testName": "run-crosses-repetitions",
+          "file": "corpus/project/content-models/nested-counts/full-repetitions/run-crosses-repetitions.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-particle",
+            "clause": "Element Sequence Locally Valid (Particle), clauses 2.1–2.3 and 3.1–3.3"
+          }
+        },
+        {
+          "testName": "run-leaves-too-few",
+          "file": "corpus/project/content-models/nested-counts/full-repetitions/run-leaves-too-few.xml",
+          "expected": "invalid",
+          "errorCode": "validation.element",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-particle",
+            "clause": "Element Sequence Locally Valid (Particle), clauses 2.1–2.3 and 3.1–3.3"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/content-models/nested-counts/full-repetitions/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/content-models/nested-counts/full-repetitions/full.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/nested-counts/full-repetitions/one-past-full.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/nested-counts/full-repetitions/run-crosses-repetitions.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/nested-counts/full-repetitions/run-leaves-too-few.xml",
+          "role": "instance"
+        }
+      ]
+    },
+    {
+      "id": "project/content-models/nested-counts/exact-minimum-attribution-ambiguous",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "schema",
+        "sourceFile": "tests/corpus/project/content-models/nested-counts/exact-minimum-attribution-ambiguous/schema.xsd",
+        "description": "Three repetitions of one or two elements precede an optional element of the same name. A fourth element can continue the repetitions or be the element after them.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-nonambig"
+        ],
+        "conditions": [
+          "The division into three repetitions of one element ends the group, and every other division of three elements continues it."
+        ]
+      },
+      "schema": {
+        "expected": "invalid",
+        "errorCode": "schema.content_model",
+        "documents": [
+          {
+            "file": "corpus/project/content-models/nested-counts/exact-minimum-attribution-ambiguous/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-nonambig",
+          "clause": "Unique Particle Attribution"
+        },
+        "differences": {
+          "libxml2": {
+            "record": "I-028"
+          }
+        }
+      },
+      "files": [
+        {
+          "file": "corpus/project/content-models/nested-counts/exact-minimum-attribution-ambiguous/schema.xsd",
+          "role": "principal"
+        }
+      ]
+    },
+    {
+      "id": "project/content-models/nested-counts/exact-minimum-attribution-control",
+      "expectedSource": "project",
+      "source": {
+        "kind": "project",
+        "package": "validate",
+        "sourceFile": "tests/corpus/project/content-models/nested-counts/exact-minimum-attribution-control/schema.xsd",
+        "description": "Three repetitions of one element precede an optional element of the same name. The count of elements alone decides which particle takes each.",
+        "specification": [
+          "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-nonambig"
+        ],
+        "conditions": [
+          "Every run of three elements is three repetitions, so a fourth element can only be the one after them."
+        ]
+      },
+      "schema": {
+        "expected": "valid",
+        "documents": [
+          {
+            "file": "corpus/project/content-models/nested-counts/exact-minimum-attribution-control/schema.xsd",
+            "role": "principal"
+          }
+        ],
+        "rule": {
+          "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cos-nonambig",
+          "clause": "Unique Particle Attribution"
+        }
+      },
+      "instances": [
+        {
+          "testName": "after-repetitions",
+          "file": "corpus/project/content-models/nested-counts/exact-minimum-attribution-control/after-repetitions.xml",
+          "expected": "valid",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-particle",
+            "clause": "Element Sequence Locally Valid (Particle)"
+          }
+        },
+        {
+          "testName": "two-after-repetitions",
+          "file": "corpus/project/content-models/nested-counts/exact-minimum-attribution-control/two-after-repetitions.xml",
+          "expected": "invalid",
+          "errorCode": "validation.element",
+          "rule": {
+            "specRef": "https://www.w3.org/TR/2004/REC-xmlschema-1-20041028/structures.html#cvc-particle",
+            "clause": "Element Sequence Locally Valid (Particle)"
+          }
+        }
+      ],
+      "files": [
+        {
+          "file": "corpus/project/content-models/nested-counts/exact-minimum-attribution-control/schema.xsd",
+          "role": "principal"
+        },
+        {
+          "file": "corpus/project/content-models/nested-counts/exact-minimum-attribution-control/after-repetitions.xml",
+          "role": "instance"
+        },
+        {
+          "file": "corpus/project/content-models/nested-counts/exact-minimum-attribution-control/two-after-repetitions.xml",
+          "role": "instance"
+        }
+      ]
     }
   ]
 }

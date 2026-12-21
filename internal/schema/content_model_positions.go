@@ -31,13 +31,12 @@ const dfaEndPos = -1
 
 // dfaNode is the position-automaton summary of one particle. First holds
 // ascending positions: only a tail carries guards and actions, which the
-// follow entries composed from it apply to every first position. First, Last
-// and Counters are normalized and may be shared with the nodes it was built
-// from, so they are never modified in place.
+// follow entries composed from it apply to every first position. First and
+// Last are normalized and may be shared with the nodes it was built from, so
+// they are never modified in place.
 type dfaNode struct {
 	First    []int
 	Last     []dfaEntry
-	Counters []uint32
 	Nullable bool
 }
 
@@ -303,18 +302,12 @@ func (b *dfaBuilder) groupNode(id contentModelID, model contentModelNode) (dfaNo
 	return b.repeat(node, model.Occurs)
 }
 
-// sequenceNode and choiceNode charge each child the lengths of the
-// accumulated and child entry sets and of the child's counter set. Leaves
-// take positions in particle order, so a child's entries follow every earlier
-// sibling's and the union of sibling sets is their concatenation. A repeat
-// takes its counter slot after its child is built (repeatMultiple), so a
-// child's counters follow every earlier sibling's too and counter sets
-// concatenate the same way.
+// Leaves take positions in particle order, so a child's entries follow every
+// earlier sibling's and the union of sibling sets is their concatenation.
 func (b *dfaBuilder) sequenceNode(particles []contentParticle) (dfaNode, error) {
 	node := dfaNode{Nullable: true}
 	var first dfaSetUnion[int]
 	var last dfaSetUnion[dfaEntry]
-	var counters dfaSetUnion[uint32]
 	for i, particle := range particles {
 		leaves := 0
 		for b.leafSetsFull() && leaves < leafSetChunk && i+leaves < len(particles) && particles[i+leaves].leaf() {
@@ -324,14 +317,13 @@ func (b *dfaBuilder) sequenceNode(particles []contentParticle) (dfaNode, error) 
 		if err != nil {
 			return dfaNode{}, err
 		}
-		if spendErr := b.c.work.spend(len(node.First) + len(node.Last) + len(child.First) + len(child.Last) + len(child.Counters)); spendErr != nil {
+		if spendErr := b.c.work.spend(len(node.First) + len(node.Last) + len(child.First) + len(child.Last)); spendErr != nil {
 			return dfaNode{}, spendErr
 		}
 		if err := b.addFollows(node.Last, child.First); err != nil {
 			return dfaNode{}, err
 		}
 		node = concatNode(node, child, &first, &last)
-		node.Counters = counters.add(child.Counters)
 	}
 	return node, nil
 }
@@ -356,7 +348,6 @@ func (b *dfaBuilder) choiceNode(id contentModelID, particles []contentParticle) 
 	var node dfaNode
 	var first dfaSetUnion[int]
 	var last dfaSetUnion[dfaEntry]
-	var counters dfaSetUnion[uint32]
 	for i, particle := range particles {
 		leaves := 0
 		for b.leafSetsFull() && leaves < leafSetChunk && i+leaves < len(particles) && particles[i+leaves].leaf() {
@@ -366,12 +357,11 @@ func (b *dfaBuilder) choiceNode(id contentModelID, particles []contentParticle) 
 		if err != nil {
 			return dfaNode{}, err
 		}
-		if err := b.c.work.spend(len(node.First) + len(node.Last) + len(child.First) + len(child.Last) + len(child.Counters)); err != nil {
+		if err := b.c.work.spend(len(node.First) + len(node.Last) + len(child.First) + len(child.Last)); err != nil {
 			return dfaNode{}, err
 		}
 		node.First = first.add(child.First)
 		node.Last = last.add(child.Last)
-		node.Counters = counters.add(child.Counters)
 		node.Nullable = node.Nullable || child.Nullable
 	}
 	if node.Nullable || len(node.First) != 0 {
@@ -392,12 +382,11 @@ func (b *dfaBuilder) choiceWithoutBranchesNode(id contentModelID) (dfaNode, erro
 	return b.leaf(modelParticle(id, occurrence{Min: 1, Max: 1}), 1), nil
 }
 
-// dfaSetUnion accumulates the union of normalized position, entry or counter
-// sets, each holding only positions or slots above those of the sets before
-// it. It shares the first set until a second joins it, then appends to a
-// buffer it owns, so a shared set is never modified. The sets it returns have
-// no spare capacity, so appending to one copies it instead of writing into
-// the buffer.
+// dfaSetUnion accumulates the union of normalized position or entry sets, each
+// holding only positions above those of the sets before it. It shares the
+// first set until a second joins it, then appends to a buffer it owns, so a
+// shared set is never modified. The sets it returns have no spare capacity, so
+// appending to one copies it instead of writing into the buffer.
 type dfaSetUnion[E any] struct {
 	elems []E
 	owned bool
@@ -559,7 +548,7 @@ func (b *dfaBuilder) repeat(child dfaNode, occurs occurrence) (dfaNode, error) {
 }
 
 func (b *dfaBuilder) repeatMultiple(child dfaNode, occurs occurrence) (dfaNode, error) {
-	if err := b.c.work.spend(len(child.First) + len(child.Last) + len(child.Counters)); err != nil {
+	if err := b.c.work.spend(len(child.First) + len(child.Last)); err != nil {
 		return dfaNode{}, err
 	}
 	counter, err := b.repeatCounter(occurs)
@@ -576,7 +565,6 @@ func (b *dfaBuilder) repeatMultiple(child dfaNode, occurs occurrence) (dfaNode, 
 	return dfaNode{
 		First:    child.First,
 		Last:     last,
-		Counters: repeatCounterSet(child.Counters, counter),
 		Nullable: occurs.Min == 0 || child.Nullable,
 	}, nil
 }
@@ -594,16 +582,11 @@ func (b *dfaBuilder) repeatCounter(occurs occurrence) (dfaRepeatCounter, error) 
 	return dfaRepeatCounter{slot: slot, active: true}, err
 }
 
-// repeatCounterSet returns child with the repeat's own counter, whose slot
-// is above every slot of child because the repeat takes it after child is
-// built.
-func repeatCounterSet(child []uint32, counter dfaRepeatCounter) []uint32 {
-	if !counter.active {
-		return child
-	}
-	return append(slices.Clip(child), counter.slot)
-}
-
+// repeatLastEntries returns the tails that leave the repeat. Each resets the
+// counter of a counted repeat, so a counter is zero wherever the automaton is
+// outside its repeat: a repeat is entered with a zero counter, and
+// configurations that differ only in how often a finished repeat ran are one.
+//
 // Repetition preserves the distinct ascending tail positions. The new
 // slot follows all child slots, so guards stay in order too.
 func (b *dfaBuilder) repeatLastEntries(child dfaNode, occurs occurrence, counter dfaRepeatCounter) ([]dfaEntry, error) {
@@ -623,7 +606,7 @@ func (b *dfaBuilder) repeatLastEntries(child dfaNode, occurs occurrence, counter
 		if guarded {
 			tail.Guards = append(slices.Clip(tail.Guards), compiledGuard{Slot: counter.slot, N: occurs.Min, Kind: compiledGuardExitMin})
 		}
-		tail.Actions = append(slices.Clip(tail.Actions), compiledAction{Slot: counter.slot, Kind: compiledActionInc})
+		tail.Actions = append(slices.Clip(tail.Actions), compiledAction{Slot: counter.slot, Kind: compiledActionReset})
 		last[i] = tail
 	}
 	return last, nil
@@ -638,38 +621,23 @@ func (b *dfaBuilder) addRepeatLoopFollows(child dfaNode, occurs occurrence, coun
 		return err
 	}
 	for _, tail := range child.Last {
-		if err := b.addRepeatLoopFollow(tail, set, child.Counters, occurs, counter); err != nil {
+		if err := b.addRepeatLoopFollow(tail, set, occurs, counter); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (b *dfaBuilder) addRepeatLoopFollow(tail dfaEntry, set uint32, childCounters []uint32, occurs occurrence, counter dfaRepeatCounter) error {
-	extraGuards := 0
-	if counter.active && !occurs.Unbounded {
-		extraGuards = 1
-	}
-	extraActions := len(childCounters)
+func (b *dfaBuilder) addRepeatLoopFollow(tail dfaEntry, set uint32, occurs occurrence, counter dfaRepeatCounter) error {
+	guards, actions := tail.Guards, tail.Actions
 	if counter.active {
-		extraActions++
+		actions = append(slices.Clip(actions), compiledAction{Slot: counter.slot, Kind: compiledActionInc})
+		if !occurs.Unbounded {
+			guards = append(slices.Clip(guards), compiledGuard{Slot: counter.slot, N: occurs.Max, Kind: compiledGuardLoopMax})
+		}
 	}
-	if err := b.spendFollowPairs(len(tail.Guards)+extraGuards+len(tail.Actions)+extraActions, set); err != nil {
+	if err := b.spendFollowPairs(len(guards)+len(actions), set); err != nil {
 		return err
-	}
-	guards := tail.Guards
-	if extraGuards != 0 {
-		guards = append(slices.Clip(guards), compiledGuard{Slot: counter.slot, N: occurs.Max, Kind: compiledGuardLoopMax})
-	}
-	actions := tail.Actions
-	if extraActions > 0 {
-		actions = append(make([]compiledAction, 0, len(actions)+extraActions), actions...)
-		if counter.active {
-			actions = append(actions, compiledAction{Slot: counter.slot, Kind: compiledActionInc})
-		}
-		for _, slot := range childCounters {
-			actions = append(actions, compiledAction{Slot: slot, Kind: compiledActionReset})
-		}
 	}
 	return b.follow.add(tail.Pos, guards, actions, set)
 }
