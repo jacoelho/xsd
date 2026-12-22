@@ -28,8 +28,13 @@ type parser struct {
 	pendingEndOffset int64
 	// nameSymbol is the local symbol of the name readName last returned, and
 	// startSymbol that of the start tag being read.
-	nameSymbol             uint32
-	startSymbol            uint32
+	nameSymbol  uint32
+	startSymbol uint32
+	// endMatched reports that the current token is an end tag known to repeat
+	// the name of the open element. next clears it for every token, so when it
+	// is false the names have not been compared. It is not a field of
+	// endElement because every token would carry and clear it.
+	endMatched             bool
 	inCDATA                bool
 	atStart                bool
 	tokenBoundsAttrs       bool
@@ -112,14 +117,16 @@ func resetRetainedBytes(s []byte) []byte {
 	return s[:0]
 }
 
-// next fills dst with the next token in region. expectedEnd allows an end
-// tag to reuse its spelling. Reader.Next checks the actual match.
+// next fills dst with the next token in region. expectedEnd is the name of the
+// open element: an end tag that repeats it within the buffered input reuses its
+// spelling and sets endMatched. Reader.admitEnd compares the others.
 // Returned token byte slices are valid until the next call to Next or Reset.
 // On error dst is unspecified and Reader clears it before exposing the error.
 //
 //nolint:gocognit,funlen // This loop owns parser state; splitting it adds a call to every token transition.
 func (p *parser) next(dst *Token, region documentRegion, expectedEnd *lexicalName) error {
 	dst.retire()
+	p.endMatched = false
 	clear(p.attrs)
 	p.attrs = p.attrs[:0]
 	if p.inCDATA {
@@ -134,6 +141,7 @@ func (p *parser) next(dst *Token, region documentRegion, expectedEnd *lexicalNam
 		start := p.pendingEndOffset
 		p.pendingEnd = endElement{}
 		p.pendingEndOffset = 0
+		p.endMatched = true
 		line, col := p.br.pos()
 		dst.begin(KindEnd, line, col)
 		dst.end = end

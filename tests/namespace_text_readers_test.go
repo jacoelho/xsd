@@ -383,7 +383,7 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 	},
 	"pkg/xmlstream: stack.matchClosingName": {
 		reads:   map[string]int{"compares text": 1},
-		callers: []string{"pkg/xmlstream: Reader.Next"},
+		callers: []string{"pkg/xmlstream: Reader.admitEnd"},
 		paid:    textPrefix,
 	},
 	"pkg/xmlstream: stack.namespaceSymbol": {
@@ -396,8 +396,18 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 		callers: []string{"pkg/xmlstream: Reader.LookupNamespace", "pkg/xmlstream: stack.declaration", "pkg/xmlstream: stack.lookup", "pkg/xmlstream: stack.matchClosingName", "pkg/xmlstream: stack.resolveAttribute", "pkg/xmlstream: stack.resolveElement", "pkg/xmlstream: stack.scopedNamespace"},
 		paid:    textPrefix,
 	},
+	"pkg/xmlstream: stringHalfWord": {
+		reads:   map[string]int{"reads the bytes of text": 2},
+		callers: []string{"pkg/xmlstream: trimSpelling"},
+		paid:    textPrefix,
+	},
+	"pkg/xmlstream: stringWord": {
+		reads:   map[string]int{"reads the bytes of text": 3},
+		callers: []string{"pkg/xmlstream: trimSpelling"},
+		paid:    textPrefix,
+	},
 	"pkg/xmlstream: trimSpelling": {
-		reads:   map[string]int{"compares text": 1},
+		reads:   map[string]int{"compares text": 1, "reads the bytes of text": 1},
 		callers: []string{"pkg/xmlstream: expectedNameLen"},
 		paid:    textPrefix,
 	},
