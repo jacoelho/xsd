@@ -525,6 +525,7 @@
     let xmlErrors = [];
     let xsdErrors = [];
     let lastCopyText = null;
+    let copyLabelTimer;
 
     const xsdEditor = document.getElementById("xsd-editor");
     const xmlEditor = document.getElementById("xml-editor");
@@ -653,11 +654,10 @@
 
     copyErrorsButton.addEventListener("click", async () => {
       if (!lastCopyText) return;
-      await copyText(lastCopyText);
-      const label = copyErrorsButton.textContent;
-      copyErrorsButton.textContent = "Copied";
-      setTimeout(() => {
-        copyErrorsButton.textContent = label;
+      copyErrorsButton.textContent = (await copyText(lastCopyText)) ? "Copied" : "Copy failed";
+      clearTimeout(copyLabelTimer);
+      copyLabelTimer = setTimeout(() => {
+        copyErrorsButton.textContent = "Copy";
       }, 1200);
     });
 
@@ -960,7 +960,7 @@
     async function copyText(text) {
       try {
         await navigator.clipboard.writeText(text);
-        return;
+        return true;
       } catch (_) {
         const textarea = document.createElement("textarea");
         textarea.value = text;
@@ -968,8 +968,9 @@
         textarea.style.left = "-9999px";
         document.body.append(textarea);
         textarea.select();
-        document.execCommand("copy");
+        const copied = document.execCommand("copy");
         textarea.remove();
+        return copied;
       }
     }
 

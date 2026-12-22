@@ -336,3 +336,48 @@ test("exact-size newline input has bounded line rendering", async ({ page }) => 
   await expect(page.locator("#xml-gutter > *")).toHaveCount(1);
   await expect(page.locator("#xml-editor")).toHaveClass(/plain-text/);
 });
+
+test("the copy button copies the errors and returns to its label after repeated clicks", async ({ page }) => {
+  await page.goto("./");
+  await expect(page.locator("#validate-button")).toBeEnabled({ timeout: 30_000 });
+  await page.evaluate(() => {
+    window.copied = [];
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: async (text) => { window.copied.push(text); } },
+    });
+  });
+  await page.locator("#xsd-editor").fill(schema);
+  await page.locator("#xml-editor").fill("<root><v>x</v></root>");
+  await page.locator("#validate-button").click();
+  await expect(page.locator("#result-title")).toHaveText("1 validation error");
+
+  const copy = page.locator("#copy-errors-button");
+  await page.clock.install();
+  await copy.click();
+  await expect(copy).toHaveText("Copied");
+  await copy.click();
+  await expect.poll(() => page.evaluate(() => window.copied.length)).toBe(2);
+  await expect(copy).toHaveText("Copied");
+  await page.clock.runFor(5_000);
+  await expect(copy).toHaveText("Copy");
+  const copied = await page.evaluate(() => window.copied);
+  expect(copied[0]).toContain("validation.facet");
+  expect(copied[1]).toBe(copied[0]);
+});
+
+test("the copy button reports a copy the browser refused", async ({ page }) => {
+  await page.goto("./");
+  await expect(page.locator("#validate-button")).toBeEnabled({ timeout: 30_000 });
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: async () => { throw new Error("denied"); } },
+    });
+    document.execCommand = () => false;
+  });
+  await page.locator("#xsd-editor").fill(schema);
+  await page.locator("#xml-editor").fill("<root><v>x</v></root>");
+  await page.locator("#validate-button").click();
+  await expect(page.locator("#result-title")).toHaveText("1 validation error");
+  await page.locator("#copy-errors-button").click();
+  await expect(page.locator("#copy-errors-button")).toHaveText("Copy failed");
+});
