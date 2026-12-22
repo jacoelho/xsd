@@ -26,7 +26,7 @@ func initializeSessionForTest(s *session, rt *schema.Schema, opts Options) error
 }
 
 // testIdentityLimits admits everything the identity unit tests build.
-var testIdentityLimits = identityLimits{entries: defaultMaxIdentityEntries, tupleBytes: defaultMaxIdentityTupleBytes, scopes: defaultMaxIdentityScopes}
+var testIdentityLimits = identityLimits{entries: defaultMaxIdentityEntries, tupleBytes: defaultMaxIdentityTupleBytes}
 
 func newIdentityEvaluationForTest(rt *schema.Schema) identityEvaluation {
 	evaluation := newIdentityEvaluation(rt)

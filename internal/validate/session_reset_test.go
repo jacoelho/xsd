@@ -53,28 +53,6 @@ func TestSessionIdentityLimitsAreNotRecoverable(t *testing.T) {
 			assertSingleIdentityLimit(t, testSession.Validate(strings.NewReader(tt.doc)), tt.msg)
 		})
 	}
-
-	scopeSchema, err := compileSources([]source.Source{source.Bytes("schema.xsd", []byte(`
-<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
-  <xs:element name="root">
-    <xs:complexType>
-      <xs:sequence><xs:element ref="root" minOccurs="0"/></xs:sequence>
-    </xs:complexType>
-    <xs:key name="unused">
-      <xs:selector xpath="never"/>
-      <xs:field xpath="@id"/>
-    </xs:key>
-  </xs:element>
-</xs:schema>`))})
-
-	if err != nil {
-		t.Fatal(err)
-	}
-	session, err := newSessionForTest(scopeSchema, Options{MaxIdentityScopes: 1})
-	if err != nil {
-		t.Fatal(err)
-	}
-	assertSingleIdentityLimit(t, session.Validate(strings.NewReader("<root><root/></root>")), "identity scope limit exceeded")
 }
 
 func assertSingleIdentityLimit(t *testing.T, err error, message string) {

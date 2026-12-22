@@ -11,12 +11,11 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-// identityLimits bounds the identity state of one document: stored entries,
-// the identity text of a tuple, and declared scopes.
+// identityLimits bounds the identity state of one document: stored entries
+// and the identity text of a tuple. MaxInstanceDepth bounds the scopes.
 type identityLimits struct {
 	entries    int
 	tupleBytes int64
-	scopes     int
 }
 
 // identityState stores the evaluator's document-wide ID/IDREF and
@@ -41,13 +40,10 @@ type identityRef struct {
 }
 
 type identityScope struct {
-	tables      map[schema.IdentityConstraintID]map[string]identityTableEntry
-	constraints schema.IdentityConstraintIDs
-	refs        identityReferences[identityTupleRef]
-	depth       int
-	// Implicit table frames inherit this prefix count without consuming a
-	// declared-scope allowance. Truncation restores it on pop.
-	declaredScopes   int
+	tables           map[schema.IdentityConstraintID]map[string]identityTableEntry
+	constraints      schema.IdentityConstraintIDs
+	refs             identityReferences[identityTupleRef]
+	depth            int
 	mayHaveConflicts bool
 	tablesMerged     bool
 	invalid          bool
@@ -200,28 +196,18 @@ func (s *identityState) checkIDRefs(paths pathSource, report func(error) error) 
 	return nil
 }
 
-func (s *identityState) startScope(ctx startContext, constraints schema.IdentityConstraintIDs, depth int, maxScopes int) error {
+func (s *identityState) startScope(constraints schema.IdentityConstraintIDs, depth int) {
 	if constraints.Len() == 0 {
-		return nil
+		return
 	}
-	declared := s.declaredScopeCount()
-	if declared >= maxScopes {
-		return validation(ctx, xsderrors.CodeValidationLimit, limitMessage("identity scope", optionMaxIdentityScopes, int64(declared)+1, int64(maxScopes)))
-	}
-	s.scopes = append(s.scopes, identityScope{
-		depth:          depth,
-		constraints:    constraints,
-		declaredScopes: declared + 1,
-	})
-	return nil
+	s.scopes = append(s.scopes, identityScope{depth: depth, constraints: constraints})
 }
 
 // startElementScope starts an identity scope declared on elem.
-func (s *identityState) startElementScope(ctx startContext, rt *schema.Schema, elem schema.ElementID, depth int, maxScopes int) error {
-	if elem == schema.NoElement {
-		return nil
+func (s *identityState) startElementScope(rt *schema.Schema, elem schema.ElementID, depth int) {
+	if elem != schema.NoElement {
+		s.startScope(rt.ElementIdentityConstraints(elem), depth)
 	}
-	return s.startScope(ctx, rt.ElementIdentityConstraints(elem), depth, maxScopes)
 }
 
 // startSelection starts collecting fields for one matched identity selector
@@ -696,13 +682,6 @@ func unresolvedReferenceError(rt *schema.Schema, ref identityTupleRef, paths pat
 	return locatedValidation(paths.retainedPathString(ref.path), ref.line, ref.col, xsderrors.CodeValidationIdentity, identityReferenceMessage(constraint))
 }
 
-func (s *identityState) declaredScopeCount() int {
-	if len(s.scopes) == 0 {
-		return 0
-	}
-	return s.scopes[len(s.scopes)-1].declaredScopes
-}
-
 // completeTables excludes conflicting descendant tuples and returns their
 // entries to the count. mayHaveConflicts is a conservative hint that lets
 // clean tables skip the scan; once set it stays set until completion, so
@@ -752,8 +731,7 @@ func (s *identityState) closeScope(read func(schema.IdentityConstraintID) bool) 
 	}
 	parentDepth := closed.depth - 1
 	if len(s.scopes) == 0 || s.scopes[len(s.scopes)-1].depth < parentDepth {
-		parent := identityScope{depth: parentDepth, declaredScopes: s.declaredScopeCount()}
-		s.scopes = append(s.scopes, parent)
+		s.scopes = append(s.scopes, identityScope{depth: parentDepth})
 	}
 	s.mergeIdentityTables(&s.scopes[len(s.scopes)-1], &closed)
 }

@@ -3405,6 +3405,8 @@ condition on a job or step and no path filter on a trigger.
 - Scanning every scope index on close, closure callbacks, and a
   registration journal were rejected. The evaluator unwinds its own scope
   declarations directly.
+- An option for the number of active identity scopes was rejected. An open
+  element starts at most one, so `MaxInstanceDepth` already bounds them.
 - A stored self flag on identity paths and a schema-wide list of self selector
   branches were rejected. The flag gave self two encodings, and the list joined
   every self constraint at every start, although a self branch matches only

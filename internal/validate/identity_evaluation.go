@@ -113,9 +113,7 @@ func (e *identityEvaluation) startElement(in identityElementStart) error {
 	}
 	depth := len(e.path)
 	scopesBefore := len(e.scopes)
-	if err := e.startElementScope(in.context, e.rt, in.element, depth, e.limits.scopes); err != nil {
-		return err
-	}
+	e.startElementScope(e.rt, in.element, depth)
 	selfHits := e.selectorHits[:0]
 	if len(e.scopes) != scopesBefore {
 		e.registerIdentityScope(len(e.scopes) - 1)

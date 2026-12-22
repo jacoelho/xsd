@@ -582,10 +582,9 @@ func validateWithLimits(engine *xsd.Engine, doc io.Reader) error {
 | Option | Default | Meaning |
 | --- | ---: | --- |
 | `MaxErrors` | `100` | Max collected recoverable validation errors. Once reached, validation stops semantic assessment but continues reading XML until a fatal error or the document end; a later fatal error takes precedence. |
-| `MaxIdentityScopes` | `10_000` | Max active identity-constraint scopes. A scope is one open element whose declaration has identity constraints, so at most `MaxInstanceDepth` are active at a time: this limit binds only when it is lower than the depth a document reaches, and the default binds only when `MaxInstanceDepth` is raised above 10,000. |
 | `MaxIdentityEntries` | `100_000` | Independent max for stored ID, IDREF, key, unique, and keyref entries, pending identity-selector matches, and pending identity-field values. A value above 2,147,483,647 means 2,147,483,647. |
 | `MaxIdentityTupleBytes` | `4 KiB` | Max identity text bytes of one ID or IDREF value or one key/unique/keyref tuple: the sum of each field's identity text length plus one byte between fields. The identity text of a value is its canonical text, except that a QName or NOTATION in a namespace counts as `{namespace}local` and a list of them counts each distinct namespace name once. This measures values, not stored bytes; stored keys can include type tags and field lengths. |
-| `MaxInstanceDepth` | `256` | Max nested XML elements. |
+| `MaxInstanceDepth` | `256` | Max nested XML elements. It also bounds the active identity-constraint scopes, because each open element starts at most one. |
 | `MaxInstanceAttributes` | `4_096` | Max attributes on one XML element. `MaxInstanceTokenBytes` bounds them too, at 23,831 with its default, so a higher value here needs a higher token limit. |
 | `MaxInstanceTextBytes` | `4 MiB` | Max retained character data bytes. |
 | `MaxInstanceTokenBytes` | `4 MiB` | Max parser-owned bytes for one XML token, including retained payload and active construction scratch. It also bounds the attribute records of one start tag, at 176 bytes each: an element with more than 16 attributes and more than `MaxInstanceTokenBytes`/176 exceeds this limit, whatever `MaxInstanceAttributes` allows. The decoded attribute values of one start tag are bounded at 4 GiB as well, which only a limit above 4 GiB can reach. |

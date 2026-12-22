@@ -87,7 +87,6 @@ func TestIdentityDispatchResetBoundsRetainedState(t *testing.T) {
 			rt := compileRuntimeForTest(t, identityDispatchRetentionSchema(tt.shape, tt.size))
 			session, err := newSessionForTest(rt, Options{
 				MaxInstanceDepth:   tt.size + 2,
-				MaxIdentityScopes:  tt.size + 2,
 				MaxIdentityEntries: tt.size + 2,
 			})
 			if err != nil {
@@ -159,7 +158,6 @@ func BenchmarkIdentityDispatchResetIncomplete(b *testing.B) {
 			rt := compileIdentityDispatchRuntimeForBenchmark(b, identityDispatchRetentionSchema(tt.shape, tt.size))
 			session, err := newSessionForTest(rt, Options{
 				MaxInstanceDepth:   tt.size + 2,
-				MaxIdentityScopes:  tt.size + 2,
 				MaxIdentityEntries: tt.size + 2,
 			})
 			if err != nil {

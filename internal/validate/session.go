@@ -50,7 +50,6 @@ func (s *session) setLimits(limits validationLimits) {
 	s.doc.identity.limits = identityLimits{
 		entries:    limits.MaxIdentityEntries,
 		tupleBytes: limits.MaxIdentityTupleBytes,
-		scopes:     limits.MaxIdentityScopes,
 	}
 }
 

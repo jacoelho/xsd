@@ -9,7 +9,6 @@ import (
 
 const (
 	defaultMaxErrors          = 100
-	defaultMaxIdentityScopes  = 10_000
 	defaultMaxIdentityEntries = 100_000
 	// maxIdentityEntries is the most MaxIdentityEntries admits: an
 	// identitySelection indexes pending selections and field slots in 32 bits.
@@ -48,7 +47,6 @@ const (
 	optionMaxInstanceTotalPatternWork = "MaxInstanceTotalPatternWork"
 	optionMaxInstanceValueWork        = "MaxInstanceValueWork"
 	optionMaxInstanceTextBytes        = "MaxInstanceTextBytes"
-	optionMaxIdentityScopes           = "MaxIdentityScopes"
 	optionMaxIdentityEntries          = "MaxIdentityEntries"
 	optionMaxIdentityTupleBytes       = "MaxIdentityTupleBytes"
 	optionMaxErrors                   = "MaxErrors"
@@ -57,7 +55,6 @@ const (
 // Options controls instance validation limits.
 type Options struct {
 	MaxErrors                   int
-	MaxIdentityScopes           int
 	MaxIdentityEntries          int
 	MaxIdentityTupleBytes       int64
 	MaxInstanceDepth            int
@@ -102,7 +99,6 @@ func normalizeOptions(opts Options) (validationLimits, error) {
 	var negative error
 	limits := validationLimits{
 		MaxErrors:                   signedLimit(&negative, optionMaxErrors, opts.MaxErrors, defaultMaxErrors),
-		MaxIdentityScopes:           signedLimit(&negative, optionMaxIdentityScopes, opts.MaxIdentityScopes, defaultMaxIdentityScopes),
 		MaxIdentityEntries:          min(signedLimit(&negative, optionMaxIdentityEntries, opts.MaxIdentityEntries, defaultMaxIdentityEntries), maxIdentityEntries),
 		MaxIdentityTupleBytes:       signedLimit(&negative, optionMaxIdentityTupleBytes, opts.MaxIdentityTupleBytes, defaultMaxIdentityTupleBytes),
 		MaxInstanceDepth:            signedLimit(&negative, optionMaxInstanceDepth, opts.MaxInstanceDepth, defaultMaxInstanceDepth),

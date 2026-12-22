@@ -55,8 +55,7 @@ const identityLimitSchema = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSche
   </xs:element>
 </xs:schema>`
 
-// The document holds two simultaneously active identity scopes (root and one
-// group) and three stored entries, each with a non-empty key.
+// The document stores more than two entries at a time, each with a non-empty key.
 const identityLimitDocument = `<root><group><item id="aa"/><item id="bb"/></group><group><item id="cc"/></group></root>`
 
 var identityLimitCases = []struct {
@@ -64,7 +63,6 @@ var identityLimitCases = []struct {
 	opts    validate.Options
 	message string
 }{
-	{name: "scopes", opts: validate.Options{MaxIdentityScopes: 1}, message: "MaxIdentityScopes=1"},
 	{name: "entries", opts: validate.Options{MaxIdentityEntries: 2}, message: "MaxIdentityEntries=2"},
 	{name: "tuple bytes", opts: validate.Options{MaxIdentityTupleBytes: 1}, message: "MaxIdentityTupleBytes=1"},
 }
