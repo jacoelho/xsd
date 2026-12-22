@@ -257,6 +257,60 @@ func readerOutcome(err error) string {
 	return err.Error()
 }
 
+// FuzzReaderClosingTag requires a closing tag to be accepted exactly when it
+// spells the name of the open element, optionally followed by white space, also
+// after another element closed correctly. chunk is the length of every read, and
+// 0 reads the whole input. The empty-element form, which closes no tag, tells
+// whether the name itself is one the reader admits.
+func FuzzReaderClosingTag(f *testing.F) {
+	f.Add("a", byte(0), byte('X'), "", byte(0))
+	f.Add("abc", byte(1), byte('X'), "\n", byte(0))
+	f.Add("abcde", byte(4), byte('X'), "", byte(0))
+	f.Add("abcdefgh", byte(4), byte('X'), " ", byte(0))
+	f.Add("p:abcdefghi", byte(2), byte('X'), " ", byte(0))
+	f.Add("abcdefghijklmnopq", byte(8), byte('X'), "r", byte(0))
+	f.Add("p:abcdefghijklmnopq", byte(12), byte('X'), "", byte(7))
+	f.Add("abcdefghijklmnopq", byte(16), byte('X'), "\t", byte(13))
+	f.Add("π:名", byte(3), byte('X'), "", byte(1))
+	f.Fuzz(func(t *testing.T, open string, at, replacement byte, inserted string, chunk byte) {
+		if open == "" || len(open) > 256 || len(inserted) > 16 || strings.ContainsAny(open, " \t\r\n/<>") {
+			t.Skip()
+		}
+		var sizes []int
+		if chunk != 0 {
+			sizes = []int{int(chunk)}
+		}
+		read := func(inner string) error {
+			document := `<r xmlns:p="urn:a" xmlns:π="urn:a">` + inner + "</r>"
+			var reader Reader
+			if err := reader.Reset(newChunkedReader(strings.NewReader(document), sizes...), Config{}); err != nil {
+				return err
+			}
+			return drainReader(&reader)
+		}
+		if read("<"+open+"/>") != nil {
+			t.Skip()
+		}
+		matched := "<" + open + "></" + open + ">"
+		i := int(at) % len(open)
+		for _, closing := range []string{
+			open,
+			open[:i],
+			open[:i] + string([]byte{replacement}) + open[i+1:],
+			open[:i] + inserted + open[i:],
+			open + inserted,
+		} {
+			if strings.ContainsAny(closing, "<>") {
+				continue
+			}
+			want := strings.TrimRight(closing, " \t\r\n") == open
+			if err := read(matched + "<" + open + "></" + closing + ">"); (err == nil) != want {
+				t.Fatalf("<%s> closed by %q in reads of %d bytes: error %v, want accepted %t", open, closing, chunk, err, want)
+			}
+		}
+	})
+}
+
 // chunkedReader serves at most sizes[i%len(sizes)] bytes on read i. Zero sizes
 // produce empty reads, but never 100 in a row: the stream rejects that many as
 // no progress, which would make the outcome depend on the chunk pattern.
