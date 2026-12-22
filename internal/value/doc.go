@@ -4,8 +4,8 @@
 // constraining facets of a sealed type program, and returns canonical and
 // document-identity projections. A [Builder] defines simple types, admits
 // their facet literals and seals them into an immutable [Program], whose
-// Validate and ValidateBytes evaluate instance values under caller-supplied
-// work limits.
+// Validate, ValidateBytes and AdmitBytes evaluate instance values under
+// caller-supplied work limits.
 //
 // It does not own XML character admission or tokenizing (pkg/xmlstream),
 // whitespace and name classes (internal/lex), regular-expression syntax and

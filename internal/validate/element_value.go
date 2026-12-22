@@ -24,13 +24,22 @@ func (s *session) validateSimpleContent(f *frame, line, col int64) (bool, error)
 	if identityErr != nil {
 		return false, identityErr
 	}
+	unread := !identityTarget.needsIdentity() && !f.textContent.HasValueConstraint()
+	if unread {
+		decided, err := s.rt.ValueProgram().AdmitBytes(typeID, rawText, s.limits.evaluation(&s.patternTotal), &s.valueScratch)
+		if err != nil {
+			return false, simpleValueError(s.doc.context(line, col), msgInvalidSimpleContent, err, s.limits.evaluation(&s.patternTotal))
+		}
+		if decided {
+			return true, nil
+		}
+	}
 	ctx := s.doc.context(line, col)
-	needsIdentity := identityTarget.needsIdentity()
 	input, ok := s.rt.ValueProgram().InputRequirements(typeID)
 	if !ok {
 		return false, xsderrors.InternalInvariant("simple content input metadata is invalid", nil)
 	}
-	if !needsIdentity && !f.textContent.HasValueConstraint() {
+	if unread {
 		v, err := s.validateSimpleValueBytes(typeID, rawText, input, valueUse{target: identityTarget, input: input}.elementRequest())
 		if err != nil {
 			return false, simpleValueError(ctx, msgInvalidSimpleContent, err, s.limits.evaluation(&s.patternTotal))

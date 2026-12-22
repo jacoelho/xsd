@@ -182,11 +182,13 @@ func (s *session) assessAttributeValue(ctx startContext, plan *attributeValuePla
 	request := valueUse{target: plan.target, input: plan.input, fixed: plan.fixed != nil}.attributeRequest()
 	if !request.owned {
 		if raw, ok := s.reader.AttrRawValue(attr); ok {
-			v, err := s.rt.ValueProgram().ValidateBytes(plan.typeID, raw, value.Resolver{}, request.needs, s.limits.evaluation(&s.patternTotal), &s.valueScratch)
-			if err != nil {
+			decided, err := s.rt.ValueProgram().AdmitBytes(plan.typeID, raw, s.limits.evaluation(&s.patternTotal), &s.valueScratch)
+			switch {
+			case err != nil:
 				return s.attributeValueError(ctx, plan, rn, err)
+			case decided:
+				return nil
 			}
-			return s.doc.identity.assessValue(ctx, plan.target, v, nil)
 		}
 	}
 	lexical, err := s.attributeValue(attr)

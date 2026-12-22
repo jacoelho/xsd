@@ -32,6 +32,33 @@ func (p *Program) ValidateBytes(id TypeID, lexical []byte, resolver Resolver, ne
 	})
 }
 
+// AdmitBytes is ValidateBytes for a caller that reads nothing of the value. It
+// returns whether it decided the value, and err rejects a decided one. It
+// decides, and charges, what ValidateBytes does without a projection, but only
+// for a type that is read from borrowed text and resolves no QName. It charges
+// nothing for any other type.
+func (p *Program) AdmitBytes(id TypeID, lexical []byte, limits EvaluationLimits, scratch *Scratch) (decided bool, err error) {
+	t, ok := p.typeDef(id)
+	if !ok {
+		return true, ErrMetadata
+	}
+	if !t.inputs.BorrowedText || t.inputs.NeedsQName {
+		return false, nil
+	}
+	budget, err := newEvaluationBudget(limits)
+	if err != nil {
+		return true, err
+	}
+	handled, err := p.evalBytes(t, lexical, scratch, &budget)
+	if err != nil {
+		return true, describeTypeValueFailure(p, id, t, lexical, nil, err)
+	}
+	if !handled {
+		_, err = p.validateValueWithBudget(id, t, string(lexical), &evaluationRequest{scratch: scratch, budget: &budget})
+	}
+	return true, err
+}
+
 // evalBytes decides a value of type t from the borrowed bytes, or reports
 // false to leave it to the typed evaluator. It charges the budget only for a
 // visit it makes, so a value it leaves untried costs what Validate charges.
