@@ -187,3 +187,36 @@ func TestReaderEndTagsMatchOnlyTheOpenElementName(t *testing.T) {
 		}
 	}
 }
+
+func TestReaderClosingTagMustRepeatEveryByteOfTheOpenName(t *testing.T) {
+	const spelling = "abcdefghijklmnopqrstuvwxyz"
+	for _, prefix := range []string{"", "p:", "prefix789:"} {
+		for length := 1; length <= 20; length++ {
+			name := prefix + spelling[:length]
+			if err := readDocument(closedBy(name, name)); err != nil {
+				t.Errorf("<%s> closed by itself: %v", name, err)
+			}
+			for i := range name {
+				if name[i] == ':' {
+					continue
+				}
+				closing := name[:i] + "X" + name[i+1:]
+				if err := readDocument(closedBy(name, closing)); err == nil {
+					t.Errorf("<%s> closed by </%s>: no error", name, closing)
+				}
+			}
+			for _, closing := range []string{name + "X", name[:len(name)-1]} {
+				if err := readDocument(closedBy(name, closing)); err == nil {
+					t.Errorf("<%s> closed by </%s>: no error", name, closing)
+				}
+			}
+		}
+	}
+}
+
+// closedBy returns a document whose inner element name is closed by closing.
+// Both prefixes the test uses are bound, and a well-formed end follows, so
+// only the inner closing tag can be at fault.
+func closedBy(name, closing string) string {
+	return `<r xmlns:p="urn:a" xmlns:prefix789="urn:a"><` + name + "></" + closing + "></r>"
+}

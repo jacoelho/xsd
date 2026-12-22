@@ -133,7 +133,7 @@ func (r *Reader) Next() (*Token, error) {
 	case KindStart:
 		err = r.admitStart()
 	case KindEnd:
-		err = r.ns.matchClosingName(lexicalOf(r.token.end.name))
+		err = r.admitEnd(r.token.end.name)
 	case KindCharData:
 		r.token.Data = slices.Clip(r.token.Data)
 	case KindComment, KindPI:
@@ -156,6 +156,13 @@ func (r *Reader) admitStart() error {
 	r.token.Start.Attr = slices.Clip(r.token.Start.Attr)
 	r.region = regionElement
 	return nil
+}
+
+func (r *Reader) admitEnd(name xml.Name) error {
+	if r.parser.endMatched {
+		return nil
+	}
+	return r.ns.matchClosingName(lexicalOf(name))
 }
 
 func (r *Reader) failToken(err error) error {

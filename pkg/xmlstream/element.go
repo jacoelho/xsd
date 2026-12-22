@@ -1,6 +1,7 @@
 package xmlstream
 
 import (
+	"encoding/binary"
 	"encoding/xml"
 	"fmt"
 	"math"
@@ -214,6 +215,7 @@ func (p *parser) readEndElement(expected *lexicalName) (endElement, error) {
 	if expected != nil {
 		window := p.br.buf[p.br.off:p.br.end]
 		if n := expectedNameLen(window, expected); n != 0 {
+			p.endMatched = true
 			// The start tag already admitted this spelling under the same
 			// token limit, and an end tag retains only its name.
 			name := xml.Name{Space: expected.prefix, Local: expected.local}
@@ -272,8 +274,35 @@ func expectedNameLen(window []byte, expected *lexicalName) int {
 }
 
 func trimSpelling(b []byte, s string) ([]byte, bool) {
-	if len(b) < len(s) || string(b[:len(s)]) != s {
+	n := len(s)
+	if len(b) < n {
 		return nil, false
 	}
-	return b[len(s):], true
+	var same bool
+	switch {
+	case n > 16:
+		same = string(b[:n]) == s
+	case n >= 8:
+		same = binary.LittleEndian.Uint64(b) == stringWord(s) &&
+			binary.LittleEndian.Uint64(b[n-8:]) == stringWord(s[n-8:])
+	case n >= 4:
+		same = binary.LittleEndian.Uint32(b) == stringHalfWord(s) &&
+			binary.LittleEndian.Uint32(b[n-4:]) == stringHalfWord(s[n-4:])
+	default:
+		same = b[0] == s[0] && b[n/2] == s[n/2] && b[n-1] == s[n-1]
+	}
+	return b[n:], same
+}
+
+// stringWord returns the first eight bytes of s in little-endian order.
+func stringWord(s string) uint64 {
+	_ = s[7]
+	return uint64(s[0]) | uint64(s[1])<<8 | uint64(s[2])<<16 | uint64(s[3])<<24 |
+		uint64(s[4])<<32 | uint64(s[5])<<40 | uint64(s[6])<<48 | uint64(s[7])<<56
+}
+
+// stringHalfWord returns the first four bytes of s in little-endian order.
+func stringHalfWord(s string) uint32 {
+	_ = s[3]
+	return uint32(s[0]) | uint32(s[1])<<8 | uint32(s[2])<<16 | uint32(s[3])<<24
 }
