@@ -20,9 +20,14 @@ type Options struct {
 
 // XML writes the XML document input to w, consistently indented, within the
 // limits opts sets. It reads the whole document before it writes, so
-// malformed input writes nothing. An element whose start tag says
-// xml:space="preserve" is written with no whitespace added to or removed from
-// its content, whatever xml:space its descendants say. A nil result means the
+// malformed input writes nothing. Names, attribute values, text, references,
+// quotes, the empty-element form and the XML declaration keep the spelling of
+// input. Whitespace that only lays out child elements is replaced by the
+// indentation, a tag keeps one space before each attribute and no other
+// whitespace outside values, line ends become line feeds, and a byte order
+// mark is dropped. An element whose start tag says xml:space="preserve" is
+// written with no whitespace added to or removed from its content, whatever
+// xml:space its descendants say. A nil result means the
 // complete document was written; on a writer failure or the output limit, w
 // may hold partial output. A writer failure is returned as the writer
 // returned it, or as [io.ErrShortWrite] for an incomplete write. The text of

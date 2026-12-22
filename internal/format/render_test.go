@@ -19,7 +19,7 @@ func TestFormatXMLIndentsElements(t *testing.T) {
   <item id="1">
     <name>A &amp; B</name>
   </item>
-  <empty></empty>
+  <empty/>
 </root>`
 	if out.String() != want {
 		t.Fatalf("XML() =\n%s\nwant\n%s", out.String(), want)
@@ -48,7 +48,7 @@ func TestFormatXMLKeepsLineBreakOnlyLeafTextInline(t *testing.T) {
 	if err := XML(&out, "<root><v>\n</v></root>", Options{}); err != nil {
 		t.Fatalf("XML() error = %v", err)
 	}
-	const want = "<root>\n  <v>&#xA;</v>\n</root>"
+	const want = "<root>\n  <v>\n</v>\n</root>"
 	if out.String() != want {
 		t.Fatalf("XML() = %q, want %q", out.String(), want)
 	}
@@ -128,9 +128,9 @@ func TestFormatXMLKeepsAPreservedSubtreeWhateverXMLSpaceItsDescendantsSay(t *tes
 			name:  "default on a descendant",
 			input: `<r><x xml:space="preserve"><a xml:space="default"><b/><c/></a></x><y><b/></y></r>`,
 			want: "<r>\n" +
-				"  <x xml:space=\"preserve\"><a xml:space=\"default\"><b></b><c></c></a></x>\n" +
+				"  <x xml:space=\"preserve\"><a xml:space=\"default\"><b/><c/></a></x>\n" +
 				"  <y>\n" +
-				"    <b></b>\n" +
+				"    <b/>\n" +
 				"  </y>\n" +
 				"</r>",
 		},
@@ -138,9 +138,9 @@ func TestFormatXMLKeepsAPreservedSubtreeWhateverXMLSpaceItsDescendantsSay(t *tes
 			name:  "line breaks under default on a descendant",
 			input: "<r><x xml:space=\"preserve\"><a xml:space=\"default\">\n<b/>\n<c/>\n</a></x><y><b/></y></r>",
 			want: "<r>\n" +
-				"  <x xml:space=\"preserve\"><a xml:space=\"default\">&#xA;<b></b>&#xA;<c></c>&#xA;</a></x>\n" +
+				"  <x xml:space=\"preserve\"><a xml:space=\"default\">\n<b/>\n<c/>\n</a></x>\n" +
 				"  <y>\n" +
-				"    <b></b>\n" +
+				"    <b/>\n" +
 				"  </y>\n" +
 				"</r>",
 		},
@@ -166,30 +166,30 @@ func TestFormatXMLPreservesLineBreaksWithXMLSpace(t *testing.T) {
 	if err != nil {
 		t.Fatalf("XML() error = %v", err)
 	}
-	const want = "<root xml:space=\"preserve\">&#xA;  <a></a>&#xA;</root>"
+	const want = "<root xml:space=\"preserve\">\n  <a/>\n</root>"
 	if out.String() != want {
 		t.Fatalf("XML() = %q, want %q", out.String(), want)
 	}
 }
 
-func TestFormatXMLEscapesAttributeWhitespace(t *testing.T) {
+func TestFormatXMLKeepsAttributeWhitespaceReferences(t *testing.T) {
 	var out strings.Builder
 	err := XML(&out, `<root a="x&#10;y&#13;z&#9;w"/>`, Options{})
 	if err != nil {
 		t.Fatalf("XML() error = %v", err)
 	}
-	if out.String() != `<root a="x&#10;y&#13;z&#9;w"></root>` {
+	if out.String() != `<root a="x&#10;y&#13;z&#9;w"/>` {
 		t.Fatalf("XML() = %q", out.String())
 	}
 }
 
-func TestFormatXMLEscapesAttributePredefinedEntities(t *testing.T) {
+func TestFormatXMLKeepsAttributePredefinedEntities(t *testing.T) {
 	var out strings.Builder
 	err := XML(&out, `<root a="&amp;&lt;&quot;"/>`, Options{})
 	if err != nil {
 		t.Fatalf("XML() error = %v", err)
 	}
-	if out.String() != `<root a="&amp;&lt;&quot;"></root>` {
+	if out.String() != `<root a="&amp;&lt;&quot;"/>` {
 		t.Fatalf("XML() = %q", out.String())
 	}
 }
@@ -204,27 +204,27 @@ func TestFormatXMLNormalizesAttributeSourceSpans(t *testing.T) {
 		{
 			name:  "spaced assignments and delimiters in values",
 			input: "<root a \t=\n 'a=b > c' b = \"/>\" />",
-			want:  `<root a="a=b > c" b="/>"></root>`,
+			want:  `<root a='a=b > c' b="/>"/>`,
 		},
 		{
 			name:  "literal quote in single-quoted attribute",
 			input: `<root a='before " after'/>`,
-			want:  `<root a="before &quot; after"></root>`,
+			want:  `<root a='before " after'/>`,
 		},
 		{
-			name:  "canonical escapes",
-			input: `<root a="left&amp;&#10;&quot;right"/>`,
-			want:  `<root a="left&amp;&#10;&quot;right"></root>`,
+			name:  "whitespace before the end of a start tag",
+			input: "<root a=\"1\"\r\n></root\t>",
+			want:  `<root a="1"></root>`,
 		},
 		{
-			name:  "rewrites between canonical spans",
+			name:  "references as written",
 			input: `<root a='a&amp;&#x22;b&quot;&#x9;c&#9;&lt;&#x3C;&gt;&apos;&#x1F642;'/>`,
-			want:  `<root a="a&amp;&quot;b&quot;&#9;c&#9;&lt;&lt;>'🙂"></root>`,
+			want:  `<root a='a&amp;&#x22;b&quot;&#x9;c&#9;&lt;&#x3C;&gt;&apos;&#x1F642;'/>`,
 		},
 		{
 			name:  "literal and referenced whitespace",
 			input: "<root a='a\r\nb\nc\td&#10;&#13;&#9;e'/>",
-			want:  `<root a="a b c d&#10;&#13;&#9;e"></root>`,
+			want:  "<root a='a\nb\nc\td&#10;&#13;&#9;e'/>",
 		},
 	}
 	for _, tt := range cases {
@@ -250,8 +250,9 @@ func TestFormatXMLPreservesNamespaceDeclarations(t *testing.T) {
 		t.Fatalf("XML() error = %v", err)
 	}
 
-	const want = `<x:books xmlns:x="urn:books">
-  <book id="bk001"></book>
+	const want = `<?xml version="1.0"?>
+<x:books xmlns:x="urn:books">
+  <book id="bk001"/>
 </x:books>`
 	if out.String() != want {
 		t.Fatalf("XML() =\n%s\nwant\n%s", out.String(), want)
@@ -264,12 +265,12 @@ func TestFormatXMLStripsUTF8BOM(t *testing.T) {
 	if err != nil {
 		t.Fatalf("XML() error = %v", err)
 	}
-	if out.String() != `<root></root>` {
+	if out.String() != `<root/>` {
 		t.Fatalf("XML() = %q", out.String())
 	}
 }
 
-func TestFormatXMLEscapesTextCharactersWrittenLiterallyAndByReference(t *testing.T) {
+func TestFormatXMLKeepsTextAsWrittenApartFromLineEnds(t *testing.T) {
 	tests := []struct {
 		name string
 		text string
@@ -278,20 +279,20 @@ func TestFormatXMLEscapesTextCharactersWrittenLiterallyAndByReference(t *testing
 	}{
 		{name: "ampersand reference", text: "a&amp;b", want: "a&amp;b", data: "a&b"},
 		{name: "less-than reference", text: "a&lt;b", want: "a&lt;b", data: "a<b"},
-		{name: "greater-than", text: "a>b", want: "a&gt;b", data: "a>b"},
+		{name: "greater-than", text: "a>b", want: "a>b", data: "a>b"},
 		{name: "greater-than reference", text: "a&gt;b", want: "a&gt;b", data: "a>b"},
-		{name: "apostrophe", text: "a'b", want: "a&#39;b", data: "a'b"},
-		{name: "apostrophe reference", text: "a&apos;b", want: "a&#39;b", data: "a'b"},
-		{name: "quotation mark", text: `a"b`, want: "a&#34;b", data: `a"b`},
-		{name: "quotation mark reference", text: "a&quot;b", want: "a&#34;b", data: `a"b`},
-		{name: "tab", text: "a\tb", want: "a&#x9;b", data: "a\tb"},
-		{name: "tab reference", text: "a&#9;b", want: "a&#x9;b", data: "a\tb"},
-		{name: "line feed", text: "a\nb", want: "a&#xA;b", data: "a\nb"},
-		{name: "line feed reference", text: "a&#10;b", want: "a&#xA;b", data: "a\nb"},
-		{name: "carriage return is a line end", text: "a\rb", want: "a&#xA;b", data: "a\nb"},
-		{name: "carriage return and line feed are one line end", text: "a\r\nb", want: "a&#xA;b", data: "a\nb"},
-		{name: "carriage return reference is data", text: "a&#13;b", want: "a&#xD;b", data: "a\rb"},
-		{name: "carriage return reference before a line feed", text: "a&#13;\nb", want: "a&#xD;&#xA;b", data: "a\r\nb"},
+		{name: "apostrophe", text: "a'b", want: "a'b", data: "a'b"},
+		{name: "apostrophe reference", text: "a&apos;b", want: "a&apos;b", data: "a'b"},
+		{name: "quotation mark", text: `a"b`, want: `a"b`, data: `a"b`},
+		{name: "quotation mark reference", text: "a&quot;b", want: "a&quot;b", data: `a"b`},
+		{name: "tab", text: "a\tb", want: "a\tb", data: "a\tb"},
+		{name: "tab reference", text: "a&#9;b", want: "a&#9;b", data: "a\tb"},
+		{name: "line feed", text: "a\nb", want: "a\nb", data: "a\nb"},
+		{name: "line feed reference", text: "a&#10;b", want: "a&#10;b", data: "a\nb"},
+		{name: "carriage return is a line end", text: "a\rb", want: "a\nb", data: "a\nb"},
+		{name: "carriage return and line feed are one line end", text: "a\r\nb", want: "a\nb", data: "a\nb"},
+		{name: "carriage return reference is data", text: "a&#13;b", want: "a&#13;b", data: "a\rb"},
+		{name: "carriage return reference before a line feed", text: "a&#13;\nb", want: "a&#13;\nb", data: "a\r\nb"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -364,14 +365,14 @@ func TestFormatXMLPreservesLargeCDATASourceSpans(t *testing.T) {
 	}
 }
 
-func TestFormatXMLDecodesEntityAtInputBufferBoundary(t *testing.T) {
+func TestFormatXMLKeepsEntityAtInputBufferBoundary(t *testing.T) {
 	value := strings.Repeat("x", 64*1024-32) + "&amp;y"
 	input := `<root value="` + value + `"/>`
 	var out strings.Builder
 	if err := XML(&out, input, Options{}); err != nil {
 		t.Fatalf("XML() error = %v", err)
 	}
-	want := `<root value="` + strings.Repeat("x", 64*1024-32) + `&amp;y"></root>`
+	want := `<root value="` + strings.Repeat("x", 64*1024-32) + `&amp;y"/>`
 	if out.String() != want {
 		t.Fatalf("XML() output mismatch at entity boundary")
 	}
@@ -395,7 +396,8 @@ func TestFormatXMLPreservesProcessingInstructions(t *testing.T) {
 		t.Fatalf("XML() error = %v", err)
 	}
 
-	const want = `<?xml-stylesheet type="text/xsl" href="style.xsl"?>
+	const want = `<?xml version="1.0"?>
+<?xml-stylesheet type="text/xsl" href="style.xsl"?>
 <root>
   <?pi data?>
   <v>1</v>
@@ -412,7 +414,7 @@ func TestFormatXMLKeepsRelativeNamespaceAttributeDistinctFromDeclaration(t *test
 	if err != nil {
 		t.Fatalf("XML() error = %v", err)
 	}
-	const want = `<root xmlns:p="xmlns" p:value="v"></root>`
+	const want = `<root xmlns:p="xmlns" p:value="v"/>`
 	if out.String() != want {
 		t.Fatalf("XML() = %q, want %q", out.String(), want)
 	}
@@ -496,8 +498,40 @@ func TestFormatXMLKeepsCommentOnlyContentInline(t *testing.T) {
 func TestFormatXMLPreservesInnerReferences(t *testing.T) {
 	var out strings.Builder
 	err := XML(&out, " \r\n<root>&#32;x&amp;y<![CDATA[&#32;]]></root>\t", Options{})
-	const want = `<root> x&amp;y<![CDATA[&#32;]]></root>`
+	const want = `<root>&#32;x&amp;y<![CDATA[&#32;]]></root>`
 	if err != nil || out.String() != want {
 		t.Fatalf("XML() = %v, output %q; want %q", err, out.String(), want)
+	}
+}
+
+func TestFormatXMLKeepsReferencedWhitespaceBetweenElements(t *testing.T) {
+	t.Parallel()
+
+	for _, reference := range []string{"&#13;", "&#10;", "&#9;\n", "\n&#x20;"} {
+		t.Run(reference, func(t *testing.T) {
+			t.Parallel()
+
+			input := "<r><a/>" + reference + "<b/></r>"
+			var out strings.Builder
+			if err := XML(&out, input, Options{}); err != nil {
+				t.Fatalf("XML() error = %v", err)
+			}
+			if out.String() != input {
+				t.Fatalf("XML() = %q, want %q", out.String(), input)
+			}
+		})
+	}
+}
+
+func TestFormatXMLKeepsTheDeclarationOnItsOwnLine(t *testing.T) {
+	t.Parallel()
+
+	var out strings.Builder
+	if err := XML(&out, "\xef\xbb\xbf<?xml version='1.0'\r\nencoding=\"UTF-8\" standalone='yes' ?><r/>", Options{}); err != nil {
+		t.Fatalf("XML() error = %v", err)
+	}
+	const want = "<?xml version='1.0'\nencoding=\"UTF-8\" standalone='yes' ?>\n<r/>"
+	if out.String() != want {
+		t.Fatalf("XML() = %q, want %q", out.String(), want)
 	}
 }

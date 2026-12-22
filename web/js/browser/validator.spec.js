@@ -127,11 +127,11 @@ test("a valid document too large to reformat keeps its text and shows the reason
 </xs:schema>`);
   const compactLength = await page.evaluate(() => {
     const editor = document.querySelector("#xml-editor");
-    editor.value = `<root>${"<v/>\n".repeat(250_000)}</root>`;
+    editor.value = `<root>${"<v/>\n".repeat(350_000)}</root>`;
     editor.dispatchEvent(new Event("input", { bubbles: true }));
     return editor.value.length;
   });
-  expect(compactLength).toBe(1_250_013);
+  expect(compactLength).toBe(1_750_013);
 
   await validate.click();
   await expect(page.locator("#result-title")).toHaveText("Valid XML");

@@ -1490,8 +1490,10 @@ Formatting flow:
    bounded source spans and layout decisions; malformed input writes nothing.
    A reader failure is returned with the reader's text; a reader limit names
    its option first.
-3. Rendering replays those spans from the caller's immutable string and never
-   reports malformed input. Output failures are owned by `maxBytesWriter`: it
+3. Rendering copies those spans from the caller's immutable string, so it
+   decodes and escapes nothing, and never reports malformed input. Only literal
+   whitespace with a line break is layout; whitespace written as a reference or
+   in a CDATA section is content. Output failures are owned by `maxBytesWriter`: it
    returns the writer's error, `io.ErrShortWrite` (joined with that error when
    there is one) for an incomplete or invalid count, or the output limit, which
    it words with the option and the value it enforces. A tape rendering cannot

@@ -69,8 +69,8 @@ func TestFormatXMLJSRejectsInvalidArguments(t *testing.T) {
 
 func TestFormatXMLJSReturnsSerializedFormatResponse(t *testing.T) {
 	var response formatResponse
-	decodeJSResponse(t, formatXMLJS([]js.Value{js.ValueOf(`<root/>`)}), &response)
-	if response.Status != statusOK || response.Error != "" || response.XML != `<root></root>` {
+	decodeJSResponse(t, formatXMLJS([]js.Value{js.ValueOf(`<root><child/></root>`)}), &response)
+	if response.Status != statusOK || response.Error != "" || response.XML != "<root>\n  <child/>\n</root>" {
 		t.Fatalf("formatXMLJS() = %+v, want formatted XML response", response)
 	}
 }

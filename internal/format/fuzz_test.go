@@ -104,8 +104,8 @@ func tail(text string, lead int) string {
 // documentItem is what a document says at one token, without how it is
 // written. text is decoded character data, the content of a comment, or the
 // target and data of a processing instruction. layout marks character data the
-// formatter may drop or add: whitespace with a line break, outside a CDATA
-// section and outside every element that says xml:space="preserve".
+// formatter may drop or add: literal whitespace with a line break, outside a
+// CDATA section and outside every element that says xml:space="preserve".
 type documentItem struct {
 	name   xml.Name
 	attrs  string
@@ -174,8 +174,9 @@ func readDocument(input string) ([]documentItem, error) {
 			}
 			item.text = string(tok.Data)
 			item.cdata = tok.IsCDATA()
-			item.layout = !item.cdata && !preserveSpace[len(preserveSpace)-1] &&
-				strings.Trim(item.text, xmlWhitespace) == "" && strings.ContainsAny(item.text, "\r\n")
+			source := input[tok.StartOffset:tok.EndOffset]
+			item.layout = !preserveSpace[len(preserveSpace)-1] &&
+				strings.Trim(source, xmlWhitespace) == "" && strings.ContainsAny(source, "\r\n")
 		case xmlstream.KindComment:
 			item.text = sourceLineEnds.Replace(input[tok.StartOffset+int64(len("<!--")) : tok.EndOffset-int64(len("-->"))])
 		case xmlstream.KindPI:
