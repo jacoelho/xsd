@@ -250,8 +250,6 @@ func buildDerivationForest(parents []int) (derivationForest, bool) {
 			forest.visit(i, parents, firstChild, nextSibling)
 		}
 	}
-	// A node has one parent, so the walk from the roots visits it at most
-	// once, and misses exactly the nodes on a cycle or below one.
 	return forest, len(forest.order) == len(parents)
 }
 
@@ -277,22 +275,26 @@ func derivationForestChildren(parents []int) (firstChild, nextSibling []int) {
 func (f *derivationForest) visit(root int, parents, firstChild, nextSibling []int) {
 	node := root
 	for {
-		f.in[node] = uint32(len(f.order)) // #nosec G115 -- nodes are type IDs, which are uint32.
+		f.in[node] = f.position()
 		f.order = append(f.order, node)
 		if firstChild[node] >= 0 {
 			node = firstChild[node]
 			continue
 		}
-		f.out[node] = uint32(len(f.order)) // #nosec G115 -- as the entry.
+		f.out[node] = f.position()
 		for nextSibling[node] < 0 {
 			node = parents[node]
 			if node < 0 {
 				return
 			}
-			f.out[node] = uint32(len(f.order)) // #nosec G115 -- as the entry.
+			f.out[node] = f.position()
 		}
 		node = nextSibling[node]
 	}
+}
+
+func (f *derivationForest) position() uint32 {
+	return uint32(len(f.order)) // #nosec G115 -- order holds each type at most once, and type IDs are uint32.
 }
 
 // AnyTypeID returns the complex type ID of xs:anyType.
@@ -588,7 +590,6 @@ func (walk *complexDerivationWalk) step(rt *schemaBuild, derived TypeID) error {
 	return nil
 }
 
-// unionMembersPerStep is how many member type IDs one step pays for comparing.
 const unionMembersPerStep = 64
 
 // simpleTypeDerivationVia returns the first type of derived's base chain,

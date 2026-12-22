@@ -582,10 +582,10 @@ func (b *dfaBuilder) repeatCounter(occurs occurrence) (dfaRepeatCounter, error) 
 	return dfaRepeatCounter{slot: slot, active: true}, err
 }
 
-// repeatLastEntries returns the tails that leave the repeat. Each resets the
-// counter of a counted repeat, so a counter is zero wherever the automaton is
-// outside its repeat: a repeat is entered with a zero counter, and
-// configurations that differ only in how often a finished repeat ran are one.
+// repeatLastEntries resets the counter of a counted repeat on every tail that
+// leaves it, so a counter is zero wherever the automaton is outside its repeat:
+// a repeat is entered with a zero counter, and configurations that differ only
+// in how often a finished repeat ran are one.
 //
 // Repetition preserves the distinct ascending tail positions. The new
 // slot follows all child slots, so guards stay in order too.
