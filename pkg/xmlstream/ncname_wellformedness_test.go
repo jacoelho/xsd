@@ -73,11 +73,11 @@ func TestEntityNamesWithColonAreMalformed(t *testing.T) {
 		})
 	}
 	for _, entity := range []string{"a:b", ":a", "a:"} {
-		if _, err := DecodeReference(entity); err == nil || unsupportedFeatureIs(err, UnsupportedEntityReference) {
-			t.Fatalf("DecodeReference(%q) error = %v, want malformed entity", entity, err)
+		if _, err := decodeReference([]byte(entity)); err == nil || unsupportedFeatureIs(err, UnsupportedEntityReference) {
+			t.Fatalf("decodeReference(%q) error = %v, want malformed entity", entity, err)
 		}
 	}
-	if _, err := DecodeReference("missing"); !unsupportedFeatureIs(err, UnsupportedEntityReference) {
-		t.Fatalf("DecodeReference(missing) error = %v, want unsupported entity", err)
+	if _, err := decodeReference([]byte("missing")); !unsupportedFeatureIs(err, UnsupportedEntityReference) {
+		t.Fatalf("decodeReference(missing) error = %v, want unsupported entity", err)
 	}
 }
