@@ -348,7 +348,7 @@ func (t substitutionTable) effectivePart(span substitutionSpan) []substitutionEn
 // MemberByName returns the effective substitution member registered under head.
 func (t substitutionTable) MemberByName(head ElementID, name QName) (ElementID, bool) {
 	span, ok := t.span(head)
-	if !ok || span.effective == 0 {
+	if !ok {
 		return NoElement, false
 	}
 	entries := t.effectivePart(span)
@@ -359,6 +359,12 @@ func (t substitutionTable) MemberByName(head ElementID, name QName) (ElementID, 
 		return NoElement, false
 	}
 	return entries[position].member, true
+}
+
+// hasEffectiveMembers reports whether MemberByName finds any name under head.
+func (t substitutionTable) hasEffectiveMembers(head ElementID) bool {
+	span, ok := t.span(head)
+	return ok && span.effective != 0
 }
 
 // HasMembers reports whether head has raw transitive substitution members.

@@ -46,7 +46,7 @@ type InputRequirements struct {
 	// BorrowedText reports that ValidateBytes reads a value of the type from
 	// the borrowed bytes when no projection is requested. It validates a value
 	// of any other type from a copy, so a caller that holds an owned spelling
-	// gives that to Validate instead.
+	// gives that to Validate instead. AdmitBytes leaves such a type undecided.
 	BorrowedText bool
 }
 

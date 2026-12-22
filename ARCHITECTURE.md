@@ -753,7 +753,7 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   same observation is an input failure, as a value of another primitive is
   for the enumeration of a union.
 - **Inputs.** Every entry (`Program.Validate`, `Program.ValidateBytes`,
-  `Builder.Validate`, `Builder.AdmitEnumeration`, `Builder.AdmitBound`) takes
+  `Program.AdmitBytes`, `Builder.Validate`, `Builder.AdmitEnumeration`, `Builder.AdmitBound`) takes
   UTF-8 XML 1.0 character data that `pkg/xmlstream` read: instance values
   from the instance reader, facet literals and value constraints from the
   schema reader. `pkg/xmlstream` owns XML character admission;
@@ -765,7 +765,12 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   its type's lexical space and every facet the type carries have a check on
   text (`prepareRawValuePlan`), and from a copy through the typed evaluator
   otherwise. Both paths admit one lexical space: each date, time and g* kind has
-  one scanner, which both read (`validateTemporalLexical`).
+  one scanner, which both read (`validateTemporalLexical`). `AdmitBytes` is
+  the entry for a value nothing reads: it charges and rejects what
+  `ValidateBytes` does without a projection and returns no `Value`. It leaves
+  undecided, and charges nothing for, a type that is not read from borrowed
+  text, which includes every type that projects an ID or IDREF, and a type that
+  resolves a QName.
 - **Work bounds.** Instance validation supplies `MaxInstanceValueWork` for each
   value. Its default is `defaultMaxInstanceValueWork` in `internal/validate`,
   listed in `docs/RESOURCE_LIMITS.md`, and it does not depend on compilation
@@ -847,7 +852,7 @@ owner, `internal/schema`, because no value-owned parser exists for them.
 - **Input requirements.** Callers read one scalar `InputRequirements`
   projection for QName context, document identity, raw-text comparison
   eligibility (`UnconstrainedString`, `LexicalCanonical`), and whether
-  `ValidateBytes` reads the type's values from borrowed bytes
+  `ValidateBytes` and `AdmitBytes` read the type's values from borrowed bytes
   (`BorrowedText`). They never read facet metadata. A builder-only `TypeView`
   gives the compiler component metadata. Value owns the structure of every simple type
   (base, list item, union members, variety, primitive, builtin kind,
@@ -1062,7 +1067,9 @@ Cross-module contracts:
   an owned spelling from the reader's cache. Attribute uses,
   wildcard-admitted declared attributes and element text take their request
   from it, and the two attribute paths share one assessment
-  (`session.assessAttributeValue`).
+  (`session.assessAttributeValue`). Element text that no identity field and no
+  value constraint reads goes to `Program.AdmitBytes` first, and takes a
+  request only when that leaves its type undecided.
 - QName and NOTATION spellings use the `pkg/xmlstream` reader's bounded
   string cache, but resolve against the current namespace frame each time.
 - A session attaches its schema to its reader as the reader's `NameSymbols`
@@ -1824,7 +1831,7 @@ change-detector tests that mirror the implementation or assert their own setup.
 | `internal/schema/schema_diagnostic_text_external_test.go` | Schema diagnostics quote schema text through `internal/diagnostictext`: an allowlist lint over the message operands of the `xsderrors.New` calls of `internal/schema`, except a call whose code is a constant the catalog files under another category; a code parameter is read at the function's callers (known gaps are listed in its doc comment); the hostile-value table in `internal/schema/schema_diagnostic_bound_external_test.go` is the contract proof |
 | `internal/value/facet_rule_ownership_test.go` | A facet rule has one user-facing decider. Every `facetError` the package declares has a row naming the Datatypes rule `internal/value` decides, and a declared error without a row or a row without a declared error fails, so a facet rejection cannot be added to `internal/value` without naming its rule. Each rule `internal/schema` decides before it calls the builder has a row naming the schema function that decides it, which must exist, and a violating `Complete` or `AdmitBound` must return `ErrMetadata` |
 | `internal/schema/builtin_test.go` and `internal/value/builtin_contract_test.go` | The 46 XSD global types include the complex root `xs:anyType` and 45 simple types. Each simple type has its expected immediate base and list item where applicable. For every simple type, string and borrowed input agree on acceptance, diagnostics and requested projections after the caller overwrites the input buffer |
-| `internal/value/borrowed_contract_test.go` | For representative builtins and restrictions, `ValidateBytes` and `Validate` agree on diagnostics and error class over a grid of lexical forms with surrounding and internal whitespace. The grid covers single facets, pairs in different slots, inherited bounds and enumerations, and unions with `xs:string`. An accepted value copies only for a named reason, such as a missing scanner, a facet compared in the value space or a required change to the lexical spelling. The test rejects stale reasons, checks `InputRequirements.BorrowedText` and checks work charges for borrowed atomic values |
+| `internal/value/borrowed_contract_test.go` | For representative builtins and restrictions, `ValidateBytes` and `Validate` agree on diagnostics and error class over a grid of lexical forms with surrounding and internal whitespace. The grid covers single facets, pairs in different slots, inherited bounds and enumerations, and unions with `xs:string`. An accepted value copies only for a named reason, such as a missing scanner, a facet compared in the value space or a required change to the lexical spelling. The test rejects stale reasons, checks `InputRequirements.BorrowedText` and checks work charges for borrowed atomic values. `AdmitBytes` accepts, rejects and charges the same as `ValidateBytes`, and leaves a type undecided that copies every value, resolves a QName or projects an ID or IDREF |
 | `internal/validate/wildcard_declared_attribute_test.go` | A global attribute admitted by an attribute wildcard is assessed like the same attribute referenced by an attribute use: equal allocations for a valid value, equal diagnostics for a fixed value and an unavailable type, and, as a field of two identity constraints, the same identity diagnostics for distinct, equal, invalid and fixed-violating values and for a field that selects two nodes. A declared attribute of a type without a text scanner allocates like an `xs:string` one |
 | `internal/validate/attribute_presence_external_test.go` and `internal/validate/attribute_presence_test.go` | Recording which attributes an element carries costs nothing that grows with the type's width. Through `SessionPool.Validate`, `TestAttributePresenceAllocatesNothingPerElement` requires a document of 2,000 elements of a type with 5,000 attribute uses to allocate as often as one of 1,000, with one required use and with none; `TestRequiredAttributePresenceIsReadForEachElement` requires a missing required attribute to be reported at 64, 65 and 5,000 uses whatever the element or the document before carried. `TestAttributePresenceForgetsEverySlotWhenItsGenerationWraps` covers the wrap of `attributePresence`, which no document reaches |
 | `internal/validate/fuzz_test.go` | `FuzzValidateNeverPanics`: over a schema with key, unique and keyref constraints (self, descendant, attribute, wildcard-attribute and `xsi:type` fields), substitution, `xsi:type`, `xsi:nil`, default and fixed values, an all group, the three wildcard modes, ID and IDREFS, every result of a reused session and of the pool, at the default error limit and at each limit from 1 to 7, is made only of diagnostics, none internal, each validation or unsupported one located, and the two routes agree |

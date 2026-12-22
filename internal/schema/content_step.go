@@ -187,12 +187,12 @@ func (rt *Schema) NextContent(st *ContentState, in ContentInput, scratch *Conten
 	var match contentMatch
 	switch model.Kind {
 	case compiledModelAny:
-		match = rt.matchPublishedLax(in)
+		match = rt.matchPublishedLax(&in)
 	case compiledModelAll:
-		match = rt.nextPublishedAllContent(st, model, in, scratch)
+		match = rt.nextPublishedAllContent(st, model, &in, scratch)
 	case compiledModelDFA:
 		var next ContentState
-		next, match = rt.nextPublishedDFAContent(*st, model, in)
+		next, match = rt.nextPublishedDFAContent(*st, model, &in)
 		if match.accepted() {
 			*st = next
 		}
@@ -221,7 +221,7 @@ func (rt *Schema) CompleteContent(st ContentState) bool {
 	}
 }
 
-func (rt *Schema) nextPublishedAllContent(st *ContentState, model *compiledModelRead, in ContentInput, scratch *ContentScratch) contentMatch {
+func (rt *Schema) nextPublishedAllContent(st *ContentState, model *compiledModelRead, in *ContentInput, scratch *ContentScratch) contentMatch {
 	start, end := allCandidates(model, in.Name)
 	for i := start; i < end; i++ {
 		word, bit := scratch.allBit(i)
@@ -260,7 +260,7 @@ func completePublishedAllContent(st ContentState, model *compiledModelRead) bool
 	return st.count == model.AllRequired || st.state == 0 && model.AllOptional
 }
 
-func (rt *Schema) nextPublishedDFAContent(st ContentState, model *compiledModelRead, in ContentInput) (ContentState, contentMatch) {
+func (rt *Schema) nextPublishedDFAContent(st ContentState, model *compiledModelRead, in *ContentInput) (ContentState, contentMatch) {
 	row := &model.Rows[st.state]
 	edges := row.Edges
 	switch row.indexKind() {
@@ -297,7 +297,7 @@ func completePublishedDFAContent(st ContentState, model *compiledModelRead) bool
 	return row.Accept && (row.Counter == noCounter || st.count >= row.Min)
 }
 
-func (rt *Schema) nextPublishedIndexedDFAContent(st ContentState, model *compiledModelRead, row *compiledModelRowRead, in ContentInput) (ContentState, contentMatch) {
+func (rt *Schema) nextPublishedIndexedDFAContent(st ContentState, model *compiledModelRead, row *compiledModelRowRead, in *ContentInput) (ContentState, contentMatch) {
 	candidates, start := row.candidates(in)
 	for {
 		pos, ok := candidates.next()
@@ -319,7 +319,7 @@ type publishedDFACandidates struct {
 
 // Candidates use the index's coordinates. A shared run index restricts
 // its positions to the row's window before merging names and wildcards.
-func (row *compiledModelRowRead) candidates(in ContentInput) (publishedDFACandidates, int) {
+func (row *compiledModelRowRead) candidates(in *ContentInput) (publishedDFACandidates, int) {
 	idx := row.index
 	if idx.kind == publishedDFARun {
 		start := row.runWindowStart()
@@ -347,8 +347,9 @@ func (row *compiledModelRowRead) runWindowStart() uint32 {
 // takeFirstPublishedDFAEdge returns the match that the first of edges to take
 // in selects and the state it moves st to. A match that accepts nothing comes
 // with a zero state.
-func (rt *Schema) takeFirstPublishedDFAEdge(st ContentState, model *compiledModelRead, edges []compiledModelEdgeRead, in ContentInput) (ContentState, contentMatch) {
-	for _, edge := range edges {
+func (rt *Schema) takeFirstPublishedDFAEdge(st ContentState, model *compiledModelRead, edges []compiledModelEdgeRead, in *ContentInput) (ContentState, contentMatch) {
+	for i := range edges {
+		edge := &edges[i]
 		match := rt.matchPublishedDirectParticle(edge.Particle, in)
 		if match.kind == ContentMatchNone {
 			continue
@@ -364,7 +365,7 @@ func (rt *Schema) takeFirstPublishedDFAEdge(st ContentState, model *compiledMode
 
 // runElement returns the run position from start to end of the element edge
 // that in's name selects through a run index, or -1.
-func (idx *publishedDFAIndex) runElement(in ContentInput, start, end uint32) int {
+func (idx *publishedDFAIndex) runElement(in *ContentInput, start, end uint32) int {
 	if !in.Name.known {
 		return -1
 	}
@@ -403,27 +404,34 @@ func (c *publishedDFACandidates) next() (int, bool) {
 	}
 }
 
-func (rt *Schema) matchPublishedDirectParticle(p compiledParticleRead, in ContentInput) contentMatch {
+func (rt *Schema) matchPublishedDirectParticle(p compiledParticleRead, in *ContentInput) contentMatch {
 	if p.Element == noPublishedElement {
 		return rt.matchPublishedWildcardParticle(rt.program.Wildcards[p.Wildcard], in)
 	}
 	return rt.matchPublishedElementParticle(ElementID(p.Element), in)
 }
 
-func (rt *Schema) matchPublishedElementParticle(element ElementID, in ContentInput) contentMatch {
+func (rt *Schema) matchPublishedElementParticle(element ElementID, in *ContentInput) contentMatch {
 	if !in.Name.known {
 		return noContentMatch()
 	}
 	if rt.program.Elements.name(element) == in.Name.name {
 		return declaredContentMatch(element)
 	}
-	if member, ok := rt.program.Substitutions.MemberByName(element, in.Name.name); ok {
+	if !rt.program.Substitutions.hasEffectiveMembers(element) {
+		return noContentMatch()
+	}
+	return rt.matchPublishedSubstitutionMember(element, in.Name.name)
+}
+
+func (rt *Schema) matchPublishedSubstitutionMember(head ElementID, name QName) contentMatch {
+	if member, ok := rt.program.Substitutions.MemberByName(head, name); ok {
 		return declaredContentMatch(member)
 	}
 	return noContentMatch()
 }
 
-func (rt *Schema) matchPublishedWildcardParticle(w WildcardView, in ContentInput) contentMatch {
+func (rt *Schema) matchPublishedWildcardParticle(w WildcardView, in *ContentInput) contentMatch {
 	if !w.Allows(in.Name) {
 		return noContentMatch()
 	}
@@ -442,14 +450,14 @@ func (rt *Schema) matchPublishedWildcardParticle(w WildcardView, in ContentInput
 // matchPublishedLax selects the global declaration of the child's name, or
 // assessment without a declaration: the lax rule of a lax wildcard and of
 // xs:anyType content.
-func (rt *Schema) matchPublishedLax(in ContentInput) contentMatch {
+func (rt *Schema) matchPublishedLax(in *ContentInput) contentMatch {
 	if id, ok := rt.LookupGlobalElement(in.Name); ok {
 		return declaredContentMatch(id)
 	}
 	return assessUndeclaredContentMatch()
 }
 
-func (rt *Schema) matchPublishedStrictWildcard(in ContentInput) contentMatch {
+func (rt *Schema) matchPublishedStrictWildcard(in *ContentInput) contentMatch {
 	if id, ok := rt.LookupGlobalElement(in.Name); ok {
 		return declaredContentMatch(id)
 	}

@@ -329,10 +329,38 @@ func (p *borrowedProbe) bytes(form string, work uint64) error {
 	return err
 }
 
-// agrees checks that both entries decide form alike, with one diagnostic, and
+// admitsAlike checks that AdmitBytes decides a type exactly when it is read
+// from borrowed text and resolves no QName, and then accepts, rejects and
+// charges what ValidateBytes does.
+func (p *borrowedProbe) admitsAlike(form string) {
+	p.t.Helper()
+	input, ok := p.program.InputRequirements(p.id)
+	if !ok {
+		p.t.Fatalf("%s: no input requirements", p.name)
+	}
+	size := uint64(len(form))
+	for _, work := range []uint64{16 << 20, size + 1, size} {
+		limits := lawLimits()
+		limits.Work = work
+		decided, got := p.program.AdmitBytes(p.id, []byte(form), limits, &p.scratch)
+		if want := input.BorrowedText && !input.NeedsQName; decided != want {
+			p.t.Errorf("%s: AdmitBytes(%q) decided = %v, want %v", p.name, form, decided, want)
+		}
+		var want error
+		if decided {
+			want = p.bytes(form, work)
+		}
+		if !sameValueOutcome(got, want) {
+			p.t.Errorf("%s: AdmitBytes(%q) with work %d = %v, want %v", p.name, form, work, got, want)
+		}
+	}
+}
+
+// agrees checks that every entry decides form alike, with one diagnostic, and
 // reports whether they accept it.
 func (p *borrowedProbe) agrees(form string) bool {
 	p.t.Helper()
+	p.admitsAlike(form)
 	_, want := p.program.Validate(p.id, form, lawResolver(), 0, lawLimits(), &p.scratch)
 	if got := p.bytes(form, 16<<20); !sameValueOutcome(got, want) {
 		p.t.Errorf("%s: ValidateBytes(%q) = %v, Validate = %v", p.name, form, got, want)
@@ -580,6 +608,23 @@ func unionOfBuiltins(t *testing.T, members ...string) (*value.Program, value.Typ
 		t.Fatal(err)
 	}
 	return program, union
+}
+
+func TestAdmitBytesLeavesTypesWhoseValuesAreReadUndecided(t *testing.T) {
+	for _, name := range []string{"QName", "ID", "IDREF", "IDREFS"} {
+		t.Run(name, func(t *testing.T) {
+			program, union := unionOfBuiltins(t, "int", name)
+			builtin, _ := value.BuiltinTypeByName(name)
+			var scratch value.Scratch
+			for _, id := range []value.TypeID{builtin, union} {
+				for _, form := range []string{"1", "a", "p:x", "a b", ""} {
+					if decided, err := program.AdmitBytes(id, []byte(form), lawLimits(), &scratch); decided || err != nil {
+						t.Errorf("type %d: AdmitBytes(%q) = %v, %v, want undecided", id, form, decided, err)
+					}
+				}
+			}
+		})
+	}
 }
 
 func TestUnionMemberRejectedByLexicalFormDoesNotAllocate(t *testing.T) {
