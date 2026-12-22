@@ -122,7 +122,7 @@ func TestDFAGuardsAndActionsReportCounterOutOfRangeAsInternalInvariant(t *testin
 			_, err := dfaGuardOK(counters, caps, compiledGuard{Kind: compiledGuardKind(200), Slot: 0, N: 1})
 			return err
 		}(),
-		"cap slot":           addCounterCaps(caps, []compiledGuard{{Kind: compiledGuardLoopMax, Slot: outside, N: 2}}),
+		"cap slot":           dfaCounterBounds{caps: caps, mins: caps}.add([]compiledGuard{{Kind: compiledGuardLoopMax, Slot: outside, N: 2}}),
 		"action counter":     applyDFAActions(counters, caps, []compiledAction{{Kind: compiledActionInc, Slot: outside}}),
 		"action without cap": applyDFAActions([]uint32{0, 0}, caps, []compiledAction{{Kind: compiledActionInc, Slot: outside}}),
 	} {
@@ -276,10 +276,6 @@ func TestDerivationWalksReportMissingTypesAndCyclesAsInternalInvariants(t *testi
 			_, err := substitutionTypeBlocks(rt, complexRef(derived), complexRef(rt.AnyType), unboundedTypeDerivationWork)
 			return err
 		},
-		"derivation to a complex base": func(rt *schemaBuild, derived complexTypeID) error {
-			_, _, err := complexTypeDerivationMask(rt, derived, rt.AnyType, unboundedTypeDerivationWork)
-			return err
-		},
 		"derivation to anyType": func(rt *schemaBuild, derived complexTypeID) error {
 			_, _, err := deriveTypeMask(rt, complexRef(derived), complexRef(rt.AnyType), unboundedTypeDerivationWork)
 			return err
@@ -326,7 +322,7 @@ func TestDerivationWalksReportMissingTypesAndCyclesAsInternalInvariants(t *testi
 			return err
 		},
 		"derivation to a complex base": func(rt *schemaBuild, derived, base complexTypeID) error {
-			_, _, err := complexTypeDerivationMask(rt, derived, base, unboundedTypeDerivationWork)
+			_, _, err := deriveTypeMask(rt, complexRef(derived), complexRef(base), unboundedTypeDerivationWork)
 			return err
 		},
 	}
@@ -341,15 +337,15 @@ func TestDerivationWalksReportMissingTypesAndCyclesAsInternalInvariants(t *testi
 		t.Parallel()
 		c, _ := newEmptyComplexTypePublicationCompiler(t, buildDefectSchema)
 		derived := buildDefectSimpleType(t, &c.rt, "ShortCode")
-		_, found, err := simpleTypeDerivationMaskOf(&c.rt, derived, builtinSimpleTypeIDOf(t, &c.rt, "boolean"), unboundedTypeDerivationWork)
-		if err != nil || found {
-			t.Fatalf("derivation = %v, %v, want not derived and no error", found, err)
+		via, err := simpleTypeDerivationVia(&c.rt, derived, builtinSimpleTypeIDOf(t, &c.rt, "boolean"), unboundedTypeDerivationWork)
+		if err != nil || via != NoSimpleType {
+			t.Fatalf("derivation passes through %v, %v, want not derived and no error", via, err)
 		}
 	})
 	t.Run("simple derivation/derived outside the type table", func(t *testing.T) {
 		t.Parallel()
 		c, _ := newEmptyComplexTypePublicationCompiler(t, buildDefectSchema)
-		_, _, err := simpleTypeDerivationMaskOf(&c.rt, SimpleTypeID(outsideTable), builtinSimpleTypeIDOf(t, &c.rt, "boolean"), unboundedTypeDerivationWork)
+		_, err := simpleTypeDerivationVia(&c.rt, SimpleTypeID(outsideTable), builtinSimpleTypeIDOf(t, &c.rt, "boolean"), unboundedTypeDerivationWork)
 		expectDiagnostic(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 	})
 }
@@ -393,7 +389,6 @@ func TestCompileRuleChecksReportCorruptInputsAsInternalInvariantAndViolationsAsS
 	t.Parallel()
 	const invalidMaskBit = DerivationMask(1 << 7)
 	c, _ := newEmptyComplexTypePublicationCompiler(t, buildDefectSchema)
-	_, forestCycle := substitutionForestDepths([]ElementID{1, 0})
 	_, identityKindErr := identityConstraintKindForLocal("selector")
 	tests := []struct {
 		name     string
@@ -406,7 +401,6 @@ func TestCompileRuleChecksReportCorruptInputsAsInternalInvariantAndViolationsAsS
 		{"simple final mask outside its domain", checkSimpleTypeFinalAllows(invalidMaskBit, DerivationRestriction), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant},
 		{"simple final blocks restriction", checkSimpleTypeFinalAllows(DerivationRestriction, DerivationRestriction), xsderrors.CategorySchema, xsderrors.CodeSchemaReference},
 		{"NOTATION use of a type outside the type table", c.admitNotationTypeUse(nil, SimpleTypeID(outsideTable)), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant},
-		{"substitution forest with a cycle", c.substitutionTableError(forestCycle, nil), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant},
 		{"identity constraint kind of another element", identityKindErr, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant},
 	}
 	for _, tt := range tests {

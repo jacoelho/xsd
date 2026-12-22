@@ -27,6 +27,8 @@ type typedSchemaParseFrame struct {
 	content   childContent
 	placement schemaElementPlacement
 	opaque    bool
+	// hasChild is set by an annotation too, which node.children omits.
+	hasChild bool
 }
 
 // childContent classifies the children a schema element admits as each child
@@ -380,9 +382,9 @@ func isXSDName(name xml.Name, local string) bool {
 	return name.Space == vocab.XSDNamespaceURI && name.Local == local
 }
 
-// admitTypedNode retains the schema element name opens under parent. Only an
-// opaque frame has no node, and the children of an opaque frame are opaque
-// frames themselves.
+// admitTypedNode retains the schema element name opens under parent, except an
+// xs:annotation, which no later phase reads. Only an opaque frame has no node,
+// and the children of an opaque frame are opaque frames themselves.
 func (s *typedSchemaParseState) admitTypedNode(name xml.Name, parent *typedSchemaParseFrame, line, col int64) (*schemaNode, error) {
 	node := &schemaNode{
 		doc:    s.doc,
@@ -395,8 +397,11 @@ func (s *typedSchemaParseState) admitTypedNode(name xml.Name, parent *typedSchem
 		s.doc.root = node
 	case parent.node == nil:
 		return nil, xsderrors.InternalInvariant("retained schema element has an unretained parent", nil)
-	default:
+	case name.Local != vocab.XSDElemAnnotation:
 		parent.node.children = append(parent.node.children, node)
+	}
+	if parent != nil {
+		parent.hasChild = true
 	}
 	return node, nil
 }
@@ -479,7 +484,7 @@ func annotationPlacementViolation(child string, parent *typedSchemaParseFrame) s
 	case vocab.XSDElemAppinfo, vocab.XSDElemDocumentation:
 		return "xs:" + diagnostictext.Quote(child) + " can appear only in xs:annotation"
 	case vocab.XSDElemAnnotation:
-		if parent.content != childContentSchema && len(parent.node.children) != 0 {
+		if parent.content != childContentSchema && parent.hasChild {
 			return "xs:" + diagnostictext.Quote(parent.name.Local) + " can contain xs:annotation only as its first child"
 		}
 	}

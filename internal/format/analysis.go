@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/jacoelho/xsd/internal/lex"
 	"github.com/jacoelho/xsd/internal/vocab"
 	"github.com/jacoelho/xsd/pkg/xmlstream"
 )
@@ -20,15 +19,13 @@ func analyze(input string, within limits) ([]formatEvent, error) {
 			MaxDepth:      within.depth,
 		},
 		EmitCommentPI: true,
-		// Ordinary attribute values are decoded from their source spans only
-		// during rendering. Namespace declarations and xml:space remain retained
-		// for namespace admission and layout decisions.
+		// Rendering copies ordinary attribute values from their source spans.
 		SkipOrdinaryAttrValues: true,
 	})
 	if err != nil {
 		return nil, readerError(err, within)
 	}
-	a := formatAnalysis{reader: reader, limits: within}
+	a := formatAnalysis{input: input, reader: reader, limits: within}
 	if err := a.collect(); err != nil {
 		return nil, err
 	}
@@ -40,6 +37,7 @@ func analyze(input string, within limits) ([]formatEvent, error) {
 // string: no tree or decoded document is kept. It is the only stage that
 // counts nodes and drives the reader; rendering replays its complete tape.
 type formatAnalysis struct {
+	input  string
 	reader *xmlstream.Reader
 	stack  []analysisFrame
 	tape   []formatEvent
@@ -51,7 +49,6 @@ type formatEvent struct {
 	start int
 	end   int
 	kind  xmlstream.TokenKind
-	cdata bool
 	// layout marks character data that only lays out its block parent.
 	layout bool
 	// inline is meaningful on start events only, and is final only after the
@@ -112,7 +109,6 @@ func (a *formatAnalysis) collectToken(tok *xmlstream.Token) error {
 		start:  int(tok.StartOffset),
 		end:    int(tok.EndOffset),
 		kind:   tok.Kind,
-		cdata:  tok.IsCDATA(),
 		layout: layout,
 	})
 	return nil
@@ -149,7 +145,7 @@ func (a *formatAnalysis) collectChars(tok *xmlstream.Token) (layout bool, err er
 		return false, err
 	}
 	frame := &a.stack[len(a.stack)-1]
-	if tokenIsInlineContent(tok) {
+	if !laysOutSource(a.input[tok.StartOffset:tok.EndOffset]) {
 		frame.hasInlineContent = true
 		return false, nil
 	}
@@ -224,15 +220,9 @@ func (f analysisFrame) inline() bool {
 	return !f.hasElement && f.hasNonElementLayout
 }
 
-func tokenIsInlineContent(tok *xmlstream.Token) bool {
-	return tok.IsCDATA() || !lex.IsXMLWhitespaceBytes(tok.Data) || !hasXMLLineBreak(tok.Data)
-}
-
-func hasXMLLineBreak(data []byte) bool {
-	for _, b := range data {
-		if b == '\n' || b == '\r' {
-			return true
-		}
-	}
-	return false
+// laysOutSource reports whether the source of character data is literal
+// whitespace with a line break. Whitespace written as a reference or in a CDATA
+// section is content: its author asked for that character.
+func laysOutSource(source string) bool {
+	return skipWhitespace(source, 0, len(source)) == len(source) && strings.ContainsAny(source, "\r\n")
 }

@@ -461,7 +461,7 @@ At a start tag:
    beside the exclusive bound of its side (the constraints minInclusive and
    minExclusive, maxInclusive and maxExclusive);
 5. the element's own attributes in the order written. For each attribute:
-   that the element may have it in this placement (`schemaElementAttributeAllowed`,
+   that the element may have it in this placement (`allowedSchemaAttributes`,
    `misplacedSchemaAttributeError`), then its value: the name syntax of `name`
    and `id`, an `id` the document already declares, the lexical form
    (`admitLexicalAttributeValue`); for `minOccurs` and `maxOccurs` the
@@ -738,7 +738,7 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   every rule it can read from the facet's source before it calls the
   builder: a facet the base does not admit (`validateFacetSource` through
   `Builder.FacetAllowed`), a `fixed` on `xs:pattern` or `xs:enumeration`
-  (`facetAttributeAllowed`), a `totalDigits` of zero
+  (`allowedSchemaAttributes`), a `totalDigits` of zero
   (`parseSizeFacetValue`) and both bounds of one side
   (`childOrderState.acceptFacet`). `Complete` and `AdmitBound` treat a
   breach of one of those as `ErrMetadata`
@@ -1126,8 +1126,13 @@ Cross-module contracts:
   full lifetime. An inherited key can become ambiguous when another
   descendant closes, so its presence cannot settle a reference early.
   A closed scope returns every row no keyref of an open scope can still read
-  (`identityState.closeScope`), and a list that fails releases the entries it
-  staged. `identityState.reserveEntry` is the one admission against the limit.
+  (`identityState.closeScope`). `identityState.reserveEntry` is the one
+  admission against the limit. A value rejected for a duplicate ID or as a
+  second ID attribute keeps its other IDs and IDREFs and their entries, so a
+  reference to one of them is not reported as dangling, and an invalid document
+  can reach this limit or `MaxIdentityTupleBytes` through values it was already
+  rejected for. The limit failure ends the document and replaces the
+  diagnostics collected before it.
   No option charges the work of field evaluation, which is the selected
   elements times the fields of their constraints: `startSelection` reserves
   a slot for every field of the constraint, and each field takes its value
@@ -1485,8 +1490,10 @@ Formatting flow:
    bounded source spans and layout decisions; malformed input writes nothing.
    A reader failure is returned with the reader's text; a reader limit names
    its option first.
-3. Rendering replays those spans from the caller's immutable string and never
-   reports malformed input. Output failures are owned by `maxBytesWriter`: it
+3. Rendering copies those spans from the caller's immutable string, so it
+   decodes and escapes nothing, and never reports malformed input. Only literal
+   whitespace with a line break is layout; whitespace written as a reference or
+   in a CDATA section is content. Output failures are owned by `maxBytesWriter`: it
    returns the writer's error, `io.ErrShortWrite` (joined with that error when
    there is one) for an incomplete or invalid count, or the output limit, which
    it words with the option and the value it enforces. A tape rendering cannot
@@ -2779,6 +2786,12 @@ condition on a job or step and no path filter on a trigger.
   Its entry row counts iterations as they start and is the only accepting
   row, so a partial iteration cannot end. A variable-length body can have
   several possible restart points and still uses the general automaton.
+  There a repeat's count returns to zero where the repeat ends, and a state
+  drops each configuration that another one covers
+  (`deterministicModelCompilation.withoutCovered`), so a state of nested
+  repeats of optional content does not hold one configuration for each way to
+  divide a run into repetitions. The states still grow with the product of the
+  outer and inner counts, and `MaxContentModelStates` refuses larger ones.
 - Adding a pointer for each optional dispatch mode would enlarge every
   row. Instead one optional descriptor replaces the embedded map, data
   slice and dispatch kind. Linear rows carry only a nil pointer. Indexed
@@ -3392,6 +3405,8 @@ condition on a job or step and no path filter on a trigger.
 - Scanning every scope index on close, closure callbacks, and a
   registration journal were rejected. The evaluator unwinds its own scope
   declarations directly.
+- An option for the number of active identity scopes was rejected. An open
+  element starts at most one, so `MaxInstanceDepth` already bounds them.
 - A stored self flag on identity paths and a schema-wide list of self selector
   branches were rejected. The flag gave self two encodings, and the list joined
   every self constraint at every start, although a self branch matches only
@@ -3527,6 +3542,8 @@ condition on a job or step and no path filter on a trigger.
 - Per-value heap staging and post-hoc limit checks for ID/IDREF batches were
   rejected: they created garbage per value and could exceed the identity budget
   before failing.
+- Recording none of the IDs of a value that is rejected was rejected: every
+  reference to one of them was then reported as dangling too.
 - A separate `MaxIdentityFieldSlots` option was rejected as an extra public
   tuning dimension. `MaxIdentityEntries` owns identity cardinality through
   three independent ceilings.

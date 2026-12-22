@@ -1,7 +1,7 @@
 package validate_test
 
 import (
-	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -9,7 +9,7 @@ import (
 	"github.com/jacoelho/xsd/xsderrors"
 )
 
-func TestRejectedWildcardIDDoesNotPublishIdentity(t *testing.T) {
+func TestRejectedWildcardIDIsBoundAndLeavesItsUniqueFieldOut(t *testing.T) {
 	t.Parallel()
 
 	const xsdText = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
@@ -30,13 +30,12 @@ func TestRejectedWildcardIDDoesNotPublishIdentity(t *testing.T) {
 	}
 	for range 2 {
 		err = session.Validate(strings.NewReader(`<root><bad b="B"/><good b="B"/><ref to="B"/></root>`))
-		diagnostics := xsderrors.Flatten(err)
-		if len(diagnostics) != 1 {
-			t.Fatalf("Validate() diagnostics = %v, want only the wildcard ID conflict", diagnostics)
+		var codes []xsderrors.Code
+		for _, diagnostic := range pathDiagnostics(t, err) {
+			codes = append(codes, diagnostic.Code())
 		}
-		var diagnostic *xsderrors.Error
-		if !errors.As(diagnostics[0], &diagnostic) || diagnostic.Code() != xsderrors.CodeValidationAttribute {
-			t.Fatalf("Validate() = %v, want validation.attribute without leaked ID or unique-field registration", err)
+		if want := []xsderrors.Code{xsderrors.CodeValidationAttribute, xsderrors.CodeValidationType}; !slices.Equal(codes, want) {
+			t.Fatalf("Validate() = %v, want the wildcard ID conflict and the duplicate ID, no unique violation", err)
 		}
 		if err := session.Validate(strings.NewReader(`<root><bad/><good b="B"/><ref to="B"/></root>`)); err != nil {
 			t.Fatalf("valid document after wildcard rejection: %v", err)

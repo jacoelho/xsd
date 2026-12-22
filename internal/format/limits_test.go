@@ -19,7 +19,7 @@ func TestFormatLimitsNodes(t *testing.T) {
 		if err := formatWithin(&out, input, limitsWith(func(l *limits) { l.nodes = 5 })); err != nil {
 			t.Fatal(err)
 		}
-		if got, want := out.String(), "<?p?>\n<r><!--c-->x<a></a></r>"; got != want {
+		if got, want := out.String(), "<?p?>\n<r><!--c-->x<a/></r>"; got != want {
 			t.Fatalf("formatted XML = %q, want %q", got, want)
 		}
 	})
@@ -54,7 +54,7 @@ func TestFormatAllowsInputAtTheInputLimit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("XML() error = %v", err)
 	}
-	if out.String() != "<r></r>" {
+	if out.String() != input {
 		t.Fatalf("XML() = %q", out.String())
 	}
 }

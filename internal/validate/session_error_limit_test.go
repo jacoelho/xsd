@@ -107,13 +107,13 @@ func TestMaxErrorsStopsSemanticValidationWithinTriggeringToken(t *testing.T) {
         <xs:key name="childKey"><xs:selector xpath="row"/><xs:field xpath="@id"/></xs:key>
       </xs:element>
     </xs:sequence></xs:complexType>
-    <xs:key name="rootKey"><xs:selector xpath="child"/><xs:field xpath="@missing"/></xs:key>
+    <xs:key name="rootKey"><xs:selector xpath="child"/><xs:field xpath="@missing"/><xs:field xpath="@absent"/></xs:key>
   </xs:element>
 </xs:schema>`)
 	doc := `<root xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><child xsi:nil="bad"/></root>`
 	err := NewSessionPool(rt).Validate(
 		strings.NewReader(doc),
-		Options{MaxErrors: 1, MaxIdentityScopes: 1})
+		Options{MaxErrors: 1, MaxIdentityEntries: 1})
 
 	requireCode(t, err, xsderrors.CodeValidationNil)
 }

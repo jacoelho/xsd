@@ -158,7 +158,7 @@ func TestIdentityScopeRemovalAndLimitsSurviveSessionReuse(t *testing.T) {
     <xs:keyref name="R" refer="K"><xs:selector xpath="ref"/><xs:field xpath="@v"/></xs:keyref>
   </xs:element>
 </xs:schema>`)
-	session, err := newSessionForTest(rt, Options{MaxIdentityScopes: 2})
+	session, err := newSessionForTest(rt, Options{MaxInstanceDepth: 4})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +169,7 @@ func TestIdentityScopeRemovalAndLimitsSurviveSessionReuse(t *testing.T) {
 		code xsderrors.Code
 	}{
 		{"unresolved conflict", `<root><wrap><root><row v="1"/></root><root><row v="+001"/></root></wrap><ref v="1"/></root>`, xsderrors.CodeValidationIdentity},
-		{"scope limit after inherited frame", `<root><wrap><root><row v="1"/></root><root><root/></root></wrap></root>`, xsderrors.CodeValidationLimit},
+		{"depth limit after inherited frame", `<root><wrap><root><row v="1"/></root><root><root><root/></root></root></wrap></root>`, xsderrors.CodeValidationLimit},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			requireCode(t, session.Validate(strings.NewReader(tt.doc)), tt.code)

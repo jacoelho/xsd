@@ -225,10 +225,8 @@ func explicitContentEmpty(modelNode *schemaNode) (bool, error) {
 	if !ok {
 		return false, withSchemaCompileLocation(modelNode, xsderrors.InternalInvariant("model node has no typed model kind", nil))
 	}
-	for _, child := range modelNode.children {
-		if child.local != vocab.XSDElemAnnotation {
-			return false, nil
-		}
+	if len(modelNode.children) != 0 {
+		return false, nil
 	}
 	return kind != modelChoice || occurs.Min == 0, nil
 }

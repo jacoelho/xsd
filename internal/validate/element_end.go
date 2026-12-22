@@ -29,14 +29,7 @@ func (s *session) end(line, col int64) error {
 }
 
 func (s *session) validateFrameEnd(f *frame, line, col int64) (bool, error) {
-	switch f.mode {
-	case elementWildcardSkipped:
-		return false, nil
-	case elementAssessed:
-	default:
-		return false, xsderrors.InternalInvariant("element assessment mode is invalid", nil)
-	}
-	if f.nilled {
+	if f.mode == elementWildcardSkipped || f.nilled {
 		return false, nil
 	}
 	if f.typ.IsComplex() && !s.rt.CompleteContent(f.content) {

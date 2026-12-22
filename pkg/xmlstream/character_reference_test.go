@@ -55,12 +55,12 @@ func TestCharacterReferencesDecodeToTheCharProduction(t *testing.T) {
 			if tt.ok {
 				want = string(tt.want)
 			}
-			decoded, err := DecodeReference(tt.body)
+			decoded, err := decodeReference([]byte(tt.body))
 			if (err == nil) != tt.ok || decoded != tt.want {
-				t.Errorf("DecodeReference(%q) = %q, %v; want %q, valid %v", tt.body, decoded, err, tt.want, tt.ok)
+				t.Errorf("decodeReference(%q) = %q, %v; want %q, valid %v", tt.body, decoded, err, tt.want, tt.ok)
 			}
 			if _, unsupported := UnsupportedFeatureOf(err); unsupported {
-				t.Errorf("DecodeReference(%q) error = %v, want a malformed reference", tt.body, err)
+				t.Errorf("decodeReference(%q) error = %v, want a malformed reference", tt.body, err)
 			}
 			text, err := referenceInText(tt.body)
 			if (err == nil) != tt.ok || text != want {
@@ -111,11 +111,11 @@ func referenceInAttribute(body string, config Config) (string, error) {
 func TestDecodeReferenceDoesNotAllocate(t *testing.T) {
 	for _, body := range []string{"amp", "#10", "#x" + strings.Repeat("0", 40) + "41"} {
 		if allocs := testing.AllocsPerRun(100, func() {
-			if _, err := DecodeReference(body); err != nil {
+			if _, err := decodeReference([]byte(body)); err != nil {
 				t.Fatal(err)
 			}
 		}); allocs != 0 {
-			t.Errorf("DecodeReference(%q) allocations = %g, want 0", body, allocs)
+			t.Errorf("decodeReference(%q) allocations = %g, want 0", body, allocs)
 		}
 	}
 }

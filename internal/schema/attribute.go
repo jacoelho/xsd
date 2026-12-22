@@ -43,7 +43,6 @@ type AttributeUseSetRead struct {
 	requiredLen       uint32
 	absentLen         uint32
 	wildcard          WildcardID
-	singleUse         bool
 	hasIDUse          bool
 	absentAllIdentity bool
 }
@@ -136,7 +135,7 @@ func newAttributeUseSetRead(names *nameTable, set *attributeUseSet, values *valu
 		hasIDUse = hasIDUse || input.CarriesID
 	}
 	slots, counts := newAttributeUseSlots(uses, fields)
-	read := AttributeUseSetRead{
+	return AttributeUseSetRead{
 		index:             set.Index,
 		uses:              uses,
 		slots:             slots,
@@ -145,9 +144,7 @@ func newAttributeUseSetRead(names *nameTable, set *attributeUseSet, values *valu
 		wildcard:          set.Wildcard,
 		hasIDUse:          hasIDUse,
 		absentAllIdentity: counts.field == 0,
-	}
-	read.singleUse = len(read.uses) == 1
-	return read, nil
+	}, nil
 }
 
 // attributeUseSlotKind is the slot list a use joins: the required uses, or
@@ -263,7 +260,7 @@ func (s *AttributeUseSetRead) AbsentValueAt(slot uint32) value.Value {
 // present.
 func (s *AttributeUseSetRead) LookupDeclaredUse(name QName) (DeclaredAttributeUse, int, bool) {
 	var slot uint32
-	if !s.singleUse {
+	if len(s.uses) != 1 {
 		var ok bool
 		slot, ok = s.index[name]
 		if !ok {

@@ -8,17 +8,10 @@ import (
 	"github.com/jacoelho/xsd/internal/lex"
 )
 
-// DecodeReference decodes the body of a reference, the text between its '&'
-// and ';': a predefined entity name or a character reference. A well-formed
+// decodeReference decodes the body of a reference, the bytes between its
+// '&' and ';': a predefined entity name or a character reference. A well-formed
 // name of any other entity fails as [UnsupportedEntityReference].
-func DecodeReference(body string) (rune, error) {
-	// decodeReferenceBytes only reads its argument, so the compiler converts
-	// without copying and the string is decoded by the reader's own rules.
-	return decodeReferenceBytes([]byte(body))
-}
-
-// decodeReferenceBytes decodes a reference body, as DecodeReference does.
-func decodeReferenceBytes(body []byte) (rune, error) {
+func decodeReference(body []byte) (rune, error) {
 	var scan referenceScan
 	for _, b := range body {
 		if err := scan.admit(b); err != nil {
@@ -66,7 +59,7 @@ func (p *parser) readWindowReference() (r rune, size int, ok bool) {
 		r = rune(value)
 	} else {
 		var err error
-		if r, err = decodeReferenceBytes(body); err != nil {
+		if r, err = decodeReference(body); err != nil {
 			return 0, 0, false
 		}
 	}

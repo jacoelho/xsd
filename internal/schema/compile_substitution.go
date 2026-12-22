@@ -26,7 +26,7 @@ func (c *compiler) compileSubstitutions() error {
 	if err := compilation.finalizeElementConstraints(); err != nil {
 		return err
 	}
-	table, err := buildSubstitutionTable(&c.rt, &c.rt.Names, compilation.elements, c.rt.GlobalElements, c.limits.MaxSubstitutionClosureEntries, c.rt.typeWork.spend)
+	table, err := buildSubstitutionTable(&c.rt, &c.rt.Names, compilation.elements, c.limits.MaxSubstitutionClosureEntries, c.rt.typeWork.spend)
 	if err != nil {
 		return c.substitutionTableError(err, compilation.elements)
 	}
@@ -113,6 +113,8 @@ func (s *substitutionCompilation) propagateInheritedTypes() {
 	}
 }
 
+// rejectCycles reports a cyclic substitution group. It runs before
+// buildSubstitutionTable, which follows each affiliation to its end.
 func (s *substitutionCompilation) rejectCycles() error {
 	for _, memberQName := range s.elementNames {
 		member, ok := s.compiler.rt.GlobalElements[memberQName]

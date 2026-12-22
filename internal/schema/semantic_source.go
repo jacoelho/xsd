@@ -310,19 +310,6 @@ func schemaModelKind(n *schemaNode) (modelKind, bool) {
 	return model.Kind, true
 }
 
-func schemaSimpleTypeChildren(n *schemaNode) []*schemaNode {
-	if len(n.children) == 0 {
-		return nil
-	}
-	children := make([]*schemaNode, 0, len(n.children))
-	for _, child := range n.children {
-		if child.local == vocab.XSDElemSimpleType {
-			children = append(children, child)
-		}
-	}
-	return children
-}
-
 // admitSchemaQNameAttribute resolves attr, a QName-valued attribute of n, or
 // each QName of a memberTypes list, into qnames. A QName must be lexically
 // valid and its prefix bound in the namespace scope of the start tag that

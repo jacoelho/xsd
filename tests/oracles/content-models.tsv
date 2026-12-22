@@ -3826,6 +3826,94 @@ project/content-models/nested-choice-of-empty-choices-required	schema	dotnet	sch
 project/content-models/nested-choice-of-empty-choices-required	schema	libxml2	schema-valid	
 project/content-models/nested-choice-of-empty-choices-required	schema	xerces	schema-valid	
 project/content-models/nested-choice-of-empty-choices-required	schema	xmlschema	schema-valid	
+project/content-models/nested-counts/exact-minimum-attribution-ambiguous	schema	dotnet	schema-invalid	schema.xsd:9:10: Multiple definition of element 'a' causes the content model to become ambiguous. A content model must be formed such that during validation of an element information item sequence, the particle contained directly, indirectly or implicitly therein with which to attempt to validate each item in the sequence in turn can be uniquely determined without examining the content or attributes of that item, and without any information about the items in the remainder of the sequence.
+project/content-models/nested-counts/exact-minimum-attribution-ambiguous	schema	libxml2	schema-valid	
+project/content-models/nested-counts/exact-minimum-attribution-ambiguous	schema	xerces	schema-invalid	schema.xsd:3:21: cos-nonambig: a and a (or elements from their substitution group) violate "Unique Particle Attribution". During validation against this schema, ambiguity would be created for those two particles.
+project/content-models/nested-counts/exact-minimum-attribution-ambiguous	schema	xmlschema	schema-invalid	Unique Particle Attribution violation between XsdElement(name='a', occurs=[1, 2]) and XsdElement(name='a', occurs=[0, 1]):␊␊Schema component:␊␊  <xs:sequence xmlns:xs="http://www.w3.org/2001/XMLSchema">␊    <xs:sequence minOccurs="3" maxOccurs="3">␊      <xs:element name="a" type="xs:string" maxOccurs="2" />␊      <xs:element name="b" type="xs:string" minOccurs="0" />␊    </xs:sequence>␊    <xs:element name="a" type="xs:string" minOccurs="0" />␊  </xs:sequence>␊␊Path: /xs:schema/xs:element/xs:complexType/xs:sequence␊␊Schema URL: schema.xsd
+project/content-models/nested-counts/exact-minimum-attribution-control	after-repetitions	dotnet	valid	
+project/content-models/nested-counts/exact-minimum-attribution-control	after-repetitions	libxml2	valid	
+project/content-models/nested-counts/exact-minimum-attribution-control	after-repetitions	xerces	valid	
+project/content-models/nested-counts/exact-minimum-attribution-control	after-repetitions	xmlschema	valid	
+project/content-models/nested-counts/exact-minimum-attribution-control	schema	dotnet	schema-valid	
+project/content-models/nested-counts/exact-minimum-attribution-control	schema	libxml2	schema-valid	
+project/content-models/nested-counts/exact-minimum-attribution-control	schema	xerces	schema-valid	
+project/content-models/nested-counts/exact-minimum-attribution-control	schema	xmlschema	schema-valid	
+project/content-models/nested-counts/exact-minimum-attribution-control	two-after-repetitions	dotnet	invalid	two-after-repetitions.xml:1:21: The element 'r' has invalid child element 'a'.
+project/content-models/nested-counts/exact-minimum-attribution-control	two-after-repetitions	libxml2	invalid	two-after-repetitions.xml:1: element a: Schemas validity error : Element 'a': This element is not expected.
+project/content-models/nested-counts/exact-minimum-attribution-control	two-after-repetitions	xerces	invalid	two-after-repetitions.xml:1:24: cvc-complex-type.2.4.d: Invalid content was found starting with element 'a'. No child element is expected at this point.
+project/content-models/nested-counts/exact-minimum-attribution-control	two-after-repetitions	xmlschema	invalid	line None: Unexpected child with tag 'a' at position 5. (path /r)
+project/content-models/nested-counts/full-repetitions	full	dotnet	valid	
+project/content-models/nested-counts/full-repetitions	full	libxml2	valid	
+project/content-models/nested-counts/full-repetitions	full	xerces	valid	
+project/content-models/nested-counts/full-repetitions	full	xmlschema	valid	
+project/content-models/nested-counts/full-repetitions	one-past-full	dotnet	invalid	one-past-full.xml:1:53: The element 'r' has invalid child element 'a'.
+project/content-models/nested-counts/full-repetitions	one-past-full	libxml2	invalid	one-past-full.xml:1: element a: Schemas validity error : Element 'a': This element is not expected.
+project/content-models/nested-counts/full-repetitions	one-past-full	xerces	invalid	one-past-full.xml:1:56: cvc-complex-type.2.4.d: Invalid content was found starting with element 'a'. No child element is expected at this point.
+project/content-models/nested-counts/full-repetitions	one-past-full	xmlschema	invalid	line None: Unexpected child with tag 'a' at position 13. (path /r)
+project/content-models/nested-counts/full-repetitions	run-crosses-repetitions	dotnet	valid	
+project/content-models/nested-counts/full-repetitions	run-crosses-repetitions	libxml2	valid	
+project/content-models/nested-counts/full-repetitions	run-crosses-repetitions	xerces	valid	
+project/content-models/nested-counts/full-repetitions	run-crosses-repetitions	xmlschema	valid	
+project/content-models/nested-counts/full-repetitions	run-leaves-too-few	dotnet	invalid	run-leaves-too-few.xml:1:37: The element 'r' has invalid child element 'a'. List of possible elements expected: 'b'.
+project/content-models/nested-counts/full-repetitions	run-leaves-too-few	libxml2	invalid	run-leaves-too-few.xml:1: element a: Schemas validity error : Element 'a': This element is not expected.
+project/content-models/nested-counts/full-repetitions	run-leaves-too-few	xerces	invalid	run-leaves-too-few.xml:1:40: cvc-complex-type.2.4.a: Invalid content was found starting with element 'a'. One of '{b}' is expected.
+project/content-models/nested-counts/full-repetitions	run-leaves-too-few	xmlschema	invalid	line None: Unexpected child with tag 'a' at position 9. (path /r)
+project/content-models/nested-counts/full-repetitions	schema	dotnet	schema-valid	
+project/content-models/nested-counts/full-repetitions	schema	libxml2	schema-valid	
+project/content-models/nested-counts/full-repetitions	schema	xerces	schema-valid	
+project/content-models/nested-counts/full-repetitions	schema	xmlschema	schema-valid	
+project/content-models/nested-counts/minimum-repetitions	above-maximum	dotnet	invalid	above-maximum.xml:1:37: The element 'r' has invalid child element 'a'. List of possible elements expected: 'b'.
+project/content-models/nested-counts/minimum-repetitions	above-maximum	libxml2	invalid	above-maximum.xml:1: element a: Schemas validity error : Element 'a': This element is not expected.
+project/content-models/nested-counts/minimum-repetitions	above-maximum	xerces	invalid	above-maximum.xml:1:40: cvc-complex-type.2.4.a: Invalid content was found starting with element 'a'. One of '{b}' is expected.
+project/content-models/nested-counts/minimum-repetitions	above-maximum	xmlschema	invalid	line None: Unexpected child with tag 'a' at position 9. (path /r)
+project/content-models/nested-counts/minimum-repetitions	below-minimum	dotnet	invalid	below-minimum.xml:1:14: The element 'r' has incomplete content. List of possible elements expected: 'a, b'.
+project/content-models/nested-counts/minimum-repetitions	below-minimum	libxml2	invalid	below-minimum.xml:1: element r: Schemas validity error : Element 'r': Missing child element(s). Expected is ( a ).
+project/content-models/nested-counts/minimum-repetitions	below-minimum	xerces	invalid	below-minimum.xml:1:16: cvc-complex-type.2.4.b: The content of element 'r' is not complete. One of '{a, b}' is expected.
+project/content-models/nested-counts/minimum-repetitions	below-minimum	xmlschema	invalid	line None: The content of element 'r' is not complete. Tag 'a' expected. (path /r)
+project/content-models/nested-counts/minimum-repetitions	maximum	dotnet	valid	
+project/content-models/nested-counts/minimum-repetitions	maximum	libxml2	valid	
+project/content-models/nested-counts/minimum-repetitions	maximum	xerces	valid	
+project/content-models/nested-counts/minimum-repetitions	maximum	xmlschema	valid	
+project/content-models/nested-counts/minimum-repetitions	minimum	dotnet	valid	
+project/content-models/nested-counts/minimum-repetitions	minimum	libxml2	valid	
+project/content-models/nested-counts/minimum-repetitions	minimum	xerces	valid	
+project/content-models/nested-counts/minimum-repetitions	minimum	xmlschema	valid	
+project/content-models/nested-counts/minimum-repetitions	schema	dotnet	schema-valid	
+project/content-models/nested-counts/minimum-repetitions	schema	libxml2	schema-valid	
+project/content-models/nested-counts/minimum-repetitions	schema	xerces	schema-valid	
+project/content-models/nested-counts/minimum-repetitions	schema	xmlschema	schema-valid	
+project/content-models/nested-counts/minimum-repetitions	separated-below-minimum	dotnet	invalid	separated-below-minimum.xml:1:22: The element 'r' has incomplete content. List of possible elements expected: 'a'.
+project/content-models/nested-counts/minimum-repetitions	separated-below-minimum	libxml2	invalid	separated-below-minimum.xml:1: element r: Schemas validity error : Element 'r': Missing child element(s). Expected is ( a ).
+project/content-models/nested-counts/minimum-repetitions	separated-below-minimum	xerces	invalid	separated-below-minimum.xml:1:24: cvc-complex-type.2.4.b: The content of element 'r' is not complete. One of '{a}' is expected.
+project/content-models/nested-counts/minimum-repetitions	separated-below-minimum	xmlschema	invalid	line None: The content of element 'r' is not complete. Tag 'a' expected. (path /r)
+project/content-models/nested-counts/minimum-repetitions	separated-minimum	dotnet	valid	
+project/content-models/nested-counts/minimum-repetitions	separated-minimum	libxml2	valid	
+project/content-models/nested-counts/minimum-repetitions	separated-minimum	xerces	valid	
+project/content-models/nested-counts/minimum-repetitions	separated-minimum	xmlschema	valid	
+project/content-models/nested-counts/optional-content	empty	dotnet	valid	
+project/content-models/nested-counts/optional-content	empty	libxml2	valid	
+project/content-models/nested-counts/optional-content	empty	xerces	valid	
+project/content-models/nested-counts/optional-content	empty	xmlschema	valid	
+project/content-models/nested-counts/optional-content	every-repetition-full	dotnet	invalid	every-repetition-full.xml:1:521: The element 'r' has invalid child element 'a'. List of possible elements expected: 'b'.
+project/content-models/nested-counts/optional-content	every-repetition-full	libxml2	invalid	every-repetition-full.xml:1: element a: Schemas validity error : Element 'a': This element is not expected.
+project/content-models/nested-counts/optional-content	every-repetition-full	xerces	valid	
+project/content-models/nested-counts/optional-content	every-repetition-full	xmlschema	valid	
+project/content-models/nested-counts/optional-content	one-past-every-repetition	dotnet	invalid	one-past-every-repetition.xml:1:521: The element 'r' has invalid child element 'a'. List of possible elements expected: 'b'.
+project/content-models/nested-counts/optional-content	one-past-every-repetition	libxml2	invalid	one-past-every-repetition.xml:1: element a: Schemas validity error : Element 'a': This element is not expected.
+project/content-models/nested-counts/optional-content	one-past-every-repetition	xerces	invalid	one-past-every-repetition.xml:1:1608: cvc-complex-type.2.4.a: Invalid content was found starting with element 'a'. One of '{b}' is expected.
+project/content-models/nested-counts/optional-content	one-past-every-repetition	xmlschema	invalid	line None: Unexpected child with tag 'a' at position 401. (path /r)
+project/content-models/nested-counts/optional-content	one-past-pairs	dotnet	invalid	one-past-pairs.xml:1:157: The element 'r' has invalid child element 'a'. List of possible elements expected: 'b'.
+project/content-models/nested-counts/optional-content	one-past-pairs	libxml2	invalid	one-past-pairs.xml:1: element a: Schemas validity error : Element 'a': This element is not expected.
+project/content-models/nested-counts/optional-content	one-past-pairs	xerces	invalid	one-past-pairs.xml:1:168: cvc-complex-type.2.4.a: Invalid content was found starting with element 'a'. One of '{b}' is expected.
+project/content-models/nested-counts/optional-content	one-past-pairs	xmlschema	invalid	line None: Unexpected child with tag 'a' at position 41. (path /r)
+project/content-models/nested-counts/optional-content	pairs	dotnet	invalid	pairs.xml:1:157: The element 'r' has invalid child element 'a'. List of possible elements expected: 'b'.
+project/content-models/nested-counts/optional-content	pairs	libxml2	valid	
+project/content-models/nested-counts/optional-content	pairs	xerces	valid	
+project/content-models/nested-counts/optional-content	pairs	xmlschema	valid	
+project/content-models/nested-counts/optional-content	schema	dotnet	schema-valid	
+project/content-models/nested-counts/optional-content	schema	libxml2	schema-valid	
+project/content-models/nested-counts/optional-content	schema	xerces	schema-valid	
+project/content-models/nested-counts/optional-content	schema	xmlschema	schema-valid	
 project/content-models/nested-empty-choice-optional	empty	dotnet	valid	
 project/content-models/nested-empty-choice-optional	empty	libxml2	valid	
 project/content-models/nested-empty-choice-optional	empty	xerces	valid	
@@ -5812,6 +5900,50 @@ project/content-models/properties-wildcard-unbounded-finite	schema	dotnet	schema
 project/content-models/properties-wildcard-unbounded-finite	schema	libxml2	schema-valid	
 project/content-models/properties-wildcard-unbounded-finite	schema	xerces	schema-invalid	schema.xsd:2:173: rcase-NSSubset.2: Wildcard's occurrence range, (0,unbounded), is not a valid restriction of that in the base, (0,2),.
 project/content-models/properties-wildcard-unbounded-finite	schema	xmlschema	schema-invalid	the derived group is an illegal restriction:␊␊Schema component:␊␊  <xs:complexType xmlns:xs="http://www.w3.org/2001/XMLSchema" name="R"><xs:complexContent><xs:restriction base="B"><xs:sequence><xs:any namespace="##any" processContents="skip" minOccurs="0" maxOccurs="unbounded" /></xs:sequence></xs:restriction></xs:complexContent></xs:complexType>␊␊Path: /xs:schema/xs:complexType[2]␊␊Schema URL: schema.xsd
+project/content-models/restriction-of-union-type/member	accepted	dotnet	valid	
+project/content-models/restriction-of-union-type/member	accepted	libxml2	valid	
+project/content-models/restriction-of-union-type/member	accepted	xerces	valid	
+project/content-models/restriction-of-union-type/member	accepted	xmlschema	valid	
+project/content-models/restriction-of-union-type/member	rejected	dotnet	invalid	rejected.xml:1:19: The 'e' element is invalid - The value '2001-01-01' is invalid according to its datatype 'http://www.w3.org/2001/XMLSchema:int' - The string '2001-01-01' is not a valid Int32 value.
+project/content-models/restriction-of-union-type/member	rejected	libxml2	invalid	rejected.xml:1: element e: Schemas validity error : Element 'e': '2001-01-01' is not a valid value of the atomic type 'xs:int'.
+project/content-models/restriction-of-union-type/member	rejected	xerces	invalid	rejected.xml:1:21: cvc-datatype-valid.1.2.1: '2001-01-01' is not a valid value for 'integer'.
+project/content-models/restriction-of-union-type/member	rejected	xmlschema	invalid	line None: invalid literal for int() with base 10: '2001-01-01' (path /r/e)
+project/content-models/restriction-of-union-type/member	schema	dotnet	schema-valid	
+project/content-models/restriction-of-union-type/member	schema	libxml2	schema-valid	
+project/content-models/restriction-of-union-type/member	schema	xerces	schema-valid	
+project/content-models/restriction-of-union-type/member	schema	xmlschema	schema-valid	
+project/content-models/restriction-of-union-type/member-of-nested-union	accepted	dotnet	valid	
+project/content-models/restriction-of-union-type/member-of-nested-union	accepted	libxml2	valid	
+project/content-models/restriction-of-union-type/member-of-nested-union	accepted	xerces	valid	
+project/content-models/restriction-of-union-type/member-of-nested-union	accepted	xmlschema	valid	
+project/content-models/restriction-of-union-type/member-of-nested-union	rejected	dotnet	invalid	rejected.xml:1:10: The 'e' element is invalid - The value '1' is invalid according to its datatype 'http://www.w3.org/2001/XMLSchema:date' - The string '1' is not a valid Date value.
+project/content-models/restriction-of-union-type/member-of-nested-union	rejected	libxml2	invalid	rejected.xml:1: element e: Schemas validity error : Element 'e': '1' is not a valid value of the atomic type 'xs:date'.
+project/content-models/restriction-of-union-type/member-of-nested-union	rejected	xerces	invalid	rejected.xml:1:12: cvc-datatype-valid.1.2.1: '1' is not a valid value for 'date'.
+project/content-models/restriction-of-union-type/member-of-nested-union	rejected	xmlschema	invalid	line None: Invalid datetime string '1' for <class 'elementpath.datatypes.datetime.Date10'> (path /r/e)
+project/content-models/restriction-of-union-type/member-of-nested-union	schema	dotnet	schema-valid	
+project/content-models/restriction-of-union-type/member-of-nested-union	schema	libxml2	schema-valid	
+project/content-models/restriction-of-union-type/member-of-nested-union	schema	xerces	schema-valid	
+project/content-models/restriction-of-union-type/member-of-nested-union	schema	xmlschema	schema-valid	
+project/content-models/restriction-of-union-type/member-of-restricted-union	schema	dotnet	schema-invalid	schema.xsd:5:4: Invalid particle derivation by restriction - 'Derived element 'e' is not a valid restriction of base element 'e' according to Elt:Elt -- NameAndTypeOK.'.
+project/content-models/restriction-of-union-type/member-of-restricted-union	schema	libxml2	schema-valid	
+project/content-models/restriction-of-union-type/member-of-restricted-union	schema	xerces	schema-valid	
+project/content-models/restriction-of-union-type/member-of-restricted-union	schema	xmlschema	schema-invalid	the derived group is an illegal restriction:␊␊Schema component:␊␊  <xs:complexType xmlns:xs="http://www.w3.org/2001/XMLSchema" name="R"><xs:complexContent><xs:restriction base="B"><xs:sequence><xs:element name="e" type="xs:int" /></xs:sequence></xs:restriction></xs:complexContent></xs:complexType>␊␊Path: /xs:schema/xs:complexType[2]␊␊Schema URL: schema.xsd
+project/content-models/restriction-of-union-type/not-a-member	schema	dotnet	schema-invalid	schema.xsd:4:4: Invalid particle derivation by restriction - 'Derived element 'e' is not a valid restriction of base element 'e' according to Elt:Elt -- NameAndTypeOK.'.
+project/content-models/restriction-of-union-type/not-a-member	schema	libxml2	schema-valid	
+project/content-models/restriction-of-union-type/not-a-member	schema	xerces	schema-invalid	schema.xsd:4:28: rcase-NameAndTypeOK.7: The type of element 'e', 'string', is not derived from the type of the base element, 'U'.
+project/content-models/restriction-of-union-type/not-a-member	schema	xmlschema	schema-invalid	the derived group is an illegal restriction:␊␊Schema component:␊␊  <xs:complexType xmlns:xs="http://www.w3.org/2001/XMLSchema" name="R"><xs:complexContent><xs:restriction base="B"><xs:sequence><xs:element name="e" type="xs:string" /></xs:sequence></xs:restriction></xs:complexContent></xs:complexType>␊␊Path: /xs:schema/xs:complexType[2]␊␊Schema URL: schema.xsd
+project/content-models/restriction-of-union-type/restricts-member	accepted	dotnet	valid	
+project/content-models/restriction-of-union-type/restricts-member	accepted	libxml2	valid	
+project/content-models/restriction-of-union-type/restricts-member	accepted	xerces	valid	
+project/content-models/restriction-of-union-type/restricts-member	accepted	xmlschema	valid	
+project/content-models/restriction-of-union-type/restricts-member	rejected	dotnet	invalid	rejected.xml:1:11: The 'e' element is invalid - The value '10' is invalid according to its datatype 'Small' - The MaxInclusive constraint failed.
+project/content-models/restriction-of-union-type/restricts-member	rejected	libxml2	invalid	rejected.xml:1: element e: Schemas validity error : Element 'e': [facet 'maxInclusive'] The value '10' is greater than the maximum value allowed ('9').
+project/content-models/restriction-of-union-type/restricts-member	rejected	xerces	invalid	rejected.xml:1:13: cvc-maxInclusive-valid: Value '10' is not facet-valid with respect to maxInclusive '9' for type 'Small'.
+project/content-models/restriction-of-union-type/restricts-member	rejected	xmlschema	invalid	line None: value has to be less than or equal than 9 (path /r/e)
+project/content-models/restriction-of-union-type/restricts-member	schema	dotnet	schema-valid	
+project/content-models/restriction-of-union-type/restricts-member	schema	libxml2	schema-valid	
+project/content-models/restriction-of-union-type/restricts-member	schema	xerces	schema-valid	
+project/content-models/restriction-of-union-type/restricts-member	schema	xmlschema	schema-valid	
 project/content-models/restriction-repeated-choice-branch-occurrences	four-a	dotnet	valid	
 project/content-models/restriction-repeated-choice-branch-occurrences	four-a	libxml2	valid	
 project/content-models/restriction-repeated-choice-branch-occurrences	four-a	xerces	valid	

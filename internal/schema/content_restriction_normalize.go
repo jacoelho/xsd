@@ -7,9 +7,9 @@ type restrictionNormalizer struct {
 
 // compareNormalizedRestriction compares over a view that borrows unchanged
 // original models and owns only replacement nodes. When normalization added
-// replacements, the comparison gets a private range/emptiability analysis and
-// wildcard cache so replacement IDs never reach the caller's reusable caches;
-// work still charges the caller's budget.
+// replacements, the comparison gets a private range/emptiability analysis so
+// replacement IDs never reach the caller's reusable caches; work still charges
+// the caller's budget.
 func (v contentRestrictionValidator) compareNormalizedRestriction(base, derived contentParticle) error {
 	n := restrictionNormalizer{validator: v, models: restrictionModelView{original: v.rt.Models}}
 	base, err := n.particle(base)
@@ -25,7 +25,6 @@ func (v contentRestrictionValidator) compareNormalizedRestriction(base, derived 
 		analysis := newContentModelAnalysis(v.rt, v.spend)
 		analysis.models = &restrictionModelView{original: n.models.original, added: n.models.added}
 		comparison.analysis = analysis
-		comparison.wildcards = make(map[contentModelID]bool)
 	}
 	if derived.Kind == particleModel && n.models.ignorable(derived.Model) {
 		return comparison.validatePointlessRestriction(base)

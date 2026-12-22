@@ -131,7 +131,7 @@ func TestWildcardAdmittedFixedAttributeIsDiagnosedLikeADeclaredOne(t *testing.T)
 	}
 }
 
-func TestWildcardAdmittedIDAttributeConflictsBeforeItsValueIsRead(t *testing.T) {
+func TestWildcardAdmittedIDAttributeConflictIsItsOneDiagnostic(t *testing.T) {
 	rt := compileRuntimeForTest(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:a" xmlns:a="urn:a">
   <xs:attribute name="v" type="xs:ID"/>
   <xs:element name="root"><xs:complexType><xs:attribute name="id" type="xs:ID"/><xs:anyAttribute namespace="##targetNamespace"/></xs:complexType></xs:element>

@@ -254,9 +254,6 @@ func modelKindForNode(n *schemaNode) (modelKind, error) {
 
 func (c *compiler) compileModelChildren(ctx *schemaSetDocument, n *schemaNode, m *contentModelNode, owner complexTypeID) error {
 	for _, child := range n.children {
-		if child.local == vocab.XSDElemAnnotation {
-			continue
-		}
 		if err := c.appendModelChild(ctx, m, child, owner); err != nil {
 			return err
 		}
@@ -314,8 +311,6 @@ func (c *compiler) compileDeferredModelChildren(source schemaComponent) error {
 	for _, child := range source.node.children {
 		var err error
 		switch child.local {
-		case vocab.XSDElemAnnotation:
-			continue
 		case vocab.XSDElemElement:
 			_, _, err = c.compileElementParticle(source.ctx, child)
 		case vocab.XSDElemAny:

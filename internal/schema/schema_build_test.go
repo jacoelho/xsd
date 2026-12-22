@@ -116,7 +116,7 @@ func TestSchemaBuildInstallsCorrelatedSubstitutionTables(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	table, err := buildSubstitutionTable(&c.rt, &c.rt.Names, c.rt.Elements, c.rt.GlobalElements, limits.MaxSubstitutionClosureEntries, unboundedTypeDerivationWork)
+	table, err := buildSubstitutionTable(&c.rt, &c.rt.Names, c.rt.Elements, limits.MaxSubstitutionClosureEntries, unboundedTypeDerivationWork)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,20 +168,6 @@ func TestSchemaBuildBuiltinHandlesMatchRegisteredDeclarations(t *testing.T) {
 		if got, ok := c.rt.GlobalTypes[declaration.Name]; !ok || got != simpleRef(id) {
 			t.Fatalf("xs:%s global = %v, %v", local, got, ok)
 		}
-	}
-}
-
-func TestAttributeUseSetProjectionDoesNotAliasTheUseSet(t *testing.T) {
-	t.Parallel()
-
-	build := schemaBuild{
-		AttributeUseSets: []attributeUseSet{{Uses: []attributeUse{{Name: QName{local: 1}}}}},
-	}
-
-	uses, _ := build.attributeUsesAndWildcardForCompilation(0)
-	uses[0] = attributeUse{Name: QName{local: 9}}
-	if build.AttributeUseSets[0].Uses[0].Name != (QName{local: 1}) {
-		t.Fatal("attribute-use-set projection aliases compiler-owned storage")
 	}
 }
 

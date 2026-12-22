@@ -12,7 +12,6 @@ import (
 func TestNormalizeOptionsCopiesLimits(t *testing.T) {
 	limits, err := normalizeOptions(Options{
 		MaxErrors:                   1,
-		MaxIdentityScopes:           2,
 		MaxIdentityEntries:          3,
 		MaxIdentityTupleBytes:       4,
 		MaxInstanceDepth:            7,
@@ -29,7 +28,6 @@ func TestNormalizeOptionsCopiesLimits(t *testing.T) {
 	}
 	want := validationLimits{
 		MaxErrors:                   1,
-		MaxIdentityScopes:           2,
 		MaxIdentityEntries:          3,
 		MaxIdentityTupleBytes:       4,
 		MaxInstanceDepth:            7,
@@ -75,7 +73,6 @@ func TestNormalizeOptionsRejectsNegativeLimits(t *testing.T) {
 		opts   Options
 	}{
 		{option: "MaxErrors", opts: Options{MaxErrors: -1}},
-		{option: "MaxIdentityScopes", opts: Options{MaxIdentityScopes: -2}},
 		{option: "MaxIdentityEntries", opts: Options{MaxIdentityEntries: -3}},
 		{option: "MaxIdentityTupleBytes", opts: Options{MaxIdentityTupleBytes: -4}},
 		{option: "MaxInstanceDepth", opts: Options{MaxInstanceDepth: -5}},

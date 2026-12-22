@@ -113,11 +113,11 @@ type dfaTransitionKey struct {
 }
 
 func (b *dfaBuilder) compileDeterministicModel(start uint32) (compiledModel, error) {
-	caps, capsErr := b.counterCaps()
-	if capsErr != nil {
-		return compiledModel{}, capsErr
+	bounds, boundsErr := b.counterBounds()
+	if boundsErr != nil {
+		return compiledModel{}, boundsErr
 	}
-	compilation, err := newDeterministicModelCompilation(b, caps)
+	compilation, err := newDeterministicModelCompilation(b, bounds)
 	if err != nil {
 		return compiledModel{}, err
 	}
@@ -189,10 +189,10 @@ func rowsReachedByItems(rows []compiledModelRow) []bool {
 	return reached
 }
 
-// deterministicModelCompilation determinizes one counted source automaton.
-// Each construction phase interns its own state encoding. The index of
-// a key in discovery order is its state ID. Existing states remain usable
-// after the last permitted state has been admitted.
+// dfaStates interns the states of one construction phase, each in the phase's
+// own encoding. The index of a key in discovery order is its state ID.
+// Existing states remain usable after the last permitted state has been
+// admitted.
 type dfaStates struct {
 	ids  map[string]uint32
 	keys []string
@@ -219,16 +219,17 @@ func (s *dfaStates) intern(encoded []byte, limit int) (uint32, error) {
 	return id, nil
 }
 
-// A deterministic state is identified by its key, the encoding of its sorted
-// and deduplicated configurations; keys[id] is the only stored form of state
-// id's configurations. States are discovered in ID order and their rows are
-// built in the same order, so keys[len(rows):] is the work queue. Row
+// deterministicModelCompilation determinizes one counted source automaton. A
+// deterministic state is identified by its key, the encoding of its normalized
+// configurations; states.keys[id] is the only stored form of state id's
+// configurations. States are discovered in ID order and their rows are built
+// in the same order, so states.keys[len(rows):] is the work queue. Row
 // construction reuses the scratch fields across rows.
 type deterministicModelCompilation struct {
 	builder    *dfaBuilder
 	states     dfaStates
 	groupIndex map[dfaTransitionKey]int
-	caps       []uint32
+	bounds     dfaCounterBounds
 	rows       []compiledModelRow
 	configs    []dfaConfig
 	groups     []dfaTransitionSet
@@ -237,7 +238,7 @@ type deterministicModelCompilation struct {
 	vectors    dfaCounterVectors
 }
 
-func newDeterministicModelCompilation(b *dfaBuilder, caps []uint32) (*deterministicModelCompilation, error) {
+func newDeterministicModelCompilation(b *dfaBuilder, bounds dfaCounterBounds) (*deterministicModelCompilation, error) {
 	vectors, err := newDFACounterVectors(int(b.counters))
 	if err != nil {
 		return nil, err
@@ -246,7 +247,7 @@ func newDeterministicModelCompilation(b *dfaBuilder, caps []uint32) (*determinis
 		builder:    b,
 		states:     newDFAStates(),
 		groupIndex: make(map[dfaTransitionKey]int),
-		caps:       caps,
+		bounds:     bounds,
 		vectors:    vectors,
 		counters:   make([]uint32, b.counters),
 	}, nil
@@ -278,7 +279,45 @@ func (c *deterministicModelCompilation) stateIDNormalized(configs []dfaConfig) (
 
 func (c *deterministicModelCompilation) normalize(configs []dfaConfig) []dfaConfig {
 	slices.SortFunc(configs, c.vectors.compareConfigs)
-	return slices.Compact(configs)
+	return c.withoutCovered(slices.Compact(configs))
+}
+
+// coveringWindow bounds the configurations withoutCovered compares each one
+// with, so its work stays a constant factor of the steps spendDFAConfigs
+// charged.
+const coveringWindow = 16
+
+// withoutCovered removes, in place, configurations another one of their source
+// state covers. A count that has reached its repeat's minimum passes the same
+// exits as a higher one and admits every repetition the higher one admits, so
+// the configuration with the lower count matches whatever the other matches
+// and reaches the same positions. A covering configuration sorts first.
+// Missing one keeps a redundant configuration: no verdict changes, but a model
+// can reach a limit it would otherwise stay under.
+func (c *deterministicModelCompilation) withoutCovered(configs []dfaConfig) []dfaConfig {
+	kept := configs[:0]
+	for _, config := range configs {
+		if !c.covered(kept[max(0, len(kept)-coveringWindow):], config) {
+			kept = append(kept, config)
+		}
+	}
+	return kept
+}
+
+func (c *deterministicModelCompilation) covered(kept []dfaConfig, config dfaConfig) bool {
+	return slices.ContainsFunc(kept, func(k dfaConfig) bool {
+		return k.State == config.State && c.covers(k.Counters, config.Counters)
+	})
+}
+
+func (c *deterministicModelCompilation) covers(low, high dfaCounterVectorID) bool {
+	lower, higher := c.vectors.vector(low), c.vectors.vector(high)
+	for slot, count := range lower {
+		if count != higher[slot] && (count > higher[slot] || count < c.bounds.mins[slot]) {
+			return false
+		}
+	}
+	return true
 }
 
 func (c *deterministicModelCompilation) compileRows() error {
@@ -388,7 +427,7 @@ func (c *deterministicModelCompilation) collectConfig(row *compiledModelRow, con
 	}
 	counters := c.vectors.vector(config.Counters)
 	accepts, edges := source.split()
-	if err := b.collectDeterministicAccept(row, accepts, counters, c.caps); err != nil {
+	if err := b.collectDeterministicAccept(row, accepts, counters, c.bounds.caps); err != nil {
 		return err
 	}
 	for _, edge := range edges {
@@ -423,7 +462,7 @@ func (c *deterministicModelCompilation) collectEdge(edge dfaStateEntry, counters
 	if err := work.spend(len(prefix.guards)); err != nil {
 		return err
 	}
-	ok, err := dfaGuardsOK(counters, c.caps, prefix.guards)
+	ok, err := dfaGuardsOK(counters, c.bounds.caps, prefix.guards)
 	if err != nil || !ok {
 		return err
 	}
@@ -453,7 +492,7 @@ func (c *deterministicModelCompilation) collectEdge(edge dfaStateEntry, counters
 
 func (c *deterministicModelCompilation) applyActions(counters []uint32, actions []compiledAction) (dfaCounterVectorID, error) {
 	c.counters = append(c.counters[:0], counters...)
-	if err := applyDFAActions(c.counters, c.caps, actions); err != nil {
+	if err := applyDFAActions(c.counters, c.bounds.caps, actions); err != nil {
 		return 0, err
 	}
 	return c.vectors.intern(c.counters)
@@ -516,26 +555,34 @@ func (c *deterministicModelCompilation) appendTransition(row *compiledModelRow, 
 	return nil
 }
 
-func (b *dfaBuilder) counterCaps() ([]uint32, error) {
-	if err := b.c.work.spend(int(b.counters) + len(b.rows) + 1); err != nil {
-		return nil, err
-	}
-	caps := make([]uint32, b.counters)
-	for _, row := range b.rows {
-		if err := b.addRowCounterCaps(caps, row); err != nil {
-			return nil, err
-		}
-	}
-	return caps, nil
+// dfaCounterBounds holds, for each counter slot, the count from which no guard
+// tells values apart (caps) and the count from which every exit guard passes
+// (mins).
+type dfaCounterBounds struct {
+	caps []uint32
+	mins []uint32
 }
 
-func (b *dfaBuilder) addRowCounterCaps(caps []uint32, row dfaSourceRow) error {
+func (b *dfaBuilder) counterBounds() (dfaCounterBounds, error) {
+	if err := b.c.work.spend(int(b.counters) + len(b.rows) + 1); err != nil {
+		return dfaCounterBounds{}, err
+	}
+	bounds := dfaCounterBounds{caps: make([]uint32, b.counters), mins: make([]uint32, b.counters)}
+	for _, row := range b.rows {
+		if err := b.addRowCounterBounds(bounds, row); err != nil {
+			return dfaCounterBounds{}, err
+		}
+	}
+	return bounds, nil
+}
+
+func (b *dfaBuilder) addRowCounterBounds(bounds dfaCounterBounds, row dfaSourceRow) error {
 	for _, e := range row {
 		guards := b.follow.prefixes[e.Prefix].guards
 		if err := b.c.work.spend(len(guards) + 1); err != nil {
 			return err
 		}
-		if err := addCounterCaps(caps, guards); err != nil {
+		if err := bounds.add(guards); err != nil {
 			return err
 		}
 	}
@@ -549,13 +596,17 @@ func (b *dfaBuilder) spendDFAConfigs(count int) error {
 	return b.c.work.spendProduct(count, int(b.counters))
 }
 
-func addCounterCaps(caps []uint32, guards []compiledGuard) error {
+func (b dfaCounterBounds) add(guards []compiledGuard) error {
 	for _, guard := range guards {
-		if !validUint32Index(guard.Slot, len(caps)) {
+		if !validUint32Index(guard.Slot, len(b.caps)) {
 			return xsderrors.InternalInvariant("content model DFA guard references invalid counter", nil)
 		}
-		if guard.N > 0 {
-			caps[guard.Slot] = max(caps[guard.Slot], guard.N-1)
+		if guard.N == 0 {
+			continue
+		}
+		b.caps[guard.Slot] = max(b.caps[guard.Slot], guard.N-1)
+		if guard.Kind == compiledGuardExitMin {
+			b.mins[guard.Slot] = max(b.mins[guard.Slot], guard.N-1)
 		}
 	}
 	return nil

@@ -136,8 +136,7 @@ func f(n node) error { q := diagnostictext.Quote(n.name); return wrap("bad " + q
 // schemaDiagnosticLabelFuncs render names or enum labels that never carry
 // unbounded schema text.
 var schemaDiagnosticLabelFuncs = map[string]bool{
-	"label":        true,
-	"missingLabel": true, "facetLabel": true,
+	"label": true, "facetLabel": true,
 }
 
 // schemaDiagnosticFields are struct fields populated from vocabulary constants

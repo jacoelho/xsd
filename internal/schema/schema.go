@@ -44,14 +44,8 @@ type complexTypeRead struct {
 	textType        SimpleTypeID
 	block           DerivationMask
 	contentKind     complexContentVariety
-	flags           complexTypeReadFlags
+	abstract        bool
 }
-
-type complexTypeReadFlags uint8
-
-const (
-	complexTypeReadAbstract complexTypeReadFlags = 1 << iota
-)
 
 // newComplexTypeReads points each type at publishedModels[i], its model's
 // index in the published content-model table, and returns the attribute-use
@@ -95,24 +89,20 @@ func publishedAttributeUseSets(sets []attributeUseSet, position []attributeUseSe
 }
 
 func newComplexTypeRead(ct complexTypeMetadata, contentModel contentModelID, attributeUseSet attributeUseSetID) complexTypeRead {
-	var flags complexTypeReadFlags
-	if ct.Abstract {
-		flags |= complexTypeReadAbstract
-	}
 	return complexTypeRead{
 		attributeUseSet: attributeUseSet,
 		contentModel:    contentModel,
 		textType:        ct.TextType,
 		block:           ct.Block,
 		contentKind:     ct.ContentKind,
-		flags:           flags,
+		abstract:        ct.Abstract,
 	}
 }
 
 func (r complexTypeRead) typeInfo() TypeInfo {
 	return TypeInfo{
 		Block:    r.block,
-		Abstract: r.flags&complexTypeReadAbstract != 0,
+		Abstract: r.abstract,
 	}
 }
 

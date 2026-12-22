@@ -198,10 +198,6 @@ func TestIdentityStateResetClearsAndDropsOversizedState(t *testing.T) {
 	state := identityState{
 		ids:    map[string]retainedPath{"a": explicitRetainedPath("/id")},
 		idrefs: identityReferences[identityRef]{tail: []identityRef{{value: "a"}}},
-		fieldStaging: identityFieldStaging{
-			ids:    map[string]struct{}{"a": {}},
-			values: append(make([]string, 0, 2), "a"),
-		},
 		scopes: append(make([]identityScope, 0, 2),
 			identityScope{
 				tables: map[schema.IdentityConstraintID]map[string]identityTableEntry{
@@ -228,19 +224,15 @@ func TestIdentityStateResetClearsAndDropsOversizedState(t *testing.T) {
 	}
 	if len(state.ids) != 0 ||
 		state.idrefs.count() != 0 ||
-		len(state.fieldStaging.ids) != 0 ||
-		len(state.fieldStaging.values) != 0 ||
 		len(state.scopes) != 0 ||
 		len(state.selections) != 0 ||
 		len(state.fieldValues) != 0 ||
 		len(state.matches) != 0 ||
 		state.entries != 0 {
 		t.Fatalf(
-			"Reset() retained state: ids=%d idrefs=%d staged_ids=%d staged_values=%d scopes=%d selections=%d fields=%d matches=%d entries=%d",
+			"Reset() retained state: ids=%d idrefs=%d scopes=%d selections=%d fields=%d matches=%d entries=%d",
 			len(state.ids),
 			state.idrefs.count(),
-			len(state.fieldStaging.ids),
-			len(state.fieldStaging.values),
 			len(state.scopes),
 			len(state.selections),
 			len(state.fieldValues),
@@ -254,23 +246,14 @@ func TestIdentityStateResetClearsAndDropsOversizedState(t *testing.T) {
 	if got := state.fieldValues[:cap(state.fieldValues)][0]; got.state != identityFieldAbsent || got.value != "" {
 		t.Fatalf("Reset() retained field value: %+v", got)
 	}
-	if got := state.fieldStaging.values[:cap(state.fieldStaging.values)][0]; got != "" {
-		t.Fatalf("Reset() retained staged identity value %q", got)
-	}
 
 	const oversized = maxRetainedSliceCap + 1
 	state.ids = make(map[string]retainedPath, maxRetainedMapLen+1)
-	stagedIDs := make(map[string]struct{}, maxRetainedMapLen+1)
 	for i := range maxRetainedMapLen + 1 {
 		id := strconv.Itoa(i)
 		state.ids[id] = explicitRetainedPath("/a")
-		stagedIDs[id] = struct{}{}
 	}
 	state.idrefs.tail = append(make([]identityRef, 0, oversized), identityRef{value: "a"})
-	state.fieldStaging = identityFieldStaging{
-		ids:    stagedIDs,
-		values: append(make([]string, 0, oversized), "a"),
-	}
 	state.scopes = append(make([]identityScope, 0, oversized), identityScope{})
 	state.selections = append(make([]identitySelection, 0, oversized), identitySelection{})
 	state.fieldValues = append(make([]identityFieldValue, 0, oversized), identityFieldValue{})
@@ -280,43 +263,21 @@ func TestIdentityStateResetClearsAndDropsOversizedState(t *testing.T) {
 	state = state.recycled()
 	if state.ids != nil ||
 		state.idrefs.tail != nil || state.idrefs.full != nil ||
-		state.fieldStaging.ids != nil ||
-		state.fieldStaging.values != nil ||
 		state.scopes != nil ||
 		state.selections != nil ||
 		state.fieldValues != nil ||
 		state.matches != nil ||
 		state.entries != 0 {
 		t.Fatalf(
-			"Reset() retained oversized state: ids=%v idrefs=%v staged_ids=%v staged_values=%v scopes=%v selections=%v fields=%v matches=%v entries=%d",
+			"Reset() retained oversized state: ids=%v idrefs=%v scopes=%v selections=%v fields=%v matches=%v entries=%d",
 			state.ids,
 			state.idrefs,
-			state.fieldStaging.ids,
-			state.fieldStaging.values,
 			state.scopes,
 			state.selections,
 			state.fieldValues,
 			state.matches,
 			state.entries,
 		)
-	}
-}
-
-func TestIdentityStateStartScopeEnforcesLimit(t *testing.T) {
-	t.Parallel()
-
-	var state identityState
-	const id schema.IdentityConstraintID = 1
-	constraints := scopeIdentityConstraintsForTest(t, id)
-	ctx := identityTestContext("/root", 2, 3)
-	if err := state.startScope(ctx, constraints, 1, 1); err != nil {
-		t.Fatalf("startScope(first) error = %v", err)
-	}
-	err := state.startScope(ctx, constraints, 2, 1)
-	expectXSDCode(t, err, xsderrors.CodeValidationLimit)
-	expectXSDMessage(t, err, "identity scope limit exceeded: 2 exceeds MaxIdentityScopes=1")
-	if len(state.scopes) != 1 {
-		t.Fatalf("scopes = %d, want 1", len(state.scopes))
 	}
 }
 
@@ -341,7 +302,7 @@ func TestIdentityStateCaptureFieldsRejectsInvalidAndDuplicateMatches(t *testing.
 
 	var state identityState
 	const id schema.IdentityConstraintID = 1
-	startIdentityScope(t, &state, []schema.IdentityConstraintID{id}, 1, "/root")
+	startIdentityScope(t, &state, []schema.IdentityConstraintID{id}, 1)
 	state.startSelectionForTest(identityTestContext("/row", 4, 5), 0, 2, id, 1)
 
 	err := state.captureFields(identityTestContext("/row/id", 6, 7), identitySchemaForTest(), []identityFieldMatch{{selection: 1, field: 0}}, identityFieldValue{value: "a", state: identityFieldPresent})
@@ -383,7 +344,7 @@ func TestIdentityStateCompleteRowOfUnknownKindIsAnInternalInvariant(t *testing.T
 
 	var state identityState
 	const id schema.IdentityConstraintID = 1
-	startIdentityScope(t, &state, []schema.IdentityConstraintID{id}, 1, "/root")
+	startIdentityScope(t, &state, []schema.IdentityConstraintID{id}, 1)
 	state.startSelectionForTest(identityTestContext("/root/item", 4, 5), 0, 2, id, 1)
 	captureIdentityField(t, &state, 0, "a")
 
@@ -404,7 +365,7 @@ func TestIdentityStateRejectFieldsWithoutSimpleValueInvalidatesField(t *testing.
 
 	var state identityState
 	const id schema.IdentityConstraintID = 1
-	startIdentityScope(t, &state, []schema.IdentityConstraintID{id}, 1, "/root")
+	startIdentityScope(t, &state, []schema.IdentityConstraintID{id}, 1)
 	state.startSelectionForTest(identityTestContext("/root/item", 4, 5), 0, 2, id, 1)
 
 	err := state.rejectFieldsWithoutSimpleValue(identityTestContext("/root/item", 6, 7), identitySchemaForTest(),
@@ -429,57 +390,12 @@ func TestIdentityStateRejectFieldsWithoutSimpleValueInvalidatesField(t *testing.
 	}
 }
 
-func TestEndIdentityCapture(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name string
-		end  identityElementEnd
-		want endIdentityCaptureAction
-	}{
-		{
-			name: "simple content already captured",
-			end:  identityElementEnd{nilled: true, contentCaptured: true},
-			want: endIdentityCaptureNone,
-		},
-		{
-			name: "nilled declared element with simple content",
-			end:  identityElementEnd{nilled: true, simpleContent: true},
-			want: endIdentityCaptureNilledElement,
-		},
-		{
-			name: "nilled declared element with complex content",
-			end:  identityElementEnd{nilled: true},
-			want: endIdentityCaptureComplexElement,
-		},
-		{
-			name: "complex element",
-			end:  identityElementEnd{},
-			want: endIdentityCaptureComplexElement,
-		},
-		{
-			name: "simple element without captured field",
-			end:  identityElementEnd{simpleContent: true},
-			want: endIdentityCaptureNone,
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			got := endIdentityCapture(tt.end)
-			if got != tt.want {
-				t.Fatalf("endIdentityCapture() = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
 func TestIdentityStateFinishSelectionsReportsMissingKeyField(t *testing.T) {
 	t.Parallel()
 
 	var state identityState
 	const keyID schema.IdentityConstraintID = 1
-	startIdentityScope(t, &state, []schema.IdentityConstraintID{keyID}, 1, "/root")
+	startIdentityScope(t, &state, []schema.IdentityConstraintID{keyID}, 1)
 	state.startSelectionForTest(identityTestContext("/row", 4, 5), 0, 2, keyID, 1)
 
 	var got error
@@ -505,7 +421,7 @@ func TestIdentityStateFinishSelectionsRejectsDuplicateKeyWithoutSecondReserve(t 
 
 	var state identityState
 	const keyID schema.IdentityConstraintID = 1
-	startIdentityScope(t, &state, []schema.IdentityConstraintID{keyID}, 1, "/root")
+	startIdentityScope(t, &state, []schema.IdentityConstraintID{keyID}, 1)
 	info := identityInfo(map[schema.IdentityConstraintID]identityConstraintInfoForTest{
 		keyID: {Kind: schema.IdentityKey},
 	})
@@ -546,7 +462,7 @@ func TestIdentityStateCloseScopesResolvesKeyRefWithinScope(t *testing.T) {
 		keyID: {Kind: schema.IdentityKey},
 		refID: {Kind: schema.IdentityKeyRef, Refer: keyID},
 	})
-	startIdentityScope(t, &state, []schema.IdentityConstraintID{keyID, refID}, 1, "/root")
+	startIdentityScope(t, &state, []schema.IdentityConstraintID{keyID, refID}, 1)
 	state.startSelectionForTest(identityTestContext("/key", 4, 5), 0, 2, keyID, 1)
 	state.startSelectionForTest(identityTestContext("/ref", 6, 7), 0, 2, refID, 1)
 	captureIdentityField(t, &state, 0, "a")
@@ -571,7 +487,7 @@ func TestIdentityStateCloseScopesReportsUnresolvedKeyRef(t *testing.T) {
 		keyID schema.IdentityConstraintID = 1
 		refID schema.IdentityConstraintID = 2
 	)
-	startIdentityScope(t, &state, []schema.IdentityConstraintID{refID}, 1, "/root")
+	startIdentityScope(t, &state, []schema.IdentityConstraintID{refID}, 1)
 	state.startSelectionForTest(identityTestContext("/ref", 4, 5), 0, 2, refID, 1)
 	captureIdentityField(t, &state, 0, "missing")
 	if err := finishSelectionsForTest(identityTestContext("/ref", 6, 7), &state, identityInfo(map[schema.IdentityConstraintID]identityConstraintInfoForTest{
@@ -608,9 +524,9 @@ func TestIdentityStateMergedChildKeyConflictKeepsParentKeyRefUnresolved(t *testi
 		keyID: {Kind: schema.IdentityKey},
 		refID: {Kind: schema.IdentityKeyRef, Refer: keyID},
 	})
-	startIdentityScope(t, &state, []schema.IdentityConstraintID{refID}, 1, "/root")
+	startIdentityScope(t, &state, []schema.IdentityConstraintID{refID}, 1)
 
-	startIdentityScope(t, &state, []schema.IdentityConstraintID{keyID}, 2, "/root/a")
+	startIdentityScope(t, &state, []schema.IdentityConstraintID{keyID}, 2)
 	state.startSelectionForTest(identityTestContext("/root/a/id", 4, 5), 1, 3, keyID, 1)
 	captureIdentityField(t, &state, 0, "x")
 	if err := finishSelectionsForTest(identityTestContext("/root/a", 6, 7), &state, info, 3, failIdentityReport(t)); err != nil {
@@ -620,7 +536,7 @@ func TestIdentityStateMergedChildKeyConflictKeepsParentKeyRefUnresolved(t *testi
 		t.Fatalf("closeScopes(first child) error = %v", err)
 	}
 
-	startIdentityScope(t, &state, []schema.IdentityConstraintID{keyID}, 2, "/root/b")
+	startIdentityScope(t, &state, []schema.IdentityConstraintID{keyID}, 2)
 	state.startSelectionForTest(identityTestContext("/root/b/id", 8, 9), 1, 3, keyID, 1)
 	captureIdentityField(t, &state, 0, "x")
 	if err := finishSelectionsForTest(identityTestContext("/root/b", 10, 11), &state, info, 3, failIdentityReport(t)); err != nil {
@@ -657,8 +573,8 @@ func TestIdentityTableLocalEntryWinsPropagatedChildInEitherCompletionOrder(t *te
 		t.Parallel()
 
 		var state identityState
-		startIdentityScope(t, &state, []schema.IdentityConstraintID{keyID}, 1, "/root")
-		startIdentityScope(t, &state, []schema.IdentityConstraintID{keyID}, 2, "/root/root")
+		startIdentityScope(t, &state, []schema.IdentityConstraintID{keyID}, 1)
+		startIdentityScope(t, &state, []schema.IdentityConstraintID{keyID}, 2)
 		parentDepth := state.scopes[0].depth
 		childDepth := state.scopes[1].depth
 		state.scopes[0].tables = map[schema.IdentityConstraintID]map[string]identityTableEntry{
@@ -681,8 +597,8 @@ func TestIdentityTableLocalEntryWinsPropagatedChildInEitherCompletionOrder(t *te
 		t.Parallel()
 
 		var state identityState
-		startIdentityScope(t, &state, []schema.IdentityConstraintID{keyID}, 1, "/root")
-		startIdentityScope(t, &state, []schema.IdentityConstraintID{keyID}, 2, "/root/root")
+		startIdentityScope(t, &state, []schema.IdentityConstraintID{keyID}, 1)
+		startIdentityScope(t, &state, []schema.IdentityConstraintID{keyID}, 2)
 		parentDepth := state.scopes[0].depth
 		childDepth := state.scopes[1].depth
 		state.scopes[1].tables = map[schema.IdentityConstraintID]map[string]identityTableEntry{
@@ -762,9 +678,9 @@ func TestIdentityStateMergedChildKeyConflictUsesSelectedNodeNotPath(t *testing.T
 		keyID: {Kind: schema.IdentityKey},
 		refID: {Kind: schema.IdentityKeyRef, Refer: keyID},
 	})
-	startIdentityScope(t, &state, []schema.IdentityConstraintID{refID}, 1, "/root")
+	startIdentityScope(t, &state, []schema.IdentityConstraintID{refID}, 1)
 
-	startIdentityScope(t, &state, []schema.IdentityConstraintID{keyID}, 2, "/root/group")
+	startIdentityScope(t, &state, []schema.IdentityConstraintID{keyID}, 2)
 	state.startSelectionForTest(identityTestContext("/root/group/id", 4, 5), 1, 3, keyID, 1)
 	captureIdentityField(t, &state, 0, "x")
 	if err := finishSelectionsForTest(identityTestContext("/root/group", 6, 7), &state, info, 3, failIdentityReport(t)); err != nil {
@@ -774,7 +690,7 @@ func TestIdentityStateMergedChildKeyConflictUsesSelectedNodeNotPath(t *testing.T
 		t.Fatalf("closeScopes(first child) error = %v", err)
 	}
 
-	startIdentityScope(t, &state, []schema.IdentityConstraintID{keyID}, 2, "/root/group")
+	startIdentityScope(t, &state, []schema.IdentityConstraintID{keyID}, 2)
 	state.startSelectionForTest(identityTestContext("/root/group/id", 8, 9), 1, 3, keyID, 1)
 	captureIdentityField(t, &state, 0, "x")
 	if err := finishSelectionsForTest(identityTestContext("/root/group", 10, 11), &state, info, 3, failIdentityReport(t)); err != nil {
@@ -877,12 +793,9 @@ func closeIdentityScopesForTest(s *identityState, depth int, report func(error) 
 	return invalid, err
 }
 
-func startIdentityScope(t *testing.T, state *identityState, constraints []schema.IdentityConstraintID, depth int, path string) {
+func startIdentityScope(t *testing.T, state *identityState, constraints []schema.IdentityConstraintID, depth int) {
 	t.Helper()
-	err := state.startScope(identityTestContext(path, 0, 0), scopeIdentityConstraintsForTest(t, constraints...), depth, defaultMaxIdentityScopes)
-	if err != nil {
-		t.Fatalf("startScope(depth=%d) error = %v", depth, err)
-	}
+	state.startScope(scopeIdentityConstraintsForTest(t, constraints...), depth)
 }
 
 // scopeIdentityConstraintsForTest returns the constraints a compiled schema
@@ -951,7 +864,7 @@ func TestIdentityStateDiagnosticWithoutConstraintNameIsInternalInvariant(t *test
 
 	var state identityState
 	const id schema.IdentityConstraintID = 1
-	startIdentityScope(t, &state, []schema.IdentityConstraintID{id}, 1, "/root")
+	startIdentityScope(t, &state, []schema.IdentityConstraintID{id}, 1)
 	state.startSelectionForTest(identityTestContext("/row", 4, 5), 0, 2, id, 1)
 	match := []identityFieldMatch{{selection: 0, field: 0}}
 	if err := state.captureFields(identityTestContext("/row/id", 6, 7), emptySchemaForTest(), match, identityFieldValue{value: "a", state: identityFieldPresent}); err != nil {

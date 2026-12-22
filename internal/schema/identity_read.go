@@ -13,10 +13,6 @@ type IdentityConstraintIDs struct {
 	values []IdentityConstraintID
 }
 
-func borrowedIdentityConstraintIDs(values []IdentityConstraintID) IdentityConstraintIDs {
-	return IdentityConstraintIDs{values: values}
-}
-
 // Len returns the number of constraint handles.
 func (r IdentityConstraintIDs) Len() int {
 	return len(r.values)

@@ -29,7 +29,7 @@ func TestBuildSubstitutionTableBuildsSortedRawAndEffectiveEntries(t *testing.T) 
 		{Name: qnames["member"], Type: complexRef(1), SubstitutionGroupAffiliation: 0, Abstract: true, Block: derivationSubstitution},
 		{Name: qnames["child"], Type: complexRef(2), SubstitutionGroupAffiliation: 1},
 	}
-	table, err := buildSubstitutionTable(rt.build(), &names, elements, substitutionGlobals(elements), 3, unboundedTypeDerivationWork)
+	table, err := buildSubstitutionTable(rt.build(), &names, elements, 3, unboundedTypeDerivationWork)
 	if err != nil {
 		t.Fatalf("BuildSubstitutionTable() error = %v", err)
 	}
@@ -109,7 +109,7 @@ func TestSubstitutionMembersOfEveryHeadIterateInExpandedNameOrderWhateverTheName
 		elements[i] = elementDecl{Name: qname(name), Type: complexRef(0), SubstitutionGroupAffiliation: heads[i]}
 	}
 	rt := derivationFixture{anyType: 0, complex: []complexTypeDerivation{{Kind: derivationKindNone}}}
-	table, err := buildSubstitutionTable(rt.build(), &names, elements, substitutionGlobals(elements), 16, unboundedTypeDerivationWork)
+	table, err := buildSubstitutionTable(rt.build(), &names, elements, 16, unboundedTypeDerivationWork)
 	if err != nil {
 		t.Fatalf("buildSubstitutionTable() error = %v", err)
 	}
@@ -156,7 +156,7 @@ func TestSubstitutionTableHandsOutOnlyEffectiveMembersWhereverExcludedMembersSor
 	}
 	elements[0].SubstitutionGroupAffiliation = NoElement
 	rt := derivationFixture{anyType: 0, complex: []complexTypeDerivation{{Kind: derivationKindNone}}}
-	table, err := buildSubstitutionTable(rt.build(), &names, elements, substitutionGlobals(elements), 16, unboundedTypeDerivationWork)
+	table, err := buildSubstitutionTable(rt.build(), &names, elements, 16, unboundedTypeDerivationWork)
 	if err != nil {
 		t.Fatalf("buildSubstitutionTable() error = %v", err)
 	}
@@ -224,7 +224,7 @@ func TestBuildSubstitutionTableTreatsEqualTypeEdgesAsNeutral(t *testing.T) {
 		{Name: qnames["member"], Type: complexRef(1), SubstitutionGroupAffiliation: 0},
 		{Name: qnames["child"], Type: complexRef(2), SubstitutionGroupAffiliation: 1},
 	}
-	table, err := buildSubstitutionTable(rt.build(), &names, elements, substitutionGlobals(elements), 3, unboundedTypeDerivationWork)
+	table, err := buildSubstitutionTable(rt.build(), &names, elements, 3, unboundedTypeDerivationWork)
 	if err != nil {
 		t.Fatalf("BuildSubstitutionTable() error = %v", err)
 	}
@@ -250,10 +250,10 @@ func TestBuildSubstitutionTableClosureLimitIsExactAndTyped(t *testing.T) {
 		{Name: qnames["member"], Type: complexRef(1), SubstitutionGroupAffiliation: 0, Abstract: true},
 		{Name: qnames["child"], Type: complexRef(2), SubstitutionGroupAffiliation: 1, Abstract: true},
 	}
-	if _, err := buildSubstitutionTable(rt.build(), &names, elements, substitutionGlobals(elements), 3, unboundedTypeDerivationWork); err != nil {
+	if _, err := buildSubstitutionTable(rt.build(), &names, elements, 3, unboundedTypeDerivationWork); err != nil {
 		t.Fatalf("exact closure limit failed: %v", err)
 	}
-	_, err := buildSubstitutionTable(rt.build(), &names, elements, substitutionGlobals(elements), 2, unboundedTypeDerivationWork)
+	_, err := buildSubstitutionTable(rt.build(), &names, elements, 2, unboundedTypeDerivationWork)
 	var limit substitutionClosureLimitError
 	if !errors.As(err, &limit) || limit.Limit != 2 {
 		t.Fatalf("BuildSubstitutionTable() error = %T %v, want limit 2", err, err)
@@ -261,11 +261,11 @@ func TestBuildSubstitutionTableClosureLimitIsExactAndTyped(t *testing.T) {
 }
 
 func TestBuildSubstitutionTableBoundsDerivationWorkByDirectEdges(t *testing.T) {
-	const count = 200
+	const count, stepsPerEdge = 200, 3
 	names, elements, derivations := substitutionChainFixture(t, count)
 	rt := (derivationFixture{complex: derivations}).build()
-	budget := 1600
-	table, err := buildSubstitutionTable(rt, &names, elements, substitutionGlobals(elements), 19900, func(steps int) error {
+	budget := (count - 1) * stepsPerEdge
+	table, err := buildSubstitutionTable(rt, &names, elements, 19900, func(steps int) error {
 		budget -= steps
 		if budget < 0 {
 			return errors.New("derivation work exhausted")
@@ -290,14 +290,14 @@ func TestBuildSubstitutionTableChecksClosureLimitBeforeDerivationWork(t *testing
 	calls := 0
 	sentinel := errors.New("work callback failure")
 	work := func(int) error { calls++; return sentinel }
-	_, err := buildSubstitutionTable(rt, &names, elements, substitutionGlobals(elements), 1, work)
+	_, err := buildSubstitutionTable(rt, &names, elements, 1, work)
 	if diagnostic, ok := errors.AsType[substitutionClosureLimitError](err); !ok || diagnostic.Limit != 1 {
 		t.Fatalf("error = %T %v,want closure limit1", err, err)
 	}
 	if calls != 0 {
 		t.Fatalf("work callbacks = %d,want0 before limit rejection", calls)
 	}
-	_, err = buildSubstitutionTable(rt, &names, elements, substitutionGlobals(elements), 4950, work)
+	_, err = buildSubstitutionTable(rt, &names, elements, 4950, work)
 	if !errors.Is(err, sentinel) || calls != 1 {
 		t.Fatalf("sufficient closure error/calls = %v/%d,want sentinel/1", err, calls)
 	}
@@ -319,7 +319,7 @@ func TestBuildSubstitutionTableRejectsInvalidDirectEdgeBeforeEffectiveFiltering(
 		{Name: qnames["head"], Type: complexRef(1), SubstitutionGroupAffiliation: NoElement, Block: derivationSubstitution},
 		{Name: qnames["member"], Type: complexRef(2), SubstitutionGroupAffiliation: 0, Abstract: true},
 	}
-	_, err := buildSubstitutionTable(rt.build(), &names, elements, substitutionGlobals(elements), 1, unboundedTypeDerivationWork)
+	_, err := buildSubstitutionTable(rt.build(), &names, elements, 1, unboundedTypeDerivationWork)
 	if err == nil || !strings.Contains(err.Error(), "member is not allowed by head") {
 		t.Fatalf("BuildSubstitutionTable() error = %v, want invalid direct membership", err)
 	}
@@ -327,82 +327,6 @@ func TestBuildSubstitutionTableRejectsInvalidDirectEdgeBeforeEffectiveFiltering(
 	if !errors.As(err, &membership) || membership.Member != 1 || membership.Head != 0 ||
 		!errors.Is(err, errSubstitutionMemberTypeNotDerived) {
 		t.Fatalf("BuildSubstitutionTable() error = %#v, want typed member 1/head 0 derivation failure", err)
-	}
-}
-
-func TestBuildSubstitutionTableValidatesEveryDirectGlobalBindingWithPresence(t *testing.T) {
-	t.Parallel()
-
-	names, qnames := substitutionNameFixture(t)
-	rt := derivationFixture{anyType: 0, complex: []complexTypeDerivation{{Kind: derivationKindNone}}}
-	elements := []elementDecl{
-		{Name: qnames["head"], Type: complexRef(0), SubstitutionGroupAffiliation: NoElement},
-		{Name: qnames["member"], Type: complexRef(0), SubstitutionGroupAffiliation: 0},
-	}
-	tests := []struct {
-		name    string
-		globals map[QName]ElementID
-		want    string
-	}{
-		{name: "missing member whose zero value aliases head", globals: map[QName]ElementID{qnames["head"]: 0}, want: "member is not a global"},
-		{name: "missing head whose zero value matches", globals: map[QName]ElementID{qnames["member"]: 1}, want: "head is not a global"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			_, err := buildSubstitutionTable(rt.build(), &names, elements, tt.globals, 1, unboundedTypeDerivationWork)
-			if err == nil || !strings.Contains(err.Error(), tt.want) {
-				t.Fatalf("BuildSubstitutionTable() error = %v, want %q", err, tt.want)
-			}
-		})
-	}
-}
-
-func TestBuildSubstitutionTableReportsACycleAsABuildDefect(t *testing.T) {
-	t.Parallel()
-
-	names, qnames := substitutionNameFixture(t)
-	rt := derivationFixture{anyType: 0, complex: []complexTypeDerivation{{Kind: derivationKindNone}}}
-	elements := []elementDecl{
-		{Name: qnames["head"], Type: complexRef(0), SubstitutionGroupAffiliation: 1},
-		{Name: qnames["member"], Type: complexRef(0), SubstitutionGroupAffiliation: 0},
-	}
-	_, err := buildSubstitutionTable(rt.build(), &names, elements, substitutionGlobals(elements), 2, unboundedTypeDerivationWork)
-	if !isBuildDefect(err) {
-		t.Fatalf("BuildSubstitutionTable() error = %T %v, want a build defect", err, err)
-	}
-}
-
-func TestBuildSubstitutionTableReportsADeepCycleWithoutRecursion(t *testing.T) {
-	const count = 20_000
-
-	expanded := make([]ExpandedName, count)
-	for i := range expanded {
-		expanded[i] = ExpandedName{Namespace: EmptyNamespaceURI, Local: "e" + strconv.Itoa(i)}
-	}
-	names, err := newNameTable(count+1, []string{EmptyNamespaceURI}, expanded)
-	if err != nil {
-		t.Fatal(err)
-	}
-	elements := make([]elementDecl, count)
-	globals := make(map[QName]ElementID, count)
-	for i, name := range expanded {
-		qname, ok := names.LookupQName(name.Namespace, name.Local)
-		if !ok {
-			t.Fatalf("missing QName %d", i)
-		}
-		head := NoElement
-		if i != 0 {
-			head = ElementID(i - 1)
-		}
-		elements[i] = elementDecl{Name: qname, SubstitutionGroupAffiliation: head}
-		globals[qname] = ElementID(i)
-	}
-	elements[0].SubstitutionGroupAffiliation = ElementID(count - 1)
-	_, err = buildSubstitutionTable((derivationFixture{}).build(), &names, elements, globals, 0, unboundedTypeDerivationWork)
-	if !isBuildDefect(err) {
-		t.Fatalf("BuildSubstitutionTable() error = %T %v, want a build defect", err, err)
 	}
 }
 
@@ -531,14 +455,6 @@ func substitutionChainFixture(t *testing.T, count int) (nameTable, []elementDecl
 		elements[i] = elementDecl{Name: qname, Type: complexRef(complexTypeID(i)), SubstitutionGroupAffiliation: head}
 	}
 	return names, elements, derivations
-}
-
-func substitutionGlobals(elements []elementDecl) map[QName]ElementID {
-	globals := make(map[QName]ElementID, len(elements))
-	for id, element := range elements {
-		globals[element.Name] = ElementID(id)
-	}
-	return globals
 }
 
 func substitutionNameFixture(t *testing.T) (nameTable, map[string]QName) {

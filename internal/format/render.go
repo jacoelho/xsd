@@ -2,6 +2,7 @@ package format
 
 import (
 	"io"
+	"strings"
 
 	"github.com/jacoelho/xsd/pkg/xmlstream"
 )
@@ -20,6 +21,16 @@ type formatFrame struct {
 }
 
 func (f *xmlFormatter) format() error {
+	// The reader emits no token for a byte order mark or an XML declaration.
+	declaration := strings.TrimPrefix(f.input[:f.tape[0].start], "\xef\xbb\xbf")
+	if declaration != "" {
+		if err := f.prepareItem(); err != nil {
+			return err
+		}
+		if err := writeNormalizedSource(f.w, declaration); err != nil {
+			return err
+		}
+	}
 	for _, event := range f.tape {
 		if err := f.renderEvent(event); err != nil {
 			return err
@@ -58,8 +69,7 @@ func (f *xmlFormatter) renderStart(event formatEvent) error {
 	if err := f.prepareItem(); err != nil {
 		return err
 	}
-	nameStart, nameEnd := sourceNameSpan(f.input, event.start, event.end)
-	if err := writeSourceStart(f.w, f.input, event.end, nameStart, nameEnd); err != nil {
+	if err := writeSourceStart(f.w, f.input, event.start, event.end); err != nil {
 		return err
 	}
 	f.stack = append(f.stack, formatFrame{
@@ -69,6 +79,10 @@ func (f *xmlFormatter) renderStart(event formatEvent) error {
 }
 
 func (f *xmlFormatter) renderEnd(event formatEvent) error {
+	if strings.HasSuffix(f.input[event.start:event.end], "/>") {
+		f.stack = f.stack[:len(f.stack)-1]
+		return nil
+	}
 	frame := &f.stack[len(f.stack)-1]
 	if !frame.inline && frame.wroteChild {
 		if err := writeXMLIndent(f.w, len(f.stack)-1); err != nil {
@@ -95,7 +109,7 @@ func (f *xmlFormatter) renderChars(event formatEvent) error {
 	if err := f.prepareItem(); err != nil {
 		return err
 	}
-	return writeSourceText(f.w, f.input, event)
+	return writeNormalizedSource(f.w, f.input[event.start:event.end])
 }
 
 func (f *xmlFormatter) prepareItem() error {

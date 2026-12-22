@@ -82,46 +82,70 @@ type rawSubstitutionEntry struct {
 	effective bool
 }
 
-// buildSubstitutionTable validates the direct substitution forest and builds a
-// bounded transitive table. maxClosureEntries counts every raw ancestor pair,
-// including entries later excluded from effective name matching.
+// buildSubstitutionTable builds the bounded transitive table of the acyclic
+// affiliations that linkAffiliations set and rejectCycles admitted.
+// maxClosureEntries counts every raw ancestor pair, including entries later
+// excluded from effective name matching.
 func buildSubstitutionTable(
 	rt *schemaBuild,
 	names *nameTable,
 	elements []elementDecl,
-	globals map[QName]ElementID,
 	maxClosureEntries int,
 	work func(int) error,
 ) (compileSubstitutionTable, error) {
 	if maxClosureEntries < 0 {
 		return compileSubstitutionTable{}, newBuildDefect("substitution closure entry limit must be non-negative")
 	}
-	forest, err := validateSubstitutionForest(names, elements, globals, substitutionClosureLimit(maxClosureEntries))
-	if err != nil {
-		return compileSubstitutionTable{}, err
-	}
-	if forest.total == 0 {
+	heads := substitutionHeads(elements)
+	if heads == nil {
 		return compileSubstitutionTable{}, nil
 	}
-	edges, err := validateSubstitutionEdges(rt, elements, forest.affiliations, work)
+	spans, total, err := allocateSubstitutionSpans(heads, substitutionClosureLimit(maxClosureEntries))
 	if err != nil {
 		return compileSubstitutionTable{}, err
 	}
-	spans := allocateSubstitutionSpans(forest.affiliations)
-	entries := populateSubstitutionEntries(spans, forest.total, elements, forest.affiliations, edges)
+	edges, err := validateSubstitutionEdges(rt, elements, heads, work)
+	if err != nil {
+		return compileSubstitutionTable{}, err
+	}
+	entries := populateSubstitutionEntries(spans, total, elements, heads, edges)
 	namespaceRank := names.namespaceRanks()
 	return newSubstitutionTable(spans, entries, elements, func(a, b QName) int {
 		return compareExpandedName(cmp.Compare(namespaceRank[a.namespace], namespaceRank[b.namespace]), names.Local(a.local), names.Local(b.local))
 	}), nil
 }
 
-// allocateSubstitutionSpans returns each head's span with no member placed:
-// its count is the head's raw transitive members and its effective part is
-// empty. The closure limit bounds the counts' sum by maxUint32Index.
-func allocateSubstitutionSpans(affiliations []ElementID) []substitutionSpan {
-	spans := make([]substitutionSpan, len(affiliations))
-	for member := range affiliations {
-		for head := affiliations[member]; head != NoElement; head = affiliations[head] {
+// substitutionHeads returns the direct head of each element, or nil when no
+// element names one. The closure is walked over this column because an element
+// declaration is many times wider.
+func substitutionHeads(elements []elementDecl) []ElementID {
+	var heads []ElementID
+	for member := range elements {
+		head := elements[member].SubstitutionGroupAffiliation
+		if head == NoElement {
+			continue
+		}
+		if heads == nil {
+			heads = slices.Repeat([]ElementID{NoElement}, len(elements))
+		}
+		heads[member] = head
+	}
+	return heads
+}
+
+// allocateSubstitutionSpans returns each head's span with no member placed,
+// and the sum of their counts: a count is the head's raw transitive members and
+// the effective part is empty. It fails when the sum passes limit, which is at
+// most maxUint32Index.
+func allocateSubstitutionSpans(heads []ElementID, limit int) ([]substitutionSpan, int, error) {
+	spans := make([]substitutionSpan, len(heads))
+	total := 0
+	for _, direct := range heads {
+		for head := direct; head != NoElement; head = heads[head] {
+			if total == limit {
+				return nil, 0, substitutionClosureLimitError{Limit: limit}
+			}
+			total++
 			spans[head].count++
 		}
 	}
@@ -130,7 +154,7 @@ func allocateSubstitutionSpans(affiliations []ElementID) []substitutionSpan {
 		spans[head].start = start
 		start += spans[head].count
 	}
-	return spans
+	return spans, total, nil
 }
 
 // populateSubstitutionEntries fills total entries, each span's effective
@@ -140,7 +164,7 @@ func populateSubstitutionEntries(
 	spans []substitutionSpan,
 	total int,
 	elements []elementDecl,
-	affiliations []ElementID,
+	heads []ElementID,
 	edges []substitutionEdge,
 ) []substitutionEntry {
 	entries := make([]substitutionEntry, total)
@@ -149,7 +173,7 @@ func populateSubstitutionEntries(
 		memberID := ElementID(member)
 		memberDecl := elements[member]
 		var methods, blocks DerivationMask
-		for current, head := memberID, affiliations[member]; head != NoElement; current, head = head, affiliations[head] {
+		for current, head := memberID, heads[member]; head != NoElement; current, head = head, heads[head] {
 			methods |= edges[current].methods
 			blocks |= edges[current].blocks
 			span := &spans[head]
@@ -403,149 +427,6 @@ func (t substitutionTable) spanNameOrderIsPermutation(span substitutionSpan, see
 	return permutation
 }
 
-type substitutionForest struct {
-	affiliations []ElementID
-	total        int
-}
-
-func validateSubstitutionForest(
-	names *nameTable,
-	elements []elementDecl,
-	globals map[QName]ElementID,
-	closureLimit int,
-) (substitutionForest, error) {
-	affiliations, hasAffiliations, err := validateSubstitutionAffiliations(names, elements, globals)
-	if err != nil {
-		return substitutionForest{}, err
-	}
-	if !hasAffiliations {
-		return substitutionForest{}, nil
-	}
-	depth, err := substitutionForestDepths(affiliations)
-	if err != nil {
-		return substitutionForest{}, err
-	}
-	total, err := substitutionClosureSize(depth, closureLimit)
-	if err != nil {
-		return substitutionForest{}, err
-	}
-	return substitutionForest{affiliations: affiliations, total: total}, nil
-}
-
-func validateSubstitutionAffiliations(
-	names *nameTable,
-	elements []elementDecl,
-	globals map[QName]ElementID,
-) ([]ElementID, bool, error) {
-	affiliations := make([]ElementID, len(elements))
-	for i := range affiliations {
-		affiliations[i] = NoElement
-	}
-	hasAffiliations := false
-	for index, member := range elements {
-		head, err := validateSubstitutionAffiliation(names, elements, globals, index, member)
-		if err != nil {
-			return nil, false, err
-		}
-		if head != NoElement {
-			hasAffiliations = true
-			affiliations[index] = head
-		}
-	}
-	return affiliations, hasAffiliations, nil
-}
-
-func validateSubstitutionAffiliation(
-	names *nameTable,
-	elements []elementDecl,
-	globals map[QName]ElementID,
-	index int,
-	member elementDecl,
-) (ElementID, error) {
-	if member.SubstitutionGroupAffiliation == NoElement {
-		return NoElement, nil
-	}
-	memberID, ok := elementIndexID(index)
-	if !ok {
-		return NoElement, newBuildDefect("substitution member element ID is invalid")
-	}
-	if !names.ValidQName(member.Name) {
-		return NoElement, newBuildDefect("substitution member name is invalid")
-	}
-	globalMember, ok := globals[member.Name]
-	if !ok || globalMember != memberID {
-		return NoElement, newBuildDefect("substitution member is not a global element")
-	}
-	if !validID(member.SubstitutionGroupAffiliation, len(elements)) {
-		return NoElement, newBuildDefect("element declaration references invalid substitution head")
-	}
-	head := elements[member.SubstitutionGroupAffiliation]
-	if !names.ValidQName(head.Name) {
-		return NoElement, newBuildDefect("substitution head name is invalid")
-	}
-	globalHead, ok := globals[head.Name]
-	if !ok || globalHead != member.SubstitutionGroupAffiliation {
-		return NoElement, newBuildDefect("substitution head is not a global element")
-	}
-	return member.SubstitutionGroupAffiliation, nil
-}
-
-func substitutionForestDepths(affiliations []ElementID) ([]int, error) {
-	state := make([]uint8, len(affiliations))
-	depth := make([]int, len(affiliations))
-	path := make([]ElementID, 0, len(affiliations))
-	for start := range affiliations {
-		if state[start] == 2 {
-			continue
-		}
-		var err error
-		path, err = traceSubstitutionPath(ElementID(start), affiliations, state, path[:0])
-		if err != nil {
-			return nil, err
-		}
-		completeSubstitutionPath(path, affiliations, state, depth)
-	}
-	return depth, nil
-}
-
-func traceSubstitutionPath(
-	start ElementID,
-	affiliations []ElementID,
-	state []uint8,
-	path []ElementID,
-) ([]ElementID, error) {
-	for current := start; current != NoElement && state[current] != 2; current = affiliations[current] {
-		if state[current] == 1 {
-			return nil, newBuildDefect("substitution group affiliations form a cycle")
-		}
-		state[current] = 1
-		path = append(path, current)
-	}
-	return path, nil
-}
-
-func completeSubstitutionPath(path, affiliations []ElementID, state []uint8, depth []int) {
-	for _, current := range slices.Backward(path) {
-		if head := affiliations[current]; head != NoElement {
-			depth[current] = depth[head] + 1
-		}
-		state[current] = 2
-	}
-}
-
-// substitutionClosureSize returns the number of raw head/member ancestor
-// pairs, which depth gives per member, or an error once it passes limit.
-func substitutionClosureSize(depth []int, limit int) (int, error) {
-	total := 0
-	for _, ancestors := range depth {
-		if ancestors > limit-total {
-			return 0, substitutionClosureLimitError{Limit: limit}
-		}
-		total += ancestors
-	}
-	return total, nil
-}
-
 type substitutionEdge struct {
 	methods DerivationMask
 	blocks  DerivationMask
@@ -554,11 +435,11 @@ type substitutionEdge struct {
 func validateSubstitutionEdges(
 	rt *schemaBuild,
 	elements []elementDecl,
-	affiliations []ElementID,
+	heads []ElementID,
 	work func(int) error,
 ) ([]substitutionEdge, error) {
 	edges := make([]substitutionEdge, len(elements))
-	for member, head := range affiliations {
+	for member, head := range heads {
 		if head == NoElement {
 			continue
 		}

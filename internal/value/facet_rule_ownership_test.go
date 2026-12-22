@@ -126,10 +126,10 @@ func TestSchemaDecidedFacetRulesFailAsMetadata(t *testing.T) {
 			_, err := b.AdmitBound(list, value.FacetMinInclusive, "1")
 			return err
 		}},
-		{"a pattern is fixed", "facetAttributeAllowed", func(_ *testing.T, b *value.Builder) error {
+		{"a pattern is fixed", "allowedSchemaAttributes", func(_ *testing.T, b *value.Builder) error {
 			return complete(b, restriction(value.BuiltinString, value.FacetSpec{Patterns: []*value.Pattern{pattern}, Fixed: value.FacetPattern}))
 		}},
-		{"an enumeration is fixed", "facetAttributeAllowed", func(t *testing.T, b *value.Builder) error {
+		{"an enumeration is fixed", "allowedSchemaAttributes", func(t *testing.T, b *value.Builder) error {
 			t.Helper()
 			return complete(b, restriction(value.BuiltinString, value.FacetSpec{Enumeration: enumeration(t, b, value.BuiltinString, "x"), Fixed: value.FacetEnumeration}))
 		}},

@@ -51,7 +51,7 @@ func (c *compiler) rejectSimpleTypeCycle(q QName) error {
 	if !c.compilingSimple[q] {
 		return nil
 	}
-	return schemaComponentCycleError(c.simpleComponents[q], schemaComponentSimpleTypeLabel+" "+c.rt.Names.Format(q))
+	return schemaComponentCycleError(c.simpleComponents[q], schemaComponentSimpleType.label()+" "+c.rt.Names.Format(q))
 }
 
 // completeDeclaredSimpleType completes st, the simple type n declares, with the
@@ -89,10 +89,10 @@ func (c *compiler) compileAnonymousSimple(ctx *schemaSetDocument, n *schemaNode)
 }
 
 func (c *compiler) compileSimpleType(ctx *schemaSetDocument, n *schemaNode, name QName) (simpleTypeDraft, error) {
-	child := simpleTypeDerivationChild(n)
-	if child == nil {
+	if len(n.children) == 0 {
 		return simpleTypeDraft{}, withSchemaCompileLocation(n, xsderrors.InternalInvariant("simpleType child order admitted no derivation", nil))
 	}
+	child := n.children[0]
 	switch child.local {
 	case vocab.XSDElemRestriction:
 		return c.compileRestriction(ctx, child, name)
@@ -103,16 +103,6 @@ func (c *compiler) compileSimpleType(ctx *schemaSetDocument, n *schemaNode, name
 	default:
 		return simpleTypeDraft{}, xsderrors.InternalInvariant("simpleType child validator admitted "+child.local, nil)
 	}
-}
-
-func simpleTypeDerivationChild(n *schemaNode) *schemaNode {
-	for _, child := range n.children {
-		if child.local == vocab.XSDElemAnnotation {
-			continue
-		}
-		return child
-	}
-	return nil
 }
 
 func simpleFinalMaskWithDefaultChecked(n *schemaNode, def DerivationMask) (DerivationMask, error) {
@@ -151,10 +141,6 @@ func (c *compiler) restrictSimpleType(parent, at *schemaNode, baseID SimpleTypeI
 }
 
 func (c *compiler) compileRestrictionBase(ctx *schemaSetDocument, n *schemaNode) (SimpleTypeID, error) {
-	children := schemaSimpleTypeChildren(n)
-	if len(children) > 1 {
-		return NoSimpleType, xsderrors.InternalInvariant("restriction child validator admitted multiple simpleType children", nil)
-	}
 	derivation, err := requiredSemanticSource[*schemaBaseDerivationSource](n)
 	if err != nil {
 		return NoSimpleType, err
@@ -168,38 +154,27 @@ func (c *compiler) compileRestrictionBase(ctx *schemaSetDocument, n *schemaNode)
 		id, err := c.compileSimpleByQName(q)
 		return id, withSchemaCompileLocation(n, err)
 	}
-	if len(children) == 1 {
-		return c.compileAnonymousSimple(ctx, children[0])
+	if simple := n.firstXS(vocab.XSDElemSimpleType); simple != nil {
+		return c.compileAnonymousSimple(ctx, simple)
 	}
 	return NoSimpleType, withSchemaCompileLocation(n, xsderrors.InternalInvariant("restriction child order admitted no base type", nil))
 }
 
 func (c *compiler) compileList(ctx *schemaSetDocument, n *schemaNode, name QName) (simpleTypeDraft, error) {
 	item := NoSimpleType
-	simpleTypeChildren := schemaSimpleTypeChildren(n)
 	list, err := requiredSemanticSource[*schemaListDerivationSource](n)
 	if err != nil {
 		return simpleTypeDraft{}, err
 	}
-	itemTypeSource := list.ItemType
-	switch {
-	case itemTypeSource.Lexical.Present:
-		id, err := c.compileListItemType(ctx, n, itemTypeSource.Name)
-		if err != nil {
-			return simpleTypeDraft{}, err
-		}
-		item = id
-	case len(simpleTypeChildren) == 1:
-		id, err := c.compileAnonymousSimple(ctx, simpleTypeChildren[0])
-		if err != nil {
-			return simpleTypeDraft{}, err
-		}
-		item = id
-	case len(simpleTypeChildren) > 1:
-		return simpleTypeDraft{}, xsderrors.InternalInvariant("list child validator admitted multiple simpleType children", nil)
+	if list.ItemType.Lexical.Present {
+		item, err = c.compileListItemType(ctx, n, list.ItemType.Name)
+	} else if simple := n.firstXS(vocab.XSDElemSimpleType); simple != nil {
+		item, err = c.compileAnonymousSimple(ctx, simple)
+	} else {
+		err = xsderrors.InternalInvariant("list source validator admitted missing item type", nil)
 	}
-	if item == NoSimpleType {
-		return simpleTypeDraft{}, xsderrors.InternalInvariant("list source validator admitted missing item type", nil)
+	if err != nil {
+		return simpleTypeDraft{}, err
 	}
 	if err := c.admitListItemType(n, item); err != nil {
 		return simpleTypeDraft{}, err
@@ -285,7 +260,6 @@ func (c *compiler) compileUnion(ctx *schemaSetDocument, n *schemaNode, name QNam
 		compiler: c,
 		ctx:      ctx,
 		node:     n,
-		children: schemaSimpleTypeChildren(n),
 		first:    len(c.unionMembers.resolved),
 		typeDef: simpleTypeDraft{
 			decl: simpleType{Name: name},
@@ -356,7 +330,6 @@ type simpleUnionCompilation struct {
 	compiler *compiler
 	ctx      *schemaSetDocument
 	node     *schemaNode
-	children []*schemaNode
 	typeDef  simpleTypeDraft
 	// first is the index of this union's first member in the resolved stack
 	// of the compiler, and named counts the members there that memberTypes
@@ -374,7 +347,7 @@ func (c *simpleUnionCompilation) resolveMembers(memberTypes []xml.Name) error {
 		}
 	}
 	c.named = len(c.compiler.unionMembers.resolved) - c.first
-	for _, child := range c.children {
+	for _, child := range c.node.children {
 		id, err := c.compiler.compileAnonymousSimple(c.ctx, child)
 		if err != nil {
 			return err
@@ -420,7 +393,7 @@ func (c *simpleUnionCompilation) flattenMembers() error {
 	for i, id := range scratch.resolved[c.first:read] {
 		node := c.node
 		if i >= c.named {
-			node = c.children[i-c.named]
+			node = c.node.children[i-c.named]
 		}
 		if err := c.flatten(node, id, read); err != nil {
 			return err

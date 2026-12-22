@@ -222,7 +222,6 @@ func retentionDocuments(count, bufferBytes int) []retentionDocument {
 			text: deep.String(),
 			opts: Options{
 				MaxInstanceDepth:   depth + 1,
-				MaxIdentityScopes:  2 * depth,
 				MaxIdentityEntries: 4 * depth,
 			},
 		},
@@ -241,7 +240,7 @@ func retentionDocuments(count, bufferBytes int) []retentionDocument {
 		{
 			name: "wide identity scope",
 			text: "<root><wide id=\"w\"/></root>",
-			opts: Options{MaxIdentityScopes: 2 * pastCap, MaxIdentityEntries: 2 * pastCap},
+			opts: Options{MaxIdentityEntries: 2 * pastCap},
 		},
 		{
 			name:        "errors",
@@ -264,10 +263,9 @@ func activeScopeListsDocument() retentionDocument {
 	}
 	b.WriteString(strings.Repeat("</scoped>", depth))
 	b.WriteString("</root>")
-	scopes := depth * maxRetainedMapLen
 	return retentionDocument{
 		name: "active-scope lists",
 		text: b.String(),
-		opts: Options{MaxIdentityScopes: scopes, MaxIdentityEntries: scopes},
+		opts: Options{MaxIdentityEntries: depth * maxRetainedMapLen},
 	}
 }

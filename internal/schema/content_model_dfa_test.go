@@ -453,7 +453,7 @@ func TestDeterministicRowChargesRejectedGuards(t *testing.T) {
 
 func mustDeterministicModelCompilation(t *testing.T, b *dfaBuilder) *deterministicModelCompilation {
 	t.Helper()
-	c, err := newDeterministicModelCompilation(b, nil)
+	c, err := newDeterministicModelCompilation(b, dfaCounterBounds{})
 	if err != nil {
 		t.Fatalf("newDeterministicModelCompilation() error = %v", err)
 	}
