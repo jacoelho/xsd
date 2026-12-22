@@ -214,9 +214,8 @@ func TestReaderClosingTagMustRepeatEveryByteOfTheOpenName(t *testing.T) {
 	}
 }
 
-// closedBy returns a document whose inner element name is closed by closing.
-// Both prefixes the test uses are bound, and a well-formed end follows, so
-// only the inner closing tag can be at fault.
+// closedBy binds the prefixes p and prefix789 and closes the root correctly, so
+// that only the inner closing tag can make the document fail.
 func closedBy(name, closing string) string {
 	return `<r xmlns:p="urn:a" xmlns:prefix789="urn:a"><` + name + "></" + closing + "></r>"
 }

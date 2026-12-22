@@ -294,14 +294,12 @@ func trimSpelling(b []byte, s string) ([]byte, bool) {
 	return b[n:], same
 }
 
-// stringWord returns the first eight bytes of s in little-endian order.
 func stringWord(s string) uint64 {
 	_ = s[7]
 	return uint64(s[0]) | uint64(s[1])<<8 | uint64(s[2])<<16 | uint64(s[3])<<24 |
 		uint64(s[4])<<32 | uint64(s[5])<<40 | uint64(s[6])<<48 | uint64(s[7])<<56
 }
 
-// stringHalfWord returns the first four bytes of s in little-endian order.
 func stringHalfWord(s string) uint32 {
 	_ = s[3]
 	return uint32(s[0]) | uint32(s[1])<<8 | uint32(s[2])<<16 | uint32(s[3])<<24
