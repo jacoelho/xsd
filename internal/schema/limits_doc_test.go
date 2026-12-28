@@ -20,33 +20,11 @@ func TestResourceLimitsDocStatesTheDefaultOfEveryOption(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	normalized := reflect.ValueOf(limits)
-	for option := range reflect.TypeFor[Options]().Fields() {
-		want, ok := documented[option.Name]
-		if !ok {
-			t.Errorf("%s is not documented under Compilation", option.Name)
-			continue
-		}
-		field := normalized.FieldByName(option.Name)
-		if !field.IsValid() {
-			t.Errorf("%s: no normalized limit field %s", option.Name, option.Name)
-			continue
-		}
-		var got uint64
-		if field.CanInt() {
-			got = uint64(max(field.Int(), 0))
-		} else {
-			got = field.Uint()
-		}
-		if got != want {
-			t.Errorf("%s: doc default %d, code default %d", option.Name, want, got)
-		}
+	normalized := map[string]uint64{}
+	for field, limit := range reflect.ValueOf(Options(limits)).Fields() {
+		normalized[field.Name] = limit.Convert(reflect.TypeFor[uint64]()).Uint()
 	}
-	for name := range documented {
-		if _, ok := reflect.TypeFor[Options]().FieldByName(name); !ok {
-			t.Errorf("%s is documented under Compilation but is not an option", name)
-		}
-	}
+	limitsdoc.CheckDefaults(t, documented, normalized)
 	for _, name := range []string{"MaxSchemaNames", "MaxFiniteOccurs"} {
 		if documented[name] != 0 {
 			t.Errorf("%s: doc default %d, want 0, which has a special meaning", name, documented[name])
