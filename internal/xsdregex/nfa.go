@@ -90,7 +90,7 @@ func compileNFA(root *node, plan repeatPlan, options compileLimits) (compiledNFA
 	if plan.unrolled > options.states {
 		return compiledNFA{}, &patternError{kind: errorLimit, offset: -1, what: stateLimitError}
 	}
-	c := nfaCompiler{limit: options.states, counted: plan.counted, states: make([]instruction, 0, plan.planned)}
+	c := nfaCompiler{limit: options.states, counted: plan.counters(), states: make([]instruction, 0, plan.planned)}
 	start, err := c.compileRoot(root)
 	if err != nil {
 		return compiledNFA{}, err

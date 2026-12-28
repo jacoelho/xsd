@@ -26,13 +26,11 @@ import (
 // (Holík et al., "Fast Matching of Regular Patterns with Synchronizing
 // Counting", FoSSaCS 2023, arXiv:2301.12851).
 //
-// counted holds exactly the repeats that compile to a counter, each with its
-// bounds. A machine whose unrolled form has at most compactStateLimit states
-// counts none, so the bitset runner, which holds no counts, still applies.
+// A machine whose unrolled form has at most compactStateLimit states counts
+// none, so the bitset runner, which holds no counts, still applies.
 type repeatPlan struct {
-	counted map[*node]counter
-	// marked lists the repeats marked counted, in marking order, so a counted
-	// repeat can unmark those in its body: counters do not nest.
+	// marked lists the repeats that compile to a counter, in marking order, so
+	// a counted repeat can unmark those in its body: counters do not nest.
 	marked   []*node
 	unrolled uint64
 	planned  uint64
@@ -46,7 +44,7 @@ func newRepeatPlan(root *node) repeatPlan {
 	plan.unrolled = saturatingAdd(cost.unrolled, 1)
 	plan.planned = saturatingAdd(cost.planned, 1)
 	if plan.unrolled <= compactStateLimit {
-		clear(plan.counted)
+		plan.marked = nil
 		plan.planned = plan.unrolled
 	}
 	return plan
@@ -170,21 +168,21 @@ func (p *repeatPlan) visitRepeat(current *node, entry entryPosition) planCost {
 		return cost
 	}
 	if counted := saturatingAdd(body.unrolled, 1); counted < cost.planned {
-		p.count(current, inner)
+		p.marked = append(p.marked[:inner], current)
 		cost.planned = counted
 	}
 	return cost
 }
 
-func (p *repeatPlan) count(current *node, inner int) {
-	for _, nested := range p.marked[inner:] {
-		delete(p.counted, nested)
+func (p *repeatPlan) counters() map[*node]counter {
+	if len(p.marked) == 0 {
+		return nil
 	}
-	p.marked = append(p.marked[:inner], current)
-	if p.counted == nil {
-		p.counted = make(map[*node]counter)
+	counters := make(map[*node]counter, len(p.marked))
+	for _, repeat := range p.marked {
+		counters[repeat] = repeat.bounds()
 	}
-	p.counted[current] = current.bounds()
+	return counters
 }
 
 // bounds gives a counted repeat's counter. A body that matches the empty
