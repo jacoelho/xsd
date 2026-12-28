@@ -47,8 +47,16 @@ func (d *dfa) match(input []byte, budget *matchBudget) (bool, error) {
 // maxDFAEntries is the largest table whose row offsets fit an entry.
 const maxDFAEntries = 1 << 16
 
+// An abandoned DFA attempt leaves its checked unrolled graph available
+// for a counter-free NFA. A skipped attempt builds no graph.
+type dfaAttempt struct {
+	table    *dfa
+	unrolled compiledNFA
+	steps    uint64
+}
+
 // compileDFA determinises the pattern's unrolled NFA and returns the steps it
-// spent. A nil table with a nil error means the caller compiles another
+// spent. An absent table with a nil error means the caller compiles another
 // matcher.
 //
 // An NFA of more than limits.dfaStates states, or any NFA when
@@ -59,21 +67,25 @@ const maxDFAEntries = 1 << 16
 //
 // A non-nil error is internal: the NFA compiler refuses root, unrolled
 // undercounts its states, or a closure walk reaches a counter head.
-func compileDFA(root *node, unrolled uint64, limits compileLimits) (*dfa, uint64, error) {
+func compileDFA(root *node, unrolled uint64, limits compileLimits) (dfaAttempt, error) {
 	if unrolled > limits.dfaStates || limits.dfaEntries > maxDFAEntries {
-		return nil, 0, nil
+		return dfaAttempt{}, nil
 	}
 	c := nfaCompiler{limit: limits.dfaStates, states: make([]instruction, 0, unrolled)}
 	start, err := c.compileRoot(root)
 	if err != nil {
-		return nil, 0, err
+		return dfaAttempt{}, err
 	}
 	b := dfaBuilder{states: c.states, budget: buildBudget{remaining: limits.dfaSteps}, entries: limits.dfaEntries}
 	table := b.build(start)
 	if b.defect != nil {
-		return nil, 0, b.defect
+		return dfaAttempt{}, b.defect
 	}
-	return table, limits.dfaSteps - b.budget.remaining, nil
+	attempt := dfaAttempt{table: table, steps: limits.dfaSteps - b.budget.remaining}
+	if table == nil {
+		attempt.unrolled = compiledNFA{states: c.states, start: start}
+	}
+	return attempt, nil
 }
 
 type dfaBuilder struct {

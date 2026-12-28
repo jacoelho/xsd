@@ -73,18 +73,18 @@ func compileWithLimits(source string, options compileLimits) (*Pattern, error) {
 		return &Pattern{source: source, literal: literal, mode: modeLiteral, analysisSteps: setSteps}, nil
 	}
 	plan := newRepeatPlan(root)
-	table, steps, err := compileDFA(root, plan.unrolled, options)
+	attempt, err := compileDFA(root, plan.unrolled, options)
 	if err != nil {
 		return nil, err
 	}
-	steps += setSteps
-	if table != nil {
-		return &Pattern{source: source, dfa: table, mode: modeDFA, analysisSteps: steps}, nil
+	steps := attempt.steps + setSteps
+	if attempt.table != nil {
+		return &Pattern{source: source, dfa: attempt.table, mode: modeDFA, analysisSteps: steps}, nil
 	}
 	if isRunLength {
 		return &Pattern{source: source, runLength: newRunLengthPattern(atoms), mode: modeRunLength, retainedRanges: p.retainedRanges, analysisSteps: steps}, nil
 	}
-	nfa, err := compileNFA(root, plan, options)
+	nfa, err := compileNFA(root, plan, options, attempt.unrolled)
 	if err != nil {
 		return nil, err
 	}
