@@ -680,3 +680,37 @@ func TestSubstitutionTablePlacesAHeadAmongItsMembersByName(t *testing.T) {
 		}
 	}
 }
+
+func TestSubstitutionBlockBudgetFollowsFinal(t *testing.T) {
+	rt := (&derivationFixture{complex: []complexTypeDerivation{
+		{Kind: derivationKindNone},
+		{Base: complexRef(0), Kind: derivationKindExtension, Block: DerivationRestriction},
+		{Base: complexRef(1), Kind: derivationKindRestriction},
+	}}).build()
+	elements := []elementDecl{{Type: complexRef(0)}, {Type: complexRef(2), SubstitutionGroupAffiliation: 0}}
+	for _, test := range []struct {
+		steps    int
+		final    DerivationMask
+		excluded bool
+	}{
+		{3, DerivationExtension, true}, {3, 0, false}, {4, 0, false}, {5, 0, false},
+	} {
+		elements[0].Final = test.final
+		budget := newWorkBudget(dependencyWorkBudget, test.steps)
+		edge, err := validateSubstitutionEdge(rt, elements, 1, 0, budget.spend)
+		switch {
+		case test.excluded:
+			if !errors.Is(err, errSubstitutionMemberTypeExcludedDerivation) || budget.remaining != 0 {
+				t.Errorf("final rejection: %v, %d steps left", err, budget.remaining)
+			}
+		case test.steps < 5:
+			if d, ok := errors.AsType[*xsderrors.Error](err); !ok || d.Code() != xsderrors.CodeSchemaLimit {
+				t.Errorf("steps %d: %v, want schema.limit", test.steps, err)
+			}
+		default:
+			if err != nil || edge.blocks != DerivationRestriction || budget.remaining != 0 {
+				t.Errorf("edge %+v, %v, %d steps left", edge, err, budget.remaining)
+			}
+		}
+	}
+}

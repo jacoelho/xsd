@@ -12,11 +12,18 @@ import (
 func TestNamespaceOfASchemaLiteralCountsTowardMaxSchemaNames(t *testing.T) {
 	t.Parallel()
 	for _, literal := range []struct {
-		name string
-		body func(value string) string
+		name  string
+		union bool
+		body  func(value string) string
 	}{
 		{name: "enumeration", body: func(value string) string {
 			return `<xs:simpleType name="colour"><xs:restriction base="xs:QName"><xs:enumeration value="` + value + `"/></xs:restriction></xs:simpleType>`
+		}},
+		{name: "union default", union: true, body: func(value string) string {
+			return `<xs:attribute name="colour" default="` + value + `"><xs:simpleType><xs:union memberTypes="xs:QName xs:string"/></xs:simpleType></xs:attribute>`
+		}},
+		{name: "union enumeration", union: true, body: func(value string) string {
+			return `<xs:simpleType name="colour"><xs:restriction><xs:simpleType><xs:union memberTypes="xs:QName xs:string"/></xs:simpleType><xs:enumeration value="` + value + `"/></xs:restriction></xs:simpleType>`
 		}},
 		{name: "default", body: func(value string) string {
 			return `<xs:attribute name="colour" type="xs:QName" default="` + value + `"/>`
@@ -38,6 +45,11 @@ func TestNamespaceOfASchemaLiteralCountsTowardMaxSchemaNames(t *testing.T) {
 			for compile("t:red", names) != nil {
 				if names++; names > 10_000 {
 					t.Fatal("the schema fails to compile at every MaxSchemaNames up to 10000")
+				}
+			}
+			if literal.union {
+				if err := compile("unbound:red", names); err != nil {
+					t.Fatalf("unbound QName should fall through to string: %v", err)
 				}
 			}
 			err := compile("o:red", names)

@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"strconv"
 	"strings"
+	"testing"
 )
 
 // docPath is the location of the resource limits document in the module.
@@ -81,4 +82,22 @@ func parseDefault(cell string) (uint64, error) {
 		return 0, fmt.Errorf("default %q: %w", cell, err)
 	}
 	return n << shift, nil
+}
+
+// CheckDefaults compares the options a package normalized with one table.
+// Every option must have exactly one row, and every row must name an option.
+func CheckDefaults(tb testing.TB, documented, normalized map[string]uint64) {
+	tb.Helper()
+	for name, got := range normalized {
+		if want, ok := documented[name]; !ok {
+			tb.Errorf("%s is not documented", name)
+		} else if got != want {
+			tb.Errorf("%s: doc default %d, code default %d", name, want, got)
+		}
+	}
+	for name := range documented {
+		if _, ok := normalized[name]; !ok {
+			tb.Errorf("%s is documented but is not an option", name)
+		}
+	}
 }

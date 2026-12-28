@@ -264,14 +264,12 @@ var lawNamespaces = map[string]string{"p": "urn:one", "q": "urn:one", "r": "urn:
 
 func lawResolver() value.Resolver {
 	return value.Resolver{
-		QName: func(lexical string) (value.ExpandedName, bool) {
-			for i := range len(lexical) {
-				if lexical[i] == ':' {
-					namespace, ok := lawNamespaces[lexical[:i]]
-					return value.ExpandedName{Namespace: namespace, Local: lexical[i+1:], NamespaceID: value.NamespaceIDForTest(namespace)}, ok
-				}
+		Namespace: func(prefix string) (value.Namespace, error) {
+			namespace, ok := lawNamespaces[prefix]
+			if !ok && prefix != "" {
+				return value.Namespace{}, value.ErrUnresolvedQName
 			}
-			return value.ExpandedName{Local: lexical}, true
+			return value.Namespace{URI: namespace, ID: value.NamespaceIDForTest(namespace)}, nil
 		},
 		Notation: func(value.ExpandedName) bool { return true },
 	}

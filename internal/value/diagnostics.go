@@ -39,7 +39,7 @@ func describeTypeValueFailure[T byteText](program *Program, id TypeID, t *typeDe
 	if t.variety == varietyDiscarded {
 		return ErrMetadata
 	}
-	if errors.Is(cause, ErrLimit) || errors.Is(cause, ErrMetadata) || xsderrors.IsUnsupported(cause) {
+	if terminalEvaluationError(cause) || xsderrors.IsUnsupported(cause) {
 		return cause
 	}
 	var message string
@@ -108,7 +108,7 @@ func unionDiagnostic[T byteText](program *Program, t *typeDef, lexical T) string
 	message.WriteString("value ")
 	message.WriteString(diagnostictext.Quote(lexical))
 	message.WriteString(" does not match any union member; expected one of ")
-	diagnostictext.WriteList(&message, len(t.union), func(index int) string {
+	diagnostictext.WriteList(&message, len(t.union), false, func(index int) string {
 		return diagnosticTypeDescription(program, t.union[index], 0)
 	})
 	return message.String()
@@ -348,7 +348,7 @@ func diagnosticEnumeration(group *enumerationGroup) string {
 }
 
 func writeEnumerationLiterals(text *strings.Builder, group *enumerationGroup) {
-	diagnostictext.WriteList(text, len(group.literals), func(index int) string {
+	diagnostictext.WriteList(text, len(group.literals), false, func(index int) string {
 		return group.namespaces.quoteLiteral(group.literals[index].canonical)
 	})
 }

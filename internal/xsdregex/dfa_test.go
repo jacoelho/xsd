@@ -512,3 +512,32 @@ func FuzzDFAMatchesFallback(f *testing.F) {
 		}
 	})
 }
+
+func TestAbandonedTablePreservesFallbackContract(t *testing.T) {
+	t.Parallel()
+	for _, source := range []string{`(a|b)*a(a|b){12}`, `(a|b)*a(a|b){70}`, `(a|aa){1,100}`, `[a-c]{10}`} {
+		limits := fixedCompileLimits
+		limits.dfaSteps = 1
+		p, err := compileWithLimits(source, limits)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fallback := mustCompileWithoutDFA(t, source)
+		if p.mode != fallback.mode || p.RetainedBytes() != fallback.RetainedBytes() {
+			t.Errorf("%q: different matcher or retained bytes", source)
+		}
+		for _, input := range []string{"", "a", "c", "abc", strings.Repeat("a", 13), strings.Repeat("a", 71)} {
+			got, work, err := p.Match([]byte(input), unlimitedWork, new(Scratch))
+			want, cost, other := fallback.Match([]byte(input), unlimitedWork, new(Scratch))
+			if err != nil || other != nil || got != want || work != cost {
+				t.Errorf("%q on %q: (%t, %d, %v), want (%t, %d, %v)", source, input, got, work, err, want, cost, other)
+			}
+		}
+	}
+	limits := fixedCompileLimits
+	limits.dfaSteps = 1
+	limits.states = 2
+	if _, err := compileWithLimits(`(a|b)*a`, limits); !IsLimit(err) {
+		t.Fatalf("fallback above state limit: %v", err)
+	}
+}

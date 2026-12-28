@@ -62,12 +62,12 @@ func TestUnprojectedQualifiedValueAdmission(t *testing.T) {
 					}{{"p:item", 7}, {" p:item ", 9}} {
 						qnames, notations := 0, 0
 						resolver := Resolver{
-							QName: func(text string) (ExpandedName, bool) {
+							Namespace: func(prefix string) (Namespace, error) {
 								qnames++
-								if text != "p:item" {
-									t.Errorf("QName callback input = %q, want p:item", text)
+								if prefix != "p" {
+									t.Errorf("namespace lookup = %q, want p", prefix)
 								}
-								return ExpandedName{Namespace: "urn:test", Local: "item", NamespaceID: NamespaceIDForTest("urn:test")}, true
+								return Namespace{URI: "urn:test", ID: NamespaceIDForTest("urn:test")}, nil
 							},
 							Notation: func(name ExpandedName) bool {
 								namespace, local := name.Namespace, name.Local
@@ -146,9 +146,9 @@ func TestBuilderUnprojectedQualifiedValueBudget(t *testing.T) {
 	for _, work := range []uint64{6, 7} {
 		builder := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62, MaxConstructionWork: work})
 		calls := 0
-		resolver := Resolver{QName: func(string) (ExpandedName, bool) {
+		resolver := Resolver{Namespace: func(string) (Namespace, error) {
 			calls++
-			return ExpandedName{Namespace: "urn:test", Local: "item", NamespaceID: NamespaceIDForTest("urn:test")}, true
+			return Namespace{URI: "urn:test", ID: NamespaceIDForTest("urn:test")}, nil
 		}}
 		for range 2 {
 			got, err := builder.Validate(BuiltinQName, "p:item", resolver, 0)
@@ -180,11 +180,9 @@ func TestUnprojectedQNameFailureKeepsOriginalSpelling(t *testing.T) {
 	}
 	for _, api := range qualifiedValueAPIs(p) {
 		t.Run(api.name, func(t *testing.T) {
-			resolver := Resolver{QName: func(text string) (ExpandedName, bool) {
-				if text != "bad::name" {
-					t.Errorf("resolver input = %q, want bad::name", text)
-				}
-				return ExpandedName{}, false
+			resolver := Resolver{Namespace: func(prefix string) (Namespace, error) {
+				t.Errorf("malformed QName reached namespace lookup for %q", prefix)
+				return Namespace{}, ErrUnresolvedQName
 			}}
 			_, err := api.validate(BuiltinQName, " bad::name ", resolver, 0, 24)
 			const want = `value " bad::name " is not valid for xs:QName: invalid QName syntax; expected a local name or prefix:local name`

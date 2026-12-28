@@ -1,7 +1,5 @@
 package value
 
-import "github.com/jacoelho/xsd/internal/lex"
-
 // parsedValue is transient validation state. It is deliberately separate from
 // Value: primitive payloads are needed while parsing and checking facets, but
 // retaining the complete tagged payload in every published result made scalar
@@ -172,7 +170,7 @@ func parseTemporalAtomic(out *parsedValue, kind primitiveKind, normalized string
 }
 
 // parseNameAtomic resolves one expanded name before the NOTATION declaration
-// check. The resolver result is revalidated here. Without namespace context
+// check. Without namespace context
 // only an unprefixed NCName resolves, and a nil Notation callback declares no
 // notation, so absent context cannot bypass the declaration check.
 func parseNameAtomic(out *atomName, namespaceID *uint32, kind primitiveKind, normalized string, resolver Resolver) error {
@@ -180,12 +178,9 @@ func parseNameAtomic(out *atomName, namespaceID *uint32, kind primitiveKind, nor
 	if !notation && kind != primitiveQName {
 		return ErrMetadata
 	}
-	name, err := resolveAtomicName(normalized, resolver)
+	name, err := resolver.Namespace.ResolveQName(normalized)
 	if err != nil {
 		return err
-	}
-	if name.Namespace != "" && name.NamespaceID == 0 {
-		return ErrMetadata
 	}
 	if notation && (resolver.Notation == nil || !resolver.Notation(name)) {
 		return errUndeclaredNotation
@@ -193,29 +188,6 @@ func parseNameAtomic(out *atomName, namespaceID *uint32, kind primitiveKind, nor
 	*out = atomName{Namespace: name.Namespace, Local: name.Local}
 	*namespaceID = name.NamespaceID
 	return nil
-}
-
-func resolveAtomicName(normalized string, resolver Resolver) (ExpandedName, error) {
-	if resolver.QName == nil {
-		if !lex.IsNCName(normalized) {
-			return ExpandedName{}, qnameFailure(normalized)
-		}
-		return ExpandedName{Local: normalized}, nil
-	}
-	resolved, ok := resolver.QName(normalized)
-	if !ok || !lex.IsNCName(resolved.Local) {
-		return ExpandedName{}, qnameFailure(normalized)
-	}
-	return resolved, nil
-}
-
-// qnameFailure separates a lexical QName syntax error from a well-formed name
-// whose prefix has no binding. It runs only after admission has failed.
-func qnameFailure(normalized string) error {
-	if _, ok := lex.SplitQName(normalized); !ok {
-		return errInvalidQName
-	}
-	return errUnresolvedQName
 }
 
 func atomicCanonical(builtin builtinKind, atom *atomicValue, source string) string {

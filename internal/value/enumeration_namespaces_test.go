@@ -10,13 +10,12 @@ import (
 
 // prefixResolver resolves a QName whose prefix is a key of namespaces.
 func prefixResolver(namespaces map[string]string) Resolver {
-	return Resolver{QName: func(lexical string) (ExpandedName, bool) {
-		prefix, local, prefixed := strings.Cut(lexical, ":")
-		if !prefixed {
-			prefix, local = "", lexical
-		}
+	return Resolver{Namespace: func(prefix string) (Namespace, error) {
 		namespace, bound := namespaces[prefix]
-		return ExpandedName{Namespace: namespace, Local: local, NamespaceID: NamespaceIDForTest(namespace)}, bound
+		if !bound {
+			return Namespace{}, ErrUnresolvedQName
+		}
+		return Namespace{URI: namespace, ID: NamespaceIDForTest(namespace)}, nil
 	}}
 }
 

@@ -82,15 +82,20 @@ func multiplyBounded(a, b uint64) uint64 {
 }
 
 // schemaValueError is the single translation of value-owned evaluation
-// failures into compile diagnostics. Precedence follows the validate-side
-// model: metadata, then limits (aggregate pattern work, per-literal pattern
+// failures into compile diagnostics. A namespace lookup failure is returned as
+// the compiler raised it. Precedence then follows the validate-side model:
+// metadata, then limits (aggregate pattern work, per-literal pattern
 // work, storage, dependency depth, any other limit), then compileRuleError.
 // Unclassified failures keep their reason under code, so no raw error escapes
 // compilation.
 func schemaValueError(limits compileLimits, code xsderrors.Code, subject string, err error) error {
-	switch {
-	case err == nil:
+	if err == nil {
 		return nil
+	}
+	if failure, ok := errors.AsType[*value.NamespaceError](err); ok {
+		return failure.Unwrap()
+	}
+	switch {
 	case isBuildDefect(err):
 		return xsderrors.InternalInvariant(subject, err)
 	case errors.Is(err, value.ErrPatternTotalLimit):
@@ -122,14 +127,13 @@ func (c *compiler) completeValueType(id SimpleTypeID, spec value.TypeSpec) error
 // evaluating: a QName resolves in the namespace scope the node of the literal
 // retained, and a notation is one the schema declares. It identifies every
 // namespace it returns by the symbol of the name
-// (value.ExpandedName.NamespaceID), which is the ID a validation's resolver
+// (value.Namespace.ID), which is the ID a validation's resolver
 // returns for it, so value finds the namespace of a literal without reading
 // its name. The name is interned when a literal first names its declaration,
 // once for each declaration, and counts toward MaxSchemaNames.
 //
-// A compiler holds one and evaluates one literal at a time: of names the
-// node of the literal, and failure reports what kept its names from being
-// identified.
+// A compiler holds one and evaluates one literal at a time: of selects
+// the node whose bindings apply.
 type literalNames struct {
 	build *schemaBuild
 	// symbols holds, for each document, the symbol of each namespace
@@ -138,40 +142,32 @@ type literalNames struct {
 	// names the declaration.
 	symbols map[*schemaDocument][]uint32
 	node    *schemaNode
-	err     error
 }
 
 // of returns the resolver of the literals n carries, which is valid until
 // the next call.
 func (l *literalNames) of(n *schemaNode) value.Resolver {
-	l.node, l.err = n, nil
-	return value.Resolver{QName: l.resolve, Notation: l.notation}
+	l.node = n
+	return value.Resolver{Namespace: l.resolve, Notation: l.notation}
 }
 
-// failure returns the refusal of the name table to intern a namespace of the
-// literal, which a value.QNameResolver cannot return. The literal then failed
-// to resolve the name, so the failure comes before whatever value made of
-// the literal.
-func (l *literalNames) failure() error { return l.err }
-
-func (l *literalNames) resolve(lexical string) (value.ExpandedName, bool) {
-	namespace, local, ok := l.node.resolveQName(lexical)
+func (l *literalNames) resolve(prefix string) (value.Namespace, error) {
+	namespace, ok := l.node.lookupValuePrefix(prefix)
 	if !ok {
-		return value.ExpandedName{}, false
+		return value.Namespace{}, value.ErrUnresolvedQName
 	}
 	if namespace.declaration == 0 {
-		return value.ExpandedName{Local: local}, true
+		return value.Namespace{}, nil
 	}
 	symbol := &l.declaredNamespaces(l.node.doc)[namespace.declaration-1]
 	if *symbol == 0 {
 		id, err := l.build.nameInterner().InternNamespace(namespace.uri)
 		if err != nil {
-			l.err = err
-			return value.ExpandedName{}, false
+			return value.Namespace{}, err
 		}
 		*symbol = namespaceSymbol(id)
 	}
-	return value.ExpandedName{Namespace: namespace.uri, Local: local, NamespaceID: *symbol}, true
+	return value.Namespace{URI: namespace.uri, ID: *symbol}, nil
 }
 
 func (l *literalNames) declaredNamespaces(doc *schemaDocument) []uint32 {
@@ -186,7 +182,7 @@ func (l *literalNames) declaredNamespaces(doc *schemaDocument) []uint32 {
 	return declared
 }
 
-// notation reports whether name, which resolve returned, is a notation the
+// notation reports whether name is a notation the
 // schema declares.
 func (l *literalNames) notation(name value.ExpandedName) bool {
 	local, ok := l.build.Names.LookupLocal(name.Local)

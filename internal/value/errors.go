@@ -71,7 +71,6 @@ const (
 	errInvalidTimezone     lexicalError = "invalid timezone"
 	errInvalidTime         lexicalError = "invalid time"
 	errInvalidQName        lexicalError = "invalid QName syntax; expected a local name or prefix:local name"
-	errUnresolvedQName     lexicalError = "unresolved QName"
 	errUndeclaredNotation  lexicalError = "undeclared notation"
 )
 

@@ -56,7 +56,7 @@ var auditRuleDeciders = map[string]bool{
 	"newElementDeclarationConsistencyChecker": true,
 	"validateContentRestriction":              true,
 	"newContentModelUPACheck":                 true,
-	"deriveTypeMask":                          true,
+	"deriveType":                              true,
 	"validateAttributeUseRestriction":         true,
 	"unionWildcard":                           true,
 	"intersectWildcard":                       true,

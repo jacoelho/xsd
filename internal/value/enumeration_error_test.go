@@ -47,8 +47,8 @@ func TestEnumerationDiagnostic(t *testing.T) {
 		{name: "token declaration order 1024", token: true, literals: descending(1024), input: "bad", want: `value "bad" is not one of ["v1023", "v1023", "v1022", "v1021", "v1020", "v1019", "v1018", "v1017", ...]`},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			resolver := value.Resolver{QName: func(lexical string) (value.ExpandedName, bool) {
-				return value.ExpandedName{Namespace: "urn:test", Local: strings.TrimPrefix(lexical, "p:"), NamespaceID: value.NamespaceIDForTest("urn:test")}, true
+			resolver := value.Resolver{Namespace: func(string) (value.Namespace, error) {
+				return value.Namespace{URI: "urn:test", ID: value.NamespaceIDForTest("urn:test")}, nil
 			}}
 			spec := atomicFacetType(test.primitive, value.FacetText{})
 			switch {

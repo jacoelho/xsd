@@ -27,9 +27,8 @@ func (l unionMemberLists) of(typ SimpleTypeID) []uint32 {
 }
 
 // newUnionMemberLists returns nil when no type of the graph has a member a
-// derivation can pass through, and otherwise one allocation that holds the
-// list of each distinct member set once and room to order the longest. It
-// works in storage the forest no longer needs: sameAs, a word for each type,
+// derivation can pass through, and otherwise one allocation with room for the
+// unpruned list of each distinct member set. It works in storage the forest no longer needs: sameAs, a word for each type,
 // and forest.order, which holds the pre-order again when it returns a list.
 func newUnionMemberLists(forest derivationForest, sameAs []int, simpleType simpleDerivationOf) (unionMemberLists, error) {
 	count := len(forest.in)
@@ -41,10 +40,10 @@ func newUnionMemberLists(forest derivationForest, sameAs []int, simpleType simpl
 	if err != nil {
 		return nil, err
 	}
-	if int64(count)*2+int64(distinct)+int64(owned.longest) > math.MaxUint32 {
+	if int64(count)*2+int64(distinct) > math.MaxUint32 {
 		return nil, errSimpleDerivationTypeInvalid
 	}
-	lists := make(unionMemberLists, 2*count, 2*count+distinct+owned.longest)
+	lists := make(unionMemberLists, 2*count, 2*count+distinct)
 	if lists, err = placeUnionMembers(lists, owned.ids, sameAs, forest, simpleType); err != nil {
 		return nil, err
 	}

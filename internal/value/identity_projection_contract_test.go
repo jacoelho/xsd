@@ -120,7 +120,7 @@ func TestListIdentityRejectsItemsAListDoesNotFrameAsAtoms(t *testing.T) {
 		t.Fatal(err)
 	}
 	qname, _ := value.BuiltinTypeByName("QName")
-	resolve := value.Resolver{QName: func(string) (value.ExpandedName, bool) { return value.ExpandedName{Local: "local"}, true }}
+	resolve := value.Resolver{Namespace: func(string) (value.Namespace, error) { return value.Namespace{}, nil }}
 	validate := func(id value.TypeID, lexical string, resolver value.Resolver, needs value.Needs) value.Value {
 		t.Helper()
 		v, err := program.Validate(id, lexical, resolver, needs, limits, new(value.Scratch))

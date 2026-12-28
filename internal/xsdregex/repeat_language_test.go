@@ -129,10 +129,10 @@ func TestMachineLargerThanItsPlanAdmitsIsAnInternalError(t *testing.T) {
 	root := mustParse(t, `a{40}`)
 	understated := repeatPlan{unrolled: 1}
 	limits := compileLimits{states: 8, dfaStates: 8, dfaEntries: maxDFAEntries, dfaSteps: fixedCompileLimits.dfaSteps}
-	if table, _, err := compileDFA(root, understated.unrolled, limits); table != nil || !IsInternal(err) {
-		t.Errorf("compileDFA of 41 states admitted as %d = %v, %v; want an internal error", understated.unrolled, table, err)
+	if attempt, err := compileDFA(root, understated.unrolled, limits); attempt.table != nil || !IsInternal(err) {
+		t.Errorf("compileDFA of 41 states admitted as %d = %v, %v; want an internal error", understated.unrolled, attempt.table, err)
 	}
-	if _, err := compileNFA(root, understated, limits); !IsInternal(err) {
+	if _, err := compileNFA(root, understated, limits, compiledNFA{}); !IsInternal(err) {
 		t.Errorf("compileNFA of 41 states admitted as %d error = %v, want internal", understated.unrolled, err)
 	}
 }

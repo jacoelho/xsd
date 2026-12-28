@@ -97,8 +97,8 @@ func TestBuilderFailedCompleteExposesNoMetadataAndMayBeRetried(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resolved := value.Resolver{QName: func(string) (value.ExpandedName, bool) {
-		return value.ExpandedName{Namespace: "urn:test", Local: "item", NamespaceID: value.NamespaceIDForTest("urn:test")}, true
+	resolved := value.Resolver{Namespace: func(string) (value.Namespace, error) {
+		return value.Namespace{URI: "urn:test", ID: value.NamespaceIDForTest("urn:test")}, nil
 	}}
 	item, err := builder.AdmitEnumeration(value.BuiltinQName, "p:item", resolved)
 	if err != nil {

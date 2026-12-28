@@ -84,13 +84,17 @@ type counterRegion struct {
 // its frame stays live during bitset allocation and enlarges that allocation
 // call chain; reopen only with evidence of non-increasing stack retention,
 // which removing intermediate records and preserving field layout do not give.
-func compileNFA(root *node, plan repeatPlan, options compileLimits) (compiledNFA, error) {
+func compileNFA(root *node, plan repeatPlan, options compileLimits, unrolled compiledNFA) (compiledNFA, error) {
 	// Admission charges the unrolled size so counted repeats admit exactly the
 	// patterns their unrolled form does.
 	if plan.unrolled > options.states {
 		return compiledNFA{}, &patternError{kind: errorLimit, offset: -1, what: stateLimitError}
 	}
-	c := nfaCompiler{limit: options.states, counted: plan.counted, states: make([]instruction, 0, plan.planned)}
+	// Only a plan without counters emits the graph the DFA attempt built.
+	if unrolled.states != nil && len(plan.marked) == 0 {
+		return unrolled, nil
+	}
+	c := nfaCompiler{limit: options.states, counted: plan.counters(), states: make([]instruction, 0, plan.planned)}
 	start, err := c.compileRoot(root)
 	if err != nil {
 		return compiledNFA{}, err

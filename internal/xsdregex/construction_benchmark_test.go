@@ -147,3 +147,28 @@ func BenchmarkUnionManyRepeatedRanges(b *testing.B) {
 		}
 	}
 }
+
+func BenchmarkCompileFallbackPatterns(b *testing.B) {
+	for _, tc := range []struct{ name, source string }{
+		{"bitset", `(a|b)*a(a|b){12}`},
+		{"general", `(a|b)*a(a|b){400}`},
+		{"counted", `(a|aa){1,19000}`},
+		{"nested", `((a|aa){1,20}){1,500}`},
+		{"many", strings.Repeat(`(a|aa){1,100}`, 100)},
+		{"table", `(a|ab){1,60}x`},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			b.ReportAllocs()
+			var p *Pattern
+			var err error
+			for b.Loop() {
+				p, err = Compile(tc.source)
+				if err != nil {
+					b.Fatal(err)
+				}
+			}
+			b.ReportMetric(float64(p.AnalysisSteps()), "steps/op")
+			b.ReportMetric(float64(p.RetainedBytes()), "retained-B/op")
+		})
+	}
+}

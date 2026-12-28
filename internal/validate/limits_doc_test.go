@@ -18,27 +18,9 @@ func TestResourceLimitsDocStatesTheDefaultOfEveryOption(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	normalized := reflect.ValueOf(limits)
-	for option := range reflect.TypeFor[Options]().Fields() {
-		want, ok := documented[option.Name]
-		if !ok {
-			t.Errorf("%s is not documented under Validation", option.Name)
-			continue
-		}
-		field := normalized.FieldByIndex(option.Index)
-		var got uint64
-		if field.CanInt() {
-			got = uint64(max(field.Int(), 0))
-		} else {
-			got = field.Uint()
-		}
-		if got != want {
-			t.Errorf("%s: doc default %d, code default %d", option.Name, want, got)
-		}
+	normalized := map[string]uint64{}
+	for field, limit := range reflect.ValueOf(Options(limits)).Fields() {
+		normalized[field.Name] = limit.Convert(reflect.TypeFor[uint64]()).Uint()
 	}
-	for name := range documented {
-		if _, ok := reflect.TypeFor[Options]().FieldByName(name); !ok {
-			t.Errorf("%s is documented under Validation but is not an option", name)
-		}
-	}
+	limitsdoc.CheckDefaults(t, documented, normalized)
 }
