@@ -454,11 +454,11 @@ func (v contentRestrictionValidator) validateRestrictedElementType(
 	base, derived particleRestrictionElement,
 ) error {
 	const excluded = DerivationExtension | derivationList | derivationUnion
-	mask, ok, err := deriveTypeMask(v.rt, derived.Type, base.Type, v.spend)
+	derivation, ok, err := deriveType(v.rt, derived.Type, base.Type, v.spend)
 	if err != nil {
 		return err
 	}
-	if !ok || mask&excluded != 0 {
+	if !ok || derivation.full&excluded != 0 {
 		return contentRestrictionMismatch("element restriction type is not derived from base")
 	}
 	return nil

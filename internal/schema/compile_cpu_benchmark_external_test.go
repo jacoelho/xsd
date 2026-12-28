@@ -1417,3 +1417,22 @@ func BenchmarkSchemaKindCompile(b *testing.B) {
 		})
 	}
 }
+
+func BenchmarkCompileDeepSubstitutionEdges(b *testing.B) {
+	var text strings.Builder
+	text.WriteString(`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:complexType name="t0"/><xs:element name="head" type="t0"/>`)
+	for i := 1; i <= 100; i++ {
+		fmt.Fprintf(&text, `<xs:complexType name="t%d"><xs:complexContent><xs:extension base="t%d"/></xs:complexContent></xs:complexType>`, i, i-1)
+	}
+	for i := range 2000 {
+		fmt.Fprintf(&text, `<xs:element name="m%d" type="t100" substitutionGroup="head"/>`, i)
+	}
+	text.WriteString(`</xs:schema>`)
+	roots := []source.Source{source.Bytes("deep.xsd", []byte(text.String()))}
+	b.ReportAllocs()
+	for b.Loop() {
+		if _, err := schema.Compile(schema.Options{}, roots); err != nil {
+			b.Fatal(err)
+		}
+	}
+}

@@ -304,9 +304,10 @@ func TestTypeDerivationAgreesWithReferenceWalkOnGeneratedGraphs(t *testing.T) {
 			for _, refBase := range g.types {
 				derived, base := realType(refDerived), realType(refBase)
 				wantMask, wantOK := g.derivation(refDerived, refBase)
-				walkMask, walkOK, err := deriveTypeMask(rt, derived, base, unboundedTypeDerivationWork)
+				walk, walkOK, err := deriveType(rt, derived, base, unboundedTypeDerivationWork)
+				walkMask := walk.full
 				if err != nil || walkMask != wantMask || walkOK != wantOK {
-					t.Fatalf("seed %#x, graph %v: deriveTypeMask(%v, %v) = %02b, %v, %v; want %02b, %v", seed, g, derived, base, walkMask, walkOK, err, wantMask, wantOK)
+					t.Fatalf("seed %#x, graph %v: deriveType(%v, %v) = %02b, %v, %v; want %02b, %v", seed, g, derived, base, walkMask, walkOK, err, wantMask, wantOK)
 				}
 				indexMask, indexOK := read.derivation(derived, base)
 				if indexMask != wantMask || indexOK != wantOK {
@@ -315,9 +316,8 @@ func TestTypeDerivationAgreesWithReferenceWalkOnGeneratedGraphs(t *testing.T) {
 				if !wantOK {
 					continue
 				}
-				blocks, err := substitutionTypeBlocks(rt, derived, base, unboundedTypeDerivationWork)
-				if want := g.substitutionBlocks(refDerived, refBase); err != nil || blocks != want {
-					t.Fatalf("seed %#x, graph %v: substitutionTypeBlocks(%v, %v) = %02b, %v; want %02b", seed, g, derived, base, blocks, err, want)
+				if want := g.substitutionBlocks(refDerived, refBase); walk.blocks != want {
+					t.Fatalf("seed %#x, graph %v: blocks(%v, %v) = %02b, want %02b", seed, g, derived, base, walk.blocks, want)
 				}
 			}
 		}

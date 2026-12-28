@@ -187,7 +187,7 @@ func validateSimpleContentRestrictionTextType(
 	if base == NoSimpleType {
 		return nil
 	}
-	_, ok, err := deriveTypeMask(rt, simpleRef(derived), simpleRef(base), work)
+	_, ok, err := deriveType(rt, simpleRef(derived), simpleRef(base), work)
 	if err != nil {
 		return err
 	}
@@ -258,7 +258,7 @@ func validateAttributeUseRestriction(
 	if typeDerived {
 		err = rt.typeWork.spend(1)
 	} else {
-		_, typeDerived, err = deriveTypeMask(rt, simpleRef(derived.Type), simpleRef(base.Type), rt.typeWork.spend)
+		_, typeDerived, err = deriveType(rt, simpleRef(derived.Type), simpleRef(base.Type), rt.typeWork.spend)
 	}
 	if err != nil {
 		return err

@@ -22,20 +22,16 @@ type derivationFixture struct {
 func unboundedTypeDerivationWork(_ int) error { return nil }
 
 func typeDerivationMaskForTest(rt *schemaBuild, derived, base TypeID) (DerivationMask, bool) {
-	mask, ok, err := deriveTypeMask(rt, derived, base, unboundedTypeDerivationWork)
+	mask, ok, err := deriveType(rt, derived, base, unboundedTypeDerivationWork)
 	if err != nil {
 		return 0, false
 	}
-	return mask, ok
+	return mask.full, ok
 }
 
 func substitutionDerivationAllowedForTest(rt *schemaBuild, derived, base TypeID, block DerivationMask) bool {
-	mask, ok := typeDerivationMaskForTest(rt, derived, base)
-	if !ok || mask&block != 0 {
-		return false
-	}
-	typeBlocks, err := substitutionTypeBlocks(rt, derived, base, unboundedTypeDerivationWork)
-	return err == nil && mask&typeBlocks == 0
+	d, ok, err := deriveType(rt, derived, base, unboundedTypeDerivationWork)
+	return err == nil && ok && d.blocking&(block|d.blocks) == 0
 }
 
 func simpleDerivationTable(types []simpleTypeDerivation) simpleDerivationOf {
@@ -379,8 +375,8 @@ func TestDerivationTraversalWorkFailureCanBeRetried(t *testing.T) {
 			}
 			build := &schemaBuild{SimpleTypes: slices.Clone(simple), ComplexTypes: slices.Clone(complexTypes), AnyType: 0}
 			budget := newWorkBudget(dependencyWorkBudget, 1)
-			mask, found, err := deriveTypeMask(build, tc.derived, tc.base, budget.spend)
-			if mask != 0 || found {
+			mask, found, err := deriveType(build, tc.derived, tc.base, budget.spend)
+			if mask != (typeDerivation{}) || found {
 				t.Fatalf("failed traversal published result: mask=%v found=%v", mask, found)
 			}
 			diagnostic, ok := errors.AsType[*xsderrors.Error](err)
@@ -391,8 +387,8 @@ func TestDerivationTraversalWorkFailureCanBeRetried(t *testing.T) {
 				t.Fatal("failed traversal changed canonical type records")
 			}
 			budget = newWorkBudget(dependencyWorkBudget, 16)
-			mask, found, err = deriveTypeMask(build, tc.derived, tc.base, budget.spend)
-			if err != nil || !found || mask != tc.want {
+			mask, found, err = deriveType(build, tc.derived, tc.base, budget.spend)
+			if err != nil || !found || mask.full != tc.want {
 				t.Fatalf("retry: mask=%v found=%v err=%v, want mask=%v", mask, found, err, tc.want)
 			}
 			if !reflect.DeepEqual(build.SimpleTypes, simple) || !slices.Equal(build.ComplexTypes, complexTypes) {
@@ -554,15 +550,15 @@ func TestSimpleDerivationWalksReportATypeWithoutAValueDefinitionAsAnInternalInva
 
 	walks := map[string]func(rt *schemaBuild, uncompleted SimpleTypeID) error{
 		"derived without a value definition": func(rt *schemaBuild, uncompleted SimpleTypeID) error {
-			_, _, err := deriveTypeMask(rt, simpleRef(uncompleted), simpleRef(fixtureRoot), unboundedTypeDerivationWork)
+			_, _, err := deriveType(rt, simpleRef(uncompleted), simpleRef(fixtureRoot), unboundedTypeDerivationWork)
 			return err
 		},
 		"base without a value definition": func(rt *schemaBuild, uncompleted SimpleTypeID) error {
-			_, _, err := deriveTypeMask(rt, simpleRef(fixtureRestriction), simpleRef(uncompleted), unboundedTypeDerivationWork)
+			_, _, err := deriveType(rt, simpleRef(fixtureRestriction), simpleRef(uncompleted), unboundedTypeDerivationWork)
 			return err
 		},
 		"union membership of a base without a value definition": func(rt *schemaBuild, uncompleted SimpleTypeID) error {
-			_, _, err := deriveSubstitution(rt, simpleRef(fixtureRoot), simpleRef(uncompleted), unboundedTypeDerivationWork)
+			_, _, err := deriveType(rt, simpleRef(fixtureRoot), simpleRef(uncompleted), unboundedTypeDerivationWork)
 			return err
 		},
 		"union flattening of a member without a value definition": func(rt *schemaBuild, uncompleted SimpleTypeID) error {

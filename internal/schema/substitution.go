@@ -469,7 +469,7 @@ func validateSubstitutionEdge(
 	if !ok {
 		return substitutionEdge{}, newBuildDefect("substitution member index exceeds element ID range")
 	}
-	derivation, ok, err := deriveSubstitution(rt, elements[member].Type, elements[head].Type, work)
+	derivation, ok, err := deriveType(rt, elements[member].Type, elements[head].Type, work)
 	if err != nil {
 		return substitutionEdge{}, err
 	}
@@ -487,11 +487,10 @@ func validateSubstitutionEdge(
 			Head:   head,
 		}
 	}
-	blocks, err := substitutionTypeBlocks(rt, elements[member].Type, elements[head].Type, work)
-	if err != nil {
+	if err := work(derivation.depth); err != nil {
 		return substitutionEdge{}, err
 	}
-	return substitutionEdge{methods: derivation.blocking, blocks: blocks}, nil
+	return substitutionEdge{methods: derivation.blocking, blocks: derivation.blocks}, nil
 }
 
 func compareSubstitutionEntry(a, b substitutionEntry) int {

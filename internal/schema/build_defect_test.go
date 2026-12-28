@@ -272,16 +272,12 @@ func buildDefectGlobalElement(t *testing.T, rt *schemaBuild, local string) Eleme
 func TestDerivationWalksReportMissingTypesAndCyclesAsInternalInvariants(t *testing.T) {
 	t.Parallel()
 	complexWalks := map[string]func(rt *schemaBuild, derived complexTypeID) error{
-		"substitution blocks": func(rt *schemaBuild, derived complexTypeID) error {
-			_, err := substitutionTypeBlocks(rt, complexRef(derived), complexRef(rt.AnyType), unboundedTypeDerivationWork)
-			return err
-		},
 		"derivation to anyType": func(rt *schemaBuild, derived complexTypeID) error {
-			_, _, err := deriveTypeMask(rt, complexRef(derived), complexRef(rt.AnyType), unboundedTypeDerivationWork)
+			_, _, err := deriveType(rt, complexRef(derived), complexRef(rt.AnyType), unboundedTypeDerivationWork)
 			return err
 		},
 		"derivation to a simple base": func(rt *schemaBuild, derived complexTypeID) error {
-			_, _, err := deriveTypeMask(rt, complexRef(derived), simpleRef(value.AnySimpleTypeID), unboundedTypeDerivationWork)
+			_, _, err := deriveType(rt, complexRef(derived), simpleRef(value.AnySimpleTypeID), unboundedTypeDerivationWork)
 			return err
 		},
 	}
@@ -316,23 +312,12 @@ func TestDerivationWalksReportMissingTypesAndCyclesAsInternalInvariants(t *testi
 			expectDiagnostic(t, walk(&c.rt, complexTypeID(outsideTable)), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
 		})
 	}
-	baseWalks := map[string]func(rt *schemaBuild, derived, base complexTypeID) error{
-		"substitution blocks": func(rt *schemaBuild, derived, base complexTypeID) error {
-			_, err := substitutionTypeBlocks(rt, complexRef(derived), complexRef(base), unboundedTypeDerivationWork)
-			return err
-		},
-		"derivation to a complex base": func(rt *schemaBuild, derived, base complexTypeID) error {
-			_, _, err := deriveTypeMask(rt, complexRef(derived), complexRef(base), unboundedTypeDerivationWork)
-			return err
-		},
-	}
-	for walkName, walk := range baseWalks {
-		t.Run(walkName+"/walk base outside the type table", func(t *testing.T) {
-			t.Parallel()
-			c, _ := newEmptyComplexTypePublicationCompiler(t, buildDefectSchema)
-			expectDiagnostic(t, walk(&c.rt, buildDefectComplexType(t, &c.rt, "Derived"), complexTypeID(outsideTable)), xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
-		})
-	}
+	t.Run("complex base outside the type table", func(t *testing.T) {
+		t.Parallel()
+		c, _ := newEmptyComplexTypePublicationCompiler(t, buildDefectSchema)
+		_, _, err := deriveType(&c.rt, complexRef(buildDefectComplexType(t, &c.rt, "Derived")), complexRef(complexTypeID(outsideTable)), unboundedTypeDerivationWork)
+		expectDiagnostic(t, err, xsderrors.CategoryInternal, xsderrors.CodeInternalInvariant)
+	})
 	t.Run("simple derivation/intact", func(t *testing.T) {
 		t.Parallel()
 		c, _ := newEmptyComplexTypePublicationCompiler(t, buildDefectSchema)
