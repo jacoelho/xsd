@@ -96,6 +96,7 @@ func TestTypeDerivationFromAWideUnionFindsEachMember(t *testing.T) {
 	fmt.Fprintf(&body, `<xs:simpleType name="union"><xs:union memberTypes="%s"/></xs:simpleType><xs:element name="root" type="union"/>`, strings.Join(memberTypes, " "))
 	rt := compileStartSchema(t, body.String())
 	union := globalTypeID(t, rt, "union")
+	checkUnionCapacity(t, rt, members)
 	restriction := globalTypeID(t, rt, "r0")
 	if allocs := testing.AllocsPerRun(100, func() { rt.LookupTypeDerivation(restriction, union) }); allocs != 0 {
 		t.Errorf("TypeDerivation(r0, union) allocates %v times, want 0", allocs)
@@ -163,10 +164,21 @@ func TestTypeDerivationFromUnionsOfSharedMembers(t *testing.T) {
 		distinct[union.set] = len(union.members)
 	}
 	want := 0
-	for _, ordered := range distinct {
+	raw := 0
+	for set, ordered := range distinct {
+		raw += 1 + strings.Count(set, " ")
 		want += ordered
 	}
+	checkUnionCapacity(t, rt, raw)
 	if got := len(lists) - 2*len(rt.program.TypeDerivations.simpleIn); got != want {
 		t.Errorf("the index holds %d ordered members, want %d: each distinct member set once", got, want)
+	}
+}
+
+func checkUnionCapacity(t *testing.T, rt *Schema, raw int) {
+	t.Helper()
+	index := rt.program.TypeDerivations
+	if got := cap(index.unionMembers) - 2*len(index.simpleIn); got > raw {
+		t.Errorf("ordered members retain %d words, want at most %d before pruning", got, raw)
 	}
 }
