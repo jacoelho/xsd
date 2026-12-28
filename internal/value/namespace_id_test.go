@@ -8,7 +8,6 @@ import (
 // identifyingResolver resolves like prefixResolver and gives each namespace
 // the ID ids holds for it.
 func identifyingResolver(namespaces map[string]string, ids map[string]uint32) Resolver {
-
 	return Resolver{
 		Namespace: func(prefix string) (Namespace, error) {
 			uri, ok := namespaces[prefix]
