@@ -30,8 +30,14 @@ func (p *Program) evalUnion(id TypeID, t *typeDef, normalized string, options ev
 }
 
 func terminalEvaluationError(err error) bool {
-	_, failed := err.(*NamespaceError) //nolint:errorlint // Evaluation returns namespace failures unwrapped.
-	return failed || errors.Is(err, ErrLimit) || errors.Is(err, ErrMetadata)
+	switch err.(type) { //nolint:errorlint // Evaluation returns these three error kinds unwrapped.
+	case lexicalError, facetError:
+		return false
+	case *NamespaceError:
+		return true
+	default:
+		return errors.Is(err, ErrLimit) || errors.Is(err, ErrMetadata)
+	}
 }
 
 func rememberUnionError(err, first, unsupported error) (firstErr, unsupportedErr error) {
