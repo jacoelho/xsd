@@ -2,7 +2,6 @@ package valuebench
 
 import (
 	"fmt"
-	"strings"
 	"testing"
 
 	"github.com/jacoelho/xsd/internal/value"
@@ -130,12 +129,11 @@ func BenchmarkEnumerationValueKindDerivedCompile(b *testing.B) {
 // key exceeds the runtime's 32-byte string-conversion buffer.
 func BenchmarkEnumerationValueKeyLongQName(b *testing.B) {
 	const namespace = "urn:example:enumeration:long-namespace:0123456"
-	resolver := value.Resolver{QName: func(lexical string) (value.ExpandedName, bool) {
-		prefix, local, ok := strings.Cut(lexical, ":")
-		if !ok || prefix != "a" {
-			return value.ExpandedName{}, false
+	resolver := value.Resolver{Namespace: func(prefix string) (value.Namespace, error) {
+		if prefix != "a" {
+			return value.Namespace{}, value.ErrUnresolvedQName
 		}
-		return value.ExpandedName{Namespace: namespace, Local: local, NamespaceID: 1}, true
+		return value.Namespace{URI: namespace, ID: 1}, nil
 	}}
 	builtin, ok := builtinTypeID("QName")
 	if !ok {

@@ -105,7 +105,7 @@ func namespaceOfSymbol(symbol uint32) namespaceID { return namespaceID(symbol - 
 // It is true of a zero symbol, which stands for one the reader does not hold.
 func NamespaceInterned(symbol uint32) bool { return symbol != unknownNameSymbol }
 
-// ScopedNamespaceID returns the value.ExpandedName NamespaceID of a
+// ScopedNamespaceID returns the value.Namespace ID of a
 // namespace the name table does not intern. scoped tells the namespace from
 // the others in scope and is zero when nothing does, as is then the ID. The
 // ID of a namespace the table interns is its symbol, which no ID returned

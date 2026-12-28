@@ -18,9 +18,9 @@ func TestXSIAttributeIdentityKey(t *testing.T) {
   <xs:simpleType name="URIs"><xs:list itemType="xs:anyURI"/></xs:simpleType>
 </xs:schema>`)
 	ctx := identityTestContext("/root", 2, 3)
-	ordinary := func(local, lexical string, resolve value.QNameResolver) value.Value {
+	ordinary := func(local, lexical string, resolve value.NamespaceResolver) value.Value {
 		t.Helper()
-		v, err := rt.ValueProgram().Validate(simpleTypeIDByNameForTest(t, rt, vocab.XSDNamespaceURI, local), lexical, value.Resolver{QName: resolve}, value.NeedIdentity, testEval(), new(value.Scratch))
+		v, err := rt.ValueProgram().Validate(simpleTypeIDByNameForTest(t, rt, vocab.XSDNamespaceURI, local), lexical, value.Resolver{Namespace: resolve}, value.NeedIdentity, testEval(), new(value.Scratch))
 		if err != nil {
 			t.Fatalf("ValueProgram.Validate(%s, %q) error = %v", local, lexical, err)
 		}
@@ -35,11 +35,11 @@ func TestXSIAttributeIdentityKey(t *testing.T) {
 		t.Fatalf("identityKey(nil) = %+v, want ordinary boolean true key %q", identity, want)
 	}
 
-	resolveType := func(lexical string) (value.ExpandedName, bool) {
-		if lexical != "p:T" {
-			return value.ExpandedName{}, false
+	resolveType := func(prefix string) (value.Namespace, error) {
+		if prefix != "p" {
+			return value.Namespace{}, value.ErrUnresolvedQName
 		}
-		return value.ExpandedName{Namespace: "urn:test", Local: "T", NamespaceID: 1}, true
+		return value.Namespace{URI: "urn:test", ID: 1}, nil
 	}
 	identity, err = xsiEvaluationForTest(ctx, rt, xml.Name{Space: vocab.XSINamespaceURI, Local: vocab.XSIAttrType}, resolveType, testEval()).identityKey(" p:T ")
 	if err != nil {
@@ -115,7 +115,7 @@ func TestXSIAttributeWithoutAValidDeclaredValueHasNoIdentityKeyAndNoDiagnostic(t
 
 	rt := compileRuntimeForTest(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`)
 	ctx := identityTestContext("/root", 2, 3)
-	unbound := func(string) (value.ExpandedName, bool) { return value.ExpandedName{}, false }
+	unbound := func(string) (value.Namespace, error) { return value.Namespace{}, value.ErrUnresolvedQName }
 
 	for _, test := range []struct {
 		name    string
@@ -156,8 +156,8 @@ func simpleTypeIDByNameForTest(t *testing.T, rt *schema.Schema, ns, local string
 	return start.Frame.SimpleContent
 }
 
-func xsiEvaluationForTest(ctx startContext, rt *schema.Schema, name xml.Name, resolve value.QNameResolver, eval value.EvaluationLimits) *xsiEvaluation {
-	return &xsiEvaluation{ctx: ctx, rt: rt, name: name, resolver: value.Resolver{QName: resolve}, eval: eval, scratch: new(value.Scratch)}
+func xsiEvaluationForTest(ctx startContext, rt *schema.Schema, name xml.Name, resolve value.NamespaceResolver, eval value.EvaluationLimits) *xsiEvaluation {
+	return &xsiEvaluation{ctx: ctx, rt: rt, name: name, resolver: value.Resolver{Namespace: resolve}, eval: eval, scratch: new(value.Scratch)}
 }
 
 func testLimits() validationLimits {
@@ -176,7 +176,7 @@ func TestXSIAttributeIdentityKeyUsesSuppliedEvaluation(t *testing.T) {
 
 	rt := compileRuntimeForTest(t, `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>`)
 	unfunded := value.EvaluationLimits{Work: defaultMaxInstanceValueWork, PatternWork: defaultMaxInstancePatternWork}
-	resolveType := func(string) (value.ExpandedName, bool) { return value.ExpandedName{Local: "T"}, true }
+	resolveType := func(string) (value.Namespace, error) { return value.Namespace{}, nil }
 	for _, local := range []string{vocab.XSIAttrNil, vocab.XSIAttrType, vocab.XSIAttrNoNamespaceSchemaLocation, vocab.XSIAttrSchemaLocation} {
 		_, err := xsiEvaluationForTest(identityTestContext("", 0, 0), rt, xml.Name{Space: vocab.XSINamespaceURI, Local: local}, resolveType, unfunded).identityKey("a b")
 		if diagnostic, ok := errors.AsType[*xsderrors.Error](err); !ok || diagnostic.Code() != xsderrors.CodeInternalInvariant {

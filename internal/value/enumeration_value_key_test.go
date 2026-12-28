@@ -3,7 +3,6 @@ package value
 import (
 	"errors"
 	"fmt"
-	"strings"
 	"testing"
 )
 
@@ -22,18 +21,17 @@ type valueSpaceKind struct {
 }
 
 var valueSpaceResolver = Resolver{
-	QName: func(lexical string) (ExpandedName, bool) {
-		prefix, local, ok := strings.Cut(lexical, ":")
-		if !ok {
-			return ExpandedName{Local: lexical}, true
+	Namespace: func(prefix string) (Namespace, error) {
+		if prefix == "" {
+			return Namespace{}, nil
 		}
 		switch prefix {
 		case "a", "b":
-			return ExpandedName{Namespace: "urn:x", Local: local, NamespaceID: NamespaceIDForTest("urn:x")}, true
+			return Namespace{URI: "urn:x", ID: NamespaceIDForTest("urn:x")}, nil
 		case "c":
-			return ExpandedName{Namespace: "urn:y", Local: local, NamespaceID: NamespaceIDForTest("urn:y")}, true
+			return Namespace{URI: "urn:y", ID: NamespaceIDForTest("urn:y")}, nil
 		}
-		return ExpandedName{}, false
+		return Namespace{}, ErrUnresolvedQName
 	},
 	Notation: func(ExpandedName) bool { return true },
 }
@@ -295,13 +293,7 @@ var valueSpaceValidators = []struct {
 // conversion buffer but fits enumerationKeyBuffer.
 func TestEnumerationValueKeyLookupAllocatesNothingForLongKeys(t *testing.T) {
 	const namespace = "urn:example:enumeration:long-namespace:0123456"
-	resolver := Resolver{QName: func(lexical string) (ExpandedName, bool) {
-		prefix, local, ok := strings.Cut(lexical, ":")
-		if !ok || prefix != "a" {
-			return ExpandedName{}, false
-		}
-		return ExpandedName{Namespace: namespace, Local: local, NamespaceID: NamespaceIDForTest(namespace)}, true
-	}}
+	resolver := prefixResolver(map[string]string{"a": namespace})
 	specs := builtinRestriction("QName")(t)
 	literals := make([]LiteralText, enumerationIndexMinLiterals+1)
 	for i := range literals {

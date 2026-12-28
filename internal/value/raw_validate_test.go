@@ -1100,7 +1100,7 @@ func TestValidateBytesChargesAValueItLeavesToTheTypedEvaluatorOneVisit(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	resolver := Resolver{QName: func(string) (ExpandedName, bool) { return ExpandedName{Local: "name"}, true }}
+	resolver := Resolver{Namespace: func(string) (Namespace, error) { return Namespace{}, nil }}
 	var scratch Scratch
 	for _, tc := range []struct {
 		name    string

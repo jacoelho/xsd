@@ -104,7 +104,7 @@ func (p *Program) evalUnionBytes(t *typeDef, lexical []byte, scratch *Scratch, b
 		if err == nil {
 			return true, nil
 		}
-		if unionTerminalError(err) {
+		if terminalEvaluationError(err) {
 			return true, err
 		}
 		first, unsupported = rememberUnionError(err, first, unsupported)

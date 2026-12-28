@@ -56,9 +56,8 @@ func TestListOfNamesAllocatesEachNamespaceOnce(t *testing.T) {
 				text.WriteString(prefix + ":a")
 			}
 			lexical := text.String()
-			resolver := Resolver{QName: func(lexical string) (ExpandedName, bool) {
-				prefix, local, _ := strings.Cut(lexical, ":")
-				return ExpandedName{Namespace: bound[prefix], Local: local, NamespaceID: ids[prefix]}, true
+			resolver := Resolver{Namespace: func(prefix string) (Namespace, error) {
+				return Namespace{URI: bound[prefix], ID: ids[prefix]}, nil
 			}}
 			limit := uint64(bytesPerByte * (len(lexical) + namespaceBytes))
 
@@ -119,15 +118,7 @@ func TestListOfNamesAllocatesEachNamespaceOnce(t *testing.T) {
 // nameListResolver binds p1 and p2 to urn:a, q to urn:b, r to urn:c and no
 // default namespace.
 func nameListResolver() Resolver {
-	bindings := map[string]string{"": "", "p1": "urn:a", "p2": "urn:a", "q": "urn:b", "r": "urn:c"}
-	return Resolver{QName: func(lexical string) (ExpandedName, bool) {
-		prefix, local, prefixed := strings.Cut(lexical, ":")
-		if !prefixed {
-			prefix, local = "", lexical
-		}
-		namespace, bound := bindings[prefix]
-		return ExpandedName{Namespace: namespace, Local: local, NamespaceID: NamespaceIDForTest(namespace)}, bound
-	}}
+	return prefixResolver(map[string]string{"": "", "p1": "urn:a", "p2": "urn:a", "q": "urn:b", "r": "urn:c"})
 }
 
 func TestListOfNamesWritesEveryNameInFullAndCountsANamespaceOnce(t *testing.T) {

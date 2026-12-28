@@ -151,7 +151,7 @@ func (s *session) validateReservedAttribute(attr *xmlstream.Attr, line, col int6
 		ctx:      s.doc.context(line, col),
 		rt:       s.rt,
 		name:     name,
-		resolver: value.Resolver{QName: s.qnameResolver()},
+		resolver: value.Resolver{Namespace: s.namespaceResolver()},
 		eval:     s.limits.evaluation(&s.patternTotal),
 		scratch:  &s.valueScratch,
 	}

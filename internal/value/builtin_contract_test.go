@@ -13,8 +13,12 @@ func TestBuiltinValueContracts(t *testing.T) {
 		t.Fatal(err)
 	}
 	resolver := value.Resolver{
-		QName: func(s string) (value.ExpandedName, bool) {
-			return value.ExpandedName{Namespace: "urn:test", Local: "item", NamespaceID: value.NamespaceIDForTest("urn:test")}, s == "p:item"
+		Namespace: func(prefix string) (value.Namespace, error) {
+			if prefix != "p" {
+				return value.Namespace{}, value.ErrUnresolvedQName
+			}
+
+			return value.Namespace{URI: "urn:test", ID: value.NamespaceIDForTest("urn:test")}, nil
 		},
 		Notation: func(name value.ExpandedName) bool { return name.Namespace == "urn:test" && name.Local == "item" },
 	}

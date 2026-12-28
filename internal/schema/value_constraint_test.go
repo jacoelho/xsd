@@ -32,11 +32,11 @@ func testQNameValue(t *testing.T, namespace string) value.Value {
 	t.Helper()
 	const lexical = "p:item"
 	return testValue(t, value.BuiltinQName, lexical, value.Resolver{
-		QName: func(got string) (value.ExpandedName, bool) {
-			if got != lexical {
-				return value.ExpandedName{}, false
+		Namespace: func(prefix string) (value.Namespace, error) {
+			if prefix != "p" {
+				return value.Namespace{}, value.ErrUnresolvedQName
 			}
-			return value.ExpandedName{Namespace: namespace, Local: "item", NamespaceID: 1}, true
+			return value.Namespace{URI: namespace, ID: 1}, nil
 		},
 	}, value.NeedCanonical|value.NeedIdentity)
 }
@@ -209,8 +209,8 @@ func notationConstraintFixture(t *testing.T) notationConstraintTypes {
 	b := value.NewBuilder(value.BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	bare := value.BuiltinNotation
 	item, err := b.AdmitEnumeration(bare, "p:item", value.Resolver{
-		QName: func(string) (value.ExpandedName, bool) {
-			return value.ExpandedName{Namespace: "urn:test", Local: "item", NamespaceID: 1}, true
+		Namespace: func(string) (value.Namespace, error) {
+			return value.Namespace{URI: "urn:test", ID: 1}, nil
 		},
 		Notation: func(value.ExpandedName) bool { return true },
 	})

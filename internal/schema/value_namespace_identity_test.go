@@ -83,11 +83,11 @@ func TestCompilerIdentifiesTheNamespaceOfEveryNameInASchemaLiteral(t *testing.T)
 			}
 			names, unidentified, comparedBytes := 0, 0, 0
 			for i, node := range nodes {
-				resolve := c.literalNames.of(node).QName
+				resolve := c.literalNames.of(node).Namespace.ResolveQName
 				for item := range lex.XMLFieldsSeq(shape.literals[i]) {
-					name, resolved := resolve(item)
-					if !resolved || name.Namespace == "" {
-						t.Fatalf("resolving %q = %+v, %t; want a name in a namespace", item, name.Local, resolved)
+					name, err := resolve(item)
+					if err != nil || name.Namespace == "" {
+						t.Fatalf("resolving %q = %+v, %v; want a name in a namespace", item, name.Local, err)
 					}
 					names++
 					id, interned := c.rt.Names.LookupNamespace(name.Namespace)

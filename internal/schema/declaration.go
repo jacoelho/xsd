@@ -132,9 +132,6 @@ func (c *compiler) typedValueConstraint(typ SimpleTypeID, constraint *valueConst
 		return nil, invalidAttributeError(err)
 	}
 	validated, err := c.rt.valueBuilder.Validate(typ, constraint.Lexical, c.literalNames.of(n), value.NeedCanonical|value.NeedIdentity)
-	if failure := c.literalNames.failure(); failure != nil {
-		return nil, failure
-	}
 	if err != nil {
 		return nil, schemaValueError(c.limits, xsderrors.CodeSchemaFacet, "invalid "+owner.component()+" "+constraint.kind().label()+" value for "+c.rt.Names.Format(name), err)
 	}

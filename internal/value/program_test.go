@@ -369,8 +369,8 @@ func TestProgramQNameLengthFacetIsAlwaysSatisfied(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resolve := Resolver{QName: func(string) (ExpandedName, bool) {
-		return ExpandedName{Namespace: "urn:test", Local: "long-local", NamespaceID: NamespaceIDForTest("urn:test")}, true
+	resolve := Resolver{Namespace: func(string) (Namespace, error) {
+		return Namespace{URI: "urn:test", ID: NamespaceIDForTest("urn:test")}, nil
 	}}
 	if _, err := p.Validate(id, "p:long-local", resolve, 0, EvaluationLimits{Work: 16 << 20, PatternWork: 1 << 30, PatternTotal: PatternTotalForTest()}, new(Scratch)); err != nil {
 		t.Fatalf("QName length facet rejected valid QName: %v", err)
@@ -423,15 +423,8 @@ func TestProgramAcceptsCompiledXSDRegexPattern(t *testing.T) {
 }
 
 func TestProgramQNameAndNotationResolver(t *testing.T) {
-	resolve := Resolver{
-		QName: func(s string) (ExpandedName, bool) {
-			if s == "p:item" {
-				return ExpandedName{Namespace: "urn:test", Local: "item", NamespaceID: NamespaceIDForTest("urn:test")}, true
-			}
-			return ExpandedName{}, false
-		},
-		Notation: func(name ExpandedName) bool { return name.Namespace == "urn:test" && name.Local == "item" },
-	}
+	resolve := prefixResolver(map[string]string{"p": "urn:test"})
+	resolve.Notation = func(name ExpandedName) bool { return name.Namespace == "urn:test" && name.Local == "item" }
 	b := NewBuilder(BuilderOptions{MaxPatternWork: 1 << 30, MaxTotalPatternWork: 1 << 62})
 	qname, err := b.Reserve()
 	if err != nil {

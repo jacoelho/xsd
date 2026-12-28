@@ -94,10 +94,10 @@ func TestSchemaLiteralResolvesAPrefixByTheDeclarationInScopeOfItsValue(t *testin
 				t.Fatalf("the schema has %d nodes with a deferred value, want %d", len(nodes), 2*pairs)
 			}
 			for i, node := range nodes {
-				name, resolved := c.literalNames.of(node).QName(shape.probe)
-				if want := shape.namespaces[i%2]; !resolved || name.Namespace != want {
-					t.Fatalf("%q in the scope of value %d resolves to a namespace of %d bytes (resolved %t), want the one of %d bytes its tag has in scope",
-						shape.probe, i, len(name.Namespace), resolved, len(want))
+				name, err := c.literalNames.of(node).Namespace.ResolveQName(shape.probe)
+				if want := shape.namespaces[i%2]; err != nil || name.Namespace != want {
+					t.Fatalf("%q in the scope of value %d resolves to a namespace of %d bytes (error %v), want the one of %d bytes its tag has in scope",
+						shape.probe, i, len(name.Namespace), err, len(want))
 				}
 			}
 		})

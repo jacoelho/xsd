@@ -8,12 +8,14 @@ import (
 // identifyingResolver resolves like prefixResolver and gives each namespace
 // the ID ids holds for it.
 func identifyingResolver(namespaces map[string]string, ids map[string]uint32) Resolver {
-	resolve := prefixResolver(namespaces).QName
+
 	return Resolver{
-		QName: func(lexical string) (ExpandedName, bool) {
-			name, bound := resolve(lexical)
-			name.NamespaceID = ids[name.Namespace]
-			return name, bound
+		Namespace: func(prefix string) (Namespace, error) {
+			uri, ok := namespaces[prefix]
+			if !ok {
+				return Namespace{}, ErrUnresolvedQName
+			}
+			return Namespace{URI: uri, ID: ids[uri]}, nil
 		},
 		Notation: func(name ExpandedName) bool { return name.Namespace == "urn:a" && name.Local == "n" },
 	}

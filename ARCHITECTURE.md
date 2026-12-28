@@ -777,7 +777,8 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   options. The sealed program keeps no caller limits or work counters.
   `ErrLimit` failures keep their schema or instance diagnostic category at the
   calling boundary. `internal/schema` translates every value failure through
-  one function, `schemaValueError`: `ErrMetadata` is an internal invariant,
+  one function, `schemaValueError`: a namespace lookup failure is the
+  compiler's own error and passes through, `ErrMetadata` is an internal invariant,
   then limits are `schema.limit`, then `compileRuleError` decides the rest.
   `compileRuleError` is also the one translation of a rule check's failure:
   a build defect
@@ -867,13 +868,15 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   Each validated `Value` carries its own ID/IDREF projections, recorded even
   when no identity constraint asked for a value. Static metadata cannot
   replace them.
-- **QName resolution.** `ExpandedName` is the `QNameResolver` result. A
-  QName or NOTATION atom keeps its two names (`atomName`) and, beside them,
-  the namespace ID its resolver returned (`atomicValue.namespaceID`), which
-  enumeration lookup and the list builder compare; a published `Value` keeps
-  no ID. Compilation and document
-  assessment supply resolvers under that one contract. Value revalidates the
-  local name and owns the NOTATION declaration check. The namespace name is
+- **QName resolution.** `value.NamespaceResolver.ResolveQName` splits the
+  normalized spelling once through `lex.SplitQName`. The compiler and session
+  resolve only the prefix. Value keeps the validated local part and owns the
+  NOTATION declaration check. An unbound prefix permits union fallback.
+  Other lookup failures stop evaluation, including list and union evaluation.
+  A QName or NOTATION atom keeps its two names
+  (`atomName`) and the namespace ID beside them (`atomicValue.namespaceID`).
+  Enumeration lookup and the list builder compare IDs. A published `Value`
+  keeps no ID. The namespace name is
   the resolver's: every one a resolver returns was decoded by an
   `xmlstream.Reader`, which rejects a namespace declaration that is not UTF-8,
   so value does not validate it. A `Value` holds the namespace names its
@@ -888,7 +891,7 @@ owner, `internal/schema`, because no value-owned parser exists for them.
   reads `DiagnosticText`, which writes every name `{namespace}local` and
   builds no more than `diagnostictext.Quote` shows.
   A resolver identifies every namespace it returns
-  (`ExpandedName.NamespaceID`): equal IDs name one namespace and different
+  (`Namespace.ID`): equal IDs name one namespace and different
   ones different namespaces, and value fails with `ErrMetadata` for a name in
   a namespace without one. Enumeration lookup, the numbering of a list and the
   NOTATION and `xsi:type` lookups compare IDs, so the work

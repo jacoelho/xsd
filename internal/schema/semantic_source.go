@@ -57,19 +57,6 @@ func (n *schemaNode) firstXS(local string) *schemaNode {
 	return nil
 }
 
-// resolveQName expands lexical, a QName in a deferred value of n, in the
-// namespace scope n retained: namespace is the binding of its prefix, zero
-// for no namespace. It reports false for a malformed QName or an unbound
-// prefix; the value layer owns the diagnostic.
-func (n *schemaNode) resolveQName(lexical string) (namespace valueBinding, local string, ok bool) {
-	parts, ok := lex.SplitQName(lex.TrimXMLWhitespace(lexical))
-	if !ok {
-		return valueBinding{}, "", false
-	}
-	namespace, ok = n.lookupValuePrefix(parts.Prefix)
-	return namespace, parts.Local, ok
-}
-
 // schemaQNameAttribute is the parser-owned representation of a QName-valued
 // schema attribute. The expanded name is resolved while the namespace frame
 // for the source element is live; later compiler stages only validate schema

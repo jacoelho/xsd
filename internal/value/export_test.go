@@ -50,7 +50,7 @@ var testNamespaceIDs = struct {
 	mu     sync.Mutex
 }{byName: make(map[string]uint32)}
 
-// NamespaceIDForTest returns the ExpandedName.NamespaceID a test resolver
+// NamespaceIDForTest returns the Namespace.ID a test resolver
 // gives namespace: one ID for each name, and none for the empty name.
 func NamespaceIDForTest(namespace string) uint32 {
 	if namespace == "" {

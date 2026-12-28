@@ -108,7 +108,7 @@ func TestSchemaNodeResolvesADeferredQNameInItsRetainedScope(t *testing.T) {
 
 			got, ok := resolveValueName(node, tt.lexical)
 			if ok == tt.unbound || got != tt.want {
-				t.Fatalf("resolveQName(%q) = %+v, %t; want %+v, %t", tt.lexical, got, ok, tt.want, !tt.unbound)
+				t.Fatalf("resolveValueName(%q) = %+v, %t; want %+v, %t", tt.lexical, got, ok, tt.want, !tt.unbound)
 			}
 		})
 	}

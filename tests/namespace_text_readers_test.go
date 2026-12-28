@@ -25,7 +25,9 @@ var namespaceTextPackages = append(slices.Clone(namespaceTextHolders), ".", "cmd
 // namespaceTextSeeds are the places a namespace name enters the module: the
 // value of a namespace declaration the reader binds, and the attributes of a
 // schema document that spell a namespace name outside a declaration.
+// An expanded name returned from value re-enters the analysis at its namespace field.
 var namespaceTextSeeds = []string{
+	"internal/value: ExpandedName.Namespace",
 	"pkg/xmlstream: stack.appendBinding(uri)",
 	"internal/schema: schemaDefaults.TargetNamespace",
 	"internal/schema: schemaReferenceSource.Namespace",
@@ -285,9 +287,9 @@ var namespaceTextReaders = map[string]namespaceTextReader{
 	"internal/validate: invalidWildcardAttributeMessage": {reads: map[string]int{"calls internal/schema: RuntimeName.Quoted": 1, "concatenates text": 1}, callerPays: true},
 	"internal/validate: requiredAttributeError":          {},
 	"internal/validate: requiredAttributeMessage":        {reads: map[string]int{"concatenates text": 1, "hands text to internal/diagnostictext.ExpandedName": 1}, callerPays: true},
-	"internal/validate: resolveLexicalQName": {
+	"internal/validate: session.lookupNamespace": {
 		reads:   map[string]int{"stores text in a field of internal/value": 1},
-		callers: []string{"internal/validate: session.resolveLexicalQName"},
+		callers: []string{"internal/validate: session.namespaceResolver"},
 		paid:    textValueName,
 	},
 	"internal/validate: session.acceptChild": {

@@ -7,12 +7,7 @@ import (
 )
 
 func enumerationQNameResolver() Resolver {
-	return Resolver{QName: func(lexical string) (ExpandedName, bool) {
-		if lexical == "p:item" {
-			return ExpandedName{Namespace: "urn:test", Local: "item", NamespaceID: NamespaceIDForTest("urn:test")}, true
-		}
-		return ExpandedName{}, false
-	}}
+	return prefixResolver(map[string]string{"p": "urn:test"})
 }
 
 func enumerationPattern(t *testing.T, source string) *Pattern {

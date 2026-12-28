@@ -109,7 +109,7 @@ func (s *session) selectRootXSIType(attr *xmlstream.Attr, start *schemaStart) er
 	if err != nil {
 		return err
 	}
-	typ, err := resolveXSIType(s.rt, lexical, s.qnameResolver())
+	typ, err := resolveXSIType(s.rt, lexical, s.namespaceResolver())
 	if err != nil {
 		// The failed hint is consumed here; anyType assesses the root laxly.
 		*start = undeclaredSchemaStart(s.rt.AnyTypeStart())
@@ -270,7 +270,7 @@ func (s *session) initialElementAssessment(start *schemaStart) error {
 // assessXSIType replaces the start's type with the one xsi:type names. A
 // rejected override is recovered and leaves the governing type selected.
 func (s *session) assessXSIType(start *schemaStart, lexical string) error {
-	typ, err := resolveXSIType(s.rt, lexical, s.qnameResolver())
+	typ, err := resolveXSIType(s.rt, lexical, s.namespaceResolver())
 	if err != nil {
 		return s.recoverElementStartAssessment(start, err)
 	}

@@ -151,9 +151,6 @@ func setValueBoundFacet(f *value.FacetSpec, flag value.FacetMask, bound value.Bo
 
 func (c *compiler) compileLiteral(base SimpleTypeID, lexical string, n *schemaNode) (value.EnumerationLiteral, error) {
 	literal, err := c.rt.valueBuilder.AdmitEnumeration(base, lexical, c.literalNames.of(n))
-	if failure := c.literalNames.failure(); failure != nil {
-		return value.EnumerationLiteral{}, failure
-	}
 	if err != nil {
 		return value.EnumerationLiteral{}, c.facetValueError(lexical, err)
 	}

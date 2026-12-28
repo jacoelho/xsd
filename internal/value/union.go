@@ -21,7 +21,7 @@ func (p *Program) evalUnion(id TypeID, t *typeDef, normalized string, options ev
 			out.typeID = id
 			return memberNormalized, nil
 		}
-		if unionTerminalError(err) {
+		if terminalEvaluationError(err) {
 			return "", err
 		}
 		first, unsupported = rememberUnionError(err, first, unsupported)
@@ -29,8 +29,9 @@ func (p *Program) evalUnion(id TypeID, t *typeDef, normalized string, options ev
 	return "", unionFailure(first, unsupported)
 }
 
-func unionTerminalError(err error) bool {
-	return errors.Is(err, ErrLimit) || errors.Is(err, ErrMetadata)
+func terminalEvaluationError(err error) bool {
+	_, failed := errors.AsType[*NamespaceError](err)
+	return failed || errors.Is(err, ErrLimit) || errors.Is(err, ErrMetadata)
 }
 
 func rememberUnionError(err, first, unsupported error) (firstErr, unsupportedErr error) {

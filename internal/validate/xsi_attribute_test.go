@@ -66,11 +66,11 @@ func TestResolveXSITypeReportsUnknownType(t *testing.T) {
 			_, err := resolveXSIType(
 				rt,
 				lexical,
-				func(qname string) (value.ExpandedName, bool) {
-					if qname != lexical {
-						return value.ExpandedName{}, false
+				func(prefix string) (value.Namespace, error) {
+					if prefix != "" && prefix != "p" {
+						return value.Namespace{}, value.ErrUnresolvedQName
 					}
-					return value.ExpandedName{Namespace: "urn:missing", Local: "Missing"}, true
+					return value.Namespace{URI: "urn:missing", ID: 1}, nil
 				},
 			)
 			want := "validation.type: xsi:type \"" + lexical + "\" resolves to \"{urn:missing}Missing\", but no global type declaration is available"

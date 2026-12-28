@@ -520,8 +520,8 @@ func simpleBuildTypeIDByName(t *testing.T, build *schema.SchemaBuild, local stri
 func buildValueConstraint(t *testing.T, build *schema.SchemaBuild, id schema.SimpleTypeID, lexical string) *schema.ValueConstraint {
 	t.Helper()
 	resolver := value.Resolver{
-		QName: func(lexical string) (value.ExpandedName, bool) {
-			return value.ExpandedName{Local: lexical}, true
+		Namespace: func(string) (value.Namespace, error) {
+			return value.Namespace{}, nil
 		},
 		Notation: func(name value.ExpandedName) bool {
 			namespace, local := name.Namespace, name.Local

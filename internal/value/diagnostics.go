@@ -39,7 +39,7 @@ func describeTypeValueFailure[T byteText](program *Program, id TypeID, t *typeDe
 	if t.variety == varietyDiscarded {
 		return ErrMetadata
 	}
-	if errors.Is(cause, ErrLimit) || errors.Is(cause, ErrMetadata) || xsderrors.IsUnsupported(cause) {
+	if terminalEvaluationError(cause) || xsderrors.IsUnsupported(cause) {
 		return cause
 	}
 	var message string

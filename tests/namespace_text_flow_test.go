@@ -234,6 +234,11 @@ func analyzeNamespaceText(fset *token.FileSet, info *types.Info, packages []text
 	}
 	for _, p := range packages {
 		f.declare(p)
+		for _, dep := range p.pkg.Imports() {
+			if dir, ok := strings.CutPrefix(dep.Path(), rules.module+"/"); ok && f.dirs[dep] == "" {
+				f.declare(textFlowPackage{pkg: dep, dir: dir})
+			}
+		}
 	}
 	f.constructors, f.formatters, f.carriers = f.listed(rules.constructors), f.listed(rules.formatters), f.listed(rules.carriers)
 	for _, p := range packages {

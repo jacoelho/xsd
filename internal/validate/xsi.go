@@ -2,6 +2,7 @@ package validate
 
 import (
 	"encoding/xml"
+	"errors"
 
 	"github.com/jacoelho/xsd/internal/lex"
 	"github.com/jacoelho/xsd/internal/schema"
@@ -73,10 +74,13 @@ func parseXSINil(lexical string) (isNil, valid bool) {
 func resolveXSIType(
 	rt *schema.Schema,
 	lexical string,
-	resolve value.QNameResolver,
+	resolve value.NamespaceResolver,
 ) (schema.TypeID, error) {
-	name, ok := resolve(lexical)
-	if !ok {
+	name, err := resolve.ResolveQName(lex.TrimXMLWhitespace(lexical))
+	if err != nil {
+		if errors.Is(err, value.ErrMetadata) {
+			return schema.TypeID{}, xsderrors.InternalInvariant("resolving xsi:type", err)
+		}
 		return schema.TypeID{}, xsderrors.New(xsderrors.CodeValidationType, invalidXSITypeQNameMessage(lexical), nil)
 	}
 	if q, knownName := rt.LookupValueName(name); knownName {
