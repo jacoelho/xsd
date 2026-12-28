@@ -30,10 +30,7 @@ func describeWildcard[N interface{ Namespace(id namespaceID) string }](names N, 
 		if len(namespaces) == 1 && namespaces[0] == "" && !e.moreNamespaces {
 			return "an element with no namespace"
 		}
-		if e.moreNamespaces {
-			return "an element in namespace " + diagnostictext.QuoteTruncatedList(namespaces)
-		}
-		return "an element in namespace " + diagnostictext.QuoteList(namespaces)
+		return "an element in namespace " + diagnostictext.QuoteList(namespaces, e.moreNamespaces)
 	default:
 		return "an element matching the namespace wildcard"
 	}

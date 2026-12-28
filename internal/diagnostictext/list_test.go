@@ -23,10 +23,7 @@ func TestQuoteList(t *testing.T) {
 		{"over the bound with more values not passed", nine, true, `["a", "b", "c", "d", "e", "f", "g", "h", ...]`},
 		{"no values with more values not passed", nil, true, `[...]`},
 	} {
-		got := diagnostictext.QuoteList(test.values)
-		if test.more {
-			got = diagnostictext.QuoteTruncatedList(test.values)
-		}
+		got := diagnostictext.QuoteList(test.values, test.more)
 		if got != test.want {
 			t.Errorf("%s: list = %s, want %s", test.name, got, test.want)
 		}
